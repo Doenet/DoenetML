@@ -1288,14 +1288,33 @@ fn rarely_seen_messages_send_their_values() {
             "cells-banned",
             &[
                 ("componentType", "matrixInput"),
-                ("reason", "copy"),
+                ("reason", "iterations"),
                 ("reference", "$mi"),
+            ],
+        ),
+        (
+            r#"<textInput name="ti" prefill="3" /><number copy="$ti.value" />"#,
+            "cells-unsupported",
+            &[
+                ("componentType", "number"),
+                ("reason", "copy"),
+                ("reference", "$ti.value"),
             ],
         ),
         (
             "<select />",
             "cells-unsupported",
-            &[("componentType", "select"), ("reason", "tag")],
+            &[("componentType", "select"), ("reason", "noOptions")],
+        ),
+        (
+            r#"<select numToSelect="3"><option>a</option><option>b</option></select>"#,
+            "doenet-e0035",
+            &[("numOptions", "2"), ("numToSelect", "3")],
+        ),
+        (
+            "<answer />",
+            "cells-unsupported",
+            &[("componentType", "answer"), ("reason", "nothingToCheck")],
         ),
     ] {
         assert_eq!(args(src, code), pairs(values), "{src}");

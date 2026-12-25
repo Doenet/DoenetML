@@ -1073,9 +1073,10 @@ impl<'a> Outlining<'a> {
             && !component_type.def().flags.derived_items
             && d.attr(el, "extend").is_some()
         {
-            return Err(Error::Banned(format!(
-                "extend on a <{tag}>: reference its iterations instead, as $r[2]"
-            )));
+            return Err(Error::BannedFor {
+                reason: "iterations",
+                message: format!("extend on a <{tag}>: reference its iterations instead, as $r[2]"),
+            });
         }
         // The same name for an iteration's value and its index would make
         // one of them unreachable (REPEATS-1.1): an error at `indexName`,

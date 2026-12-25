@@ -6430,11 +6430,14 @@ impl<'a> SourceReader<'a> {
         };
         let mut indices: Vec<&[NodeId]> = d.part_indices(part).collect();
         if indices.len() < 2 {
-            return Err(Error::Unsupported(format!(
-                "'${display}': both of a curve's control vectors or points at a through point, \
+            return Err(Error::UnsupportedFor {
+                reason: "bothControls",
+                message: format!(
+                    "'${display}': both of a curve's control vectors or points at a through point, \
                  or all of them: name one by a second index, 1 for the side before the point \
                  and 2 for the side after (`$c.{written}[2][1]`)"
-            )));
+                ),
+            });
         }
         let side = self.plan_entry_index(ar, t, scope, indices[1], display)?;
         let Some(j) = side.entry_in(members.len()) else {
@@ -6973,12 +6976,16 @@ impl<'a> SourceReader<'a> {
     pub(in crate::compile) fn picks_one(&self, cid: ChoiceId, display: &str) -> Result<()> {
         match self.choice(cid).num_to_select {
             Some(1) => Ok(()),
-            Some(n) => Err(Error::Banned(format!(
-                "'${display}' needs an index: the select picks {n} options"
-            ))),
-            None => Err(Error::Banned(format!(
-                "'${display}' needs an index: the select's numToSelect is not a literal 1"
-            ))),
+            Some(n) => Err(Error::BannedFor {
+                reason: "needsIndex",
+                message: format!("'${display}' needs an index: the select picks {n} options"),
+            }),
+            None => Err(Error::BannedFor {
+                reason: "needsIndex",
+                message: format!(
+                    "'${display}' needs an index: the select's numToSelect is not a literal 1"
+                ),
+            }),
         }
     }
 
