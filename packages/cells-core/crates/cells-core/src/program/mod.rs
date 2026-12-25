@@ -30,8 +30,8 @@ pub use range::Range;
 pub(crate) use scalar::math_pow;
 pub(crate) use scalar::round_to_decimals;
 pub use scalar::{
-    EQ_TOL, Inverse, MISSING, Op, OpSpec, WHOLE, is_missing, is_whole, js_round, symbolic,
-    symbolic_handle, unsymbolic,
+    EQ_TOL, Inverse, MISSING, Op, OpSpec, WHOLE, is_blank_number, is_missing, is_whole, js_round,
+    symbolic, symbolic_handle, symbolic_with_blank, unsymbolic,
 };
 pub(crate) use scalar::{ln, log10, modulo};
 pub use texts::{TextFind, Texts, Typed};
@@ -940,10 +940,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::Coordinate => {
             out[0] = handle(v(0)).map_or(MISSING, |h| {
                 let x = engine.evaluate(h, None);
-                if x.is_nan() && !is_missing(x) && !engine.is_blank(h) {
+                if x.is_nan() && !engine.is_the_blank(h) {
                     // Simplified, as the current core simplifies each
                     // coordinate (`Point.js`).
-                    scalar::symbolic(engine.simplify(h).get())
+                    let h = engine.simplify(h);
+                    engine.symbolic_number(h)
                 } else {
                     x
                 }
@@ -1693,7 +1694,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 for j in 0..w {
                     let i = 1 + k * w + j;
                     let x = cells[inputs[i].index()];
-                    hs.push(if x.is_nan() {
+                    hs.push(if let Some(h) = symbolic_handle(x) {
+                        Handle::new(h)
+                    } else if x.is_nan() {
                         engine.blank()
                     } else if texts::kind_at(kinds, i) == texts::KIND_MATH {
                         Handle::from_value(x)
@@ -1802,7 +1805,7 @@ fn run_text(
             for i in 0..n as usize {
                 let x = v(i);
                 if words {
-                    let empty = x.is_nan() && !is_missing(x)
+                    let empty = x.is_nan() && !is_missing(x) && symbolic_handle(x).is_none()
                         || kind_at(kinds, i) == KIND_TEXT
                             && texts
                                 .as_deref()
@@ -1824,6 +1827,12 @@ fn run_text(
                 match kind_at(kinds, i) {
                     KIND_TEXT => {
                         joined.push_str(texts.as_deref().and_then(|t| t.get(x)).unwrap_or(""))
+                    }
+                    // A coordinate that is no number is its math (ADR 0139).
+                    _ if let Some(h) = symbolic_handle(x) => {
+                        joined.push_str(&crate::sym::display::super_subscripts_to_unicode(
+                            &engine.text(Handle::new(h)),
+                        ))
                     }
                     KIND_MATH if x.is_nan() => joined.push_str(BLANK),
                     // Its numbers' subscripts and superscripts in Unicode

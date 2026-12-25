@@ -500,7 +500,8 @@ impl Engine {
     /// coordinates (`Vector.js`: `tailX.add(x).simplify()`), as a symbolic
     /// number.
     pub(crate) fn coordinate_value(&mut self, e: &Expr) -> f64 {
-        crate::program::symbolic(self.push(me::simplify(e)).get())
+        let h = self.push(me::simplify(e));
+        self.symbolic_number(h)
     }
 
     /// Bring a builder tree in. Cell leaves are kept as leaves, by number:
@@ -2533,6 +2534,21 @@ impl Engine {
         }
         let (n, d) = self.fraction_parts(h);
         self.fraction_of(n, d)
+    }
+
+    /// Whether `h` is the blank expression, and nothing else.
+    pub fn is_the_blank(&self, h: Handle) -> bool {
+        matches!(self.exprs[h.index()], Expr::Blank)
+    }
+
+    /// The symbolic number that stands for `h` (ADR 0139), marked when it
+    /// holds a blank.
+    pub(crate) fn symbolic_number(&self, h: Handle) -> f64 {
+        if self.is_blank(h) {
+            crate::program::symbolic_with_blank(h.get())
+        } else {
+            crate::program::symbolic(h.get())
+        }
     }
 
     /// Whether `h` is or holds the blank expression.

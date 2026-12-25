@@ -2578,12 +2578,6 @@ principle: VALUES-2.3
 doenetML: |
     <mathInput name="mi"/><graph><point name="C">($mi, 2)</point><point name="D">(1, $mi + 2)</point><point name="E" coords="($mi, 2)"/><vector name="F" displacement="(1, $mi)"/></graph><p name="p">$C|$D|$E|$F</p>
 expect: { showsOf: [{ name: p, shows: "(＿,2)|(1,＿+2)|(＿,2)|(1,＿)" }] }
-expectedFailures:
-    cells:
-        ref: "#4478"
-        reason: "a coordinate computed from a blank drops the rest of its expression, and a vector's is NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

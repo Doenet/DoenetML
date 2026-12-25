@@ -1115,12 +1115,12 @@ impl RequestEngine<'_> {
                         true
                     } else if symbolic
                         && !d.is_nan()
-                        && !self.sym.engine.is_blank(Handle::from_value(d))
+                        && !self.sym.engine.is_the_blank(Handle::from_value(d))
                     {
                         // A coordinate takes a math that is no number as a
                         // symbolic number (ADR 0139, #3441).
-                        produced
-                            .write(input, crate::program::symbolic(Handle::from_value(d).get()));
+                        let math = self.sym.engine.symbolic_number(Handle::from_value(d));
+                        produced.write(input, math);
                         true
                     } else if let Some(formula) = formula
                         && !d.is_nan()
@@ -1513,14 +1513,14 @@ impl RequestEngine<'_> {
                                         } else if !v.is_finite()
                                             && self.program.producer_of(cell).is_none()
                                             && self.essentials.contains(&cell.index())
-                                            && !engine.is_blank(w)
+                                            && !engine.is_the_blank(w)
                                         {
                                             // An entry that is no number,
                                             // to a cell of its own: a
                                             // symbolic number, which the
                                             // document keeps only on a
                                             // math's value (ADR 0139).
-                                            produced.write(cell, crate::program::symbolic(w.get()));
+                                            produced.write(cell, engine.symbolic_number(w));
                                             self.inversion.symbolic_leaves.push(cell);
                                         }
                                     }

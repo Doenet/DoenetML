@@ -3221,10 +3221,11 @@ impl<'c> Builder<'c> {
                 Flow::Symbol(expr) => match self.sym_source(*expr, Post::None, inst.scope) {
                     Ok(BuiltSource::Const(h)) if !h.is_nan() => {
                         let h = crate::sym::Handle::new(h as u32);
-                        BuiltSource::Given(if self.engine.is_blank(h) {
+                        BuiltSource::Given(if self.engine.is_the_blank(h) {
                             crate::program::MISSING
                         } else {
-                            crate::program::symbolic(self.engine.simplify(h).get())
+                            let h = self.engine.simplify(h);
+                            self.engine.symbolic_number(h)
                         })
                     }
                     _ => BuiltSource::Const(f64::NAN),
