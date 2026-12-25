@@ -15,7 +15,11 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             // An extend of an entry of a list hides by it.
-            if let Some(p) = self.c.plans.templates[t.index()].plan(e).settings_from
+            if let Some(p) = (self.c.plans.templates[t.index()]
+                .plan(e)
+                .settings
+                .as_deref())
+            .map(|s| s.from)
                 && !self.c.plans.refs[p.index()].entries.is_empty()
                 && let (At::Comp(list), Some(_), _) = self.resolve(p, t)
             {

@@ -236,14 +236,11 @@ impl Planning<'_> {
             .iter()
             .any(|def| def.from == PropFrom::Display && def.name != "hide");
         if has_settings
-            && self.tables[t.index()].plans[e.index()]
-                .settings_from
-                .is_none()
+            && self.tables[t.index()].plans[e.index()].settings.is_none()
             && let Some((owner, entry)) = self.sole_entry_owner(t, scope, node)?
         {
             let plan = &mut self.tables[t.index()].plans[e.index()];
-            plan.settings_from = Some(owner);
-            plan.settings_entry = entry;
+            plan.settings = Some(Box::new(SettingsOf { from: owner, entry }));
         }
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
             // An object's label is planned on its own (`plan_label`); an

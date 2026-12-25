@@ -751,12 +751,6 @@ steps:
           references:
               - { ref: "$r[1].P", value: "(1,1)" }
               - { ref: "$r[3].P", value: "(7,3)" }
-expectedFailures:
-    cells:
-        ref: "#3800"
-        reason: "the drag of the third iteration's point, made after the load, is lost at the reload: (3, 3)"
-        fails:
-            - "after step 3 (reload): $r[3].P is"
 ```
 
 ```yaml case
