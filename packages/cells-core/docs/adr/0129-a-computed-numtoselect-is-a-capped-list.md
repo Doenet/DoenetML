@@ -119,15 +119,15 @@ them has a count that is a cell, so they listed NaN or one entry
   the current core's are, so the live entries stay.
 - `<sortIndices>`, a scan and an `<indexOf>`'s targets take one such
   collection, written last, so the live entries are contiguous; any
-  other layout is refused (`cells-unsupported`). A sort, a shuffle and
-  a tally order numbers alone this way; a collection of texts, booleans
-  or points among their operands is refused.
-- An `<indexOf>`, `<argMin>` or `<argMax>` of numbers takes one such
-  collection among its operands, written last, so a position is its
+  other layout is refused (`cells-unsupported`). A sort and a shuffle
+  order numbers, maths, texts and booleans this way, a missing entry
+  after every value, a blank among them; a collection of points among
+  their operands is refused, and texts beside items that are none.
+- An `<indexOf>`, `<argMin>`, `<argMax>` or `<searchSorted>` takes one
+  such collection among its operands, written last, so a position is its
   operand's: the missing value equals no target and is neither least
-  nor greatest, and an argMin or argMax with no live operand is 0.
-  `<searchSorted>` refuses one, as the missing values would read as out
-  of order.
+  nor greatest, and an argMin or argMax with no live operand is 0. Of
+  booleans it is refused.
 - A sort or shuffle of components keeps its order before its hide
   sequence, where the view reads it (`in_order`).
 - Outlining settles an `<indexOf>` or `<searchSorted>` whose `target`
