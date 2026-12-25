@@ -310,7 +310,7 @@ fn marked_responses_of_two_types_are_undecided_after_a_select_or_a_repeat() {
         .unwrap();
         assert!(
             (doc.diagnostics().iter())
-                .any(|d| ["cells-unsupported", "doenet-e0102"].contains(&&*d.code)),
+                .any(|d| ["cells-unsupported", "doenet-e0102"].contains(&d.code)),
             "{read}: {:?}",
             doc.diagnostics()
         );

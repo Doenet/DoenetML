@@ -711,7 +711,7 @@ impl SourceReader<'_> {
                 }
                 if in_case && self.marked_response(k) {
                     return Err(Error::Unsupported(
-                        "`isResponse` in a <conditionalContent> inside a <when> but on the one component of each case, an <else> among them".into(),
+                        "`isResponse` in a <conditionalContent> inside a <when> but on the one component of each case, all of one type, an <else> among them".into(),
                     ));
                 }
                 let cases = d.str(k) == "conditionalContent"
