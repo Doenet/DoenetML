@@ -265,12 +265,6 @@ expect:
         - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
         - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
         - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
-expectedFailures:
-    cells:
-        ref: "#4247"
-        reason: "no advisory"
-        fails:
-            - 'after the load: no accessibility level 2 at "<shortDescription"'
 ```
 
 ## Several

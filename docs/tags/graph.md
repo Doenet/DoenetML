@@ -249,7 +249,7 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
     cells:
-        ref: "#4079"
+        ref: "#4079, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info"
         fails:
             - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
@@ -4478,7 +4478,7 @@ expectedFailures:
             - 'after step 2 (typeText): unexpected info doenet-i0048 at "<text name=\"t\"'
             - 'after step 3 (typeText): unexpected info doenet-i0048 at "<text name=\"t\"'
     cells:
-        ref: "#4238"
+        ref: "#4238, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info while a positionFromAnchor from a value isn't a position"
         fails:
             - 'after step 2 (typeText): no info at "positionFromAnchor=\"$w\""'
