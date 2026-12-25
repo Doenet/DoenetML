@@ -2885,7 +2885,7 @@ mod arity {
                     SymKind::Grid => 33,
                     SymKind::MatrixSize { .. } => 34,
                     SymKind::ListItem => 35,
-                    SymKind::PointInSpace => 153,
+                    SymKind::PointInSpace => 154,
                     SymKind::ListCount => 36,
                     SymKind::TextEquals { .. } => 37,
                     SymKind::TextNumber => 38,
@@ -3003,7 +3003,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 182;
+    const N_TAGS: usize = 183;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
