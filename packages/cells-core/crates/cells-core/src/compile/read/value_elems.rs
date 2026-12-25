@@ -742,6 +742,8 @@ impl SourceReader<'_> {
             && !ty.plays(Role::Award)
             && !ty.plays(Role::ConsiderAsResponses)
             && !self.is_presentation_child(el.node)
+            // A conditional is one only in a `<when>`: here it may hold awards.
+            && self.dast.str(el.node) != "conditionalContent"
             && (self.is_when_value_element(el.node)
                 || shows_notation(ty)
                 // Built, of a plain function too: the value it is.

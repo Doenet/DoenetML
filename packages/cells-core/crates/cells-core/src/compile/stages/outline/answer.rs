@@ -691,6 +691,11 @@ impl Outlining<'_> {
         // (`<math extend="$mi" isResponse/>`) names what it is made from:
         // its extend's reference, else the references it holds (ADR 0098,
         // #2982); a `<list>` is one response, its list of values (#3668).
+        // The types of the components written as responses, and whether a
+        // conditional with no else, a select or a repeat is among them: then
+        // their places are known only as the document runs (TYPES-2.3).
+        let mut types: Vec<ComponentType> = Vec::new();
+        let mut placeless = false;
         let mut list_responses: Vec<(ElemId, NodeId)> = Vec::new();
         let mut entry_lists: Vec<(ElemId, NodeId, ElemId)> = Vec::new();
         for form in &forms {
@@ -714,7 +719,11 @@ impl Outlining<'_> {
                 .unwrap_or_default();
             let mut stack = vec![w_el];
             while let Some(n) = stack.pop() {
-                if n != w_el && self.add_marked_iterations(t, e, n) {
+                if n != w_el
+                    && let Some(each) = self.add_marked_iterations(t, e, n)
+                {
+                    types.extend(each);
+                    placeless = true;
                     continue;
                 }
                 // A choice whose every branch holds one element marked
@@ -730,6 +739,9 @@ impl Outlining<'_> {
                             && self.rd().marked_response(row.written())
                     })
                 {
+                    let (b, y) = ones[0];
+                    types.push(self.outlined(b).elems[y.index()].component_type);
+                    placeless |= d.str(n) == "select";
                     list_responses.push((x, n));
                     continue;
                 }
@@ -774,6 +786,7 @@ impl Outlining<'_> {
                 if !self.rd().marked_response(n) {
                     continue;
                 }
+                types.extend(ComponentType::from_tag(d.str(n)));
                 // Of maths or numbers: one math holding the list. Of texts
                 // written as references: one response of its entries
                 // (#3668). Otherwise (a list of booleans, whose entries a
@@ -863,11 +876,6 @@ impl Outlining<'_> {
         // With an award's `referencesAreResponses`, the references it names
         // are the responses its whens read, and no other (ANSWERS-2.1).
         let selects = !names.is_empty() || !list_responses.is_empty() || !entry_lists.is_empty();
-        // The types of the components written as responses, and whether a
-        // conditional among them has no else: then their places are known
-        // only as the document runs (TYPES-2.3).
-        let mut types: Vec<ComponentType> = Vec::new();
-        let mut placeless = false;
         for &k in &considered {
             let node = self.outlined(t).elems[k.index()].written();
             names.extend(d.children(node).iter().map(|&n| (k, n)));
@@ -1338,21 +1346,24 @@ impl Outlining<'_> {
     /// a `<repeat isResponse>`, each element its body holds, and any other
     /// repeat, each marked `isResponse` in its body. Each is a response per
     /// iteration, made once in the body template, as a repeat a
-    /// `<considerAsResponses>` holds makes them (#3680, #3715). Whether `n`
-    /// is a repeat that marks any.
-    fn add_marked_iterations(&mut self, t: TemplateId, e: ElemId, n: NodeId) -> bool {
-        let Some(x) = self.rd().value_elem(t, n) else {
-            return false;
-        };
+    /// `<considerAsResponses>` holds makes them (#3680, #3715). Their types,
+    /// None where `n` is no repeat that marks any.
+    fn add_marked_iterations(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        n: NodeId,
+    ) -> Option<Vec<ComponentType>> {
+        let x = self.rd().value_elem(t, n)?;
         let row = &self.outlined(t).elems[x.index()];
         let Body::Repeat { template: tb } = row.body else {
-            return false;
+            return None;
         };
         if !matches!(
             row.component_type.structure_kind(),
             Some(StructureKind::Repeat { .. })
         ) {
-            return false;
+            return None;
         }
         let body: Vec<ElemId> = self
             .outlined(tb)
@@ -1393,8 +1404,11 @@ impl Outlining<'_> {
                 inside.extend(d.children(k).iter().rev());
             }
         }
+        let types: Vec<ComponentType> = (marked.iter())
+            .map(|&y| self.outlined(tb).elems[y.index()].component_type)
+            .collect();
         if marked.is_empty() && !whole {
-            return false;
+            return None;
         }
         let made = self
             .settled
@@ -1402,7 +1416,7 @@ impl Outlining<'_> {
             .get(&(t, e))
             .is_some_and(|v| v.iter().any(|&(y, _, _)| y == x));
         if made {
-            return true;
+            return Some(types);
         }
         let mut refs = Vec::new();
         for y in marked {
@@ -1430,7 +1444,7 @@ impl Outlining<'_> {
             .entry((t, e))
             .or_default()
             .push((x, tb, refs));
-        true
+        Some(types)
     }
 
     /// What tells apart the values an answer records (ADR 0098).

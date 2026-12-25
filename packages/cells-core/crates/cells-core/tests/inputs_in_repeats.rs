@@ -276,3 +276,45 @@ fn a_choice_in_a_when_is_what_it_shows() {
     .unwrap();
     assert!((doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"));
 }
+
+/// Responses of two types whose places a select or a repeat leaves to the
+/// run are an error where they are read together (TYPES-2.3); a conditional
+/// with an else fixes them. An award in a conditional in an answer is still
+/// refused, not ignored.
+#[test]
+fn marked_responses_of_two_types_are_undecided_after_a_select_or_a_repeat() {
+    let select = "<select><option><text isResponse>t</text></option><option><text isResponse>t</text></option></select> = t";
+    let repeat =
+        r#"(<repeat for="1 2" valueName="v"><math isResponse>$v</math></repeat>) = (1, 2)"#;
+    let cases = r#"<conditionalContent><case condition="true"><text isResponse>t</text></case><else><text isResponse>t</text></else></conditionalContent> = t"#;
+    for (part, other, undecided) in [
+        (select, "math", true),
+        (repeat, "text", true),
+        (repeat, "math", false),
+        (cases, "math", false),
+    ] {
+        let doc = load(&format!(
+            r#"<answer name="a"><award><when>{part} and <{other} isResponse>x</{other}> = x</when></award></answer><p>$a.currentResponses</p>"#
+        ))
+        .unwrap();
+        let found = (doc.diagnostics().iter()).any(|d| d.code == "doenet-e0091");
+        assert_eq!(found, undecided, "{part} {other}: {:?}", doc.diagnostics());
+        assert!(doc.resolve_path("a").is_some(), "{part}");
+    }
+    // Those a repeat makes, of one type, no reference reads whole yet:
+    // refused, not blank.
+    for read in ["$a", "$a.currentResponses", "$a.submittedResponse"] {
+        let doc = load(&format!(
+            r#"<answer name="a"><award><when>{repeat}</when></award></answer><p>{read}</p>"#
+        ))
+        .unwrap();
+        assert!(
+            (doc.diagnostics().iter())
+                .any(|d| ["cells-unsupported", "doenet-e0102"].contains(&&*d.code)),
+            "{read}: {:?}",
+            doc.diagnostics()
+        );
+    }
+    let doc = load(r#"<answer name="a"><conditionalContent condition="true"><award><math>1</math></award></conditionalContent></answer>"#).unwrap();
+    assert!((doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"));
+}
