@@ -235,3 +235,20 @@ fn a_repeat_s_value_and_an_index_show_by_the_entry_s_settings() {
         );
     }
 }
+
+/// What is written on an item comes before the list's own settings
+/// (LISTS-1.5), of a `<math>` in a list of numbers too (#4277); what a
+/// named value brings comes after.
+#[test]
+fn a_math_written_in_a_list_of_numbers_shows_by_its_own_digits() {
+    let doc = load(
+        r#"<math name="m" displayDigits="5">1.234567</math>
+<list name="l" type="number" displayDigits="2"><math displayDigits="5">1.234567</math> 1.234567 $m</list>
+<p name="p">$l|$l[1]|$l[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "1.2346, 1.2, 1.2|1.2346|1.2"
+    );
+}

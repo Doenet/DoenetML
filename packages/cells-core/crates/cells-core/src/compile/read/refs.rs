@@ -1658,6 +1658,31 @@ impl<'a> SourceReader<'a> {
         e: ElemId,
         depth: u8,
     ) -> Option<bool> {
+        // One question (`depth` 0) asks of each shape once: shapes that
+        // name points of one another, or of themselves, would be asked of
+        // twice as often at each step, and without end.
+        if depth == 0 {
+            ar.spatial_asked.clear();
+        }
+        if let Some(&known) = ar.spatial_asked.get(&(t, e)) {
+            return known;
+        }
+        // While it is being answered it adds nothing to its own answer.
+        ar.spatial_asked.insert((t, e), None);
+        let answer = self.written_spatial_of(ar, t, e, depth);
+        ar.spatial_asked.insert((t, e), answer);
+        answer
+    }
+
+    /// [`written_spatial`](Self::written_spatial), asked of a shape for the
+    /// first time.
+    fn written_spatial_of(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        depth: u8,
+    ) -> Option<bool> {
         let d = self.dast;
         let el = self.elem(t, e);
         // An element no source writes (a copy's clone) writes no point.

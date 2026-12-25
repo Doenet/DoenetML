@@ -1149,6 +1149,9 @@ pub enum SymKind {
         ///
         /// [`Flags::shows_rounded_digits`]: crate::components::Flags::shows_rounded_digits
         rounded: bool,
+        /// Its text writes scripts with `_` and `^`, not in Unicode: a
+        /// math input's `text` (`x^2`, `7 * 10^(-10)`, #3603).
+        plain: bool,
     },
     // An ODE system (`<odeSystem>`, ADR 0118). Inputs, both: the
     // independent variable (a math cell holding a symbol), its initial
@@ -2765,6 +2768,7 @@ mod arity {
                 latex: false,
                 number: false,
                 rounded: false,
+                plain: false,
             }),
             OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
             OpSpec::Vec(VecOp::RegularVertex),
