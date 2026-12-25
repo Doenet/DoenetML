@@ -3329,16 +3329,6 @@ steps:
           diagnostics:
               - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
               - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4317"
-        reason: "no warning at the input, which writes the entry"
-        fails:
-            - 'after the load: no warning at "$bl[1]"'
-            - "after step 1 (typeMath): q shows"
-            - 'after step 1 (typeMath): no warning at "$bl[1]"'
-            - "after step 2 (typeMath): q shows"
-            - 'after step 2 (typeMath): no warning at "$bl[1]"'
 ```
 
 ```yaml case

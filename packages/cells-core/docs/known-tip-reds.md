@@ -25,13 +25,21 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `tests/valueless_in_value_tag.rs`, `a_text_of_a_valueless_component_loads_with_an_error`: a `<text>` of a repeat is its items now (`1, 2`), where the test wants a blank with `doenet-w0203`. It looks intended, and the test out of date | 46b4b3f74 (#3847, #4563), checked against its parent | its session, session_019Xq7C4iHidgyort2H8j3ev | routed | 2026-12-25 03:15, a334e65c8 |
-| Parity lock, `docs/reference/tally.mdx:160`, 5 style differences: no chart has its border. The core doesn't send `showBorder`, whose default is true | an older gap, which shows since the tally's chart has its data (ab415bd90, by reading) | that commit's session, session_019Xq7C2P5kFwKE5HxdSeb8W | routed | 2026-12-25 03:15, a334e65c8 |
-| Perf gate counts, for each element: `load_peak_bytes` 24 more on breadth, 25 on coords, 48 on refs; `load_bytes` 60 more on breadth, 38 on coords, 106 on refs. Not re-recorded | stream 6's table: 89806c95e (`capped`); a4aafff95 and 5efa33c9b (`load_bytes`, accepted) | 18b for `capped`; stream 6 re-records the accepted ones | owned | 2026-12-25 03:15, a334e65c8 |
+| `src/test/principles/runCase.test.ts`, "a graph itself, and a legend in it" (cells): its legend has two labels and its graph one style, so the second label has the new warning. The core is right; the test's input wants one label | ad5a53089 (#4081, #4707), by reading | a one-line edit, sent to the orchestrator | routed | 2026-12-25 05:30, a24856576 |
+| Parity lock, `docs/reference/problem.mdx:115`, 2 differences: the heading of a boxed section with nothing to score has the completed color | CORE-REQUESTS row 244 | stream 19 | fixed in `881918d51` | 2026-12-25 05:44, a24856576 |
+| Perf gate counts (not run in pass 26: stream 6 runs the gate on its cut), for each element: `load_peak_bytes` 24 more on breadth, 25 on coords, 48 on refs; `load_bytes` 60 more on breadth, 38 on coords, 106 on refs. Not re-recorded | stream 6's table: 89806c95e (`capped`); a4aafff95 and 5efa33c9b (`load_bytes`, accepted) | 18b for `capped`; stream 6 re-records the accepted ones | owned | 2026-12-25 03:15, a334e65c8 |
 
 A constant 12 allocations and 48 kept bytes a load are not a growth, and wait to be re-recorded with the rest: 10 of the allocations are from 6acad927b (#2987, bisected natively), the rest is not traced.
 
-**The viewer loads pruned, the spec runner unpruned.** So a case that passes doesn't show that the viewer draws the same. Stream 19's comparison of the two on a334e65c8: 171 of the 7308 cases and docs examples differ. 73 are real (48 cases, 25 docs examples), 97 are probably harmless (a slider's `numItems`, html id hashes, a legend label's whitespace), and 1 is no pruning difference. Stream 19 is fixing them.
+**The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on a24856576, at the load and after each step and reload: 11 of the 7308 cases and docs examples differ, from 171 on a334e65c8. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and in 4 the pruned load lists something as writable that the unpruned one doesn't: `open` of a disabled section (actions.md, inheritance.md, slider.md) and `anchor` of an update-value button's label (graph.md). Whether a write gets through there isn't checked.
+
+## Pass 26 (a24856576, the next checkpoint's cut)
+
+Cargo 2519/0 in the `wasm-release` profile, `tests/pruned_view.rs` included, fmt and clippy clean; cells cases 5473 with no unmarked failure and 2 drifts; docs examples 4990/4990 with 3 drifts; PreTeXt 1838/1838; i18n 2470/2470; doenetml-core 271/271; the rest of `src/test/principles` 8858 passed, 1 failed (above); parity lock 2 new differences (above) and 9 records gone: 2 "CI only" ones, kept, and a chart's 7, whose last 2 lines are removed. JS cases 5473/5473 on 51b0534ed, an ancestor by 8 commits. No known failure hides a stop of the core. The wasm is 8799 kB, 2457 kB at brotli 11.
+
+Drifts, all settled on the tip: a `<math>` made from an atom or an ion was an empty error box with no reason given, and since 120026f75 has its `doenet-e0065` (#4654, checked against its parent); a sort of a shuffle has the shuffle's error at its own tag; the docs examples of constrainTo, sign and p pass.
+
+Fixed since pass 25: the valueless test (updated); a chart's border (89d92a3fe); an edit replaced from elsewhere (#4434, 9780613e2 and 6b9ac88d4), checked on both cores with math and text inputs through reloads.
 
 ## Pass 25 (a334e65c8)
 

@@ -17,6 +17,9 @@ use serde_json::Value;
 const REPEAT: &str = r#"<setup><repeatForSequence name="r" length="$n" valueName="v"><number>$v</number></repeatForSequence></setup>"#;
 const COLLECT: &str = r#"<setup><repeatForSequence name="s" length="$n" valueName="v"><group><number>$v</number></group></repeatForSequence><collect name="r" from="$s" componentType="number"/></setup>"#;
 
+const MATHS: &str = r#"<setup><repeatForSequence name="r" length="$n" valueName="v"><math>x+$v</math></repeatForSequence></setup>"#;
+const TEXTS: &str = r#"<setup><repeatForSequence name="r" length="$n" valueName="v"><text>t$v</text></repeatForSequence></setup>"#;
+
 /// Each reader of a list, with the longest list it takes.
 const READERS: [(&str, usize); 17] = [
     ("<sort>$r</sort>", 200),
@@ -238,6 +241,25 @@ fn a_list_that_grows_is_the_list_loaded_as_long() {
             grows(&[50, 120, 10], collection, body, most, unpruned);
         }
     });
+}
+
+#[test]
+fn a_list_of_maths_or_texts_grows_alike() {
+    for body in [
+        r#"<sort type="TYPE">$r</sort>"#,
+        r#"<shuffle type="TYPE">$r</shuffle>"#,
+        r#"<list type="TYPE">$r</list>"#,
+    ] {
+        for (collection, ty) in [(MATHS, "math"), (TEXTS, "text")] {
+            grows(
+                &[41, 60, 10],
+                collection,
+                &body.replace("TYPE", ty),
+                60,
+                pruned,
+            );
+        }
+    }
 }
 
 /// An element can't be compiled to read a list of any length: past that a

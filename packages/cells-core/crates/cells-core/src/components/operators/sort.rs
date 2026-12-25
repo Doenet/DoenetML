@@ -549,15 +549,22 @@ pub(crate) fn wire_order(
         None => mode_of(ty, &ops)?,
     };
     // A collection whose count only the run knows: its items are live
-    // entries of a capped list. Numbers alone, whose order puts the
-    // missing value after every number; a `<sortIndices>`'s positions only
+    // entries of a capped list, whose order puts the missing value after
+    // every other; texts only where each is one, as another's text of the
+    // missing value would be a word. A `<sortIndices>`'s positions only
     // where one collection comes last, so a position is its operand's.
-    if !counts.is_empty() && (mode != Mode::Number || (out == Out::Indices && !trailing)) {
+    let ordered = match mode {
+        Mode::Number => true,
+        Mode::Point => false,
+        Mode::Text => by_prop.is_none() && all_texts(&ops),
+        Mode::Math | Mode::Boolean => by_prop.is_none(),
+    };
+    if !counts.is_empty() && (!ordered || (out == Out::Indices && !trailing)) {
         return Err(Error::Unsupported(format!(
             "a <{}> of a collection whose count a value gives, beside {}",
             ty.tag(),
-            if mode != Mode::Number {
-                "items that are no numbers: only numbers are ordered so"
+            if !ordered {
+                "`sortByProp`, points, or items read as texts that are none"
             } else {
                 "operands after it or another such collection: write one, last"
             }
@@ -653,18 +660,18 @@ pub(crate) fn wire_order(
         };
         let drawn = out == Out::Shuffled;
         let order = if drawn && !counts.is_empty() {
-            // Those holding a value first, in the order drawn (an order puts
-            // the missing value last).
-            let zero = wiring.hidden(Source::constant(0.0));
-            let drawn = live_draws(&mut wiring, n, ctx.live_cap(), &starts);
-            let keys: Vec<Port> = drawn
-                .into_iter()
-                .zip(&cells)
-                .map(|(u, c)| {
-                    let z = wiring.hidden(Source::computed(OpSpec::Mul, vec![zero, c[0]]));
-                    wiring.hidden(Source::computed(OpSpec::Add, vec![u, z]))
-                })
-                .collect();
+            // Those within their collection's count first, in the order
+            // drawn: one past it comes after every number drawn.
+            let cap = ctx.live_cap();
+            let mut keys = live_draws(&mut wiring, n, cap, &starts);
+            for (&q, &at) in counts.iter().zip(&starts) {
+                let q = wiring.hidden(Source::reference(q));
+                for (j, key) in keys[at..at + cap].iter_mut().enumerate() {
+                    let k = wiring.hidden(Source::constant((j + 1) as f64));
+                    let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![q, k]));
+                    *key = wiring.hidden(Source::computed(OpSpec::Add, vec![*key, over]));
+                }
+            }
             order_ports(&mut wiring, false, &keys)
         } else {
             order_ports(&mut wiring, drawn, &keys)
@@ -785,6 +792,12 @@ pub(crate) fn wire_order(
         );
     }
     Ok((wiring, live_len))
+}
+
+/// Whether each of `ops` is a text as it is, none made one.
+pub(crate) fn all_texts(ops: &[Operand]) -> bool {
+    ops.iter()
+        .all(|o| o.blank || o.kind == ValueKind::Text || matches!(o.entry, ListEntry::Text(..)))
 }
 
 /// The type a `<sort>` or `<shuffle>` compares by, for LISTS-2.5: a number

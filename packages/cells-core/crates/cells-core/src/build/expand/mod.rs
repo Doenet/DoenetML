@@ -229,6 +229,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The copies of a type with a list that wait for the collects: of an
     /// item a collect gathers, or of such a copy (`copies_gathered`).
     pub(in crate::build) waiting: Vec<Instance>,
+    /// The lists with an entry that names an item a collect gathers
+    /// (`gathered_row_givers`).
+    pub(in crate::build) rows_waiting: Vec<Instance>,
     /// Bare copies of a collect, given copies of what it gathers once it
     /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
     pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
@@ -866,6 +869,7 @@ impl<'c> Builder<'c> {
             entry_flags: Vec::new(),
             collects_done: false,
             waiting: Vec::new(),
+            rows_waiting: Vec::new(),
             collect_copies: Vec::new(),
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
@@ -1631,6 +1635,7 @@ impl<'c> Builder<'c> {
         for (copy, collect, scope) in std::mem::take(&mut self.collect_copies) {
             self.copy_gathered(copy, collect, scope);
         }
+        self.gathered_row_givers();
         let pointlists = std::mem::take(&mut self.pointlists);
         for comp in pointlists {
             if let Err(e) = self.expand_pointlist(comp) {
