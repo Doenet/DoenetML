@@ -1342,6 +1342,13 @@ impl Outlining<'_> {
             };
             match ch {
                 Child::Elem(c) => {
+                    // A copied spreadsheet gets a grid of its own
+                    // (`add_sheet_grids`), and an extended one shares it.
+                    if crate::components::containers::spreadsheet::placement::is_grid(
+                        self.outlined(ft).elems[c.index()].component_type,
+                    ) {
+                        continue;
+                    }
                     // A copy among the children has its clones first; a
                     // clone takes the type outlining settled for its original.
                     if self.is_container_copy(ft, c) {

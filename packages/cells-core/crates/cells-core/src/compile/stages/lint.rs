@@ -72,6 +72,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(unpaired_legend_labels(dast, &shown, &names));
     list.extend(ignored_attributes(dast, &shown));
     list.extend(stray_children(dast, &shown));
+    list.extend(content_after_a_run(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -813,6 +814,40 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
     }
     out.extend(in_mode);
     out
+}
+
+/// A warning at each answer with content after its run of it
+/// (`doenet-w0107`), which is compared with nothing (ANSWERS-1.3).
+fn content_after_a_run(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let runs = d.answer_runs().into_iter();
+    runs.filter(|r| !r.after.is_empty() && !shown.contains(&r.answer))
+        .map(|r| {
+            let mut children: Vec<String> = Vec::new();
+            for &k in &r.after {
+                let name = match d.kind(k) {
+                    NodeKind::Element => format!("`<{}>`", d.str(k)),
+                    NodeKind::Macro => format!("`${}`", d.macro_written(k)),
+                    _ => "string".to_string(),
+                };
+                if !children.contains(&name) {
+                    children.push(name);
+                }
+            }
+            let children = children.join(", ");
+            Diagnostic {
+                args: crate::diagnostics::texts(vec![
+                    ("componentType", "answer".to_string()),
+                    ("children", children.clone()),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0107",
+                    Some(r.answer),
+                    format!("Invalid children for `<answer>`: Found invalid children: {children}"),
+                )
+            }
+        })
+        .collect()
 }
 
 /// A child written where it isn't taken, a warning at the tag that holds it

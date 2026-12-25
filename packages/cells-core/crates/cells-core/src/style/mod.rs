@@ -11,6 +11,7 @@
 //! attributes over it ([`crate::Document::selected_style`]).
 
 use crate::fx::HashMap;
+use crate::order::Gather;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -90,7 +91,7 @@ fn palette_styles(p: usize) -> BTreeMap<u32, Style> {
         .iter()
         .enumerate()
         .map(|(i, s)| (i as u32 + 1, Style::preset(s)))
-        .collect()
+        .gathered()
 }
 
 /// The style tables of a document: one per element that is a scope (the

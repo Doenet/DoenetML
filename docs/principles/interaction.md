@@ -4298,7 +4298,7 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
     cells:
         ref: "#3220"
-        reason: "n takes 3.7 and keeps it; the slider snaps only what it shows"
+        reason: "n takes 3.7 and keeps it; a request names the value written, not which of the inputs bound to it was typed in, which decides whether the slider snaps it"
         fails:
             - "after step 1 (typeMath): shows"
 ```
