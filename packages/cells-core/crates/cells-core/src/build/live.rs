@@ -92,12 +92,13 @@ impl SlotCells {
             });
             stack.extend(hide.map(|s| self.cell_of(s)));
             let ty = x.components.component_type[c.index()];
-            let node = x.components.dast_node[c.index()];
-            if ty.tag() == "mathInput"
-                && !node.is_none()
-                && x.compiled.dast.attr_peek(node, "list").is_some()
-                && let Some(pi) = ty.prop_index("numItems")
-            {
+            // An extend of one is one too (#4680).
+            let list_input = ty.tag() == "mathInput"
+                && std::iter::successors(Some(c), |&r| x.components.referent(r)).any(|r| {
+                    let node = x.components.dast_node[r.index()];
+                    !node.is_none() && x.compiled.dast.attr_peek(node, "list").is_some()
+                });
+            if list_input && let Some(pi) = ty.prop_index("numItems") {
                 stack.push(self.cell_of(x.slots().slot(c, pi)));
             }
             givers.extend(x.components.held(c));
@@ -109,11 +110,8 @@ impl SlotCells {
         if !overrides.is_empty() {
             for c in CompIdx::below(x.components.dast_node.len()) {
                 let node = x.components.dast_node[c.index()];
-                stack.extend(
-                    (0..crate::style::OVERRIDES.len() as u8)
-                        .filter_map(|k| overrides.get(&(node, k)))
-                        .map(|port| self.cell_of(x.slots().slot(c, port.index()))),
-                );
+                let ports = overrides.get(&node).into_iter().flatten();
+                stack.extend(ports.map(|(_, port)| self.cell_of(x.slots().slot(c, port.index()))));
             }
         }
         // What decides which components a collect gathers, read once it is

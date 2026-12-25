@@ -341,6 +341,9 @@ impl Document {
             }
             // A count no repeat follows (a text's items, #2988) takes no
             // rebuild of its own, but may go past what reads it takes.
+            let texts_changed = (tick.changed.iter()).any(|c| {
+                self.built.value_types.get(c.index()) == Some(&crate::program::ValueType::Text)
+            });
             let grown = |doc: &Self| (doc.built.past_cap()).any(|(node, ..)| !past.contains(&node));
             if !self.structure_settled() || grown(self) {
                 match self.rebuild_for_request(past) {
@@ -378,6 +381,15 @@ impl Document {
                         tick.dropped = refused;
                     }
                 }
+            }
+            // A list now shorter, or a text of fewer items: what was an
+            // error for its length may read it.
+            if (tick.rebuilt || texts_changed)
+                && let Some(passes) = self.recompile_for_shorter()
+            {
+                tick.rebuilt = true;
+                tick.rebuild_passes += passes;
+                tick.changed.clear();
             }
         }
         tick

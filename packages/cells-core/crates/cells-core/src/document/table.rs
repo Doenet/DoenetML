@@ -121,6 +121,10 @@ pub struct ComponentTable {
     /// The cells of the style overrides a component writes as a reference,
     /// by the key's position in `style::OVERRIDES` (#3010).
     pub style_cells: crate::fx::HashMap<(CompIdx, u8), CellIdx>,
+    /// The cells of the values a `<styleDefinition>` or `<stylePalette>`
+    /// writes as a reference, by its node and setting
+    /// (`style::setting_key`), which the scopes' tables are made of (#4203).
+    pub(crate) scope_style_cells: std::collections::BTreeMap<(NodeId, u8), CellIdx>,
 }
 
 impl ComponentTable {
@@ -258,14 +262,14 @@ impl ComponentTable {
     /// reaches (an iterate's tuple) is not rendered.
     /// The third: drawn in text as its value
     /// ([`Flags::value_in_text`](crate::components::Flags)): a function or
-    /// a line outside a graph.
+    /// a line outside a graph, or in math notation.
     pub fn placement(&self, root: CompIdx) -> (Vec<bool>, Vec<bool>, Vec<bool>) {
         use crate::components::Renders;
         let n = self.component_type.len();
         let (mut rendered, mut in_sticky) = (vec![false; n], vec![false; n]);
         let mut as_value = vec![false; n];
-        let mut stack = vec![(root, false, false)];
-        while let Some((c, in_graph, sticky)) = stack.pop() {
+        let mut stack = vec![(root, false, false, false)];
+        while let Some((c, in_graph, notation, sticky)) = stack.pop() {
             let ty = self.component_type[c.index()];
             match ty.renders() {
                 // One the view reads for its parent: placed, its parts not,
@@ -283,18 +287,20 @@ impl ComponentTable {
                 _ => {}
             }
             rendered[c.index()] = true;
-            as_value[c.index()] = !in_graph && ty.def().flags.value_in_text;
+            as_value[c.index()] = (!in_graph || notation) && ty.def().flags.value_in_text;
             in_sticky[c.index()] = sticky;
             // Its children are parts it draws.
             if ty.renders() == Renders::InGraphAlone {
                 continue;
             }
-            let in_graph = in_graph || ty.graph_bounds().is_some() || ty.is_notation();
+            // Math notation holds what a graph draws, by its value.
+            let notation = notation || ty.is_notation();
+            let in_graph = in_graph || ty.graph_bounds().is_some() || notation;
             let sticky = sticky || ty.is_sticky_group();
             let start = self.child_start[c.index()] as usize;
             for e in &self.child_list[start..start + self.child_count[c.index()] as usize] {
                 if let Some(k) = e.as_comp() {
-                    stack.push((k, in_graph, sticky));
+                    stack.push((k, in_graph, notation, sticky));
                 }
             }
         }

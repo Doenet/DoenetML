@@ -106,6 +106,13 @@ impl<'c> Builder<'c> {
                 inst.iface_comps.push(ic);
             }
         }
+        if !def.reactive {
+            // A name in the picks that is a conditional stands for what that
+            // shows, by a stand-in of its own (`picked_now`).
+            for name in &def.used {
+                self.members(def, name, &inst);
+            }
+        }
         self.comp_choice.insert(comp, self.choice_insts.len());
         self.choice_insts.push(inst);
         Ok(kids)

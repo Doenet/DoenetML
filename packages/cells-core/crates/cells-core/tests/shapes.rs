@@ -444,6 +444,33 @@ fn a_coordinate_of_a_live_math_shows_its_symbols() {
     );
 }
 
+/// A point is attracted or constrained to the nearest point an
+/// `<intersection>` holds now, to none while it holds none, and to one point
+/// of a list or of a shape (`$i[2]`, `$s.vertices[2]`).
+#[test]
+fn a_point_is_held_to_the_points_of_an_intersection() {
+    let mut doc = load(
+        r#"<graph decorative><line name="l" through="(0,0) (1,1)"/><circle name="c" center="(1,1)" radius="1"/>
+        <intersection name="i">$l $c</intersection><polygon name="s" vertices="(1,2) (4,6) (7,1)"/>
+        <point name="P" x="0.3" y="0.25"><attractTo>$i</attractTo></point>
+        <point name="Q" x="2" y="3"><constrainTo>$i</constrainTo></point>
+        <point name="R" x="2" y="3"><constrainTo>$i[1]</constrainTo></point>
+        <point name="S" x="4" y="5.9"><attractTo>$s.vertices[2]</attractTo></point></graph>
+        <mathInput name="r" bindValueTo="$c.radius"><label>r</label></mathInput>
+        <p name="p">$P|$Q|$S</p><p name="q">$Q.constraintUsed</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(0.293, 0.293)|(1.71, 1.71)|(4, 6)"
+    );
+    common::move_points(&mut doc, "Q", &[("x", "y")], &[(0.0, 0.2)]);
+    common::move_points(&mut doc, "P", &[("x", "y")], &[(3.0, 5.0)]);
+    assert_eq!(common::text(&doc, "p"), "(3, 5)|(0.293, 0.293)|(4, 6)");
+    assert_eq!(common::text(&doc, "q"), "true");
+}
+
 /// A math of a repeat's value, as a point, a vector or a circle's center:
 /// the value has no node, which the load read (a panic).
 #[test]

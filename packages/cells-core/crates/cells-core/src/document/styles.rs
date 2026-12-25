@@ -3,11 +3,27 @@
 //! over it, as the JavaScript core's `styleNumber` and `selectedStyle`.
 
 use super::*;
-use crate::style::{OVERRIDES, Scope, Style, StyleTables, checked_value};
+use crate::style::{
+    LiveSettings, OVERRIDES, ReaderOverrides, Scope, Style, StyleTables, checked_value,
+};
 use std::borrow::Cow;
 
 /// A style, every key and its value.
 type StyleMap = serde_json::Map<String, serde_json::Value>;
+
+/// What a document's style tables are made of besides its source, and the
+/// tables made so, in place of the load's.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Restyled {
+    /// The reader's overrides, the last layer of every scope's table
+    /// (`set_style_overrides`, INHERITANCE-1.13).
+    reader: Option<ReaderOverrides>,
+    /// The values the author wrote as references, as they are now
+    /// (#4203).
+    live: LiveSettings,
+    /// The tables, where either gives something.
+    tables: Option<std::sync::Arc<StyleTables>>,
+}
 
 /// Styles, as a reader resolves them.
 impl Document {
@@ -138,10 +154,106 @@ impl Document {
             .map(f64::round)
     }
 
-    /// The style tables: the load's, with the reader's overrides over
-    /// them where there are any.
+    /// The style tables: the load's, or those made with the values
+    /// written as references and the reader's overrides, where there are
+    /// any.
     fn style_tables(&self) -> &StyleTables {
-        self.reader_styles.as_deref().unwrap_or(&self.loaded.styles)
+        (self.restyled.tables.as_deref()).unwrap_or(&self.loaded.styles)
+    }
+
+    /// Make the tables again from the source, the values written as
+    /// references and the reader's overrides, and the words the program
+    /// reads from them: the cells whose words changed.
+    pub(super) fn restyle(&mut self) -> Vec<CellIdx> {
+        let Restyled { reader, live, .. } = &self.restyled;
+        let settled = match &self.loaded.style_source {
+            Some(compiled) if !live.is_empty() => {
+                Some(crate::style::settle(&compiled.dast, live).0)
+            }
+            _ => None,
+        };
+        let tables = match reader {
+            Some(r) => Some(r.over(settled.as_ref().unwrap_or(&self.loaded.styles))),
+            None => settled,
+        };
+        self.restyled.tables = tables.map(std::sync::Arc::new);
+        self.restyle_words()
+    }
+
+    /// Make the words the program reads from the style tables again: a
+    /// style's words, read through a reference, follow the tables (ADR
+    /// 0126, decision 2). The cells that changed.
+    fn restyle_words(&mut self) -> Vec<CellIdx> {
+        let mut changed = Vec::new();
+        if self.built.program.style_texts.is_empty() {
+            return changed;
+        }
+        let tables = self.style_tables().clone();
+        let built = &mut self.built;
+        built.program.restyle(&tables, &mut built.sym);
+        let mut sym = crate::program::SymRun {
+            state: &mut built.sym,
+            engine: &mut self.math.engine,
+            texts: Some(crate::program::Texts {
+                strings: &mut built.strings,
+                interned: &mut built.interned,
+                added: &mut self.session.runtime_strings,
+                typed: &self.session.typed,
+            }),
+        };
+        (built.program).run_all_tracking(&mut sym, &mut built.cells, &mut changed);
+        changed
+    }
+
+    /// After a rebuild, whose program has the words of the load's tables:
+    /// those of the tables made since.
+    pub(super) fn restyle_rebuilt(&mut self) {
+        if self.restyled.tables.is_some() {
+            self.restyle_words();
+        }
+    }
+
+    /// The values a `<styleDefinition>` or a `<stylePalette>` writes as a
+    /// reference, as they are now: a blank one has none.
+    fn live_settings(&self) -> LiveSettings {
+        (self.components.scope_style_cells.iter())
+            .filter_map(|(&at, &cell)| {
+                let kind = crate::style::setting_key(at.1)
+                    .map_or(crate::style::table::Kind::Text, |key| key.kind());
+                Some((at, self.style_cell_text(kind, cell)?))
+            })
+            .collect()
+    }
+
+    /// Where a tick changed a value a `<styleDefinition>` or a
+    /// `<stylePalette>` writes as a reference, the scopes' tables made
+    /// again, and what reads their words (#4203), folded into `out`.
+    pub(super) fn follow_styles(&mut self, out: &mut crate::tick::TickOutcome) {
+        if self.components.scope_style_cells.is_empty() {
+            return;
+        }
+        let live = self.live_settings();
+        if live == self.restyled.live {
+            return;
+        }
+        self.restyled.live = live;
+        let words = self.restyle();
+        if !out.rebuilt {
+            let seen: crate::fx::HashSet<CellIdx> = out.changed.iter().copied().collect();
+            out.changed
+                .extend(words.into_iter().filter(|c| !seen.contains(c)));
+        }
+        // A repeat may count, or a condition compare, a style's words.
+        if !self.structure_settled() {
+            match self.rebuild() {
+                Ok(passes) => {
+                    out.rebuilt = true;
+                    out.rebuild_passes += passes;
+                    out.changed.clear();
+                }
+                Err(e) => self.refuse(out, &e, &[]),
+            }
+        }
     }
 
     /// Give the reader's style overrides (`styleOverrides`,
@@ -152,19 +264,12 @@ impl Document {
         let parsed = match json {
             Some(text) => {
                 let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
-                crate::style::ReaderOverrides::of(&v)
+                ReaderOverrides::of(&v)
             }
             None => None,
         };
-        self.reader_styles = parsed.map(|r| std::sync::Arc::new(r.over(&self.loaded.styles)));
-        // A style's words, read through a reference, follow the reader's
-        // styles too (ADR 0126, decision 2).
-        if !self.built.program.style_texts.is_empty() {
-            let tables = self.style_tables().clone();
-            let built = &mut self.built;
-            built.program.restyle(&tables, &mut built.sym);
-            self.recompute();
-        }
+        self.restyled.reader = parsed;
+        self.restyle();
         Ok(())
     }
 
@@ -243,6 +348,9 @@ impl Document {
         n: f64,
         reads: &mut Vec<CellIdx>,
     ) -> StyleMap {
+        // What the scope's table is made of: a change of one draws `c`
+        // again (#4203).
+        reads.extend(self.components.scope_style_cells.values());
         let mut style: Style = self.style_scope(c).style(n);
         let mut over = Style::default();
         for (i, key) in OVERRIDES.into_iter().enumerate() {
@@ -253,7 +361,7 @@ impl Document {
                 // none, is read as not written.
                 if let Some(&cell) = self.components.style_cells.get(&(r, i as u8)) {
                     reads.push(cell);
-                    if let Some(text) = self.style_cell_text(key, cell)
+                    if let Some(text) = self.style_cell_text(key.kind(), cell)
                         && let Ok(val) = checked_value(key, &text, false)
                     {
                         over.set(key, val, None);
@@ -279,14 +387,14 @@ impl Document {
         style.resolved_map()
     }
 
-    /// The value of style override `key`'s cell as the text a literal
-    /// would be; none for no value.
-    fn style_cell_text(&self, key: crate::style::Key, cell: CellIdx) -> Option<String> {
+    /// The value of a style setting's cell, one that takes a `kind`, as the
+    /// text a literal would be; none for no value.
+    fn style_cell_text(&self, kind: crate::style::table::Kind, cell: CellIdx) -> Option<String> {
         let v = self.cells[cell.index()];
         if crate::program::is_missing(v) || v.is_nan() {
             return None;
         }
-        Some(match key.kind() {
+        Some(match kind {
             crate::style::table::Kind::Text => self.text_value(cell),
             crate::style::table::Kind::Boolean => (v != 0.0).to_string(),
             crate::style::table::Kind::Number => v.to_string(),
