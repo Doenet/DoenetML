@@ -4,6 +4,8 @@ nothing entered earns no credit (ANSWERS-1.9): cells 111 · essential 36 · cons
 matchBlanks (ANSWERS-1.9): cells 94 · essential 31 · constant 23 · instrs 38 · components 18
 an outside input is no response of an answer with an input: cells 187 · essential 63 · constant 43 · instrs 79 · components 30
 a response no award reads leaves justSubmitted true: cells 102 · essential 39 · constant 23 · instrs 38 · components 13
+a response a branch not picked reads leaves justSubmitted true: cells 62 · essential 23 · constant 17 · instrs 21 · components 15
+a response in an undecided part of a condition clears justSubmitted: cells 74 · essential 23 · constant 16 · instrs 34 · components 9
 an outside text input is credited at the submission: cells 54 · essential 18 · constant 19 · instrs 16 · components 6
 a bare answer makes the math input it reads: cells 41 · essential 12 · constant 16 · instrs 12 · components 3
 an input child is the response, and credit waits for the next submit: cells 41 · essential 12 · constant 16 · instrs 12 · components 3

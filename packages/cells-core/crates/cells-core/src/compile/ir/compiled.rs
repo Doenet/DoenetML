@@ -116,6 +116,9 @@ pub(crate) struct Plans {
     /// The answers whose implicit input takes a list (ANSWERS-1.8), by
     /// node.
     pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
+    /// Each input written elsewhere with `forAnswer` and the answer it
+    /// names (answer.for-answer), by node.
+    pub(crate) for_answers: Arc<[(crate::dast::NodeId, crate::dast::NodeId)]>,
     /// The style numbers given by a value that is 0 unless something
     /// writes it, for the check's verdict (ADR 0126, decision 5).
     pub(crate) style_zero: Vec<StyleZero>,

@@ -164,6 +164,9 @@ pub(in crate::compile) struct Arenas {
     /// The answers whose implicit input takes a list, as their content
     /// is one (ANSWERS-1.8), by node.
     pub(in crate::compile) list_answers: Vec<NodeId>,
+    /// Each input written elsewhere with `forAnswer` and the answer it
+    /// names, by node.
+    pub(in crate::compile) for_answers: Vec<(NodeId, NodeId)>,
     /// Every string's canonical id, over the DAST table and then
     /// `extra_strings`; built when first needed. A cache.
     string_ids: Option<HashMap<String, StrId>>,
