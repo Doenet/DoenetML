@@ -1814,13 +1814,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// parameter (ADR 0049). Its text for the engine is spelled from the
     /// tokens.
     pub(crate) fn sym_tokens(&mut self, toks: &[Token]) -> Result<Source> {
+        let id = self.sym_tokens_id(toks)?;
+        Ok(Source::sym_expr(id, crate::program::Post::None))
+    }
+
+    /// [`Self::sym_tokens`]' expression.
+    pub(crate) fn sym_tokens_id(&mut self, toks: &[Token]) -> Result<ExprId> {
         let src = MathSrc(&[]);
         let id = self.p.rd.parse_tokens(&mut self.p.ar, toks, src)?;
         self.p
             .ar
             .sym_text
             .insert(id, SymText::Spelled(crate::compile::read::spelled(toks)));
-        Ok(Source::sym_expr(id, crate::program::Post::None))
+        Ok(id)
     }
 
     /// The objects `nodes` name, each a reference to it: an element

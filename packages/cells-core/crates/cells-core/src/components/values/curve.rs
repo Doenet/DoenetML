@@ -862,6 +862,38 @@ pub(crate) fn formula_binds(attrs: &Attrs) -> Option<Vec<String>> {
     Some(names)
 }
 
+/// A function's formula `nodes`: an evaluation in it that is not inlined
+/// (ADR 0088) read as it applies its function (`applied`), so one of a
+/// function with no formula, at the formula's variable, has its value
+/// wherever the formula is evaluated.
+fn formula_math(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[crate::dast::NodeId],
+    mt: &MathText,
+) -> Result<crate::compile::api::ExprId> {
+    if !mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
+        return ctx.sym_math(nodes, mt);
+    }
+    let (mut toks, _) = ctx.math_tokens(nodes)?;
+    let mut any = false;
+    for tok in &mut toks {
+        if let Token::Cell(p) = tok
+            && ctx.ref_prop_name(*p).is_none()
+            && ctx
+                .reference_type(*p)?
+                .is_some_and(|ty| ty.tag() == "evaluate")
+        {
+            *p = ctx.with_prop(*p, "applied")?;
+            any = true;
+        }
+    }
+    if any {
+        ctx.sym_tokens_id(&toks)
+    } else {
+        ctx.sym_math(nodes, mt)
+    }
+}
+
 /// [`plan`], once its formula's bindings are said.
 fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Result<ElemWiring> {
     let component_type = ctx.component_type();
@@ -960,7 +992,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         } else {
             deriv.clone()
         };
-        let id = ctx.sym_math(&nodes, &mt)?;
+        let id = formula_math(ctx, &nodes, &mt)?;
         let of = wiring.hidden(Source::sym_expr(id, Post::None));
         if deriv.is_empty() {
             deriv_expr = Wire::own(at.variable);
@@ -996,7 +1028,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         let (expr, mut vars) = match formula_derivative {
             Some((expr, vars)) => (expr, vars),
             None => {
-                let id = ctx.sym_math(&nodes, &mt)?;
+                let id = formula_math(ctx, &nodes, &mt)?;
                 let vars = n_variables(ctx, written, n);
                 (Source::sym_expr(id, Post::None).into(), vars)
             }
@@ -1039,7 +1071,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         return Ok(wiring);
     }
     let (expr, parts) = if is_function {
-        let id = ctx.sym_math(&nodes, &mt)?;
+        let id = formula_math(ctx, &nodes, &mt)?;
         let wrote_variable = written.iter().any(Option::is_some);
         // Its children one function (`<function>$f</function>`): in that
         // function's variable and on its domain, unless it writes its own.

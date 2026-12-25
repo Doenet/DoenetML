@@ -77,6 +77,7 @@ impl Display {
 
     /// `e` as LaTeX, rounded for display.
     pub fn latex(&self, e: &Expr) -> String {
+        let e = super::applied::shown(e);
         super::piecewise::to_latex(&named(self.round(e)), &self.latex_opts())
     }
 
@@ -101,6 +102,7 @@ impl Display {
     /// `e` as text, rounded for display: the current core's `text` of a
     /// math (ADR 0071).
     pub fn text(&self, e: &Expr) -> String {
+        let e = super::applied::shown(e);
         me::to_text(&named(self.round(e)), &self.text_opts())
     }
 

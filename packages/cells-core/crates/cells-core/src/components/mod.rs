@@ -3001,7 +3001,8 @@ mod tests {
         // whole is read and written as that list (#4531).
         // `report_unused_content`: a point's or a vector's content its
         // attributes cover, an info where an input decides it (#4608).
-        const PLAN_CTX_METHODS: usize = 221;
+        // `sym_tokens_id`: `sym_tokens`, for a formula planned further.
+        const PLAN_CTX_METHODS: usize = 222;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
