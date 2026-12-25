@@ -362,6 +362,9 @@ impl Outlining<'_> {
                     text: num.to_string(),
                 });
             }
+            if let Some(num) = num.filter(|&n| n > crate::limits::MAX_PICKS as f64) {
+                return Err(crate::limits::too_many_picks(num));
+            }
             (
                 num.map(|n| n as u32),
                 count_at,
@@ -414,7 +417,8 @@ impl Outlining<'_> {
             });
             if let Some(owner) = math_owner
                 && text_only
-                && nodes.iter().any(|&n| d.kind(n) != NodeKind::Other)
+                // An empty case is the blank math.
+                && (nodes.is_empty() || nodes.iter().any(|&n| d.kind(n) != NodeKind::Other))
                 && let Some(Settle::FromMathText(settled)) = ComponentType::from_tag(d.str(owner))
                     .and_then(|ty| ty.def().settle)
                     .filter(|s| matches!(s, Settle::FromMathText(_)))

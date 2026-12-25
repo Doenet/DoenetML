@@ -66,7 +66,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     // A count read from a value is a capped list's live length (ADR 0129).
     let n = std::mem::replace(&mut attrs.numSamples, Ok(1.0));
-    let (n, live) = super::select_random_numbers::picks(ctx, "numSamples", n)?;
+    let (n, live) = super::select_random_numbers::picks(ctx, "numSamples", n, true)?;
     let range = (attrs.from, attrs.to, attrs.exclude);
     let on = DrawOn {
         attrs: &[attr::from, attr::to, attr::exclude, attr::numSamples],

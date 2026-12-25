@@ -5724,31 +5724,6 @@ expectedFailures:
             - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
             - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
             - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-    cells:
-        ref: "#3735"
-        reason: "no warning, and the bound inputs write the current and the submitted response"
-        fails:
-            - 'after the load: no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after the load: no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - "after step 7 (typeMath): shows"
-            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
 ```
 
 ```yaml case

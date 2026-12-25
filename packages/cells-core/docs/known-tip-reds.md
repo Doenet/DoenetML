@@ -25,15 +25,21 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `tests/graphical_echoes.rs`, `a_graphs_settings_take_a_bound_inputs_change`: `425` expected, a graph's width is `255px` now | 5160c03d7 (#4078), by its diff | stream 1 | fixed on the tip, to be confirmed | 2026-12-25 16:48, f1b4322fe |
+| lists.md, "a list operator's display settings from a value reach its results…" | f76c68bb1, by its message | stream 18b | fixed in `0d84a09e1` | 2026-12-25 19:09, 62e34c946 |
+| `tests/choice.rs`, `lists_of_points_of_different_lengths_in_the_branches_are_refused` | f76c68bb1, checked against its parent | stream 18b | fixed in `0d84a09e1` and `dd6b3d8b6` | 2026-12-25 19:23, 62e34c946 |
+| doenetml-core `document.test.ts`, "enters a number, and empties it": `NaN` expected, the blank is right | b4bc6404f, by its message | stream 4 | fixed in `91e2f1f8a` | 2026-12-25 19:44, 62e34c946 |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
 
 **Checks added since pass 26,** each in every pass: a load of every case and docs example in a debug build; the cases on a wasm with debug asserts and overflow checks; `wasm-memory.mjs --session --check`; the everyday sweep (`tests/everyday.rs`); the events a host receives, compared with the JavaScript core's. Since pass 30 also `npm run doc` and `doc:public`, `check:test-inventory`, `check:size`, typecheck, every package suite and the wasm32 determinism test, as CI runs them.
 
+## Pass 34 (62e34c946)
+
+The three reds are above. Clippy, fmt, determinism, inventory, doc and doc:public clean; cells cases 5476, one unmarked failure; docs examples 4966/4966; PreTeXt 1838/1838; `src/test/principles` 8863; every other package suite; the wasm 8,742.8 kB raw and 2,535.3 brotli; memory 113 of 138 pages; debug loads of 7,563 documents, no panic; parity lock 62 documents, 0 new differences. For the first time no event differs from the JavaScript core's.
+
 ## Pass 33 (f1b4322fe, checkpoint C)
 
-One red, above. Clippy and fmt clean, 2,960 native tests pass; cells cases 5474 with no unmarked failure and 3 drifts, cleared in 2ebe97452; docs examples 4966/4966; PreTeXt 1838/1838; the whole of `src/test/principles` 8861; wasm determinism; every package suite but the JavaScript worker's; typecheck, inventory, doc and doc:public; the wasm 8,835.9 kB raw and 2,544.6 brotli; memory 113 of 138 pages. Every red of pass 32 is gone.
+One red, the graph's width in `tests/graphical_echoes.rs`, fixed in bf15e3061. The late checks and the JavaScript worker's four groups (14,794 tests) were clean too, the docs site builds, and every timing against 511379c74 was within its limit. Clippy and fmt clean, 2,960 native tests pass; cells cases 5474 with no unmarked failure and 3 drifts, cleared in 2ebe97452; docs examples 4966/4966; PreTeXt 1838/1838; the whole of `src/test/principles` 8861; wasm determinism; every package suite; typecheck, inventory, doc and doc:public; the wasm 8,835.9 kB raw and 2,544.6 brotli; memory 113 of 138 pages. Every red of pass 32 is gone.
 
 Events a host receives: 4 of 29 documents differed, matching and card sort without `interacted`, fixed in 648583959.
 

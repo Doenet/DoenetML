@@ -189,7 +189,7 @@ fn check_copies(c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
 
 /// The node the author wrote for component `k`: its own, else that of the
 /// nearest element around it that has one.
-fn written_around(c: CompiledRef<'_>, g: &TemplateGraph, k: Comp) -> Option<NodeId> {
+pub(super) fn written_around(c: CompiledRef<'_>, g: &TemplateGraph, k: Comp) -> Option<NodeId> {
     let mut at = Some(k);
     while let Some(comp) = at {
         let (t, e) = match comp {

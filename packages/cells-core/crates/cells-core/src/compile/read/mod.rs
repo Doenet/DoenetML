@@ -30,11 +30,13 @@ mod maths;
 mod module_attrs;
 mod points;
 pub(in crate::compile) use points::{
-    CollectPoints, PointDims, collect_as_points, live_points, points_in_a_math,
+    CollectPoints, PointDims, collect_as_points, goes_by_index, live_points, points_in_a_math,
 };
 mod reader;
 mod rebase;
 mod refs;
+pub(crate) use refs::names_responses;
+pub(in crate::compile) use refs::writes_through_responses;
 pub(in crate::compile) use refs::{
     ItemMade, Written, is_names_nothing, response_names, same_index,
 };

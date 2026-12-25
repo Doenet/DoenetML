@@ -353,7 +353,8 @@ impl<'c> Builder<'c> {
                     let n_m = self.slots().n_public(m);
                     // A symbolic stand-in's expression, from a member whose
                     // value is a number (a lowered math, or a number): that
-                    // number as an expression, as the template graph has it.
+                    // number as an expression, as the template graph has it,
+                    // or its text as written (`$v + 1`, #3471).
                     if symbolic && Some(pi) == expr && !self.is_symbolic(m) {
                         return match mt
                             .default_prop()
@@ -362,6 +363,9 @@ impl<'c> Builder<'c> {
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
+                                if let Some(form) = self.lowered_form(value, scope) {
+                                    return form;
+                                }
                                 self.op_slot(
                                     OpSpec::Sym(SymKind::NumberAsMath {
                                         writes: false,
@@ -476,6 +480,9 @@ impl<'c> Builder<'c> {
             PickCount { varies: true, most } => self.live_picks(scope, t, e).min(most),
             PickCount { most, .. } => most,
         };
+        if num_to_select as usize > crate::limits::MAX_PICKS {
+            return Err(crate::limits::too_many_picks(f64::from(num_to_select)));
+        }
         // The options picked for the variant it is in (ADR 0085), in an
         // order drawn when it picks more than one.
         if !def.for_variants.is_empty()

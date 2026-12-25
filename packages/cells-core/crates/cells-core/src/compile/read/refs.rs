@@ -1649,12 +1649,30 @@ impl<'a> SourceReader<'a> {
     /// A point of such a shape, its points or its center read whole in text
     /// or math is what `inSpace` holds of it. Anywhere else one of a shape
     /// always in space is refused, an error at the reference: its points
-    /// are two cells (ADR 0137).
+    /// are two cells (ADR 0137). So is a list of the coordinates of one
+    /// that may be in space (`$pg.vertices[2].xs`), a gap to close.
     fn spatial_coord(&self, ar: &mut Arenas, t: TemplateId, r: RefId, m: NodeId) {
         let Some(read) = self.spatial_read(ar, t, r, 0) else {
             return;
         };
         let read_as_math = read.third || self.read_in_text_or_math(m);
+        // Its coordinates as a list (`$pg.vertices[2].xs`), which what holds
+        // the point gives as one value: refused, as in a `<list>`, but in
+        // parentheses of its own, where they are the tuple it is.
+        if read_as_math
+            && !read.third
+            && self.names_coordinates(ar, r)
+            && !self.alone_in_parentheses(m)
+        {
+            ar.error_at(
+                m,
+                &Error::Unsupported(format!(
+                    "'${}' reads whole the coordinates of a point that may have three: read them by index",
+                    self.dast.macro_written(m)
+                )),
+            );
+            return;
+        }
         // A repeat over its points reads each with its third (#2989).
         let d = self.dast;
         let repeated = || {
@@ -1688,6 +1706,25 @@ impl<'a> SourceReader<'a> {
         let mut plan = ar.refs[r.index()].clone();
         read.point_at(&mut plan, read.third);
         ar.refs[r.index()] = plan;
+    }
+
+    /// Whether reference `m` is written with nothing beside it in
+    /// parentheses (`<math>($P.xs)</math>`).
+    fn alone_in_parentheses(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        let text = |n: Option<&NodeId>| {
+            n.filter(|&&n| d.kind(n) == NodeKind::Text)
+                .map_or("", |&n| d.str(n).trim())
+        };
+        (0..d.len()).map(NodeId::from_index).any(|n| {
+            d.kind(n) == NodeKind::Element && {
+                let kids = d.children(n);
+                kids.iter().position(|&k| k == m).is_some_and(|i| {
+                    text(i.checked_sub(1).and_then(|i| kids.get(i))).ends_with('(')
+                        && text(kids.get(i + 1)).starts_with(')')
+                })
+            }
+        })
     }
 
     /// Where in what a shape holds its points in space (`inSpace`)
@@ -1783,7 +1820,7 @@ impl<'a> SourceReader<'a> {
 
     /// Whether reference `p` of template `t` names a point, or the points,
     /// of a shape in space, always or as a value's points are.
-    pub(super) fn is_in_space(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> bool {
+    pub(in crate::compile) fn is_in_space(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> bool {
         self.spatial_read(ar, t, p, 0).is_some()
     }
 
@@ -5751,7 +5788,11 @@ impl<'a> SourceReader<'a> {
                                 if self.group_of_an_error(ar, cur_t, e) {
                                     return Ok(ar.push_ref(RefPlan::nothing(m)));
                                 }
-                                return Err(if component_type.lists_items() {
+                                // An input that repeats its cells is one
+                                // component, not a collection of them.
+                                let collection =
+                                    component_type.lists_items() && !component_type.is_input();
+                                return Err(if collection {
                                     Error::CollectionHasNoProp { name, tag, prop }
                                 } else {
                                     Error::UnknownProp { name, tag, prop }
@@ -11153,6 +11194,30 @@ pub(in crate::compile) fn response_names(name: &str) -> Option<(bool, bool)> {
         "currentResponse" => Some((false, false)),
         _ => None,
     }
+}
+
+/// Whether node `n` is a reference through an answer's responses
+/// (`$a.submittedResponse`, `$a.currentResponses.mi`).
+pub(crate) fn names_responses(d: &Dast, n: NodeId) -> bool {
+    n != NodeId::NONE
+        && d.kind(n) == NodeKind::Macro
+        && (d.macro_path(n).iter().skip(1))
+            .any(|&name| response_names(d.strings.get(name).trim()).is_some())
+}
+
+/// Whether a request might reach an answer's responses through what names
+/// them: the document names some, and holds an action that writes a value,
+/// an input bound to one, or what a reader drags.
+pub(in crate::compile) fn writes_through_responses(d: &Dast) -> bool {
+    let nodes = || NodeId::below(d.len());
+    nodes().any(|n| names_responses(d, n))
+        && nodes().any(|n| {
+            d.kind(n) == NodeKind::Element
+                && (matches!(d.str(n), "updateValue" | "graph")
+                    || d.attr_peek(n, "bindValueTo").is_some()
+                    || ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
+                        && (d.children(n).iter()).any(|&k| d.kind(k) == NodeKind::Macro))
+        })
 }
 
 /// A named sequence read whole whose length changes
