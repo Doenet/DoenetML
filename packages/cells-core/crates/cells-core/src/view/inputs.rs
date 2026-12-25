@@ -10,7 +10,8 @@ use crate::document::{Child, CompIdx, Document};
 
 use super::elements::Props;
 use super::read::{
-    BLANK, Reader, children_of_type, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
+    BLANK, Reader, children_of_type, described_by, hidden_by_hide, is_tag, kept_child, list_cells,
+    prop_cell,
 };
 use super::values::{embedded_input, is_display_math};
 
@@ -1116,7 +1117,7 @@ fn own_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     // A `<shortDescription>` child, the last one, as the answer's below
     // (#2927).
-    if let Some(&k) = children_of_type(doc, c, "shortDescription").last() {
+    if let Some(k) = described_by(r, c, "shortDescription") {
         return super::rest::described_text(r, k);
     }
     // A fraction input's box is described by the part it is, "numerator"
@@ -1130,7 +1131,7 @@ fn own_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
         .flatten()
         .filter(|&p| is_tag(doc, p, "answer"));
     if let Some(parent) = made.or_else(|| sole_input_of(doc, c)) {
-        return kept_child(doc, parent, "shortDescription")
+        return described_by(r, parent, "shortDescription")
             .map(|k| super::rest::described_text(r, k))
             .unwrap_or_default();
     }
