@@ -422,8 +422,14 @@ impl<'a> Planning<'a> {
             Some(e) => self.rd.child_scope(pt, e),
             None => ROOT_SCOPE,
         };
-        let p = self.rd.plan_ref(&mut self.ar, pt, scope, node)?;
-        let p = self.rd.read_chosen_value(&mut self.ar, pt, p);
+        // A clone's is read where its original stands by its copies' maps
+        // alone, not by where a copy found what it writes as well.
+        let written = (origin.as_ref()).and_then(|_| self.ar.written_at.remove(&node));
+        let planned = self.rd.plan_ref(&mut self.ar, pt, scope, node);
+        if let Some(at) = written {
+            self.ar.written_at.insert(node, at);
+        }
+        let p = self.rd.read_chosen_value(&mut self.ar, pt, planned?);
         Ok(match origin {
             Some((.., mut remap)) => remap.reference(&mut self.ar, p),
             None => p,

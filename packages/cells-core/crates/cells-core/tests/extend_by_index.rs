@@ -129,3 +129,43 @@ fn one_named_by_a_number_gives_its_attributes() {
     ));
     assert_eq!(text(&doc, "p"), "2 3 Q|3|P2 2|true|0|1");
 }
+
+/// What `$r[$i]`'s `q` holds or is worked by: as an extend of `$r[2].q`.
+#[test]
+fn what_it_holds_and_how_it_is_worked_follow_the_index() {
+    const R: &str = r#"<setup><mathInput name="i" prefill="1"/></setup><repeat name="r" for="x y z" valueName="k" indexName="j">
+        <p name="q">a$k <em>$j</em> <mathInput name="mi" prefill="$k"/></p><answer name="a">$k</answer>
+        <section name="s"><title>T$k</title><p>$k</p><answer name="b">$k</answer></section>
+        <choiceInput name="c" inline><choice>a</choice><choice>$k</choice></choiceInput>
+        <number name="n">5</number><updateValue name="u" target="$n" newValue="$n+10"><label>U$k</label></updateValue>
+        <me name="d">$k+1</me><matrixInput name="m" numRows="$j" numColumns="1" prefill="$k"/><graph name="g"><point>($j,1)</point></graph></repeat>"#;
+    let mut shown = Vec::new();
+    for ix in ["2", "$i"] {
+        let mut doc = loaded(&format!(
+            r#"{R}<section name="z"><p name="zp" extend="$r[{ix}].q"/><answer name="za" extend="$r[{ix}].a"/><section name="zs" extend="$r[{ix}].s"/>
+            <choiceInput name="zc" extend="$r[{ix}].c"/><updateValue name="zu" extend="$r[{ix}].u"/><me extend="$r[{ix}].d"/>
+            <matrixInput extend="$r[{ix}].m"/><graph extend="$r[{ix}].g"/></section>
+            <p name="p">$r[1].mi $r[2].mi|$r[1].a.creditAchieved $r[2].a.creditAchieved|$r[1].s.creditAchieved $r[2].s.creditAchieved|$r[1].c $r[2].c|$r[1].n $r[2].n</p>"#
+        ));
+        assert!(!doc.diagnostics().iter().any(|d| d.code == "doenet-w0223"));
+        type_into(&mut doc, "i", "2");
+        let mut seen = vec![text(&doc, "z")];
+        type_into(&mut doc, "zp.mi", "q");
+        for answer in ["za", "zs.b"] {
+            let answer = doc.resolve_path(answer).unwrap();
+            let input = doc.answer_inputs(answer)[0];
+            let value = doc.parse_math("y").unwrap();
+            let cell = doc.comp_cells(input)[cells_core::components::prop::math_input::EXPR];
+            doc.request(&[cells_core::Request { cell, value }]);
+            doc.submit(answer);
+        }
+        let choice = doc.resolve_path("zc").unwrap();
+        doc.act(choice, "updateSelectedIndices", &[2.0]);
+        let button = doc.resolve_path("zu").unwrap();
+        doc.act(button, "updateValue", &[]);
+        assert_eq!(text(&doc, "p"), "x q|0 1|0 1|＿ y|5 15", "{ix}");
+        seen.push(text(&doc, "z"));
+        shown.push(seen);
+    }
+    assert_eq!(shown[0], shown[1]);
+}

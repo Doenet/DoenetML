@@ -1041,7 +1041,9 @@ fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<Stri
 pub(crate) fn chosen_by_index(ty: ComponentType) -> bool {
     !(ty.is_input() && ty.def().children.built())
         && ty.copyable()
-        && (ty.list_entry().is_some() || ty.typing().is_some_and(|t| t.kind != TypeKind::Content))
+        && (ty.list_entry().is_some()
+            || ty.plays(crate::components::Role::MathValue)
+            || ty.typing().is_some_and(|t| t.kind != TypeKind::Content))
 }
 
 /// Whether `sel` reads a list, or one of its sequences, whole: of the item
