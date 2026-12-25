@@ -182,6 +182,8 @@ impl Outlining<'_> {
                         let el = &mut self.outlined_mut(t).elems[e.index()];
                         el.component_type = Role::CappedPointValues.ty();
                         el.planned_as = el.component_type;
+                    } else if s.ty == Role::PointValues.ty() {
+                        self.uncapped_lists.push((t, e, refs[k].clone()));
                     }
                     if s.ty != Role::PointValues.ty()
                         && let Some(capped) = crate::components::values::list::capped_of(s.ty)
@@ -294,7 +296,11 @@ impl Outlining<'_> {
             left.retain(|(t, e, refs)| {
                 let ty = self.outlined(*t).elems[e.index()].component_type;
                 if let Some(capped) = crate::components::values::list::capped_of(ty)
-                    && self.holds_live_collection(*t, *e, refs)
+                    && if ty == Role::PointValues.ty() {
+                        (refs.iter()).any(|&p| self.rd().names_live_points(&self.ar, *t, p))
+                    } else {
+                        self.holds_live_collection(*t, *e, refs)
+                    }
                 {
                     let el = &mut self.outlined_mut(*t).elems[e.index()];
                     el.component_type = capped;

@@ -6954,6 +6954,84 @@ fn a_math_input_bound_to_a_number_rounds_what_it_shows() {
     );
 }
 
+/// The coordinates of a point shown as a list (`$P.xs`) are maths, as each
+/// is by its name (CORE-REQUESTS 57, 90 and 117), with the point's display
+/// settings; those a `<numberList>` holds are numbers.
+#[test]
+fn a_points_coordinates_shown_whole_are_maths() {
+    let doc = load(
+        r#"<graph><point name="P">(1.23456,2)</point><point name="A">(1,2,3)</point><point extend="$A" name="A2"/>
+<point extend="$P" displayDigits="2" name="P2"/><vector name="v" head="(3,4)" tail="(1,1)"/>
+<line name="l" through="(1,2) (3,4)"/><polygon name="g" vertices="(1,2) (3,4)"/><point name="S">(a,2)</point></graph>
+<mathInput name="n" prefill="2"/><p name="p1">$P.xs</p><p name="p2">$A2.xs</p><p name="p3">$P2.xs</p><p name="p4">$v.xs</p>
+<p name="p5">$v.head.xs</p><p name="p6">$l.points[1].xs</p><p name="p7">$g.vertices[2].xs</p><p name="p8">$g.vertices[$n].xs</p>
+<p name="p9">$S.xs</p><p name="q"><numberList>$P.xs</numberList></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let drawn = |name: &str| {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+            panic!("an error box")
+        };
+        (children.iter())
+            .filter_map(|c| match c {
+                FlatDastContent::Element(e) => match &root.elements[&e.id] {
+                    FlatDastElement::Element { name, data, .. } => {
+                        let shown = data.props.get("latex").or(data.props.get("text"));
+                        Some(format!("{name} {}", shown.unwrap().as_str().unwrap()))
+                    }
+                    FlatDastElement::Error { .. } => Some("error".into()),
+                },
+                FlatDastContent::Text(_) => None,
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    for (name, shows) in [
+        ("p1", "math 1.23, math 2"),
+        ("p2", "math 1, math 2, math 3"),
+        ("p3", "math 1.2, math 2"),
+        ("p4", "math 2, math 3"),
+        ("p5", "math 3, math 4"),
+        ("p6", "math 1, math 2"),
+        ("p7", "math 3, math 4"),
+        ("p8", "math 3, math 4"),
+        ("p9", "math a, math 2"),
+        ("q", "number 1.23, number 2"),
+    ] {
+        assert_eq!(drawn(name), shows, "{name}");
+    }
+}
+
+/// Those of a point of a shape that is, or may be, in space are refused
+/// where they are shown whole, a gap to close (ADR 0137), not shown as two.
+#[test]
+fn the_coordinates_of_a_vertex_in_space_are_not_shown_as_two() {
+    for third in ["(3,4,5)", "$m"] {
+        for read in ["$g.vertices[2].xs", "$g.vertices[$n].xs", "$l.points[2].xs"] {
+            let doc = load(&format!(
+                r#"<math name="m">(3,4,5)</math><mathInput name="n" prefill="2"/><graph><polygon name="g" vertices="(1,2) {third}"/><line name="l" through="(1,2) {third}"/></graph><p>{read}</p>"#
+            ))
+            .unwrap();
+            assert!(
+                doc.diagnostics()
+                    .iter()
+                    .any(|d| d.code == "cells-unsupported"),
+                "{third} {read}: {:?}",
+                doc.diagnostics()
+            );
+        }
+    }
+    let doc = load(
+        r#"<graph><polygon name="g" vertices="(1,2,3) (3,4,5)"/></graph><p name="p"><math>($g.vertices[2].xs)</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(3, 4, 5)"
+    );
+}
+
 /// A copied or extended graph sends as many points of an intersection as
 /// there are, as its original does: not a row past the live length.
 #[test]

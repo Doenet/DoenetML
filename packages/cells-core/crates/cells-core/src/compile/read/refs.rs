@@ -1649,12 +1649,30 @@ impl<'a> SourceReader<'a> {
     /// A point of such a shape, its points or its center read whole in text
     /// or math is what `inSpace` holds of it. Anywhere else one of a shape
     /// always in space is refused, an error at the reference: its points
-    /// are two cells (ADR 0137).
+    /// are two cells (ADR 0137). So is a list of the coordinates of one
+    /// that may be in space (`$pg.vertices[2].xs`), a gap to close.
     fn spatial_coord(&self, ar: &mut Arenas, t: TemplateId, r: RefId, m: NodeId) {
         let Some(read) = self.spatial_read(ar, t, r, 0) else {
             return;
         };
         let read_as_math = read.third || self.read_in_text_or_math(m);
+        // Its coordinates as a list (`$pg.vertices[2].xs`), which what holds
+        // the point gives as one value: refused, as in a `<list>`, but in
+        // parentheses of its own, where they are the tuple it is.
+        if read_as_math
+            && !read.third
+            && self.names_coordinates(ar, r)
+            && !self.alone_in_parentheses(m)
+        {
+            ar.error_at(
+                m,
+                &Error::Unsupported(format!(
+                    "'${}' reads whole the coordinates of a point that may have three: read them by index",
+                    self.dast.macro_written(m)
+                )),
+            );
+            return;
+        }
         // A repeat over its points reads each with its third (#2989).
         let d = self.dast;
         let repeated = || {
@@ -1688,6 +1706,25 @@ impl<'a> SourceReader<'a> {
         let mut plan = ar.refs[r.index()].clone();
         read.point_at(&mut plan, read.third);
         ar.refs[r.index()] = plan;
+    }
+
+    /// Whether reference `m` is written with nothing beside it in
+    /// parentheses (`<math>($P.xs)</math>`).
+    fn alone_in_parentheses(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        let text = |n: Option<&NodeId>| {
+            n.filter(|&&n| d.kind(n) == NodeKind::Text)
+                .map_or("", |&n| d.str(n).trim())
+        };
+        (0..d.len()).map(NodeId::from_index).any(|n| {
+            d.kind(n) == NodeKind::Element && {
+                let kids = d.children(n);
+                kids.iter().position(|&k| k == m).is_some_and(|i| {
+                    text(i.checked_sub(1).and_then(|i| kids.get(i))).ends_with('(')
+                        && text(kids.get(i + 1)).starts_with(')')
+                })
+            }
+        })
     }
 
     /// Where in what a shape holds its points in space (`inSpace`)
@@ -1783,7 +1820,7 @@ impl<'a> SourceReader<'a> {
 
     /// Whether reference `p` of template `t` names a point, or the points,
     /// of a shape in space, always or as a value's points are.
-    pub(super) fn is_in_space(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> bool {
+    pub(in crate::compile) fn is_in_space(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> bool {
         self.spatial_read(ar, t, p, 0).is_some()
     }
 
@@ -2576,9 +2613,16 @@ impl<'a> SourceReader<'a> {
         match self.walk_ref_upto(ar, t, scope, m, None) {
             Err(e @ (Error::PathTooDeep(_) | Error::UnknownProp { .. })) => self
                 .walk_value_text(ar, t, scope, m)
-                .or_else(|| self.walk_entry_hide(ar, t, scope, m))
-                .or_else(|| self.walk_entry_words(ar, t, scope, m))
-                .ok_or(e),
+                .map(Ok)
+                .or_else(|| self.walk_entry_coordinate(ar, t, scope, m))
+                .or_else(|| self.walk_entry_hide(ar, t, scope, m).map(Ok))
+                .or_else(|| self.walk_entry_words(ar, t, scope, m).map(Ok))
+                .unwrap_or(Err(e)),
+            Ok(r) if self.entry_reads_itself(ar, t, r, m) => Err(Error::CycleAt {
+                label: format!("${}", self.dast.macro_written(m)),
+                marks: vec![m],
+                boxes: Vec::new(),
+            }),
             other => other,
         }
     }
@@ -3339,6 +3383,115 @@ impl<'a> SourceReader<'a> {
             (t, e) = self.static_target(ar, t, p)?;
         }
         None
+    }
+
+    /// Whether `m`, planned as `r`, reads a property of the point it is
+    /// written in as an entry of its list (`$pl[1].y` in the first point of
+    /// `pl`): an index reads the entry it names, which is made from `m`
+    /// (NAMES-1.7, #4431). A property of the point by its name reads only
+    /// what that property is made from, and a label is no part of it.
+    fn entry_reads_itself(&self, ar: &Arenas, t: TemplateId, r: RefId, m: NodeId) -> bool {
+        let d = self.dast;
+        let plan = &ar.refs[r.index()];
+        let [Step::Elem(list), Step::Item(Collection::ListPoints, k)] = &plan.steps[..] else {
+            return false;
+        };
+        if plan.hops > 0 || plan.prop.is_none() {
+            return false;
+        }
+        let mut items = Vec::new();
+        self.entries_within(t, *list, 0, &mut items);
+        let at = k.constant_value().and_then(|k| usize::try_from(k - 1).ok());
+        let Some(&WrittenEntry::Component(x)) = at.and_then(|at| items.get(at)) else {
+            return false;
+        };
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE {
+            return false;
+        }
+        let mut inside = d.children(el.node).to_vec();
+        for name in ["x", "y", "z", "xs", "coords"] {
+            if let Some(a) = d.attr_peek(el.node, name) {
+                inside.extend(d.attr_children(a));
+            }
+        }
+        while let Some(n) = inside.pop() {
+            if n == m {
+                return true;
+            }
+            if d.kind(n) == NodeKind::Element && !d.str(n).eq_ignore_ascii_case("label") {
+                inside.extend(d.children(n));
+            }
+        }
+        false
+    }
+
+    /// A path too deep that ends on a coordinate's name after an entry
+    /// that is a math (`$b[1].x` of a list of maths): the entry of that
+    /// value it names, as `$m.x` of a math is (NAMES-1.3, #4378); an error
+    /// where the entry is written without it. None where the path before it
+    /// is no such entry.
+    fn walk_entry_coordinate(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<Result<RefId>> {
+        let d = self.dast;
+        let names = d.macro_path(m);
+        let (&name, before) = names.split_last()?;
+        let k = named_entry(d.strings.get(name).trim())?;
+        // The parts before it, an index somewhere among them.
+        let parts: Vec<_> = d.macro_parts(m).collect();
+        let (&last, rest) = parts.split_last()?;
+        let indexed = |part| d.part_indices(part).next().is_some();
+        if before.is_empty() || indexed(last) || !rest.iter().any(|&part| indexed(part)) {
+            return None;
+        }
+        // A plan dropped reads nothing: it would be a use of what it names.
+        let planned = ar.refs.len();
+        let r = self
+            .walk_ref_upto(ar, t, scope, m, Some(before.len()))
+            .ok()?;
+        let plan = &ar.refs[r.index()];
+        // An entry of the component's own value: one of another property's
+        // list (an eigenvalue) may be a number.
+        let own = (plan.prop.as_ref()).is_some_and(|p| Some(p.sel) == p.of.default_sel());
+        if !own || plan.entries.is_empty() || self.ref_value_kind(ar, t, r) != Some(ValueKind::Math)
+        {
+            ar.truncate_refs(planned);
+            return None;
+        }
+        // What is written there, where the path is by names and literal
+        // indices.
+        let at: Option<Vec<usize>> = (plan.entries.iter())
+            .map(|e| usize::try_from(e.index.constant_value()?).ok())
+            .collect();
+        if let (Some([first, inside @ ..]), [Step::Elem(e)]) = (at.as_deref(), &plan.steps[..])
+            && let up = self.template_up(t, plan.hops)
+            && let Some(n) = self.written_item_entries(ar, up, *e, *first, inside)
+            && IndexPlan::constant(k).entry_in(n).is_none()
+        {
+            let before = d.macro_written(m);
+            let before = before.rsplit_once('.').map_or("", |(b, _)| b);
+            let error = Error::NoEntry {
+                display: before.to_string(),
+                entry: k,
+                referent: format!("${before}"),
+                has: crate::error::Holds::Entries(n),
+            };
+            if let Err(error) = self.at_reference(ar, m, Err(error)) {
+                return Some(Err(error));
+            }
+        }
+        let plan = &mut ar.refs[r.index()];
+        plan.entries.push(EntryIndex {
+            index: IndexPlan::constant(k),
+            width: EntryIndex::COORDINATE,
+        });
+        plan.node = m;
+        Some(Ok(r))
     }
 
     /// A path too deep that ends on names of a math's or a number's

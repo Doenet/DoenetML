@@ -1424,16 +1424,6 @@ expectedFailures:
             - 'after the load (variant 2): no error at "$nums[4]"'
             - "after the load (variant 3): shows"
             - 'after the load (variant 3): no error at "$nums[4]"'
-    cells:
-        ref: "#3004"
-        reason: "a numToSelect from a reference is refused"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "$nums[4]"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "$nums[4]"'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): no error at "$nums[4]"'
 ```
 
 ```yaml case

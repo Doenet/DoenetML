@@ -185,11 +185,9 @@ expectedFailures:
             - 'after the load: no error at "$s[3]"'
     cells:
         ref: "#3012"
-        reason: "a numToSelect read from a repeat's index is refused (cells-banned): an error box in each iteration"
+        reason: "an index past this iteration's count, and not past every count, has no info"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$s[2]"'
-            - 'after the load: no error at "$s[3]"'
 ```
 
 ```yaml case
