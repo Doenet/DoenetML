@@ -234,6 +234,17 @@ pub enum Error {
         /// The lists, none where one can't have a live length.
         cap: Vec<crate::dast::NodeId>,
     },
+    /// Lists an index only the run knows names one of (`$c[$i]`), of
+    /// different lengths, or a collect gathers beside one of a live length:
+    /// those in `cap` get a live length in the next compile (ADR 0143), and
+    /// `otherwise` is the error where they have one already, or can't.
+    #[error("{otherwise}")]
+    NeedLiveLists {
+        /// The lists, none where one can't have a live length.
+        cap: Vec<crate::dast::NodeId>,
+        /// What is reported where the next compile can't help.
+        otherwise: Box<Error>,
+    },
     /// Elements that read the first items of collections the DoenetML gives
     /// more, each with how many: the next compile has each read them all.
     /// Never reported.

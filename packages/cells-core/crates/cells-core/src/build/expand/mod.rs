@@ -251,6 +251,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The stand-ins whose slots wait for a member that copies a list, and
     /// their members (`size_stand_in`).
     pub(in crate::build) unsized_stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
+    /// Each stand-in for whichever item an index from a value names, and
+    /// that index.
+    pub(in crate::build) index_stand_ins: Vec<(CompIdx, SlotId)>,
     /// By a reactive choice standing for the one component each case
     /// shows (CHOICES-1.5), the stand-in made for it.
     pub(in crate::build) shown_stand_ins: HashMap<CompIdx, CompIdx>,
@@ -877,6 +880,7 @@ impl<'c> Builder<'c> {
             chosen_exprs: HashMap::default(),
             stand_ins: HashMap::default(),
             unsized_stand_ins: HashMap::default(),
+            index_stand_ins: Vec::new(),
             shown_stand_ins: HashMap::default(),
             shown: HashMap::default(),
             pick_ordinal: HashMap::default(),
@@ -1908,6 +1912,19 @@ impl<'c> Builder<'c> {
             .last()
             .is_some_and(|x| x.width == 2)
             && self.compiled.plans.refs[plan.index()].then.is_none();
+        // What an index from a value names whole (`$r[$i]`), or a list of it
+        // (`$r[$i].numbers`): a stand-in for whichever item it is.
+        let target = match target {
+            Resolved::Chosen { index, items }
+                if !entries
+                    && prop.is_none_or(|rp| {
+                        rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
+                    }) =>
+            {
+                self.chosen_component(index, items, plan, idx, scope)?
+            }
+            target => target,
+        };
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         if prop.is_some_and(|rp| !entries && rp.is_own_parts()) {
