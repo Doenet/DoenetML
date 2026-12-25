@@ -7,6 +7,7 @@
 
 use super::remap::Remap;
 use super::{PlanCtx, Planner, Planning};
+use crate::compile::read::WrittenAt;
 use crate::compile::*;
 use crate::components::{AggOp, AttrKind, ChildrenKind, Collection, HOLD_PROPS};
 
@@ -1621,6 +1622,36 @@ impl<'a> Planning<'a> {
             }
             None => (record, None, Inherited::default()),
         };
+        if inherited.lost.members || (inherited.lost.content && !has_children) {
+            // A copy of what is in another template, whose elements its
+            // record can't hold: with nothing of its own, planned as its
+            // referent is, read through the path, as a clone in a copied
+            // container is.
+            if copy.unlinked()
+                && let Some(Referent::Path(path, rt, re)) = referent
+                && self.writes_nothing_of_its_own(t, e)
+                && self.rd.referent_row(rt, re).planned_as == self.rd.own_row(t, e).planned_as
+            {
+                let map = CopyMap {
+                    from: rt,
+                    to: t,
+                    path: Some(path),
+                    unlinked: true,
+                    elems: HashMap::from_iter([(re, e)]),
+                };
+                self.plan_unlinked_clone(t, e, (rt, re), vec![map]);
+                return Ok(());
+            }
+            return Err(Error::UnsupportedFor {
+                reason: "tagsElsewhere",
+                message: format!(
+                    "a <{}> with attributes of its own, an extend or a copy of '${}', which holds tags in its content and is outside the repeat, option or case this is in; write the content again",
+                    self.rd.own_row(t, e).component_type.tag(),
+                    self.ar.ref_display(self.rd.dast, extend.expect("a copy")),
+                ),
+            });
+        }
+        let outer = std::mem::replace(&mut self.ar.written_at, inherited.written);
         let wiring = plan(&mut PlanCtx::new(
             self,
             t,
@@ -1628,7 +1659,9 @@ impl<'a> Planning<'a> {
             record,
             inherited.bases,
             inherited.math,
-        ))?;
+        ));
+        self.ar.written_at = outer;
+        let wiring = wiring?;
         // A given leaf the copy did not give itself is the referent's: the
         // current core's copies share their essential state variables. The
         // copy names what it shares, and linking ties it to the port the
@@ -1897,13 +1930,16 @@ impl<'a> Planning<'a> {
             // own error; the copy is boxed as its reader (ADR 0027).
             let mut theirs = self.parsed.record(rt, re).map_err(|_| boxed(self))?;
             for &l in links.iter().rev() {
-                theirs = match (self.copy_map(l.at), l.path) {
+                let lost;
+                (theirs, lost) = match (self.copy_map(l.at), l.path) {
                     (Some(map), _) => {
                         Remap::new(*self.rd, vec![map], true).record(&mut self.ar, theirs)
                     }
                     (None, Some(path)) => self.rd.rebase_record(&mut self.ar, path, theirs),
-                    (None, None) => theirs,
+                    (None, None) => (theirs, record::Lost::default()),
                 };
+                out.lost.content |= lost.content;
+                out.lost.members |= lost.members;
             }
             // A module's attribute gives the whole value (ADR 0117): a
             // list's entries replace the default's, not follow them
@@ -1915,10 +1951,22 @@ impl<'a> Planning<'a> {
             } else {
                 record.merged_over(&theirs)
             };
+            let row = self.rd.referent_row(rt, re);
             if paths.is_empty() {
                 out.bases.push(re);
+            } else if row.node != NodeId::NONE {
+                let at = WrittenAt {
+                    t: rt,
+                    scope: row.name_scope,
+                    paths: paths.as_slice().into(),
+                };
+                let d = self.rd.dast;
+                out.written.extend(
+                    (d.children(row.node).iter())
+                        .filter(|&&n| d.kind(n) == NodeKind::Macro)
+                        .map(|&n| (n, at.clone())),
+                );
             }
-            let row = self.rd.referent_row(rt, re);
             // The next link: what this one extends, when it is an element
             // of the same type. A container extend shares what it does not
             // write with its referent, so an extend need not look past it;
@@ -2170,6 +2218,11 @@ pub(super) struct Inherited {
     /// For a `<math>` that writes no text, the nearest link's that does,
     /// its references read from the extend's template.
     pub(super) math: Option<ParsedMath>,
+    /// The references the links in other templates write as content.
+    written: HashMap<NodeId, WrittenAt>,
+    /// What the links in other templates hold that can't be read from the
+    /// extend's ([`record::Record::rebase`]).
+    lost: record::Lost,
 }
 
 /// The copy rules of `plan_with_extend`, against the test-only
