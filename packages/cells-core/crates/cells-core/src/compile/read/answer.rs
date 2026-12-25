@@ -404,13 +404,29 @@ impl SourceReader<'_> {
             && flag("parseScientificNotation", |t| {
                 !t.eq_ignore_ascii_case("false")
             })?;
-        if !no_split && !scientific {
+        // What only a `<math>` that is the content writes: its `format`
+        // and `functionSymbols` (#4484).
+        let text = |name: &str| {
+            writes(name)
+                .and_then(|el| self.dast.attr(el, name))
+                .and_then(|a| self.attr_text(a))
+        };
+        let latex = text("format").is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
+        let function_symbols = text("functionSymbols").map(|s| {
+            s.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|f| !f.is_empty())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        });
+        if !no_split && !scientific && !latex && function_symbols.is_none() {
             return Ok(None);
         }
         Ok(Some(MathRead {
             opts: Some(crate::sym::ParseOpts {
+                latex,
                 no_split,
                 scientific,
+                function_symbols,
                 ..Default::default()
             }),
         }))
@@ -813,7 +829,12 @@ impl SourceReader<'_> {
                 boolean: None,
                 when_beside: true,
             }),
-            (None, true) => Err(Error::Unsupported("an empty <award>".into())),
+            // A `<text>` or `<math>` written with nothing in it is the
+            // empty text or the blank (#4488); an award with neither holds
+            // nothing to compare.
+            (None, true) if math_child.is_none() => {
+                Err(Error::Unsupported("an empty <award>".into()))
+            }
             _ => Ok(AwardForm {
                 superseded,
                 e: a,

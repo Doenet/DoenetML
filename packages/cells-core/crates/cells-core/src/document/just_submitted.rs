@@ -13,9 +13,11 @@ use crate::components::{ResponseKind, Scored};
 /// entered clears it where that changes (answer.just-submitted, #3737).
 #[derive(Debug, Clone)]
 pub(crate) struct Watch {
+    /// The answer.
+    comp: CompIdx,
     /// Its `justSubmitted`, an essential cell its submit sets to 1.
     just: CellIdx,
-    /// What its credit depends on, sorted.
+    /// What its credit may depend on, whatever the cells hold, sorted.
     cells: Vec<CellIdx>,
     /// Its `numSubmissions`, `credit` and `creditLive`: a tick that counts
     /// a submission records the credit it then earns (#3009).
@@ -24,6 +26,8 @@ pub(crate) struct Watch {
     /// whether it is a choice's place, where its credit reads one of them
     /// only through whether anything was entered; else none.
     entered: Vec<(CellIdx, CellIdx, bool)>,
+    /// Which of its responses its credit may read, whatever the cells hold.
+    read: Vec<bool>,
 }
 
 impl Document {
@@ -32,7 +36,7 @@ impl Document {
         self.built.watches.get_or_init(|| {
             let edits = self.edits();
             CompIdx::below(self.n_components())
-                .filter_map(|c| self.watch(c, &edits))
+                .filter_map(|c| self.watch(c, &edits, None))
                 .collect()
         })
     }
@@ -65,8 +69,16 @@ impl Document {
     }
 
     /// The [`Watch`] of `c` when it is an answer: a scored item that
-    /// submits. `edits` are the inputs' edits ([`Self::edits`]).
-    fn watch(&self, c: CompIdx, edits: &[(CellIdx, CellIdx)]) -> Option<Watch> {
+    /// submits. `edits` are the inputs' edits ([`Self::edits`]). Given
+    /// `now`, the `read` of its watch, its `cells` are only those its
+    /// credit depends on while the cells hold what they do: not what is
+    /// behind the branches a choice among several does not pick.
+    fn watch(
+        &self,
+        c: CompIdx,
+        edits: &[(CellIdx, CellIdx)],
+        now: Option<&[bool]>,
+    ) -> Option<Watch> {
         let ty = self.component_type(c);
         ty.def().submit?;
         let Some(Scored::Item {
@@ -116,7 +128,12 @@ impl Document {
                     }
                     continue;
                 }
-                todo.extend(self.program.needs(cell).inputs());
+                let needs = self.program.needs(cell);
+                if now.is_some() {
+                    todo.extend(needs.live_inputs(&self.cells));
+                } else {
+                    todo.extend(needs.inputs());
+                }
             }
             pairs
                 .iter()
@@ -132,7 +149,11 @@ impl Document {
         let hand = ty
             .prop_index("handGraded")
             .is_some_and(|pi| self.cells[cells[pi].index()] == 1.0);
-        if entered.is_none() || hand {
+        if let Some(now) = now {
+            // One behind a branch not picked may still change whether
+            // anything is entered.
+            read = now.to_vec();
+        } else if ty.prop_index("entered").is_none() || hand {
             read.fill(true);
         }
         walk(
@@ -179,10 +200,12 @@ impl Document {
             _ => None,
         };
         Some(Watch {
+            comp: c,
             just,
             cells: out,
             store,
             entered,
+            read,
         })
     }
 
@@ -247,7 +270,14 @@ impl Document {
             if self.cells[w.just.index()] != 1.0 || writes.iter().any(|&(c, _)| c == w.just) {
                 continue;
             }
-            if changed.iter().any(|c| w.cells.binary_search(c).is_ok()) {
+            let on = |w: &Watch| changed.iter().any(|c| w.cells.binary_search(c).is_ok());
+            // Then only where its credit depends on it now: a vertex a
+            // cobweb does not grade can't change it.
+            if on(w)
+                && self
+                    .watch(w.comp, &self.edits(), Some(&w.read))
+                    .is_none_or(|w| on(&w))
+            {
                 clears.push((w.just, 0.0));
             }
         }
