@@ -926,10 +926,17 @@ impl<'a> Planning<'a> {
         // Over a list of points, one iteration per point, as many as it
         // has now; the item a point whose coordinates are those of entry
         // `i`, as `$pl[$i]` reads them (ADR 0041, #3825).
-        // Over a sort of points, likewise.
-        if (ty.lists_points() || self.rd.orders_only_points(rt, re))
-            && base.prop.is_none()
-            && base.entries.is_empty()
+        // Over a sort of points, likewise; and over a shape's points
+        // (`$pg.vertices`, #2989), each with as many coordinates as the
+        // shape has (ADR 0137).
+        let whole = |sel| base.prop == Some(RefProp::of(ty, sel)) && base.entries.is_empty();
+        // Those of a shape of a fixed few (a segment's endpoints).
+        let table = (ty.table_points()).filter(|_| whole(PropSel::TableList));
+        let shapes = table.is_some() || (ty.lists_points() && whole(PropSel::At(PropAt::List)));
+        if (shapes
+            || (ty.lists_points() || self.rd.orders_only_points(rt, re))
+                && base.prop.is_none()
+                && base.entries.is_empty())
             && let Some(it) = item
             && let [x, y] = it.entry_ports()[..]
             && let Some(len) = ty
@@ -937,16 +944,32 @@ impl<'a> Planning<'a> {
                 .iter()
                 .position(|d| d.from == PropFrom::ListLen)
                 .or_else(|| ty.live_len())
+                .or(table.map(|_| 0))
         {
+            let sel = match table {
+                None => PropSel::At(PropAt::List),
+                Some(points) => {
+                    let flat: Vec<&str> = points.iter().flatten().copied().collect();
+                    if flat.len() > crate::components::MAX_PARTS {
+                        return None;
+                    }
+                    ty.parts_sel(&flat)
+                }
+            };
             let index = self.iteration_index(body)?;
             crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
-            let mut counted = base.clone();
-            counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(len))));
-            let count = Source::reference(self.ar.push_ref(counted));
+            let count = match table {
+                Some(points) => Source::constant(points.len() as f64),
+                None => {
+                    let mut counted = base.clone();
+                    counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(len))));
+                    Source::reference(self.ar.push_ref(counted))
+                }
+            };
             let coord = |this: &mut Self, j: usize| {
                 let mut plan = base.clone();
                 plan.hops += 1;
-                plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
+                plan.prop = Some(RefProp::of(ty, sel));
                 plan.entries = vec![
                     EntryIndex {
                         index: IndexPlan {
@@ -964,9 +987,22 @@ impl<'a> Planning<'a> {
                 Source::reference(this.ar.push_ref(plan))
             };
             let (cx, cy) = (coord(self, 1), coord(self, 2));
+            // The third of a point of a shape in space, and how many
+            // coordinates it has.
+            let at = IndexPlan {
+                terms: vec![IndexTerm::Cell(index, false)],
+            };
+            let space = shapes
+                .then(|| self.rd.vertex_in_space(&mut self.ar, t, fp, at))
+                .flatten();
             // Of two coordinates, the third the blank; shown, and not
             // dragged where it stands for an entry.
             let fixed = |name: &str| match name {
+                "numDimensions" if let Some([_, dims]) = space => Some(Source::reference(dims)),
+                "z" if let Some([z, _]) = space => Some(Source::op(
+                    OpSpec::Sym(crate::program::SymKind::Evaluate),
+                    vec![Arg::Ref(z, Sel::Whole)],
+                )),
                 "numDimensions" => Some(Source::constant(2.0)),
                 "z" => Some(Source::constant(f64::NAN)),
                 "hide" | "draggable" | "constraintUsed" => Some(Source::constant(0.0)),

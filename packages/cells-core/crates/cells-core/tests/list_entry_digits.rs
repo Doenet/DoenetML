@@ -117,22 +117,29 @@ fn a_reference_to_an_entry_shows_the_entry_s_digits() {
     }
 }
 
-/// A repeat before other items of a list of numbers is an error, not a
-/// value that is no number.
+/// A repeat before other items of a list of numbers gives each its
+/// iterations hold, counted and summed as such.
 #[test]
-fn a_repeat_before_other_items_of_a_list_of_numbers_is_refused() {
+fn a_repeat_before_other_items_of_a_list_of_numbers_joins_it() {
     for list in [
-        "<list>$r <number>6</number></list>",
-        r#"<list type="number">$r 6</list>"#,
+        r#"<list name="w">$r <number>6</number></list>"#,
+        r#"<list name="w" type="number">$r 6</list>"#,
     ] {
-        let doc = load(&format!("{REPEAT}<p>{list}</p>")).unwrap();
-        let codes: Vec<_> = doc
-            .diagnostics()
-            .iter()
-            .map(|d| d.code.to_string())
-            .collect();
-        assert_eq!(codes, ["cells-unsupported"], "{list}");
+        let source = format!(r#"{REPEAT}<p name="p">{list}|$w.numItems|$w[3]</p>"#);
+        assert_eq!(shows(&source), "0.14286, 0.28571, 6|3|6", "{list}");
     }
+}
+
+/// So does a list an input writes, by its own settings.
+#[test]
+fn entries_joined_from_a_list_written_whole_show_by_its_settings() {
+    let source = r#"<list name="e" type="number" displayDigits="5">0.14285714 0.28571428</list><mathInput list>$e</mathInput>"#;
+    assert_eq!(
+        shows(&format!(
+            r#"{source}<p name="p"><list>$e 0.66666</list></p>"#
+        )),
+        "0.14286, 0.28571, 0.667"
+    );
 }
 
 /// An entry of a sort or a shuffle shows by the settings of the operand it

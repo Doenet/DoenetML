@@ -1020,3 +1020,120 @@ fn a_point_of_a_shape_of_a_list_inputs_points_has_its_dimension() {
     common::set(&mut doc, "x", "value", 9.0);
     assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 5), (7, 0)");
 }
+
+/// A list of the points of a shape whose dimension is a value's, and what
+/// is given a plain input's value, show every coordinate it has; a change
+/// through them reaches the input once (#2989, ADR 0137, ADR 0026).
+#[test]
+fn a_list_of_a_shapes_points_or_of_an_input_keeps_every_coordinate() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5), (7,0)"><label>Points</label></mathInput>
+        <mathInput name="m" prefill="(4,5)"><label>Point</label></mathInput>
+        <list name="l" type="point">$n</list>
+        <graph decorative><polygon name="s" vertices="$l[1] $l[2] $l[3]"/>
+            <polygon name="t" vertices="$s.vertices[2] (1,1)"/>
+            <polygon name="u" vertices="$m (1,2) (0,0)"/></graph>
+        <list name="k" extend="$s.vertices"/><list name="kt" type="point">$t.vertices (3,3)</list>
+        <list name="j" type="point">$m (7,8)</list>
+        <p name="p">$k[2]|$kt|$kt.numItems|$u.vertices|$j</p>
+        <mathInput name="x" bindValueTo="$k[2].x"><label>x</label></mathInput>
+        <mathInput name="y" bindValueTo="$kt[1].y"><label>y</label></mathInput>
+        <mathInput name="z" bindValueTo="$j[1].x"><label>z</label></mathInput>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(4, 5)|(4, 5), (1, 1), (3, 3)|3|(4, 5), (1, 2), (0, 0)|(4, 5), (7, 8)"
+    );
+    common::type_into(&mut doc, "n", "(1,2), (4,5,6), (7,0)");
+    common::type_into(&mut doc, "m", "(4,5,6)");
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(4, 5, 6)|(4, 5, 6), (1, 1, 0), (3, 3)|3|(4, 5, 6), (1, 2, 0), (0, 0, 0)|(4, 5, 6), (7, 8)"
+    );
+    for (input, to) in [("x", 9.0), ("y", 8.0), ("z", 7.0)] {
+        common::set(&mut doc, input, "value", to);
+    }
+    assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 8, 6), (7, 0)");
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(9, 8, 6)|(9, 8, 6), (1, 1, 0), (3, 3)|3|(7, 5, 6), (1, 2, 0), (0, 0, 0)|(7, 5, 6), (7, 8)"
+    );
+}
+
+/// A repeat over a shape's points has an item for each, a point with the
+/// shape's coordinates, which writes back; a shape made from an item, or
+/// from a point of an iteration, has them too (#2989).
+#[test]
+fn a_repeat_over_a_shapes_points_keeps_every_coordinate() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5), (7,0)"><label>Points</label></mathInput>
+        <list name="l" type="point">$n</list>
+        <graph decorative><polygon name="s" vertices="$l[1] $l[2] $l[3]"/>
+            <polygon name="f" vertices="(3,4,1) (1,2) (5,0)"/>
+            <lineSegment name="g" endpoints="(3,4) (1,2)"/>
+            <repeat name="r" for="$s.vertices" valueName="v">
+                <polygon name="t" vertices="$v (0,0)"/></repeat>
+            <repeat name="c" for="1 2" valueName="i"><point name="A">($i,2,3)</point></repeat>
+            <polygon name="u" vertices="$c[1].A $c[2].A"/></graph>
+        <p name="p"><repeat for="$s.vertices" valueName="v">$v</repeat></p>
+        <p name="q"><repeat for="$f.vertices" valueName="v">$v</repeat></p>
+        <p name="e"><repeat for="$g.endpoints" valueName="v">$v</repeat></p>
+        <p name="w">$r[2].t.vertices|$u.vertices</p>
+        <repeat name="b" for="$g.endpoints" valueName="v"><point name="P">$v</point></repeat>
+        <mathInput name="x" bindValueTo="$b[2].P.x"><label>x</label></mathInput>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "(1, 2), (4, 5), (7, 0)");
+    assert_eq!(common::text(&doc, "q"), "(3, 4, 1), (1, 2, 0), (5, 0, 0)");
+    assert_eq!(common::text(&doc, "e"), "(3, 4), (1, 2)");
+    assert_eq!(
+        common::text(&doc, "w"),
+        "(4, 5), (0, 0)|(1, 2, 3), (2, 2, 3)"
+    );
+    common::type_into(&mut doc, "n", "(1,2), (4,5,6), (7,0)");
+    assert_eq!(common::text(&doc, "p"), "(1, 2, 0), (4, 5, 6), (7, 0, 0)");
+    assert_eq!(
+        common::text(&doc, "w"),
+        "(4, 5, 6), (0, 0, 0)|(1, 2, 3), (2, 2, 3)"
+    );
+    common::set(&mut doc, "x", "value", 9.0);
+    assert_eq!(common::text(&doc, "e"), "(3, 4), (9, 2)");
+}
+
+/// A reference that is a coordinate of a written point is no point: a
+/// shape with one keeps two dimensions.
+#[test]
+fn a_reference_inside_a_written_point_gives_no_dimension() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="7"><label>n</label></mathInput>
+        <graph decorative><polygon name="t" vertices="($n,2) (0,0)"/></graph>
+        <p name="p">$t.vertices</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "(7, 2), (0, 0)");
+    common::type_into(&mut doc, "n", "9");
+    assert_eq!(common::text(&doc, "p"), "(9, 2), (0, 0)");
+}
+
+/// A change of one entry of a list reaches the input several entries read
+/// along that entry's path alone (ADR 0026, amended); a change that would
+/// reach it along two through one entry is refused.
+#[test]
+fn a_change_of_one_entry_counts_the_paths_of_that_entry() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5)"><label>n</label></mathInput>
+        <mathInput name="a" prefill="1"><label>a</label></mathInput>
+        <list name="l" type="point">$n</list><math name="m">$a*$a</math>
+        <point name="A">$l[1]</point><point name="P">($m,$a)</point>
+        <list name="k">$A $l[2]</list><list name="q">$P $l[2]</list>
+        <mathInput name="x" bindValueTo="$k[2].x"><label>x</label></mathInput>
+        <mathInput name="y" bindValueTo="$q[1].x"><label>y</label></mathInput>"#,
+    )
+    .unwrap();
+    common::set(&mut doc, "x", "value", 9.0);
+    assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 5)");
+    common::set_unchecked(&mut doc, "y", "value", 9.0);
+    assert_eq!(common::text(&doc, "a"), "1");
+}

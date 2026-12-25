@@ -16,6 +16,22 @@ impl<'c> Builder<'c> {
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
             let comp = inst.comp;
+            // A list over a value that joins several has an item an
+            // iteration, no rows; each finds the piece it comes from.
+            let ty = self.components.component_type[comp.index()];
+            if ty.is_over_value() || ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+            {
+                let pieces = self.compiled.plans.templates[inst.template.index()]
+                    .plan(inst.elem)
+                    .entry_elems
+                    .clone();
+                for (k, x) in pieces {
+                    if let EntryOf::Piece(p) = x {
+                        self.list_piece(comp, k as usize, p, inst.scope);
+                    }
+                }
+                continue;
+            }
             if self.components.component_type[comp.index()]
                 .entry_row()
                 .is_none()

@@ -935,29 +935,50 @@ impl<'a> SourceReader<'a> {
             );
         }
         let source = self.plan_from_expr(ar, id);
+        // A number written with a named constant (`2e`) is one given, which
+        // a drag writes, as `2pi` is.
+        let source = match source {
+            Source::Flow(Flow::Math(id)) if ar.arena.no_cells(id) => {
+                match crate::compile::stages::plan::display::constant_expr(&ar.arena, id) {
+                    Some(v) if v.is_finite() => Source::given(v),
+                    _ => source,
+                }
+            }
+            source => source,
+        };
         self.exact_literal(ar, source, toks)
     }
 
     /// `source`, a coordinate's written as `toks`: a given number written
-    /// as no integer or decimal, `1/2`, has beside its number the text its
-    /// math is read from (ADR 0141); anything else as it is.
+    /// with a quotient or a name, `1/2`, `1.5e`, has beside its number the
+    /// text its math is read from (ADR 0141), which gives none where it
+    /// comes to a decimal; anything else as it is.
     pub(in crate::compile) fn exact_literal(
         &self,
         ar: &mut Arenas,
         source: Source,
         toks: &[Token],
     ) -> Source {
-        use std::f64::consts::{E, PI};
+        match source {
+            Source::Leaf(Leaf::Given(..)) => self.exact_text(ar, source, &expr::spelled(toks)),
+            source => source,
+        }
+    }
+
+    /// [`Self::exact_literal`] of a number written as `text`.
+    pub(in crate::compile) fn exact_text(
+        &self,
+        ar: &mut Arenas,
+        source: Source,
+        text: &str,
+    ) -> Source {
         match source {
             Source::Leaf(Leaf::Given(v, _))
                 if v.is_finite()
                     && v.fract() != 0.0
-                    && toks.iter().all(|tok| {
-                        !matches!(tok, Token::Num(n) if n.fract() != 0.0 && *n != PI && *n != E)
-                    }) =>
+                    && text.contains(|c: char| c == '/' || c.is_alphabetic()) =>
             {
-                let text = expr::spelled(toks);
-                Source::Leaf(Leaf::Given(v, ar.intern_literal(self.dast, &text)))
+                Source::Leaf(Leaf::Given(v, ar.intern_literal(self.dast, text)))
             }
             source => source,
         }
