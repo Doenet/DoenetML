@@ -209,3 +209,28 @@ describe("a curve through points", () => {
         expect(sent).toEqual([]);
     });
 });
+
+describe("a function's curve", () => {
+    test("a sample with no value is a gap, not a drop to 0", () => {
+        // A function on an open interval: the core has no value at its ends.
+        draw({
+            numericalVertices: [
+                [-2, null],
+                [-1, 1],
+                [0, 0],
+                [1, 1],
+                [2, null],
+            ],
+            numericalThroughPoints: undefined,
+            numericalControlPoints: undefined,
+            vectorControlDirections: undefined,
+        });
+        const curve = board.objectsList.find(
+            (o: any) => o.elType === "curve",
+        ) as any;
+        expect(curve.dataX).toEqual([-2, -1, 0, 1, 2]);
+        expect(curve.dataY[0]).toBeNaN();
+        expect(curve.dataY[4]).toBeNaN();
+        expect(curve.dataY.slice(1, 4)).toEqual([1, 0, 1]);
+    });
+});
