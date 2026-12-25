@@ -2044,7 +2044,14 @@ impl Reader<'_> {
                 }
             }
             AttrKind::Literal { .. } => {
-                AttrValue::Literal(self.literal_count(ar, t, scope, a, decl.name))
+                match self.literal_count(ar, t, scope, a, decl.name) {
+                    // `NaN` written is no count (DIAGNOSTICS-2.8).
+                    Ok(v) if v.is_nan() => {
+                        self.invalid_value(ar, node, a, InvalidKind::Number);
+                        AttrValue::Absent
+                    }
+                    v => AttrValue::Literal(v),
+                }
             }
             AttrKind::LiteralFlag => AttrValue::LiteralFlag(
                 self.attr_text(a)

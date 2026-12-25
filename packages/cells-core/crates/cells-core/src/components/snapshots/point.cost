@@ -57,3 +57,4 @@ a coordinate given a list is the blank, with a warning: cells 33 · essential 7 
 a point of a text reads the tuple it writes: cells 21 · essential 3 · constant 11 · instrs 7 · components 5
 a point's coordinates from a text are the math it writes: cells 71 · essential 11 · constant 28 · instrs 32 · components 11
 a point extended from a text-valued prop is refused: cells 30 · essential 5 · constant 19 · instrs 6 · components 7
+coordinates that are entries of lists of numbers and maths: cells 23 · essential 4 · constant 15 · instrs 4 · components 10

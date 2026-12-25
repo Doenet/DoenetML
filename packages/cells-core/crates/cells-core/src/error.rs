@@ -699,9 +699,7 @@ pub enum Error {
         kinds: String,
     },
     /// A `<list type>` naming no type of list (`doenet-e0099`).
-    #[error(
-        "type=\"{0}\" names no type of list: write one of \"math\", \"number\", \"text\", \"boolean\" or \"content\", or the tag of an object, such as \"point\". The type is decided from the items"
-    )]
+    #[error("{}", list_type_unknown(.0))]
     ListTypeUnknown(String),
     /// An action whose target can never take a change, as the DoenetML
     /// alone shows: fixed, or computed with no way back (#4120,
@@ -1048,4 +1046,23 @@ fn names_nothing(name: &str, prop: &str) -> String {
     } else {
         String::new()
     }
+}
+
+/// The message of [`Error::ListTypeUnknown`] for `written`: the types there
+/// are, and the one meant where the tag tells (LISTS-2.8, DIAGNOSTICS-2.3).
+fn list_type_unknown(written: &str) -> String {
+    use crate::components::{ComponentType, types::TypeKind};
+    let content = ComponentType::from_tag(written)
+        .and_then(|ty| ty.typing())
+        .is_some_and(|ty| ty.kind == TypeKind::Content);
+    let meant = if written.eq_ignore_ascii_case("integer") {
+        " Write `type=\"number\"`: integers, numbers and maths are one type."
+    } else if content {
+        " Write `type=\"content\"`: all content is one type."
+    } else {
+        ""
+    };
+    format!(
+        "`type=\"{written}\"` names no type of list: a `<list>`'s `type` is one of \"math\", \"number\", \"text\", \"boolean\" and \"content\", or the tag of an object, such as `point` or `atom`.{meant} It is ignored, and the list's type is decided from what it holds."
+    )
 }
