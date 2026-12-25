@@ -550,6 +550,7 @@ pub(super) const fn definition(
             gathered_whole: false,
             value_in_text: false,
             read_by_view: false,
+            drawn_by_parent: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             navigation: false,
@@ -1028,6 +1029,12 @@ impl ComponentDef {
     /// ([`super::Flags::read_by_view`]).
     pub(super) const fn read_by_view(mut self) -> Self {
         self.flags.read_by_view = true;
+        self
+    }
+    /// Drawn by its parent, with what it holds
+    /// ([`super::Flags::drawn_by_parent`]).
+    pub(super) const fn drawn_by_parent(mut self) -> Self {
+        self.flags.drawn_by_parent = true;
         self
     }
     /// A collect gathers it whole ([`super::Flags::gathered_whole`]).

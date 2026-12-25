@@ -59,6 +59,28 @@ pub const COMPARE_ATTRS: &[&str] = &[
     "matchBlanks",
 ];
 
+/// When a prop the view reads only where it is given is an output
+/// ([`ComponentType::sent_if_given`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SentIfGiven {
+    /// Unless it is the constant given, its default, or missing.
+    Unless(f64),
+    /// Where a value gives it: a constant is read from what is written.
+    Computed,
+}
+
+impl SentIfGiven {
+    /// Whether the prop is an output where it is the constant `value`
+    /// (none: where it is computed).
+    pub fn is_output(self, value: Option<f64>) -> bool {
+        match (self, value) {
+            (_, None) => true,
+            (SentIfGiven::Unless(default), Some(v)) => !v.is_nan() && v != default,
+            (SentIfGiven::Computed, Some(_)) => false,
+        }
+    }
+}
+
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
 /// planner, or the element is refused.
@@ -1580,6 +1602,42 @@ impl ComponentType {
             || self.sheet_hold(pi)
     }
 
+    /// Whether the view reads prop `pi` of a drawn component of the type
+    /// only where it is given another value than its default, and what that
+    /// default is: how a value placed in a graph is held there (`fixed`,
+    /// `fixLocation`, `draggable`) and where it sits against its anchor
+    /// (`positionFromAnchor`, with none: any constant is read as written).
+    /// Every value drawn in text has these too, so one left at its default
+    /// is no output, and the view reads the default (`Reader::kept`).
+    pub fn sent_if_given(self, pi: usize) -> Option<SentIfGiven> {
+        // A graphical object drawn in text as its value (a function) is not
+        // rendered there, so its `hide` is no display setting's output.
+        if self.def().flags.value_in_text && self.prop_index("hide") == Some(pi) {
+            return Some(SentIfGiven::Unless(0.0));
+        }
+        self.anchor_props()?;
+        if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
+            return Some(SentIfGiven::Unless(0.0));
+        }
+        if self.prop_index("draggable") == Some(pi) {
+            return Some(SentIfGiven::Unless(1.0));
+        }
+        (self.prop_index("positionFromAnchor") == Some(pi)).then_some(SentIfGiven::Computed)
+    }
+
+    /// As [`sent_if_given`](Self::sent_if_given), the settings a type with
+    /// an anchor has as echoes in ports of no table (`draggable="$d"` on a
+    /// `<number>`, ADR 0124): the echo rows the view reads.
+    pub(crate) fn echoes_sent_if_given(self) -> impl Iterator<Item = (u8, SentIfGiven)> {
+        derived::echoes_of(self)
+            .filter(move |_| self.anchor_props().is_some())
+            .filter_map(|(op, row)| match row.name {
+                "draggable" => Some((op, SentIfGiven::Unless(1.0))),
+                "positionFromAnchor" => Some((op, SentIfGiven::Computed)),
+                _ => None,
+            })
+    }
+
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
     /// its renderer draws (a grid a reader can't type into) and its
     /// `onChange` reads (ADR 0134): the places no `<cell>` fills are held
@@ -3010,6 +3068,8 @@ mod tests {
         // attributes cover, an info where an input decides it (#4608).
         // `coords_of_items`: a list in `xs` is its items; `around_nothing`: an
         // operator on one value shows the blank an empty list is (#4315).
+        // `live_cap`: how many items of a collection an element reads, by
+        // what the load finds there (#3847).
         // `is_nothing`: the blank of an item in error is of no type among a
         // sort's items (LISTS-2.8, #4575).
         // `repeats_with_text`: iterations a sort would read the first
@@ -3018,7 +3078,7 @@ mod tests {
         // tell is refused, not read as a number.
         // `most_held_by`: an sbsGroup's panels per row, its widest
         // side-by-side's (#2866).
-        const PLAN_CTX_METHODS: usize = 227;
+        const PLAN_CTX_METHODS: usize = 228;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -1422,12 +1422,6 @@ expectedFailures:
             - "after the load: $c.text is"
             - "after the load: $c.number is"
             - "after the load: $d.text is"
-    cells:
-        ref: "#4055"
-        reason: "the cell's values are its prefill, but the prefill is not sent to be drawn"
-        fails:
-            - "after the load: renders t: rows[1].cells[1].text is"
-            - "after the load: renders t: rows[1].cells[2].text is"
 ```
 
 ```yaml case
