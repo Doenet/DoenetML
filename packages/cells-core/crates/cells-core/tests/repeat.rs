@@ -1207,7 +1207,7 @@ fn a_cell_index_reaches_into_repeats_of_different_lengths() {
 #[test]
 fn a_group_made_from_an_iteration_shows_nothing_while_it_is_withheld() {
     let mut doc = load(
-        r#"<number name="n">3</number><repeatForSequence name="r" from="1" to="$n" valueName="v"><group name="m"><text>$v!</text></group><group name="h" hide><text>h</text></group></repeatForSequence>
+        r#"<numberInput name="n" value="3"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><group name="m"><text>$v!</text></group><group name="h" hide><text>h</text></group></repeatForSequence>
 <p name="p">[<group extend="$r[2].m"/>][<group extend="$r[2].h"/>][<group extend="$r[2]"/>]</p>"#,
     )
     .unwrap();

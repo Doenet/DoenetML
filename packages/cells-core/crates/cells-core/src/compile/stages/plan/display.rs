@@ -884,12 +884,11 @@ impl Planning<'_> {
         };
         self.ar.ref_mut(q).prop = Some(RefProp::of(of, count));
         let props = &mut self.tables[t.index()].plans[e.index()].props;
-        // One that extends a group there is hidden as that is too; where
-        // the document names a `hide`, a change reaches it through this one,
-        // which stays its referent's.
+        // While it has the iteration, its `hide` is what it was: none given,
+        // or that of the group there it extends.
         let own = match props.get(pi) {
-            Some(own) if is_absent(own) => None,
-            Some(own @ Source::Flow(Flow::Alias(_))) if !self.hide_named => Some(own.clone()),
+            Some(own) if is_absent(own) => own.clone(),
+            Some(own @ Source::Flow(Flow::Alias(_))) => own.clone(),
             _ => return,
         };
         let mut hidden = |source| {
@@ -899,17 +898,12 @@ impl Planning<'_> {
         let k = hidden(Source::constant(k as f64));
         let count = hidden(Source::reference(q));
         let held = hidden(Source::computed(OpSpec::Le, vec![k, count]));
-        let withheld = Source::computed(OpSpec::Not, vec![held]);
-        let shown_as = match own {
-            None => withheld,
-            Some(own) => {
-                let withheld = hidden(withheld);
-                let own = hidden(own);
-                let own = hidden(Source::computed(OpSpec::Truthy, vec![own]));
-                Source::computed(OpSpec::Max, vec![withheld, own])
-            }
-        };
-        props[pi] = shown_as;
+        let place = hidden(Source::computed_k(OpSpec::Add, held, 1.0));
+        let (withheld, own) = (hidden(Source::constant(1.0)), hidden(own));
+        props[pi] = Source::computed(
+            OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+            vec![place, withheld, own],
+        );
     }
 
     /// The `hide` that what `q` names writes, through what it extends; None
