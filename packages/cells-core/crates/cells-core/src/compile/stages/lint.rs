@@ -1718,6 +1718,26 @@ const LOOKED_THROUGH: &[&str] = &[
     "else",
 ];
 
+/// Whether `<{tag}>` holds blocks or a line of text: a table's part or a
+/// description does nothing directly in one.
+fn holds_content(tag: &str) -> bool {
+    matches!(tag, "p" | "div" | "document")
+        || ComponentType::from_tag(tag)
+            .is_some_and(|ty| ty.def().list_item == Some(crate::components::ListItemRole::Section))
+}
+
+/// Whether a reference to a `<shortDescription>` directly in a `<{tag}>`
+/// acts as one written there: it names the component, or, where content
+/// is, does nothing (shortDescription.setup, shortDescription.stray).
+/// Elsewhere, in a `<text>` or a `<label>`, it is read as its text.
+pub(crate) fn short_description_acts(tag: &str) -> bool {
+    holds_content(tag)
+        || tag == "answer"
+        || ComponentType::from_tag(tag).is_some_and(|ty| {
+            ty.def().needs.is_some() || crate::components::derived::input_short_description(ty)
+        })
+}
+
 /// The parent of each node of `d` that has one, `NodeId::NONE` else.
 fn parents(d: &Dast) -> Vec<NodeId> {
     let mut parent = vec![NodeId::NONE; d.len()];
@@ -1741,7 +1761,9 @@ fn parents(d: &Dast) -> Vec<NodeId> {
 /// referenced, not drawn.
 fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
-    if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| t == "label" || t == "description")) {
+    if !NodeId::below(d.len())
+        .any(|n| el(n).is_some_and(|t| matches!(t, "label" | "description" | "shortDescription")))
+    {
         return Vec::new();
     }
     let parent = parents(d);
@@ -1763,25 +1785,36 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
         }
         Some(p)
     };
-    let refs = crate::compile::stages::outline::description_refs(d);
+    let refs = crate::compile::stages::outline::description_refs(d, "description");
+    let short = crate::compile::stages::outline::description_refs(d, "shortDescription");
     let mut found: Vec<Diagnostic> = Vec::new();
     for n in NodeId::below(d.len()) {
-        if refs.contains(&n)
+        let stray = match (refs.contains(&n), short.contains(&n)) {
+            (true, _) => owner(n)
+                .and_then(el)
+                .filter(|p| matches!(*p, "p" | "div" | "document"))
+                .map(|p| (p, "`<description>`")),
+            // One directly there: a group's is drawn where it is.
+            (_, true) => up(n)
+                .and_then(el)
+                .filter(|p| holds_content(p))
+                .map(|p| (p, "`<shortDescription>`")),
+            _ => None,
+        };
+        if let Some((parent_tag, child)) = stray
             && !within(n, "setup")
-            && let Some(o) = owner(n)
-            && let Some(parent_tag) = el(o).filter(|p| matches!(*p, "p" | "div" | "document"))
         {
             found.push(Diagnostic {
                 args: crate::diagnostics::texts(vec![
                     ("componentType", parent_tag.to_string()),
-                    ("children", "`<description>`".to_string()),
+                    ("children", child.to_string()),
                     ("rowOfTabular", "false".to_string()),
                 ]),
                 ..Diagnostic::warning(
                     "doenet-w0107",
                     Some(n),
                     format!(
-                        "Invalid children for `<{parent_tag}>`: Found invalid children: `<description>`"
+                        "Invalid children for `<{parent_tag}>`: Found invalid children: {child}"
                     ),
                 )
             });
@@ -1862,14 +1895,6 @@ fn misplaced_tables_and_descriptions(
     if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| WATCHED.contains(&t))) {
         return Vec::new();
     }
-    // What holds blocks or a line of text: a table's part or a description
-    // does nothing directly in one.
-    let holds_content = |t: &str| {
-        matches!(t, "p" | "div" | "document")
-            || ComponentType::from_tag(t).is_some_and(|ty| {
-                ty.def().list_item == Some(crate::components::ListItemRole::Section)
-            })
-    };
     let parent = parents(d);
     let up = |n: NodeId| Some(parent[n.index()]).filter(|&p| p != NodeId::NONE);
     let structure = |n: NodeId| {
@@ -2696,13 +2721,12 @@ fn named_by_children(d: &Dast, names: &Names, el: NodeId, label: bool) -> bool {
     // A copy or an extend with none of its own has its source's.
     let has_child = |tag: &str| {
         written_or_made_from(d, names, el, |el| {
-            d.children(el)
-                .iter()
-                .rev()
-                .copied()
-                .find(|&n| d.kind(n) == NodeKind::Element && d.str(n) == tag)
+            d.children(el).iter().rev().copied().find(|&n| {
+                d.kind(n) == NodeKind::Element && d.str(n) == tag
+                    || tag == "shortDescription" && names_a(d, names, n, tag)
+            })
         })
-        .is_some_and(|n| !blank(d, names, n))
+        .is_some_and(|n| !describes_nothing(d, names, n))
     };
     // `labelIsName` labels it with a name the author wrote (the
     // normalizer's own start with `_`), unless it is written false.
@@ -2715,6 +2739,31 @@ fn named_by_children(d: &Dast, names: &Names, el: NodeId, label: bool) -> bool {
             })
     };
     has_child("shortDescription") || (label && (has_child("label") || named()))
+}
+
+/// Whether `n` is a reference, `$sd`, to the one element of that name, a
+/// `<{tag}>`.
+fn names_a(d: &Dast, names: &Names, n: NodeId, tag: &str) -> bool {
+    d.kind(n) == NodeKind::Macro
+        && !d.macro_has_index(n)
+        && matches!(d.macro_path(n), &[name] if names
+            .only(d, d.strings.get(name))
+            .is_some_and(|k| d.str(k) == tag))
+}
+
+/// Whether the description at `n`, or that it references or extends with
+/// no content of its own, is blank ([`blank`]).
+fn describes_nothing(d: &Dast, names: &Names, n: NodeId) -> bool {
+    let written = match d.kind(n) {
+        NodeKind::Macro => d
+            .macro_path(n)
+            .last()
+            .and_then(|&name| names.only(d, d.strings.get(name))),
+        _ => Some(n),
+    };
+    let written = written
+        .and_then(|n| written_or_made_from(d, names, n, |k| (!blank(d, names, k)).then_some(())));
+    written.is_none()
 }
 
 /// The accessibility finding for the input an `<answer>` at `el` makes

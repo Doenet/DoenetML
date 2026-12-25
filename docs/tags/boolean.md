@@ -102,16 +102,6 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>and true</boolean>"'
             - 'after the load: no warning at "<boolean>(true</boolean>"'
             - 'after the load: no warning at "<boolean>true or</boolean>"'
-    cells:
-        ref: "#3540"
-        reason: "an error cells-bad-math, not a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean>x = </boolean>"'
-            - 'after the load: no warning at "<boolean>and true</boolean>"'
-            - 'after the load: no warning at "<boolean>(true</boolean>"'
-            - 'after the load: no warning at "<boolean>true or</boolean>"'
-            - "after the load: unexpected error cells-bad-math"
 ```
 
 ```yaml case

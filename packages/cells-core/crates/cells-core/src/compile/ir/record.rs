@@ -1991,7 +1991,26 @@ impl Reader<'_> {
                         && d.attr_peek(node, "type")
                             .and_then(|a| self.attr_text(a))
                             .is_some_and(|ty| !ty.trim().eq_ignore_ascii_case("number"));
-                let r = if as_held {
+                let scientific = || {
+                    use crate::components::{ComponentType as C, types::PropType};
+                    C::from_tag(d.str(node))
+                        .and_then(|ty| ty.prop_type(decl.name))
+                        .is_some_and(|ty| matches!(ty, PropType::Is(C::Number | C::Integer)))
+                        .then(|| crate::compile::read::scientific_literal(&self.attr_text(a)?))
+                        .flatten()
+                };
+                // A sampler's `type` is its distribution, not what its
+                // `from` holds.
+                let of_letters_or_maths = as_held
+                    && d.attr_peek(node, "type")
+                        .and_then(|a| self.attr_text(a))
+                        .is_some_and(|ty| {
+                            let ty = ty.trim();
+                            ty.eq_ignore_ascii_case("letters") || ty.eq_ignore_ascii_case("math")
+                        });
+                let r = if !of_letters_or_maths && let Some(v) = scientific() {
+                    Ok(Source::given(v))
+                } else if as_held {
                     self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))
                 } else {
                     self.plan_scalar(ar, t, scope, d.attr_children(a))

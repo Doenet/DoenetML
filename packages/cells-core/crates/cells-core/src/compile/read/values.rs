@@ -1439,6 +1439,20 @@ pub(in crate::compile) fn literal_value(text: &str) -> Option<Source> {
     }
 }
 
+/// The number an attribute that is a number writes in scientific notation
+/// and nothing else (`1e-6`, `2.5E3`), as the current core reads one. In
+/// content, and in an attribute that is a math, `e` is a letter
+/// (VALUES-2.8, math.scientific-notation).
+pub(in crate::compile) fn scientific_literal(text: &str) -> Option<f64> {
+    let (mantissa, exponent) = text.trim().split_once(['e', 'E'])?;
+    let digits = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
+    let whole = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+    let decimal = |b: u8| b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-');
+    (whole && mantissa.bytes().all(decimal))
+        .then(|| text.trim().parse().ok())
+        .flatten()
+}
+
 /// Whether prop `prop` (the default prop when `None`) of `component_type`
 /// is a text, as its type declares (ADR 0076 §7).
 pub(super) fn prop_is_text(component_type: ComponentType, prop: Option<&str>) -> bool {

@@ -3375,6 +3375,10 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
         let scope = self.scope_for(nodes);
         let compare = self.p.compare_attrs(&self.extend_chain_nodes())?;
+        // Content that doesn't parse has that diagnostic alone.
+        let planned = self
+            .p
+            .plan_condition_content(self.t, scope, nodes, compare, wiring)?;
         // An operator written with nothing on one side (`2+ = 3`) is likely
         // a typo: a warning at the element (#3509, DIAGNOSTICS-2.2).
         if let Some(text) = self.dangling_text(nodes) {
@@ -3384,8 +3388,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 &[("text", text.trim().to_string())],
             );
         }
-        self.p
-            .plan_condition_content(self.t, scope, nodes, compare, wiring)
+        Ok(planned)
     }
 
     /// The element's node, then, along its chain of extends, each

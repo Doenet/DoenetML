@@ -1133,6 +1133,59 @@ impl Dast {
             && !starts(&self.idx_c_start, &self.idx_c_count)
     }
 
+    /// Writes each reference to a `<shortDescription>` that stands directly
+    /// in what `takes` one, or in what holds content and takes none, as the
+    /// `<shortDescription extend="$sd"/>` it acts as (shortDescription.setup,
+    /// shortDescription.stray, #4222), at the reference's own node. The
+    /// version hash stays the document's.
+    pub(crate) fn write_short_description_refs(
+        &mut self,
+        refs: &crate::fx::HashSet<NodeId>,
+        takes: impl Fn(&str) -> bool,
+    ) {
+        if refs.is_empty() {
+            return;
+        }
+        let found: Vec<NodeId> = NodeId::below(self.len())
+            .filter(|&p| self.kind(p) == NodeKind::Element && takes(self.str(p)))
+            .flat_map(|p| self.children(p).iter().copied())
+            .filter(|c| refs.contains(c))
+            .collect();
+        if found.is_empty() {
+            return;
+        }
+        if self.document.is_none() {
+            self.document = Some(DocumentPart {
+                nodes: self.len(),
+                path: self.path.len(),
+                hash: self.hash_all(),
+            });
+        }
+        let (tag, extend) = (
+            self.intern_late("shortDescription"),
+            self.intern_late("extend"),
+        );
+        for n in found {
+            let i = n.index();
+            let m = NodeId::from_index(self.len());
+            self.kind.push(NodeKind::Macro as u8);
+            self.str_.push(self.str_[i]);
+            self.a_start.push(self.a_start[i]);
+            self.a_count.push(self.a_count[i]);
+            self.c_start.push(0);
+            self.c_count.push(0);
+            self.kind[i] = NodeKind::Element as u8;
+            self.str_[i] = tag;
+            self.a_start[i] = self.attr_name.len() as u32;
+            self.a_count[i] = 1;
+            self.attr_name.push(extend);
+            self.attr_read.push();
+            self.attr_c_start.push(self.children.len() as u32);
+            self.attr_c_count.push(1);
+            self.children.push(m);
+        }
+    }
+
     /// The id of `s` in the string table, written there if it is new: a
     /// walk of the table, for the few strings loading changes.
     fn intern_late(&mut self, s: &str) -> StrId {

@@ -89,7 +89,6 @@ pub const PRESENTATION_ATTRS: &[&str] = &[
     "label",
     "labelPosition",
     "layer",
-    "shortDescription",
     "styleNumber",
     // How a number shows, beside `displayDecimals`: the display's only,
     // read where the LaTeX is written (`sym::Display`).
