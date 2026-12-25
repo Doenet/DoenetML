@@ -2367,6 +2367,17 @@ fn a_cell_with_no_children_sends_the_text_it_is_prefilled_with() {
     assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
     assert!(!props(element(&root, &v, &doc, "c")).contains_key("text"));
 
+    // White space alone is nothing (tabular.cell-prefill, CORE-REQUESTS row
+    // 219); one with no prefill has no text to send.
+    let doc = load(
+        "<tabular><row><cell name=\"p\" prefill=\"hi\"> </cell><cell name=\"q\" prefill=\"x\">\n\t</cell><cell name=\"e\"> </cell></row></tabular>",
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "p"))["text"], "hi");
+    assert_eq!(props(element(&root, &v, &doc, "q"))["text"], "x");
+    assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
+
     // A prefill of references: the text they show, as the current core's.
     let doc = load(
         r#"<text name="t1">hi</text><tabular><row><cell name="p" prefill="$t1 there" /><cell name="q" prefill="$t1" /></row></tabular>"#,
@@ -4757,8 +4768,12 @@ fn a_sort_of_a_sequence_whose_length_a_value_gives_follows_its_count() {
         ),
         "2, 1"
     );
-    // Past the cap it lists none rather than some.
-    assert_eq!(text("40", r#"<sort><sequence length="$n"/></sort>"#), "");
+    // As many as there are when it loads.
+    let all: Vec<String> = (1..=40).map(|k: u32| k.to_string()).collect();
+    assert_eq!(
+        text("40", r#"<sort><sequence length="$n"/></sort>"#),
+        all.join(", ")
+    );
     // Read whole, it is one value of its live entries.
     let s = r#"<sort name="s">9 <sequence length="$n"/></sort>"#;
     assert_eq!(
@@ -6160,6 +6175,43 @@ fn a_text_of_a_live_repeat_is_drawn() {
         assert_eq!(doc.rendered_text(p), "1, 2, 3|t1, t3");
         let root = view.flat_dast(&doc);
         assert!(!shown(&root).contains(&"error".to_string()));
+    }
+}
+
+/// What reads a collection of more items than 32 as the document loads, or
+/// once a state is restored, shows them all, in a pruned document too
+/// (#3847).
+#[test]
+fn a_reader_of_many_items_at_load_is_drawn() {
+    let source = |n: usize| {
+        format!(
+            r#"<mathInput name="n" prefill="{n}"/><setup><sequence name="s" length="$n"/></setup><p name="p"><text>$s</text>|<sort>$s</sort>|<indexOf target="39 50">$s</indexOf></p>"#
+        )
+    };
+    let all: Vec<String> = (1..=40).map(|k| k.to_string()).collect();
+    let all = all.join(", ");
+    let state = load(&source(40)).unwrap().save_state();
+    let state = state.replace(
+        "\"state\":[]",
+        "\"state\":[[[],\"n\",\"expr\",\"m\",\"40\"]]",
+    );
+    for unpruned in [false, true] {
+        for (prefill, restores) in [(40, false), (3, true)] {
+            let src = &source(prefill);
+            let mut doc = if unpruned {
+                cells_core::testing::test_utils::load_unpruned(src).unwrap()
+            } else {
+                load(src).unwrap()
+            };
+            if restores {
+                doc.restore_state(&state).unwrap();
+            }
+            let p = doc.resolve_path("p").unwrap();
+            assert_eq!(doc.rendered_text(p), format!("{all}|{all}|39, 0"));
+            let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+            let root = view.flat_dast(&doc);
+            assert!(!shown(&root).contains(&"error".to_string()));
+        }
     }
 }
 
