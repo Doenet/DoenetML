@@ -1495,10 +1495,15 @@ impl<'a> Planning<'a> {
             None => "only what owns it makes it".to_string(),
         };
         if !held {
-            self.ar.warn(
+            self.ar.warn_with(
                 row.node,
                 "doenet-w0107",
                 &format!("`<{tag}>` does nothing inside `<{parent_tag}>`: {used_by}"),
+                std::collections::BTreeMap::from([
+                    ("componentType", parent_tag.to_string()),
+                    ("children", format!("`<{tag}>`")),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
             );
         }
         // It does nothing, so what it accepts reads as nothing too: its

@@ -2039,10 +2039,15 @@ impl<'a> Outlining<'a> {
             .map(|t| format!("`<{t}>`"))
             .collect::<Vec<_>>()
             .join(", ");
-        self.ar.warn(
+        self.ar.warn_with(
             node,
             "doenet-w0107",
             &format!("Invalid children for `<{parent}>`: Found invalid children: {children}"),
+            std::collections::BTreeMap::from([
+                ("componentType", parent.to_string()),
+                ("children", children.clone()),
+                ("rowOfTabular", "false".to_string()),
+            ]),
         );
     }
 }
