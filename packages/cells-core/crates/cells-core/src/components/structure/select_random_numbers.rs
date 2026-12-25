@@ -278,7 +278,11 @@ pub(super) fn plan_random(
                 "cells-bad-attribute-value",
                 Some(at),
                 &format!("attribute '{attr}' cannot be '{text}': it takes a number, so nothing can be drawn"),
-                &[("attribute", attr.clone()), ("text", text.clone())],
+                &[
+                    ("attribute", attr.clone()),
+                    ("value", text.clone()),
+                    ("wanted", "other".to_string()),
+                ],
             );
             (
                 Dist::Uniform,
