@@ -31,10 +31,8 @@ in [known-tip-reds.md](known-tip-reds.md).
 
 - **Properties and attributes:** `schema-gaps.txt` has 159 entries.
 - **Docs examples:** 42 known failures, and no other fails (4,966 checks).
-- **Compared with JavaScript** (stream 19, on `7389e0779`, 5,538 documents): 4,091 the same, 130 refused
-  loudly, and 134 different in silence, from 72 examples. The 134 are an upper bound: some are the cells
-  core following the specification, and about a dozen aren't judged. The rest differ by random draws,
-  the harness or diagnostics, sorted by a script.
+- **Compared with JavaScript:** stream 19 is running its 5,538 documents again; its count of 12-25 at 16:54
+  came from a stale parser build and is withdrawn.
 
 ## 3. Every consumer on the core API: gap
 
@@ -63,9 +61,10 @@ in [known-tip-reds.md](known-tip-reds.md).
 
 - **Fuzzer:** it failed on 12-22, 12-23, 12-24 and 12-25, the last time in `load_json`. Two clean weeks
   are needed.
-- **Open issues:** the documents of the 7 "stops the core" issues load: #3746, #3913, #4230, #4348,
-  #4579, #4591 and #4595. The fuzzer's #3775, #3776 and #4213 are open.
-- **On `39389c647`:** no panic in a debug load of 7,560 cases and docs examples, none in the cases with
+- **Open issues,** each checked on `f1b4322fe`: #3746, #3913, #4213, #4230, #4348, #4579, #4591 and #4595
+  no longer stop the core. #3775 and #3776 are not confirmed: three of the fuzzer's inputs are only in
+  run artifacts, which stream 14 can't download.
+- **Panics:** none in a debug load of 7,561 cases and docs examples on `f1b4322fe`. On `39389c647`, none in the cases with
   overflow checks, and none in 206,207 random everyday documents. Of those, 88 are refused whole and
   1,084 have a `cells-internal`.
 - **Renderer** (W, on `de670421`): every case, docs example and tag alone, and about 36,000 fuzzed

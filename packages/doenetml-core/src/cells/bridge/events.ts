@@ -475,11 +475,15 @@ export function submittedEvents(
     const out: EventBody[] = [];
     for (let k = 0; k < told.length; k += 3) {
         const [c, number, left] = told.slice(k, k + 3);
-        // A container's check work is no answer's, and a submission the
-        // tick undid is none.
-        const count = scored.has(c)
-            ? table.cell(c, "numSubmissions")
-            : undefined;
+        if (!scored.has(c)) {
+            // A container's check work (a section's, the document's, which
+            // counts its presses in no cell): its own event, before its
+            // answers'.
+            out.push(checkWorkEvent(bridge, c, number));
+            continue;
+        }
+        // A submission the tick undid is none.
+        const count = table.cell(c, "numSubmissions");
         if (count === undefined || !(number <= table.value(count))) continue;
         const answerNumber = numbers.get(table.node(c));
         out.push(
@@ -565,6 +569,35 @@ function submittedEvent(
                     ? value("numAttemptsLeft")
                     : attemptsLeft,
             ),
+        },
+    };
+}
+
+/** The `submitted` event of a container's check work (a section's, the
+ * document's), in the current core's shape (`submitAllAnswers`): the
+ * credit it gives, its press, and the attempts it has left after it. */
+function checkWorkEvent(
+    bridge: CellsBridge,
+    c: number,
+    numSubmissions: number,
+): EventBody {
+    const { table } = bridge;
+    const value = (prop: string) => {
+        const cell = table.cell(c, prop);
+        return cell === undefined ? NaN : table.value(cell);
+    };
+    const finite = (x: number) => (Number.isFinite(x) ? x : null);
+    return {
+        verb: "submitted",
+        object: {
+            componentIdx: bridge._idByComponent.get(c) ?? -1,
+            componentType: table.componentType(c),
+        },
+        result: {
+            creditAchieved: bridge.credit(c),
+            numSubmissions,
+            maxNumAttempts: finite(value("maxNumAttempts")),
+            numAttemptsLeft: finite(value("numAttemptsLeft")),
         },
     };
 }

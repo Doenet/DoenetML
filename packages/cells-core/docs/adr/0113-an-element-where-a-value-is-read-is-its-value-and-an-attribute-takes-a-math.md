@@ -157,6 +157,16 @@ wrong with it is told at the attribute's element. An attribute read when the
 document loads (`selectMultiple`, a polygon's `rigid`) still takes no
 reference at all.
 
+## Amendment: a choice or a repeat in a when (2026-12-25)
+
+A `<conditionalContent>` or a `<select>` written
+in a `<when>` is what it shows, as a reference to it is, a text, a math, a
+number or a boolean. Where each branch holds one component and each is marked
+`isResponse` (an `<else>` among the cases), it makes one response, the value
+of the one shown. A conditional that marks only some is refused: how many
+responses it makes would follow the case shown. An element marked
+`isResponse` in a `<repeat>` in a `<when>` is a response per iteration.
+
 ## Open questions
 
 - **A composite inside a typed container.** Upstream PLACEMENT-1.1 shows its
