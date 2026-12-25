@@ -180,10 +180,9 @@ impl Outlining<'_> {
         let holds_both = matches!(ty.tag(), "p" | "div" | "span");
         let own_children = !self.outlined(t).elems[e.index()].children.is_empty();
         if stands && own_children && !holds_both {
-            return Err(Error::Unsupported(format!(
-                "a copy or extend, with content of its own, of a <{}> that a conditional's cases hold",
-                self.dast.str(node)
-            )));
+            return Err(Error::Unsupported(
+                "content written inside a copy or extend of what a conditional's cases hold".into(),
+            ));
         }
         let ne = self.copy_cases(t, e, p, cid, xs, unlinked)?;
         if stands && !own_children {
