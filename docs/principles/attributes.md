@@ -23,6 +23,8 @@ marks; its code is today's, and a maintainer may change it (DIAGNOSTICS, Tier 3)
 attribute's type:
 - a number is read from the text as a math is, so `2+2` is `4`, and spaces around it don't count;
   an integer is rounded;
+- the reference in an `extend` or a `copy` is read without the spaces around it: `extend=" $t "` is
+  `extend="$t"`;
 - a list attribute is a list of its type: `xs="1 2"` on a `<point>` is two maths;
 - a keyword is read without case: `simplify="FULL"` and `hide="TRUE"` work;
 - an attribute written with no value is its value for true: `simplify` is `full`, `hide` hides.
@@ -37,6 +39,7 @@ weren't written.
 | `<number displayDigits="2+2">1.23456</number>` | shows `1.235` |
 | `<number displayDigits=" 4 ">1.23456</number>` | shows `1.235` |
 | `<number displayDigits="4.6">1.23456</number>` | shows `1.2346`: the digits are rounded to 5 |
+| `<text name="t">Hello</text><p><text extend=" $t "/></p>` | shows `Hello Hello` |
 | `<math simplify>x+x</math>` | shows `2 x` |
 | `<math simplify="FULL">x+x</math><p hide="TRUE">a</p><p>b</p>` | shows `2 x b` |
 | `<point name="P" xs="1 2"/><p>$P.x $P.y</p>` | shows `(1, 2) 1 2` |
@@ -155,6 +158,12 @@ expectedFailures:
             - "after the load: $t.tableName is"
             - "after the load: $u.tableName is"
             - 'after the load: no error at "number=\"maybe\""'
+```
+
+```yaml case
+name: white space around the reference in an extend or a copy is ignored
+doenetML: '<text name="hi">Hello</text><p name="p"><text extend=" $hi  "/> there|<text copy=" $hi  "/></p>'
+expect: { showsOf: [{ name: p, shows: "Hello there|Hello" }] }
 ```
 
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept

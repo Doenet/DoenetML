@@ -324,6 +324,11 @@ An index selects:
 - **never a container's children.** `$q[1]` of a `<p>` names nothing; name the child and write
   `$q.m`.
 
+A reference ends where what follows can't go on its path, a name after a dot or an index in
+brackets, and what follows is text: `$P.` is P then a period, and `$P.1` is P then `.1`.
+Parentheses mark where a reference ends: `$(P.x)` is `$P.x`, and `$(P).x` is P then `.x`. They
+hold a path alone: `$(P.)` isn't one, and is text as written, and `$(P.1)` names nothing, an error.
+
 A scalar has no entries. An index is read as the document runs and rounded to an integer, so
 `$l[$i]` follows `i`. An index may be any expression that is a number (`$l[2*$k]`,
 `$l[round($s+3)]`). An index that names nothing gives a blank; it is an error when the DoenetML
@@ -341,6 +346,7 @@ DoenetML fixes), and an info where it may name something later (DIAGNOSTICS-2.7)
 | `<mathInput name="mi" prefill="(5,6)"/><p>$mi[2] $mi.value[2]</p>` | shows `[(5, 6)] 6 6` |
 | `<point name="P">(3,4)</point><p>$P.coords[1]</p>` | shows `(3, 4) 3` |
 | `<point name="P">(3,4)</point><mathInput name="mi" bindValueTo="$P.coords[1]"/>` | shows `(3, 4) [3]`. Type `5` in `mi`: `(5, 4) [5]` |
+| `<point name="P">(3,4)</point><p>$P.; $(P).x; $(P.x)</p>` | shows `(3, 4) (3, 4).; (3, 4).x; 3` |
 | `<list name="pl"><point>(1,2)</point><point>(3,4)</point></list><p>$pl[2].coords[1]</p>` | shows `(1, 2), (3, 4) 3` |
 | `<number name="n">5</number><p>$n[1]</p>` | an error at `$n[1]` |
 | `<point name="P">(3,4)</point><p>$P.x[2]</p>` | an error at `$P.x[2]` |
@@ -576,6 +582,17 @@ expectedFailures:
         reason: "a tag made from a coordinate, by an input, of the entry of a collect an input picks is refused, and the document with it in an extended group doesn't load"
         fails:
             - 'does not load: Error: ''$col.xs'' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed'
+```
+
+```yaml case
+name: a reference ends where what follows can't go on its path, and parentheses mark where it ends
+doenetML: |
+    <point name="P">(2,3)</point>
+    <p name="p">$P.|$P.1|$(P)|$(P).x|$(P).1|$(P.)|$(P.x)|$(P.xs[1])|$(P[2])</p>
+    <p name="q">$(P.1)</p>
+expect:
+    showsOf: [{ name: p, shows: "(2, 3).|(2, 3).1|(2, 3)|(2, 3).x|(2, 3).1|$(P.)|2|2|3" }, { name: q, shows: "⟦⟧" }]
+    diagnostics: [{ level: error, marks: "$(P.1)" }]
 ```
 
 ```yaml case
