@@ -287,6 +287,87 @@ expect:
         v6: { tail: [3, 4], head: [3, 4] }
 ```
 
+```yaml case
+name: 'the tail, head and displacement of an entry of a list of vectors written in it have the entry''s dimension'
+doenetML: |
+    <graph><list type="vector" name="l">(7,8,9) (1,1) (2)</list></graph>
+    <setup><vector name="X" extend="$l[2]"/></setup>
+    <p name="p">$l[1].tail | $l[2].tail $l[2].head $l[2].displacement | $l[3].tail $l[3].head | $X.tail</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(0, 0, 0) | (0, 0) (1, 1) (1, 1) | 0 2 | (0, 0)" }
+steps:
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "(0, 0, 0) | (0, 0) (1, 1) (1, 1) | 0 2 | (0, 0)" }
+```
+
+```yaml case
+name: 'the tail, head and displacement of an entry of a list of vectors of vector tags have the entry''s dimension'
+doenetML: |
+    <graph><list name="l"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list></graph>
+    <setup><vector name="X" extend="$l[2]"/></setup>
+    <p name="p">$l[1].tail | $l[2].tail $l[2].head $l[2].displacement | $l[3].tail $l[3].head | $X.tail</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(0, 0, 0) | (0, 0) (1, 1) (1, 1) | 0 2 | (0, 0)" }
+steps:
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "(0, 0, 0) | (0, 0) (1, 1) (1, 1) | 0 2 | (0, 0)" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a list of tags of different dimensions is an arity error"
+        fails:
+            - 'after the load: p shows'
+            - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
+            - "after the load: unexpected error doenet-e0064 at \"<vector name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<vector>` can't be made from `$l[2]` (a `<list>`): that is"
+            - 'after step 1 (reload): p shows'
+            - "after step 1 (reload): unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
+            - "after step 1 (reload): unexpected error doenet-e0064 at \"<vector name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<vector>` can't be made from `$l[2]` (a `<list>`): that is"
+```
+
+```yaml case
+name: a vector whose pieces have different numbers of coordinates is a warning naming them
+doenetML: |
+    <graph>
+      <vector x="3" head="(5,6)"/>
+      <vector head="(5,6)">7</vector>
+      <vector tail="(1,2)" displacement="(3,4,5)"/>
+      <vector head="(1,2)" tail="(3,4,5)"/>
+      <vector xs="3" head="(5,6,7)"/>
+      <vector x="3" y="4" z="5" head="(5,6)"/>
+      <vector y="3" head="(5,6,7)"/>
+      <vector x="3" z="5" head="(5,6)"/>
+      <vector x="3" head="(5,6,7)"/>
+    </graph>
+expect:
+    diagnostics:
+        - { level: warning, marks: '<vector head="(5,6)">7</vector>', quotes: ["`head`"], code: doenet-w0008 }
+        - { level: warning, marks: '<vector tail="(1,2)" displacement="(3,4,5)"/>', quotes: ["`displacement`", "`tail`"], code: doenet-w0008 }
+        - { level: warning, marks: '<vector head="(1,2)" tail="(3,4,5)"/>', quotes: ["`tail`", "`head`"], code: doenet-w0008 }
+        - { level: warning, marks: '<vector xs="3" head="(5,6,7)"/>', quotes: ["`xs`", "`head`"], code: doenet-w0008 }
+        - { level: warning, marks: '<vector x="3" y="4" z="5" head="(5,6)"/>', quotes: ["`x`", "`y`", "`z`", "`head`"], code: doenet-w0008 }
+        - { level: warning, marks: '<vector y="3" head="(5,6,7)"/>', quotes: ["`y`", "`head`", "`z`"], code: doenet-w0008 }
+        - { level: warning, marks: '<vector x="3" z="5" head="(5,6)"/>', quotes: ["`x`", "`z`", "`head`"], code: doenet-w0008 }
+        - { level: warning, marks: '<vector x="3" head="(5,6,7)"/>', quotes: ["`x`", "`head`", "`z`"], code: doenet-w0008 }
+steps:
+    - do: reload
+      expect:
+          diagnostics:
+              - { level: warning, marks: '<vector head="(5,6)">7</vector>', quotes: ["`head`"], code: doenet-w0008 }
+              - { level: warning, marks: '<vector tail="(1,2)" displacement="(3,4,5)"/>', quotes: ["`displacement`", "`tail`"], code: doenet-w0008 }
+              - { level: warning, marks: '<vector head="(1,2)" tail="(3,4,5)"/>', quotes: ["`tail`", "`head`"], code: doenet-w0008 }
+              - { level: warning, marks: '<vector xs="3" head="(5,6,7)"/>', quotes: ["`xs`", "`head`"], code: doenet-w0008 }
+              - { level: warning, marks: '<vector x="3" y="4" z="5" head="(5,6)"/>', quotes: ["`x`", "`y`", "`z`", "`head`"], code: doenet-w0008 }
+              - { level: warning, marks: '<vector y="3" head="(5,6,7)"/>', quotes: ["`y`", "`head`", "`z`"], code: doenet-w0008 }
+              - { level: warning, marks: '<vector x="3" z="5" head="(5,6)"/>', quotes: ["`x`", "`z`", "`head`"], code: doenet-w0008 }
+              - { level: warning, marks: '<vector x="3" head="(5,6,7)"/>', quotes: ["`x`", "`head`", "`z`"], code: doenet-w0008 }
+```
+
 ### vector.displacement: its displacement is one value, written as its content or in its attributes
 
 **Statement.** A vector's displacement is one value, a tuple or a vector in brackets, written as
@@ -2166,6 +2247,94 @@ steps:
       expect:
           references:
               - { ref: $w.x, value: 3 }
+```
+
+```yaml case
+name: a vector of one dimension is dragged along its one axis, by its head, its tail or whole
+doenetML: |
+    <graph>
+      <vector name="v2" displacement="3"/>
+      <vector name="v3">(7)</vector>
+      <vector name="v4">7</vector>
+    </graph>
+    <p name="p2">$v2.tail $v2.head $v2.numDimensions</p><p name="p3">$v3.tail $v3.head $v3.numDimensions</p><p name="p4">$v4.tail $v4.head $v4.numDimensions</p>
+expect:
+    showsOf:
+        - { name: p2, shows: "0 3 1" }
+        - { name: p3, shows: "0 7 1" }
+        - { name: p4, shows: "0 7 1" }
+steps:
+    - do: drag
+      name: v2
+      part: head
+      to: [4, 6]
+      expect:
+          showsOf:
+              - { name: p2, shows: "0 4 1" }
+    - do: drag
+      name: v2
+      part: tail
+      to: [1, 2]
+      expect:
+          showsOf:
+              - { name: p2, shows: "1 4 1" }
+    - do: drag
+      name: v2
+      part: whole
+      to: [[2, 5], [6, 0]]
+      expect:
+          showsOf:
+              - { name: p2, shows: "2 6 1" }
+    - do: drag
+      name: v3
+      part: head
+      to: [4, 6]
+      expect:
+          showsOf:
+              - { name: p3, shows: "0 4 1" }
+    - do: drag
+      name: v3
+      part: tail
+      to: [1, 2]
+      expect:
+          showsOf:
+              - { name: p3, shows: "1 4 1" }
+    - do: drag
+      name: v3
+      part: whole
+      to: [[2, 5], [6, 0]]
+      expect:
+          showsOf:
+              - { name: p3, shows: "2 6 1" }
+    - do: drag
+      name: v4
+      part: head
+      to: [4, 6]
+      expect:
+          showsOf:
+              - { name: p4, shows: "0 4 1" }
+    - do: drag
+      name: v4
+      part: tail
+      to: [1, 2]
+      expect:
+          showsOf:
+              - { name: p4, shows: "1 4 1" }
+    - do: drag
+      name: v4
+      part: whole
+      to: [[2, 5], [6, 0]]
+      expect:
+          showsOf:
+              - { name: p4, shows: "2 6 1" }
+expectedFailures:
+    cells:
+        ref: "#4851"
+        reason: "the head moves with the tail"
+        fails:
+            - 'after step 2 (drag): p2 shows'
+            - 'after step 5 (drag): p3 shows'
+            - 'after step 8 (drag): p4 shows'
 ```
 
 
