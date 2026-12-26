@@ -85,6 +85,18 @@ impl Built {
         self.walk_end(at)
     }
 
+    /// What `$path` written in `origin` names, as
+    /// [`resolve_root_path`](Self::resolve_root_path) resolves it from the
+    /// document; none for nothing, or for a name several bear.
+    pub(crate) fn reaches(&self, path: &str, origin: Option<CompIdx>) -> Option<CompIdx> {
+        let look = Lookup {
+            into_repeats: false,
+            ..PLAIN
+        };
+        self.walk(path, origin, look)
+            .and_then(|at| self.walk_end(at))
+    }
+
     /// Resolve a path from the document as `$path` resolves it (NAMES-1.2,
     /// REPEATS-1.2): a name that several components visible from where it
     /// is looked up bear names none of them, and what a repeat makes is

@@ -5,10 +5,48 @@
 use crate::compile::*;
 use crate::components::Collection;
 
-crate::index::index_type! {
-    /// A reference plan, indexing the compile's reference plans. A compiled
-    /// math's `$ref` leaves are these, until a build binds them to slots.
-    pub(crate) struct RefId;
+/// A reference plan, indexing the compile's reference plans. A compiled
+/// math's `$ref` leaves are these, until a build binds them to slots.
+///
+/// An index type like those of [`crate::index`], held as its number plus
+/// one, so an `Option` of it is no wider: every element holds one.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) struct RefId(std::num::NonZeroU32);
+
+impl RefId {
+    /// No position: a sentinel for "none", never an index.
+    pub(crate) const NONE: RefId = RefId(std::num::NonZeroU32::MAX);
+
+    /// The index of raw number `i`; [`NONE`](Self::NONE) for the largest
+    /// two.
+    #[inline(always)]
+    pub(crate) fn new(i: u32) -> RefId {
+        RefId(std::num::NonZeroU32::MIN.saturating_add(i))
+    }
+
+    /// The index at position `i`. Panics if `i` does not fit.
+    #[inline(always)]
+    pub(crate) fn from_index(i: usize) -> RefId {
+        RefId::new(u32::try_from(i).expect("RefId out of range"))
+    }
+
+    /// The position, to index the list with.
+    #[inline(always)]
+    pub(crate) fn index(self) -> usize {
+        self.get() as usize
+    }
+
+    /// The raw number.
+    #[inline(always)]
+    pub(crate) fn get(self) -> u32 {
+        self.0.get() - 1
+    }
+}
+
+impl std::fmt::Debug for RefId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&self.get(), f)
+    }
 }
 
 impl crate::sym::Leaf for RefId {
@@ -189,15 +227,32 @@ impl EntryIndex {
     /// scalar is no sequence of one, so it has none (NAMES-1.3, #3816).
     pub(crate) const INSIDE: u8 = u8::MAX;
 
+    /// The width of one a coordinate's name names (`$m.x`): as
+    /// [`Self::INSIDE`], of a tuple or a vector alone (LISTS-1.3, #3241).
+    pub(crate) const COORDINATE: u8 = u8::MAX - 1;
+
+    /// The width of an item of a list input's value (`$mi[1]`): as
+    /// [`Self::IN_HANDLE`], but one tuple is one item, not its entries
+    /// (LISTS-1.2).
+    pub(crate) const ITEM: u8 = u8::MAX - 2;
+
+    /// Whether an author names it, by an index or as a coordinate, so a
+    /// scalar has none.
+    pub(crate) fn authored(&self) -> bool {
+        matches!(self.width, Self::INSIDE | Self::COORDINATE)
+    }
+
     /// Whether it is an entry inside the value one cell holds.
     pub(crate) fn in_handle(&self) -> bool {
-        matches!(self.width, Self::IN_HANDLE | Self::INSIDE)
+        matches!(self.width, Self::IN_HANDLE | Self::ITEM) || self.authored()
     }
 
     /// The operator that projects it from a math.
     pub(crate) fn projection(&self) -> crate::program::SymKind {
         match self.width {
-            Self::INSIDE => crate::program::SymKind::EntryInside,
+            Self::INSIDE => crate::program::SymKind::EntryInside { coordinate: false },
+            Self::COORDINATE => crate::program::SymKind::EntryInside { coordinate: true },
+            Self::ITEM => crate::program::SymKind::ListItem,
             _ => crate::program::SymKind::Entry,
         }
     }
@@ -285,6 +340,14 @@ impl ValueText {
 }
 
 impl RefPlan {
+    /// Whether it names, or reads through, an item a collect gathers
+    /// (`$c[2]`), known once the collects have gathered.
+    pub(crate) fn names_gathered(&self) -> bool {
+        self.steps
+            .iter()
+            .any(|s| matches!(s, Step::Item(crate::components::Collection::Gathered, _)))
+    }
+
     /// A plan the compile makes itself, from no macro: `steps` from `hops`
     /// templates up, ending on `prop`, shown as `display` in an error.
     pub(crate) fn made(
@@ -349,6 +412,12 @@ impl RefProp {
     /// such prop.
     pub(crate) fn named(of: ComponentType, name: &str) -> Option<RefProp> {
         of.resolve_prop(name).map(|sel| RefProp { of, sel })
+    }
+
+    /// Whether the prop is several points held as one math, a list of them
+    /// (a function's `maxima`).
+    pub(crate) fn is_points_as_math(&self) -> bool {
+        crate::components::types::POINTS_AS_MATH.contains(&&*self.of.sel_name(self.sel))
     }
 
     /// The prop's name, for an error.

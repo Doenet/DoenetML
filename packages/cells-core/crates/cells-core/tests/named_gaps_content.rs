@@ -22,7 +22,7 @@ fn a_reference_boxed_on_a_later_compile_loads() {
   <polygon name="pg" vertices="($a, 1) (3, $a) ($P0.x, $P0.y)" />
   <vector name="v">($a, $P0.y)</vector>
 </graph>
-<repeatForSequence name="r" from="1" to="2" valueName="i">
+<repeatForSequence name="r" from="1" to="$a" valueName="i">
   <graph><polygon vertices="($i, 0) (0, $i) (1, 1)" /></graph>
 </repeatForSequence>
 <p name="p">$pg.vertices $v $r[1] $r[2] $a</p>
@@ -47,6 +47,8 @@ fn a_text_holding_an_element_joins_it() {
     let doc = load(r#"<text name="t">a <number>1</number></text>"#).unwrap();
     assert_eq!(text(&doc, "t"), "a 1");
     let doc = load(r#"<text name="t">a <group displayWithCommas>x</group></text>"#).unwrap();
+    assert_eq!(text(&doc, "t"), "a x");
+    let doc = load(r#"<text name="t">a <repeatForSequence length="2" valueName="v"><repeatForSequence length="2" valueName="w">$v$w</repeatForSequence></repeatForSequence></text>"#).unwrap();
     assert!(
         doc.diagnostics()
             .iter()

@@ -1,11 +1,11 @@
 //! `<angle>`: its definition and its planner. An angle is a measure, given
 //! in radians or degrees, or the angle at the second of three points.
 //!
-//! A measure written as math text is kept as written, an expression
-//! (`radians="pi/2"`, `alpha`), as the current core keeps it; one given by
-//! a reference is an expression when what it names can be one (ADR 0043).
-//! The other unit is the engine's conversion of it, simplified, and each
-//! unit's number evaluates its expression.
+//! A measure written as math text is an expression (`radians="pi/2"`,
+//! `alpha`), simplified as the current core simplifies it (`degrees="60/2"`
+//! is 30); one given by a reference is an expression when what it names
+//! can be one (ADR 0043). The other unit is the engine's conversion of it,
+//! simplified, and each unit's number evaluates its expression.
 
 use crate::compile::api::*;
 use crate::components::ComponentType;
@@ -90,8 +90,8 @@ component! {
 
 /// A measure written as `nodes`: its number, as a given leaf of `given`,
 /// and, unless it is a number as written in radians, its expression and
-/// what decides whether it is one: math text is kept as written, and a
-/// reference is one when what it names can be. A number of degrees is an
+/// what decides whether it is one: math text always is, and a reference is
+/// one when what it names can be. A number of degrees is an
 /// expression, so the radians it converts to are a multiple of `pi`
 /// (`degrees="90"` is `pi/2` radians), as the current core has them.
 fn measure(
@@ -109,7 +109,7 @@ fn measure(
         [Token::Cell(_)] => ctx.operand_expr(&source).map(|id| (id, Kind::ByOperands)),
         _ => Some((ctx.sym_math(nodes, &mt)?, Kind::Symbolic)),
     };
-    Ok((Wire::scalar(source, given), expr))
+    Ok((Wire::scalar(ctx.number_of_text(source), given), expr))
 }
 
 /// Plans an angle from its `radians`, its `degrees`, its children (a
@@ -180,6 +180,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             None,
         )
     };
+    // One made from a value that measures no angle is missing
+    // (REFERENCES-2.2, #4515).
+    let made_from = ctx.made_from(attrs.children.as_deref().unwrap_or(&[]));
+    if let Some(p) = made_from {
+        info_no_measure(ctx, p);
+    }
+    let post = match made_from {
+        Some(_) => Post::Measure,
+        None => Post::Simplify,
+    };
     // The other unit's expression: the engine's conversion, simplified.
     let (own_expr, other_expr) = match expr {
         Some((id, kind)) => {
@@ -190,10 +200,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     format!("180 {} / pi", t[0])
                 }
             });
-            (
-                kind.expr(Some(id), Post::None),
-                kind.expr(Some(other), Post::Simplify),
-            )
+            (kind.expr(Some(id), post), kind.expr(Some(other), post))
         }
         None => (Wire::absent(), Wire::absent()),
     };
@@ -250,6 +257,50 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         y2,
     });
     Ok(wiring)
+}
+
+/// `doenet-i0053` at an angle made from `p`, a math or a text written as
+/// what measures no angle (`(1,2)`): decided at the load (REFERENCES-2.2).
+fn info_no_measure(ctx: &mut PlanCtx<'_, '_>, p: RefId) {
+    let Some(text) = ctx.made_from_text(p) else {
+        return;
+    };
+    let value = text.trim();
+    if !has_entries(value) {
+        return;
+    }
+    let tag = ComponentType::Angle.tag();
+    let source = ctx.ref_written(p);
+    let message = format!(
+        "A `<{tag}>` can't be made from `{source}` while its value, {value}, isn't the measure of an angle, so it is missing until it is."
+    );
+    let args = [
+        ("componentType", tag.to_string()),
+        ("valueCheck", "measure".to_string()),
+        ("value", value.to_string()),
+        ("source", source),
+        ("sourceType", "math".to_string()),
+    ];
+    ctx.info_at_attribute(None, "doenet-i0053", &message, &args);
+}
+
+/// Whether `text` is one value of entries or an interval, all of it in one
+/// pair of brackets: `(1,2)`, `(1,2]`, `{1}`, not `(1,2)+(3,4)` or `(1)`.
+fn has_entries(text: &str) -> bool {
+    let (mut depth, mut commas) = (0, 0);
+    let last = text.chars().count();
+    for (i, c) in text.chars().enumerate() {
+        match c {
+            '(' | '[' | '{' | '⟨' => depth += 1,
+            ')' | ']' | '}' | '⟩' => depth -= 1,
+            ',' if depth == 1 => commas += 1,
+            _ => {}
+        }
+        if depth == 0 && i + 1 < last {
+            return false;
+        }
+    }
+    commas > 0 || text.starts_with('{')
 }
 
 /// What `betweenLines` makes of an angle's points, as the current core

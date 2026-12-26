@@ -48,6 +48,59 @@ fn a_segment_with_an_end_that_is_no_number_has_its_midpoint_and_length_as_math()
 }
 
 #[test]
+fn the_length_of_a_vector_or_a_radius_to_a_point_that_is_no_number_is_math() {
+    assert_eq!(
+        shows(
+            r#"<graph><vector name="v" displacement="(2,x)"/><vector name="w" head="(a,b)" tail="(1,2)"/>
+            <vector name="z" displacement="(3,4)" tail="(a,0)"/><vector name="u">(3,x)</vector><vector name="e">(,2)</vector></graph>
+            <p name="t">$v.magnitude | $w.magnitude | $z.magnitude | $u.magnitude | $e.magnitude | <math>$v.magnitude+1</math></p>"#
+        ),
+        "sqrt(x² + 4) | sqrt((a - 1)² + (b - 2)²) | 5 | sqrt(x² + 9) | ＿ | sqrt(x² + 4) + 1"
+    );
+    assert_eq!(
+        shows(
+            r#"<graph><circle name="c" center="(a,0)" through="(3,4)"/></graph>
+            <p name="t">$c.radius | $c.diameter | $c.circumference | $c.area</p>"#
+        ),
+        "sqrt(16 + (-a + 3)²) | 2 sqrt(16 + (-a + 3)²) | 2 π sqrt(16 + (-a + 3)²) | π sqrt(16 + (-a + 3)²)²"
+    );
+}
+
+/// A chain of 40 points, each one right of the one before, from one whose x
+/// is a symbol, one holding a symbol a reader enters, or one a conditional
+/// shows: the last is math too, however far it is and in whichever order
+/// they are written.
+#[test]
+fn a_coordinate_far_along_a_chain_from_a_symbol_is_math() {
+    for (first, n, shown) in [
+        (r#"<point name="P0">(a,0)</point>"#, 40, "a + 40"),
+        (r#"<point name="P0">($i,0)</point>"#, 40, "a + 40"),
+        (r#"<point name="P0">(2,0)</point>"#, 40, "42"),
+        (
+            r#"<conditionalContent name="c"><case condition="true"><point name="q">(a,0)</point></case><else><point name="q">(1,0)</point></else></conditionalContent><point name="P0">($c.q.x,0)</point>"#,
+            40,
+            "a + 40",
+        ),
+    ] {
+        let rest: Vec<String> = (1..=n)
+            .map(|k| format!(r#"<point name="P{k}">($P{}.x+1,0)</point>"#, k - 1))
+            .collect();
+        for backward in [false, true] {
+            let mut points = vec![first.to_string()];
+            points.extend(rest.iter().cloned());
+            if backward {
+                points.reverse();
+            }
+            let source = format!(
+                r#"<mathInput name="i" prefill="a"/><graph>{}</graph><p name="t">$P{n}.x</p>"#,
+                points.concat()
+            );
+            assert_eq!(shows(&source), shown, "{first} {backward}");
+        }
+    }
+}
+
+#[test]
 fn a_whole_drag_of_a_segment_with_an_end_that_is_no_number_moves_nothing() {
     // INTERACTION-1.4 (#4062): a point that can't take a number keeps the
     // whole object where it was; a drag of the other end alone moves it.
@@ -73,4 +126,22 @@ fn a_whole_drag_of_a_segment_with_an_end_that_is_no_number_moves_nothing() {
     let end = [point(&doc, "x2", "y2", [4.0, 4.0])];
     assert!(doc.request_points(&end).dropped.is_empty());
     assert_eq!(doc.cells[x2.index()], 4.0);
+}
+
+#[test]
+fn a_drag_of_a_circle_whose_center_is_no_number_moves_nothing() {
+    // One point, its center, that can't take a number (#4062).
+    let mut doc = load(
+        r#"<graph><circle name="c" center="(a,2)" radius="1"/></graph><p name="p">$c.center</p>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("c").unwrap();
+    let cell = |p: &str| doc.prop_cells(c, p).unwrap()[0];
+    let to = [cells_core::PointRequest {
+        cells: [cell("cx"), cell("cy")],
+        values: [2.0, 3.0],
+    }];
+    assert_eq!(doc.request_points(&to).dropped.len(), 1);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "(a, 2)");
 }

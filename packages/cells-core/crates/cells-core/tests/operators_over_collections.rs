@@ -266,7 +266,7 @@ fn a_count_past_the_first_items_at_load_is_read_whole() {
 }
 
 /// Such a reader keeps reading as many: a count that goes down comes back,
-/// and one past it is refused.
+/// and one past it is read too (`grown_list.rs`).
 #[test]
 fn a_count_read_whole_at_load_goes_down_and_back() {
     let mut doc = starting(40, REPEAT, "<sort>$r</sort>");
@@ -276,13 +276,8 @@ fn a_count_read_whole_at_load_goes_down_and_back() {
     type_into(&mut doc, "n", "40");
     assert_eq!(shown(&doc), whole);
     let tick = common::set(&mut doc, "n", "value", 41.0);
-    let failure = tick.rebuild_failure.unwrap();
-    assert!(
-        failure.message.contains("at most 40"),
-        "{}",
-        failure.message
-    );
-    assert_eq!(shown(&doc), whole);
+    assert!(tick.rebuild_failure.is_none());
+    assert_eq!(shown(&doc), format!("{whole}, 41"));
 }
 
 /// More than a reader can be compiled for is an error at load, wherever
@@ -310,11 +305,12 @@ fn more_items_at_load_than_a_reader_takes_is_an_error() {
 #[test]
 fn the_error_of_an_element_read_by_what_holds_it_is_reported() {
     let texts = r#"<setup><repeatForSequence name="r" length="$n" valueName="v"><text>t$v</text></repeatForSequence></setup>"#;
+    // Two of them are more items than a sort of texts takes.
     for body in [
-        "<sort>$r</sort>",
-        "<text><sort>$r</sort></text>",
-        "<sort><sort>$r</sort></sort>",
-        "<text><sort><sort>$r</sort></sort></text>",
+        "<sort>$r $r</sort>",
+        "<text><sort>$r $r</sort></text>",
+        "<sort><sort>$r $r</sort></sort>",
+        "<text><sort><sort>$r $r</sort></sort></text>",
     ] {
         assert_eq!(errors(&doc_of(texts, body)).len(), 1, "{body}");
     }
@@ -408,8 +404,8 @@ fn an_entry_past_the_64th_takes_a_change() {
     assert_eq!(shown(&doc), "89.5 89.5 100");
 }
 
-/// A change that would take a collection past what an element reads of it
-/// is refused where it is made, and the document stays as it was: never a
+/// A change that would take a collection past what an element can be made
+/// to read of it is refused where it is made, and the document stays as it was: never a
 /// blank.
 #[test]
 fn a_change_past_what_a_reader_takes_is_refused() {
@@ -420,12 +416,12 @@ fn a_change_past_what_a_reader_takes_is_refused() {
     ] {
         let mut doc = doc_of(REPEAT, body);
         let before = shown(&doc);
-        let tick = common::set(&mut doc, "n", "value", 40.0);
+        let tick = common::set(&mut doc, "n", "value", 400.0);
         let failure = tick
             .rebuild_failure
             .unwrap_or_else(|| panic!("{body}: {}", shown(&doc)));
         assert_eq!(failure.code, "cells-too-large", "{body}");
-        assert!(failure.message.contains("40 items"), "{}", failure.message);
+        assert!(failure.message.contains("400 items"), "{}", failure.message);
         assert_eq!(shown(&doc), before, "{body}");
         let tick = common::set(&mut doc, "n", "value", 32.0);
         assert!(tick.rebuild_failure.is_none(), "{body}");
@@ -462,7 +458,7 @@ fn the_text_of_a_live_repeat_is_its_items() {
     );
     type_into(&mut doc, "n", "0");
     println!("{}", shown(&doc));
-    let tick = common::set(&mut doc, "n", "value", 40.0);
+    let tick = common::set(&mut doc, "n", "value", 400.0);
     assert_eq!(tick.rebuild_failure.unwrap().code, "cells-too-large");
     type_into(&mut doc, "n", "2");
     assert!(
@@ -571,4 +567,142 @@ fn a_running_sum_over_a_list_reads_each_entry_at_its_place() {
         )),
         sums.join(", ")
     );
+}
+
+/// A `<searchSorted>` whose items a reader empties finds no place, 0, for
+/// one target and for several (searchSorted.nothing-to-search).
+#[test]
+fn a_search_among_no_items_for_now_finds_no_place() {
+    let mut doc = load(
+        r#"<mathInput name="mi" list prefill="1"/><numberInput name="n" value="1"/>
+           <sequence name="s" length="$n"/>
+           <p name="a"><searchSorted target="2">$mi</searchSorted></p>
+           <p name="b"><searchSorted target="0 2">$s</searchSorted></p>
+           <p name="c"><searchSorted target="2">$s</searchSorted></p>
+           <p name="d"><searchSorted target="2" allowUnsorted>$mi</searchSorted></p><p name="e"><count>$mi</count></p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &Document| ["a", "b", "c", "d", "e"].map(|p| common::text(doc, p));
+    assert_eq!(shown(&doc), ["2", "1, 2", "2", "2", "1"]);
+    type_into(&mut doc, "mi", "");
+    common::set(&mut doc, "n", "value", 0.0);
+    assert_eq!(shown(&doc), ["0", "0, 0", "0", "0", "0"]);
+}
+
+/// An operator that finds a position among a list input's entries finds it
+/// among them, however many are entered, not among one value that is their
+/// list.
+#[test]
+fn a_position_is_found_among_what_a_list_input_holds() {
+    let mut doc = load(
+        r#"<mathInput name="ml" list prefill="1,3,5"/>
+           <p name="p"><indexOf target="3">$ml</indexOf>|<searchSorted target="4">$ml</searchSorted>|<argMax>$ml</argMax>|<argMin>$ml</argMin>|<indexOf target="3 5">$ml</indexOf>|<indexOf target="7">9 $ml 7</indexOf></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "2|3|3|1|2, 3|5");
+    type_into(&mut doc, "ml", "3,x,7");
+    assert_eq!(common::text(&doc, "p"), "1|0|2|1|1, 0|4");
+    type_into(&mut doc, "ml", "");
+    assert_eq!(common::text(&doc, "p"), "0|0|0|0|0, 0|2");
+}
+
+/// What a list input holds is a list's items to every operator that takes
+/// one, alone or beside others, however many are entered (LISTS-2.5).
+#[test]
+fn a_list_input_s_entries_are_an_operator_s_items() {
+    for (op, shows) in [
+        ("<sort>$ml</sort>", ["1, 3, 5", "3, x", "", "2, 4, 9, 9"]),
+        (
+            "<sort>$ml 4</sort>",
+            ["1, 3, 4, 5", "3, 4, x", "4", "2, 4, 4, 9, 9"],
+        ),
+        ("<sum>$ml 4</sum>", ["13", "3 + x + 4", "4", "28"]),
+        ("<max>$ml 4</max>", ["5", "max(3, x, 4)", "4", "9"]),
+        ("<median>$ml 4</median>", ["3.5", "NaN", "4", "4"]),
+        ("<count>$ml</count>", ["3", "2", "0", "4"]),
+        ("<count>$ml 4</count>", ["4", "3", "1", "5"]),
+        ("<tally>$ml</tally>", ["1, 1, 1", "1, 1", "", "1, 1, 2"]),
+        (
+            r#"<tally categories="3 9">$ml</tally>"#,
+            ["1, 0", "1, 0", "0, 0", "0, 2"],
+        ),
+        (
+            "<sortIndices>$ml</sortIndices>",
+            ["3, 2, 1", "1, 2", "", "1, 4, 2, 3"],
+        ),
+        (
+            "<cumulativeSum>$ml</cumulativeSum>",
+            ["5, 8, 9", "3, 3 + x", "", "2, 11, 20, 24"],
+        ),
+        (
+            r#"<indexOf target="$ml">5 3 1</indexOf>"#,
+            ["1, 2, 3", "2, 0", "", "0, 0, 0, 0"],
+        ),
+        (
+            r#"<searchSorted target="$ml">1 3 5</searchSorted>"#,
+            ["3, 2, 1", "2, 0", "", "2, 4, 4, 3"],
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="ml" list prefill="5,3,1"/><p name="p">{op}</p>"#
+        ))
+        .unwrap();
+        let mut out = vec![common::text(&doc, "p")];
+        for typed in ["3,x", "", "2,9,9,4"] {
+            type_into(&mut doc, "ml", typed);
+            out.push(common::text(&doc, "p"));
+        }
+        assert_eq!(out, shows, "{op}");
+        assert_eq!(errors(&doc), Vec::<String>::new(), "{op}");
+    }
+}
+
+/// What an operator makes of a list input's entries is a list of as many,
+/// to what reads it whole in turn; past them a sum of maths is blank.
+#[test]
+fn a_list_of_a_list_input_s_entries_has_as_many() {
+    for (op, shows) in [
+        (
+            r#"<sort name="s">$ml</sort>|<count>$s</count>"#,
+            ["1, 3, 5|3", "3, x|2", "|0", "2, 4, 9, 9|4"],
+        ),
+        (
+            r#"<list name="s">$ml 4</list>|<count>$s</count>|<sort>$s</sort>|$s[2]"#,
+            [
+                "5, 3, 1, 4|4|1, 3, 4, 5|3",
+                "3, x, 4|3|3, 4, x|x",
+                "4|1|4|＿",
+                "2, 9, 9, 4, 4|5|2, 4, 4, 9, 9|9",
+            ],
+        ),
+        (
+            r#"<cumulativeSum name="s">$ml</cumulativeSum>|<count>$s</count>|$s[4]"#,
+            [
+                "5, 8, 9|3|＿",
+                "3, 3 + x|2|＿",
+                "|0|＿",
+                "2, 11, 20, 24|4|24",
+            ],
+        ),
+        (
+            r#"<tally name="s">$ml</tally>|<count>$s</count>|$s.categories"#,
+            [
+                "1, 1, 1|3|1, 3, 5",
+                "1, 1|2|3, x",
+                "|0|",
+                "1, 1, 2|3|2, 4, 9",
+            ],
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="ml" list prefill="5,3,1"/><p name="p">{op}</p>"#
+        ))
+        .unwrap();
+        let mut out = vec![common::text(&doc, "p")];
+        for typed in ["3,x", "", "2,9,9,4"] {
+            type_into(&mut doc, "ml", typed);
+            out.push(common::text(&doc, "p"));
+        }
+        assert_eq!(out, shows, "{op}");
+    }
 }

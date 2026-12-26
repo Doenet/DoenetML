@@ -18,7 +18,8 @@ impl SourceReader<'_> {
     /// none of the groups the owner reads beside it. An input's is what
     /// it is bound to, as a reference child is. A type that joins its
     /// elements (a `<text>`, ADR 0053) reads them as they show in text.
-    /// An evaluation is inlined (ADR 0088) when it names a plain function
+    /// An evaluation is built where the owner shows it
+    /// (`Flags::shows_evaluations`); elsewhere it is inlined (ADR 0088) when it names a plain function
     /// by syntax ([`Self::evaluation_inlines`]), else built as one whose
     /// value is read; a composite (a `<group>`, a repeat, a choice) or a
     /// type with no default prop has no value of its own.
@@ -53,6 +54,12 @@ impl SourceReader<'_> {
         // In a `<math>`, a `<list>` is its value written there: a blank
         // outside brackets, its items in them (LISTS-1.7, LISTS-2.9, #4315).
         if def.children.kind == ChildrenKind::Math && self.is_list_element(n) {
+            return true;
+        }
+        if (def.flags.shows_evaluations || owner.plays(crate::components::Role::BooleanValue))
+            && self.dast.kind(n) == NodeKind::Element
+            && self.dast.str(n) == "evaluate"
+        {
             return true;
         }
         self.is_value_element_in(&def.children, n)
@@ -258,7 +265,9 @@ impl SourceReader<'_> {
                 return self.is_group_of_a_collection(one);
             }
         }
-        self.is_value_element_in(&ChildrenDecl::RENDERED, n)
+        // A conditional is the case shown, as `$cc` names it (#3715).
+        d.kind(n) == NodeKind::Element && matches!(d.str(n), "evaluate" | "conditionalContent")
+            || self.is_value_element_in(&ChildrenDecl::RENDERED, n)
     }
 
     /// Whether `n`, the one child of a `<group>` of one, is a collection
@@ -463,7 +472,7 @@ impl SourceReader<'_> {
         self.outlined(t)
             .elems
             .iter()
-            .position(|el| el.node == n && !el.cloned && el.value)
+            .position(|el| el.node == n && !el.cloned && el.is_value())
             .map(ElemId::from_index)
     }
 
@@ -607,6 +616,7 @@ impl SourceReader<'_> {
             NodeKind::Macro => self.macro_reads_text(t, scope, n),
             NodeKind::Element => self.value_elem(t, n).is_some_and(|x| {
                 super::values::prop_is_text(self.outlined(t).elems[x.index()].component_type, None)
+                    || self.choice_is_text(t, x)
             }),
             _ => false,
         }
@@ -621,14 +631,62 @@ impl SourceReader<'_> {
             .iter()
             .copied()
             .filter(|&n| match d.kind(n) {
-                NodeKind::Element => self.value_elem(t, n).is_some(),
+                NodeKind::Element => {
+                    self.value_elem(t, n).is_some() || self.is_inlined_evaluation(n)
+                }
                 _ => !self.is_blank(n),
             })
             .collect()
     }
 
+    /// Whether `n` is an evaluation (`$$f(2)`) of a plain function, which
+    /// the math it is written in inlines (ADR 0088).
+    fn is_inlined_evaluation(&self, n: NodeId) -> bool {
+        self.dast.kind(n) == NodeKind::Element
+            && self.dast.str(n) == "evaluate"
+            && self.evaluation_inlines(n)
+    }
+
+    /// The references written in the arguments of evaluation `n`, those of
+    /// one nested in them too, each read from `scope`.
+    fn argument_macros(&self, n: NodeId, scope: ElemId, out: &mut Vec<(NodeId, ElemId)>) {
+        let d = self.dast;
+        let mut stack: Vec<NodeId> = d
+            .attr_peek(n, "input")
+            .map(|a| d.attr_children(a).iter().rev().copied().collect())
+            .unwrap_or_default();
+        while let Some(m) = stack.pop() {
+            match d.kind(m) {
+                NodeKind::Macro => out.push((m, scope)),
+                NodeKind::Element if d.str(m) == "evaluate" => {
+                    if let Some(a) = d.attr_peek(m, "input") {
+                        stack.extend(d.attr_children(a).iter().rev());
+                    }
+                }
+                NodeKind::Element => stack.extend(d.children(m).iter().rev()),
+                _ => {}
+            }
+        }
+    }
+
+    /// Whether element `n`, written in an award's `<when>`, is marked as a
+    /// response (`isResponse`, other than `false`).
+    pub(in crate::compile) fn marked_response(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        d.attr(n, "isResponse").is_some_and(|a| {
+            let written: String = d
+                .attr_children(a)
+                .iter()
+                .filter(|&&k| d.kind(k) == NodeKind::Text)
+                .map(|&k| d.str(k))
+                .collect();
+            !written.trim().eq_ignore_ascii_case("false")
+        })
+    }
+
     /// Refuse an element inside `<when>` `w_el` that it reads no value of:
-    /// one outlining built none for.
+    /// one outlining built none for; and a conditional some of whose cases
+    /// mark a response, whose count follows the case shown (#3715).
     pub(in crate::compile) fn refuse_when_elements(
         &self,
         t: TemplateId,
@@ -639,11 +697,41 @@ impl SourceReader<'_> {
             if d.kind(n) != NodeKind::Element || self.is_not_content(n) {
                 continue;
             }
-            if self.value_elem(t, n).is_none() {
+            // An evaluation of a plain function is inlined (ADR 0088).
+            if self.value_elem(t, n).is_none() && !self.is_inlined_evaluation(n) {
                 return Err(Error::Unsupported(format!(
                     "a <{}> inside a <when>",
                     d.str(n)
                 )));
+            }
+            let mut below = vec![(n, false)];
+            while let Some((k, in_case)) = below.pop() {
+                if d.kind(k) != NodeKind::Element {
+                    continue;
+                }
+                if in_case && self.marked_response(k) {
+                    // Of several types: an error at the conditional
+                    // (CHOICES-1.5, #3715).
+                    if d.str(n) == "conditionalContent"
+                        && let Some(x) = self.value_elem(t, n)
+                        && let Some(kinds) = self.case_types(t, x)
+                    {
+                        return Err(Error::ResponseTypesInCases { kinds, mark: n });
+                    }
+                    return Err(Error::Unsupported(
+                        "`isResponse` in a <conditionalContent> inside a <when> but on the one component of each case, all of one type, an <else> among them".into(),
+                    ));
+                }
+                let cases = d.str(k) == "conditionalContent"
+                    && !(self.value_elem(t, k)).is_some_and(|x| {
+                        self.ones_of_choice(t, x).is_some_and(|ones| {
+                            ones.iter().all(|&(b, y)| {
+                                let node = self.outlined(b).elems[y.index()].written();
+                                node != NodeId::NONE && self.marked_response(node)
+                            })
+                        })
+                    });
+                below.extend(d.children(k).iter().map(|&c| (c, in_case || cases)));
             }
         }
         Ok(())
@@ -662,7 +750,12 @@ impl SourceReader<'_> {
             && !ty.plays(Role::Award)
             && !ty.plays(Role::ConsiderAsResponses)
             && !self.is_presentation_child(el.node)
-            && (self.is_when_value_element(el.node) || shows_notation(ty))
+            // A conditional is one only in a `<when>`: here it may hold awards.
+            && self.dast.str(el.node) != "conditionalContent"
+            && (self.is_when_value_element(el.node)
+                || shows_notation(ty)
+                // Built, of a plain function too: the value it is.
+                || self.dast.str(el.node) == "evaluate")
             // A group with no input in it is a value as what it holds is;
             // so is notation, an `<m>` or an `<me>` (#3666).
             && self.inputs_inside(t, k).is_none_or(|inputs| {
@@ -806,6 +899,9 @@ impl SourceReader<'_> {
             for &n in d.children(el) {
                 match d.kind(n) {
                     NodeKind::Macro => out.push((n, copy)),
+                    NodeKind::Element if self.is_inlined_evaluation(n) => {
+                        self.argument_macros(n, copy, &mut out);
+                    }
                     NodeKind::Element if self.transparent_in_copied_when(n) => {
                         out.extend(self.extend_macro(n).map(|m| (m, copy)));
                         inner.push(n);
@@ -813,7 +909,7 @@ impl SourceReader<'_> {
                     NodeKind::Element
                         if self
                             .value_elem(t, n)
-                            .is_some_and(|x| self.outlined(t).elems[x.index()].value) =>
+                            .is_some_and(|x| self.outlined(t).elems[x.index()].is_value()) =>
                     {
                         return Err(Error::Unsupported(
                             "a copy of an award whose <when> holds an element other than a plain <math>"
@@ -842,9 +938,15 @@ impl SourceReader<'_> {
             for &n in d.children(el) {
                 match d.kind(n) {
                     NodeKind::Macro => out.push((n, scope)),
+                    // What an evaluation's arguments read is read by the
+                    // condition (`$$f($mi) = 9`).
+                    NodeKind::Element if d.str(n) == "evaluate" => {
+                        let scope = self.value_elem(t, n).unwrap_or(scope);
+                        self.argument_macros(n, scope, &mut out);
+                    }
                     NodeKind::Element => {
                         if let Some(x) = self.value_elem(t, n)
-                            && self.outlined(t).elems[x.index()].value
+                            && self.outlined(t).elems[x.index()].is_value()
                         {
                             stack.push((n, x));
                         }

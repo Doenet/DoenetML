@@ -114,6 +114,15 @@ impl Outlining<'_> {
         done.insert((t, e), false);
         let over = self.over_iteration_source(t, e).and_then(|p| {
             let (st, se) = self.rd().static_target(&self.ar, t, p)?;
+            // The points of a list whose length a value gives (a cobweb's
+            // `vertices`, #2989): a vertex for each it has.
+            let own = self.outlined(t).elems[e.index()].component_type;
+            if own.is_graphical()
+                && (self.rd().names_live_points(&self.ar, t, p)
+                    || self.rd().names_points_as_math(&self.ar, t, p))
+            {
+                return (!self.tables[st.index()].is_box(se)).then_some(p);
+            }
             if self.ar.refs[p.index()].prop.is_some() || self.tables[st.index()].is_box(se) {
                 return None;
             }

@@ -45,10 +45,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let text = wiring.hidden(Source::reference(p));
             let empty = ctx.intern("");
             let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+            // One that shows `＿`, made from a blank math, is blank too
+            // (#4486).
+            let text = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::TextOnBlank),
+                vec![text, empty],
+            ));
             Wire::computed(
                 OpSpec::Sym(SymKind::TextEquals {
                     case_insensitive: false,
-                    exact: false,
+                    matching: crate::program::TextMatch::Answer,
+                    blanks: true,
                 }),
                 vec![text, empty],
             )
@@ -58,6 +65,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ChildValue::Reference(p) if ctx.ref_kind(p) == Some(ValueKind::Boolean) => {
             Wire::constant(0.0)
         }
+        // A blank written on purpose, `＿` or brackets holding nothing, is no
+        // math that doesn't parse (#4490).
+        _ if ctx
+            .literal_text(&attrs.children.nodes)
+            .is_some_and(|t| is_written_blank(&t)) =>
+        {
+            Wire::constant(1.0)
+        }
         _ => match held_math(ctx, &mut wiring, &attrs.children)? {
             Some(held) => Wire::computed(OpSpec::Sym(SymKind::IsBlank), vec![held]),
             None => Wire::constant(1.0),
@@ -65,6 +80,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     wiring.set_planned(Planned { value });
     Ok(wiring)
+}
+
+/// Whether `text` is `＿`, or round brackets with nothing in them.
+fn is_written_blank(text: &str) -> bool {
+    let mut left = text.chars().filter(|c| !c.is_whitespace());
+    match (left.next(), left.next()) {
+        (Some('＿'), None) => true,
+        (Some('('), Some(')')) => left.next().is_none(),
+        _ => false,
+    }
 }
 
 #[cfg(test)]

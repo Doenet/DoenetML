@@ -4,6 +4,8 @@
 //! the workaround when the engine is pinned past that fix (the parity test,
 //! `compile/ir/expr.spec.rs`, says when).
 
+use std::borrow::Cow;
+
 use math_expressions as me;
 use me::{Expr, MathConst};
 
@@ -24,105 +26,176 @@ use crate::limits::MAX_MATH_NESTING;
 /// function call in an exponent among them, is left to the engine.
 ///
 /// The rewrite recurses once per exponent of a chain and per bracket in
-/// an exponent; past [`MAX_MATH_NESTING`] it leaves the rest as it is.
-pub(crate) fn regroup_powers(text: &str) -> String {
+/// an exponent; past [`MAX_MATH_NESTING`] it leaves the rest as it is. It
+/// reads the text once, however long: where each bracket closes and how
+/// long each chain is are found once.
+pub(crate) fn regroup_powers(text: &str) -> Cow<'_, str> {
+    // Most math has no power.
+    if !text.contains('^') {
+        return Cow::Borrowed(text);
+    }
     let s: Vec<char> = text.chars().collect();
-    rewrite(&s, 0)
+    let mut powers = Powers {
+        closes: closes(&s),
+        links: crate::fx::HashMap::default(),
+        out: String::with_capacity(text.len() + 8),
+        s: &s,
+    };
+    powers.rewrite(0, s.len(), 0);
+    Cow::Owned(powers.out)
 }
 
-fn rewrite(s: &[char], depth: usize) -> String {
-    let mut out = String::with_capacity(s.len() + 8);
-    let mut i = 0;
-    while i < s.len() {
-        if s[i] == '^'
-            && let Some((exp, end, regrouped)) = exponent(s, i + 1, depth + 1)
-        {
-            if regrouped {
-                out.push_str("^(");
-                out.push_str(&exp);
-                out.push(')');
-            } else {
-                // As written, but a bracket's inside rewritten: read again
-                // character by character, each bracket would be rewritten
-                // once more per bracket around it.
-                out.push('^');
-                out.extend(&s[i + 1..skip_spaces(s, i + 1)]);
-                out.push_str(&exp);
-            }
-            i = end;
-            continue;
-        }
-        out.push(s[i]);
-        i += 1;
-    }
-    out
-}
-
-/// The exponent starting at `i`, rewritten, where it ends, and whether it
-/// needed regrouping (a sign or a chain); `None`, left as it is, past
-/// [`MAX_MATH_NESTING`].
-fn exponent(s: &[char], i: usize, depth: usize) -> Option<(String, usize, bool)> {
-    if depth > MAX_MATH_NESTING {
-        return None;
-    }
-    let i = skip_spaces(s, i);
-    match s.get(i) {
-        Some(&sign @ ('-' | '+')) => {
-            let (rest, end, _) = exponent(s, i + 1, depth + 1)?;
-            Some((format!("({sign}{rest})"), end, true))
-        }
-        _ => {
-            let (a, end) = atom(s, i, depth)?;
-            let k = skip_spaces(s, end);
-            if s.get(k) == Some(&'^') {
-                let (rest, end, _) = exponent(s, k + 1, depth + 1)?;
-                Some((format!("{a}^({rest})"), end, true))
-            } else {
-                Some((a, end, false))
-            }
-        }
-    }
-}
-
-/// An operand the rewrite can delimit, rewritten inside, and where it
-/// ends.
-fn atom(s: &[char], i: usize, depth: usize) -> Option<(String, usize)> {
-    let c = *s.get(i)?;
-    if matches!(c, '(' | '[' | '{') {
-        let mut open = 0usize;
-        for (j, &d) in s.iter().enumerate().skip(i) {
-            match d {
-                '(' | '[' | '{' => open += 1,
-                ')' | ']' | '}' => {
-                    open -= 1;
-                    if open == 0 {
-                        let inner = rewrite(&s[i + 1..j], depth);
-                        return Some((format!("{c}{inner}{d}"), j + 1));
-                    }
+/// Where each opening bracket of `s` closes, brackets of every kind
+/// counted alike; `None` for one that doesn't and for any other character.
+fn closes(s: &[char]) -> Vec<Option<usize>> {
+    let mut at = vec![None; s.len()];
+    let mut open = Vec::new();
+    for (i, c) in s.iter().enumerate() {
+        match c {
+            '(' | '[' | '{' => open.push(i),
+            ')' | ']' | '}' => {
+                if let Some(o) = open.pop() {
+                    at[o] = Some(i);
                 }
-                _ => {}
             }
+            _ => {}
         }
-        return None;
     }
-    if c.is_ascii_digit() || c == '.' {
-        let end = (i..s.len())
-            .find(|&j| !(s[j].is_ascii_digit() || s[j] == '.'))
-            .unwrap_or(s.len());
-        return Some((s[i..end].iter().collect(), end));
+    at
+}
+
+/// The rewriting of [`regroup_powers`], over its text's characters.
+struct Powers<'a> {
+    s: &'a [char],
+    closes: Vec<Option<usize>>,
+    /// By where an exponent starts, how many links its chain has from
+    /// there (a sign is one, and so is each operand); `None` where an
+    /// operand is one the rewrite can't delimit.
+    links: crate::fx::HashMap<usize, Option<usize>>,
+    out: String,
+}
+
+impl Powers<'_> {
+    /// Writes the characters from `i` to `to`, their powers regrouped.
+    fn rewrite(&mut self, mut i: usize, to: usize, depth: usize) {
+        while i < to {
+            if self.s[i] == '^' {
+                let start = skip_spaces(self.s, i + 1);
+                // Every link, one deeper than the one before, is within
+                // the limit.
+                if let Some(n) = self.links_from(start)
+                    && depth + n <= MAX_MATH_NESTING
+                {
+                    self.out.push('^');
+                    if n > 1 {
+                        self.out.push('(');
+                        i = self.exponent(start, depth + 1);
+                        self.out.push(')');
+                    } else {
+                        // As written, but a bracket's inside rewritten.
+                        self.out.extend(&self.s[i + 1..start]);
+                        i = self.exponent(start, depth + 1);
+                    }
+                    continue;
+                }
+            }
+            self.out.push(self.s[i]);
+            i += 1;
+        }
     }
-    if c.is_alphabetic() {
-        let end = (i..s.len())
-            .find(|&j| !s[j].is_alphanumeric())
-            .unwrap_or(s.len());
-        let word: String = s[i..end].iter().collect();
-        let whole = end - i == 1
-            || matches!(word.as_str(), "pi" | "infinity" | "Infinity")
-            || is_cell_leaf(&word);
-        // A word followed by `(` is a call; leave it to the engine.
-        return (whole && s.get(end) != Some(&'(')).then_some((word, end));
+
+    /// How many links the chain of the exponent starting at `start` has.
+    fn links_from(&mut self, start: usize) -> Option<usize> {
+        if let Some(&n) = self.links.get(&start) {
+            return n;
+        }
+        let mut starts = Vec::new();
+        let mut i = start;
+        // The links from the last one found on, once the chain ends.
+        let after = loop {
+            if let Some(&n) = self.links.get(&i) {
+                break n;
+            }
+            starts.push(i);
+            i = if matches!(self.s.get(i), Some('-' | '+')) {
+                skip_spaces(self.s, i + 1)
+            } else {
+                let Some(end) = self.atom_end(i) else {
+                    break None;
+                };
+                let k = skip_spaces(self.s, end);
+                if self.s.get(k) != Some(&'^') {
+                    break Some(0);
+                }
+                skip_spaces(self.s, k + 1)
+            };
+        };
+        for (k, &at) in starts.iter().rev().enumerate() {
+            self.links.insert(at, after.map(|n| n + k + 1));
+        }
+        self.links[&start]
     }
-    None
+
+    /// Writes the exponent starting at `i`, whose chain can be delimited,
+    /// and gives where it ends.
+    fn exponent(&mut self, mut i: usize, mut depth: usize) -> usize {
+        let mut open = 0;
+        let end = loop {
+            if let Some(&sign @ ('-' | '+')) = self.s.get(i) {
+                self.out.push('(');
+                self.out.push(sign);
+                i = skip_spaces(self.s, i + 1);
+            } else {
+                let end = self.atom_end(i).expect("a chain that can be delimited");
+                self.atom(i, end, depth);
+                let k = skip_spaces(self.s, end);
+                if self.s.get(k) != Some(&'^') {
+                    break end;
+                }
+                self.out.push_str("^(");
+                i = skip_spaces(self.s, k + 1);
+            }
+            open += 1;
+            depth += 1;
+        };
+        self.out.extend(std::iter::repeat_n(')', open));
+        end
+    }
+
+    /// Writes the operand from `i` to `end`, rewritten inside a bracket.
+    fn atom(&mut self, i: usize, end: usize, depth: usize) {
+        if self.closes[i].is_some() {
+            self.out.push(self.s[i]);
+            self.rewrite(i + 1, end - 1, depth);
+            self.out.push(self.s[end - 1]);
+        } else {
+            self.out.extend(&self.s[i..end]);
+        }
+    }
+
+    /// Where the operand starting at `i` ends, when the rewrite can
+    /// delimit it.
+    fn atom_end(&self, i: usize) -> Option<usize> {
+        let s = self.s;
+        let c = *s.get(i)?;
+        if matches!(c, '(' | '[' | '{') {
+            return self.closes[i].map(|j| j + 1);
+        }
+        let run = |of: fn(&char) -> bool| i + s[i..].iter().take_while(|c| of(c)).count();
+        if c.is_ascii_digit() || c == '.' {
+            return Some(run(|c| c.is_ascii_digit() || *c == '.'));
+        }
+        if c.is_alphabetic() {
+            let end = run(|c| c.is_alphanumeric());
+            let whole = end - i == 1 || {
+                let word: String = s[i..end].iter().collect();
+                matches!(word.as_str(), "pi" | "infinity" | "Infinity") || is_cell_leaf(&word)
+            };
+            // A word followed by `(` is a call; leave it to the engine.
+            return (whole && s.get(end) != Some(&'(')).then_some(end);
+        }
+        None
+    }
 }
 
 /// The leaf of a symbol that is a cell leaf and a sign (`cellN0+`), and the
@@ -261,6 +334,10 @@ pub(crate) fn evaluate_f64(e: &Expr, var: Option<(&str, f64)>) -> f64 {
             },
             _ => f64::NAN,
         },
+        // The engine evaluates `nCr`, but not the `binom` it stands for.
+        Expr::OtherOp(name, args) if name.name() == "binom" && args.len() == 2 => {
+            Func::NCr.eval(&[go(&args[0]), go(&args[1])])
+        }
         _ => f64::NAN,
     }
 }

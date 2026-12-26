@@ -24,13 +24,20 @@ fn in_plane(
             GivenPoint::Tuple([(); 2].map(|()| coords.next().expect("three coordinates")))
         }
         Some(PointAttr::Point(GivenPoint::Ref(p))) if ctx.names_three(p) => GivenPoint::Ref(p),
+        Some(PointAttr::Point(GivenPoint::Ref(p))) if let Some(xy) = ctx.pair_of_a_triple(p) => {
+            GivenPoint::Tuple(xy.map(Source::reference))
+        }
         given => return given.map(PointAttr::point).transpose(),
     };
     let message = format!(
         "the third coordinate of `{name}` is dropped: a {} is in the plane",
         ctx.component_type().tag()
     );
-    let _ = ctx.warn_at_attribute(name, "cells-dropped-coordinate", &message, &[]);
+    let args = [
+        ("reason", "attribute".to_string()),
+        ("attribute", name.to_string()),
+    ];
+    let _ = ctx.warn_at_attribute(name, "cells-dropped-coordinate", &message, &args);
     Ok(Some(point))
 }
 
@@ -43,9 +50,10 @@ fn warn_of_dropped_entries(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
         |p| matches!(p, ListPiece::Reference(p) | ListPiece::Element(p) if ctx.names_three(*p)),
     );
     if three {
-        ctx.warn(
+        ctx.warn_with(
             "cells-dropped-coordinate",
             "a point of this list has a third coordinate, which is dropped: this list reads two",
+            &[("reason", "list".to_string())],
         );
     }
 }
@@ -336,11 +344,26 @@ pub(crate) mod constrain_to_interior {
         /// `constraints` group (ADR 0080).
         tags: ["constrainToInterior"],
         flags: [owned],
+        // Where it is named, its attribute read back, as `<constrainTo>`'s.
+        props {
+            relativeToGraphScales: by_planner { boolean },
+        }
         attributes {
             relativeToGraphScales: Bool(false),
         }
         children: Value,
         owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::ConstrainToInterior);
+        wiring.set_planned(Planned {
+            relativeToGraphScales: Wire::constant(f64::from(a.relativeToGraphScales)),
+        });
+        Ok(wiring)
     }
 }
 
@@ -477,4 +500,45 @@ impl crate::components::ComponentType {
             T::Point | T::Vector | T::Line | T::Angle | T::Function
         )
     }
+}
+
+/// How many of the points a shape's count asks for, where a value gives it,
+/// the shape is planned with: `least`, or as many as the load finds it asks
+/// for, up to `most`; past those it is drawn with `most`, and a warning says
+/// so. [`count_read`] says what the count is.
+pub(crate) fn places(ctx: &mut PlanCtx<'_, '_>, least: usize, most: usize) -> usize {
+    let asked = ctx.live_cap_from(least);
+    if asked > most {
+        past_most(ctx, most);
+    }
+    asked.min(most)
+}
+
+/// Warns that the shape is drawn with the first `most` of the points it asks
+/// for.
+pub(crate) fn past_most(ctx: &mut PlanCtx<'_, '_>, most: usize) {
+    let tag = ctx.component_type().tag();
+    ctx.warn_with(
+        crate::diagnostics::LIMIT,
+        &format!(
+            "a <{tag}> of more than {most} points is not supported: it shows the first {most}"
+        ),
+        &crate::diagnostics::limit_args(tag, Some(most)),
+    );
+}
+
+/// Port `count` holds the count [`places`] planned `least` or more places
+/// for, `most` at most. One past the most is all the load is asked for, to
+/// know that it is. Returns the count so held, which the shape's own must
+/// read: a load leaves out what nothing reads.
+pub(crate) fn count_read(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    count: Port,
+    least: usize,
+    most: usize,
+) -> Port {
+    let asked = wiring.hidden(Source::computed_k(OpSpec::Min, count, (most + 1) as f64));
+    wiring.caps(asked, ctx.live_cap_from(least).min(most + 1), most + 1);
+    asked
 }

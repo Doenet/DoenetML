@@ -4,8 +4,6 @@
 
 use crate::spec;
 
-const NAN: f64 = f64::NAN;
-
 spec! {
     line;
 
@@ -154,19 +152,20 @@ spec! {
         doenet r#"<graph><line name="l">y = x^2</line></graph>"#;
         diagnostics["doenet-w0004"]
         expect {
-            "l.slope" = crate::program::MISSING, "l.coeffvar1" = NAN, "l.coeffvar2" = NAN,
-            "l.coeff0" = NAN,
+            "l.slope" = crate::program::MISSING, "l.coeffvar1" = crate::program::MISSING,
+            "l.coeffvar2" = crate::program::MISSING, "l.coeff0" = crate::program::MISSING,
         }
     }
 
-    case "an equation without one '=' is refused" {
+    case "an equation without one '=' is a blank line, with a warning (#4170)" {
         doenet r#"<graph><line name="l">y + x</line></graph>"#;
-        diagnostics["cells-bad-math"]
+        diagnostics["doenet-w0004"]
+        expect { "l.slope" = crate::program::MISSING, "l.coeff0" = crate::program::MISSING }
     }
 
     case "points past the second are ignored, with a warning at through" {
         doenet r#"<graph><line name="l" through="(0,0) (1,1) (2,2)"/></graph>"#;
-        diagnostics["cells-ignored-attribute"]
+        diagnostics["cells-attribute-ignored"]
         expect { "l.slope" = 1 }
     }
 
@@ -273,7 +272,7 @@ spec! {
 
     case "two points, one on a grid: a whole drag moves both by the snapped shift" {
         doenet r#"<graph>
-                    <point name="a">(0,0)<constraints><constrainToGrid dx="2" dy="3"/></constraints></point>
+                    <point name="a">(0,0)<constrainToGrid dx="2" dy="3"/></point>
                     <point name="b">(5,5)</point>
                     <line name="l" through="$a $b"/>
                   </graph>"#;
@@ -354,17 +353,15 @@ spec! {
         expect { "l.coeffvar1" = 1, "l.coeffvar2" = 0, "l.coeff0" = -4 }
     }
 
-    // The coefficients have no inverse (ADR 0008): the current core writes
-    // the equation back.
-    case "a drag of a line of a math value is dropped" {
+    // The equation is written back, as the current core does (#4102).
+    case "a drag of a line of a math value writes the math" {
         doenet r#"<mathInput name="equation">5x-2y=3</mathInput>
                   <graph><line name="l" equation="$equation"/></graph>"#;
         request {
             "l.point1" = (11.0 / 29.0 + 1.0, -16.0 / 29.0),
             "l.point2" = (13.0 / 29.0 + 1.0, -11.0 / 29.0),
         }
-        dropped(1)
-        expect { "l.point1" = (11.0 / 29.0, -16.0 / 29.0), "l.coeff0" = -3 }
+        expect { "l.coeffvar1" = 5, "l.coeffvar2" = -2, "l.coeff0" = -8 }
     }
 
     // A two-point line's intercepts read its first point along two paths

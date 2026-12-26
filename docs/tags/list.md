@@ -192,13 +192,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <numberList name="l"><selectFromSequence numToSelect="3" length="1000"/></numberList> }
         - { level: warning, marks: <numberList name="c" copy="$l"/> }
-expectedFailures:
-    cells:
-        ref: "#4274"
-        reason: "the copy shows the source's draws instead of drawing again"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -252,15 +245,6 @@ steps:
           diagnostics:
               - level: warning
                 marks: <numberList name="l"><conditionalContent><case condition="$b"><number>1</number></case><else><number>2</number></else></conditionalContent><number>5</number></numberList>
-expectedFailures:
-    cells:
-        ref: "#4273"
-        reason: "an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<numberList name=\"l\"><conditionalContent><case condition=\"$b\"><number>1</number></case><else><number>2</number></else></conditionalContent><number>5</number></numberList>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<numberList name=\"l\"><conditionalContent><case condition=\"$b\"><number>1</number></case><else><number>2</number></else></conditionalContent><number>5</number></numberList>"'
 ```
 
 ```yaml case
@@ -324,16 +308,6 @@ expectedFailures:
             - 'after the load: no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
-    cells:
-        ref: "#4273"
-        reason: "an error at the list for another reason, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<textList><conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent></textList>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<textList><conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent></textList>"'
 ```
 
 ```yaml case
@@ -641,12 +615,6 @@ expect:
         - { level: warning, marks: <mathList name="alone">$lm</mathList> }
         - { level: warning, marks: <mathList name="with">$lm 4</mathList> }
         - { level: warning, marks: <numberList name="aloneN">$lm</numberList> }
-expectedFailures:
-    cells:
-        ref: "#4441"
-        reason: "a count of a list holding only the math counts the math's values: 3"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -766,20 +734,10 @@ expectedFailures:
         fails:
             - 'after step 4 (typeMath): no info at "maxNumber=\"$n\""'
     cells:
-        ref: "#4284"
-        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in the list's place and its extend's"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a warning is decided at load, so there is no info while the input is blank"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): no info at "maxNumber=\"$n\""'
-            - 'after step 4 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
 ```
 
 ```yaml case
@@ -799,17 +757,6 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] 1|1|1 1|1|1" }
-expectedFailures:
-    cells:
-        ref: "#4284"
-        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in the list's place and its extend's"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
 ```
 
 ```yaml case
@@ -844,18 +791,10 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
     cells:
-        ref: "#4284"
-        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in the list's place and its extend's"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a warning is decided at load, so there is no info while the input is blank"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
 ```
 
 ```yaml case
@@ -879,35 +818,6 @@ steps:
       name: n
       value: "5"
       expect: { shows: "[5] 1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3, 4, 5 1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3, 4, 5" }
-expectedFailures:
-    cells:
-        ref: "#4284"
-        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in each list's place and its extend's"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
-            - 'after the load: unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
-            - 'after the load: unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
-            - 'after the load: unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
-            - 'after the load: unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
 ```
 
 ```yaml case

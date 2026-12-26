@@ -38,9 +38,8 @@ fn a_point_is_a_sequence_of_its_coordinates() {
         .iter()
         .filter(|d| d.code == "cells-no-entry")
         .count();
-    // `$P[3]` is its `z`, the blank for a point of two (#2989), and
-    // `$P[2.5]` is rounded to it (NAMES-1.3).
-    assert_eq!(never, 2);
+    // `$P[3]` is its `z`, the blank for a point of two (#2989).
+    assert_eq!(never, 3);
     assert!(nan(&doc, "three") && nan(&doc, "half"));
     assert_eq!(v(&doc, "byk", "value"), 3.0);
     for (k, want) in [(2.0, Some(4.0)), (2.5, None), (3.0, None), (0.0, None)] {
@@ -78,7 +77,7 @@ fn an_iteration_index_picks_a_coordinate() {
 /// A list's points are a sequence of points, and each point one of its
 /// coordinates: `$pg.vertices[$k]`, `$pg.vertices[$k].y`,
 /// `$pg.vertices[2][$j]`, and an index past the points or below them
-/// reads the missing value; one between them is rounded (NAMES-1.3).
+/// reads the missing value, as one written between them does.
 #[test]
 fn a_list_of_points_is_a_sequence_of_points() {
     let mut doc = load_unpruned(
@@ -97,8 +96,7 @@ fn a_list_of_points_is_a_sequence_of_points() {
     assert_eq!(v(&doc, "ky", "value"), 4.0);
     assert_eq!(v(&doc, "kx", "value"), 3.0);
     assert_eq!(v(&doc, "jth", "value"), 3.0);
-    assert_eq!(v(&doc, "between", "value"), 3.0);
-    for name in ["past", "below", "third"] {
+    for name in ["past", "below", "between", "third"] {
         assert!(nan(&doc, name), "{name}");
     }
     assert_eq!(v(&doc, "Q", "x"), 3.0);
@@ -139,9 +137,8 @@ fn a_table_list_and_a_combined_prop_take_any_index() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// An index into a repeat is rounded (NAMES-1.3): `$r[2.5]` is iteration
-/// 3, a cell index of 1.4 iteration 1, and one rounding below 1 names
-/// nothing.
+/// A cell's index into a repeat is rounded (NAMES-1.3): 1.4 is iteration 1,
+/// and one rounding below 1 names nothing, as `$r[2.5]`, written so, does.
 #[test]
 fn an_index_between_iterations_is_rounded() {
     let mut doc = load(
@@ -153,7 +150,7 @@ fn an_index_between_iterations_is_rounded() {
            <number name="byk">$r[$k].x</number>"#,
     )
     .unwrap();
-    assert_eq!(v(&doc, "half", "value"), 3.0);
+    assert!(nan(&doc, "half"));
     assert_eq!(v(&doc, "byk", "value"), 2.0);
     doc.request(&[req(&doc, "k", "value", 1.4)]);
     assert_eq!(v(&doc, "byk", "value"), 1.0);
@@ -253,33 +250,60 @@ fn a_text_chosen_by_a_cell_is_text() {
     assert_eq!(text(&doc, "p"), "b");
 }
 
-/// A sequence of a few hundred values loads (#4348: one of 254 stopped
-/// the core), and one past the limit is refused at load, its count
-/// counted from constant math too (`to="1000+0.3"`), never cut short
-/// where it runs.
+/// A sequence written in literals has the values they give, however many,
+/// as one whose count follows a value does (#4348): one of 254 stopped the
+/// core, and one of more than 1000 was refused.
 #[test]
-fn a_long_sequence_loads_and_one_past_the_limit_is_refused() {
-    let doc = load(
-        r#"<sequence name="f" from="1" to="300" hide/><p name="p"><number>$f[300]</number></p>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "p"), "300");
-    let doc = load(r#"<sequence name="g" from="1" to="10+0.5" step="0.5" hide/><p name="p"><number>$g[20]</number></p>"#)
-        .unwrap();
-    assert_eq!(text(&doc, "p"), "10.5");
-    for src in [
-        r#"<sequence from="1" to="100000"/>"#,
-        r#"<sequence name="f" to="1000+0.3" step="0.1" hide/><p><number>$f[9994]</number></p>"#,
+fn a_long_sequence_loads() {
+    for (sequence, shown, expected) in [
+        (r#"from="1" to="300""#, "$s.numItems $s[300]", "300 300"),
+        (
+            r#"from="1" to="10+0.5" step="0.5""#,
+            "$s.numItems $s[20]",
+            "20 10.5",
+        ),
+        (
+            r#"length="1200""#,
+            "$s.numItems $s[1100] <sum>$s</sum> <max>$s</max>",
+            "1200 1100 720600 1200",
+        ),
+        (
+            r#"to="1000+0.3" step="0.1""#,
+            "$s.numItems $s[9994]",
+            "9994 1000.3",
+        ),
+        (
+            r#"to="1200" exclude="2 3""#,
+            "$s.numItems $s[2] $s[1198]",
+            "1198 4 1200",
+        ),
+        (
+            r#"type="letters" length="1200""#,
+            "$s.numItems $s[1200]",
+            "1200 atd",
+        ),
+        (
+            r#"type="math" from="x" step="y" length="1200""#,
+            "$s.numItems $s[1200]",
+            "1200 x + 1199 y",
+        ),
     ] {
-        let doc = load(src).unwrap();
-        assert!(
-            doc.diagnostics()
-                .iter()
-                .any(|d| d.message.contains("<sequence> of more than 1000 numbers")),
-            "{src}: {:?}",
-            doc.diagnostics()
-        );
+        let doc = load(&format!(
+            r#"<setup><sequence name="s" {sequence}/></setup><p name="p">{shown}</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), expected, "{sequence}");
     }
+    // More than a document holds is refused.
+    let doc = load(r#"<sequence to="1000000000"/>"#).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-too-large"),
+        "{:?}",
+        doc.diagnostics()
+    );
 }
 
 /// Every sequence counts its values one way (CHOICES-2.5, #3799): a count
@@ -405,4 +429,23 @@ fn a_math_sequence_leaves_out_a_term_equal_to_an_exclude_read_from_a_value() {
     assert_eq!(text(&doc, "s"), "x, 3 x, 4 x");
     type_into(&mut doc, "e", "12x");
     assert_eq!(text(&doc, "s"), "x, 3 x, 4 x, 5 x");
+}
+
+/// A count past 1000 that follows a value is made whole, at load and in a
+/// change: it was cut at 1000 numbers, in silence, a sum of 500500.
+#[test]
+fn a_count_past_1000_that_follows_a_value_is_made_whole() {
+    let shown = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="n" prefill="1010"/>
+           <setup><sequence name="s" length="$n"/><sequence name="x" to="$n" exclude="3 1009"/></setup>
+           <p name="p">$s.numItems <sum>$s</sum> $x.numItems <sum>$x</sum></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc), "1010 510555 1008 509543");
+    for (n, shows) in [(4.0, "4 10 3 7"), (2000.0, "2000 2001000 1998 1999988")] {
+        let cell = doc.cell("n", "value").unwrap();
+        doc.request(&[cells_core::Request { cell, value: n }]);
+        assert_eq!(shown(&doc), shows);
+    }
 }

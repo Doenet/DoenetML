@@ -1,12 +1,21 @@
-pieces of text are the points, by every name: cells 33 · essential 10 · constant 23 · instrs 0 · components 6
-a list named whole as a shape's points gives one per entry: cells 49 · essential 14 · constant 30 · instrs 2 · components 13
-a constraint in the list constrains each point: cells 41 · essential 8 · constant 21 · instrs 4 · components 5
-a drag of an entry lands on the list's own piece: cells 29 · essential 8 · constant 21 · instrs 0 · components 5
-an authored point is its own entry, and a reference's entry is its source's: cells 34 · essential 10 · constant 24 · instrs 0 · components 7
-a point list among the children gives its points: cells 38 · essential 10 · constant 28 · instrs 0 · components 9
-maxNumber keeps the first points: cells 29 · essential 8 · constant 21 · instrs 0 · components 5
-a copy has the referent's points, and a drag of its entry moves them: cells 34 · essential 12 · constant 22 · instrs 0 · components 9
-a click on an entry presses what names it, the authored point and the list: cells 37 · essential 12 · constant 21 · instrs 4 · components 17
-a click on one made entry is not a click on another: cells 33 · essential 9 · constant 23 · instrs 1 · components 9
-a callAction on an entry calls the row's action; one past the end is an error and does nothing: cells 34 · essential 9 · constant 24 · instrs 1 · components 12
+pieces of text are the points, by every name: cells 42 · essential 10 · constant 32 · instrs 0 · components 6
+a list named whole as a shape's points gives one per entry: cells 66 · essential 14 · constant 47 · instrs 2 · components 13
+a constraint in the list constrains each point: cells 47 · essential 8 · constant 27 · instrs 4 · components 5
+a drag of an entry lands on the list's own piece: cells 35 · essential 8 · constant 27 · instrs 0 · components 5
+an authored point is its own entry, and a reference's entry is its source's: cells 37 · essential 10 · constant 27 · instrs 0 · components 7
+a point list among the children gives its points: cells 53 · essential 10 · constant 43 · instrs 0 · components 9
+maxNumber keeps the first points: cells 35 · essential 8 · constant 27 · instrs 0 · components 5
+a copy has the referent's points, and a drag of its entry moves them: cells 40 · essential 12 · constant 28 · instrs 0 · components 9
+a click on an entry presses what names it, the authored point and the list: cells 40 · essential 12 · constant 24 · instrs 4 · components 17
+a click on one made entry is not a click on another: cells 36 · essential 9 · constant 26 · instrs 1 · components 9
+a callAction on an entry calls the row's action; one past the end is an error and does nothing: cells 40 · essential 9 · constant 30 · instrs 1 · components 12
 an extend of a repeat of points is over them: an entry's drag writes the repeat's point (ADR 0091): cells 31 · essential 10 · constant 21 · instrs 0 · components 13
+a list of points among an operator's operands is its points: cells 55 · essential 10 · constant 30 · instrs 12 · components 11
+points written after a list of points of a live length follow its count: cells 992 · essential 53 · constant 273 · instrs 449 · components 59
+pieces that are no pairs, with a reference, a symbol and sums: cells 138 · essential 7 · constant 41 · instrs 90 · components 16
+a point and a vector of a list of several dimensions keep their symbols: cells 78 · essential 2 · constant 24 · instrs 52 · components 8
+a list made from a shape's points holds them wherever it is read, and adds to them: cells 220 · essential 22 · constant 119 · instrs 77 · components 32
+an extend of a list of points that adds one makes a point of each: cells 49 · essential 12 · constant 37 · instrs 0 · components 13
+entries added to points whose count a value gives are refused: cells 53 · essential 9 · constant 32 · instrs 5 · components 12
+a point a reference puts in a list of points is dragged and fixed as that point: cells 20 · essential 2 · constant 18 · instrs 0 · components 5
+a point a reference puts in a list is drawn in its style, and so is an extend's: cells 39 · essential 12 · constant 27 · instrs 0 · components 10

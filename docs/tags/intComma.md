@@ -53,23 +53,11 @@ before the last three are grouped in twos, `2,52,36,501.35`.
 name: a document in Spanish groups with points and a decimal comma
 doenetML: <document lang="es"><p><intComma>25236501.35</intComma></p></document>
 expect: { shows: "25.236.501,35" }
-expectedFailures:
-    cells:
-        ref: "#3005"
-        reason: "English grouping only: the document's lang does not change it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a document in Hindi groups in twos before the last three digits
 doenetML: <document lang="hi"><p><intComma>25236501.35</intComma></p></document>
 expect: { shows: "2,52,36,501.35" }
-expectedFailures:
-    cells:
-        ref: "#3005"
-        reason: "English grouping only: the document's lang does not change it"
-        fails:
-            - "after the load: shows"
 ```
 

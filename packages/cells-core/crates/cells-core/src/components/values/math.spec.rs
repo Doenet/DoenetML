@@ -269,7 +269,7 @@ spec! {
         }
     }
 
-    case "an evaluation in math is the function's formula at its input" {
+    case "an evaluation in math is its value, simplified (function.evaluate)" {
         doenet r#"<function name="f">x^2</function>
                   <math name="m">$$f(2) + 1</math>
                   <math name="s">$$f(y + 1)</math>
@@ -557,10 +557,13 @@ spec! {
         expect { "c.value" = 6, "mc.expr" = "(6, 2)" }
         request { "mis.expr" = "(y, 3)" }
         expect { "ms.expr" = "(y, 3)" }
-        // A value of another count names no entries to write.
+        // One that names nothing takes any value (#3480); a value of
+        // another count names no entries to write.
         request { "mi.expr" = "(1, 2, 3)" }
+        expect { "m.expr" = "(1, 2, 3)" }
+        request { "mic.expr" = "(1, 2, 3)" }
         dropped(1)
-        expect { "m.expr" = "(7, 8)" }
+        expect { "mc.expr" = "(6, 2)" }
     }
 
     // Step 2: `x`, `y`, `z`, `x2`, as the current core names a math's
@@ -585,7 +588,8 @@ spec! {
         diagnostics["cells-no-entry"]
     }
 
-    // REFERENCES-2.2's math to point: a math holding another count gives no
+    // A math of two or three entries is a point of as many (#2989); of another
+    // count, or an `extend` of one of three, it gives no
     // coordinates, with an info; three read as an iterate's are its three.
     case "a point's coordinates from a math are its entries, which a drag writes" {
         doenet r#"<math name="m">(1,2)</math><math name="m3">(1,2,3)</math><math name="mx">x+1</math>
@@ -595,10 +599,10 @@ spec! {
                     <polygon name="pg" vertices="$m (3,4) (5,6)"/>
                     <point name="R" coords="$m3"/><point name="S" extend="$mx"/>
                   </graph>"#;
-        diagnostics["doenet-i0053", "doenet-i0053"]
+        diagnostics["doenet-i0053"]
         expect {
             "P.coords" = (1, 2), "Q.coords" = (1, 2), "E.coords" = (1, 2), "V.x" = 1,
-            "pg.x1" = 1, "pg.y1" = 2, "R.x" = crate::program::MISSING,
+            "pg.x1" = 1, "pg.y1" = 2, "R.x" = 1, "R.z" = 3,
             "S.y" = crate::program::MISSING,
         }
         request { "P.coords" = (5, 6) }
@@ -635,6 +639,8 @@ spec! {
             "l.numItems" = 2, "k.numItems" = 1, "c.value" = 2,
             "a.expr" = "[[1], [x]]", "b.expr" = "[[3]]", "s.numItems" = 2,
         }
+        // Its other name for `numDimensions`, retired (#3585).
+        diagnostics["cells-renamed-prop"]
     }
 
     // An `<m>` written in a math, or in a list of maths, is the math its
@@ -664,5 +670,28 @@ spec! {
                   <text name="q">$s.anchor|$m.anchor|$t0.anchor</text>"#;
         expect { "q.value" = "(1, 2)|(3, 4)|(5, 6)" }
         diagnostics []
+    }
+
+    // LISTS-1.7: a property of several values is a list, as `$l` is.
+    case "a property of several values alone in a math or a number is a blank" {
+        doenet r#"<sideBySide name="s"><p>a</p><p>b</p></sideBySide>
+                  <graph><polygon name="g" vertices="(3,4) (1,2)"/></graph>
+                  <math name="m">$s.widths</math><math name="k">($s.widths)</math>
+                  <math name="v">$g.vertices</math><number name="n">$s.widths</number>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "m.expr" = "＿", "k.expr" = "(50, 50)", "v.expr" = "＿" }
+    }
+
+    // An extend is its source shown another way, so a write to either is one
+    // to both (REFERENCES-1.1); one that simplifies still does.
+    case "an extend with display settings of its own shares what is written" {
+        doenet r#"<math name="m">x</math><math name="c" extend="$m" displayDigits="5"/><math name="d" extend="$m" hide="false"/>
+                  <math name="e">x+x</math><math name="f" extend="$e" simplify/>
+                  <updateValue name="u" target="$c" newValue="1.23456"/><updateValue name="v" target="$m" newValue="y"/><text name="s">$m, $c, $d, $f</text>"#;
+        expect { "s.value" = "x, x, x, 2 x" }
+        act("u", "updateValue")
+        expect { "s.value" = "1.23, 1.2346, 1.23, 2 x" }
+        act("v", "updateValue")
+        expect { "s.value" = "y, y, y, 2 x" }
     }
 }

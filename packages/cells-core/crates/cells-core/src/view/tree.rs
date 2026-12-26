@@ -7,8 +7,12 @@ use crate::api::{ElementData, ErrorData, ErrorType, FlatDastContent, FlatDastEle
 use crate::document::{BoxPlace, Child, CompIdx, Document, Revealed};
 
 use super::elements::{Props, check_work_props, contract, is_feedback};
-use super::kinds::{BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, WRAPPED, is};
+use super::kinds::{
+    BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, UNLISTED, WRAPPED, is,
+    shows_items,
+};
 use super::read::{Reader, hidden_by_hide, is_tag, list_cells, prop_cell};
+use super::values::stands_as_shown;
 use super::{View, element_ref};
 
 impl View {
@@ -63,9 +67,10 @@ impl View {
         let mut r = Reader::new(doc, self.ids.clone(), self.words.clone());
         r.in_graph = in_graph;
         r.typed = self.typed.get(&c).cloned();
+        r.follow_settings(c);
         let mut children = Vec::new();
         let element = if tag == "_error" {
-            let node = doc.components.dast_node[c.index()];
+            let node = doc.original_node(doc.components.dast_node[c.index()]);
             let found = self
                 .diagnostics
                 .iter()
@@ -146,7 +151,7 @@ impl View {
                 is(ty, WRAPPED) && !in_graph && !is_feedback(doc, c) && author_named(doc, c);
             // A text that copies a `<label>` holding markup.
             let label_copied = (tag == "text" && !in_graph)
-                .then(|| doc.components.referent(c))
+                .then(|| doc.referent(c))
                 .flatten()
                 .filter(|&k| {
                     is_tag(doc, k, "label")
@@ -246,11 +251,31 @@ impl View {
         }
         if let Some(keep) = contract(doc.component_type(owner)).and_then(|k| k.only_children) {
             for child in self.in_order(r, c) {
-                if matches!(child, Child::Component(k) if keep(doc, k)) {
+                let Child::Component(k) = child else {
+                    continue;
+                };
+                if keep(doc, k) {
                     self.child(r, child, out, owner);
+                } else if matches!(doc.component_type(owner).tag(), "md" | "mdn")
+                    && stands_as_shown(r, k)
+                {
+                    // The rows a repeat, a group or a case gives a display.
+                    self.children(r, k, out, owner);
                 }
             }
             return;
+        }
+        // A label of text alone shows its value, which a change to it sets
+        // (INHERITANCE-2.1). Where the load keeps no value, nothing changes
+        // it, and it is what was written.
+        if is_tag(doc, c, "label") {
+            let mut written = doc.children(c);
+            if let (Some(Child::Text(_)), None) = (written.next(), written.next())
+                && r.kept_prop(c, "value").is_some()
+            {
+                out.push(FlatDastContent::Text(r.text(c, "value")));
+                return;
+            }
         }
         // A step a cascade holds back keeps its heading and shows nothing
         // it holds but a message it is chosen to show (ADR 0062).
@@ -272,10 +297,17 @@ impl View {
             if as_list && !matches!(child, Child::Component(k) if is_list_item(doc, k)) {
                 continue;
             }
-            // A graph draws no slider, which keeps its value (a warning
-            // at the graph, graph.children, #4263).
+            // A graph draws no slider, which keeps its value, nor text, a
+            // paragraph or a division (a warning at the graph,
+            // graph.children, #4263, #4061).
             if is_tag(doc, owner, "graph")
-                && matches!(child, Child::Component(k) if is_tag(doc, k, "slider"))
+                && match child {
+                    Child::Component(k) => {
+                        is_tag(doc, k, "slider")
+                            || crate::components::has_no_place_in_a_graph(doc.component_type(k))
+                    }
+                    Child::Text(text) => !text.trim().is_empty(),
+                }
             {
                 continue;
             }
@@ -294,7 +326,11 @@ impl View {
     ) {
         let k = match child {
             Child::Text(text) => {
-                out.push(FlatDastContent::Text(text.to_string()));
+                let text = match r.doc.drawn_text(owner) {
+                    Some(_) => r.text(owner, "text"),
+                    None => text.to_string(),
+                };
+                out.push(FlatDastContent::Text(text));
                 return;
             }
             Child::Component(k) => k,
@@ -463,6 +499,17 @@ impl View {
         {
             return;
         }
+        // A title or a caption in a group drawn as a span of its own: as in
+        // what the group is in (PLACEMENT-1.1).
+        if matches!(tag, "title" | "caption")
+            && is(doc.component_type(owner), WRAPPED)
+            && let Some(p) = super::read::shown_parent(doc, owner)
+            && let Some(c) = contract(doc.component_type(p))
+            && (c.exclude_child.is_some_and(|exclude| exclude(doc, k))
+                || c.exclude_child_read.is_some_and(|exclude| exclude(r, p, k)))
+        {
+            return;
+        }
         if let Some(exclude) =
             contract(doc.component_type(owner)).and_then(|c| c.exclude_child_read)
             && exclude(r, owner, k)
@@ -470,6 +517,15 @@ impl View {
             return;
         }
         if hidden_by_hide(r, k) {
+            return;
+        }
+        if doc.extends_none(k) {
+            for cell in doc.setting_reads(k) {
+                r.follow(cell);
+            }
+            if !child_in_graph(doc, owner, r.in_graph) {
+                out.push(FlatDastContent::Text(super::read::BLANK.into()));
+            }
             return;
         }
         if self.withholds(doc, k) {
@@ -545,7 +601,7 @@ impl View {
             let mut out: Vec<Child<'d>> = children
                 .iter()
                 .copied()
-                .filter(|ch| !matches!(ch, Child::Component(c) if shown.contains(c)))
+                .filter(|&ch| !matches!(ch, Child::Component(c) if is_tag(doc, c, "choice")))
                 .collect();
             out.extend(shown.into_iter().map(Child::Component));
             return out;
@@ -555,72 +611,7 @@ impl View {
         if is_tag(doc, k, "matching") || is_tag(doc, k, "cardSort") {
             return super::matching::shown_children(r, k);
         }
-        if prop_cell(doc, k, "inOrderOfComponents").is_none()
-            || r.num(k, "inOrderOfComponents") != 1.0
-        {
-            return children;
-        }
-        // A copied list of components among them is its items, each
-        // whole; a group of one is its component; a group of several is
-        // one operand, kept whole (LISTS-2.5).
-        fn flat<'d>(doc: &'d Document, kids: Vec<Child<'d>>, out: &mut Vec<Child<'d>>) {
-            for ch in kids {
-                match ch {
-                    Child::Component(g)
-                        if doc
-                            .component_type(g)
-                            .plays(crate::components::Role::ItemList) =>
-                    {
-                        out.extend(doc.children(g).filter(|c| matches!(c, Child::Component(_))))
-                    }
-                    Child::Component(g)
-                        if is_tag(doc, g, "group")
-                            && doc
-                                .children(g)
-                                .filter(|c| matches!(c, Child::Component(_)))
-                                .count()
-                                <= 1 =>
-                    {
-                        flat(doc, doc.children(g).collect(), out)
-                    }
-                    Child::Component(_) => out.push(ch),
-                    Child::Text(_) => {}
-                }
-            }
-        }
-        let mut items = Vec::new();
-        flat(doc, children.clone(), &mut items);
-        let cells = list_cells(doc, k);
-        // A capped list's hide sequence comes after its named sequences
-        // (ADR 0086), and its own-hide sequence after that (#2982): the
-        // order is before them.
-        let shape = crate::components::ListShape::new(doc.component_type(k), None);
-        let n_cells = doc.comp_cells(k).len();
-        let hides = shape.hide_slots(n_cells).len() + shape.own_hide_slots(n_cells).len();
-        let cells = &cells[..cells.len().saturating_sub(hides)];
-        let n = items.len();
-        // As JavaScript's `slice(cells.length - n)`.
-        let len = cells.len();
-        let start = if len >= n {
-            len - n
-        } else {
-            (2 * len).saturating_sub(n)
-        };
-        let order: Vec<f64> = cells
-            .get(start..)
-            .unwrap_or(&[])
-            .iter()
-            .map(|&cell| r.cell(cell))
-            .collect();
-        let shown: Vec<Child<'d>> = order
-            .into_iter()
-            .filter_map(|at| {
-                (at.fract() == 0.0 && at >= 1.0)
-                    .then(|| items.get(at as usize - 1).copied())
-                    .flatten()
-            })
-            .collect();
-        if shown.len() == n { shown } else { children }
+        components_in_order(r, k, children)
     }
 
     /// Whether `c` is the first and the last of the items of the list it
@@ -652,7 +643,7 @@ impl View {
         if let Some(as_list) = doc.attr_through(k, "asList") {
             return !as_list.trim().eq_ignore_ascii_case("false");
         }
-        is(doc.component_type(k), LIST_LIKE)
+        shows_items(doc.component_type(k))
     }
 
     /// The items of a list-like `k` into `out`, comma-separated: each
@@ -667,6 +658,10 @@ impl View {
         owner: CompIdx,
     ) {
         let doc = r.doc;
+        if doc.lists_no_case(k) {
+            out.push(FlatDastContent::Text(super::read::BLANK.into()));
+            return;
+        }
         let by_scope = is(doc.component_type(k), PER_SCOPE);
         // A text's pieces (`$t.characters`, #2988) are what they hold, a
         // space or nothing among them, each an item.
@@ -747,10 +742,22 @@ impl View {
         if !pieces {
             items.retain(|item| !item.is_empty());
         }
+        let shapes = doc
+            .component_type(k)
+            .plays(crate::components::Role::ItemList);
         let block = items.iter().flatten().any(|e| match e {
-            FlatDastContent::Element(e) => self
-                .component_of(e.id)
-                .is_some_and(|c| is(doc.component_type(c), BLOCK)),
+            FlatDastContent::Element(e) => self.component_of(e.id).is_some_and(|c| {
+                let ty = doc.component_type(c);
+                // A composite in a span of its own holds what it shows.
+                if is(ty, WRAPPED) && !crate::view::elements::is_feedback(doc, c) {
+                    return self.shows_block(r, c);
+                }
+                // Shapes, drawn only in a graph, show nothing in text to
+                // put a comma between.
+                is(ty, BLOCK | UNLISTED)
+                    || crate::view::elements::is_feedback(doc, c)
+                    || (shapes && ty.is_graphical() && doc.rendered_text(c).trim().is_empty())
+            }),
             FlatDastContent::Text(_) => false,
         });
         out.extend(lead);
@@ -760,6 +767,25 @@ impl View {
             }
             out.extend(item);
         }
+    }
+
+    /// Whether composite `c` shows a block among what it holds, or what a
+    /// composite in it does: it turns the commas off of a list that `c` is
+    /// an item of (LISTS-2.1).
+    fn shows_block(&self, r: &mut Reader<'_>, c: CompIdx) -> bool {
+        let doc = r.doc;
+        doc.component_children(c).any(|k| {
+            let ty = doc.component_type(k);
+            if !is(ty, BLOCK | UNLISTED | TRANSPARENT)
+                || hidden_by_hide(r, k)
+                || self.withholds(doc, k)
+                || (ty.tag() == "case" && r.num(k, "active") != 1.0)
+                || r.revealed(k) == Revealed::Hidden
+            {
+                return false;
+            }
+            is(ty, BLOCK | UNLISTED) || self.shows_block(r, k)
+        })
     }
 
     /// Whether `part`, what child `c` put in a list, is `c`'s own span
@@ -924,12 +950,12 @@ fn dast_node_of(doc: &Document, c: CompIdx) -> Option<u32> {
     for _ in 0..64 {
         let node = doc.components.dast_node[at.index()];
         if node != none {
-            return Some(node.index() as u32);
+            return Some(doc.original_node(node).index() as u32);
         }
         if let Some(&node) = doc.components.ref_node.get(&at) {
-            return Some(node.index() as u32);
+            return Some(doc.original_node(node).index() as u32);
         }
-        at = doc.components.referent(at)?;
+        at = doc.referent(at)?;
     }
     None
 }
@@ -1020,4 +1046,79 @@ fn wraps_in(doc: &Document, owner: CompIdx) -> bool {
             | "matching"
             | "cardSort"
     )
+}
+
+/// `children`, those of `k`, in its `componentOrder` where it is a
+/// `<sort>` or a `<shuffle>` of components (LISTS-2.5); else as they are.
+pub(super) fn components_in_order<'d>(
+    r: &mut Reader<'d>,
+    k: CompIdx,
+    children: Vec<Child<'d>>,
+) -> Vec<Child<'d>> {
+    let doc = r.doc;
+    if prop_cell(doc, k, "inOrderOfComponents").is_none() || r.num(k, "inOrderOfComponents") != 1.0
+    {
+        return children;
+    }
+    // A copied list of components among them is its items, each
+    // whole; a group of one is its component; a group of several is
+    // one operand, kept whole (LISTS-2.5).
+    fn flat<'d>(doc: &'d Document, kids: Vec<Child<'d>>, out: &mut Vec<Child<'d>>) {
+        for ch in kids {
+            match ch {
+                Child::Component(g)
+                    if doc
+                        .component_type(g)
+                        .plays(crate::components::Role::ItemList) =>
+                {
+                    out.extend(doc.children(g).filter(|c| matches!(c, Child::Component(_))))
+                }
+                Child::Component(g)
+                    if is_tag(doc, g, "group")
+                        && doc
+                            .children(g)
+                            .filter(|c| matches!(c, Child::Component(_)))
+                            .count()
+                            <= 1 =>
+                {
+                    flat(doc, doc.children(g).collect(), out)
+                }
+                Child::Component(_) => out.push(ch),
+                Child::Text(_) => {}
+            }
+        }
+    }
+    let mut items = Vec::new();
+    flat(doc, children.clone(), &mut items);
+    let cells = list_cells(doc, k);
+    // A capped list's hide sequence comes after its named sequences
+    // (ADR 0086), and its own-hide sequence after that (#2982): the
+    // order is before them.
+    let shape = crate::components::ListShape::new(doc.component_type(k), None);
+    let n_cells = doc.comp_cells(k).len();
+    let hides = shape.hide_slots(n_cells).len() + shape.own_hide_slots(n_cells).len();
+    let cells = &cells[..cells.len().saturating_sub(hides)];
+    let n = items.len();
+    // As JavaScript's `slice(cells.length - n)`.
+    let len = cells.len();
+    let start = if len >= n {
+        len - n
+    } else {
+        (2 * len).saturating_sub(n)
+    };
+    let order: Vec<f64> = cells
+        .get(start..)
+        .unwrap_or(&[])
+        .iter()
+        .map(|&cell| r.cell(cell))
+        .collect();
+    let shown: Vec<Child<'d>> = order
+        .into_iter()
+        .filter_map(|at| {
+            (at.fract() == 0.0 && at >= 1.0)
+                .then(|| items.get(at as usize - 1).copied())
+                .flatten()
+        })
+        .collect();
+    if shown.len() == n { shown } else { children }
 }

@@ -86,11 +86,52 @@ spec! {
     case "more points than a cobweb holds" {
         doenet r#"<function name="f">x^2</function>
                   <graph>
-                    <cobwebPolyline name="cw" numPoints="100" function="$f"
+                    <cobwebPolyline name="cw" numPoints="130" function="$f"
                         initialPoint="(0.5, 0)" lockToSolution/>
                   </graph>"#;
-        diagnostics["cells-cobweb-too-many"]
-        expect { "cw.numPoints" = 18, "cw.vertex2" = (0.5, 0.25) }
+        diagnostics["cells-limit-reached"]
+        expect { "cw.numPoints" = 100, "cw.vertex2" = (0.5, 0.25) }
+    }
+
+    // CORE-REQUESTS row 246: every vertex asked for is there, whether the
+    // count is written or a value's.
+    case "a cobweb of many points" {
+        doenet r#"<function name="f">x+1</function>
+                  <graph>
+                    <cobwebPolyline name="cw" numPoints="100" function="$f" initialPoint="(0, 0)" lockToSolution/>
+                    <cobwebPolyline name="cv" numPoints="$n" function="$f" initialPoint="(0, 0)" lockToSolution/>
+                  </graph>
+                  <mathInput name="n" prefill="20"/>"#;
+        expect { "cw.numPoints" = 100, "cw.vertex100" = (49, 50), "cw.fractionCorrectVertices" = 1,
+                 "cv.numPoints" = 20, "cv.vertex20" = (9, 10) }
+        request { "n.value" = 60 }
+        expect { "cv.numPoints" = 60, "cv.vertex60" = (29, 30) }
+    }
+
+    // Past the most it holds, it is drawn with as many.
+    case "a count from an input past what a cobweb holds" {
+        doenet r#"<function name="f">x+1</function>
+                  <graph><cobwebPolyline name="cv" numPoints="$n" function="$f" initialPoint="(0, 0)" lockToSolution/></graph>
+                  <mathInput name="n" prefill="20"/>"#;
+        request { "n.value" = 130 }
+        expect { "cv.numPoints" = 100 }
+        request { "n.value" = 5 }
+        expect { "cv.numPoints" = 5, "cv.vertex5" = (2, 2) }
+    }
+
+    case "a count from an input past what a cobweb holds at the load" {
+        doenet r#"<function name="f">x+1</function>
+                  <graph><cobwebPolyline name="cv" numPoints="$n" function="$f" initialPoint="(0, 0)" lockToSolution/></graph>
+                  <mathInput name="n" prefill="130"/>"#;
+        diagnostics["cells-limit-reached"]
+        expect { "cv.numPoints" = 100, "cv.vertex100" = (49, 50) }
+    }
+
+    case "the center of a cobweb of many points" {
+        doenet r#"<function name="f">x+1</function>
+                  <graph><cobwebPolyline name="cw" numPoints="100" function="$f" initialPoint="(0, 0)" lockToSolution/></graph>
+                  <number name="m">$cw.center.x</number>"#;
+        expect { "m.value" = 24.5 }
     }
 
     case "a vertex with no numeric value is never marked correct" {
@@ -139,5 +180,27 @@ spec! {
                     <cobwebPolyline name="dw" function="$f" initialPoint="(0.5, 0)"/>
                   </graph>"#;
         expect { "cw.variable" = "z", "dw.variable" = "x" }
+    }
+
+    // Its first vertex is the initial point, which is not graded: moving
+    // it with no other shown can't change a credit that reads the
+    // fraction, so the answer stays just submitted (row 218); with a
+    // graded one shown, it can.
+    case "a vertex not graded leaves an answer just submitted" {
+        doenet r#"<function name="f">x(4-x)</function><mathInput name="n" prefill="1"/>
+                  <setup><point name="ip" x="0" y="0"/></setup>
+                  <graph><cobwebPolyline name="cw" function="$f" numPoints="$n" initialPoint="$ip"/></graph>
+                  <answer name="a"><award credit="$cw.fractionCorrectVerticesAdjusted"><when>true</when></award>
+                    <considerAsResponses><number>$cw.numIterateValues</number>$cw.vertices</considerAsResponses></answer>"#;
+        act("a", "submitAnswer")
+        expect { "a.justSubmitted" = 1, "a.credit" = 0 }
+        request { "cw.vertex1" = (1, 0) }
+        expect { "ip.x" = 1, "a.justSubmitted" = 1 }
+        request { "n.expr" = "2" }
+        expect { "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.justSubmitted" = 1 }
+        request { "cw.vertex1" = (2, 0) }
+        expect { "a.justSubmitted" = 0 }
     }
 }

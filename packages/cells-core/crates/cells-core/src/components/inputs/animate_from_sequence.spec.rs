@@ -74,6 +74,14 @@ spec! {
         expect { "n.value" = 2 }
     }
 
+    case "goes on past a thousand values" {
+        doenet r#"<number name="n">1100</number>
+                  <animateFromSequence name="a" target="$n" from="1" to="1200"/>"#;
+        act("a", "startAnimation")
+        act("a", "advanceAnimation")
+        expect { "n.value" = 1101, "a.selectedIndex" = 1101, "a.numValues" = 1200 }
+    }
+
     case "starts from the value nearest its target's" {
         doenet r#"<number name="n">5.4</number>
                   <animateFromSequence name="a" target="$n" from="2" to="10" step="2"/>"#;

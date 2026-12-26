@@ -31,9 +31,15 @@ pub enum SetRel {
 
 /// Whether `a` stands in relation `rel` to `b`. A side that must be a set
 /// and is a lone value makes it false (`x ∈ x`, `x ⊂ x`), and elements
-/// compare by value as [`check_equality`] does, so `1 ∈ {{1}, 2}` is false
+/// compare as [`check_equality`] does with `opts`, so `1 ∈ {{1}, 2}` is false
 /// (ANSWERS-1.6, amended). A blank operand makes it false (VALUES-1.3).
-pub(crate) fn set_relation(a: &Expr, b: &Expr, rel: SetRel, eq: &EqOptions) -> bool {
+pub(crate) fn set_relation(
+    a: &Expr,
+    b: &Expr,
+    rel: SetRel,
+    opts: CompareOpts,
+    eq: &EqOptions,
+) -> bool {
     if super::engine::has_blank(a) || super::engine::has_blank(b) {
         return false;
     }
@@ -75,10 +81,7 @@ pub(crate) fn set_relation(a: &Expr, b: &Expr, rel: SetRel, eq: &EqOptions) -> b
         Expr::Seq(SeqKind::Set, xs) => Some(xs.clone()),
         _ => None,
     };
-    let member = |x: &Expr, set: &[Expr]| {
-        set.iter()
-            .any(|y| check_equality(x, y, CompareOpts::default(), eq) == 1.0)
-    };
+    let member = |x: &Expr, set: &[Expr]| set.iter().any(|y| check_equality(x, y, opts, eq) == 1.0);
     let subset = |a: &Expr, b: &Expr| match (elements(a), elements(b)) {
         (Some(xs), Some(ys)) => xs.iter().all(|x| member(x, &ys)),
         _ => false,
@@ -130,6 +133,9 @@ pub struct CompareOpts {
     /// equals the first, as the current core's `equalSpecifiedSignErrors`
     /// asks; 0 for none. Not with `syntactic`.
     pub sign_errors: u8,
+    /// How many items a list must show to match a periodic set
+    /// (`numPeriodicSetMatchesRequired`): 0 for the default, 3.
+    pub periodic_matches: u8,
 }
 
 impl CompareOpts {
@@ -199,6 +205,89 @@ fn lower_case_symbols(e: &Expr) -> Expr {
     }
 }
 
+/// How well a periodic set matches a list that shows it (`..., 1, 3, 5,
+/// ...`), or with `opts.partial` another set, as the current core's
+/// `periodicSetEquality`. None where neither is a set, or two are compared
+/// whole.
+fn periodic_match(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptions) -> Option<f64> {
+    let is_set =
+        |e: &Expr| matches!(e, Expr::OtherOp(name, _) if name.name() == "discrete_infinite_set");
+    match (is_set(a), is_set(b)) {
+        (true, true) => opts.partial.then(|| {
+            let (a, b) = (me::canonicalize(a), me::canonicalize(b));
+            me::match_discrete_infinite(&a, &b, eq, true, &eq.assumptions)
+        }),
+        (true, false) => Some(list_shows_set(a, b, opts)),
+        (false, true) => Some(list_shows_set(b, a, opts)),
+        (false, false) => None,
+    }
+}
+
+/// How well `list` shows `set`, a set of one offset without a first or a
+/// last item: dots at both ends, and between them enough items a period
+/// apart, in order, the first of them in the set. With `opts.partial`, the
+/// share of the items asked for that go on from the first, up to a tenth
+/// less without the dots.
+fn list_shows_set(set: &Expr, list: &Expr, opts: CompareOpts) -> f64 {
+    let (Expr::OtherOp(_, pieces), Expr::Seq(SeqKind::List, items)) = (set, list) else {
+        return 0.0;
+    };
+    let [Expr::Seq(SeqKind::Tuple, piece)] = pieces.as_slice() else {
+        return 0.0;
+    };
+    let [offset, period, min_index, max_index] = piece.as_slice() else {
+        return 0.0;
+    };
+    let value = |e: &Expr| match super::engine::evaluate_to_constant(e) {
+        Some(v) if v.im == 0.0 => v.re,
+        _ => f64::NAN,
+    };
+    if value(min_index) != f64::NEG_INFINITY || value(max_index) != f64::INFINITY {
+        return 0.0;
+    }
+    let (offset, period) = (value(offset), value(period).abs());
+    if !offset.is_finite() || !period.is_finite() {
+        return 0.0;
+    }
+    let mut shown = items.as_slice();
+    let mut dots = 0u8;
+    if let [Expr::Ldots, rest @ ..] = shown {
+        shown = rest;
+        dots += 1;
+    }
+    if let [rest @ .., Expr::Ldots] = shown {
+        shown = rest;
+        dots += 1;
+    }
+    let required = match opts.periodic_matches {
+        0 => 3,
+        n => usize::from(n),
+    };
+    let whole = dots == 2 && shown.len() >= required;
+    if shown.is_empty() || !(opts.partial || whole) {
+        return 0.0;
+    }
+    let shown: Vec<f64> = shown.iter().map(value).collect();
+    let within = 1e-10 * period;
+    let from_set = (shown[0] - offset).rem_euclid(period);
+    let from_set = from_set.min(period - from_set);
+    if from_set.is_nan() || from_set >= within {
+        return 0.0;
+    }
+    let matched = 1 + shown
+        .windows(2)
+        .take_while(|w| (w[1] - w[0] - period).abs() < within)
+        .count();
+    if whole && matched == shown.len() {
+        return 1.0;
+    }
+    if !opts.partial {
+        return 0.0;
+    }
+    let share = matched as f64 / shown.len().max(required) as f64;
+    share * (9.0 + f64::from(dots) / 2.0) / 10.0
+}
+
 /// How equal `a` and `b` are, from 0 to 1: 1 when equal, a fraction only
 /// when `opts.partial`.
 pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptions) -> f64 {
@@ -227,7 +316,7 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
         let equal = if opts.sign_errors > 0 && !opts.syntactic {
             me::equal_specified_sign_errors(y, x, eq, u32::from(opts.sign_errors))
         } else if opts.syntactic {
-            me::equals_syntactic(x, y, eq)
+            me::equals_syntactic(x, y, &of_larger(eq))
         } else if let Some(equal) = by_counterparts(x, y, eq) {
             equal
         } else if past_exact_powers(x) || past_exact_powers(y) {
@@ -236,7 +325,9 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
             // as long as an author's exponent makes it.
             by_value(x, y, eq)
         } else {
-            me::equals(x, y, eq)
+            // With an allowed error the engine takes it as a part of the
+            // first one's numbers: either order will do.
+            me::equals(x, y, eq) || (eq.allowed_error_in_numbers > 0.0 && me::equals(y, x, eq))
         };
         if equal { 1.0 } else { 0.0 }
     };
@@ -259,6 +350,9 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
     } else {
         (a, b)
     };
+    if let Some(matched) = periodic_match(&a, &b, opts, eq) {
+        return matched;
+    }
     let (ka, kb) = (kind(&a), kind(&b));
     let mut unordered = opts.unordered;
     let mut exact = opts.exact_positions;
@@ -440,6 +534,23 @@ fn past_exact_powers(e: &Expr) -> bool {
     })
 }
 
+/// `eq` with its relative allowed error as the engine's comparison of two
+/// numbers needs it. An allowed error is a part of the larger number
+/// (`boolean.allowed-error`), the engine's one of the smaller: for numbers
+/// of one sign, differing by at most `t` of the larger is differing by at
+/// most `t / (1 - t)` of the smaller. The last factor keeps a difference of
+/// exactly the allowed error (`99 = 100` within `0.01`) through rounding.
+fn of_larger(eq: &EqOptions) -> std::borrow::Cow<'_, EqOptions> {
+    let t = eq.allowed_error_in_numbers;
+    if eq.allowed_error_is_absolute || t <= 0.0 || t >= 1.0 {
+        return std::borrow::Cow::Borrowed(eq);
+    }
+    std::borrow::Cow::Owned(EqOptions {
+        allowed_error_in_numbers: t / (1.0 - t) * (1.0 + 1e-14),
+        ..eq.clone()
+    })
+}
+
 /// With an allowed error in numbers, `x` and `y` whose canonical forms
 /// differ only in their numbers: each number compared with its
 /// counterpart, an exponent's exactly unless
@@ -469,7 +580,7 @@ fn by_counterparts(x: &Expr, y: &Expr, eq: &EqOptions) -> Option<bool> {
     {
         return None;
     }
-    Some(me::equals_syntactic(&cx, &cy, eq))
+    Some(me::equals_syntactic(&cx, &cy, &of_larger(eq)))
 }
 
 /// `e`'s numbers in order, where it is built of sums, products,

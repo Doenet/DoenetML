@@ -42,12 +42,6 @@ What every repeat does is stated by the principles, and checked there, with
 name: with no attributes it goes over 1 to 10
 doenetML: <p><repeatForSequence valueName="v"><number>$v</number></repeatForSequence></p>
 expect: { shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10" }
-expectedFailures:
-    cells:
-        ref: "#3793"
-        reason: "with no from or to, the repeat shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -172,16 +166,10 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected info doenet-i0015 at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
             - 'after step 2 (typeText): unexpected info doenet-i0015 at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
     cells:
-        ref: "#3793"
-        reason: "a letters sequence whose from follows a value is refused: an error box"
+        ref: "#3798"
+        reason: "a from invalid for now gives no info"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
-            - "after step 1 (typeText): shows"
             - 'after step 1 (typeText): no info at "from=\"$tIn\""'
-            - 'after step 1 (typeText): unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
 ```
 
 ```yaml case
@@ -199,17 +187,13 @@ steps:
       expect: { shows: "[A] A, C A, B A C A B" }
 expectedFailures:
     cells:
-        ref: "#3793"
-        reason: "a letters sequence whose from follows a value is refused: an error box, and an info at each reference into it"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeatForSequence name='
             - 'after the load: unexpected info doenet-i0054 at "$r[1].v"'
             - 'after the load: unexpected info doenet-i0054 at "$r[2].v"'
             - 'after the load: unexpected info doenet-i0054 at "$r2[1].v"'
             - 'after the load: unexpected info doenet-i0054 at "$r2[2].v"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported at "<repeatForSequence name='
             - 'after step 1 (typeText): unexpected info doenet-i0054 at "$r[1].v"'
             - 'after step 1 (typeText): unexpected info doenet-i0054 at "$r[2].v"'
             - 'after step 1 (typeText): unexpected info doenet-i0054 at "$r2[1].v"'

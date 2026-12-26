@@ -317,7 +317,13 @@ fn census() {
     // instruction, live, and the live cap to 251 (parity first, #4057).
     // An `<evaluate>` as a function's formula reads it (`applied`), which no
     // formula in them does: 2 more, dead.
-    assert!(golden[0] <= 251 && golden[1] == 537, "{golden:?}");
+    // A repeatForSequence whose length is no number counts 0, as the
+    // current core's and a `<sequence>`'s, not NaN: 1 more instruction,
+    // live, and the live cap to 252 (parity first, #4057).
+    // A repeatForSequence is a structural sequence (#3793), which counts in
+    // one operator what took it nine props: 3 fewer in all, and the live cap
+    // to 250.
+    assert!(golden[0] <= 250 && golden[1] == 534, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

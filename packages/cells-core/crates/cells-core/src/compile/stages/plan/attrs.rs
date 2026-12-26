@@ -89,7 +89,6 @@ impl<'a> Planning<'a> {
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
             let _p = crate::trace::tally(match def.from {
                 PropFrom::Attribute => "attribute",
-                PropFrom::AttributeOr { .. } => "attribute or",
                 PropFrom::Computed { .. } => "computed",
                 PropFrom::Children => "children",
                 PropFrom::ByPlanner => "by planner",
@@ -196,6 +195,7 @@ impl<'a> Planning<'a> {
                                     .prop_type(def.name)
                                     .is_some_and(PropType::is_number)
                                 {
+                                    let v = self.rd.number_of_text_ref(&self.ar, site.t, v);
                                     self.number_of_math_ref(site.t, v)
                                 } else {
                                     v
@@ -219,33 +219,6 @@ impl<'a> Planning<'a> {
                     }
                     None => default(def.default, pi),
                 },
-                (None, PropFrom::AttributeOr { alias }) => {
-                    let given = match site_attr(d, &sites, def.attr_name()) {
-                        Some((si, a)) => {
-                            let site = &sites[si];
-                            let node = self.rd.own_row(site.t, site.e).node;
-                            self.rd
-                                .plan_number_attr(&mut self.ar, site.t, site.scope, node, a)?
-                                .map(|v| (si, v))
-                        }
-                        None => None,
-                    };
-                    match given {
-                        Some((si, v)) => {
-                            let site = &sites[si];
-                            // A number, as the prop it stands in for is.
-                            let v = self.number_of_math_ref(site.t, v);
-                            self.read_at_site(site, v)
-                        }
-                        // Under `extend`, the referent's port, as any
-                        // prop without its attribute (ADR 0032): its
-                        // attribute, else its alias.
-                        None => match extend {
-                            Some(p) if !unlinked => Source::port_of(p, pi),
-                            _ => Source::own(Port::table(alias as usize)),
-                        },
-                    }
-                }
                 (None, PropFrom::Computed { .. }) if crate::compile::unread_derived(def) => {
                     Source::absent()
                 }
@@ -369,8 +342,7 @@ impl<'a> Planning<'a> {
                 };
                 let written = writes(def.bind)
                     || writes(def.attr)
-                    || (matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. })
-                        && writes(Some(def.attr_name())))
+                    || (matches!(def.from, PropFrom::Attribute) && writes(Some(def.attr_name())))
                     || (matches!(def.from, PropFrom::Children) && child_site == 0);
                 if !written && is_seeded_leaf(&source) {
                     Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
@@ -413,6 +385,14 @@ impl<'a> Planning<'a> {
                     d.attr_children(a),
                     None,
                 )?;
+                let fallback = if component_type
+                    .prop_type(def.name)
+                    .is_some_and(PropType::is_number)
+                {
+                    self.rd.number_of_text_ref(&self.ar, site.t, fallback)
+                } else {
+                    fallback
+                };
                 let fallback = self.read_at_site(site, fallback);
                 let n = component_type.prop_defs().len();
                 let held = Port::table(n + hidden.len());
@@ -501,27 +481,14 @@ impl<'a> Planning<'a> {
         match kind {
             // A text is the number it writes, as math reads it, else
             // missing (REFERENCES-2.2; ADR 0064 §3).
-            // One read as LaTeX (a `.latex` property, a `<text isLatex>`;
-            // VALUES-2.7, #4336): the number the math it writes is.
-            Some(ValueKind::Text)
-                if (shows_number || declared_number)
-                    && self.rd.reads_latex(&self.ar, t, p, false) =>
-            {
-                hidden.push(source);
-                let math = Port::table(component_type.prop_defs().len() + hidden.len());
-                hidden.push(Source::computed(
-                    crate::program::OpSpec::Sym(crate::program::SymKind::LatexAsMath),
-                    vec![held],
-                ));
-                Source::computed(
-                    crate::program::OpSpec::Sym(crate::program::SymKind::Evaluate),
-                    vec![math],
-                )
-            }
+            // One read as LaTeX (a `.latex` property, a `<text isLatex>`, a
+            // `<latex>`; VALUES-2.7, #4336, #4516): the number the math it
+            // writes is.
             Some(ValueKind::Text) if shows_number || declared_number => {
                 hidden.push(source);
                 let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber {
                     nan: content,
+                    latex: self.rd.reads_latex(&self.ar, t, p, false),
                 });
                 Source::computed(op, vec![held])
             }
@@ -633,7 +600,7 @@ impl<'a> Planning<'a> {
             el.component_type.text_kind(),
             Some(crate::components::TextKind::Number(_))
         );
-        let convert_boolean = shows_number && self.counts_booleans(el.node);
+        let convert_boolean = shows_number && self.counts_booleans(t, e);
         Ok(match &v.value {
             // Nor is it a number a test of one (an `<isNumber>`) finds.
             ChildValue::Reference(p)
@@ -662,6 +629,14 @@ impl<'a> Planning<'a> {
                 );
                 self.ar.type_mix(node, &message)
             }
+            // A point is no number (#3372): NaN, silently, as in the
+            // current core.
+            ChildValue::Reference(p)
+                if shows_number
+                    && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::Point) =>
+            {
+                Source::constant(f64::NAN)
+            }
             // A list, a repeat, a select of several or a group holding a repeat
             // is several (a list whatever its count, #4458), and so is what a
             // collect gathers, not the one value a `<number>` reads: a type
@@ -670,6 +645,7 @@ impl<'a> Planning<'a> {
                 if shows_number
                     && (self.rd.names_several_whole(&self.ar, t, *p)
                         || self.rd.names_a_collect(&self.ar, t, *p)
+                        || self.rd.names_a_list_prop(&self.ar, t, *p)
                         || self.rd.names_a_list_value(&self.ar, t, *p)) =>
             {
                 let node = self.ar.refs[p.index()].node;
@@ -687,13 +663,26 @@ impl<'a> Planning<'a> {
             {
                 Source::reference(p)
             }
+            // Any other: it takes 1 or 0 alone, the only values that say
+            // which it is (#3506).
+            ChildValue::Reference(p)
+                if convert_boolean
+                    && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::Boolean) =>
+            {
+                Source::op(OpSpec::CountedBoolean, vec![Arg::Ref(*p, Sel::Whole)])
+            }
             // A list of no entries is the missing value where one value is
             // read (ADR 0041, decision 5; ADR 0046); an entry past a list's
             // end reads it through the reference.
-            ChildValue::Reference(p) => match self.splice(t, e, *p) {
-                super::lists::Splice::Entries(0) => Source::constant(crate::program::MISSING),
-                _ => Source::reference(*p),
-            },
+            ChildValue::Reference(p) => {
+                if shows_number && let Some(text) = self.written_in_math(t, *p) {
+                    self.warn_if_complex(self.ar.refs[p.index()].node, &text);
+                }
+                match self.splice(t, e, *p) {
+                    super::lists::Splice::Entries(0) => Source::constant(crate::program::MISSING),
+                    _ => Source::reference(*p),
+                }
+            }
             // `true` and `false` are words only a boolean, and a number
             // that counts booleans (`convertBoolean`), reads as 1 and 0
             // (VALUES-1.4); a number reads them as a math does, so it is
@@ -724,11 +713,15 @@ impl<'a> Planning<'a> {
                 };
                 self.ar.booleans_in_math = was;
                 self.ar.one_value_math = one_value;
+                if shows_number && let ChildValue::Text { text, .. } = &v.value {
+                    self.warn_if_complex(el.node, text);
+                }
                 match r {
                     // The author's math that doesn't parse is a warning,
                     // and the value the blank (VALUES-1.2, DIAGNOSTICS-2.2).
                     Err(error @ Error::BadMath { .. }) if el.node != NodeId::NONE => {
-                        self.ar.warn(el.node, error.code(), &error.to_string());
+                        self.ar
+                            .warn_with(el.node, error.code(), &error.to_string(), error.args());
                         Source::constant(crate::program::MISSING)
                     }
                     r => Source::math(r?),
@@ -737,12 +730,62 @@ impl<'a> Planning<'a> {
         })
     }
 
-    /// Whether the element at `node` is written to count booleans as 1 or 0
-    /// (`convertBoolean`, VALUES-1.4).
-    fn counts_booleans(&self, node: NodeId) -> bool {
-        node != NodeId::NONE
-            && self.rd.dast.attr(node, "convertBoolean").is_some()
-            && self.rd.attr_on(node, "convertBoolean")
+    /// The text the `<math>` reference `p` names whole is written with, where
+    /// text is all it holds.
+    fn written_in_math(&self, t: TemplateId, p: RefId) -> Option<String> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let el = self.rd.own_row(rt, x);
+        let d = self.rd.dast;
+        let math = matches!(
+            el.component_type.text_kind(),
+            Some(crate::components::TextKind::Math(..))
+        ) && el.component_type.def().children.kind
+            == crate::components::ChildrenKind::Math;
+        if !math || el.node == NodeId::NONE {
+            return None;
+        }
+        let kids = d.children(el.node);
+        kids.iter()
+            .all(|&n| d.kind(n) == NodeKind::Text)
+            .then(|| kids.iter().map(|&n| d.str(n)).collect())
+    }
+
+    /// Warns at `node`, a number, where the constant `text` it holds is a
+    /// complex number (`1+i`, `sqrt(-4)`): a number here holds a real one
+    /// alone, so it is NaN, where the current core keeps it (#3501).
+    fn warn_if_complex(&mut self, node: NodeId, text: &str) {
+        if node == NodeId::NONE || !crate::sym::engine::is_complex_constant(text) {
+            return;
+        }
+        let message = format!(
+            "`{}` is a complex number, which a number in this core doesn't hold yet, so it is NaN. A <math> holds one",
+            text.trim()
+        );
+        self.ar.warn(node, "cells-unsupported", &message);
+    }
+
+    /// Whether element `e` is written to count booleans as 1 or 0
+    /// (`convertBoolean`, VALUES-1.4), itself or, in one that extends or
+    /// copies another, by the nearest that writes it (#4543).
+    fn counts_booleans(&mut self, t: TemplateId, e: ElemId) -> bool {
+        let row = self.rd.own_row(t, e);
+        let (node, extend) = (row.node, row.extend);
+        if node == NodeId::NONE {
+            return false;
+        }
+        if self.rd.dast.attr(node, "convertBoolean").is_some() {
+            return self.rd.attr_on(node, "convertBoolean");
+        }
+        let named = |p: &RefId| self.ar.refs[p.index()].prop.is_none();
+        let Some(sites) = extend.filter(named).and_then(|p| self.copy_sites(t, e, p)) else {
+            return false;
+        };
+        site_attr(self.rd.dast, &sites, "convertBoolean")
+            .is_some_and(|(i, _)| self.rd.attr_on(sites[i].node, "convertBoolean"))
     }
 
     /// The value of a number whose content, at `site`, writes booleans it
@@ -760,14 +803,15 @@ impl<'a> Planning<'a> {
                 component_type.text_kind(),
                 Some(crate::components::TextKind::Number(_))
             )
-            || !self.counts_booleans(node)
+            || !self.counts_booleans(site.t, site.e)
         {
             return Ok(None);
         }
         match self.plan_counted(site.t, site.scope, &v.nodes, component_type, hidden) {
             // As math that doesn't parse (VALUES-1.2, DIAGNOSTICS-2.2).
             Err(error @ Error::BadMath { .. }) => {
-                self.ar.warn(node, error.code(), &error.to_string());
+                self.ar
+                    .warn_with(node, error.code(), &error.to_string(), error.args());
                 Ok(Some(Source::constant(crate::program::MISSING)))
             }
             r => r,

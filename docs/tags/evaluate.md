@@ -183,12 +183,6 @@ steps:
     - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: s, shows: "\\sin(x)|\\sin(x)|\\sin(x)|\\sin(x)|\\sin(x)" }, { name: n, shows: "NaN|NaN|NaN|NaN|NaN" }] } }
     - { do: typeMath, name: fo, value: "\\sin(y)", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)" }, { name: n, shows: "0|0|0|0|0" }] } }
     - { do: reload, expect: { showsOf: [{ name: s, shows: "\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)" }, { name: n, shows: "0|0|0|0|0" }] } }
-expectedFailures:
-    cells:
-        ref: "#4758, #3645"
-        reason: "a numerical evaluation of one variable at a symbol is a blank, and NaN in an m is typeset"
-        fails:
-            - "after step 2 (typeMath): n shows"
 ```
 
 ```yaml case
@@ -233,15 +227,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "( 3.37, 4.5 )|( 1.69, 9.5 )|( 3.37, 4.5 )|( 16 \\sin(4), 12 )" }, { name: q, shows: "( -6.71, 17 )" }] }
 steps:
     - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "( 3.99, 5.5 )|( -11.73, 10.5 )|( 3.99, 5.5 )|( 16 \\sin(6), 13 )" }, { name: q, shows: "( 9.89, 18 )" }] } }
-expectedFailures:
-    cells:
-        ref: "#4761"
-        reason: "a point whose content is an evaluation is an error, with no coordinates"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">$$fn(3)</point>"'
-            - "after step 1 (typeMath): q shows"
-            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<point name=\"P\">$$fn(3)</point>"'
 ```
 
 ```yaml case

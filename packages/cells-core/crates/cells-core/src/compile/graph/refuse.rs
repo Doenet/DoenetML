@@ -21,8 +21,8 @@ struct Cells<'a> {
     vec_outs: FxMap<GraphNode, Vec<(u8, GraphNode)>>,
     c: CompiledRef<'a>,
     /// The formulas asked about, each leaf numbered by its input, made as
-    /// they are (the compile has no engine).
-    engine: std::cell::RefCell<crate::sym::Engine>,
+    /// they are (the compile has no engine): most documents ask about none.
+    engine: std::cell::OnceCell<std::cell::RefCell<crate::sym::Engine>>,
     formulas: std::cell::RefCell<FxMap<u32, crate::sym::Handle>>,
 }
 
@@ -41,7 +41,7 @@ impl<'a> Cells<'a> {
         let vec_outs = outs
             .into_iter()
             .map(|(op, mut outs)| {
-                outs.sort_unstable();
+                outs.order();
                 (op, outs)
             })
             .collect();
@@ -71,11 +71,15 @@ impl<'a> Cells<'a> {
         if let Some(&h) = self.formulas.borrow().get(&k) {
             return Some(h);
         }
-        let mut engine = self.engine.borrow_mut();
+        let mut engine = self.engine().borrow_mut();
         let tree = template.tree(self.c, &mut engine, &mut |k| k)?;
         let h = engine.import(&tree);
         self.formulas.borrow_mut().insert(k, h);
         Some(h)
+    }
+
+    fn engine(&self) -> &std::cell::RefCell<crate::sym::Engine> {
+        self.engine.get_or_init(Default::default)
     }
 
     fn def(&self, cell: GraphNode) -> &Def {
@@ -163,11 +167,23 @@ impl Graph for Cells<'_> {
     fn kind(&self, node: GraphNode) -> RefuseKind {
         match &self.g.defs[node.index()] {
             Def::Op(op) => match **op {
+                // A sequence's entry has no way back, as a scalar with none.
+                GraphOp::Spec(OpSpec::Vec(VecOp::SequenceEntry { .. })) => RefuseKind::Scalar,
                 GraphOp::Spec(OpSpec::Vec(_)) => RefuseKind::Vector,
                 GraphOp::Spec(OpSpec::Sym(_)) | GraphOp::Template(_) => RefuseKind::Symbolic,
                 GraphOp::Spec(_) => RefuseKind::Scalar,
             },
             _ => RefuseKind::Scalar,
+        }
+    }
+
+    fn entries(&self, node: GraphNode) -> crate::program::Entries {
+        match &self.g.defs[node.index()] {
+            Def::Op(op) => match **op {
+                GraphOp::Spec(OpSpec::Sym(kind)) => kind.entries(),
+                _ => crate::program::Entries::None,
+            },
+            _ => crate::program::Entries::None,
         }
     }
 
@@ -181,7 +197,7 @@ impl Graph for Cells<'_> {
     fn joint(&self, node: GraphNode) -> bool {
         matches!(
             &self.g.defs[node.index()],
-            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. } | crate::program::VecOp::ChosenPlaces { .. })))
+            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. } | crate::program::VecOp::ChosenPlaces { .. }) | OpSpec::Sym(crate::program::SymKind::OnFunction { .. })))
         )
     }
 
@@ -189,7 +205,7 @@ impl Graph for Cells<'_> {
         let h = self.formula(node)?;
         let inputs: Vec<GraphNode> = self.inputs(node).collect();
         let reach = self
-            .engine
+            .engine()
             .borrow()
             .template_reach(h, &|k| lands(inputs[k as usize]));
         Some(reach.into_iter().map(|k| inputs[k as usize]).collect())
@@ -197,7 +213,7 @@ impl Graph for Cells<'_> {
 
     fn first_wins(&self, node: GraphNode) -> bool {
         self.formula(node)
-            .is_some_and(|h| self.engine.borrow().template_has_entries(h))
+            .is_some_and(|h| self.engine().borrow().template_has_entries(h))
             || matches!(
                 &self.g.defs[node.index()],
                 Def::Op(op) if matches!(
@@ -217,7 +233,7 @@ impl Graph for Cells<'_> {
             &self.g.defs[node.index()],
             Def::Op(op) if matches!(
                 **op,
-                GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Count))
+                GraphOp::Spec(OpSpec::Sym(kind)) if kind.shape_only()
             )
         )
     }
@@ -230,7 +246,8 @@ impl Graph for Cells<'_> {
                 GraphOp::Spec(OpSpec::NumberOrMath)
             ) || matches!(
                 **op,
-                GraphOp::Spec(OpSpec::Sym(kind)) if kind.reads_fallback()
+                GraphOp::Spec(OpSpec::Sym(kind))
+                    if kind.reads_fallback() || kind == crate::program::SymKind::PointInSpace
             )
         )
     }
@@ -365,9 +382,43 @@ pub(crate) fn refuse_warnings(
         }
     }
     let mut findings = refuse::analyze(&cells, &asked);
-    // An input in a repeat's iteration bound to a constant there (the
-    // iteration's index): neither computed nor a value a request may
-    // write, so no request on it lands (INTERACTION-1.1, INHERITANCE-1.6,
+    let constant = |cell: GraphNode| {
+        cells.producer(cell).is_none()
+            && !cells.is_essential(cell)
+            && matches!(*cells.def(cell), Def::Const(_))
+    };
+    let in_iteration = |cell: GraphNode, action: usize| {
+        g.comps.iter().enumerate().any(|(ci, comp)| {
+            ci != action
+                && !comp.base.is_none()
+                && comp.elem.is_some_and(|(t, _)| t.index() != 0)
+                && (0..comp.n_public as usize).any(|pi| d.cell_of(comp.base.offset(pi)) == cell)
+        })
+    };
+    // A constant a sequence generates.
+    let generated = |cell: GraphNode| {
+        // A number read as math is that number.
+        let cell = match cells.producer(cell) {
+            Some(p)
+                if matches!(
+                    cells.def(cell),
+                    Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::NumberAsMath { writes: true, .. })))
+                ) =>
+            {
+                cells.inputs(p).next().unwrap_or(cell)
+            }
+            _ => cell,
+        };
+        constant(cell)
+            && cells.constant(cell).is_some_and(|v| !v.is_nan())
+            && g.comps.iter().any(|comp| {
+                comp.component_type.def().flags.generated
+                    && !comp.base.is_none()
+                    && (0..comp.n_ports as usize).any(|pi| d.cell_of(comp.base.offset(pi)) == cell)
+            })
+    };
+    // An input bound to a constant a repeat's iteration holds (its index)
+    // or a sequence does: neither computed nor a value a request may write, so no request on it lands (INTERACTION-1.1, INHERITANCE-1.6,
     // #3178). The analysis finds nothing there, as for an action's unused
     // slot, which is not asked.
     {
@@ -401,7 +452,9 @@ pub(crate) fn refuse_warnings(
                 && cells.producer(cell).is_none()
                 && !cells.is_essential(cell)
                 && matches!(*cells.def(cell), Def::Const(v) if v.get().is_some_and(|v| !v.is_nan()))
-                && comp.elem.is_some_and(|(t, _)| t.index() != 0)
+                && (comp.elem.is_some_and(|(t, _)| t.index() != 0)
+                    || generated(cell)
+                    || in_iteration(cell, usize::MAX))
             {
                 merged.push((cell, Finding::Nowhere));
             }
@@ -409,25 +462,33 @@ pub(crate) fn refuse_warnings(
         findings = merged;
         let found: crate::fx::HashSet<GraphNode> = findings.iter().map(|(c, _)| *c).collect();
         let mut extra = Vec::new();
+        // A list written whole takes all of its new value or none
+        // (ACTIONS-1.4): one entry that never takes a write refuses it. A
+        // sequence's own value never does, whole or an entry (`$s[2]`).
+        let mut never = Vec::new();
+        for &cell in &asked[n_reader_asked..] {
+            let whole = matches!(
+                cells.def(cell),
+                Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::ListOf { .. })))
+            );
+            let entries: Vec<GraphNode> = match cells.producer(cell) {
+                Some(p) if whole => cells.inputs(p).collect(),
+                _ => Vec::from([cell]),
+            };
+            let held = whole
+                && refuse::analyze(&cells, &entries).iter().any(|(_, f)| {
+                    matches!(f, Finding::Nowhere | Finding::Unwritable { drops: true })
+                });
+            if held || entries.iter().any(|&e| generated(e)) {
+                never.push(cell);
+            }
+        }
         // An action every cell of whose target is a constant, one at least
         // a value of an element in a repeat's iteration (its index,
         // `$r[2].i`): no request on it lands, and the analysis finds
         // nothing, as for an unused slot (#4120, INHERITANCE-2.3,
         // ACTIONS-1.2). A constant outside an iteration (a number written
         // as `2+3`) is left to the click.
-        let constant = |cell: GraphNode| {
-            cells.producer(cell).is_none()
-                && !cells.is_essential(cell)
-                && matches!(*cells.def(cell), Def::Const(_))
-        };
-        let in_iteration = |cell: GraphNode, action: usize| {
-            g.comps.iter().enumerate().any(|(ci, comp)| {
-                ci != action
-                    && !comp.base.is_none()
-                    && comp.elem.is_some_and(|(t, _)| t.index() != 0)
-                    && (0..comp.n_public as usize).any(|pi| d.cell_of(comp.base.offset(pi)) == cell)
-            })
-        };
         let mut at = n_reader_asked;
         while at < asked.len() {
             let ci = owner[at].0;
@@ -458,60 +519,32 @@ pub(crate) fn refuse_warnings(
                 }
             }
         }
-        // A value the DoenetML shows at load can never take a change, which
-        // an input bound to it is warned of (INTERACTION-1.1, #3178): a value
-        // drawn at load (a `<selectFromSequence>`'s pick, its index drawn as
-        // the document loads, of a sequence of constants), through scalar
-        // arithmetic. (A `<sequence>`'s entry is not yet: a copy of one, or a
-        // reference past a repeat over one, reads the same op.)
-        fn fixed_at_load(cells: &Cells<'_>, cell: GraphNode, depth: u32) -> bool {
-            let Some(p) = cells.producer(cell) else {
-                return false;
-            };
-            match *cells.def(cell) {
-                Def::Op(ref op)
-                    if matches!(**op, GraphOp::Spec(OpSpec::Vec(VecOp::SequencePick { .. }))) =>
-                {
-                    cells.inputs(p).skip(1).all(|c| from_constants(cells, c, 8))
-                }
-                // Scalar arithmetic over such a value and constants: one input
-                // at least fixed at load, not constants alone (a property a
-                // constant decides, `$r.fixed`, takes its own path).
-                _ => {
-                    depth > 0
-                        && matches!(cells.kind(p), RefuseKind::Scalar)
-                        && cells.inputs(p).any(|c| fixed_at_load(cells, c, depth - 1))
-                        && cells.inputs(p).all(|c| {
-                            from_constants(cells, c, 8) || fixed_at_load(cells, c, depth - 1)
-                        })
-                }
-            }
-        }
         // A reader bound to one (an input bound to a repeatForSequence's
         // value) is warned the same (INHERITANCE-2.3, #3178).
         for (cell, finding) in &mut findings {
             if matches!(finding, Finding::Unwritable { drops: false })
                 && let Some(at) = asked.iter().position(|c| c == cell)
                 && if at < n_reader_asked {
-                    // A reader: bound to a value fixed at load, or, in an
-                    // iteration, to one a repeat generates from constants.
-                    // One outside, bound through an entry, may name past the
-                    // repeat's end (`$a[2]` of a repeat of one, values.md),
-                    // which the analysis can't tell from an iteration there
-                    // (`$r[2]`).
-                    // Bound through an index (`$s1[1]` of a value drawn):
-                    // what the index names is the reference's to say.
-                    (fixed_at_load(&cells, *cell, 8) && !bound_through_index(c, g, owner[at].0))
-                        || (from_constants(&cells, *cell, 8)
-                            && in_iteration(*cell, usize::MAX)
-                            && g.comps[owner[at].0]
-                                .elem
-                                .is_some_and(|(t, _)| t.index() != 0))
+                    generated_value(&cells, &generated, *cell, 16)
+                        || (cells
+                            .producer(*cell)
+                            .is_some_and(|p| cells.kind(p) == RefuseKind::Scalar)
+                            && never_changes(&cells, *cell)
+                            && in_iteration(*cell, usize::MAX))
                 } else {
                     from_constants(&cells, *cell, 8) && in_iteration(*cell, owner[at].0)
                 }
             {
                 *finding = Finding::Nowhere;
+            }
+        }
+        for cell in never {
+            match findings.iter_mut().rev().find(|(c, _)| *c == cell) {
+                Some((_, f)) => *f = Finding::Nowhere,
+                None if extra.iter().all(|&(c, _)| c != cell) => {
+                    extra.push((cell, Finding::Nowhere));
+                }
+                None => {}
             }
         }
         if !extra.is_empty() {
@@ -536,7 +569,7 @@ pub(crate) fn refuse_warnings(
                         .expect("an action's cell is asked");
                 placed.push((at, cell, finding));
             }
-            placed.sort_by_key(|&(at, ..)| at);
+            placed.order_by_key(|&(at, ..)| at);
             findings = placed.into_iter().map(|(_, cell, f)| (cell, f)).collect();
         }
     }
@@ -562,7 +595,10 @@ pub(crate) fn refuse_warnings(
         });
         if certain && !own_hold && node.is_some() {
             return Err(Failure {
-                error: Error::ActionNeverActs(ty.tag().to_string()),
+                error: Error::ActionNeverActs {
+                    tag: ty.tag().to_string(),
+                    target: target_written(c, node),
+                },
                 node,
             });
         }
@@ -599,7 +635,11 @@ pub(crate) fn refuse_warnings(
         // with no inverse this core knows (a line's equation, #4102) is
         // the warning its press gives.
         if by_action {
-            if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. }) && !own_hold {
+            let unfilled = unfilled(g, &cells, cell, 8);
+            if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. })
+                && !own_hold
+                && !unfilled
+            {
                 let node = comp.elem.and_then(|(t, e)| {
                     Some(c.plans.templates[t.index()].row(e).node).filter(|n| !n.is_none())
                 });
@@ -609,7 +649,10 @@ pub(crate) fn refuse_warnings(
                 );
                 if certain && node.is_some() {
                     return Err(Failure {
-                        error: Error::ActionNeverActs(ty.tag().to_string()),
+                        error: Error::ActionNeverActs {
+                            tag: ty.tag().to_string(),
+                            target: target_written(c, node),
+                        },
                         node,
                     });
                 }
@@ -726,18 +769,27 @@ pub(crate) fn refuse_warnings(
             None => who.clone(),
         };
         warnings.push(match finding {
-            Finding::Twice { source } => Diagnostic::warning(
-                "cells-request-reaches-its-source-twice",
-                node,
-                format!(
-                    "a request on '{prop}' is refused: the value it would write, '{}', reaches it along more than one path, so the request could not land where it asks",
-                    slot_label(g, c, d.def(source))
-                ),
-            ),
+            Finding::Twice { source } => {
+                let source = slot_label(g, c, d.def(source));
+                Diagnostic {
+                    args: crate::diagnostics::texts(vec![
+                        ("property", prop.clone()),
+                        ("source", source.clone()),
+                    ]),
+                    ..Diagnostic::warning(
+                        "cells-request-reaches-its-source-twice",
+                        node,
+                        format!(
+                            "a request on '{prop}' is refused: the value it would write, '{source}', reaches it along more than one path, so the request could not land where it asks"
+                        ),
+                    )
+                }
+            }
             Finding::Nowhere | Finding::Unwritable { drops: true } => {
                 // The reference the element is bound to, as written, which
                 // the message quotes.
                 // Its `bindValueTo`, else the reference that is its content.
+                let mut args = vec![("property", prop.clone()), ("component", who.clone())];
                 let quoted = node
                     .and_then(|n| {
                         let d = c.dast;
@@ -750,12 +802,23 @@ pub(crate) fn refuse_warnings(
                     })
                     .map(|m| {
                         let written = c.dast.macro_written(m);
+                        args.push(("reference", format!("${written}")));
                         match written_as(c.dast, &written) {
-                            Some(text) => format!("`${written}`, written as `{text}`, "),
-                            None => format!("`${written}` "),
+                            Some(text) => {
+                                args.push(("bound", "computed".to_string()));
+                                args.push(("text", text.clone()));
+                                format!("`${written}`, written as `{text}`, ")
+                            }
+                            None => {
+                                args.push(("bound", "reference".to_string()));
+                                format!("`${written}` ")
+                            }
                         }
                     })
-                    .unwrap_or_default();
+                    .unwrap_or_else(|| {
+                        args.push(("bound", "other".to_string()));
+                        String::new()
+                    });
                 let mut warning = Diagnostic::warning(
                     "cells-request-lands-nowhere",
                     node,
@@ -763,7 +826,16 @@ pub(crate) fn refuse_warnings(
                         "a change to '{prop}' can never land: what it is bound to, {quoted}reaches only values that are fixed or computed with no way back (a power, a comparison), so a change is undone; to change the value, bind to something that can change, and to only show it, make '{who}' disabled or fixed"
                     ),
                 );
-                if on_index && node.is_some_and(|n| c.dast.attr_peek(n, "bindValueTo").is_some()) {
+                warning.args = crate::diagnostics::texts(args);
+                // Marked at the binding where it is one the value can never
+                // take: an index, or an answer's response, which only a
+                // submission writes (answer.current-response).
+                let binding = node.and_then(|n| c.dast.attr_peek(n, "bindValueTo"));
+                if binding.is_some_and(|a| {
+                    on_index
+                        || (c.dast.attr_children(a).iter())
+                            .any(|m| c.plans.responses_shown.contains(m))
+                }) {
                     warning.attribute = Some("bindValueTo".to_string());
                 }
                 warning
@@ -775,25 +847,79 @@ pub(crate) fn refuse_warnings(
     Ok(warnings)
 }
 
-/// Whether component `ci` of `g` is bound, by its `bindValueTo` or the one
-/// reference that is its content, through a reference written with an index
-/// (`$s[1]`).
-fn bound_through_index(c: CompiledRef<'_>, g: &TemplateGraph, ci: usize) -> bool {
-    let Some((t, e)) = g.comps[ci].elem else {
+/// Whether an input bound to `cell`, which no inverse writes, is bound to a
+/// value the DoenetML generates, whatever its parameters are read from
+/// (INTERACTION-1.1, INHERITANCE-2.3, #3178): a constant that is one
+/// (`constant`), an entry of a sequence or a value drawn, its letters or its
+/// number, or scalar arithmetic over one and what nothing changes (a
+/// slider's place on its scale), up to `depth` operators deep.
+fn generated_value(
+    cells: &Cells<'_>,
+    constant: &dyn Fn(GraphNode) -> bool,
+    cell: GraphNode,
+    depth: u32,
+) -> bool {
+    use crate::program::SymKind;
+    let Some(p) = cells.producer(cell) else {
+        return constant(cell);
+    };
+    let Def::Op(op) = &cells.g.defs[p.index()] else {
         return false;
     };
-    let n = c.plans.templates[t.index()].row(e).node;
-    if n.is_none() {
+    if depth == 0 {
         return false;
     }
-    let d = c.dast;
-    let nodes = match d.attr_peek(n, "bindValueTo") {
-        Some(a) => d.attr_children(a).to_vec(),
-        None => d.children(n).to_vec(),
-    };
-    nodes
+    let of = |c: GraphNode| generated_value(cells, constant, c, depth - 1);
+    match **op {
+        GraphOp::Spec(
+            OpSpec::Vec(
+                VecOp::SequenceEntry { .. } | VecOp::SequencePick { .. } | VecOp::Draws { .. },
+            )
+            | OpSpec::Sym(SymKind::SequenceTerm | SymKind::SequenceTermsLeft { .. }),
+        ) => true,
+        // Only a sequence of letters has them.
+        GraphOp::Spec(OpSpec::Sym(SymKind::Letters)) => {
+            (cells.inputs(p).next()).is_some_and(|c| cells.constant(c).is_none_or(|v| !v.is_nan()))
+        }
+        GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)) => cells.inputs(p).next().is_some_and(of),
+        _ => {
+            let mut any = false;
+            matches!(cells.kind(p), RefuseKind::Scalar)
+                && cells.inputs(p).all(|c| {
+                    let generated = of(c);
+                    any |= generated;
+                    generated || never_changes(cells, c)
+                })
+                && any
+        }
+    }
+}
+
+/// Whether nothing a reader or an action writes reaches `cell`.
+fn never_changes(cells: &Cells<'_>, cell: GraphNode) -> bool {
+    let mut seen = crate::fx::HashSet::default();
+    let mut left = Vec::from([cell]);
+    while let Some(cell) = left.pop() {
+        if !seen.insert(cell) {
+            continue;
+        }
+        match cells.producer(cell) {
+            Some(p) => left.extend(cells.inputs(p)),
+            None if cells.is_essential(cell) => return false,
+            None => {}
+        }
+    }
+    true
+}
+
+/// The target of `action` as the author wrote it (`$l`), for its error.
+fn target_written(c: CompiledRef<'_>, action: Option<NodeId>) -> Option<String> {
+    let target = c.dast.attr_peek(action?, "target")?;
+    c.dast
+        .attr_children(target)
         .iter()
-        .any(|&k| d.kind(k) == crate::dast::NodeKind::Macro && d.macro_has_index(k))
+        .find(|&&n| c.dast.kind(n) == crate::dast::NodeKind::Macro)
+        .map(|&n| format!("${}", c.dast.macro_written(n)))
 }
 
 /// Whether prop `pi` of `comp` is what an input binds: an input's value
@@ -845,6 +971,23 @@ fn is_coordinate(g: &TemplateGraph, (ci, pi): (usize, usize)) -> bool {
 /// slider's.
 fn binds(ty: crate::components::ComponentType, pi: usize) -> bool {
     ty.prop_defs().get(pi).is_some_and(|d| d.bind.is_some())
+}
+
+/// Whether `n` is what an index chooses among an action's slots no target
+/// fills, each a blank constant (`<updateValue extend="$r[$i].u"/>`), up to
+/// `depth` choices deep.
+fn unfilled(g: &TemplateGraph, cells: &Cells<'_>, n: GraphNode, depth: u32) -> bool {
+    let Some(p) = cells.producer(n) else {
+        return false;
+    };
+    let chosen = matches!(&g.defs[p.index()], Def::Op(op)
+        if matches!(**op, GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))));
+    chosen
+        && depth > 0
+        && cells.inputs(p).skip(1).all(|n| match cells.producer(n) {
+            None => cells.constant(n).is_some_and(f64::is_nan),
+            Some(_) => unfilled(g, cells, n, depth - 1),
+        })
 }
 
 /// Whether `def` computes one value from several with no way back to any:

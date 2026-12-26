@@ -16,7 +16,7 @@ component! {
     /// `through` the author gave. The through points are its list, after
     /// these props.
     tags: ["circle"],
-    flags: [copyable, located],
+    flags: [copyable, located, center_in_numbers],
     renders: InGraph,
     props {
         // A whole-circle drag requests the center.
@@ -25,8 +25,8 @@ component! {
         // The graph controls' radius field requests it, as the current
         // core's `changeRadius` writes it (CORE-REQUESTS row 30).
         radius: by_planner { interactive, rendered },
-        diameter: computed(OpSpec::Mul, [radius, (2.0)]),
-        circumference: computed(OpSpec::Mul, [radius, (TAU)]),
+        diameter: computed(OpSpec::MulCoord, [radius, (2.0)]),
+        circumference: computed(OpSpec::MulCoord, [radius, (TAU)]),
         area: by_planner,
         // The center as a *reference*: the prescribed center when there is
         // one (so a point extending `$c.center` drags that point alone, as
@@ -153,7 +153,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         {
             let error = Error::BadMath {
                 text: text.clone(),
-                reason: "a number is no point".into(),
+                reason: crate::error::NO_POINT.into(),
             };
             ctx.error_not_boxing(&error.at_attr("center"));
             // The blank, which shows as one (ADR 0046).
@@ -195,7 +195,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // of the author's, warned about below.
     let mut wiring = ElemWiring::with_list(ComponentType::Circle, n.min(3));
     // The area goes through a hidden square.
-    let r2 = wiring.hidden(Source::computed(OpSpec::Mul, vec![at.radius, at.radius]));
+    let r2 = wiring.hidden(Source::computed(
+        OpSpec::MulCoord,
+        vec![at.radius, at.radius],
+    ));
     // The radius shown is never negative; the prescribed radius, or an
     // essential one (1 by default), behind it receives the clamped value
     // (projection, ADR 0003).
@@ -249,7 +252,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ctx.warn_at_attribute(
                 "through",
                 "cells-circle-points-in-a-line",
-                "three points in a line make no circle",
+                "No circle goes through three points that lie on one line.",
                 &[],
             );
         }
@@ -320,7 +323,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         cx,
         cy,
         radius,
-        area: Source::computed_k(OpSpec::Mul, r2, std::f64::consts::PI).into(),
+        area: Source::computed_k(OpSpec::MulCoord, r2, std::f64::consts::PI).into(),
         centerX: center_x,
         centerY: center_y,
         numThroughPoints: Wire::constant(n as f64),

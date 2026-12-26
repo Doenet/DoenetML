@@ -39,9 +39,10 @@ impl Document {
         let mut reads = Vec::new();
         let mut d = Display::default();
         let chain = self.settings_chain(c, &mut reads);
-        // Of an input it holds as its content, the settings the input
-        // writes, not its type's own defaults (#3630).
-        let takes = self.components.holds_input.contains(&c);
+        // Of an input a function holds as its content, the settings the
+        // input writes, not its type's own defaults (#3630).
+        let takes = self.components.holds_input.contains(&c)
+            && self.component_type(c).plays(Role::Function);
         // A `<round>`'s 14 digits, its own or its value's source's in a
         // list (LISTS-1.5, #4658), where no setting says otherwise.
         if chain
@@ -124,12 +125,32 @@ impl Document {
     /// shadow their owner's settings (ADR 0107).
     /// `reads` takes the cells that say which operand a sort's entry is.
     fn settings_chain(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Vec<CompIdx> {
+        let chain = self.settings_chain_within(c, reads, &mut Vec::new());
+        if !self.components.chosen.is_empty() {
+            let chosen = chain.iter().filter_map(|k| self.components.chosen.get(k));
+            reads.extend(chosen.flat_map(|c| &c.index).map(|&(cell, _)| cell));
+        }
+        chain
+    }
+
+    /// [`Self::settings_chain`] of `c`, asked for those of `within`: one
+    /// of these again adds nothing (two answers, each the other's value).
+    fn settings_chain_within(
+        &self,
+        c: CompIdx,
+        reads: &mut Vec<CellIdx>,
+        within: &mut Vec<CompIdx>,
+    ) -> Vec<CompIdx> {
+        if within.contains(&c) {
+            return Vec::new();
+        }
+        within.push(c);
         let mut chain = Vec::new();
         let from_each = |start: Option<CompIdx>, chain: &mut Vec<CompIdx>| {
             let mut k = start;
             while let Some(at) = k {
                 chain.push(at);
-                k = self.components.referent(at);
+                k = self.referent(at);
             }
         };
         match self.entry_list(c) {
@@ -156,6 +177,27 @@ impl Document {
                 {
                     chain.push(of);
                 }
+                // An item of another type written in the list (a `<math>` in
+                // a list of numbers), whose value a made row holds: what is
+                // written on it, before the list's (#4277).
+                let written: Vec<CompIdx> = rows
+                    .iter()
+                    .filter_map(|&row| {
+                        self.entry_source(row).filter(|&item| {
+                            self.parent(item) == self.parent(row) && !chain.contains(&item)
+                        })
+                    })
+                    .collect();
+                chain.extend_from_slice(&written);
+                // A list or a sequence written in the list, whose items
+                // are the list's: what is written on the item, then on it.
+                for &row in &rows {
+                    for at in self.written_around(row) {
+                        if !chain.contains(&at) {
+                            chain.push(at);
+                        }
+                    }
+                }
                 from_each(Some(list), &mut chain);
                 // A list or a sequence that is an item of a list: what is
                 // written on it, nearer the value, then on that list.
@@ -163,19 +205,19 @@ impl Document {
                     from_each(Some(around), &mut chain);
                 }
                 for &row in &rows {
-                    from_each(self.components.referent(row), &mut chain);
+                    from_each(self.referent(row), &mut chain);
                 }
                 // One a component named whole in the list gives (`$r` of a
                 // repeat): what that component's entry shows by.
                 if let Some(source) = rows
                     .iter()
                     .find_map(|&row| self.entry_source(row))
-                    .filter(|source| !chain.contains(source))
+                    .filter(|source| written.contains(source) || !chain.contains(source))
                 {
-                    chain.extend(self.settings_chain(source, reads));
+                    chain.extend(self.settings_chain_within(source, reads, within));
                 }
                 if let Some((_, of)) = operand {
-                    chain.extend(self.settings_chain(of, reads));
+                    chain.extend(self.settings_chain_within(of, reads, within));
                 }
             }
             None => {
@@ -189,10 +231,10 @@ impl Document {
                 while let Some(mut at) = k {
                     chain.push(at);
                     let lists = self.lists_around(at);
-                    if let Some(of) = self.components.referent(at)
+                    if let Some(of) = self.referent(at)
                         && let Some(&list) = lists.first()
-                        && self.components.referent(list).is_some()
-                        && self.lists_around(of).first() == self.components.referent(list).as_ref()
+                        && self.referent(list).is_some()
+                        && self.lists_around(of).first() == self.referent(list).as_ref()
                     {
                         chain.push(of);
                         at = of;
@@ -200,7 +242,15 @@ impl Document {
                     for list in lists {
                         from_each(Some(list), &mut chain);
                     }
-                    k = self.components.referent(at);
+                    // An item of a list joined from others: what the entry
+                    // it comes from shows by (#4658).
+                    if let Some(source) = self
+                        .entry_source(at)
+                        .filter(|source| !chain.contains(source))
+                    {
+                        chain.extend(self.settings_chain_within(source, reads, within));
+                    }
+                    k = self.referent(at);
                 }
                 // An iterate shows as its `<functionIterates>` says.
                 let of = chain.iter().find_map(|&at| {
@@ -211,7 +261,7 @@ impl Document {
                     })
                 });
                 if let Some(of) = of {
-                    chain.extend(self.settings_chain(of, reads));
+                    chain.extend(self.settings_chain_within(of, reads, within));
                 }
             }
         }
@@ -235,20 +285,85 @@ impl Document {
             && (self.entry_list(source) == Some(of) || is_over_value(self.component_type(of)))
             && !chain.contains(&source)
         {
-            chain.extend(self.settings_chain(source, reads));
+            chain.extend(self.settings_chain_within(source, reads, within));
         }
         // A copy of a prop, after its own and its referents', its owner's
         // (ADR 0107).
-        let owner = chain
-            .iter()
-            .find_map(|at| self.components.settings_from.get(at).copied());
+        let owner = chain.iter().find_map(|at| {
+            let shown = &self.components;
+            if let Some(&owner) = shown.settings_from.get(at) {
+                return Some(owner);
+            }
+            let chosen = shown.settings_by_cell.get(at)?;
+            reads.extend(chosen.index.iter().map(|&(cell, _)| cell));
+            self.chosen_now(chosen)
+        });
         // Its own chain, which goes on where it is itself an entry of a list
         // or a copy of a prop (`$ev.number` of an item of a repeat over a
         // list, whose settings are the entry's).
         if let Some(owner) = owner.filter(|o| !chain.contains(o)) {
-            chain.extend(self.settings_chain(owner, reads));
+            chain.extend(self.settings_chain_within(owner, reads, within));
         }
+        within.pop();
         chain
+    }
+
+    /// What the index cells of `chosen` name now.
+    fn chosen_now(&self, chosen: &ChosenSettings) -> Option<CompIdx> {
+        let mut k = chosen.base as f64;
+        for &(cell, neg) in &chosen.index {
+            let v = self.cells[cell.index()];
+            k += if neg { -v } else { v };
+        }
+        if k < 1.0 || k.fract() != 0.0 {
+            return None;
+        }
+        chosen.of.get(k as usize - 1).copied().flatten()
+    }
+
+    /// The component `c` is a reference to, if it is one: of what an index
+    /// from a value chooses, the one it names now.
+    pub fn referent(&self, c: CompIdx) -> Option<CompIdx> {
+        (self.components.referent(c)).or_else(|| self.chosen_now(self.components.chosen.get(&c)?))
+    }
+
+    /// Whether `c`, content or an input, extends what an index from a value
+    /// names, which is nothing now: missing, whatever it adds
+    /// (REFERENCES-1.1). One that is a value is a blank of its own.
+    pub(crate) fn extends_none(&self, c: CompIdx) -> bool {
+        !self.components.chosen.is_empty()
+            && (self.components.referent(c))
+                .and_then(|r| self.components.chosen.get(&r))
+                .is_some_and(|chosen| {
+                    let ty = self.component_type(c);
+                    (ty.is_input() || !crate::components::types::chosen_by_index(ty))
+                        && self.chosen_now(chosen).is_none()
+                })
+    }
+
+    /// Where entry `row` of a list is an item of a list or a sequence
+    /// written in that list, the item and what holds it there, nearest
+    /// first.
+    fn written_around(&self, row: CompIdx) -> Vec<CompIdx> {
+        let list = self.parent(row);
+        let item = match self.components.row_of_entry.get(&row) {
+            Some(&(of, j)) => self.component_children(of).nth(j as usize).or(Some(of)),
+            None => self.entry_source(row),
+        };
+        let mut around = Vec::new();
+        let mut at = item;
+        while let Some(c) = at {
+            if self.parent(c) == list {
+                // One item written there is the item itself.
+                if !around.is_empty() {
+                    around.push(c);
+                }
+                return around;
+            }
+            around.push(c);
+            at = self.parent(c);
+        }
+        Vec::new()
     }
 
     /// The lists `c` stands in as itself, nearest first, no entry of
@@ -262,6 +377,7 @@ impl Document {
             let ty = self.component_type(p);
             if ty.plays(Role::ItemList)
                 || is_over_value(ty)
+                || ty.lists_iterations_points()
                 || (ty.lists_items() && self.has_display_settings(p))
             {
                 lists.push(p);
@@ -287,7 +403,7 @@ impl Document {
     /// own type (as the bridge's `copiedRow` reads it).
     pub(crate) fn copied_row(&self, c: CompIdx) -> Option<CompIdx> {
         let p = self.parent(c)?;
-        let rp = self.components.referent(p)?;
+        let rp = self.referent(p)?;
         if self.component_type(rp) != self.component_type(p) {
             return None;
         }
@@ -316,7 +432,16 @@ impl Document {
                 .flatten();
         }
         let list = self.parent(c)?;
-        let pieces = self.components.pieces.get(&list)?;
+        let Some(pieces) = self.components.pieces.get(&list) else {
+            // An item of a list that is a joined one again: as that one's.
+            let ty = self.component_type(list);
+            let of = self
+                .referent(list)
+                .or_else(|| self.components.settings_from.get(&list).copied())
+                .filter(|&of| is_over_value(ty) && self.component_type(of) == ty)?;
+            let at = self.component_children(list).position(|k| k == c)?;
+            return self.entry_source(self.component_children(of).nth(at)?);
+        };
         let mut j = self.component_children(list).position(|k| k == c)? as u32;
         for piece in pieces {
             match piece {
@@ -359,6 +484,14 @@ impl Document {
     /// entries passed.
     fn entry_component(&self, c: CompIdx, j: &mut u32) -> Option<CompIdx> {
         let ty = self.component_type(c);
+        if let Some(cell) = self.input_items(c) {
+            let n = self.cells[cell.index()].max(0.0) as u32;
+            if *j < n {
+                return Some(c);
+            }
+            *j -= n;
+            return None;
+        }
         if ty.entry_row().is_some() || ty.plays(Role::Group) || ty.lists_items() {
             // A capped list's rows past its live length are no entries.
             let live = ty
@@ -377,6 +510,20 @@ impl Document {
         }
         *j -= 1;
         None
+    }
+
+    /// How many items a `<mathInput list>` gives a list it is among the
+    /// items of; None for any other component.
+    pub(crate) fn input_items(&self, c: CompIdx) -> Option<CellIdx> {
+        let ty = self.component_type(c);
+        if ty.tag() != "mathInput"
+            || self
+                .input_attr(c, "list")
+                .is_none_or(|v| v.trim().eq_ignore_ascii_case("false"))
+        {
+            return None;
+        }
+        self.comp_cells(c).get(ty.prop_index("numItems")?).copied()
     }
 
     /// The list `c` is an entry of: its parent, when that is a list whose
@@ -413,13 +560,12 @@ impl Document {
                 // an input, `<text extend="$t.value"/>`), not an extend of
                 // it: shown wherever it is (INHERITANCE-1.5).
                 None if self
-                    .components
                     .referent(at)
                     .is_some_and(|r| self.component_type(r) != self.component_type(at)) =>
                 {
                     return false;
                 }
-                None => k = self.components.referent(at),
+                None => k = self.referent(at),
             }
         }
         false
@@ -428,20 +574,28 @@ impl Document {
     /// Whether `c`, or what it is made from before any `hide` is written,
     /// refers to a vertex a shape draws itself (`$p.vertices[2]` of a
     /// `<regularPolygon>`, ADR 0091): the vertex is hidden as a point of its
-    /// own only where it stands, in the shape, so a reference shows it.
+    /// own only where it stands, in the shape, so a reference shows it. So
+    /// is a row of a capped list of points (`$i[2]` of an `<intersection>`)
+    /// that no component gives: its hide is its list's, or says it is past
+    /// the live length, where it is no point and shows the blank.
     pub(crate) fn shows_a_vertex(&self, c: CompIdx) -> bool {
         let mut at = c;
         for _ in 0..self.n_components() {
             if self.attr_text(at, "hide").is_some() {
                 return false;
             }
-            let Some(of) = self.components.referent(at) else {
+            let Some(of) = self.referent(at) else {
                 return false;
             };
             if self.parent(of).is_some_and(|p| {
                 let ty = self.component_type(p);
+                let shape = self.components.shape(p);
                 ty.def().items_named.is_some()
                     && ty.renders() == crate::components::Renders::InGraph
+                    || ty.live_len().is_some()
+                        && shape.lists_points()
+                        && !shape.own_hides()
+                        && !self.components.hidden_with.contains_key(&of)
             }) {
                 return true;
             }
@@ -463,6 +617,36 @@ impl Document {
                 == Some(v)
     }
 
+    /// Whether `cell`, prop `pi` of `k`, is its referent's, where `k` is
+    /// what a collect gathered or is made from it: its source gives that
+    /// setting, after the collect does (LISTS-1.5, #3851), not `k`.
+    /// What stands for whichever an index chooses gives none of its own.
+    fn shares_gathered(&self, k: CompIdx, pi: usize, cell: CellIdx) -> bool {
+        if self.components.chosen.contains_key(&k) {
+            return true;
+        }
+        let bits = |c: CellIdx| self.cells[c.index()].to_bits();
+        let same = self.referent(k).is_some_and(|of| {
+            self.component_type(of) == self.component_type(k)
+                && self.comp_cells(of).get(pi).is_some_and(|&theirs| {
+                    // A constant may have a cell each.
+                    let constant = theirs.index().max(cell.index()) < self.n_const;
+                    theirs == cell || constant && bits(theirs) == bits(cell)
+                })
+        });
+        let mut at = same.then_some(k);
+        while let Some(c) = at {
+            if self
+                .parent(c)
+                .is_some_and(|p| self.component_type(p).gathers_components())
+            {
+                return true;
+            }
+            at = self.referent(c);
+        }
+        false
+    }
+
     /// Setting `name` as `k` writes it, or none. When `k`'s type has a
     /// cell for it (ADR 0058), that cell, not given while NaN (a
     /// reference is no literal attribute, so the cell is what says `k`
@@ -480,13 +664,20 @@ impl Document {
         {
             reads.push(cell);
             let v = self.cells[cell.index()];
+            if !v.is_nan() && !self.shares_gathered(k, pi, cell) {
+                return Some(v);
+            }
+        } else if let Some(cell) = self.echo_cell(k, name) {
+            // Given by a value on a type with no prop for it (a `<point>`).
+            reads.push(cell);
+            let v = self.cells[cell.index()];
             if !v.is_nan() {
                 return Some(v);
             }
-            // Not given, but written on it as a literal: one whose props
-            // alias its referent's (an answer's extend, the same answer
-            // again) is still shown as it says (REFERENCES-1.9, #4590).
         }
+        // Not given, but written on it as a literal: one whose props
+        // alias its referent's (an answer's extend, the same answer
+        // again) is still shown as it says (REFERENCES-1.9, #4590).
         let text = self.attr_text(k, name)?;
         let t = text.trim().to_ascii_lowercase();
         match t.as_str() {
@@ -591,6 +782,32 @@ mod tests {
         assert!(!doc.hidden_value(doc.resolve_path("p").unwrap()));
         // Its own text is still its text.
         assert_eq!(text(src, "hidden"), "secret");
+    }
+
+    #[test]
+    fn a_collects_settings_come_before_its_sources() {
+        // LISTS-1.5, #3851: written on the entry, then on the collect,
+        // then what its source brings; a reference is followed, and a copy
+        // or an extend of what holds the collect has them too.
+        let src = r#"<section name="s"><math displayDigits="2">3.14159265</math><math>2.718281828</math></section>
+<number name="k">4</number>
+<p name="p"><collect componentType="math" from="$s"/></p>
+<group name="g"><p name="q"><collect componentType="math" from="$s" displayDigits="5" name="c"/></p></group>
+<p name="r"><collect componentType="math" from="$s" displayDigits="$k"/></p>
+<p name="e"><math extend="$c[1]"/> <math extend="$c[2]" displayDigits="1"/></p>
+<p name="l"><list displayDigits="4">$c</list></p>
+<group extend="$g" name="g2"/><group copy="$g" name="g3"/>"#;
+        for (name, shows) in [
+            ("p", "3.1, 2.72"),
+            ("q", "3.1416, 2.7183"),
+            ("r", "3.142, 2.718"),
+            ("e", "3.1416 3"),
+            ("l", "3.142, 2.718"),
+            ("g2.q", "3.1416, 2.7183"),
+            ("g3.q", "3.1416, 2.7183"),
+        ] {
+            assert_eq!(text(src, name), shows, "{name}");
+        }
     }
 
     #[test]

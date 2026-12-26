@@ -274,22 +274,15 @@ function gated(
             : { kind: "none" };
 }
 
-/** A polygon's reflection across the vertical line through the mean of
- * its vertices, every vertex asked for as one point group, as the current
- * core's reflectPolygon; nothing while `allowReflection` is false. */
-const reflect: Resolver = (t, c) => {
-    if (!allows(t, c, "allowReflection")) return { kind: "none" };
-    const vertices = listPoints(t, c);
-    if (vertices.length === 0) return { kind: "none" };
-    const xs = vertices.map(([x]) => t.value(x));
-    const mean = xs.reduce((a, x) => a + x, 0) / xs.length;
-    return movePoints(
-        vertices.map(([x, y], i): [Point, Point] => [
-            [x, y],
-            [2 * mean - xs[i], t.value(y)],
-        ]),
-    );
-};
+/** A shape's reflection: the core's own action (polygon.reflect,
+ * polyline.reflect), which mirrors the vertices across the vertical line
+ * through their mean, through a rigid shape's inputs too, and refuses
+ * while `allowReflection` is false. Each vertex asked for here would run
+ * a rigid shape's drag instead, which fits a rigid motion, and a mirror
+ * is none. */
+function reflect(action: "reflectPolygon" | "reflectPolyline"): Resolver {
+    return (_t, c) => ({ kind: "act", component: c, action });
+}
 
 /** A polygon's drag: as many parts as `pointCoords` names. */
 function polygonDrag(resolver: Resolver): Resolver {
@@ -498,14 +491,14 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         movePolygon: polygonDrag((t, c, { pointCoords }) =>
             movePoints(vertexMoves(listPoints(t, c), pointCoords)),
         ),
-        reflectPolygon: reflect,
+        reflectPolygon: reflect("reflectPolygon"),
     },
     // A polygon that is not closed (ADR 0075).
     polyline: {
         movePolyline: polygonDrag((t, c, { pointCoords }) =>
             movePoints(vertexMoves(listPoints(t, c), pointCoords)),
         ),
-        reflectPolyline: reflect,
+        reflectPolyline: reflect("reflectPolyline"),
     },
     // A ray's and a vector's drag asks for both points, the one not dragged
     // where it is, as the current core's moveRay and moveVector keep it.
@@ -591,7 +584,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         movePolygon: polygonDrag((t, c, { pointCoords }) =>
             movePoints(vertexMoves(listPoints(t, c), pointCoords)),
         ),
-        reflectPolygon: reflect,
+        reflectPolygon: reflect("reflectPolygon"),
     },
     // The core snaps and clamps (ADR 0003): a slider of values written in
     // it takes the value on what it is moved to, which its value is the
@@ -622,15 +615,9 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         // A keystroke in MathQuill (#3359): the LaTeX as typed, parsed by
         // the core with the input's options, is the input's edit (#3277).
         // LaTeX that does not parse is the blank, as on the current core.
-        // An input bound to a number keeps the LaTeX for its Enter.
         updateRawValue: (t, c, { rawRendererValue }) => {
             const latex = String(rawRendererValue ?? "");
             const base = t.value(cellOf(t, c, "expr"));
-            if (boundToNumber(t, c)) {
-                t._typedLatex.set(c, { latex, handle: NaN, base });
-                t.core.view_type_latex(c, latex, NaN, base);
-                return { kind: "none" };
-            }
             const handle = parseTypedLatex(t.core, c, latex);
             t._typedLatex.set(c, { latex, handle, base });
             // The core's view shows it too (ADR 0120, step 5), and the
@@ -646,24 +633,18 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         },
         updateValue: (t, c, { text }) => {
             // No text (a renderer's Enter or blur): a math input's edit
-            // typed is entered, as a textInput's is (#3277); one bound to
-            // a number takes the number typed; a box (a matrix input's, a
+            // typed is entered, as a textInput's is (#3277), as a number by
+            // one bound to a number (#3460); a box (a matrix input's, a
             // fraction input's) has none.
             if (text === undefined) {
                 if (t.componentType(c) !== "mathInput") return { kind: "none" };
-                const typed = t._typedLatex.get(c);
                 t._typedLatex.delete(c);
-                if (!boundToNumber(t, c)) {
-                    // The box keeps what was typed once it is entered
-                    // (mathInput.box, #3630), its numbers rounded, as the
-                    // core saved it with the edit (CORE-REQUESTS row 92):
-                    // the view stops drawing it as being typed.
-                    t.core.view_type_latex(c, undefined, NaN, NaN);
-                    return { kind: "act", component: c, action: "updateValue" };
-                }
+                // The box keeps what was typed once it is entered
+                // (mathInput.box, #3630), its numbers rounded, as the
+                // core saved it with the edit (CORE-REQUESTS row 92):
+                // the view stops drawing it as being typed.
                 t.core.view_type_latex(c, undefined, NaN, NaN);
-                if (typed === undefined) return { kind: "none" };
-                text = typed.latex;
+                return { kind: "act", component: c, action: "updateValue" };
             }
             const blank = String(text).trim() === "";
             const expr = cellOf(t, c, "expr");
@@ -1056,11 +1037,11 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     ]),
     // graph-regions viewer group
     // A cobweb vertex's drag (the current core's `movePolyline`, which its
-    // `draggable` gates): the vertex asked for where it was dropped, which
-    // the core attracts to where it belongs.
+    // `draggable` and `verticesDraggable` gate): the vertex asked for where
+    // it was dropped, which the core attracts to where it belongs.
     cobwebPolyline: {
         movePolyline: (t, c, { pointCoords }) =>
-            allows(t, c, "draggable")
+            allows(t, c, "draggable") && allows(t, c, "verticesDraggable")
                 ? movePoints(
                       vertexMoves(cobwebVertexCells(t, c), pointCoords ?? {}),
                   )
@@ -1286,7 +1267,7 @@ function coreActs(names: string[]): Record<string, Resolver> {
 /** A value's drag in a graph, as the current core's `moveText`, `moveMath`,
  * `moveNumber` and `moveImage`: its anchor, a point (`anchorX`,
  * `anchorY`), for every type that has one. */
-const ANCHOR_MOVES = new Set([
+export const ANCHOR_MOVES = new Set([
     "moveText",
     "moveMath",
     "moveNumber",
@@ -1378,7 +1359,7 @@ export function withValueChanged(
 /** The place written (from 1) of what a matching shows at `slot` (from 1),
  * by `order`, its place written for each place shown; none for a slot out
  * of range or an order not known. */
-function writtenPlace(
+export function writtenPlace(
     order: number[] | null,
     slot: unknown,
 ): number | undefined {

@@ -99,6 +99,37 @@ impl<'d> Reader<'d> {
         }
     }
 
+    /// Record the settings written with a reference that describing `c` may
+    /// read ([`Document::attr_through`]): its own, those of what it is in
+    /// (a cascade's `boxAll`), and those of its parts and theirs (a
+    /// table's column's).
+    pub(crate) fn follow_settings(&mut self, c: CompIdx) {
+        if self.doc.loaded.given_settings.is_empty() && self.doc.components.chosen.is_empty() {
+            return;
+        }
+        let mut read = vec![c];
+        let mut up = self.doc.parent(c);
+        while let Some(p) = up {
+            read.push(p);
+            up = self.doc.parent(p);
+        }
+        let parts = |of: CompIdx| {
+            self.doc.children(of).filter_map(|k| match k {
+                Child::Component(k) => Some(k),
+                _ => None,
+            })
+        };
+        for k in parts(c) {
+            read.push(k);
+            read.extend(parts(k));
+        }
+        for k in read {
+            for cell in self.doc.setting_reads(k) {
+                self.follow(cell);
+            }
+        }
+    }
+
     /// The value of `cell`, recorded, where the load keeps it; none where
     /// it doesn't, and the caller says what stands for it: the default, or
     /// what is written.
@@ -207,20 +238,6 @@ pub(crate) fn prop_cell(doc: &Document, c: CompIdx, name: &str) -> Option<CellId
     doc.comp_cells(c).get(i).copied()
 }
 
-/// The cell of the echo `name` of `c` (ADR 0124): its type table's, or
-/// one planned in a port of no table where the document reads it.
-pub(crate) fn echo_cell(doc: &Document, c: CompIdx, name: &str) -> Option<CellIdx> {
-    let ty = doc.component_type(c);
-    match ty
-        .prop_defs()
-        .iter()
-        .position(|p| p.name == name && p.echo.is_some())
-    {
-        Some(i) => doc.comp_cells(c).get(i).copied(),
-        None => doc.echo_cell(c, name),
-    }
-}
-
 /// The cells of `c` after its type table's props (a polygon's vertices, a
 /// sort's order): what the bridge's `table.listCells` reads.
 pub(crate) fn list_cells(doc: &Document, c: CompIdx) -> &[CellIdx] {
@@ -255,12 +272,6 @@ pub(crate) fn superseded_children(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
     doc.component_type(c).superseded(children.into_iter())
 }
 
-/// Whether `k` is a child its parent supersedes (REFERENCES-1.7).
-pub(crate) fn superseded(doc: &Document, k: CompIdx) -> bool {
-    doc.parent(k)
-        .is_some_and(|p| superseded_children(doc, p).contains(&k))
-}
-
 /// The child of `c` of type `tag` that it uses: of several, the one not
 /// superseded (REFERENCES-1.7), the last written.
 pub(crate) fn kept_child(doc: &Document, c: CompIdx, tag: &str) -> Option<CompIdx> {
@@ -268,6 +279,29 @@ pub(crate) fn kept_child(doc: &Document, c: CompIdx, tag: &str) -> Option<CompId
     children_of_type(doc, c, tag)
         .into_iter()
         .find(|k| !superseded.contains(k))
+}
+
+/// The child of type `tag` that describes `c`, its title, caption or short
+/// description: the last one written (REFERENCES-1.7), one in a group, a
+/// repeat or the case shown there included, which `c` reads as if written
+/// in it (PLACEMENT-1.1).
+pub(crate) fn described_by(r: &mut Reader<'_>, c: CompIdx, tag: &str) -> Option<CompIdx> {
+    let doc = r.doc;
+    super::layout::child_components(doc, c)
+        .into_iter()
+        .rfind(|&k| is_tag(doc, k, tag) && !in_a_case_not_shown(r, k, c))
+}
+
+/// Whether `k` is in a case not shown of a conditional in `c`.
+fn in_a_case_not_shown(r: &mut Reader<'_>, k: CompIdx, c: CompIdx) -> bool {
+    let mut at = r.doc.parent(k);
+    while let Some(p) = at.filter(|&p| p != c) {
+        if is_tag(r.doc, p, "case") && r.num(p, "active") != 1.0 {
+            return true;
+        }
+        at = r.doc.parent(p);
+    }
+    false
 }
 
 /// The component children of `c` of type `tag`.
@@ -280,9 +314,10 @@ pub(crate) fn children_of_type(doc: &Document, c: CompIdx, tag: &str) -> Vec<Com
         .collect()
 }
 
-/// A literal on/off attribute: on when written as anything but `false`.
+/// A literal on/off attribute: on when written as anything but `false`,
+/// on `c`, else on what it is a copy of (ADR 0024).
 pub(crate) fn flag(doc: &Document, c: CompIdx, name: &str) -> bool {
-    doc.attr_text(c, name)
+    doc.attr_through(c, name)
         .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
 }
 
@@ -331,10 +366,10 @@ fn entry_own_hidden(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<bo
         return Some(shows_hidden(r, source, depth + 1));
     }
     let &(mut of, j) = doc.components.hidden_with.get(&row)?;
-    // A `<group>`'s hide is around the entry, the one component in it
-    // (INHERITANCE-2.4).
-    while doc.component_type(of).plays(crate::components::Role::Group) {
-        of = component_children(doc, of).next()?;
+    // The hide of a `<group>` or a conditional is around the entry, the one
+    // component in it (INHERITANCE-2.4).
+    while let Some(inner) = held_by(r, of) {
+        of = inner;
     }
     if doc.component_type(of).entry_row().is_none() {
         return Some(hidden_by_hide(r, of));
@@ -396,6 +431,29 @@ fn component_children(doc: &Document, c: CompIdx) -> impl Iterator<Item = CompId
     doc.component_children(c)
 }
 
+/// The component `<group>` `c` of one holds, or the one alone in the case
+/// conditional `c` shows, or in case `c`. None for any other, and for a case
+/// with text.
+fn held_by(r: &mut Reader<'_>, c: CompIdx) -> Option<CompIdx> {
+    let doc = r.doc;
+    let ty = doc.component_type(c);
+    if ty.plays(crate::components::Role::Group) {
+        return component_children(doc, c).next();
+    }
+    let case = match ty.tag() {
+        "case" => c,
+        "conditionalContent" => component_children(doc, c).find(|&k| r.num(k, "active") == 1.0)?,
+        _ => return None,
+    };
+    let mut held = doc
+        .children(case)
+        .filter(|k| !matches!(k, Child::Text(t) if t.trim().is_empty()));
+    match (held.next(), held.next()) {
+        (Some(Child::Component(k)), None) => Some(k),
+        _ => None,
+    }
+}
+
 /// The component whose value row `row` of a list that orders its operands
 /// (a `<sort>`) shows now, with whether the repeat or select it is an item
 /// of is hidden. None where no component gives it.
@@ -412,11 +470,61 @@ fn operand_shown(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<(Comp
         return None;
     }
     let at = order as usize - 1;
-    let (of, None) = (*operands.get(at)?)? else {
-        return None;
-    };
     let around = doc.components.operand_around.get(&(list, at as u32));
-    Some((of, around.is_some_and(|&c| hidden_by_hide(r, c))))
+    let of = match (*operands.get(at)?)? {
+        (of, None) => of,
+        // The entry a conditional gives, in the list the parser makes of it.
+        (of, Some(j)) => {
+            let made = component_children(doc, of).nth(j as usize)?;
+            let (of, hidden) = giver(r, made, depth + 1)?;
+            return Some((of, hidden || around.is_some_and(|&c| hidden_by_hide(r, c))));
+        }
+    };
+    let mut hidden = around.is_some_and(|&c| hidden_by_hide(r, c));
+    // What stands for a conditional is what its case holds.
+    let mut of = around.and_then(|&c| held_by(r, c)).unwrap_or(of);
+    while let Some(inner) = held_by(r, of) {
+        hidden = hidden || hidden_by_hide(r, of);
+        of = inner;
+    }
+    Some((of, hidden))
+}
+
+/// Whether type `ty` is a list over a value.
+fn whole_list(ty: crate::components::ComponentType) -> bool {
+    use crate::components::Role;
+    ty.is_over_value() || ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+}
+
+/// The item of a list over a value that joins several (`$e $h`) that `c`
+/// is, or is again, in a list that is that list again or named by its index,
+/// with whether by its index. None for any other.
+fn joined_row(doc: &Document, c: CompIdx) -> Option<(CompIdx, bool)> {
+    // An entry named by its index (`$w[3]`) is the item it names.
+    let named = doc.referent(c).filter(|&of| {
+        doc.component_type(of) == doc.component_type(c)
+            && doc
+                .parent(of)
+                .is_some_and(|l| doc.components.pieces.contains_key(&l))
+    });
+    let by_index = named.is_some();
+    let mut at = named.unwrap_or(c);
+    for _ in 0..32 {
+        let list = doc.parent(at)?;
+        if doc.component_type(list).live_len().is_some() {
+            return None;
+        }
+        if doc.components.pieces.contains_key(&list) {
+            return Some((at, by_index));
+        }
+        let of = doc
+            .referent(list)
+            .or_else(|| doc.components.settings_from.get(&list).copied())
+            .filter(|&of| doc.component_type(of) == doc.component_type(list))?;
+        let k = component_children(doc, list).position(|k| k == at)?;
+        at = component_children(doc, of).nth(k)?;
+    }
+    None
 }
 
 /// The component that gives row `row` of a capped list its value: the one a
@@ -456,6 +564,16 @@ fn giver(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<(CompIdx, boo
 fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, bool)> {
     let doc = r.doc;
     let ty = doc.component_type(c);
+    // An input's value, or an item of its list, is a value made from the
+    // input, shown wherever it is (INHERITANCE-1.5): no component gives it.
+    if ty.tag() == "mathInput" {
+        let n = match doc.input_items(c) {
+            Some(cell) => r.kept(cell).map_or(0, |n| n.max(0.0) as u32),
+            None => 1,
+        };
+        *j = j.checked_sub(n).unwrap_or(u32::MAX);
+        return None;
+    }
     if ty.entry_row().is_some() || ty.plays(crate::components::Role::Group) || ty.lists_items() {
         let live = ty
             .live_len()
@@ -469,11 +587,23 @@ fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, boo
         }
         return None;
     }
+    if ty.tag() == "conditionalContent"
+        && let Some(k) = held_by(r, c)
+    {
+        let (of, around) = given_by(r, k, j)?;
+        return Some((of, around || hidden_by_hide(r, c)));
+    }
     if *j == 0 {
-        return Some((c, false));
+        // A row of a list there that a component gives in turn.
+        return Some(giver(r, c, 0).unwrap_or((c, false)));
     }
     *j -= 1;
     None
+}
+
+/// [`hidden_by_hide`] for the document's own text, which records no reads.
+pub(crate) fn hides(doc: &Document, c: CompIdx) -> bool {
+    hidden_by_hide(&mut Reader::new(doc, Rc::from([]), Rc::default()), c)
 }
 
 /// Whether `c` is hidden by its `hide`: the nearest of it and its
@@ -489,7 +619,12 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         && is_tag(doc, p, "collect")
     {
         let v = r.kept_prop(p, "hide").unwrap_or(f64::NAN);
-        if !v.is_nan() && v != 0.0 {
+        // A constant one whose collect only a list reads is as written.
+        let written = || {
+            doc.attr_text(p, "hide")
+                .is_some_and(|t| t.trim().is_empty() || t.trim().eq_ignore_ascii_case("true"))
+        };
+        if (!v.is_nan() && v != 0.0) || (v.is_nan() && written()) {
             return true;
         }
     }
@@ -509,6 +644,9 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let capped_row = doc
         .parent(c)
         .is_some_and(|p| doc.component_type(p).live_len().is_some());
+    if capped_row && own.is_some_and(|(_, v)| !v.is_nan() && v != 0.0) {
+        return true;
+    }
     let no_own = own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const));
     if !capped_row
         && no_own
@@ -516,12 +654,28 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     {
         return hidden_by_hide(r, source);
     }
+    // A list over a value that is another again (`<list>$e</list>`,
+    // `<list extend="$e"/>`) is hidden with it unless it says otherwise.
+    if own.is_none_or(|(_, v)| v.is_nan())
+        && whole_list(doc.component_type(c))
+        && let Some(of) = doc
+            .referent(c)
+            .or_else(|| doc.components.settings_from.get(&c).copied())
+        && whole_list(doc.component_type(of))
+        && hidden_by_hide(r, of)
+    {
+        return true;
+    }
+    // So is an item of a list over a value that joins several (`$e $h`).
+    let joined = (!capped_row).then(|| joined_row(doc, c)).flatten();
     // A capped list's live row is hidden while what gives it is: a
     // component an iteration writes, or the repeat (LISTS-1.5).
-    if capped_row
+    if (capped_row || joined.is_some())
         && own.is_none_or(|(_, v)| v == 0.0 || v.is_nan())
-        && let Some((of, around)) = giver(r, c, 0).or_else(|| operand_shown(r, c, 0))
-        && (around || hidden_by_hide(r, of))
+        && let Some((of, around)) =
+            giver(r, joined.map_or(c, |(at, _)| at), 0).or_else(|| operand_shown(r, c, 0))
+        // An entry named by its index is hidden by its own `hide` alone.
+        && (around && joined.is_none_or(|(_, by_index)| !by_index) || hidden_by_hide(r, of))
     {
         return true;
     }
@@ -540,19 +694,24 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         {
             return true;
         }
-        // Or while the component in a `<group>` of one is.
-        while doc.component_type(of).plays(crate::components::Role::Group)
-            && let Some(inner) = component_children(doc, of).next()
-        {
+        // Or while the component in a `<group>` of one, or in the case
+        // shown, is.
+        while let Some(inner) = held_by(r, of) {
             of = inner;
             if hidden_by_hide(r, of) {
                 return true;
             }
         }
-        if doc.component_type(of).entry_row().is_some()
-            && let Some(at) = component_children(doc, of).nth(j as usize)
-            && hidden_by_hide(r, at)
-        {
+        let ty = doc.component_type(of);
+        let at = if ty.entry_row().is_some() {
+            component_children(doc, of).nth(j as usize)
+        } else if ty.lists_items() {
+            // One of what a collect gathers.
+            given_by(r, of, &mut { j }).map(|(at, _)| at)
+        } else {
+            None
+        };
+        if at.is_some_and(|at| hidden_by_hide(r, at)) {
             return true;
         }
     }
@@ -580,7 +739,7 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     if doc.components.shown_as_value.contains(&c) {
         return false;
     }
-    let mut x = doc.components.referent(c);
+    let mut x = doc.referent(c);
     let mut seen = 0;
     while let Some(at) = x {
         if let Some(hidden) = entry_own_hidden(r, at, 0) {
@@ -590,7 +749,7 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         if seen > doc.n_components() {
             break;
         }
-        x = doc.components.referent(at);
+        x = doc.referent(at);
     }
     if doc.shows_a_vertex(c) {
         return false;
@@ -616,7 +775,7 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         // Made from its referent's value or a prop of it (`$mi` of an
         // input), not an extend of it: shown wherever it is
         // (INHERITANCE-1.5), as the core's `hidden_value` has it.
-        let referent = doc.components.referent(at);
+        let referent = doc.referent(at);
         // A label's text is drawn as the label is (INHERITANCE-1.9).
         if referent.is_some_and(|rf| {
             doc.component_type(rf) != doc.component_type(at) && !is_tag(doc, rf, "label")

@@ -82,11 +82,6 @@ expectedFailures:
         reason: "the numbers with no value are left out: 1 | 1 \uff3f"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4342"
-        reason: "the numbers with no value are left out: 1 | 1 \uff3f"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -237,12 +232,6 @@ expect:
               level: info,
               marks: <tally categories="1 2"><number>1</number><number>x</number><number>2</number></tally>,
           }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<tally categories=\"1 2\"><number>1</number><number>x</number><number>2</number></tally>"'
 ```
 
 ```yaml case
@@ -258,11 +247,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected info doenet-i0050 at "<tally categories=\"NaN 1\"><number>x</number><number>1</number></tally>"'
             - 'after the load: unexpected info doenet-i0050 at "<tally type=\"text\" categories=\"NaN 1\"><number>x</number><number>1</number></tally>"'
-    cells:
-        ref: "#4342"
-        reason: "the number with no value matches no category: 0, 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -281,12 +265,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "categories=\"\""'
             - 'after the load: unexpected info doenet-i0050 at "<tally categories=\"\">1 2 1</tally>"'
-    cells:
-        ref: "#4216"
-        reason: "the counts are right, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "categories=\"\""'
 ```
 
 ```yaml case
@@ -326,19 +304,6 @@ steps:
               - { level: info, marks: '<tally categories="$c">xy</tally>', code: doenet-i0050 }
               - { level: warning, marks: '<tally categories="2x 2*x">2x 2*x</tally>', code: doenet-w0142 }
               - { level: warning, marks: '<tally type="math" categories="2x 2*x">2x 2*x</tally>', code: doenet-w0142 }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "a math with splitSymbols false isn't its category named by reference, a math of type text equals its category written as text, and no info where a component or a reference decides it"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<tally type=\"text\" categories=\"x+1\"><'
-            - 'after the load: no info at "<tally categories=\"$c\"><math splitSymbols=\'
-            - 'after the load: no info at "<tally categories=\"$c\">xy</tally>"'
-            - "after step 1 (reload): shows"
-            - 'after step 1 (reload): no info at "<tally type=\"text\" categories=\"x+1\"><'
-            - 'after step 1 (reload): no info at "<tally categories=\"$c\"><math splitSymbols=\'
-            - 'after step 1 (reload): no info at "<tally categories=\"$c\">xy</tally>"'
 ```
 
 ## As the document runs

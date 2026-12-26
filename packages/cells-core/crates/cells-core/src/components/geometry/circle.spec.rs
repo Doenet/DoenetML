@@ -156,7 +156,7 @@ spec! {
 
     case "three through points, one on a grid: the shape moves with the snap" {
         doenet r#"<graph>
-                    <point name="p1">(0,0)<constraints><constrainToGrid dx="3" dy="2"/></constraints></point>
+                    <point name="p1">(0,0)<constrainToGrid dx="3" dy="2"/></point>
                     <point name="p2">(4,0)</point><point name="p3">(0,4)</point>
                     <circle name="c" through="$p1 $p2 $p3"/>
                   </graph>"#;
@@ -168,7 +168,7 @@ spec! {
 
     case "a center on a grid carries the through point" {
         doenet r#"<graph>
-                    <point name="c">(0,0)<constraints><constrainToGrid dx="3" dy="2"/></constraints></point>
+                    <point name="c">(0,0)<constrainToGrid dx="3" dy="2"/></point>
                     <point name="p">(1,0)</point>
                     <circle name="circ" center="$c" through="$p"/>
                   </graph>"#;

@@ -507,6 +507,10 @@ reference-no-referent = Nadai utai ditemu ke rujuk: `{ $reference }`
 
 reference-multiple-referents = Mayuh utai ditemu ke rujuk: `{ $reference }`
 
+reference-names-nothing = Nadai utai ditemu ke rujuk: `{ $reference }`
+
+reference-names-several = Mayuh utai ditemu ke rujuk: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } ba `<{ $componentType }>` enda betul.

@@ -37,6 +37,10 @@ pub(in crate::compile) struct Clones {
     /// container copy it belongs to.
     pub(in crate::compile) ref_children:
         HashMap<(TemplateId, RefChildId), ((TemplateId, RefChildId), ElemId)>,
+    /// Of those, each cloned from an extend, which holds its referent's
+    /// child itself: the extends between that child and the clone, the one
+    /// nearest the clone first.
+    pub(in crate::compile) ref_children_through: HashMap<(TemplateId, RefChildId), Vec<ElemId>>,
     /// Each repeat rebuilt in a copied container in place of a clone of
     /// it (COPIES-1.10), by (template, element): the container copy it
     /// belongs to.
@@ -53,6 +57,8 @@ pub(in crate::compile) struct Clones {
 pub(in crate::compile) struct CopyMap {
     /// The template its referent sits in.
     pub(in crate::compile) from: TemplateId,
+    /// The template the copy sits in, its clones'.
+    pub(in crate::compile) to: TemplateId,
     /// Where that is another template than the copy's: the copy's
     /// `extend`, the path from the copy's template that reaches it.
     pub(in crate::compile) path: Option<RefId>,
@@ -93,6 +99,9 @@ impl Clones {
         let mut at = (t, id);
         while let Some(&(from, root)) = self.ref_children.get(&at) {
             maps.push(&self.maps[&(at.0, root)]);
+            for &extend in self.ref_children_through.get(&at).into_iter().flatten() {
+                maps.extend(self.maps.get(&(from.0, extend)));
+            }
             at = from;
         }
         maps.reverse();
@@ -112,6 +121,20 @@ pub(in crate::compile) struct BranchProp {
     /// The tag of the first branch's component that lacks the property,
     /// where one does: a warning at each reference that reads it.
     pub(in crate::compile) lacked: Option<Box<str>>,
+}
+
+/// The lists made in the branches of a choice for a name that is a list in
+/// one and a sort, or a group of one of these, in another.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::compile) struct OrderedList {
+    /// The name of the list in each branch.
+    pub(in crate::compile) list: NameId,
+    /// Whether a branch names a sort or a shuffle, so that only the lists
+    /// are of one type.
+    pub(in crate::compile) of_sorts: bool,
+    /// Whether each is one value, not a list: a group of a reference to one
+    /// beside one.
+    pub(in crate::compile) value: bool,
 }
 
 /// What an index after a name every case of a conditional declares reads
@@ -152,6 +175,16 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) choices: Vec<ChoiceDef>,
     /// The name table.
     pub(in crate::compile) names: NameTable,
+    /// Each conditional, select or repeat outlined again from the DoenetML
+    /// of the one it is made from (an extend, a copy, a bare reference), by
+    /// (template, element): where that one is. A name in that DoenetML is
+    /// read there, not where it is outlined again (REFERENCES-1.9).
+    pub(in crate::compile) outlined_from: HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
+    /// The same for what its attributes name, which are read from the scope
+    /// it stands in: by (template, scope, the element whose DoenetML it is
+    /// outlined from).
+    pub(in crate::compile) attrs_outlined_from:
+        HashMap<(TemplateId, ElemId, NodeId), (TemplateId, ElemId)>,
     /// By (choice, property), a property references read after the choice
     /// whose branches' components are of different types (`$cc.x`, #4514).
     pub(in crate::compile) branch_props: HashMap<(ChoiceId, Box<str>), BranchProp>,
@@ -162,10 +195,22 @@ pub(in crate::compile) struct Settled {
     /// branch for a path that goes through a choice in some branch
     /// (`$cc.dd.w`, CHOICES-1.5).
     pub(in crate::compile) inner_names: HashMap<(ChoiceId, Box<[NameId]>), NameId>,
+    /// By (choice, interface path), the name of the list made in each
+    /// branch of the collection the path names there, which a list reading
+    /// it whole reads (`<list extend="$cc.x"/>`, LISTS-1.8, #3840).
+    pub(in crate::compile) case_lists: HashMap<(ChoiceId, Box<[NameId]>), NameId>,
+    /// By (choice, name), the name of the list made in each branch where
+    /// the name is a list in one and a sort, a shuffle or a group of one of
+    /// these in another: what references through it read (ADR 0143).
+    pub(in crate::compile) ordered_lists: HashMap<(ChoiceId, NameId), OrderedList>,
     /// The elements made for them, and for the values of an iteration a
     /// group extends by a cell (`$r[$k]`, #3811), each planned as one
     /// written with `extend` is.
     pub(in crate::compile) branch_prop_elems: HashSet<(TemplateId, ElemId)>,
+    /// By (template, element), a component read as its text (a `<label>`)
+    /// whose children a module's attribute writes (ADR 0117): the scope
+    /// they are read in.
+    pub(in crate::compile) given_children: HashMap<(TemplateId, ElemId), ElemId>,
     /// Whether every answer's children are outlined, the responses it
     /// records among them: before, a reference to an answer's one
     /// response can't yet tell whether it is the answer's own.
@@ -182,10 +227,20 @@ pub(in crate::compile) struct Settled {
     /// `copy` copies, which outlining settled as a list of its own of those
     /// pieces, its `extend` dropped (#4106).
     pub(in crate::compile) copied_lists: HashMap<(TemplateId, ElemId), NodeId>,
+    /// By (template, list), the reference of a bare `copy` of a list whose
+    /// content is its own text and that is over a value, or of a list
+    /// input: outlining settled it as a list of its own, holding what that
+    /// loads with (COPIES-1.1), its `extend` dropped.
+    pub(in crate::compile) held_copies: HashMap<(TemplateId, ElemId), RefId>,
     /// How many each collect of points gathers, by (template, collect),
     /// where its source alone says ([`SourceReader::gathered_count`],
     /// #3847): counted once every element is outlined.
     pub(in crate::compile) gathered: HashMap<(TemplateId, ElemId), usize>,
+    /// The lists each collect of lists gathers, by (template, collect),
+    /// where its source alone says
+    /// ([`SourceReader::gathered_members`]): how many entries one has
+    /// (`$c[2]`) is its own list's.
+    pub(in crate::compile) gathered_lists: HashMap<(TemplateId, ElemId), Vec<(TemplateId, ElemId)>>,
     /// What the entries of each sort, shuffle or tally's `categories` are,
     /// by (template, element), where its record alone doesn't tell: a
     /// reference among its operands, or an extend of another. Found once
@@ -245,6 +300,13 @@ pub(in crate::compile) struct Settled {
     /// The references in whens that stand for a value's response (ADR
     /// 0098): the response's own value, whatever prop they name.
     pub(in crate::compile) value_reads: HashSet<WhenRef>,
+    /// The name of a component marked `isResponse` that is made from one
+    /// reference, by that reference (`<math isResponse name="k"
+    /// extend="$m"/>`): what a host is told it recorded.
+    pub(in crate::compile) marked_names: HashMap<NodeId, StrId>,
+    /// The same, of one made from an input: by the answer and the input's
+    /// key.
+    pub(in crate::compile) marked_inputs: HashMap<(TemplateId, ElemId, (u32, ElemId)), StrId>,
     /// The references in a text answer's whens that name its input: each
     /// stands for the answer's submitted text (ADR 0067), with the answer.
     pub(in crate::compile) text_reads: HashMap<WhenRef, ElemId>,
@@ -261,8 +323,9 @@ pub(in crate::compile) struct Settled {
     /// `<description>` (#4134). Each describes where it is written, as
     /// `<description extend="$d"/>` would.
     pub(in crate::compile) description_refs: crate::fx::HashSet<NodeId>,
-    /// The children a `<number>` leaves out, with a warning: made for
-    /// their names, no content of it.
+    /// The children an element leaves out, made but no content of it: a
+    /// point in a `<number>`, with a warning, and an unknown tag in one
+    /// that reads members or is drawn in a graph, boxed.
     pub(in crate::compile) left_out: crate::fx::HashSet<NodeId>,
     /// By (template, node), the element outlining made of the node.
     pub(in crate::compile) elem_at: HashMap<(TemplateId, NodeId), ElemId>,
@@ -270,12 +333,9 @@ pub(in crate::compile) struct Settled {
     /// outlining made of an index that is an expression (`$l[round($s+3)]`,
     /// CORE-REQUESTS row 134): the index reads its value, rounded.
     pub(in crate::compile) index_exprs: HashMap<(TemplateId, NodeId), ElemId>,
-    /// By the body template of a copy of a repeat that writes children of
-    /// its own (NAMES-1.4): the references written in those children, and
-    /// the iteration names the copy takes from its source, which they
-    /// don't see.
-    pub(in crate::compile) copy_written:
-        HashMap<TemplateId, (crate::fx::HashSet<NodeId>, Vec<ElemId>)>,
+    /// By the body template of a copy of a repeat: the iteration names
+    /// each of what it is written in sees ([`CopyNames`]).
+    pub(in crate::compile) copy_names: HashMap<TemplateId, CopyNames>,
     /// By the hidden `<number>` of an expression index, the index's
     /// nodes: its content.
     pub(in crate::compile) index_expr_nodes: HashMap<(TemplateId, ElemId), Box<[NodeId]>>,
@@ -321,6 +381,13 @@ pub(in crate::compile) struct Settled {
     /// goes over when they hold several components each (CHOICES-1.5): a
     /// name after its item (`$d.P`) is checked against every one.
     pub(in crate::compile) record_sets: HashMap<TemplateId, RecordSet>,
+    /// The names of the document's selects: a reference whose path ends in
+    /// none of them names no select, and isn't resolved to see (`$a.value`
+    /// is most of them).
+    pub(in crate::compile) select_names: crate::fx::HashSet<Box<str>>,
+    /// By a `<select>` whose count only the check knows, the repeat over its
+    /// picks outlining made beside it, which a list reads for it (#4531).
+    pub(in crate::compile) pick_repeats: crate::fx::HashMap<(TemplateId, ElemId), ElemId>,
     /// The body templates of each `<repeat for>` whose item is chosen among
     /// objects its `for` names (points, polygons), cell by cell: its item
     /// has the single-cell props of its type, and not its lists.

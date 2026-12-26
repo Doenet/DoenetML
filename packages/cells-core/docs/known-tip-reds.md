@@ -25,13 +25,81 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `tests/valueless_in_value_tag.rs`, `a_text_of_a_valueless_component_loads_with_an_error`: a `<text>` of a repeat is its items now (`1, 2`), where the test wants a blank with `doenet-w0203`. It looks intended, and the test out of date | 46b4b3f74 (#3847, #4563), checked against its parent | its session, session_019Xq7C4iHidgyort2H8j3ev | routed | 2026-12-25 03:15, a334e65c8 |
-| Parity lock, `docs/reference/tally.mdx:160`, 5 style differences: no chart has its border. The core doesn't send `showBorder`, whose default is true | an older gap, which shows since the tally's chart has its data (ab415bd90, by reading) | that commit's session, session_019Xq7C2P5kFwKE5HxdSeb8W | routed | 2026-12-25 03:15, a334e65c8 |
-| Perf gate counts, for each element: `load_peak_bytes` 24 more on breadth, 25 on coords, 48 on refs; `load_bytes` 60 more on breadth, 38 on coords, 106 on refs. Not re-recorded | stream 6's table: 89806c95e (`capped`); a4aafff95 and 5efa33c9b (`load_bytes`, accepted) | 18b for `capped`; stream 6 re-records the accepted ones | owned | 2026-12-25 03:15, a334e65c8 |
+| `tests/list_in_math.rs`, `a_number_of_a_relation_is_no_number` | not bisected | stream 19 | fixed in `d4bf490e3`, in the test | 2026-12-26 04:36, 60ac294a4 |
+| `order_kinds`, two tests, by the orchestrator's word | | stream 20 | _owned_ | not seen by a pass |
 
-A constant 12 allocations and 48 kept bytes a load are not a growth, and wait to be re-recorded with the rest: 10 of the allocations are from 6acad927b (#2987, bisected natively), the rest is not traced.
+**The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
 
-**The viewer loads pruned, the spec runner unpruned.** So a case that passes doesn't show that the viewer draws the same. Stream 19's comparison of the two on a334e65c8: 171 of the 7308 cases and docs examples differ. 73 are real (48 cases, 25 docs examples), 97 are probably harmless (a slider's `numItems`, html id hashes, a legend label's whitespace), and 1 is no pruning difference. Stream 19 is fixing them.
+**Checks added since pass 26,** each in every pass: a load of every case and docs example in a debug build; the cases on a wasm with debug asserts and overflow checks; `wasm-memory.mjs --session --check`; the everyday sweep (`tests/everyday.rs`); the events a host receives, compared with the JavaScript core's. Since pass 30 also `npm run doc` and `doc:public`, `check:test-inventory`, `check:size`, typecheck, every package suite and the wasm32 determinism test, as CI runs them.
+
+## Pass 38 (60ac294a4), late checks still running
+
+One red, above. 3,367 other native tests, clippy, fmt, determinism, inventory, doc and doc:public clean; all 5,483 cells cases as marked, with no drift; PreTeXt, docs examples and `src/test/principles` clean; the wasm 9,080.4 kB raw (99.0%) and 2,405.6 brotli (93.8%); no event differs.
+
+## Pass 37 (9c2382dd4)
+
+Six reds: lists.md's info for `splitSymbols="false"` (fixed in 589ee2c58), types.md's error at `$a` (1983e04d8), the prototype's vocabulary (4be94c0e2), `listDepth` in `bridgeAsView.test.ts` (b209c379c), `cargo fmt` in `cobweb_polyline.rs`, and the overflow in `case_lists.rs` (d96e75414, by its message). 3,277 native tests and the JavaScript worker's four groups (14,796 tests) pass; the everyday sweep loads 101,919 documents with no failure; debug loads of 7,567 documents, no panic; parity lock, 0 new differences; the docs site builds; the wasm 9,057.9 kB raw and 2,557.0 brotli; every timing within its limit against 511379c74 and against `main`.
+
+## Pass 36 (0cda39d77)
+
+Six reds: `tests/schema.rs` and the prototype's vocabulary (4be94c0e2), types.md's error at `$a`, a screening record for `cells/currentActions.test.ts` (4900b4ab9), an angle's 1.57 in `bridgeAsView.test.ts`, and the overflow in `case_lists.rs`. Loads were 1.22 times `main`'s for breadth (10ee12bf5), fixed in f58e07eda. Everything else was clean; the everyday sweep and the JavaScript worker's suites were not run.
+
+## Pass 35 (9cebb1b9a)
+
+Two reds: values.md's blank in a point's label (85ec9a32b, fixed in c96f81de2), and an index out of bounds in the everyday sweep, for a `<collect>` from an answer in an extended section of a `<select>` (gone on 75c29d1c4). Clippy, fmt, determinism, inventory, doc and doc:public clean; 3,145 native tests; cells cases 5478, one unmarked failure; docs examples 4966/4966; PreTeXt 1838/1838; `src/test/principles` 8863; every other package suite but the JavaScript worker's, not run; the wasm 8,824.3 kB raw and 2,557.7 brotli; memory 113 of 138 pages; debug loads of 7,563 documents, no panic; parity lock 62 documents, 0 new differences; the docs site builds; no event differs from the JavaScript core's; every timing against 511379c74 within its limit.
+
+## Pass 34 (62e34c946)
+
+The three reds were lists.md's sort of maths by number and `tests/choice.rs`'s lists of points (both f76c68bb1), and doenetml-core's emptied number input (b4bc6404f). All pass on 9cebb1b9a.
+
+
+Clippy, fmt, determinism, inventory, doc and doc:public clean; cells cases 5476, one unmarked failure; docs examples 4966/4966; PreTeXt 1838/1838; `src/test/principles` 8863; every other package suite; the wasm 8,742.8 kB raw and 2,535.3 brotli; memory 113 of 138 pages; debug loads of 7,563 documents, no panic; parity lock 62 documents, 0 new differences. For the first time no event differs from the JavaScript core's.
+
+## Pass 33 (f1b4322fe, checkpoint C)
+
+One red, the graph's width in `tests/graphical_echoes.rs`, fixed in bf15e3061. The late checks and the JavaScript worker's four groups (14,794 tests) were clean too, the docs site builds, and every timing against 511379c74 was within its limit. Clippy and fmt clean, 2,960 native tests pass; cells cases 5474 with no unmarked failure and 3 drifts, cleared in 2ebe97452; docs examples 4966/4966; PreTeXt 1838/1838; the whole of `src/test/principles` 8861; wasm determinism; every package suite; typecheck, inventory, doc and doc:public; the wasm 8,835.9 kB raw and 2,544.6 brotli; memory 113 of 138 pages. Every red of pass 32 is gone.
+
+Events a host receives: 4 of 29 documents differed, matching and card sort without `interacted`, fixed in 648583959.
+
+## Pass 32 (7ddce8b18)
+
+24 PreTeXt examples with a slider's label, three prototype tests, two of doenetml-core, the writable census, two doc links, the test inventory and the brotli size were red; all are fixed since. On the finished release wasm: cells cases 5473 with no unmarked failure and no drift, for the first time; docs examples 4971/4971; PreTeXt 1813/1838; the rest of `src/test/principles` 8859 passed; cargo 1 failure; fmt clean; the wasm32 determinism test passes; memory 113 of 138 pages, no leak. Typecheck, the i18n instances and catalogs, and the other size checks pass. Every package suite but doenetml-core, the prototype and doenetml-to-pretext passes.
+
+Events a host receives: no `submitted` event differs from the JavaScript core's in 29 documents. 20 differ in `answered`, `selected` and what is sent while the reader works. On main (7f1a486ff) a matching and a `selectMultiple` choice lose the response too; a lone list input keeps it.
+
+Perf counts, against 208d7d587's: besides refs, nothing grows for each element by more than a byte, except coords' `load_bytes` (21 bytes at 10,000 points). Settled today: `check_copies` and `plan_style_overrides` (aed723cad), the brackets of a math text (stream 12), and an `Error` 8 bytes longer, which cost refs 76 bytes of peak for each element (fee279fc4).
+
+## Pass 31 (8e0e24e29)
+
+Cargo and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts, cleared since; docs examples 4984/4984; PreTeXt 1810/1838. 17 docs records and 2 PreTeXt ones cleared.
+
+## Pass 30 (4b5bc11eb)
+
+Cells cases 5473 on a wasm with debug asserts and overflow checks, with no drift and no stop; cargo and clippy clean; docs 4982/4984; debug loads of 7,560 documents, no panic; parity lock 62 documents, 0 new differences; pruned against unpruned, 22 of 24 parts: no difference a reader sees.
+
+## Pass 29 (05ad4781c)
+
+Cells cases 5473, 4 drifts, cleared since; docs 4980/4983; 14 PreTeXt records cleared; cargo 3 failures, all fixed since; doenetml-core 274; i18n 2471; debug loads and parity clean.
+
+## Pass 28 (39389c647)
+
+The reds are above. Cargo has 3 failures, all listed; fmt and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts; docs examples 4983/4983 with 1 drift; PreTeXt 1838/1838; i18n 2471/2471; doenetml-core 274/274; the rest of `src/test/principles` passes; parity lock 62 documents, 0 new differences (2 "CI only" records don't show here, and stay). Debug loads: 7,560 documents, no panic. With debug asserts and overflow checks: 5473 passed, nothing stopped.
+
+Everyday sweep, seed 1225, 120 s: 206,207 documents, no panic, 88 refused whole (3 kinds) and 1,084 with a `cells-internal` (5 kinds). The three kinds of a copied container holding an answer's extend are with stream 17, the rest with stream 1.
+
+Events a host receives, 29 documents: 22 differ from the JavaScript core's. The scores agree. A matching, a `selectMultiple` choice and a lone list input lose the response; a slider, a matching, a card sort and a pretzel send nothing while the reader works. With stream 2b.
+
+## Pass 27 (efe0dc05e)
+
+Cargo 2580/0, fmt and clippy clean; cells cases 5473 and JS cases 5473, no drift; docs examples 4987/4987, 3 records cleared; PreTeXt 1838/1838; i18n 2470; doenetml-core 271; the rest of `src/test/principles` 8859 passed; parity lock 2 differences, both records removed in pass 26 by mistake and restored. Debug loads: 1 of 7,560 panicked, references.md:4428, fixed in d312115da. `tests/pruned_view.rs` now fails on a load that panics, where it was skipped.
+
+## Pass 26 (a24856576, the next checkpoint's cut)
+
+Cargo 2519/0 in the `wasm-release` profile, `tests/pruned_view.rs` included, fmt and clippy clean; cells cases 5473 with no unmarked failure and 2 drifts; docs examples 4990/4990 with 3 drifts; PreTeXt 1838/1838; i18n 2470/2470; doenetml-core 271/271; the rest of `src/test/principles` 8858 passed, 1 failed (above); parity lock 2 new differences (above) and 9 records gone: 2 "CI only" ones, kept, and a chart's 7, whose last 2 lines are removed. JS cases 5473/5473 on 51b0534ed, an ancestor by 8 commits. No known failure hides a stop of the core. The wasm is 8799 kB, 2457 kB at brotli 11.
+
+Drifts, all settled on the tip: a `<math>` made from an atom or an ion was an empty error box with no reason given, and since 120026f75 has its `doenet-e0065` (#4654, checked against its parent); a sort of a shuffle has the shuffle's error at its own tag; the docs examples of constrainTo, sign and p pass.
+
+Fixed since pass 25: the valueless test (updated); a chart's border (89d92a3fe); an edit replaced from elsewhere (#4434, 9780613e2 and 6b9ac88d4), checked on both cores with math and text inputs through reloads.
 
 ## Pass 25 (a334e65c8)
 

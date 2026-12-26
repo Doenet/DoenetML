@@ -148,17 +148,9 @@
                     "issue": 3998
                 },
                 {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:p",
                     "issue": 3680,
                     "note": "CORE-REQUESTS row 211, what remains: the answer is drawn now, but the <p> holding $ans is not, and its e0091 box is drawn at the document root with no message; types.md keeps its cells known failure #3680 for shows"
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
                 }
             ]
         },
@@ -387,12 +379,7 @@
         },
         "lock-b25302c6d2": {
             "origin": "cypress/tagSpecific/matrixinput.cy.js:10",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-b770a95efd": {
             "origin": "docs/guides/accessible-activities.mdx:179",
@@ -405,44 +392,6 @@
         "lock-ba7f4cd260": {
             "origin": "docs/reference/column_matrix.mdx:70",
             "known": []
-        },
-        "lock-ca714701f7": {
-            "origin": "docs/reference/tally.mdx:160",
-            "known": [
-                {
-                    "diff": "dom:chart",
-                    "issue": 2922
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:chart:border-left-width",
-                    "issue": 2922,
-                    "note": "PF1's chart hand-over: the cells view doesn't send a <chart>'s showBorder (JS: true, 2px solid, radius 10px), so the prototype draws no border; fixed in PF1's 1b0de7ed7 (local at 02:22), after which these go"
-                },
-                {
-                    "diff": "style:chart:border-radius",
-                    "issue": 2922,
-                    "note": "PF1's chart hand-over: the cells view doesn't send a <chart>'s showBorder (JS: true, 2px solid, radius 10px), so the prototype draws no border; fixed in PF1's 1b0de7ed7 (local at 02:22), after which these go"
-                },
-                {
-                    "diff": "style:chart:border-top-color",
-                    "issue": 2922,
-                    "note": "PF1's chart hand-over: the cells view doesn't send a <chart>'s showBorder (JS: true, 2px solid, radius 10px), so the prototype draws no border; fixed in PF1's 1b0de7ed7 (local at 02:22), after which these go"
-                },
-                {
-                    "diff": "style:chart:border-top-style",
-                    "issue": 2922,
-                    "note": "PF1's chart hand-over: the cells view doesn't send a <chart>'s showBorder (JS: true, 2px solid, radius 10px), so the prototype draws no border; fixed in PF1's 1b0de7ed7 (local at 02:22), after which these go"
-                },
-                {
-                    "diff": "style:chart:border-top-width",
-                    "issue": 2922,
-                    "note": "PF1's chart hand-over: the cells view doesn't send a <chart>'s showBorder (JS: true, 2px solid, radius 10px), so the prototype draws no border; fixed in PF1's 1b0de7ed7 (local at 02:22), after which these go"
-                }
-            ]
         },
         "lock-d06ca38859": {
             "origin": "docs/reference/equilibriumCurve.mdx:23",

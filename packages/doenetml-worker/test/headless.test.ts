@@ -137,6 +137,38 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    it("takes the renderer actions of a matching, a card sort and a subset of the reals", async () => {
+        const core = await factory.create({
+            doenetML: `<matching name="mt" shuffleOrder="false"><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match></matching>
+<cardSort name="cs" shuffleOrder="false"><card>x</card><card>y</card></cardSort>
+<subsetOfRealsInput name="s"/>`,
+        });
+        const read = async (name: string, props: string[]) =>
+            core.readProperties(await componentIdx(core, name), props);
+        const act = async (name: string, actionName: string, args = {}) =>
+            core.dispatchAction({
+                componentIdx: await componentIdx(core, name),
+                actionName,
+                args,
+            });
+        await act("mt", "setMatch", { premiseSlot: 1, responseSlot: 1 });
+        await act("mt", "setMatch", { premiseSlot: 2, responseSlot: 2 });
+        await act("mt", "submitAnswer");
+        await act("cs", "setMatchWith", { premiseSlot: 1, ontoPremiseSlot: 2 });
+        await act("s", "addPoint", { value: 3 });
+        expect(await read("mt", ["creditAchieved"])).toEqual({
+            creditAchieved: 1,
+        });
+        // The two cards in one pile.
+        expect(await read("cs", ["currentResponses"])).toEqual({
+            currentResponses: [1, 1],
+        });
+        expect(await read("s", ["subsetValue"])).toEqual({
+            subsetValue: "{3}",
+        });
+        await core.terminate();
+    });
+
     it("reads the properties of a list with a type, which are a <list>'s", async () => {
         const core = await factory.create({
             doenetML: `<list type="number" name="l">1 2 3</list><list type="point" name="pl">(1,2) (3,4)</list>`,
@@ -406,8 +438,7 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
-    // One bound to a number has no edit to show the change, so the value
-    // it had when the LaTeX was typed does; the JavaScript core keeps 7.
+    // As the JavaScript core, which keeps 7.
     it("drops LaTeX typed into one bound to a number when the number changes before Enter", async () => {
         const core = await factory.create({
             doenetML: `<number name="t">3</number><mathInput name="mi" bindValueTo="$t"/><updateValue name="u" target="$t" newValue="7"/>`,
@@ -443,11 +474,9 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
-    // One bound to a number has no edit: Enter with nothing typed (a
-    // renderer's blur, or Enter after a reload with nothing typed) leaves
-    // the number as it is, as the JavaScript core does; it isn't entered
-    // as no number. (A keystroke not entered before a reload is lost on
-    // the cells core, which keeps no edit for such an input, #3460.)
+    // Enter with nothing typed (a renderer's blur) leaves the number as it
+    // is, as the JavaScript core does; it isn't entered as no number. A
+    // keystroke not entered before a reload is entered by it (SAVING-2.4).
     it("leaves a number bound to a math input as it is on Enter with nothing typed", async () => {
         const doenetML = `<number name="t">3</number><mathInput name="mi" bindValueTo="$t"/>`;
         const core = await factory.create({ doenetML });
@@ -476,7 +505,7 @@ describe("cells headless core", () => {
             await restored.readProperties(await componentIdx(restored, "t"), [
                 "value",
             ]),
-        ).toEqual({ value: 3 });
+        ).toEqual({ value: 5 });
         await restored.terminate();
     });
 
@@ -541,21 +570,28 @@ describe("cells headless core", () => {
     });
 
     it("reports the credit an answer would get, whatever the host's cap", async () => {
-        const core = await factory.create({
-            doenetML: `<answer name="a">x</answer>`,
-            flags: { maxNumAttempts: 0 },
-        });
-        const a = await componentIdx(core, "a");
-        const [input] = (await core.getAnswers())[0].inputs;
-        await core.dispatchAction({
+        const doenetML = `<answer name="a">x</answer>`;
+        // Entered before the cap: with no attempt left, the answer's box is
+        // disabled and takes no entry, in the JavaScript core too.
+        const before = await factory.create({ doenetML });
+        const [input] = (await before.getAnswers())[0].inputs;
+        await before.dispatchAction({
             componentIdx: input.componentIdx,
             actionName: "updateRawValue",
             args: { rawRendererValue: "x" },
         });
-        await core.dispatchAction({
+        await before.dispatchAction({
             componentIdx: input.componentIdx,
             actionName: "updateValue",
         });
+        const savedState = await before.serializeState();
+        await before.terminate();
+        const core = await factory.create({
+            doenetML,
+            flags: { maxNumAttempts: 0 },
+            savedState,
+        });
+        const a = await componentIdx(core, "a");
         await core.dispatchAction({
             componentIdx: a,
             actionName: "submitAnswer",
@@ -564,6 +600,24 @@ describe("cells headless core", () => {
         expect(answer.stored.numSubmissions).toBe(0);
         expect(answer.creditAchievedIfSubmit).toBe(1);
         await core.terminate();
+
+        // Typed under the cap: refused, so there is nothing to grade.
+        const capped = await factory.create({
+            doenetML,
+            flags: { maxNumAttempts: 0 },
+        });
+        const [box] = (await capped.getAnswers())[0].inputs;
+        await capped.dispatchAction({
+            componentIdx: box.componentIdx,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "x" },
+        });
+        await capped.dispatchAction({
+            componentIdx: box.componentIdx,
+            actionName: "updateValue",
+        });
+        expect((await capped.getAnswers())[0].creditAchievedIfSubmit).toBe(0);
+        await capped.terminate();
     });
 
     // #3675: a container's check-work button.

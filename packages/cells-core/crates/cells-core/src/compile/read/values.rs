@@ -6,6 +6,7 @@
 use super::types::Typed;
 use crate::compile::*;
 use crate::components::PropType;
+use crate::program::TextRead;
 
 /// Reading the source, a value from its text: a literal or a reference, a math,
 /// a tuple, a point. Run by parsing for every record, and by a planner for what
@@ -24,7 +25,8 @@ impl<'a> SourceReader<'a> {
         // An element written where a value is read (ADR 0113): its type's
         // default prop.
         if d.kind(m) == NodeKind::Element {
-            return ComponentType::from_tag(d.str(m)).is_some_and(|ty| prop_is_text(ty, None));
+            return ComponentType::from_tag(d.str(m)).is_some_and(|ty| prop_is_text(ty, None))
+                || (self.value_elem(t, m)).is_some_and(|x| self.choice_is_text(t, x));
         }
         let names = d.macro_path(m);
         if names.is_empty() || names.len() > 2 {
@@ -42,6 +44,10 @@ impl<'a> SourceReader<'a> {
             && let Some((bt, be)) = self.iface_path_target(*cid, &[id])
         {
             return prop_is_text(self.outlined(bt).elems[be.index()].component_type, None);
+        }
+        // A choice of one text in each of its branches: the one shown.
+        if names.len() == 1 && !d.macro_has_index(m) && self.choice_is_text(cur_t, e) {
+            return true;
         }
         // A whole `<select type="text">`: the text it picks.
         if let (Body::Choice(_), [_]) = (&elem.body, names)
@@ -83,6 +89,15 @@ impl<'a> SourceReader<'a> {
         prop_is_text(elem.component_type, prop)
     }
 
+    /// Whether element `e` of template `t` is a choice each of whose
+    /// branches holds one text ([`Self::ones_of_choice`]).
+    pub(super) fn choice_is_text(&self, t: TemplateId, e: ElemId) -> bool {
+        self.ones_of_choice(t, e).is_some_and(|ones| {
+            ones.iter()
+                .all(|&(b, x)| prop_is_text(self.outlined(b).elems[x.index()].component_type, None))
+        })
+    }
+
     /// What planned ref `p`, planned from template `t`, reads: the typing
     /// stage's type of it (ADR 0076 §8), as planning reads values. `None`
     /// where the templates do not tell (an iteration of several
@@ -99,6 +114,33 @@ impl<'a> SourceReader<'a> {
             return false;
         };
         let ty = self.outlined(cur_t).elems[e.index()].component_type;
+        self.is_a_list(ar, p, ty)
+    }
+
+    /// [`Self::names_a_list`], in math: a name every case of a conditional
+    /// gives a list too (`$cc.x`, ADR 0143), of the type they share, and an
+    /// iteration's or a pick's.
+    pub(in crate::compile) fn names_a_list_anywhere(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        match self.static_target(ar, t, p) {
+            Some(_) => self.names_a_list(ar, t, p),
+            None => matches!(self.ref_target_type(ar, t, p),
+                Ok(Some(ty)) if self.is_a_list(ar, p, ty)),
+        }
+    }
+
+    /// Whether reference `p`, which names whole an element of type `ty`,
+    /// names a list ([`Self::names_a_list`]).
+    fn is_a_list(&self, ar: &Arenas, p: RefId, ty: ComponentType) -> bool {
+        let plan = &ar.refs[p.index()];
         matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_))
             || crate::components::values::over_value::is_over_value(ty)
             || crate::components::values::list::is_list(ty)
@@ -119,7 +161,7 @@ impl<'a> SourceReader<'a> {
     /// Whether reference `p` names, whole, a sampler or a selection of
     /// numbers that draws one: no count written, or a literal 1. The
     /// current core reads it as the one number drawn (LISTS-1.7).
-    fn draws_one(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+    pub(in crate::compile) fn draws_one(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
@@ -155,7 +197,7 @@ impl<'a> SourceReader<'a> {
         if self.record_responses(ar, t, p).is_some() {
             return true;
         }
-        if self.names_a_list(ar, t, p) {
+        if self.names_a_list_anywhere(ar, t, p) {
             return !self.draws_one(ar, t, p);
         }
         let plan = &ar.refs[p.index()];
@@ -204,10 +246,7 @@ impl<'a> SourceReader<'a> {
         let Some((cur_t, e)) = self.static_target(ar, t, p) else {
             return false;
         };
-        let el = &self.outlined(cur_t).elems[e.index()];
-        crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
-            && el.node != NodeId::NONE
-            && self.written_list(el.node) == Some(true)
+        self.input_holds_a_list(ar, cur_t, e) == Some(true)
     }
 
     /// Whether the input written at `node` says it holds a list (`list`),
@@ -229,27 +268,36 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         e: ElemId,
     ) -> bool {
+        self.input_holds_a_list(ar, t, e) == Some(false)
+    }
+
+    /// Whether element `e` of template `t`, an input that could hold a list,
+    /// holds one: as it says, else as what it extends does (LISTS-1.7,
+    /// #4680). None for anything else.
+    pub(in crate::compile) fn input_holds_a_list(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<bool> {
         let (mut t, mut e) = (t, e);
         // As many links as a chain of extends is followed elsewhere.
         for _ in 0..16 {
             let el = &self.outlined(t).elems[e.index()];
             if !crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type) {
-                return false;
+                return None;
             }
             if el.node != NodeId::NONE
                 && let Some(list) = self.written_list(el.node)
             {
-                return !list;
+                return Some(list);
             }
             let Some(p) = el.extend else {
-                return true;
+                return Some(false);
             };
-            let Some(next) = self.static_target(ar, t, p) else {
-                return false;
-            };
-            (t, e) = next;
+            (t, e) = self.static_target(ar, t, p)?;
         }
-        false
+        None
     }
 
     pub(in crate::compile) fn ref_value_kind(
@@ -288,11 +336,51 @@ impl<'a> SourceReader<'a> {
                 // An object with no value of its own to a reference (a
                 // vector, which its reader reads by its displacement).
                 None => return None,
+                // A selection or a sample of one math is that math
+                // (CHOICES-1.8), not the number a list of numbers' is.
+                Some(_)
+                    if let PropType::ListOf(item) = ty
+                        && PropType::Is(item).value_kind() == Some(ValueKind::Math)
+                        && plan.prop.is_none()
+                        && self.makes_one_value(ar, cur_t, e, 0) =>
+                {
+                    return Some(ValueKind::Math);
+                }
                 Some(_) => {}
             }
         }
         ty.value_kind()
             .or_else(|| self.ordered_entry_kind(ar, t, p))
+    }
+
+    /// The kind of the one value `p`, planned from template `t`, names of a
+    /// collection by an index: an entry of a list or a sort (`$so[2]`), or
+    /// the value an iteration or a pick is (`$r[2]`). None for any other
+    /// reference, and for an item that is no value.
+    pub(in crate::compile) fn one_entry_kind(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<EntryKind> {
+        let plan = &ar.refs[p.index()];
+        let one = match (&plan.entries[..], plan.steps.last()) {
+            ([EntryIndex { width: 1, .. }], _) => plan
+                .prop
+                .is_none_or(|rp| matches!(rp.sel, PropSel::At(PropAt::List))),
+            ([], Some(Step::Iter(_) | Step::Item(..))) => plan.prop.is_none(),
+            _ => false,
+        };
+        if !one || plan.then.is_some() {
+            return None;
+        }
+        match self.ref_value_kind(ar, t, p)? {
+            ValueKind::Number => Some(EntryKind::Number),
+            ValueKind::Text => Some(EntryKind::Text),
+            ValueKind::Boolean => Some(EntryKind::Boolean),
+            ValueKind::Math => Some(EntryKind::Math),
+            _ => None,
+        }
     }
 
     /// The kind of an entry `p` names of a `<sort>` or `<shuffle>`, whose
@@ -516,7 +604,31 @@ impl<'a> SourceReader<'a> {
                 ar.error_at(node, &Error::BadNumber { attr, text });
                 Ok(None)
             }
-            r => r.map(Some),
+            r => r.map(|v| {
+                let v = self.no_boolean(ar, t, v);
+                Some(self.number_of_text_ref(ar, t, v))
+            }),
+        }
+    }
+
+    /// Number `v` as an attribute reads it: one reference to a boolean is
+    /// a type mix, the blank with a warning at it, as in a number's content
+    /// (VALUES-1.4, #4541).
+    pub(in crate::compile) fn no_boolean(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        v: Source,
+    ) -> Source {
+        match v {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                if self.ref_value_kind(ar, t, p) == Some(ValueKind::Boolean) =>
+            {
+                let node = ar.refs[p.index()].node;
+                let message = boolean_as_number(&self.dast.macro_display(node));
+                ar.type_mix(node, &message)
+            }
+            v => v,
         }
     }
 
@@ -660,8 +772,23 @@ impl<'a> SourceReader<'a> {
         self.parse_math_text(ar, t, scope, &mt)
     }
 
-    /// The source for one scalar attribute value: literal, reference, or math.
+    /// The source for one scalar attribute value: literal, reference, or
+    /// math; a reference to a text the number it writes
+    /// ([`number_of_text_ref`](Self::number_of_text_ref)).
     pub(in crate::compile) fn plan_scalar(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Result<Source> {
+        let source = self.plan_scalar_as_held(ar, t, scope, nodes)?;
+        Ok(self.number_of_text_ref(ar, t, source))
+    }
+
+    /// [`plan_scalar`](Self::plan_scalar), a reference to a text left as it
+    /// is, for a planner that reads the text.
+    pub(in crate::compile) fn plan_scalar_as_held(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
@@ -686,6 +813,32 @@ impl<'a> SourceReader<'a> {
                 let id = self.plan_math(ar, t, scope, nodes)?;
                 Ok(self.plan_from_expr(ar, id))
             }
+        }
+    }
+
+    /// `source`, read where a number is: one reference to a text is the
+    /// number the text writes, NaN where it writes none, as a `<number>`
+    /// of it reads it (REFERENCES-2.2, VALUES-2.8), never the string's id
+    /// read as a number. Anything else is `source` itself.
+    pub(in crate::compile) fn number_of_text_ref(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        source: Source,
+    ) -> Source {
+        match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                if self.ref_value_kind(ar, t, p) == Some(ValueKind::Text) =>
+            {
+                Source::op(
+                    OpSpec::Sym(SymKind::TextAsNumber {
+                        nan: true,
+                        latex: false,
+                    }),
+                    vec![Arg::Ref(p, Sel::Whole)],
+                )
+            }
+            source => source,
         }
     }
 
@@ -739,6 +892,12 @@ impl<'a> SourceReader<'a> {
                         flush(&mut cur, &mut atoms);
                     }
                 }
+                // An evaluation (`$$f(1)`), read as math reads one.
+                NodeKind::Element if d.str(n) == "evaluate" => {
+                    cur.toks.push(Token::Cell(RefId::NONE));
+                    cur.macros.push(n);
+                    cur.word = None;
+                }
                 _ => {}
             }
         }
@@ -775,7 +934,7 @@ impl<'a> SourceReader<'a> {
                 (Some(word), _) if word.parse::<f64>().is_ok() => {
                     Source::given(word.parse::<f64>().expect("a number"))
                 }
-                (_, [Token::Cell(_)]) => {
+                (_, [Token::Cell(_)]) if d.kind(item.macros[0]) == NodeKind::Macro => {
                     let p = self.plan_ref(ar, t, scope, item.macros[0])?;
                     // A coordinate naming a math is the math where it gives
                     // no number, as in the content (`($m, 2)`).
@@ -870,7 +1029,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// A coordinate's source from its expression ([`Self::plan_from_expr`]).
-    /// One that is no number and reads nothing, `a`, keeps its text,
+    /// One that is no real number and reads nothing, `a`, keeps its text,
     /// which its symbolic number shows (#3441).
     pub(in crate::compile) fn plan_coord(
         &self,
@@ -879,7 +1038,13 @@ impl<'a> SourceReader<'a> {
         id: ExprId,
         toks: &[Token],
     ) -> Source {
-        if !ar.arena.is_numeric(id) && ar.arena.no_cells(id) {
+        // A number that is no real one, `sqrt(-1)`, is its math too, `i`
+        // (#3373).
+        let not_real = || {
+            use crate::compile::stages::plan::display::constant_expr;
+            !toks.is_empty() && constant_expr(&ar.arena, id).is_some_and(f64::is_nan)
+        };
+        if ar.arena.no_cells(id) && (!ar.arena.is_numeric(id) || not_real()) {
             ar.sym_text
                 .entry(id)
                 .or_insert_with(|| SymText::Spelled(expr::spelled(toks)));
@@ -909,7 +1074,13 @@ impl<'a> SourceReader<'a> {
             // Of a conditional, the case shown (CHOICES-1.8).
             let p = self.shown_by_choice(ar, t, p).unwrap_or(p);
             if self.reads_latex(ar, t, p, false) {
-                ar.latex_texts.insert(p);
+                ar.text_reads.insert(
+                    p,
+                    TextRead {
+                        latex: true,
+                        ..Default::default()
+                    },
+                );
             }
             // Of a value whose number is its expression evaluated (a math
             // input's `value`), the expression, and the number for a
@@ -935,29 +1106,50 @@ impl<'a> SourceReader<'a> {
             );
         }
         let source = self.plan_from_expr(ar, id);
+        // A number written with a named constant (`2e`) is one given, which
+        // a drag writes, as `2pi` is.
+        let source = match source {
+            Source::Flow(Flow::Math(id)) if ar.arena.no_cells(id) => {
+                match crate::compile::stages::plan::display::constant_expr(&ar.arena, id) {
+                    Some(v) if v.is_finite() => Source::given(v),
+                    _ => source,
+                }
+            }
+            source => source,
+        };
         self.exact_literal(ar, source, toks)
     }
 
     /// `source`, a coordinate's written as `toks`: a given number written
-    /// as no integer or decimal, `1/2`, has beside its number the text its
-    /// math is read from (ADR 0141); anything else as it is.
+    /// with a quotient or a name, `1/2`, `1.5e`, has beside its number the
+    /// text its math is read from (ADR 0141), which gives none where it
+    /// comes to a decimal; anything else as it is.
     pub(in crate::compile) fn exact_literal(
         &self,
         ar: &mut Arenas,
         source: Source,
         toks: &[Token],
     ) -> Source {
-        use std::f64::consts::{E, PI};
+        match source {
+            Source::Leaf(Leaf::Given(..)) => self.exact_text(ar, source, &expr::spelled(toks)),
+            source => source,
+        }
+    }
+
+    /// [`Self::exact_literal`] of a number written as `text`.
+    pub(in crate::compile) fn exact_text(
+        &self,
+        ar: &mut Arenas,
+        source: Source,
+        text: &str,
+    ) -> Source {
         match source {
             Source::Leaf(Leaf::Given(v, _))
                 if v.is_finite()
                     && v.fract() != 0.0
-                    && toks.iter().all(|tok| {
-                        !matches!(tok, Token::Num(n) if n.fract() != 0.0 && *n != PI && *n != E)
-                    }) =>
+                    && text.contains(|c: char| c == '/' || c.is_alphabetic()) =>
             {
-                let text = expr::spelled(toks);
-                Source::Leaf(Leaf::Given(v, ar.intern_literal(self.dast, &text)))
+                Source::Leaf(Leaf::Given(v, ar.intern_literal(self.dast, text)))
             }
             source => source,
         }
@@ -1003,11 +1195,11 @@ impl<'a> SourceReader<'a> {
         let Some(entries) = expr::tuple_entries(&toks) else {
             // Arithmetic over pairs and points (ADR 0083).
             if let Some([x, y]) = self.vector_point(ar, t, &toks)? {
-                return Ok([self.plan_from_expr(ar, x), self.plan_from_expr(ar, y)]);
+                return Ok([x, y].map(|id| self.plan_vector_coord(ar, t, id)));
             }
             return Err(Error::BadMath {
                 text: src.text(self.dast),
-                reason: "expected a tuple like (x, y)".into(),
+                reason: crate::error::NO_TUPLE.into(),
             });
         };
         let mut point = self.point_from_entries(ar, t, &entries, src)?;
@@ -1244,13 +1436,35 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> bool {
-        let plan = &ar.refs[p.index()];
         self.names_a_list_value(ar, t, p)
             || self.names_a_collect(ar, t, p)
             || self.names_iterations(ar, t, p, false)
-            || (plan.prop.is_some()
-                && plan.entries.is_empty()
-                && matches!(
+            || self.names_a_list_prop(ar, t, p)
+    }
+
+    /// Whether reference `p` names whole a property of several values
+    /// (`$pg.vertices`, `$sbs.widths`), written: a choice input that
+    /// selects several, named bare, is its value there (`<math>$ci</math>`).
+    pub(in crate::compile) fn names_a_list_prop(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        let Some(prop) = plan.prop else {
+            return false;
+        };
+        let bare_input =
+            prop.of.is_input()
+                && self.dast.kind(plan.node) == NodeKind::Macro
+                && self.dast.macro_path(plan.node).last().is_none_or(|&last| {
+                    prop.of.resolve_prop(self.dast.strings.get(last)).is_none()
+                });
+        !bare_input
+            && plan.entries.is_empty()
+            && (plan.then.is_none() && prop.is_points_as_math()
+                || matches!(
                     self.ref_type(ar, t, p),
                     Typed::Is(crate::components::PropType::ListOf(_))
                 ))
@@ -1310,6 +1524,20 @@ pub(in crate::compile) fn literal_value(text: &str) -> Option<Source> {
     } else {
         crate::compile::ir::expr::number_as_math(text).map(Source::given)
     }
+}
+
+/// The number an attribute that is a number writes in scientific notation
+/// and nothing else (`1e-6`, `2.5E3`), as the current core reads one. In
+/// content, and in an attribute that is a math, `e` is a letter
+/// (VALUES-2.8, math.scientific-notation).
+pub(in crate::compile) fn scientific_literal(text: &str) -> Option<f64> {
+    let (mantissa, exponent) = text.trim().split_once(['e', 'E'])?;
+    let digits = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
+    let whole = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+    let decimal = |b: u8| b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-');
+    (whole && mantissa.bytes().all(decimal))
+        .then(|| text.trim().parse().ok())
+        .flatten()
 }
 
 /// Whether prop `prop` (the default prop when `None`) of `component_type`
@@ -1398,12 +1626,49 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
+        // A name whose cases are all lists of one type of component.
+        if let Some(Step::Iface(cid, id)) = plan.steps.last()
+            && !id.is_empty()
+            && self.iface_collection(*cid, id).is_some()
+        {
+            let items: Vec<String> = self
+                .choice(*cid)
+                .branches
+                .iter()
+                .map(|&b| match self.iface_hit(b, id) {
+                    NameHit::One(x) if self.is_written_list(b, x) => {
+                        self.list_item_not_a_value(b, x)
+                    }
+                    _ => None,
+                })
+                .collect::<Option<_>>()?;
+            return Some(NotAValue {
+                form: "list",
+                item_type: items.into_iter().next()?,
+            });
+        }
+        // An iteration of a repeat (`$r[1]`): what it holds (LISTS-2.5).
+        if let [.., Step::Elem(x), Step::Iter(_)] = plan.steps[..] {
+            let mut rt = self.template_up(t, plan.hops);
+            // A repeat inside another names an iteration by a path this
+            // doesn't follow.
+            if plan.steps.len() > 2 {
+                return None;
+            }
+            let Body::Repeat { template } = self.outlined(rt).elems[x.index()].body else {
+                return None;
+            };
+            rt = template;
+            return Some(NotAValue {
+                form: "one",
+                item_type: self.content_not_a_value(rt, &self.outlined(rt).children, 0)?,
+            });
+        }
         let (rt, re) = self.static_target(ar, t, p)?;
         if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
             return None;
         }
         let el = &self.outlined(rt).elems[re.index()];
-        let ty = el.component_type;
         if let Body::Choice(cid) = el.body {
             let item = self
                 .choice(cid)
@@ -1415,40 +1680,49 @@ impl<'a> SourceReader<'a> {
                 item_type: item,
             });
         }
-        // A `<list>` of what has no value is outlined as what holds them,
-        // not a list of values: read by its items.
-        let written_list = el.node != NodeId::NONE
-            && self.dast.kind(el.node) == NodeKind::Element
-            && self.dast.str(el.node) == "list";
-        if !written_list && let Some(item) = self.elem_not_a_value(rt, re, 0) {
-            return Some(NotAValue {
-                form: "one",
-                item_type: item,
-            });
-        }
-        if written_list {
-            let no_value = ty.default_prop().is_none() && ty.value_sel().is_none();
-            let item = el.children.iter().find_map(|c| match *c {
-                Child::Elem(k) => self.elem_not_a_value(rt, k, 0).or_else(|| {
-                    // Content that shows a text (a `<label>`) is no item
-                    // a function takes either, as the current core's.
-                    let ty = self.outlined(rt).elems[k.index()].component_type;
-                    ty.typing()
-                        .is_some_and(|ty| {
-                            no_value
-                                && ty.kind == crate::components::types::TypeKind::Content
-                                && ty.stands_in.is_none_or(|s| s.ty().tag() != "math")
-                        })
-                        .then(|| "content".to_string())
-                }),
-                _ => None,
-            })?;
+        if self.is_written_list(rt, re) {
             return Some(NotAValue {
                 form: "list",
-                item_type: item,
+                item_type: self.list_item_not_a_value(rt, re)?,
             });
         }
-        None
+        Some(NotAValue {
+            form: "one",
+            item_type: self.elem_not_a_value(rt, re, 0)?,
+        })
+    }
+
+    /// Whether element `e` of `t` is written as a `<list>`. One of what has
+    /// no value is outlined as what holds them, not a list of values, so it
+    /// is read by its items.
+    fn is_written_list(&self, t: TemplateId, e: ElemId) -> bool {
+        let node = self.outlined(t).elems[e.index()].node;
+        node != NodeId::NONE
+            && self.dast.kind(node) == NodeKind::Element
+            && self.dast.str(node) == "list"
+    }
+
+    /// What an item of the written list `e` of `t` is, when it is no value
+    /// a function takes.
+    fn list_item_not_a_value(&self, t: TemplateId, e: ElemId) -> Option<String> {
+        let el = &self.outlined(t).elems[e.index()];
+        let ty = el.component_type;
+        let no_value = ty.default_prop().is_none() && ty.value_sel().is_none();
+        el.children.iter().find_map(|c| match *c {
+            Child::Elem(k) => self.elem_not_a_value(t, k, 0).or_else(|| {
+                // Content that shows a text (a `<label>`) is no item a
+                // function takes either, as the current core's.
+                let ty = self.outlined(t).elems[k.index()].component_type;
+                ty.typing()
+                    .is_some_and(|ty| {
+                        no_value
+                            && ty.kind == crate::components::types::TypeKind::Content
+                            && ty.stands_in.is_none_or(|s| s.ty().tag() != "math")
+                    })
+                    .then(|| "content".to_string())
+            }),
+            _ => None,
+        })
     }
 
     /// Whether reference `p`, planned from `t` and written, names whole
@@ -1620,7 +1894,7 @@ impl SourceReader<'_> {
 
 /// Whether a component of type `ty` named whole in brackets in math is the
 /// items of a list there (LISTS-2.9).
-pub(super) fn is_a_list(ty: crate::components::ComponentType) -> bool {
+pub(in crate::compile) fn is_a_list(ty: crate::components::ComponentType) -> bool {
     matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_))
         || crate::components::values::over_value::is_over_value(ty)
         || crate::components::values::list::is_list(ty)

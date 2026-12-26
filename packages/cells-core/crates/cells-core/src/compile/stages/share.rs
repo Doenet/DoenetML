@@ -396,7 +396,13 @@ impl Share<'_> {
         let class = self.c.expr_class[expr.index()].get();
         let sym = match self.c.sym_text.get(&expr) {
             None => String::new(),
-            Some(SymText::Leaf(p)) => format!("\u{1}{}", self.refs.class(&self.c.refs, *p)),
+            // A text two maths read by different settings is two maths
+            // (#4049).
+            Some(text @ (SymText::Leaf(p) | SymText::Piece(p))) => {
+                let read = self.c.text_reads.get(p);
+                let piece = matches!(text, SymText::Piece(_));
+                format!("\u{1}{}{read:?}{piece}", self.refs.class(&self.c.refs, *p))
+            }
             Some(SymText::Spelled(s)) => format!("\u{2}{s}"),
             Some(SymText::SpelledAs(s, opts)) => format!("\u{2}{s}\u{3}{opts:?}"),
             Some(SymText::Nodes { nodes, plans, opts }) => {
@@ -460,7 +466,7 @@ impl Share<'_> {
             // 0018): two such are two values a student can write apart
             // (INTERACTION-1.2), never one.
             // A tuple's entry is its own (ADR 0064 §1): not shared yet.
-            Flow::MathEntry(_) => return None,
+            Flow::MathEntry(_) | Flow::WrittenEntry(_) => return None,
             Flow::Math(x) | Flow::MathHandle(x, _) | Flow::MathValue(x) | Flow::SymExpr(x, _)
                 if matches!(self.c.arena.get(*x), Expr::Num(_)) =>
             {
@@ -689,7 +695,7 @@ impl Share<'_> {
                     .flatten()
                     .map(|&(k, o)| (k, class[nodes.uf.find(o) as usize]))
                     .collect();
-                out_sig.sort_unstable_by_key(|o| o.0);
+                out_sig.order_by_key(|o| o.0);
                 let key = (
                     cands[ci].what,
                     ins,

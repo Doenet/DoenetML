@@ -95,8 +95,8 @@ expectedFailures:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
-            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after the load: unexpected info cells-setting-default at "xMin=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
 ```
 
 ```yaml case
@@ -159,8 +159,8 @@ expectedFailures:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
-            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
-            - 'after step 2 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after the load: unexpected info cells-setting-default at "xMin=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
 ```
 
 ### graph.crossed-bounds: bounds that cross are kept as written, with a warning at the graph
@@ -253,9 +253,9 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
-            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
-            - 'after step 2 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after the load: unexpected info cells-setting-default at "xMin=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
 ```
 
 ## Navigation
@@ -547,14 +547,6 @@ steps:
       expect:
           renders:
               free: { xMin: 0, xMax: 4, yMin: 0, yMax: 4 }
-expectedFailures:
-    cells:
-        ref: "#4067"
-        reason: "the extend is sent fixAxes false and $g2.fixAxes is 0, though the pan is refused"
-        fails:
-            - "after the load: renders g2: navigable"
-            - "after the load: renders g2: navigationBar"
-            - "after the load: $g2.fixAxes is"
 ```
 
 ```yaml case
@@ -577,16 +569,6 @@ steps:
       expect:
           renders:
               free: { xMin: 0, xMax: 4, yMin: 0, yMax: 4 }
-expectedFailures:
-    cells:
-        ref: "#4067"
-        reason: "the copy has no fixAxes, and the pan moves it"
-        fails:
-            - "after the load: renders g3: navigable"
-            - "after step 1 (navigate): renders g3: xMin"
-            - "after step 1 (navigate): renders g3: xMax"
-            - "after step 1 (navigate): renders g3: yMin"
-            - "after step 1 (navigate): renders g3: yMax"
 ```
 
 ```yaml case
@@ -1021,36 +1003,6 @@ expectedFailures:
             - "after step 10 (navigate): renders free: yMin"
             - "after step 10 (navigate): renders free: yMax"
             - "after step 11 (reload): renders free: navigable"
-    cells:
-        ref: "#4076, #3320"
-        reason: "every on/off setting refuses the change; $g.displayXAxis is 1"
-        fails:
-            - "after step 1 (setBoolean): renders g: xAxis"
-            - "after step 2 (setBoolean): renders g: yAxis"
-            - "after step 3 (setBoolean): renders g: xTickLabels"
-            - "after step 4 (setBoolean): renders g: yTickLabels"
-            - "after step 5 (setBoolean): renders g: xTicks"
-            - "after step 6 (setBoolean): renders g: yTicks"
-            - "after step 7 (setBoolean): renders g: border"
-            - "after step 8 (setBoolean): renders g: navigationBar"
-            - "after step 9 (setBoolean): renders free: navigable"
-            - "after step 9 (setBoolean): renders free: navigationBar"
-            - "after step 9 (setBoolean): $free.fixAxes is"
-            - "after step 10 (navigate): renders free: xMin"
-            - "after step 10 (navigate): renders free: xMax"
-            - "after step 10 (navigate): renders free: yMin"
-            - "after step 10 (navigate): renders free: yMax"
-            - "after step 11 (reload): renders g: xAxis"
-            - "after step 11 (reload): renders g: yAxis"
-            - "after step 11 (reload): renders g: xTicks"
-            - "after step 11 (reload): renders g: yTicks"
-            - "after step 11 (reload): renders g: xTickLabels"
-            - "after step 11 (reload): renders g: yTickLabels"
-            - "after step 11 (reload): renders g: border"
-            - "after step 11 (reload): renders g: navigationBar"
-            - "after step 11 (reload): renders free: navigable"
-            - "after step 11 (reload): $g.displayXAxis is"
-            - "after step 11 (reload): $g.showBorder is"
 ```
 
 ```yaml case
@@ -1165,13 +1117,6 @@ steps:
       expect:
           renders:
               g: { xMin: -8, width: 425px, aspectRatio: 1 }
-expectedFailures:
-    cells:
-        ref: "#4076"
-        reason: "$g.size takes the change, though the graph isn't redrawn"
-        fails:
-            - "after step 1 (typeText): ts shows"
-            - "after step 1 (typeText): $g.size is"
 ```
 
 ```yaml case
@@ -1346,13 +1291,6 @@ doenetML: <graph name="g" grid="1,2"/>
 expect:
     renders:
         g: { grid: [1, 2] }
-expectedFailures:
-    cells:
-        ref: "#4069"
-        reason: "the grid is split at spaces only: no grid, with a warning"
-        fails:
-            - "after the load: renders g: grid"
-            - 'after the load: unexpected error cells-bad-keyword at "grid=\"1,2\""'
 ```
 
 ```yaml case
@@ -1541,14 +1479,9 @@ steps:
     - { do: typeText, name: t, value: "none", expect: { renders: { h: { grid: none } } } }
 expectedFailures:
     cells:
-        ref: "#4069"
-        reason: "a grid with a comma is not read"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile, so it is there while the text gives a grid too"
         fails:
-            - "after the load: renders k: grid"
-            - 'after the load: unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
-            - 'after step 1 (setBoolean): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
-            - 'after step 2 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
-            - 'after step 3 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
             - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
             - 'after step 1 (setBoolean): unexpected info cells-setting-default at "grid=\"$t\""'
             - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
@@ -1711,13 +1644,6 @@ expectedFailures:
     js:
         ref: "#4006"
         reason: "a size property shows nothing"
-        fails:
-            - "after the load: $g1.width is"
-            - "after the load: $g2.width is"
-            - "after the load: $g3.width is"
-    cells:
-        ref: "#4078"
-        reason: "$g.width is a number of pixels"
         fails:
             - "after the load: $g1.width is"
             - "after the load: $g2.width is"
@@ -2015,8 +1941,8 @@ expectedFailures:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
-            - 'after the load: unexpected info cells-bound-default at "xMax=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMax=\"$n\""'
+            - 'after the load: unexpected info cells-setting-default at "xMax=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xMax=\"$n\""'
 ```
 
 ### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page
@@ -2259,12 +2185,6 @@ expect:
     shows: "[graph: point]"
     diagnostics:
         - { level: warning, marks: "<graph><point>(1,2)</point>hello<p>para</p><section>sec</section></graph>" }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning, and the paragraph and the section are drawn in the graph"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2850,12 +2770,6 @@ steps:
       expect:
           renders:
               free: { anchor: [-1, -2] }
-expectedFailures:
-    cells:
-        ref: "#4237"
-        reason: "a drag moves the text with draggable=false and the number with fixLocation, and fixed and fixLocation aren't sent"
-        fails:
-            - "after step 1 (drag): renders a: anchor"
 ```
 
 ```yaml case
@@ -3005,14 +2919,6 @@ steps:
               m: { movable: true }
               e: { movable: true }
               d: { movable: true }
-expectedFailures:
-    cells:
-        ref: "#4414, #4237"
-        reason: "a value's drag (moveMath) is not refused when its draggable, given by an input, is false: the adapter's anchor move doesn't ask is_drag_refused (prototype team)"
-        fails:
-            - "after step 9 (drag): renders m: anchor"
-            - "after step 10 (drag): renders e: anchor"
-            - "after step 11 (drag): renders d: anchor"
 ```
 
 ```yaml case
@@ -3080,18 +2986,6 @@ steps:
     - { do: typeMath, name: bd, value: "(-8,-7)", expect: { renders: { d: { anchor: [6, 7] } } } }
     - { do: typeMath, name: a, value: "(1,2)", expect: { renders: { m: { anchor: [1, 2] } } } }
     - { do: typeText, name: pos, value: top, expect: { renders: { m: { positionFromAnchor: top } } } }
-expectedFailures:
-    cells:
-        ref: "#4414, #4237"
-        reason: "an input bound to an m's, an me's or an md's positionFromAnchor doesn't write it: an echo takes no write"
-        fails:
-            - 'after step 2 (typeText): renders m2: positionFromAnchor'
-            - 'after step 4 (typeText): renders e: positionFromAnchor'
-            - 'after step 6 (typeText): renders d: positionFromAnchor'
-            - 'after step 9 (typeText): renders m2: positionFromAnchor'
-            - 'after step 11 (typeText): renders e: positionFromAnchor'
-            - 'after step 13 (typeText): renders d: positionFromAnchor'
-            - 'after step 19 (typeText): renders m2: positionFromAnchor'
 ```
 
 ```yaml case
@@ -3143,14 +3037,6 @@ steps:
     - { do: setBoolean, name: bdfl, value: false, expect: { showsOf: [{ name: p, shows: "true false true true false true true false false" }], renders: { d: { movable: true } } } }
     - { do: setBoolean, name: bdf, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true false true" }], renders: { d: { movable: false } } } }
     - { do: drag, name: d, to: [9, 9], expect: { renders: { d: { anchor: [-5, -6] } } } }
-expectedFailures:
-    cells:
-        ref: "#4414, #4237"
-        reason: "a value's drag (moveMath) is not refused when its draggable, given by a bound input, is false: the adapter's anchor move doesn't ask is_drag_refused (prototype team)"
-        fails:
-            - 'after step 2 (drag): renders m: anchor'
-            - 'after step 12 (drag): renders e: anchor'
-            - 'after step 22 (drag): renders d: anchor'
 ```
 
 ```yaml case
@@ -3375,16 +3261,6 @@ steps:
     - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
     - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
     - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
-expectedFailures:
-    cells:
-        ref: "#4238, #4237, #4665, #4666"
-        reason: "a positionFromAnchor from an input is read as center; draggable, fixed and fixLocation from inputs don't hold the math, and fixLocation doesn't refuse a bound anchor; a drag writes back only the x of an anchor from an input; a math has no draggable property (an error at the reference, and the bound input is false)"
-        fails:
-            - "after step 6 (typeText): renders item2: positionFromAnchor"
-            - "after step 9 (drag): renders item1: anchor"
-            - "after step 10 (drag): renders item2: anchor"
-            - "after step 22 (typeText): renders item2: positionFromAnchor"
-            - "after step 28 (typeText): renders item2: positionFromAnchor"
 ```
 
 ```yaml case
@@ -3438,16 +3314,6 @@ steps:
     - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
     - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
     - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
-expectedFailures:
-    cells:
-        ref: "#3508, #4238, #4237, #4665"
-        reason: "a number has no anchor or draggable property (an error at each reference, and the bound inputs are empty or false); a positionFromAnchor from an input is read as center; draggable, fixed and fixLocation from inputs don't hold the number; a drag writes back only the x of an anchor from an input"
-        fails:
-            - 'after step 6 (typeText): renders item2: positionFromAnchor'
-            - 'after step 9 (drag): renders item1: anchor'
-            - 'after step 10 (drag): renders item2: anchor'
-            - 'after step 22 (typeText): renders item2: positionFromAnchor'
-            - 'after step 28 (typeText): renders item2: positionFromAnchor'
 ```
 
 ```yaml case
@@ -3512,12 +3378,6 @@ steps:
       expect:
           renders:
               ti: { positionFromAnchor: top }
-expectedFailures:
-    cells:
-        ref: "#4237, #4253"
-        reason: "a drag moves a boolean input held by draggable=\"false\" (#4237), and positionFromAnchor from an input is read as unwritten (#4253)"
-        fails:
-            - "after step 3 (drag): renders bi: anchor is"
 ```
 
 ```yaml case
@@ -3567,12 +3427,6 @@ steps:
       value: true
       expect:
           references: [{ ref: $ti2.disabled, value: true }]
-expectedFailures:
-    cells:
-        ref: "#4252"
-        reason: "a text input takes no disabled, and a text input and a button have no disabled property"
-        fails:
-            - "after step 5 (setBoolean): $uv.disabled is"
 ```
 
 ```yaml case
@@ -3665,15 +3519,6 @@ steps:
     - { do: typeText, name: pos2, value: left, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
     - { do: setBoolean, name: dis1, value: true, expect: { references: [ { ref: $item1.disabled, value: true } ] } }
     - { do: setBoolean, name: dis2, value: false, expect: { references: [ { ref: $item2.disabled, value: true } ] } }
-expectedFailures:
-    cells:
-        ref: "#4110, #4252"
-        reason: "a drag of a button whose anchor is bound to an input, or that fixLocation holds, moves it where the case keeps it, and its disabled read from an input differs"
-        fails:
-            - "a1 shows"
-            - "renders item1: anchor is"
-            - "renders item2: anchor is"
-            - "$item2.disabled is"
 ```
 
 ```yaml case
@@ -3886,14 +3731,6 @@ steps:
       value: false
       expect:
           references: [{ ref: $u.disabled, value: true }]
-expectedFailures:
-    cells:
-        ref: "#2985, #4153"
-        reason: "a text input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
-        fails:
-            - 'renders ti'
-            - 'renders u'
-            - 'after step 1 (drag): a shows'
 ```
 
 ```yaml case
@@ -4106,14 +3943,6 @@ steps:
       value: false
       expect:
           references: [{ ref: $u.disabled, value: true }]
-expectedFailures:
-    cells:
-        ref: "#2985, #4153"
-        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
-        fails:
-            - 'renders ti'
-            - 'renders u'
-            - 'after step 1 (drag): a shows'
 ```
 
 ```yaml case
@@ -4179,15 +4008,6 @@ steps:
     - { do: typeText, name: pos, value: right, expect: { renders: { c1: { positionFromAnchor: right }, t1: { positionFromAnchor: right } } } }
     - { do: setBoolean, name: bdis, value: false, expect: { references: [{ ref: $c2.disabled, value: true }] } }
     - { do: setBoolean, name: tbdis, value: false, expect: { references: [{ ref: $t2.disabled, value: true }] } }
-expectedFailures:
-    cells:
-        ref: "#4110, #4252"
-        reason: "a drag of a button whose anchor is bound to an input, or that fixLocation holds, moves it where the case keeps it, and its disabled read from an input differs"
-        fails:
-            - "renders c1: anchor is"
-            - "renders t2: anchor is"
-            - "$c2.disabled is"
-            - "$t2.disabled is"
 ```
 
 ```yaml case

@@ -119,6 +119,8 @@ component! {
     // the colors its heading bar shows its progress in (the steps of a
     // cascade inside take them, ADR 0062).
     presentation {
+        // Its heading's depth (section.depth).
+        level,
         boxed,
         completedColor,
         inProgressColor,
@@ -137,12 +139,10 @@ component! {
         r#type: Text,
         // The digits its credit shows where a reference reads it.
         displayDigitsForCreditAchieved: Text,
-        aggregateScores: LiteralFlag,
+        aggregateScores: OptFlag,
         includeParentNumber: LiteralFlag,
         asList: LiteralFlag,
         renameTo: Text,
-        // Its heading's depth, as written (section.depth); the view reads it.
-        level: Text,
         // Which words its title shows (ADR 0058); the renderer reads them
         // for its heading too.
         includeAutoName: LiteralFlag,
@@ -154,6 +154,8 @@ component! {
         startOpen: Flag(true),
         sectionWideCheckWork: OptFlag,
         maxNumAttempts: Value,
+        // Read by the answers in it (`nearest_attr`, #3221).
+        disableAfterCorrect: LiteralFlag,
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
         // Whether it is a distractor of the `<pretzel>` it is in, which
@@ -364,13 +366,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A step of a cascade aggregates only when its author says so: the
     // cascade tracks its steps' progress and does not change how the
     // document is scored (ANSWERS-1.5, amended by #2808).
-    let aggregate = check_work::aggregates(
-        &tag,
-        attrs.aggregateScores,
+    let aggregating = check_work::aggregates(
+        ctx,
+        &mut wiring,
+        attrs.aggregateScores.clone(),
         section_tag.aggregates_scores,
         check.literal,
-    )?;
-    check_work::warn_unused_weight(ctx, aggregate);
+        at.sectionWideCheckWork,
+    );
     let include = flag(
         "includeParentNumber",
         attrs.includeParentNumber,
@@ -383,9 +386,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let rename_to = match &attrs.renameTo {
         Some(_) if !section_tag.as_list => {
             ctx.error_not_boxing(
-                &Error::Unsupported(format!(
-                    "'renameTo' on a <{tag}>: only a <problems> or an <exercises> takes it"
-                ))
+                &Error::UnsupportedFor {
+                    reason: "renameTo",
+                    message: format!(
+                        "'renameTo' on a <{tag}>: only a <problems> or an <exercises> takes it"
+                    ),
+                }
                 .at_attr("renameTo"),
             );
             None
@@ -410,15 +416,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(boxed) = unwritten_boxed(ctx, &tag, tag == "objectives")? {
         wiring.replace(at.boxed, Source::constant(boxed));
     }
+    // A section that does not aggregate carries no weight: its answers
+    // count on their own (ANSWERS-1.5).
+    let (aggregate, weight_written) =
+        aggregating.wires(&mut wiring, at.aggregateScores, attrs.weight.clone());
     wiring.set_planned(Planned {
-        // A section that does not aggregate carries no weight: its answers
-        // count on their own (ANSWERS-1.5).
-        weightWritten: if aggregate {
-            attrs.weight.unwrap_or(Source::given(1.0)).into()
-        } else {
-            Wire::constant(0.0)
-        },
-        aggregateScores: Wire::constant(f64::from(aggregate)),
+        weightWritten: weight_written,
+        aggregateScores: aggregate,
         includeParentNumber: Wire::constant(include),
         label: Wire::constant(label as f64),
         listItem: Wire::constant(f64::from(section_tag.list_item)),

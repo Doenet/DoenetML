@@ -111,9 +111,12 @@ direction says; `curve.bezier.test.ts` reads `vectorControlDirections`,
    `$c.previousControls[k]`, `[k][2]` to `$c.nextControls[k]`, and
    `$c.controlVectors[k][j][i]` (or `.x`, `.y`) to its coordinate; the
    member index must be a literal (a dynamic-index error otherwise),
-   and a group with fewer than two indices (`$c.controlVectors[k]`,
-   `$c.controlVectors`: both sides at a point, or every vector) is refused
-   `cells-unsupported` (below). A group is no prop of the type table. A
+   and a group with one index (`$c.controlVectors[k]`: both sides at a
+   point) is refused `cells-unsupported` (below). A group with none
+   (`$c.controlVectors`: every vector) is a prop of the type table (amended
+   2026-12-25, option (a) below): one math, the list of each point's two
+   sides in turn, as the critical points are, made only where a document
+   reads it. A
    written control vector may be a lone reference to a vector
    (`<vector>$c.controlVectors[1][2]</vector>`), its two coordinates. The
    bridge sends a spline's `numericalControlPoints` (pairing
@@ -164,8 +167,8 @@ direction says; `curve.bezier.test.ts` reads `vectorControlDirections`,
 - The JavaScript core's default direction is `symmetric` even for two
   written vectors; the cells core followed it, where it read `both` before.
 - Not done, by cause (`curve.bezier.test.ts`):
-  - **Both sides at a point, or every control vector**
-    (`$c.controlVectors[k]`, `$c.controlVectors`; part of 2 tests, one
+  - **Both sides at a point**
+    (`$c.controlVectors[k]`; `$c.controlVectors` is done; part of 2 tests, one
     also interleaving text vectors, below, and one also a
     `<vectorList>`): refused `cells-unsupported`, a design question this
     ADR leaves open (below).
@@ -186,6 +189,9 @@ direction says; `curve.bezier.test.ts` reads `vectorControlDirections`,
     `usedDefault` (1 test); a `<point>` inside math (PLACEMENT-1.1, on hold; 1
     test); and a through point by an index that is no literal shown in
     text, with a curve's critical points (1 test).
+
+  The question of a group read whole is settled (2026-12-25) as (a), in the
+  form of a math that holds the list; one with one index stays (c).
 
   The open question, a reference to a group with fewer indices than its
   depth (`$c.controlVectors[k]`, the current core a list of the point's

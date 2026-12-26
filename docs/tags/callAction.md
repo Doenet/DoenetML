@@ -78,19 +78,6 @@ steps:
     - do: reload
       expect:
           shows: "[graph: point, point, point] [graph: point, point, point] (1, 2), (3, 4), (3, 4) Add"
-expectedFailures:
-    cells:
-        ref: "#3013"
-        reason: "an extend of the target is refused: the added children, made by outlining, have no DoenetML to be rebuilt from in a copy (cells-uncopyable-type)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<graph name=\"g2\" extend=\"$g\"/>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-uncopyable-type at "<graph name=\"g2\" extend=\"$g\"/>"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected error cells-uncopyable-type at "<graph name=\"g2\" extend=\"$g\"/>"'
-            - "after step 3 (reload): shows"
-            - 'after step 3 (reload): unexpected error cells-uncopyable-type at "<graph name=\"g2\" extend=\"$g\"/>"'
 ```
 
 ```yaml case

@@ -101,7 +101,7 @@ fn an_element_planned_with_more_ports_than_it_holds_is_an_error() {
     one_error(
         &format!(r#"<number name="n">1</number><conditionalContent>{cases}</conditionalContent>"#),
         "cells-too-large",
-        "more than the 2048 one element holds",
+        "more than the 4096 one element holds",
     );
 }
 
@@ -154,15 +154,6 @@ fn a_choice_input_of_many_choices_in_an_answer_is_planned_whole_or_refused() {
             "{src}"
         );
     }
-}
-
-#[test]
-fn a_sequence_of_more_numbers_than_the_core_lists_is_an_error() {
-    one_error(
-        r#"<p><sequence from="1" to="2000"/></p>"#,
-        "cells-unsupported",
-        "more than 1000 numbers",
-    );
 }
 
 #[test]

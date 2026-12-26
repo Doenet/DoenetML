@@ -4,6 +4,18 @@
 
 use crate::compile::*;
 
+const REFS: &str = "referencesAreFunctionSymbols";
+
+/// The attributes that say how a math's text is read, as
+/// [`SourceReader::math_read_again`] takes them.
+pub(in crate::compile) const TEXT_READS: [&str; 5] = [
+    "format",
+    "splitSymbols",
+    "functionSymbols",
+    "parseScientificNotation",
+    REFS,
+];
+
 /// What tells apart the values an answer records (ADR 0098): the element
 /// a reference names, in its template, and the prop it reads; or, for a
 /// reference through an index, its path as `Reader::value_key` writes
@@ -246,7 +258,12 @@ impl SourceReader<'_> {
                 .trim()
                 .eq_ignore_ascii_case("videowatched")
         {
-            return Err(Error::Unsupported("<answer type=\"videoWatched\">".into()));
+            // The parser writes its award, whose credit is the fraction of the
+            // video watched, and what shows and submits it (`answerSugar`).
+            // One it couldn't write has its error in it. It has read these.
+            self.dast.attr(el, "video");
+            self.dast.attr(el, "videoCreditLabel");
+            return Ok(false);
         }
         let text = match self.decided_kind(t, e, el) {
             Some(kind) => kind == AnswerType::Text,
@@ -366,8 +383,8 @@ impl SourceReader<'_> {
 
     /// How answer `el` reads its math text and what is typed into the
     /// input it makes (ADR 0098): with a literal `splitSymbols="false"`,
-    /// multi-letter symbols whole; one written with a reference is
-    /// refused.
+    /// multi-letter symbols whole; one written with a reference is as if
+    /// not written, with an error at it (TYPES-2.5).
     pub(in crate::compile) fn answer_math_read(&self, el: NodeId) -> Result<Option<MathRead>> {
         self.math_read_over(&[el])
     }
@@ -381,38 +398,105 @@ impl SourceReader<'_> {
                 .copied()
                 .find(|&el| self.dast.attr_peek(el, name).is_some())
         };
-        // A literal flag, else refused (only a literal is modelled).
-        let flag = |name: &str, on_when: fn(&str) -> bool| -> Result<bool> {
-            let Some(a) = writes(name).and_then(|el| self.dast.attr(el, name)) else {
-                return Ok(false);
-            };
-            match self.attr_text(a) {
-                Some(text) => Ok(on_when(text.trim())),
-                None => Err(Error::Unsupported(format!(
-                    "{name} on an answer or an award written with a reference: only a literal is modelled"
-                ))),
-            }
+        // A literal flag. One written with a reference is left unread, an
+        // error at it, and its math read without it (#2986, #2990).
+        let flag = |name: &str, on_when: fn(&str) -> bool| {
+            let (el, a) = writes(name).and_then(|el| Some((el, self.dast.attr_peek(el, name)?)))?;
+            let text = self.attr_text(a)?;
+            self.dast.attr(el, name);
+            Some(on_when(text.trim()))
         };
-        let no_split = flag("splitSymbols", |t| t.eq_ignore_ascii_case("false"))?;
-        // `parseScientificNotation` (#2986): `2E3` is 2000. One written
-        // with a reference is left unread, an error at the answer, and its
-        // math read without it.
-        let literal = writes("parseScientificNotation")
-            .and_then(|el| self.dast.attr_peek(el, "parseScientificNotation"))
-            .is_some_and(|a| self.attr_text(a).is_some());
-        let scientific = literal
-            && flag("parseScientificNotation", |t| {
-                !t.eq_ignore_ascii_case("false")
-            })?;
-        if !no_split && !scientific {
+        let no_split = flag("splitSymbols", |t| t.eq_ignore_ascii_case("false")) == Some(true);
+        // `parseScientificNotation` (#2986): `2E3` is 2000.
+        let scientific = flag("parseScientificNotation", |t| {
+            !t.eq_ignore_ascii_case("false")
+        }) == Some(true);
+        // What only a `<math>` that is the content writes: its `format`
+        // and `functionSymbols` (#4484).
+        let text = |name: &str| {
+            writes(name)
+                .and_then(|el| self.dast.attr(el, name))
+                .and_then(|a| self.attr_text(a))
+        };
+        let latex = text("format").is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
+        let function_symbols = text("functionSymbols").map(|s| {
+            s.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|f| !f.is_empty())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        });
+        if !no_split && !scientific && !latex && function_symbols.is_none() {
             return Ok(None);
         }
         Ok(Some(MathRead {
             opts: Some(crate::sym::ParseOpts {
+                latex,
                 no_split,
                 scientific,
+                function_symbols,
                 ..Default::default()
             }),
+        }))
+    }
+
+    /// The references in content `nodes`, by their place among them, that
+    /// attribute `a` (a `referencesAreFunctionSymbols`) lists: each one
+    /// written as one of its own.
+    pub(in crate::compile) fn references_listed(
+        &self,
+        a: crate::dast::AttrId,
+        nodes: &[NodeId],
+    ) -> Vec<u32> {
+        use crate::compile::{spell_math, spliced};
+        let d = self.dast;
+        let spelled = |nodes: &[NodeId]| -> Vec<String> {
+            (nodes.iter())
+                .filter(|&&n| d.kind(n) == NodeKind::Macro)
+                .map(|&n| spell_math(d, &[n]))
+                .collect()
+        };
+        let listed = spelled(d.attr_children(a));
+        (spelled(&spliced(d, nodes)).iter().enumerate())
+            .filter(|(_, n)| listed.contains(n))
+            .map(|(i, _)| i as u32)
+            .collect()
+    }
+
+    /// How a math whose text is read as `read` reads it where `els`, the
+    /// extends of it nearest first, write settings of their own
+    /// (REFERENCES-2.4): each as the nearest that writes it says, else as
+    /// `read` does. None where they write none. `nodes` is the text.
+    pub(in crate::compile) fn math_read_again(
+        &self,
+        els: &[NodeId],
+        read: Option<&MathRead>,
+        nodes: &[NodeId],
+    ) -> Result<Option<MathRead>> {
+        let d = self.dast;
+        let writes = |name: &str| (els.iter()).find_map(|&el| d.attr_peek(el, name));
+        let [format, split, functions, scientific, refs] = TEXT_READS.map(writes);
+        if [format, split, functions, scientific, refs] == [None; 5] {
+            return Ok(None);
+        }
+        let own = (self.math_read_over(els)?.and_then(|r| r.opts)).unwrap_or_default();
+        let mut opts = read.and_then(|r| r.opts.clone()).unwrap_or_default();
+        if format.is_some() {
+            opts.latex = own.latex;
+        }
+        if split.is_some() {
+            opts.no_split = own.no_split;
+        }
+        if functions.is_some() {
+            opts.function_symbols = own.function_symbols;
+        }
+        if scientific.is_some() {
+            opts.scientific = own.scientific;
+        }
+        if let Some(a) = refs {
+            opts.ref_functions = self.references_listed(a, nodes);
+        }
+        Ok(Some(MathRead {
+            opts: (!opts.is_default()).then_some(opts),
         }))
     }
 
@@ -542,6 +626,19 @@ impl SourceReader<'_> {
             }
             _ => None,
         }
+    }
+
+    /// The `<text>` outlining made for `el` in template `t`, and its type.
+    pub(in crate::compile) fn text_element(
+        &self,
+        t: TemplateId,
+        el: NodeId,
+    ) -> Option<(ElemId, ComponentType)> {
+        let elems = &self.outlined(t).elems;
+        let k = elems
+            .iter()
+            .position(|x| x.written() == el && x.component_type.plays(Role::TextValue))?;
+        Some((ElemId::from_index(k), elems[k].component_type))
     }
 
     /// Attributes of an answer or award that change how responses compare
@@ -696,6 +793,11 @@ impl SourceReader<'_> {
                 {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // One boxed as an error: the error is at it.
+                _ if ty.plays(Role::Refused) => {
+                    let of = self.outlined(t).elems[k.index()].written();
+                    return Err(Error::BoxedReferent(self.dast.str(of).to_string()));
+                }
                 other => {
                     return Err(Error::Unsupported(format!(
                         "a <{}> inside an <award>",
@@ -813,7 +915,8 @@ impl SourceReader<'_> {
                 boolean: None,
                 when_beside: true,
             }),
-            (None, true) => Err(Error::Unsupported("an empty <award>".into())),
+            // One with nothing in it, as a `<text>` or `<math>` in it with
+            // nothing (#4488), is compared with the empty text or the blank.
             _ => Ok(AwardForm {
                 superseded,
                 e: a,
@@ -889,6 +992,37 @@ impl SourceReader<'_> {
             return None;
         }
         self.path_key(ar, t, p, 0).map(ValueKey::Path)
+    }
+
+    /// The key of a list of texts or of booleans, which a response holds
+    /// entry by entry; none for any other value.
+    pub(in crate::compile) fn entries_key(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ValueKey> {
+        self.lists_words(ar, t, p)
+            .then(|| self.path_key(ar, t, p, 0).map(ValueKey::Path))?
+    }
+
+    /// Whether `p` names a list of texts or of booleans.
+    pub(in crate::compile) fn lists_words(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        use crate::components::PropType;
+        let Typed::Is(ty) = self.ref_type(ar, t, p) else {
+            return false;
+        };
+        let item = match ty {
+            PropType::ListOf(item) => Some(item),
+            PropType::Is(ty) => ty.list_item_type(),
+            _ => None,
+        };
+        item.is_some_and(|item| {
+            matches!(
+                PropType::Is(item).value_kind(),
+                Some(ValueKind::Text | ValueKind::Boolean)
+            )
+        })
     }
 
     /// The path reference `p`, planned from template `t`, takes, as text
@@ -1005,7 +1139,8 @@ impl SourceReader<'_> {
     /// reads it (#3680): at a `<conditionalContent>` each of whose cases
     /// holds one element, all of one type, the element its chosen case
     /// holds, through its interface (ADR 0076 §5), so the response is of
-    /// that type; else `p` itself.
+    /// that type; else `p` itself. With no else, its value, missing while
+    /// no case is shown: read by its default prop, never the case whole.
     pub(in crate::compile) fn through_cases_of_ones(
         &self,
         ar: &mut Arenas,
@@ -1020,11 +1155,20 @@ impl SourceReader<'_> {
             return p;
         };
         let rt = self.template_up(t, plan.hops);
-        let Some(cid) = self.reactive_choice_of_ones(rt, x) else {
+        let Some((cid, no_else)) = self.cases_of_ones(rt, x) else {
             return p;
         };
         let mut plan = plan.clone();
         plan.steps.push(Step::Iface(cid, Box::new([])));
+        if no_else {
+            let b = self.choice(cid).branches[0];
+            let one = self.one_elem(b);
+            let ty = one.map(|one| self.outlined(b).elems[one.index()].component_type);
+            let Some((ty, sel)) = ty.and_then(|ty| Some((ty, ty.default_sel()?))) else {
+                return p;
+            };
+            plan.prop = Some(RefProp::of(ty, sel));
+        }
         ar.push_ref(plan)
     }
 
@@ -1146,6 +1290,43 @@ impl SourceReader<'_> {
     /// written (ANSWERS-1.2): every input under it, in order, not into an
     /// answer in it. `None` for any other child, or one holding an award,
     /// which belongs to the answer itself.
+    /// Whether what sits in child `k` of an answer, a conditional or a
+    /// select or content holding one, has an input in a case, which only a
+    /// `<when>` reaches (`$cc.i`). `None` where a case holds an award,
+    /// which would be the answer's.
+    pub(in crate::compile) fn inputs_in_cases(&self, t: TemplateId, k: ElemId) -> Option<bool> {
+        self.inputs_in_cases_of(t, k, false)
+    }
+
+    fn inputs_in_cases_of(&self, t: TemplateId, k: ElemId, cased: bool) -> Option<bool> {
+        let el = &self.outlined(t).elems[k.index()];
+        let ty = el.component_type;
+        if cased && (ty.plays(Role::Award) || ty.plays(Role::When)) {
+            return None;
+        }
+        if ty.def().machinery == Some(Machinery::Answer) {
+            return Some(false);
+        }
+        if ty.response().is_some() {
+            return Some(cased && el.written() != NodeId::NONE);
+        }
+        let mut found = false;
+        if let Body::Choice(cid) = el.body {
+            for &b in &self.settled.choices[cid.index()].branches {
+                for c in &self.outlined(b).children {
+                    if let Child::Elem(c) = *c {
+                        found |= self.inputs_in_cases_of(b, c, true)?;
+                    }
+                }
+            }
+            return Some(found);
+        }
+        for c in self.elem_children(t, k) {
+            found |= self.inputs_in_cases_of(t, c, cased)?;
+        }
+        Some(found)
+    }
+
     pub(in crate::compile) fn inputs_inside(
         &self,
         t: TemplateId,
@@ -1157,6 +1338,11 @@ impl SourceReader<'_> {
         // A `<repeat>`: its inputs are each iteration's, a response per
         // iteration (`iteration_responses`), none the answer's own.
         if matches!(el.body, Body::Repeat { .. }) && el.written() != NodeId::NONE {
+            return Some(Vec::new());
+        }
+        // A conditional or a select: its inputs are its cases', each a
+        // response of the `<when>` that names it.
+        if matches!(el.body, Body::Choice(_)) && self.inputs_in_cases(t, k) == Some(true) {
             return Some(Vec::new());
         }
         let content = ty.typing().is_some_and(|x| x.kind == TypeKind::Content);

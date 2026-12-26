@@ -12,6 +12,7 @@ use super::region_between_curves::function_props;
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::Result;
 use crate::program::{Reduction, SymKind, VecOp};
 
@@ -60,10 +61,12 @@ component! {
         samples: by_planner { rendered, sampled: curve },
         // A polyline's, as the current core's (`CobwebPolyline` extends
         // `Polyline`): a drag moves no vertex but the one dragged, so
-        // these are its defaults, its vertices as draggable as it is.
+        // these are its defaults. Its vertices are as draggable as it is,
+        // unless `verticesDraggable` says otherwise: false stops every drag,
+        // as no drag moves the whole.
         preserveSimilarity: by_planner { boolean },
         allowDilation: by_planner { boolean },
-        verticesDraggable: by_planner { boolean },
+        verticesDraggable: by_planner { rendered, boolean },
         // Its length, the sum over its edges, and its center, the mean of
         // its vertices, each made only where read (ADR 0127).
         length: by_planner { derived },
@@ -80,8 +83,7 @@ component! {
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
         // Not `rigid`, `allowRotation`, `allowTranslation` or
-        // `allowReflection`: at its cap of vertices it has no ports left
-        // for them (`MAX_VERTICES`).
+        // `allowReflection`, which nothing here reads.
     }
     combined_props {
         initialPoint: [initialPointX1, initialPointX2],
@@ -118,6 +120,7 @@ component! {
         defaultPoint: Point,
         numIterationsRequired: Scalar,
         draggable: Flag(true),
+        verticesDraggable: OptFlag,
         hide: Flag(false),
         variable: Math,
     }
@@ -131,20 +134,20 @@ component! {
     planner: Plan(plan),
 }
 
-/// The most vertices a cobweb holds: an element has fewer than 256 ports
-/// (`Port`), and each vertex takes about a dozen (its two coordinates,
-/// where it was placed, whether it is correct, its iterate value, its
-/// row's `hide`, and what they are computed from). A `numPoints` that is
-/// no literal makes a cobweb of this many, its live length clamped to it.
-pub(crate) const MAX_VERTICES: usize = 18;
+/// The most vertices a cobweb holds, a polygon's: each takes about a dozen
+/// ports of an element's (`MAX_PORTS`). A `numPoints` that is no literal
+/// makes a cobweb of [`LIVE_VERTICES`], or as many as the load finds it asks
+/// for.
+pub(crate) const MAX_VERTICES: usize = crate::limits::MAX_VERTICES;
 
-/// The warning for a literal `numPoints` past [`MAX_VERTICES`].
-const TOO_MANY: &str = "cells-cobweb-too-many";
+/// How many vertices one whose count only the run knows holds unless more
+/// are asked for: its places are planned whether they show or not.
+const LIVE_VERTICES: usize = 18;
 
 /// The warning for a point attribute that is no point.
 const INVALID_POINT: (&str, &str) = (
     "cells-cobweb-point",
-    "a cobweb's initialPoint or defaultPoint that is no point is taken as undefined",
+    "The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.",
 );
 
 /// A point attribute's coordinates, undefined with a warning when it is
@@ -164,6 +167,25 @@ fn point_attr(ctx: &mut PlanCtx<'_, '_>, p: Option<PointAttr>) -> Result<Option<
         Some(p) => Some(p.point()?),
         None => None,
     })
+}
+
+/// The sum of `ports`, 0 of none, as many at a time as an operator reads.
+fn sum(wiring: &mut ElemWiring, ports: &[Port]) -> Port {
+    let mut total: Option<Port> = None;
+    for chunk in ports.chunks(crate::limits::MAX_VEC_IN) {
+        let part = wiring.hidden(Source::vector(
+            VecOp::Reduce {
+                op: Reduction::Sum,
+                n: chunk.len() as u8,
+            },
+            chunk.to_vec(),
+        ));
+        total = Some(match total {
+            None => part,
+            Some(t) => wiring.hidden(Source::computed(OpSpec::Add, vec![t, part])),
+        });
+    }
+    total.unwrap_or_else(|| wiring.hidden_wire(Wire::constant(0.0)))
 }
 
 /// Its length, the sum over its edges of their lengths (its closed
@@ -190,9 +212,10 @@ fn measures(
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {}
         None => {}
         Some(_) => {
-            let w = ctx.warn(
-                MEASURES_UNSUPPORTED,
+            let w = ctx.warn_with(
+                LIMIT,
                 "the length and center of a cobweb whose numPoints is not a number written in it are not supported",
+                &limit_args(ctx.component_type().tag(), None),
             );
             return [(); 3].map(|_| Wire::undefined(w));
         }
@@ -203,13 +226,10 @@ fn measures(
     // that moves it would move vertices computed from the function).
     let [cx, cy] = [0, 1].map(|j| {
         if wanted[1 + j] {
-            Wire::from(Source::vector(
-                VecOp::Reduce {
-                    op: Reduction::Mean,
-                    n: n as u8,
-                },
-                items.iter().map(|v| v[j]).collect(),
-            ))
+            let along: Vec<Port> = items.iter().map(|v| v[j]).collect();
+            let total = sum(wiring, &along);
+            let n = wiring.hidden_wire(Wire::constant(n as f64));
+            Wire::computed(OpSpec::Div, vec![total, n])
         } else {
             Wire::absent()
         }
@@ -232,9 +252,6 @@ fn measures(
     [length, cx, cy]
 }
 
-/// The warning for a length or center a build alone could give.
-const MEASURES_UNSUPPORTED: &str = "cells-cobweb-measures";
-
 /// Plans the vertices, each from the one before (see the module's
 /// documentation), and the grades the current core gives them.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -249,16 +266,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {
             let n = v.round().max(1.0) as usize;
             if n > MAX_VERTICES {
-                ctx.warn(
-                    TOO_MANY,
-                    &format!(
-                        "a cobweb of {n} points is not supported: it shows the first {MAX_VERTICES}"
-                    ),
-                );
+                super::past_most(ctx, MAX_VERTICES);
             }
             n.min(MAX_VERTICES)
         }
-        Some(_) => MAX_VERTICES,
+        Some(_) => super::places(ctx, LIVE_VERTICES, MAX_VERTICES),
         None => 1,
     };
     let initial = point_attr(ctx, attrs.initialPoint.clone())?;
@@ -270,6 +282,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let given_n = wiring.hidden_wire(
         Wire::attr(attr::numPoints, attrs.numPoints.clone()).unwrap_or_else(|| Wire::constant(1.0)),
     );
+    let given_n = if live_count {
+        super::count_read(ctx, &mut wiring, given_n, LIVE_VERTICES, MAX_VERTICES)
+    } else {
+        given_n
+    };
     let at_least = wiring.hidden(Source::computed_k(OpSpec::Max, given_n, 0.0));
     let live = wiring.hidden(Source::computed_k(OpSpec::Min, at_least, cap as f64));
     let threshold = wiring.hidden_wire(
@@ -466,6 +483,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // Correct when attracted, so where it belongs, and shown.
             let ex = wiring.hidden(Source::computed(OpSpec::Eq, vec![x, ax]));
             let ey = wiring.hidden(Source::computed(OpSpec::Eq, vec![y, ay]));
+            if live_count {
+                // One not shown is not correct, wherever it is: its place
+                // is behind a branch not picked, so moving a vertex before
+                // it changes no credit (row 218).
+                let right = wiring.hidden(Source::computed(OpSpec::Mul, vec![ex, ey]));
+                let zero = wiring.hidden_wire(Wire::constant(0.0));
+                let shown = wiring.hidden(shown);
+                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, shown, 1.0));
+                correct.push(wiring.hidden(Source::vector(
+                    VecOp::Choose { n: 2 },
+                    vec![pick, zero, right],
+                )));
+                continue;
+            }
             let shown = wiring.hidden(shown);
             correct.push(wiring.hidden(Source::vector(
                 VecOp::Reduce {
@@ -491,21 +522,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .collect();
     flags.push(Wire::absent());
     wiring.set_sequence("correctVertices", flags);
-    let mut count: Option<Port> = None;
-    for chunk in correct.chunks(crate::limits::MAX_VEC_IN) {
-        let sum = wiring.hidden(Source::vector(
-            VecOp::Reduce {
-                op: Reduction::Sum,
-                n: chunk.len() as u8,
-            },
-            chunk.to_vec(),
-        ));
-        count = Some(match count {
-            None => sum,
-            Some(c) => wiring.hidden(Source::computed(OpSpec::Add, vec![c, sum])),
-        });
-    }
-    let count = count.unwrap_or_else(|| wiring.hidden_wire(Wire::constant(0.0)));
+    let count = sum(&mut wiring, &correct);
     let graded = wiring.hidden(Source::computed_k(OpSpec::Sub, live, 1.0));
     let graded = wiring.hidden(Source::computed_k(OpSpec::Max, graded, 0.0));
     // `count / of`, 0 with none graded.
@@ -549,10 +566,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let n_iterates = Wire::computed(OpSpec::Ceil, vec![halved]);
 
     // A row past the live length hides, and every row with the cobweb.
-    let author_hide = wiring.hidden_wire(Wire::scalar(
-        attrs.hide.clone(),
-        GivenId::Attr(attr::hide, 0),
-    ));
+    let author_hide = match ctx.condition_attr_nodes("hide") {
+        Some(nodes) => ctx.condition(&nodes, &mut wiring)?,
+        None => wiring.hidden_wire(Wire::scalar(
+            attrs.hide.clone(),
+            GivenId::Attr(attr::hide, 0),
+        )),
+    };
     let not_hidden = wiring.hidden(Source::computed(OpSpec::Not, vec![author_hide]));
     let rows = wiring.hidden(Source::computed(OpSpec::Mul, vec![live, not_hidden]));
     wiring.set_hides(
@@ -562,10 +582,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     let [variable, curve, xmin, xmax, samples] = function_curve;
     let [length, cx, cy] = measures(ctx, &mut wiring, &attrs, &items);
-    let draggable = wiring.hidden_wire(Wire::scalar(
+    let [draggable, vertices_draggable] = super::drag::flags(
         ctx.draggable(attrs.draggable)?,
-        GivenId::Attr(attr::draggable, 0),
-    ));
+        attr::draggable,
+        attrs.verticesDraggable,
+        attr::verticesDraggable,
+        Props::PORTS.draggable,
+    );
     wiring.set_planned(Planned {
         numPoints: Wire::own(live),
         attractThreshold: Wire::own(threshold),
@@ -579,10 +602,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         numGradedVerticesAdjusted: Wire::own(adjusted),
         fractionCorrectVerticesAdjusted: fraction_adjusted,
         numIterateValues: n_iterates,
-        draggable: Wire::own(draggable),
+        draggable,
         preserveSimilarity: Wire::constant(0.0),
         allowDilation: Wire::constant(1.0),
-        verticesDraggable: Wire::own(draggable),
+        verticesDraggable: vertices_draggable,
         length,
         cx,
         cy,

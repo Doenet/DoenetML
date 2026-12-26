@@ -3,7 +3,7 @@
 //! build reads them.
 
 use crate::compile::*;
-use crate::program::{OpSpec, SymKind};
+use crate::program::{OpSpec, SymKind, TextRead};
 
 /// A document as compiled, kept: its source and the plans made from it,
 /// once. What a load keeps to rebuild from, and what a test builds again.
@@ -60,7 +60,10 @@ pub(crate) struct Plans {
     pub(crate) echo_defaults: HashMap<u8, f64>,
     /// The style overrides elements write as a reference, by DAST node and
     /// key: see [`crate::compile::ir::planned::Planned::style_overrides`].
-    pub(crate) style_overrides: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
+    pub(crate) style_overrides: HashMap<crate::dast::NodeId, Vec<(u8, crate::compile::ir::Port)>>,
+    /// The settings the view reads from the props that hold them, by node
+    /// ([`given_settings`](crate::components::derived::given_settings)).
+    pub(crate) given_settings: Arc<[(crate::dast::NodeId, &'static str)]>,
     pub(crate) refs: Vec<RefPlan>,
     /// The collects read as a fixed count of points, for the check.
     pub(crate) gathered_counts: Vec<GatheredCount>,
@@ -72,6 +75,10 @@ pub(crate) struct Plans {
     /// number, or its math where a value it reads is math and gives none
     /// (#4070).
     pub(crate) coord_maths: crate::compile::ir::expr::ExprSet,
+    /// Whether a coordinate may hold a symbolic number at all
+    /// (`Plans::finds_symbols`): in most documents none does, and nothing
+    /// is asked of each.
+    pub(crate) symbols: bool,
     /// The texts [`ValueText::words`](crate::compile::ir::ValueText) names
     /// by place: a list entry's function symbols, them all and each.
     pub(crate) entry_words: [Option<StrId>; 3],
@@ -82,9 +89,10 @@ pub(crate) struct Plans {
     /// sits in its expression (ADR 0089), as the type pass settled it. A
     /// reference not here names one cell.
     pub(crate) leaf_shapes: HashMap<RefId, LeafShape>,
-    /// The references inside math whose text is read as LaTeX
-    /// (VALUES-2.7), as the reader found them.
-    pub(crate) latex_texts: crate::fx::HashSet<RefId>,
+    /// The references inside math whose text is read as LaTeX, or by the
+    /// settings of the math that reads it (VALUES-2.7), and how, as the
+    /// reader found them.
+    pub(crate) text_reads: crate::fx::FxMap<RefId, TextRead>,
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088), as the reader found them.
     pub(crate) inlined_refs: crate::fx::HashSet<RefId>,
@@ -116,18 +124,32 @@ pub(crate) struct Plans {
     /// The answers whose implicit input takes a list (ANSWERS-1.8), by
     /// node.
     pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
+    /// Each input written elsewhere with `forAnswer` and the answer it
+    /// names (answer.for-answer), by node.
+    pub(crate) for_answers: Arc<[(crate::dast::NodeId, crate::dast::NodeId)]>,
     /// The style numbers given by a value that is 0 unless something
     /// writes it, for the check's verdict (ADR 0126, decision 5).
     pub(crate) style_zero: Vec<StyleZero>,
+    /// The answers that could not be built for an error of the author's, or
+    /// were left with nothing to check by one, by node: no scored items
+    /// (#4818).
+    pub(crate) unscored: crate::fx::HashSet<crate::dast::NodeId>,
+    /// The references that name an answer's responses, which read them
+    /// where no request reaches back: only an entry in its input, or a
+    /// submission, changes one (answer.current-response, #3735). Only in a
+    /// document where something could.
+    pub(crate) responses_shown: crate::fx::HashSet<crate::dast::NodeId>,
 }
 
 impl Plans {
     /// The operator that parses the text reference `p` names into the math
-    /// it writes: as LaTeX where the reader says so (VALUES-2.7).
+    /// it writes: as LaTeX, or by the math's settings, where the reader
+    /// says so (VALUES-2.7).
     pub(crate) fn parse_of_text(&self, p: RefId) -> OpSpec {
-        OpSpec::Sym(match self.latex_texts.contains(&p) {
-            true => SymKind::LatexAsMath,
-            false => SymKind::TextAsMath,
+        OpSpec::Sym(match self.text_reads.get(&p) {
+            Some(read) if !read.is_plain() => SymKind::TextAsMathIn(*read),
+            Some(TextRead { latex: true, .. }) => SymKind::LatexAsMath,
+            _ => SymKind::TextAsMath,
         })
     }
 }
@@ -151,12 +173,24 @@ pub(crate) struct GatheredCount {
 /// decides it, a warning, when nothing writes that value.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct StyleZero {
+    /// Whether it is a container's `aggregateScores` instead, whose
+    /// `weight` the 0 leaves unused.
+    pub(crate) weight: bool,
     /// The object's node, where the warning is.
     pub(crate) node: crate::dast::NodeId,
     /// The value's template, element and port.
     pub(crate) template: TemplateId,
     pub(crate) elem: ElemId,
     pub(crate) port: usize,
+}
+
+impl Plans {
+    /// Whether the document writes setting `name` with a reference, on any
+    /// element: the view reads the echo of that name of every drawn
+    /// component, a copy's among them.
+    pub(crate) fn gives_setting(&self, name: &str) -> bool {
+        self.given_settings.iter().any(|&(_, given)| given == name)
+    }
 }
 
 impl Compiled {
@@ -247,20 +281,35 @@ impl Plans {
 
     /// Whether element `e` of template `t` is a copy of a type with a list
     /// whose referent is an item a collect gathers (a repeat's item over a
-    /// `<collect>` of circles) by a position known as it is built (not a
-    /// cell's): its ports are its referent's, known once the collects have
+    /// `<collect>` of circles): its ports are its referent's, known once the collects have
     /// gathered, so it is placed after them, where the others are placed
     /// before (CORE-REQUESTS row 193). The template
     /// graph and the build ask the same.
     pub(crate) fn copies_gathered(&self, t: TemplateId, e: ElemId) -> bool {
         let plan = self.templates[t.index()].plan(e);
-        plan.list == ListLen::AsReferent
-            && plan.extend.is_some_and(|p| {
-                self.refs[p.index()]
-                    .steps
-                    .iter()
-                    .any(|s| matches!(s, Step::Item(crate::components::Collection::Gathered, ip) if !ip.is_dynamic()))
-            })
+        plan.list == ListLen::AsReferent && plan.extend.is_some_and(|p| self.names_gathered(p))
+    }
+
+    /// Whether reference `p` goes through an item a collect gathers.
+    pub(crate) fn names_gathered(&self, p: RefId) -> bool {
+        let gathered =
+            |s: &Step| matches!(s, Step::Item(crate::components::Collection::Gathered, _));
+        self.refs[p.index()].steps.iter().any(gathered)
+    }
+
+    /// The type of the element whose `extend` is planned as `p`. Asked once
+    /// for each that names a component by an index from a value.
+    pub(crate) fn extended_as(&self, p: RefId) -> Option<ComponentType> {
+        (self.templates.iter().flat_map(|t| &t.elems))
+            .find(|el| el.extend == Some(p))
+            .map(|el| el.component_type)
+    }
+
+    /// Whether reference `p` names an echo ([`crate::components::derived::echo_of`]),
+    /// which is read through the extends of what it names.
+    pub(crate) fn names_echo(&self, p: RefId) -> bool {
+        let op = (self.refs[p.index()].prop.as_ref()).and_then(|r| r.sel.derived());
+        op.is_some_and(|(op, _)| crate::components::derived::echo_of(op).is_some())
     }
 
     /// Where a collect's copy of element `source` takes the collect's
@@ -340,6 +389,33 @@ impl Plans {
             .collect()
     }
 
+    /// The node a repeat's or a choice's scopes are keyed by: see the
+    /// build's `repeat_node`.
+    pub(crate) fn repeat_node(&self, t: TemplateId, mut e: ElemId) -> NodeId {
+        let tpl = &self.templates[t.index()];
+        loop {
+            let row = tpl.row(e);
+            if row.node != NodeId::NONE {
+                return row.node;
+            }
+            let owner = row.name_scope;
+            if !row.cloned
+                && owner != crate::compile::ir::ROOT_SCOPE
+                && owner != e
+                && tpl
+                    .row(owner)
+                    .component_type
+                    .inner()
+                    .iter()
+                    .any(|i| i.ty == row.component_type)
+            {
+                e = owner;
+                continue;
+            }
+            return crate::compile::ir::owner_node(NodeId::NONE, tpl.sealed.elems[e.index()].key);
+        }
+    }
+
     /// How plan `p` is shown in an error, spelled from `dast`.
     pub(crate) fn ref_display(&self, dast: &Dast, p: RefId) -> String {
         display_of(dast, &self.refs[p.index()])
@@ -355,14 +431,14 @@ impl Plans {
     /// before it has run.
     /// How many options select `cid` picks, as the check evaluated its
     /// `numToSelect` (ADR 0037); 0 for a select the check never saw.
-    pub(crate) fn num_to_select(&self, cid: ChoiceId) -> u32 {
+    pub(crate) fn num_to_select(&self, cid: ChoiceId) -> PickCount {
         let (t, e) = self.choices[cid.index()].at;
         self.templates[t.index()]
             .checked
             .picks
             .iter()
             .find(|p| p.0 == e)
-            .map_or(0, |p| p.1)
+            .map_or_else(PickCount::default, |p| p.1)
     }
 
     pub(crate) fn port_attrs(&self, template: TemplateId, slot: TemplateSlot) -> PortAttrs {
@@ -416,5 +492,23 @@ impl Plans {
         self.templates
             .iter()
             .any(|t| t.tables.plans.iter().any(|p| !p.capped().is_empty()))
+    }
+
+    /// The elements the load found a collection too long for, each an error
+    /// for that (`check_capped`): those it says read more items that no
+    /// longer read any. A collection made shorter may have them read it.
+    pub(crate) fn overfull(&self) -> Vec<crate::dast::NodeId> {
+        if self.live_needs.items.is_empty() {
+            return Vec::new();
+        }
+        let mut found: Vec<_> = self.live_needs.items.keys().copied().collect();
+        for t in &self.templates {
+            for (row, plan) in t.elems.iter().zip(&t.tables.plans) {
+                if !plan.capped().is_empty() {
+                    found.retain(|&n| n != row.node);
+                }
+            }
+        }
+        found
     }
 }

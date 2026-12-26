@@ -9,8 +9,8 @@
 //! `<title>`, a `<setup>` and its messages; the step at place k (from 0)
 //! is there while k is at most `numCompleted`, how many leading steps are
 //! complete (each one's `creditAchievedForProgress` is 1, or it holds
-//! nothing scored), or `revealAll` is 1. A step not there is not shown,
-//! not scored and not in the text; a held-back section or cascade keeps
+//! nothing scored), or `revealAll` is 1. A step not there is not shown
+//! and not in the text, but is scored; a held-back section or cascade keeps
 //! its heading unless `hideFutureSections`. A step aggregates its own
 //! scores only when its author says so: the cascade tracks its steps'
 //! progress and does not change how the document is scored (ANSWERS-1.5,
@@ -94,8 +94,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let future = literal("hideFutureSections", attrs.hideFutureSections)?.unwrap_or(0.0);
     if ctx.kept_child_text(ComponentType::Title).is_some() {
         ctx.warn(
-            "cells-cascade-title",
-            "A <title> in a <cascade> is not shown: a cascade has no heading. Wrap the cascade in a <section> to give it one.",
+            "doenet-w0167",
+            "A `<cascade>` has no heading, so this `<title>` is not shown. To give it one, wrap the `<cascade>` in a `<section>` and move the `<title>` to the `<section>`.",
         );
     }
     let mut wiring = ElemWiring::of(ComponentType::Cascade);

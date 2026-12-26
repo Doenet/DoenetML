@@ -180,9 +180,7 @@ not one that writes the attribute itself (ATTRIBUTES-2.4).
 **Related.** ATTRIBUTES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.7, SAVING-2.1.
 
 **Status.** Known violations: #4075 (the JavaScript core refuses a change to a graph's
-`fixAxes`, `displayXAxisTickLabels` or `displayYAxisTickLabels` through a bound input), #4076 (the
-cells core refuses a change to any of a graph's on/off display settings through a bound input, and
-takes one to its `size` without redrawing it).
+`fixAxes`, `displayXAxisTickLabels` or `displayYAxisTickLabels` through a bound input).
 
 **Cases.**
 
@@ -273,14 +271,6 @@ steps:
     - { do: drag, name: t, to: [3, -5], expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [1, 2] } } } }
     - { do: reload, expect: { renders: { t: { anchor: [3, -5] }, m: { anchor: [4, -6] }, c: { anchor: [1, 2] } } } }
     - { do: drag, name: c, to: [6, 7], expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [6, 7] } } } }
-expectedFailures:
-    cells:
-        ref: "#4420"
-        reason: "the copy shares its source's anchor"
-        fails:
-            - "after step 2 (drag): renders c: anchor"
-            - "after step 3 (reload): renders c: anchor"
-            - "after step 4 (drag): renders t: anchor"
 ```
 
 ```yaml case

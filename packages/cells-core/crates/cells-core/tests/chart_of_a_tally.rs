@@ -78,7 +78,7 @@ fn a_chart_and_a_copy_of_one_are_described() {
 #[test]
 fn a_chart_packs_its_series() {
     let body = r#"<chart name="c" type="bar" categories="a $t.categories">
-        <series name="s">$t</series><series name="u">$t 4 $t</series><series>$t.values</series></chart>
+        <series name="s">$t</series><series name="u">$t 4 $t</series><series>$t</series></chart>
         <p name="q">$c.values|$c.numValues|$c.categories|$s.values|$u.values|$u.maximum</p>"#;
     assert_eq!(
         shown(body),
@@ -141,7 +141,7 @@ fn a_tally_is_read_as_its_live_counts() {
             "3, 2, 1, 7|4",
         ),
         (
-            r#"<list type="number" name="l">$t.numbers 7 $t</list>|$l.numItems"#,
+            r#"<list type="number" name="l">$t 7 $t</list>|$l.numItems"#,
             "3, 2, 1, 7, 3, 2, 1|7",
         ),
         (
@@ -149,16 +149,16 @@ fn a_tally_is_read_as_its_live_counts() {
             "3, 2, 1, 7|4",
         ),
         (
-            "<sum>$t</sum>|<count>$t.values</count>|<mean>$t</mean>|<max>$t 9</max>",
+            "<sum>$t</sum>|<count>$t</count>|<mean>$t</mean>|<max>$t 9</max>",
             "6|3|2|9",
         ),
-        ("<sort>$t</sort>|<sort>$t.numbers</sort>", "1, 2, 3|1, 2, 3"),
+        ("<sort>$t</sort>", "1, 2, 3"),
         // A text is no number (VALUES, #4344): never its place in the table
         // of texts.
         ("<number>$t.categories[1]</number>", "NaN"),
         (
             r#"<list type="number">$t.categories</list>"#,
-            "\u{ff3f}, \u{ff3f}, \u{ff3f}",
+            "NaN, NaN, NaN",
         ),
         (
             r#"<tally categories="apple, L.A., x y">$fruit <text>L.A.</text> <text>x y</text></tally>"#,

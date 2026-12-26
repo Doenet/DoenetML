@@ -13,7 +13,8 @@ impl Seal<'_> {
         // A boxed element's attributes are still read, so its references
         // stay in the plans though nothing of it is built: they use nothing.
         let boxed = self.boxed_holders();
-        for r in &self.ar.refs {
+        for (ri, r) in self.ar.refs.iter().enumerate() {
+            let evaluated = self.ar.evaluated_refs.contains(&RefId::from_index(ri));
             if r.node != NodeId::NONE
                 && r.steps.iter().any(|s| matches!(s, Step::Iface(..)))
                 && boxed.contains(&self.holder(r.node).1)
@@ -32,7 +33,8 @@ impl Seal<'_> {
                     }
                     // A prop of it (`$cc.ans.justSubmitted`) reads the
                     // stand-in's port, not the whole (#3840).
-                    let a_prop = k + 1 == r.steps.len() && r.prop.is_some();
+                    // So does an evaluation of the function it is.
+                    let a_prop = k + 1 == r.steps.len() && (r.prop.is_some() || evaluated);
                     if !a_prop
                         && !matches!(r.steps.get(k + 1), Some(Step::Item(Collection::Picks, _)))
                     {
@@ -295,13 +297,18 @@ impl Seal<'_> {
                     // stand-in follows the live length (ADR 0143).
                     Some((component_type, elems))
                         if self.lists_differ(&def.branches, *component_type, elems)
-                            && let Some((_, node)) =
-                                self.reference_reading_items(ChoiceId::from_index(cid), name) =>
+                            && let Some(node) =
+                                self.reads_a_list(ChoiceId::from_index(cid), name) =>
                     {
                         return Err(Failure {
                             error: Error::BranchListsDiffer {
                                 name: name.clone(),
-                                cap: self.lists_to_cap(&def.branches, elems),
+                                // Points a conditional shows are read as a
+                                // live list by a name alone.
+                                cap: match name.is_empty() && component_type.lists_points() {
+                                    true => Default::default(),
+                                    false => self.lists_to_cap(&def.branches, elems),
+                                },
                             },
                             node: Some(node),
                         });
@@ -330,25 +337,41 @@ impl Seal<'_> {
                                     name,
                                     reason,
                                     types_differ: true,
-                                } => Error::NameTypeChangesWithBranch {
-                                    written: self.written(mark),
-                                    choice,
-                                    name,
-                                    reason,
-                                    mark,
-                                },
+                                    mut args,
+                                } => {
+                                    let written = self.written(mark);
+                                    if !args.is_empty() {
+                                        args.push(("reference", written.clone()));
+                                    }
+                                    Error::NameTypeChangesWithBranch {
+                                        written: written.into(),
+                                        choice,
+                                        name,
+                                        reason: reason.into(),
+                                        mark,
+                                        args,
+                                    }
+                                }
                                 Error::NotInInterface {
                                     choice,
                                     name,
                                     reason,
+                                    mut args,
                                     ..
-                                } => Error::NameMissingInBranch {
-                                    written: self.written(mark),
-                                    choice,
-                                    name,
-                                    reason,
-                                    mark,
-                                },
+                                } => {
+                                    let written = self.written(mark);
+                                    if !args.is_empty() {
+                                        args.push(("reference", written.clone()));
+                                    }
+                                    Error::NameMissingInBranch {
+                                        written: written.into(),
+                                        choice,
+                                        name,
+                                        reason: reason.into(),
+                                        mark,
+                                        args,
+                                    }
+                                }
                                 other => other,
                             };
                             return Err(Failure {
@@ -473,10 +496,22 @@ impl Seal<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
             return None;
         }
-        let Some(&Step::Elem(y)) = plan.steps.last() else {
+        // Of a select of one, the pick (`$s1`), which is what it names.
+        let steps = match &plan.steps[..] {
+            [
+                steps @ ..,
+                Step::Item(crate::components::Collection::Picks, _),
+            ] if self.dast.kind(plan.node) == NodeKind::Macro
+                && !self.dast.macro_has_index(plan.node) =>
+            {
+                steps
+            }
+            steps => steps,
+        };
+        let Some(&Step::Elem(y)) = steps.last() else {
             return None;
         };
-        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+        if !steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
         let mut at = t;
@@ -514,7 +549,19 @@ impl Seal<'_> {
     /// typed list's, a repeat's iteration's one component's, a select of
     /// several's options' one component's, joined. None for what is no
     /// collection.
-    fn collection_item(&self, mut t: TemplateId, mut x: ElemId) -> Option<ComponentType> {
+    fn collection_item(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+        self.collection_item_within(t, x, 16)
+    }
+
+    /// [`Self::collection_item`], through at most `depth` choices: one
+    /// whose option names it (`<option><group>$s</group></option>`) is a
+    /// collection of nothing, its loop reported where it is checked.
+    fn collection_item_within(
+        &self,
+        mut t: TemplateId,
+        mut x: ElemId,
+        depth: u32,
+    ) -> Option<ComponentType> {
         // A group of one component, or of one `$ref` to an element
         // (`<group>$ml</group>`): the collection it holds or names (ADR
         // 0143, decision 2).
@@ -570,13 +617,17 @@ impl Seal<'_> {
             Body::Repeat { template } => one(template),
             Body::Choice(c) => {
                 let def = &self.choices[c.index()];
-                if def.reactive || def.num_to_select == Some(1) {
-                    return None;
-                }
+                let one_each = def.reactive || def.num_to_select == Some(1);
+                // What it shows is what it stands for.
                 let types: Vec<ComponentType> = def
                     .branches
                     .iter()
-                    .map(|&o| one(o))
+                    .map(|&o| match one_each {
+                        true => (self.one_shown(o))
+                            .filter(|_| depth > 0)
+                            .and_then(|(b, y)| self.collection_item_within(b, y, depth - 1)),
+                        false => one(o),
+                    })
                     .collect::<Option<_>>()?;
                 crate::components::types::join(&types)
             }
@@ -727,11 +778,11 @@ impl Seal<'_> {
                 continue;
             }
             let lacking = members.iter().position(|&(t, x)| {
-                self.view(t)
-                    .row(x)
-                    .component_type
-                    .resolve_prop(&pname)
-                    .is_none()
+                // Of a choice, what it shows one of.
+                (self.lists_shown(&[t], &[x]).into_iter()).any(|(t, x)| {
+                    let ty = self.view(t).row(x).component_type;
+                    ty.resolve_prop(&pname).is_none()
+                })
             });
             let Some(k) = lacking else {
                 continue;
@@ -751,16 +802,35 @@ impl Seal<'_> {
                 format!("{what} {} of `{label}`", k + 1)
             };
             let (t, x) = members[k];
+            let holder_type = self.view(t).row(x).component_type.tag();
+            let written = self.written(mark);
+            let mut args = crate::diagnostics::missing_name_args(
+                &pname,
+                def.reactive && def.conditions.get(k).is_some_and(|c| c.is_none()),
+                def.reactive,
+                k,
+                &label,
+            );
+            for (key, v) in &mut args {
+                if *key == "kind" {
+                    *v = "property".to_string();
+                }
+            }
+            args.extend([
+                ("holder", name.to_string()),
+                ("holderType", holder_type.to_string()),
+                ("reference", written.clone()),
+            ]);
             return Some(Failure {
                 error: Error::NameMissingInBranch {
-                    written: self.written(mark),
+                    written: written.into(),
                     choice: label,
                     name: format!("{name}.{pname}"),
                     reason: format!(
-                        "the `<{}>` named `{name}` in {branch} has no `{pname}`, so what it names would change with what is shown. Use a property every {what}'s `{name}` has.",
-                        self.view(t).row(x).component_type.tag()
-                    ),
+                        "the `<{holder_type}>` named `{name}` in {branch} has no `{pname}`, so what it names would change with what is shown. Use a property every {what}'s `{name}` has."
+                    ).into(),
                     mark,
+                    args: Box::new(args),
                 },
                 node: Some(node),
             });
@@ -802,10 +872,10 @@ impl Seal<'_> {
         // Each member a list of its own, written in the branch, or an
         // extend of one: one that stands for a list (a group, a choice) is
         // read through, as is.
-        let lens: Option<Vec<usize>> = branches
-            .iter()
-            .zip(elems)
-            .map(|(&b, &x)| {
+        let lens: Option<Vec<usize>> = self
+            .lists_shown(branches, elems)
+            .into_iter()
+            .map(|(b, x)| {
                 let &(b, x) = self.list_chain(b, x).last()?;
                 let mty = self.view(b).row(x).component_type;
                 if mty.default_sel() != Some(PropSel::At(PropAt::List))
@@ -817,7 +887,43 @@ impl Seal<'_> {
                 plan.n_public(mty).map(|n| plan.shape(mty).list_len(n))
             })
             .collect();
-        lens.is_some_and(|lens| lens.iter().any(|&l| l != lens[0]))
+        // One conditional with no else is one blank while it shows no case.
+        let blank = branches.iter().zip(elems).any(|(&b, &x)| {
+            matches!(self.view(b).row(x).body, Body::Choice(cid)
+                if self.choices[cid.index()].reactive
+                    && self.choices[cid.index()].conditions.iter().all(Option::is_some))
+        });
+        lens.is_some_and(|lens| lens.iter().any(|&l| l != lens[0] || (blank && l != 1)))
+    }
+
+    /// Each of `elems` of `branches`, or for one that is a conditional or a
+    /// select of one pick, the one component each of its branches holds.
+    fn lists_shown(&self, branches: &[TemplateId], elems: &[ElemId]) -> Vec<(TemplateId, ElemId)> {
+        let mut out = Vec::new();
+        let mut open: Vec<_> = branches
+            .iter()
+            .copied()
+            .zip(elems.iter().copied())
+            .collect();
+        while let Some((b, x)) = open.pop() {
+            let inner = match self.view(b).row(x).body {
+                Body::Choice(cid) => {
+                    let def = &self.choices[cid.index()];
+                    (def.reactive || def.num_to_select == Some(1))
+                        .then(|| {
+                            let one = |&ib| Some((ib, self.one_child(ib)?));
+                            def.branches.iter().map(one).collect::<Option<Vec<_>>>()
+                        })
+                        .flatten()
+                }
+                _ => None,
+            };
+            match inner {
+                Some(inner) => open.extend(inner),
+                None => out.push((b, x)),
+            }
+        }
+        out
     }
 
     /// List `x` of branch `t`, as [`Self::linked_member`] follows it, then
@@ -842,7 +948,7 @@ impl Seal<'_> {
     /// capped list. None where one can't.
     fn lists_to_cap(&self, branches: &[TemplateId], elems: &[ElemId]) -> Vec<NodeId> {
         let mut nodes = Vec::new();
-        for (&b, &x) in branches.iter().zip(elems) {
+        for (b, x) in self.lists_shown(branches, elems) {
             for (t, x) in self.list_chain(b, x) {
                 let row = self.view(t).row(x);
                 if row.node == NodeId::NONE
@@ -986,6 +1092,20 @@ impl Seal<'_> {
             .find(|(_, at)| !boxed.contains(at))
     }
 
+    /// The node to box for a reference that reads interface name `name` of
+    /// choice `cid`, a list in each branch, as a list of one member's slots:
+    /// [`Self::reference_reading_items`]; or, of what the choice itself
+    /// shows, any that no container shows as it is: one a value, an operator
+    /// or an attribute reads (`<number>max($cc)</number>`,
+    /// `<list extend="$cc"/>`).
+    fn reads_a_list(&self, cid: ChoiceId, name: &str) -> Option<NodeId> {
+        if !name.is_empty() {
+            return self.reference_reading_items(cid, name).map(|(_, at)| at);
+        }
+        let references = self.references_using(cid, name);
+        (references.into_iter()).find_map(|(mark, at)| (mark != at).then_some(at))
+    }
+
     fn reference_using(&self, cid: ChoiceId, name: &str) -> Option<(NodeId, NodeId)> {
         self.references_using(cid, name).into_iter().next()
     }
@@ -1094,6 +1214,7 @@ impl Seal<'_> {
         let what = if def.reactive { "case" } else { "option" };
         let of = format!("`{choice}`");
         let mut types_differ = false;
+        let mut args: Box<Vec<(&'static str, String)>> = Box::default();
         let reason = if empty_branch {
             "it has no <else>, so no branch is active when every condition fails".to_string()
         } else {
@@ -1133,6 +1254,15 @@ impl Seal<'_> {
                         type0.tag(),
                         ty.tag(),
                     );
+                    if !name.is_empty() {
+                        args = Box::new(crate::diagnostics::type_change_args(
+                            "",
+                            name,
+                            what,
+                            &choice,
+                            ("tags", "firstType", type0.tag(), "secondType", ty.tag()),
+                        ));
+                    }
                     types_differ = true;
                     break;
                 }
@@ -1158,6 +1288,21 @@ impl Seal<'_> {
                                     i0.tag(),
                                     i.tag(),
                                 );
+                                if !name.is_empty() {
+                                    args = Box::new(crate::diagnostics::type_change_args(
+                                        "",
+                                        name,
+                                        what,
+                                        &choice,
+                                        (
+                                            "items",
+                                            "firstItemType",
+                                            i0.tag(),
+                                            "secondItemType",
+                                            i.tag(),
+                                        ),
+                                    ));
+                                }
                                 types_differ = true;
                                 break;
                             }
@@ -1172,6 +1317,21 @@ impl Seal<'_> {
                                     type0.tag(),
                                     component_type.tag(),
                                 );
+                                if !name.is_empty() {
+                                    args = Box::new(crate::diagnostics::type_change_args(
+                                        "",
+                                        name,
+                                        what,
+                                        &choice,
+                                        (
+                                            "tags",
+                                            "firstType",
+                                            type0.tag(),
+                                            "secondType",
+                                            component_type.tag(),
+                                        ),
+                                    ));
+                                }
                                 types_differ = true;
                                 break;
                             }
@@ -1186,6 +1346,13 @@ impl Seal<'_> {
                         reason = if name.is_empty() {
                             format!("{branch} does not show one component")
                         } else {
+                            args = Box::new(crate::diagnostics::missing_name_args(
+                                name,
+                                def.reactive && def.conditions.get(b).is_some_and(|c| c.is_none()),
+                                def.reactive,
+                                b,
+                                &choice,
+                            ));
                             format!(
                                 "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
                             )
@@ -1196,11 +1363,14 @@ impl Seal<'_> {
             }
             reason
         };
+        // The reference is added where one is known.
+        args.retain(|(k, _)| *k != "reference");
         Error::NotInInterface {
             choice,
             name: name.to_string(),
             reason,
             types_differ,
+            args,
         }
     }
 }

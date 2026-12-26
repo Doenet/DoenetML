@@ -41,11 +41,11 @@ component! {
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
-        // The least width of each box, in pixels, which the renderer
-        // reads: 0 where none is written (#2996).
-        minComponentWidth: by_planner { rendered },
+        // The least width of each box, in pixels
+        // (`super::min_component_width`).
+        minComponentWidth: by_planner { rendered, unnamed },
         // Attributes read back as the current core shows them (ADR 0124).
-        labelPosition: echo_choice(&["start", "end"]),
+        labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
         labelIsName: echo("false"),
@@ -65,7 +65,7 @@ component! {
         // Its value as text, its numbers shown as its display settings
         // say, as a math input's (`text`).
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false, plain: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation]
         ) { text, derived },
@@ -79,7 +79,7 @@ component! {
         prefillNumerator: Content,
         prefillDenominator: Content,
         bindValueTo: Ref,
-        minComponentWidth: Number(0.0),
+        minComponentWidth: Value,
         // A `U` standing apart in what is typed into a box read as a
         // union, as a math input reads it (`Document::parse_math_latex_for`).
         unionFromU: Bool(false),
@@ -144,8 +144,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.parseScientificNotation,
     );
     let (num_prefill, den_prefill) = (
-        box_prefill(ctx, attrs.prefillNumerator.as_ref(), &opts)?,
-        box_prefill(ctx, attrs.prefillDenominator.as_ref(), &opts)?,
+        box_prefill(
+            ctx,
+            "prefillNumerator",
+            attrs.prefillNumerator.as_ref(),
+            &opts,
+        )?,
+        box_prefill(
+            ctx,
+            "prefillDenominator",
+            attrs.prefillDenominator.as_ref(),
+            &opts,
+        )?,
     );
     // A prefill a document reads, as written; none read, none planned.
     let read_prefill = |name: &str, a, prefill: &Prefill| {
@@ -179,6 +189,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ctx.inner_quotient((num, at.expr), (den, at.expr))
         }
     };
+    let min_width = super::min_component_width(&mut wiring, attrs.minComponentWidth);
+    super::Defaults::of(ctx).plan(&mut wiring, ports.displayDigits, ports.displaySmallAsZero);
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         focused: Wire::param(param::FOCUSED, 0.0),
@@ -188,8 +200,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         denominator: den.port(at.expr).into(),
         prefillNumerator: prefill_numerator,
         prefillDenominator: prefill_denominator,
-        // A whole number from 0, as the current core's integer clamped.
-        minComponentWidth: Wire::constant(attrs.minComponentWidth.round().max(0.0)),
+        minComponentWidth: min_width,
     });
     Ok(wiring)
 }
@@ -218,9 +229,10 @@ enum Prefill {
     Followed(ExprId),
 }
 
-/// A box's prefill, read as `opts` say.
+/// A box's prefill, the attribute `name`, read as `opts` say.
 fn box_prefill(
     ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
     prefill: Option<&ValueChildren>,
     opts: &crate::sym::ParseOpts,
 ) -> Result<Prefill> {
@@ -245,12 +257,13 @@ fn box_prefill(
     if text.is_empty() {
         return Ok(Prefill::Written(None));
     }
-    super::literal_math(text, opts)
-        .map(|tree| Prefill::Written(Some(tree)))
+    let read = super::literal_math(text, opts)
+        .map(Some)
         .map_err(|reason| Error::BadMath {
             text: text.into(),
             reason,
-        })
+        });
+    super::blank_on_bad_math(ctx, name, opts, read, None).map(Prefill::Written)
 }
 
 /// An owned box: an unbound math input whose expression starts as its

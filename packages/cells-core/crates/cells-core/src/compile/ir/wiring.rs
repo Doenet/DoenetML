@@ -210,7 +210,7 @@ impl Wire {
         let i = port.index();
         match component_type.prop_defs()[i].from {
             PropFrom::Computed { .. }
-                if crate::compile::unread_derived(&component_type.prop_defs()[i]) =>
+                if crate::compile::unread_derived(component_type.prop_defs()[i]) =>
             {
                 Source::absent().into()
             }
@@ -391,7 +391,7 @@ impl ElemWiring {
     /// `n_points` entries after the table's props: two public ports a point
     /// (`item`), one a value (`entry`).
     pub(crate) fn with_list(component_type: ComponentType, n_points: usize) -> Self {
-        debug_assert!(component_type.given_coords().is_some());
+        debug_assert!(component_type.has_list_ports());
         let mut wiring = Self::of(component_type);
         wiring.n_points = n_points;
         wiring.props.resize(wiring.n_public(), None);
@@ -469,7 +469,8 @@ impl ElemWiring {
     /// `fixed` written takes, which its hold decides (#3892). Three given
     /// leaves per entry hold the value written, missing while none is,
     /// and the planned value it was written over; a reload keeps them.
-    pub(crate) fn written_over_entries(&mut self) {
+    /// `none` is the leaf of the entries' type that holds nothing.
+    pub(crate) fn written_over_entries(&mut self, none: Leaf) {
         for k in 0..self.n_points {
             let port = self.entry(k);
             let planned = self.props[port.index()]
@@ -494,9 +495,12 @@ impl ElemWiring {
                 }
             }
             let k = k as u32;
-            let mut given =
-                |j: u32| self.hidden_wire(Wire::given(GivenId::Children(3 * k + j), NO_VALUE));
-            let (written, at, none) = (given(0), given(1), given(2));
+            let mut given = |j: u32, leaf: &Leaf| {
+                let id = GivenId::Children(3 * k + j);
+                self.hidden_wire(Wire::given_as(id, Source::Leaf(leaf.clone())))
+            };
+            let number = Leaf::Given(NO_VALUE, StrId::NONE);
+            let (written, at, none) = (given(0, &none), given(1, &none), given(2, &number));
             let zero = self.hidden(Source::constant(0.0));
             self.props[port.index()] = Some(Source::computed(
                 OpSpec::Vec(VecOp::SequenceWritten),
@@ -556,19 +560,19 @@ impl ElemWiring {
         // A `hide` written nowhere is blank, which hides nothing: read as
         // whether it holds, else a blank list's rows would show past the
         // live length (`Max` keeps a blank).
-        let also = also.map(|also| self.hidden(Source::computed(OpSpec::Truthy, vec![also])));
+        // None are within it while it holds: one port for them all, so an
+        // entry of a long list costs one more.
+        let live = match also {
+            Some(also) => {
+                let hidden = self.hidden(Source::computed(OpSpec::Truthy, vec![also]));
+                let one = self.hidden(Source::constant(1.0));
+                let shown = self.hidden(Source::computed(OpSpec::Sub, vec![one, hidden]));
+                self.hidden(Source::computed(OpSpec::Mul, vec![live, shown]))
+            }
+            None => live,
+        };
         let hides = (1..=self.n_points)
-            .map(|k| {
-                let k = self.hidden(Source::constant(k as f64));
-                let past = Source::computed(OpSpec::Lt, vec![live, k]);
-                match also {
-                    Some(also) => {
-                        let past = self.hidden(past);
-                        Wire::computed(OpSpec::Max, vec![also, past])
-                    }
-                    None => past.into(),
-                }
-            })
+            .map(|k| Source::computed_k(OpSpec::Lt, live, k as f64).into())
             .collect();
         self.set_hides(hides);
     }
@@ -682,6 +686,29 @@ impl ElemWiring {
         // planned (`limits::MAX_PORTS`): no port past it is read.
         Port::saturating(self.props.len() - 1)
     }
+    /// The weight `source`, an answer's or a container's written one,
+    /// scores by: 1, as with none written, while a reference in it gives
+    /// no finite number, so no score is `NaN` (#4813).
+    pub(crate) fn held_weight(&mut self, source: Source) -> Source {
+        if source.literal().is_some() {
+            return source;
+        }
+        let raw = self.hidden(source);
+        Source::computed_k(OpSpec::FiniteTo, raw, 1.0)
+    }
+    /// The credit of an award or a choice, held from 0 to 1 as the current
+    /// core caps it, from port `at`, which holds `written`: 0 while a
+    /// reference in it gives no finite number. A request projects onto the
+    /// bounds (ADR 0077).
+    pub(crate) fn held_credit(&mut self, written: &Source, at: Port) -> Source {
+        let mut read = at;
+        if written.literal().is_none() {
+            read = self.hidden(Source::computed_k(OpSpec::FiniteTo, at, 0.0));
+        }
+        let lo = self.hidden(Source::constant(0.0));
+        let hi = self.hidden(Source::constant(1.0));
+        Source::vector(VecOp::Clamp, vec![read, lo, hi])
+    }
     /// Two hidden ports holding the `k`-th point of attribute `attr`, a
     /// literal coordinate a given leaf of it.
     pub(crate) fn hidden_point_of(&mut self, p: &GivenPoint, attr: Attr, k: usize) -> [Port; 2] {
@@ -694,6 +721,10 @@ impl ElemWiring {
     /// The port holding the given leaf `id` gave, if one does.
     pub(crate) fn given_port(&self, id: GivenId) -> Option<Port> {
         self.given.get(&id).copied()
+    }
+    /// How `port` is planned, if it is yet.
+    pub(in crate::compile) fn source_of(&self, port: Port) -> Option<&Source> {
+        self.props.get(port.index())?.as_ref()
     }
     /// A hidden port planned as `p`, holding its given leaf if any.
     pub(crate) fn hidden_wire(&mut self, p: Wire) -> Port {
@@ -789,6 +820,15 @@ impl ElemWiring {
     /// `source` planned for `port` in place of what was.
     pub(crate) fn replace(&mut self, port: Port, source: Source) {
         self.props[port.index()] = Some(source);
+    }
+
+    /// Prop `port`'s source held in a hidden port, for one that `op` makes
+    /// of it to take its place.
+    pub(crate) fn wrap(&mut self, port: Port, op: OpSpec) {
+        if let Some(source) = self.props[port.index()].take() {
+            let held = self.hidden(source);
+            self.replace(port, Source::computed(op, vec![held]));
+        }
     }
 
     /// `set_public` for a typed plan of sources that hold no shared state.
@@ -911,6 +951,11 @@ impl ElemWiring {
             .collect()
     }
 
+    /// Each source planned.
+    pub(in crate::compile) fn sources_mut(&mut self) -> impl Iterator<Item = &mut Source> {
+        self.props.iter_mut().flatten()
+    }
+
     pub(crate) fn finish(mut self) -> (Vec<Source>, ListLen) {
         // A capped list whose planner sets no hide sequence (a selection
         // of a literal count, ADR 0129): each row hidden with the list.
@@ -933,7 +978,7 @@ impl ElemWiring {
         }
         let list = if let Some(entry) = self.own_entry {
             ListLen::Entries(self.n_points as u32, entry)
-        } else if self.component_type.given_coords().is_some() {
+        } else if self.component_type.has_list_ports() {
             ListLen::Points(self.n_points as u32)
         } else {
             ListLen::None

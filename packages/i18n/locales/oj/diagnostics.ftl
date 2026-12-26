@@ -487,6 +487,10 @@ reference-no-referent = Gaawiin gegoo gii-mikigaadesinoon o'ow izhi-wiindamaagew
 
 reference-multiple-referents = Niibiwa gii-mikigaadewan o'ow izhi-wiindamaagewin onji: `{ $reference }`
 
+reference-names-nothing = Gaawiin gegoo gii-mikigaadesinoon o'ow izhi-wiindamaagewin onji: `{ $reference }`
+
+reference-names-several = Niibiwa gii-mikigaadewan o'ow izhi-wiindamaagewin onji: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Gaawiin gwayak izhinaagoziwin { $attribute } ozhibii'igaans `<{ $componentType }>` onji.

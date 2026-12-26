@@ -5,9 +5,10 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
-use crate::program::{Pivot, RigidOpts, SymKind, VecOp};
+use crate::program::{Pivot, Post, RigidOpts, SymKind, VecOp};
 use crate::tick::snap::Shape;
 
 component! {
@@ -33,7 +34,7 @@ component! {
         perimeter: by_planner,
         area: by_planner,
         // Whether its reflect action may reflect it (ADR 0107).
-        allowReflection: by_planner { boolean },
+        allowReflection: by_planner { boolean, read_by_action },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
         // Its label as text (INHERITANCE-1.9): planned after its planner
@@ -98,13 +99,18 @@ component! {
         allowDilation: Bool(true),
         allowRotation: Bool(true),
         allowTranslation: Bool(true),
-        allowReflection: Bool(true),
+        allowReflection: Flag(true),
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
-    actions { polygonClicked: super::point::nothing [Click], polygonFocused: super::point::nothing [Focus] }
+    actions {
+        polygonClicked: super::point::nothing [Click],
+        polygonFocused: super::point::nothing [Focus],
+        reflectPolygon: reflect [Act, allowReflection],
+        reflectPolyline: reflect [Act, allowReflection],
+    }
     children: None,
     planner: Plan(plan),
 }
@@ -130,8 +136,20 @@ pub const AREA: usize = Props::AT.area;
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = plan_vertices(ctx, ComponentType::Polygon, &[])?;
     let allowed = Attrs::of(ctx.record()).allowReflection;
-    wiring.set_planned([(Props::PORTS.allowReflection, flag(allowed))]);
+    wiring.set_planned([(
+        Props::PORTS.allowReflection,
+        Wire::scalar(allowed, GivenId::Attr(attr::allowReflection, 0)),
+    )]);
     Ok(wiring)
+}
+
+/// The reflect action: its vertices mirrored across the vertical line
+/// through their mean (polygon.reflect).
+pub(super) fn reflect(
+    view: &crate::document::ActionView<'_>,
+    _args: &[f64],
+) -> Vec<crate::tick::Request> {
+    view.mirror("vertices")
 }
 
 /// A flag as its constant cell: 1 when it holds.
@@ -254,12 +272,13 @@ pub(super) fn plan_vertices(
             Wire::constant(0.0),
         ]
     } else if 2 * n > MAX_VEC_IN {
-        let w = ctx.warn(
-            "cells-polygon-center-unsupported",
+        let w = ctx.warn_with(
+            LIMIT,
             &format!(
                 "the center, perimeter and area of a polygon of more than {} vertices are not supported",
                 MAX_VEC_IN / 2
             ),
+            &limit_args(ctx.component_type().tag(), Some(MAX_VEC_IN / 2)),
         );
         [(); 4].map(|_| Wire::undefined(w))
     } else {
@@ -327,6 +346,7 @@ pub(super) fn plan_vertices(
         &vertices,
         &vertex_ports,
         Some([ports.cx, ports.cy]),
+        None,
     )?;
     let dims = match component_type {
         ComponentType::Polygon => (ports.numDimensions, ports.inSpace),
@@ -437,12 +457,12 @@ pub(super) fn only_in_the_plane<const N: usize>(
 /// The third coordinate, 0 while it has two, of a point whose dimension is
 /// a value's, by its `z` and its count of coordinates; and whether it has
 /// three, 1 or 0.
-pub(super) fn live_third(wiring: &mut ElemWiring, [z, dims]: [RefId; 2]) -> [Port; 2] {
-    let dims = wiring.hidden(Source::reference(dims));
+pub(super) fn live_third(wiring: &mut ElemWiring, [z, dims]: [Source; 2]) -> [Port; 2] {
+    let dims = wiring.hidden(dims);
     let three = wiring.hidden(Source::constant(3.0));
     let three = wiring.hidden(Source::computed(OpSpec::Eq, vec![dims, three]));
     // The number it is: a vertex of another shape holds it as math.
-    let held = wiring.hidden(Source::reference(z));
+    let held = wiring.hidden(z);
     let z = wiring.hidden(Source::value_of(held, held));
     let zero = wiring.hidden(Source::constant(0.0));
     let which = wiring.hidden(Source::computed_k(OpSpec::Add, three, 1.0));
@@ -480,13 +500,15 @@ pub(super) fn held_point(
 /// their defaults, in the plane), and the ports of its `center`. None when
 /// the DoenetML gives every point two coordinates. A point of a list over a
 /// value has as many as that value's entry, so the shape's dimension
-/// follows it (#2989).
+/// follows it (#2989). A point at its default is `rise` above the first,
+/// where that is given, else at 0.
 pub(super) fn in_space(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     points: &[GivenPoint],
     xy: &[[Port; 2]],
     center: Option<[Port; 2]>,
+    rise: Option<Port>,
 ) -> Result<Option<Space>> {
     let spatial = points.iter().any(|p| p.z().is_some());
     let mut follows = false;
@@ -508,7 +530,12 @@ pub(super) fn in_space(
                 live.push(three);
                 z
             }
-            _ => wiring.hidden(Source::constant(0.0)),
+            _ => match (rise, zs.first()) {
+                (Some(rise), Some(&first)) if k >= points.len() => {
+                    wiring.hidden(Source::computed(OpSpec::Add, vec![first, rise]))
+                }
+                _ => wiring.hidden(Source::constant(0.0)),
+            },
         };
         zs.push(z);
     }
@@ -525,11 +552,29 @@ pub(super) fn in_space(
             .expect("a point whose dimension is a value's: checked above");
         wiring.hidden(Source::computed_k(OpSpec::Add, any, 2.0))
     });
-    let held: Vec<Port> = xy
-        .iter()
-        .zip(&zs)
-        .map(|(&xy, &z)| held_point(wiring, count, xy, z))
-        .collect();
+    // A point that is one math is read whole, so a write of the points
+    // reaches the math once.
+    let mut held = Vec::with_capacity(xy.len());
+    for (k, (&xy, &z)) in xy.iter().zip(&zs).enumerate() {
+        let math = match points.get(k) {
+            Some(GivenPoint::Ref(p)) if ctx.live_point(*p)?.is_some() => ctx.point_math(*p),
+            _ => None,
+        };
+        held.push(match math {
+            Some(p) => {
+                let id = ctx
+                    .entry_math(&ListEntry::Ref(p))
+                    .expect("a reference is math");
+                let whole = wiring.hidden(Source::sym_expr(id, Post::None));
+                let dims = count.unwrap_or_else(|| wiring.hidden(Source::constant(3.0)));
+                wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::PointInSpace),
+                    vec![whole, dims],
+                ))
+            }
+            None => held_point(wiring, count, xy, z),
+        });
+    }
     let list = wiring.hidden(Source::computed(
         OpSpec::Sym(SymKind::ListOf {
             n: byte(held.len()),

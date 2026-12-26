@@ -10,6 +10,7 @@
 //! references sit; each piece is [`spelled`] and parsed by the engine.
 
 use super::RefId;
+use crate::program::{nan_max, nan_min};
 pub(crate) use crate::sym::Bracketed;
 use crate::sym::{Brackets, Shape, Tree};
 
@@ -241,7 +242,7 @@ impl LeafShape {
             // Kept a list whatever its count, for the shape around to
             // splice.
             Bracketed::Entry => return Some(Tree::Shape(Shape::List, entries)),
-            Bracketed::None => {}
+            Bracketed::None | Bracketed::Angled => {}
         }
         match <[Tree<L>; 1]>::try_from(entries) {
             Ok([one]) => Some(one),
@@ -346,57 +347,84 @@ pub(crate) enum Lowered {
 }
 
 impl Func {
+    /// The names math text calls each by, the first the one it is spelled
+    /// by ([`Func::name`]).
+    const NAMES: &[(&str, Func)] = &[
+        ("round", Func::Round),
+        ("floor", Func::Floor),
+        ("min", Func::Min),
+        ("max", Func::Max),
+        ("clamp", Func::Clamp),
+        ("mod", Func::Mod),
+        ("sqrt", Func::Sqrt),
+        ("cbrt", Func::Cbrt),
+        ("abs", Func::Abs),
+        ("sign", Func::Sign),
+        ("ceil", Func::Ceil),
+        ("exp", Func::Exp),
+        ("log", Func::Ln),
+        ("ln", Func::Ln),
+        ("log10", Func::Log10),
+        ("sin", Func::Sin),
+        ("cos", Func::Cos),
+        ("tan", Func::Tan),
+        ("sec", Func::Sec),
+        ("csc", Func::Csc),
+        ("cot", Func::Cot),
+        ("asin", Func::Asin),
+        ("arcsin", Func::Asin),
+        ("acos", Func::Acos),
+        ("arccos", Func::Acos),
+        ("atan", Func::Atan),
+        ("arctan", Func::Atan),
+        ("asec", Func::Asec),
+        ("arcsec", Func::Asec),
+        ("acsc", Func::Acsc),
+        ("arccsc", Func::Acsc),
+        ("acot", Func::Acot),
+        ("arccot", Func::Acot),
+        ("sinh", Func::Sinh),
+        ("cosh", Func::Cosh),
+        ("tanh", Func::Tanh),
+        ("sech", Func::Sech),
+        ("csch", Func::Csch),
+        ("coth", Func::Coth),
+        ("asinh", Func::Asinh),
+        ("arcsinh", Func::Asinh),
+        ("acosh", Func::Acosh),
+        ("arccosh", Func::Acosh),
+        ("atanh", Func::Atanh),
+        ("arctanh", Func::Atanh),
+        ("acoth", Func::Acoth),
+        ("arccoth", Func::Acoth),
+        ("acsch", Func::Acsch),
+        ("arccsch", Func::Acsch),
+        ("asech", Func::Asech),
+        ("arcsech", Func::Asech),
+        ("erf", Func::Erf),
+        ("factorial", Func::Factorial),
+        ("arg", Func::Arg),
+        ("re", Func::Re),
+        ("im", Func::Im),
+        ("atan2", Func::Atan2),
+        ("nPr", Func::NPr),
+        ("nCr", Func::NCr),
+        ("nthroot", Func::NthRoot),
+    ];
+
     pub(crate) fn named(name: &str) -> Option<Func> {
-        Some(match name {
-            "round" => Func::Round,
-            "floor" => Func::Floor,
-            "min" => Func::Min,
-            "max" => Func::Max,
-            "clamp" => Func::Clamp,
-            "mod" => Func::Mod,
-            "sqrt" => Func::Sqrt,
-            "cbrt" => Func::Cbrt,
-            "abs" => Func::Abs,
-            "sign" => Func::Sign,
-            "ceil" => Func::Ceil,
-            "exp" => Func::Exp,
-            "log" | "ln" => Func::Ln,
-            "log10" => Func::Log10,
-            "sin" => Func::Sin,
-            "cos" => Func::Cos,
-            "tan" => Func::Tan,
-            "sec" => Func::Sec,
-            "csc" => Func::Csc,
-            "cot" => Func::Cot,
-            "asin" | "arcsin" => Func::Asin,
-            "acos" | "arccos" => Func::Acos,
-            "atan" | "arctan" => Func::Atan,
-            "asec" | "arcsec" => Func::Asec,
-            "acsc" | "arccsc" => Func::Acsc,
-            "acot" | "arccot" => Func::Acot,
-            "sinh" => Func::Sinh,
-            "cosh" => Func::Cosh,
-            "tanh" => Func::Tanh,
-            "sech" => Func::Sech,
-            "csch" => Func::Csch,
-            "coth" => Func::Coth,
-            "asinh" | "arcsinh" => Func::Asinh,
-            "acosh" | "arccosh" => Func::Acosh,
-            "atanh" | "arctanh" => Func::Atanh,
-            "acoth" | "arccoth" => Func::Acoth,
-            "acsch" | "arccsch" => Func::Acsch,
-            "asech" | "arcsech" => Func::Asech,
-            "erf" => Func::Erf,
-            "factorial" => Func::Factorial,
-            "arg" => Func::Arg,
-            "re" => Func::Re,
-            "im" => Func::Im,
-            "atan2" => Func::Atan2,
-            "nPr" => Func::NPr,
-            "nCr" => Func::NCr,
-            "nthroot" => Func::NthRoot,
-            _ => return None,
-        })
+        Self::NAMES
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|&(_, f)| f)
+    }
+
+    /// A name [`Func::named`] reads it by.
+    pub(crate) fn name(self) -> &'static str {
+        Self::NAMES
+            .iter()
+            .find(|(_, f)| *f == self)
+            .map_or("", |&(n, _)| n)
     }
 
     /// Whether the symbolic engine reads and prints a call to it, so a
@@ -494,9 +522,10 @@ impl Func {
         let x = args[0];
         match self {
             Func::Round => crate::program::round_to_decimals(x, 0.0),
-            Func::Floor => args[0].floor(),
-            Func::Min => args.iter().copied().reduce(f64::min).unwrap(),
-            Func::Max => args.iter().copied().reduce(f64::max).unwrap(),
+            Func::Floor => crate::program::snap_to_integer(x, f64::floor),
+            // Not `f64::max`, which leaves a NaN out: `max(x, 6)` is no number.
+            Func::Min => args.iter().copied().reduce(nan_min).unwrap(),
+            Func::Max => args.iter().copied().reduce(nan_max).unwrap(),
             Func::Clamp => args[0].clamp(args[1], args[2]),
             Func::Mod => crate::program::modulo(args[0], args[1]),
             Func::Sqrt => x.sqrt(),
@@ -511,7 +540,7 @@ impl Func {
                     x
                 }
             }
-            Func::Ceil => x.ceil(),
+            Func::Ceil => crate::program::snap_to_integer(x, f64::ceil),
             Func::Exp => crate::fmath::exp(x),
             Func::Ln => crate::program::ln(x),
             Func::Log10 => crate::program::log10(x),
@@ -670,6 +699,54 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
         }
     }
 
+    /// How many nodes expression `id` has, and in `uses` how many of them
+    /// are each of the symbols `of`.
+    pub(crate) fn size(&self, id: ExprId, of: &[String], uses: &mut [usize]) -> usize {
+        1 + match self.get(id) {
+            Expr::Sym(s) => {
+                if let Some(j) = of.iter().position(|v| v == s) {
+                    uses[j] += 1;
+                }
+                0
+            }
+            Expr::Num(_) | Expr::Cell(_) => 0,
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => self.size(*a, of, uses) + self.size(*b, of, uses),
+            Expr::Neg(a) => self.size(*a, of, uses),
+            Expr::Call(_, args)
+            | Expr::Operator(args)
+            | Expr::Shape(args)
+            | Expr::Written(args) => args.iter().map(|&a| self.size(a, of, uses)).sum(),
+        }
+    }
+
+    /// Whether expression `id` is linear in the symbols `of`, its
+    /// coefficients numbers, so that it put in for them is linear too.
+    pub(crate) fn is_linear(&self, id: ExprId, of: &[String]) -> bool {
+        let number = |id: ExprId| {
+            let mut syms = Vec::new();
+            self.symbols(id, &mut syms);
+            syms.is_empty()
+        };
+        match self.get(id) {
+            Expr::Num(_) | Expr::Cell(_) | Expr::Sym(_) => true,
+            Expr::Add(a, b) | Expr::Sub(a, b) => self.is_linear(*a, of) && self.is_linear(*b, of),
+            Expr::Mul(a, b) => {
+                number(*a) && self.is_linear(*b, of) || number(*b) && self.is_linear(*a, of)
+            }
+            Expr::Div(a, b) => number(*b) && self.is_linear(*a, of),
+            Expr::Neg(a) => self.is_linear(*a, of),
+            _ => {
+                let mut uses = vec![0; of.len()];
+                self.size(id, of, &mut uses);
+                uses.iter().all(|&n| n == 0)
+            }
+        }
+    }
+
     /// Whether expression `id` reads no cell: math text with no reference.
     pub(crate) fn no_cells(&self, id: ExprId) -> bool {
         !self.any_cell(id, &|_| true)
@@ -817,6 +894,9 @@ pub(crate) enum Token {
     Ident(String),
     Cell(RefId),
     Op(char),
+    /// The `!` after a value (`5!`, `$n! = 2`), the engine's to read. The
+    /// one before a condition, or of a `!=`, is an `Op`.
+    Factorial,
     LParen,
     RParen,
     Comma,
@@ -841,6 +921,17 @@ impl Token {
     /// need not match (`[1, 2)`).
     pub(crate) fn closes(&self) -> bool {
         matches!(self, Token::RParen | Token::Close(_))
+    }
+
+    /// Whether a value ends with it, so that a `!` next is a factorial.
+    fn ends_value(&self) -> bool {
+        match self {
+            Token::Num(_) | Token::Cell(_) | Token::Factorial => true,
+            Token::Ident(w) => !["and", "or", "xor", "not"]
+                .iter()
+                .any(|k| w.eq_ignore_ascii_case(k)),
+            t => t.closes(),
+        }
     }
 }
 
@@ -921,11 +1012,15 @@ pub(crate) fn tokenize_with(
             }
             if scientific && matches!(chars.get(i), Some('e' | 'E')) {
                 let sign = usize::from(matches!(chars.get(i + 1), Some('+' | '-')));
-                if chars.get(i + 1 + sign).is_some_and(char::is_ascii_digit) {
-                    i += 1 + sign;
-                    while chars.get(i).is_some_and(char::is_ascii_digit) {
-                        i += 1;
-                    }
+                let mut end = i + 1 + sign;
+                let digits = end;
+                while chars.get(end).is_some_and(char::is_ascii_digit) {
+                    end += 1;
+                }
+                // Not where a letter follows, as the engine reads it:
+                // `2E3x` is `2 E3x`.
+                if end > digits && !chars.get(end).is_some_and(|c| c.is_alphabetic()) {
+                    i = end;
                 }
             }
             let s: String = chars[start..i].iter().collect();
@@ -951,9 +1046,32 @@ pub(crate) fn tokenize_with(
                 "pi" => Token::Num(std::f64::consts::PI),
                 _ => Token::Ident(s),
             });
+        } else if chars[i..].starts_with(&['.'; 3]) {
+            // The entries left out (`1, ..., $n`): a symbol of no value
+            // here, the engine's to read by its spelling.
+            out.push(Token::Ident("...".into()));
+            i += 3;
+        } else if let Some(op) = match c {
+            '≤' => Some('<'),
+            '≥' => Some('>'),
+            '≠' => Some('!'),
+            _ => None,
+        } {
+            // As `<=`, `>=` and `!=`, which only conditions use.
+            out.extend([Token::Op(op), Token::Eq]);
+            i += 1;
         } else {
             out.push(match c {
+                '!' if chars.get(i + 1) != Some(&'=')
+                    && out.last().is_some_and(Token::ends_value) =>
+                {
+                    Token::Factorial
+                }
                 '+' | '-' | '*' | '/' | '^' => Token::Op(c),
+                '·' | '×' => Token::Op('*'),
+                '∧' => Token::Op('&'),
+                '∨' => Token::Op('|'),
+                '¬' => Token::Op('!'),
                 // The percent unit after what it follows (`40%`, `$n%`,
                 // `<number>50</number>%`) and the dollar before (`$5`: a
                 // reference is read before the text is), the engine's to
@@ -963,6 +1081,9 @@ pub(crate) fn tokenize_with(
                 // engine's to read, as it reads one in text with no
                 // reference (#4790).
                 '\'' => Token::Op(c),
+                // A subscript of what is before it (`x_$k`), the engine's
+                // to read too.
+                '_' => Token::Op(c),
                 // Only conditions use these; the math parser rejects them.
                 '<' | '>' | '!' | '&' | '|' => Token::Op(c),
                 '(' => Token::LParen,
@@ -987,6 +1108,51 @@ pub(crate) fn tokenize_with(
         }
     }
     Ok(())
+}
+
+/// Rewrites the bars around a value in a condition as its absolute value
+/// (`|$n - 5| > 1` as `abs($n - 5) > 1`). A bar where a value may start
+/// opens one; one after a value closes the last opened, or, with none
+/// open, is an `or`, as `||` is. Bars that don't pair are left.
+pub(crate) fn absolute_bars(toks: &mut Vec<Token>) {
+    let bar = Token::Op('|');
+    if !toks.contains(&bar) {
+        return;
+    }
+    let mut out: Vec<Token> = Vec::with_capacity(toks.len() + 4);
+    // The bars open within each bracket around here.
+    let mut open = vec![0usize];
+    let mut after_or = false;
+    for tok in toks.iter() {
+        let level = open.last_mut().expect("the text itself is one");
+        if *tok == bar {
+            if out.last().is_some_and(Token::ends_value) {
+                if *level > 0 {
+                    *level -= 1;
+                    out.push(Token::RParen);
+                } else {
+                    after_or = true;
+                    out.push(bar.clone());
+                }
+            } else if std::mem::take(&mut after_or) {
+                out.push(bar.clone());
+            } else {
+                *level += 1;
+                out.extend([Token::Ident("abs".into()), Token::LParen]);
+            }
+            continue;
+        }
+        after_or = false;
+        if tok.opens() {
+            open.push(0);
+        } else if tok.closes() && open.pop() != Some(0) || open.is_empty() {
+            return;
+        }
+        out.push(tok.clone());
+    }
+    if open == [0] {
+        *toks = out;
+    }
 }
 
 /// Math tokens spelled as text the engine parses: a cell leaf by its leaf
@@ -1018,7 +1184,7 @@ pub(crate) fn spell_into(
             (before, tok),
             (Some(Token::Ident(_)), Token::LParen)
                 | (Some(Token::Op(_)), Token::Op(_))
-                | (Some(_), Token::Op('\''))
+                | (Some(_), Token::Op('\'') | Token::Factorial)
         );
         if k > 0 && !glued {
             text.push(' ');
@@ -1036,6 +1202,7 @@ pub(crate) fn spell_into(
             Token::Ident(name) => text.push_str(name),
             Token::Cell(r) => text.push_str(&crate::sym::engine::leaf_name(r.get(), false)),
             Token::Op(c) => text.push(*c),
+            Token::Factorial => text.push('!'),
             Token::LParen => text.push('('),
             Token::RParen => text.push(')'),
             Token::Comma => text.push(','),
@@ -1106,9 +1273,11 @@ pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
         let nothing_before = before.is_none_or(|t| t.opens() || *t == Token::Comma);
         // Nothing to its right: the end, a closing bracket or a comma.
         let nothing_after = after.is_none_or(|t| t.closes() || *t == Token::Comma);
-        let first = &run[0];
+        let [first, ..] = run else {
+            continue;
+        };
         let last = &run[run.len() - 1];
-        // A sign may start a term; a lone `!` (a factorial, or a not) is
+        // A sign may start a term; a lone `!` (a not) is
         // not looked at.
         let prefix = matches!(first, Token::Op('+' | '-'));
         if run == [Token::Op('!')] {
@@ -1176,7 +1345,14 @@ fn charge_tokens(toks: &[Token]) -> Option<usize> {
             .is_none_or(|t| t.closes() || *t == Token::Comma)
             .then_some(2),
         [Token::Op('^'), Token::LParen, rest @ ..] => {
-            let end = rest.iter().position(|t| *t == Token::RParen)?;
+            // Only as far as a charge could reach: a chain of `^(` would
+            // read the rest of the text from each.
+            let end = rest
+                .iter()
+                .position(|t| !sign(t) && !matches!(t, Token::Num(_)))?;
+            if rest[end] != Token::RParen {
+                return None;
+            }
             let charge = match &rest[..end] {
                 [Token::Num(_), s] => sign(s),
                 signs => !signs.is_empty() && signs.iter().all(sign),
@@ -1232,6 +1408,11 @@ pub(crate) fn split_top(toks: &[Token], sep: &Token) -> Vec<Vec<Token>> {
     out
 }
 
+/// Whether `toks` name anything.
+pub(crate) fn names_anything(toks: &[Token]) -> bool {
+    toks.iter().any(|t| matches!(t, Token::Cell(_)))
+}
+
 /// The entries of a parenthesized tuple, `(a, b, ...)`, when the whole
 /// token run is one: the one reading of math text as a tuple.
 pub(crate) fn tuple_entries(toks: &[Token]) -> Option<Vec<Vec<Token>>> {
@@ -1262,6 +1443,32 @@ pub(crate) fn bracket_parts(toks: &[Token]) -> Option<(Brackets, Vec<Vec<Token>>
     }
     let inner = toks.get(1..toks.len() - 1)?;
     Some((brackets, split_top(inner, &Token::Comma)))
+}
+
+/// The entries of a tuple or of a vector in angle brackets, `(a, b)` or
+/// `⟨a, b⟩`, when the whole token run is one.
+pub(crate) fn vector_entries(toks: &[Token]) -> Option<Vec<Vec<Token>>> {
+    bracket_parts(toks)
+        .filter(|(brackets, _)| matches!(brackets, Brackets::Round | Brackets::Angle))
+        .map(|(_, parts)| parts)
+}
+
+/// Whether math text `toks` is a polynomial in `vars` with decimal
+/// coefficients as it is written, whose value at a decimal is that
+/// decimal's: no fraction, root, function or constant (`1/3`, `pi`), which
+/// math keeps as it is.
+pub(crate) fn is_decimal_polynomial(toks: &[Token], vars: &[String]) -> bool {
+    let after_power = |i: usize| i > 0 && toks[i - 1] == Token::Op('^');
+    toks.iter().enumerate().all(|(i, tok)| match tok {
+        // Read as a number already.
+        Token::Num(n) if *n == std::f64::consts::PI => false,
+        Token::Num(n) => !after_power(i) || n.fract() == 0.0,
+        _ if after_power(i) => false,
+        Token::Ident(name) => vars.contains(name),
+        Token::Op(op) => matches!(op, '+' | '-' | '*' | '^'),
+        Token::Cell(_) | Token::LParen | Token::RParen | Token::Comma => true,
+        Token::Eq | Token::Factorial | Token::Open(_) | Token::Close(_) | Token::Opaque(_) => false,
+    })
 }
 
 /// Strip one pair of enclosing parentheses, if the whole token run is

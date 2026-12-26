@@ -38,14 +38,15 @@ component! {
     /// the segments watched (`segments`, merged as they come, a second's
     /// gap closed), `secondsWatched` and `fractionWatched` (1 when what
     /// is left is within the player's error). Its player's actions write
-    /// them; each is saved with the page.
+    /// them; each is saved with the page. Only a segment watched is an act
+    /// that something waits on (`triggerWith`), as in the current core.
     tags: ["video"],
     flags: [copyable],
     needs: ShortDescription,
     list_item: Top,
     sequence: [segments] quiet [segments] written [segments],
     props {
-        size: by_planner,
+        size: by_planner { text },
         width: by_planner { rendered },
         // Its player's width over its height: as written, 1 where that is
         // no finite number, else 16/9, as the current core's.
@@ -69,16 +70,16 @@ component! {
         source: Text,
     }
     actions {
-        recordVideoReady: ready,
-        recordVideoStarted: started,
+        recordVideoReady: ready [Edit],
+        recordVideoStarted: started [Edit],
         recordVideoWatched: watched,
-        recordVideoPaused: paused,
-        recordVideoCompleted: paused,
-        recordVideoSkipped: skipped,
-        recordVideoSourceChanged: source_changed,
-        playVideo: play,
-        pauseVideo: pause,
-        setTime: set_time,
+        recordVideoPaused: paused [Edit],
+        recordVideoCompleted: paused [Edit],
+        recordVideoSkipped: skipped [Edit],
+        recordVideoSourceChanged: source_changed [Edit],
+        playVideo: play [Edit],
+        pauseVideo: pause [Edit],
+        setTime: set_time [Edit],
     }
     // Its player's reports, saved with the page.
     params { WATCH }
@@ -88,7 +89,7 @@ component! {
 /// Its layout settled from its literal attributes, and its source.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let l = layout(ctx, attrs.size, attrs.width, attr::size, FULL);
+    let l = layout(ctx, attrs.size, attrs.width, FULL);
     let youtube = ctx.intern(attrs.youtube.as_deref().unwrap_or("").trim());
     let source = ctx.intern(attrs.source.as_deref().unwrap_or("").trim());
     let mut wiring = ElemWiring::with_list(ComponentType::Video, 2 * MAX_SEGMENTS);

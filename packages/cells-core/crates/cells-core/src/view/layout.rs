@@ -91,8 +91,16 @@ fn written_valigns(doc: &Document, c: CompIdx, n: usize) -> Vec<Option<String>> 
     )
 }
 
+/// How many panels `c` has: its children, looked through those that stand
+/// as theirs, but for blank text.
 fn num_panels(doc: &Document, c: CompIdx) -> usize {
-    child_components(doc, c).len()
+    (doc.children(c))
+        .map(|child| match child {
+            Child::Component(k) if is(doc.component_type(k), TRANSPARENT) => num_panels(doc, k),
+            Child::Component(_) => 1,
+            Child::Text(text) => usize::from(!text.trim().is_empty()),
+        })
+        .sum()
 }
 
 /// An `<sbsGroup>`'s layout: for as many panels as its widest
@@ -826,7 +834,7 @@ pub(crate) fn spreadsheet_props(
         if own_grid.is_some() {
             break;
         }
-        at = doc.components.referent(k);
+        at = doc.referent(k);
     }
     if let Some(sheet) = own_grid {
         for (i, row) in children_of_type(doc, sheet, "_spreadsheetRow")

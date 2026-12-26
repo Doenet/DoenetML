@@ -408,13 +408,6 @@ expect:
         g: { tail: [0, 0], head: [-4, 2] }
         h: { tail: [0, 0], head: [-4, 2] }
         i: { tail: [0, 0], head: [0, 2] }
-expectedFailures:
-    cells:
-        ref: "#3429"
-        reason: "an extend of a coords as content is an error, cells-bad-math"
-        fails:
-            - "after the load: renders f:"
-            - "after the load: unexpected error cells-bad-math at"
 ```
 
 ```yaml case
@@ -458,14 +451,6 @@ steps:
       expect:
           references:
               - { ref: $c, value: "(7,8)" }
-expectedFailures:
-    cells:
-        ref: "#3429"
-        reason: "an extend of a coords as content is an error, cells-bad-math, so it can't be dragged"
-        fails:
-            - "renders f:"
-            - "unexpected error cells-bad-math at"
-            - "after step 4 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
@@ -628,15 +613,6 @@ steps:
               - { level: info, marks: <vector name="v">$arr</vector>, code: doenet-i0053 }
               - { level: warning, marks: '<vector name="w">[5,6)</vector>' }
               - { level: warning, marks: '<vector name="u">{5,6}</vector>' }
-expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0013; the maintainer's decision). The value is not covered by it: `$arr`, a math holding [5,6], is read as the coordinates (5, 6) and takes the drag (#3327)"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "<vector name=\"v\">$arr</vector>"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): no info at "<vector name=\"v\">$arr</vector>"'
 ```
 
 ```yaml case
@@ -2781,13 +2757,6 @@ steps:
       expect:
           references:
               - { ref: $v.magnitude, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#3427"
-        reason: "a negative magnitude reverses the vector"
-        fails:
-            - "after step 3 (typeMath): renders v: head is"
-            - "after step 3 (typeMath): $v.magnitude is"
 ```
 
 ```yaml case
@@ -2937,22 +2906,6 @@ steps:
               - { name: p1ad, shows: '\langle 2,4 \rangle' }
               - { name: p2ad, shows: "(3,5)" }
               - { name: p3ad, shows: "(4,6)" }
-expectedFailures:
-    cells:
-        ref: "#3428"
-        reason: "a flag written as an expression (!$bi) is refused: only a literal or one reference (one case writes one, so kept as a divergence)"
-        fails:
-            - 'after the load: p3a shows'
-            - 'after the load: p3ad shows'
-            - 'after the load: unexpected error cells-banned at "<vector name=\"'
-            - 'after step 1 (setBoolean): p3a shows'
-            - 'after step 1 (setBoolean): p3ad shows'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<vector name=\"'
-            - 'after step 2 (drag): unexpected error cells-banned at "<vector name=\"'
-            - 'after step 3 (drag): unexpected error cells-banned at "<vector name=\"'
-            - 'after step 4 (drag): p3a shows'
-            - 'after step 4 (drag): p3ad shows'
-            - 'after step 4 (drag): unexpected error cells-banned at "<vector name=\"'
 ```
 
 ```yaml case
@@ -2962,12 +2915,6 @@ doenetML: |
     <vector name="v2" displacement="(0.000000000007,2000000000000000000000)" avoidScientificNotation/>
 expect:
     shows: "(7 10^{-12},2 10^{21}) (0.000000000007,2000000000000000000000)"
-expectedFailures:
-    cells:
-        ref: "#3435"
-        reason: "a vector shows its displacement in scientific notation, whatever avoidScientificNotation says"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Label

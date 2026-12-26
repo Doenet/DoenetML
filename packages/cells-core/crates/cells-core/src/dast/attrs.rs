@@ -38,6 +38,9 @@ pub struct LiteralAttrs {
     /// order: what an annotation's renderer reads to tell one whose
     /// reference names nothing from one with none (CORE-REQUESTS row 188).
     referenced_ref: Vec<NodeId>,
+    /// The elements that write a `prefillLatex` they do not start as, in
+    /// node order: they are bound, or have content or a `prefill`.
+    overruled_latex: Vec<NodeId>,
 }
 
 impl LiteralAttrs {
@@ -64,6 +67,7 @@ impl LiteralAttrs {
             texts: Vec::new(),
             referenced_style: Vec::new(),
             referenced_ref: Vec::new(),
+            overruled_latex: Vec::new(),
         };
         for n in elements() {
             if dast
@@ -77,6 +81,21 @@ impl LiteralAttrs {
                 .any(|a| !literal(a) && dast.attr_name(a).eq_ignore_ascii_case("ref"))
             {
                 out.referenced_ref.push(n);
+            }
+            let writes = |name: &str| {
+                dast.attrs(n)
+                    .any(|a| dast.attr_name(a).eq_ignore_ascii_case(name))
+            };
+            if writes("prefillLatex")
+                && (writes("prefill")
+                    || writes("bindValueTo")
+                    || dast.children(n).iter().any(|&c| match dast.kind(c) {
+                        NodeKind::Text => !dast.str(c).trim().is_empty(),
+                        NodeKind::Element => !matches!(dast.str(c), "label" | "shortDescription"),
+                        kind => kind == NodeKind::Macro,
+                    }))
+            {
+                out.overruled_latex.push(n);
             }
             let start = out.attrs.len() as u32;
             for a in dast.attrs(n).filter(|&a| literal(a)) {
@@ -122,6 +141,12 @@ impl LiteralAttrs {
         self.referenced_ref.binary_search(&node).is_ok()
     }
 
+    /// Whether `node` starts as what it writes other than its
+    /// `prefillLatex`.
+    pub fn overrules_latex(&self, node: NodeId) -> bool {
+        self.overruled_latex.binary_search(&node).is_ok()
+    }
+
     /// Every node with a literal attribute, with its attributes.
     pub fn iter(&self) -> impl Iterator<Item = (NodeId, &[(StrId, AttrValue)])> {
         (0..self.nodes.len()).map(|i| (self.nodes[i].0, &self.attrs[self.range(i)]))
@@ -155,5 +180,6 @@ impl LiteralAttrs {
             + self.texts.iter().map(|t| t.len() + 16).sum::<usize>()
             + self.referenced_style.capacity() * 4
             + self.referenced_ref.capacity() * 4
+            + self.overruled_latex.capacity() * 4
     }
 }

@@ -3833,3 +3833,474 @@ parsons-duplicate-blocks =
 
 tabular-column-cells-ignored =
     The `<cell>`s of a `<column>` in a `<tabular>` are ignored, because a `<tabular>` is built row by row. Put the cells in `<row>`s, and use the `<column>` only for its width, alignment and borders.
+
+# --- The cells core's own diagnostics (codes `cells-…`) ---------------------
+#
+# Component and attribute names in backticks are DoenetML and stay in English.
+
+collect-missing-from-or-component-type =
+    A `<collect>` needs a `from` reference and a `componentType`.
+
+select-from-sequence-coprime-ignored-for-one =
+    `coprime` is ignored, because only one number is selected.
+
+circle-through-points-in-a-line =
+    No circle goes through three points that lie on one line.
+
+line-through-one-point-twice =
+    The two points this `<line>` goes through are the same point, so they do not make a line.
+
+cobweb-polyline-point-invalid =
+    The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.
+
+label-labels-nothing =
+    This `<label>` labels nothing, so it is shown as text. Write it inside what it labels, or name that with `for`.
+
+ref-no-text =
+    This `<ref>` has no content, and what it links to has no title or number to show, so it shows ???. Write the link's text inside the `<ref>`.
+
+spreadsheet-cell-displaced =
+    This `<cell>` is not shown, because a later cell is placed at the same row and column.
+
+style-definitions-not-needed =
+    `<styleDefinitions>` is not needed. Write its `<styleDefinition>`s without it.
+
+# Something past what can be computed, or not supported yet. Several
+# situations share this message. $limit is a whole number, given only when
+# $hasLimit is `true`; $componentType is a DoenetML tag and stays in English.
+cells-limit-reached =
+    { $hasLimit ->
+        [true] This `<{ $componentType }>` needs more than can be computed, so part of it is missing. The limit is { $limit }.
+       *[other] This `<{ $componentType }>` needs something that is not supported yet, so part of it is missing.
+    }
+
+# References. $reference is always the reference as the author wrote it, with
+# its `$`; it and every tag and attribute name stay as written.
+
+reference-goes-too-far =
+    `{ $reference }` can't be used: what it writes after the name names nothing there, or goes further than is supported yet.
+
+# $name is a name an older version made for an entry, such as `x1`; `$P` and
+# `$g` are example names.
+reference-entry-by-made-name =
+    `{ $reference }` reads an entry by the name made for it, `{ $name }`, which is deprecated. Read it by an index instead, such as `$P.xs[2]` for the second coordinate of a point or `$g.vertices[2]` for the second vertex of a polygon.
+
+# $name and $to are property names: the one written, and the one to write.
+reference-renamed-property =
+    `{ $reference }` reads the property `{ $name }`, which is deprecated. Use `{ $to }` instead.
+
+reference-has-no-value =
+    `{ $reference }` has no value to read here. To read one of its properties, write the property's name after a `.`.
+
+reference-index-form-unsupported =
+    `{ $reference }` can't be used: an index of this form is not supported here yet. Write a whole number, the index of a repeat, or one reference to a number.
+
+reference-index-where-no-entries =
+    `{ $reference }` names nothing: an index selects among what a component makes, such as the entries of a list or the iterations of a repeat, and what it follows here has none.
+
+# $count, given only when $holds is `some`, is how many entries, items,
+# iterations or picks what the index follows has; it has none when $holds is
+# `none`.
+reference-index-past-the-end =
+    { $holds ->
+        [some] `{ $reference }` names nothing: the largest index there is { $count }.
+        [none] `{ $reference }` names nothing: what its index follows has nothing to select.
+       *[unknown] `{ $reference }` names nothing: its index is past the end.
+    }
+
+# $count is how many components the iteration holds.
+reference-iteration-of-several =
+    `{ $reference }` names an iteration that holds { $count } components, so it doesn't say which. Give the component a name, and write that name after a `.`.
+
+reference-to-component-in-error =
+    `{ $reference }` names a component with an error of its own, so nothing can be made from it. Correct that error first.
+
+# The reference is given whole to an attribute, $property, of a
+# `<{ $componentType }>`. $reason is `list` when it names a list, where the
+# attribute takes one text; `notText` when the attribute takes a text and the
+# reference names something else; and `text` when the reference names a text and
+# the attribute takes something else.
+reference-value-of-other-type =
+    { $reason ->
+        [list] `{ $reference }` can't be the `{ $property }` of a `<{ $componentType }>`: it is a list, and one text is needed.
+        [notText] `{ $reference }` can't be the `{ $property }` of a `<{ $componentType }>`: it is not a text, and a text is needed.
+       *[text] `{ $reference }` can't be the `{ $property }` of a `<{ $componentType }>`: it is a text, and another type of value is needed.
+    }
+
+# $componentType is the tag that can't be copied, or `none` when it is
+# something inside the copy.
+copy-unsupported =
+    { $componentType ->
+        [none] This can't be copied: something in it can't be copied yet.
+       *[other] A `<{ $componentType }>` can't be copied.
+    }
+
+# A reference gives $got values where $expected are needed: to the attribute
+# $property of a `<{ $componentType }>`, or, when $componentType is `none`,
+# somewhere with no name.
+reference-value-count =
+    { $componentType ->
+        [none] The reference gives { $got ->
+            [one] { $got } value
+           *[other] { $got } values
+        }, and { $expected ->
+            [one] { $expected } is
+           *[other] { $expected } are
+        } needed.
+       *[other] The reference gives { $got ->
+            [one] { $got } value
+           *[other] { $got } values
+        }, and the `{ $property }` of a `<{ $componentType }>` needs { $expected }.
+    }
+
+# $depth is a whole number, 2 or more.
+repeat-count-reads-iterations =
+    How many iterations this makes depends on a value inside the iterations of another repeat, so a change to that value takes { $depth } passes instead of one, which can be slow.
+
+type-depends-on-itself =
+    The type of this depends on itself, so it can't be decided.
+
+# $types is a list of tags, such as `<math>, <text>`.
+type-from-several =
+    This takes its type from what it refers to, which is of more than one type ({ $types }). Give them one type.
+
+# $reason says what would make the list of lists: a `repeat`, a `collect` or a
+# `select` ($reference, as written, or its tag), or a `group`, or the `case` of a conditional, written in the
+# list. $suggestion, for `collect`, is it with an index.
+list-of-lists-unsupported =
+    { $reason ->
+        [repeat] `{ $reference }` would make a list of lists, which is not supported yet: each of its iterations holds a list. Write the values without the inner list.
+        [collect] `{ $reference }` would make a list of lists, which is not supported yet: each component it gathers is a list. Name one by its index, as `{ $suggestion }`, or gather the values by their own type.
+        [select] `{ $reference }` would make a list of lists, which is not supported yet: each option it picks holds a list. Name one pick by its index for that list's items.
+        [case] A case of this `<conditionalContent>` holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the case's values in a `<list>`.
+       *[group] This `<group>` holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the list, or the values, without the `<group>`.
+    }
+
+# $reason is `maxNumber` when that attribute is 0, else `holdsNone`:
+# $reference, what the `<collect>` gathers from, holds no
+# `<{ $componentType }>`.
+collect-gathers-nothing =
+    { $reason ->
+        [maxNumber] This `<collect>` gathers nothing: its `maxNumber` is 0.
+       *[holdsNone] This `<collect>` gathers nothing: `{ $reference }` holds no `<{ $componentType }>`.
+    }
+
+# $componentType is `constrainTo` or another tag that holds an object a point
+# is kept on; `$line` is an example name.
+constraint-has-no-object =
+    `<{ $componentType }>` has no object to constrain the point to, so it is left out. Write the object in it, such as `<{ $componentType }>$line</{ $componentType }>`.
+
+# An attribute that does nothing as written. $attribute and $because, another
+# attribute, are attribute names, which stay in English, as do the tags.
+# $reason says why: `beside`, $because decides instead; `extra`, $attribute
+# lists more points than are used, which are the first $used (a number, 2 or
+# 3); and the others, each its own situation.
+attribute-does-nothing =
+    { $reason ->
+        [beside] The `{ $attribute }` attribute is ignored, because `{ $because }` takes its place.
+        [extra] Only the first { $used } points written in `{ $attribute }` are used. The rest are ignored.
+        [corners] The `{ $attribute }` attribute is ignored, because the corners and center written already place the rectangle.
+        [ratio] The `{ $attribute }` attribute is ignored: with `identicalAxisScales` and this `aspectRatio`, the range must be longer. Leave out one of the four bounds, or the `aspectRatio`.
+        [maths] The `{ $attribute }` attribute is ignored, because maths have no order to sort them by.
+        [award] The `{ $attribute }` attribute is ignored: this choice's `<answer>` has an `<award>`, which gives the credit.
+        [graphInGraph] The `{ $attribute }` attribute is ignored, because a graph in a graph is drawn on the outer graph's axes.
+        [set] The `{ $attribute }` attribute is ignored, because a set's elements have no positions.
+        [ordered] The `{ $attribute }` attribute is ignored: without `matchPartial`, nothing compared here is unordered.
+        [alreadyChosen] The `{ $attribute }` attribute is ignored, because another choice already starts chosen.
+       *[tabular] The `{ $attribute }` attribute is ignored: a `<tabular>` is built row by row, in the order written.
+    }
+
+# $value is what the author wrote for $attribute, an attribute name. $wanted
+# says what the attribute takes; for `whole`, a whole number from
+# $least to $most; for `brackets`, it is a list of points or combinations.
+attribute-value-not-taken =
+    { $wanted ->
+        [notNegative] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a number 0 or more.
+        [positive] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a number above 0.
+        [letters] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes letters, such as `a` or `AB`.
+        [whole] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from { $least } to { $most }.
+        [place] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from 1, or letters, where `A` is 1.
+        [letterStep] `{ $attribute }` can't be `{ $value }`, so it is ignored. A sequence of letters steps by a whole number other than 0.
+        [letterLength] `{ $attribute }` can't be `{ $value }`, so it is ignored: no whole `step` makes that many letters from `from` to `to`.
+        [brackets] The brackets in `{ $attribute }` don't all match, so it can't be read. Write each entry in brackets of its own, as in `(1, 2) (3, 4)`.
+        [reference] `{ $attribute }` can't be `{ $value }`. It takes a reference, such as `$x`.
+        [some] `{ $attribute }` is empty, and it needs a value.
+       *[other] `{ $attribute }` can't be `{ $value }`.
+    }
+
+# $value is what the author wrote for $attribute, an attribute name, and
+# $allowed the words it takes, such as `left, right`; all stay in English.
+attribute-value-not-a-keyword =
+    `{ $attribute }` can't be `{ $value }`, so it is ignored. The values it takes are: { $allowed }.
+
+# The units stay as written.
+attribute-value-not-a-size =
+    `{ $attribute }` can't be `{ $value }`, so it is ignored. A size is a number of pixels (`300px` or `300`), a percentage (`50%`), or a length in `in`, `cm`, `mm`, `pt` or `em`, and is not negative.
+
+# $value is what the author wrote for $attribute, a style's attribute; $takes
+# says what it takes, and for `keyword` $allowed lists the words.
+style-value-not-taken =
+    { $takes ->
+        [number] `{ $attribute }` can't be `{ $value }`, so the style's own is used. It takes a number.
+        [opacity] `{ $attribute }` can't be `{ $value }`, so the style's own is used. It takes a number from 0 to 1.
+        [notNegative] `{ $attribute }` can't be `{ $value }`, so the style's own is used. It takes a number 0 or more.
+        [boolean] `{ $attribute }` can't be `{ $value }`, so the style's own is used. It takes `true` or `false`.
+        [keyword] `{ $attribute }` can't be `{ $value }`, so the style's own is used. The values it takes are: { $allowed }.
+       *[color] `{ $attribute }` can't be `{ $value }`, so the style's own is used. It takes a color: a CSS color name, a hex color, `rgb()`, `hsl()` or `lch()`.
+    }
+
+# An attribute that nothing in $componentType reads. $reason is `reference`
+# when only a value given by a reference isn't read; `child` when the tag
+# takes it as a child, $child its tag (`<graph shortDescription="…">`).
+attribute-unsupported =
+    { $reason ->
+        [reference] The `{ $attribute }` of `<{ $componentType }>` can't be given by a reference yet, so it is ignored. Write its value.
+        [child] `<{ $componentType }>` does not use the `{ $attribute }` attribute, so it is ignored. Write it as a child of the `<{ $componentType }>` instead: `<{ $child }>…</{ $child }>`.
+       *[other] `<{ $componentType }>` does not use the `{ $attribute }` attribute, so it is ignored.
+    }
+
+slider-range-empty =
+    This `<slider>` takes no value: its `from`, { $from }, is above its `to`, { $to }.
+
+clamp-number-range-empty =
+    No value is in the range of this `<clampNumber>`: its `lowerValue`, { $lower }, is above its `upperValue`, { $upper }.
+
+wrap-number-range-empty =
+    This `<wrapNumberPeriodic>` has nothing to wrap into: its `lowerValue`, { $lower }, is not below its `upperValue`, { $upper }.
+
+random-numbers-range-empty =
+    This `<{ $componentType }>` has no value to draw: its `from`, `step`, `to` and `exclude` leave none.
+
+# The situation of `choice-parameter-reader-changeable`, where what the
+# reference reaches isn't one component a reader changes.
+choice-parameter-may-change =
+    `{ $attribute }` of `<{ $componentType }>` reads `{ $reference }`, which may change after the document loads. What a random selection chooses from must come from what the author wrote.
+
+# $axes says which bounds cross: `x`, `y` or `both`.
+graph-bounds-cross =
+    { $axes ->
+        [x] This `<graph>`'s `xMin` isn't less than its `xMax`.
+        [y] This `<graph>`'s `yMin` isn't less than its `yMax`.
+       *[both] This `<graph>`'s `xMin` isn't less than its `xMax`, and its `yMin` isn't less than its `yMax`.
+    }
+
+# $attribute is read from an input, which can hold anything. $default is the
+# value used when $hasDefault is `true`; otherwise a style gives it.
+attribute-default-while-unusable =
+    { $hasDefault ->
+        [true] `{ $attribute }` is read from what a reader enters. While that is no value it takes, `{ $default }` is used.
+       *[other] `{ $attribute }` is read from what a reader enters. While that is no value it takes, the style's own is used.
+    }
+
+choice-input-preselect-names-none =
+    `preselectChoice` names no choice, so nothing starts chosen.
+
+# $text is the math as written. An operator with nothing on one side, such as
+# `2+`; `()` is how a blank is written on purpose.
+math-operand-missing =
+    `{ $text }` has an operator with nothing on one side, so it holds a blank there. Write what is missing, or `()` for a blank on purpose.
+
+# $text is the math written in a `<number>`.
+number-holds-blank =
+    A number can't hold a blank, and `{ $text }`, written in it, holds one. Write what is missing.
+
+# $text is what was written. $reason is `reference` for a reference read in
+# math that gives no single value, and `point` where a point is needed.
+math-not-read =
+    { $reason ->
+        [reference] `{ $text }` can't be used in math here, because it doesn't give one value.
+        [point] `{ $text }` can't be read as a point. Write a point as in `(1, 2)`.
+       *[other] `{ $text }` can't be read as math.
+    }
+
+# $text is plain text compared in a `<boolean>`, with quotes around it.
+text-compared-with-quotes =
+    The quotes in `{ $text }` are part of the text compared. Write it without them to compare with the characters between them.
+
+# `isResponse` is an attribute name.
+is-response-outside-award =
+    `isResponse` on `<{ $componentType }>` is ignored: it marks a response only on a component written in an `<award>`.
+
+# $codes lists the feedback codes with no definition, each in backticks.
+feedback-codes-undefined =
+    No feedback is defined for { $codes }. Write a `<feedbackDefinition>` for each code that is not built in.
+
+# $reason is `noCount` or `noFunction` when that attribute isn't written, and
+# `initialValue` when the initial value's $found entries aren't as many as the
+# function's $expected inputs.
+function-iterates-none =
+    { $reason ->
+        [noCount] This `<functionIterates>` makes no iterates: it needs `numIterates`, how many to make.
+        [noFunction] This `<functionIterates>` makes no iterates: it needs `function`, the function to iterate.
+       *[initialValue] The iterates are blank: the function takes { $expected ->
+            [one] { $expected } input
+           *[other] { $expected } inputs
+        }, and the initial value has { $found ->
+            [one] { $found } entry
+           *[other] { $found } entries
+        }.
+    }
+
+# $children is a list of tags or pieces of text.
+side-by-side-child-not-a-block =
+    Each panel of a `<sideBySide>` is a block, and these children are not blocks: { $children }. Put them in a `<stack>`.
+
+# $componentType is a math tag, such as `m`; `forAnswer` is an attribute.
+answer-inside-math =
+    An `<answer>` inside `<{ $componentType }>` is not drawn. Write an input in the math, and outside it an `<answer>`, which the input names with `forAnswer`.
+
+# $componentType is an action's tag, such as `updateValue`. $reason says why it
+# can never act, each its own situation: `fixed`, nothing its target reaches can
+# change; `several`, its target $target holds several components, and
+# $suggestion, when $hasSuggestion is `true`, names one; `ordered`, its target
+# is a `<{ $targetType }>`, which orders other values; `dimension`, the new
+# value has $found coordinates and the target $expected; `maxNumber`,
+# `tooManyEntries` and `tooFewEntries`, the new value has $found entries and
+# the list $target takes $expected; `noSuchChoice`, $value
+# is the text of no choice; `refused`, the target has `$attribute="false"`.
+action-can-never-act =
+    { $reason ->
+        [neverShown] This `<{ $componentType }>` can never act: its target is never shown, because its conditions are false as written.
+        [several] { $hasSuggestion ->
+            [true] This `<{ $componentType }>` can never act: its target `{ $target }` holds several components, and an action changes one. Name the one to change, as in `{ $suggestion }`.
+           *[other] This `<{ $componentType }>` can never act: its target `{ $target }` holds several components, and an action changes one. Give the one to change a name, and use that name.
+        }
+        [noTarget] This `<{ $componentType }>` can never act: it has no `target`. Write the value it changes as its `target`.
+        [ordered] This `<{ $componentType }>` can never act: the values of a `<{ $targetType }>` can't be changed as a whole. Change what it orders instead.
+        [newValueBoolean] This `<{ $componentType }>` can never act: its `newValue` is true or false, and its target holds a number or math. Write a `newValue` of the target's type.
+        [targetBoolean] This `<{ $componentType }>` can never act: its target holds true or false, and its `newValue` is a number, math or text. Write a `newValue` of the target's type.
+        [newValuePoint] This `<{ $componentType }>` can never act: its `newValue` is a point, and its target holds a number. Write a `newValue` of the target's type.
+        [newValueList] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is a list, and its target, `{ $target }`, is one point. Write one of them, as in `{ $value }[1]`.
+        [dimension] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
+            [one] { $found } coordinate
+           *[other] { $found } coordinates
+        }, and its target has { $expected }, which can't change.
+        [noSuchChoice] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is the text of none of its target's choices. Write the text of one of them.
+        [maxNumber] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
+            [one] { $found } entry
+           *[other] { $found } entries
+        }, and the `maxNumber` of `{ $target }` is { $expected }.
+        [tooManyEntries] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
+            [one] { $found } entry
+           *[other] { $found } entries
+        }, and `{ $target }` takes { $expected }, one for each it reads from elsewhere. To add entries, write a list of its own in it, such as `<list name="more"/>`, and set that one.
+        [tooFewEntries] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
+            [one] { $found } entry
+           *[other] { $found } entries
+        }, and `{ $target }` takes { $expected }, one for each it reads from elsewhere. Write that many.
+        [refused] This `<{ $componentType }>` can never act: `{ $target }` has `{ $attribute }="false"`.
+        [collected] This `<{ $componentType }>` can never act: what a `<{ $targetType }>` gathers can't be changed as a whole. Change one of them, as in `{ $target }[1]`.
+       *[fixed] { $target ->
+            [none] This `<{ $componentType }>` can never act: its target can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
+           *[other] This `<{ $componentType }>` can never act: its target `{ $target }` can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
+        }
+    }
+
+# $action is an action's name, which stays in English.
+action-refused-now =
+    `{ $action }` changed nothing: its target doesn't allow it now.
+
+# $action is an action's name, which stays in English.
+action-changes-components =
+    This `<callAction>` does nothing: `{ $action }` is not supported here, such as in a repeat.
+
+# $value is the `target` as written.
+search-sorted-target-not-a-number =
+    `{ $value }` is not a number, so it has no place among the numbers of this `<searchSorted>`, which gives 0.
+
+# $property is what a reader would change, such as `mi.value`, and $component
+# its component. $bound is `reference` when it is bound to $reference, and
+# `computed` when $reference is computed from the math $text.
+change-can-never-land =
+    { $bound ->
+        [computed] A change to `{ $property }` is always undone: `{ $reference }`, which it is bound to, is `{ $text }`, and that is fixed or can't be reversed. Bind it to something that can change, or make `{ $component }` disabled to only show the value.
+        [reference] A change to `{ $property }` is always undone: `{ $reference }`, which it is bound to, is fixed, or computed in a way that can't be reversed. Bind it to something that can change, or make `{ $component }` disabled to only show the value.
+       *[other] A change to `{ $property }` is always undone: what it is bound to is fixed, or computed in a way that can't be reversed. Bind it to something that can change, or make `{ $component }` disabled to only show the value.
+    }
+
+# $property and $source are values, such as `P.x`.
+change-reaches-source-twice =
+    A change to `{ $property }` is refused: it depends on `{ $source }` in more than one way, so no change to `{ $source }` is sure to give the value asked for.
+
+# $reason is `slope` for a segment placed by a slope and a length, `list` for a
+# list of points in the plane, and otherwise `attribute`.
+coordinate-third-dropped =
+    { $reason ->
+        [slope] The third coordinate of a point in `{ $attribute }` is dropped: a slope and a length place the segment in the plane.
+        [list] The third coordinate of a point in this list is dropped: the list takes points in the plane.
+       *[attribute] The third coordinate of a point in `{ $attribute }` is dropped, because it takes points in the plane.
+    }
+
+coordinate-third-zero =
+    A point in `{ $attribute }` has two coordinates beside one with three, so its third coordinate is 0.
+
+# A `<label>` in a `<legend>`. $reason is `forObject` when it names an object
+# with that attribute.
+legend-label-not-drawn =
+    { $reason ->
+        [forObject] This `<label>` isn't drawn: the object its `forObject` names isn't drawn in the legend's graph.
+       *[noStyleLeft] This `<label>` isn't drawn: the other labels of the legend have taken every style in the graph.
+    }
+
+cascade-message-not-shown =
+    { $place ->
+        [beforeFirstStep] A `<cascadeMessage>` before the first step of a `<cascade>` is never shown, because no gap comes before that step.
+       *[elsewhere] This `<cascadeMessage>` is not shown. Write it directly in a `<cascade>`, or in one of its steps.
+    }
+
+# Something that can't be made as it is written, because it is not supported
+# yet. $reason says what it is reported at: `attribute`, $attribute of a
+# `<{ $componentType }>`; `reference`, $reference as written; `copy`, a tag
+# made from $reference; `tag`, the whole tag; `blank`, a part that is left
+# blank; and `change`, something a reader did. The rest say what is wrong and
+# what to write; tags, attributes and references in them stay as written.
+not-supported-yet =
+    { $reason ->
+        [attribute] `{ $attribute }` of `<{ $componentType }>` can't be written this way yet.
+        [reference] `{ $reference }` can't be used this way yet.
+        [copy] A `<{ $componentType }>` can't be made from `{ $reference }` this way yet.
+        [tag] This `<{ $componentType }>` can't be written this way yet.
+        [blank] Part of this `<{ $componentType }>` can't be worked out as it is written yet, so that part is blank.
+        [change] This change is not possible yet, so nothing was changed.
+        [noOptions] This `<{ $componentType }>` has no options, so it has nothing to pick.
+        [nothingToCheck] This `<answer>` has nothing to check. Give it the correct response, or an `<award>`.
+        [allFour] A sequence with `from`, `to`, `step` and `length` all given can't be made yet. Leave one of them out.
+        [renameTo] `renameTo` can be written only on a `<problems>` or an `<exercises>`.
+        [sortByProp] Components can be sorted only by a property they have. Name it in `sortByProp`.
+        [misplaced] A `<{ $componentType }>` can be written only inside the tag it belongs to.
+        [needsType] This `<{ $componentType }>` needs a `type`.
+        [constrainTarget] A point can't be constrained to this. Name something that is drawn, such as a line, a circle or the graph of a function.
+        [cells] A whole row, column or range of a spreadsheet can't be used here. Refer to one cell, such as `$s.cells[1][2]`.
+        [holdsState] This can't be shown again by an `extend` or a bare reference yet, because it holds an input or something drawn. Use `copy` for a new one, or refer to an item in it.
+        [tagsElsewhere] An `extend` or a `copy` that writes attributes of its own can't be made here, because what it names has tags in its content. Write the content again in this `<{ $componentType }>`.
+        [property] This attribute must name a component, not one of its properties.
+        [textCompared] A text can be compared only with `=` or `!=`, and only with another text.
+        [textInMath] A text can't be used inside math.
+        [wholePick] A reference can name a whole option of a `<select>` only when every option holds just one component, all of the same type. Name the content in each option, and use that name.
+        [changingIndex] When an index can change, the reference must name a property, such as `$r[$i].value`.
+        [bothControls] This reference names two controls, one on each side of a point of the curve. Add a second index: 1 for the side before the point, 2 for the side after.
+       *[other] Something written here can't be used this way yet.
+    }
+
+# As `not-supported-yet`, for something DoenetML does not allow.
+not-allowed-here =
+    { $reason ->
+        [attribute] `{ $attribute }` of `<{ $componentType }>` can't be written this way.
+        [reference] `{ $reference }` can't be used this way.
+        [copy] A `<{ $componentType }>` can't be made from `{ $reference }` this way.
+        [tag] This `<{ $componentType }>` can't be written this way.
+        [blank] Part of this `<{ $componentType }>` can't be worked out as it is written, so that part is blank.
+        [change] This change is not possible, so nothing was changed.
+        [needsIndex] This `<select>` can pick more than one option, so a reference to it needs an index, such as `$s[1]`.
+        [iterations] This can't be copied as a whole. Refer to one item of it, such as `$r[2]`.
+        [names] This can't be copied as a whole. Refer to the names inside it.
+       *[other] Something written here can't be used this way.
+    }
+
+# $reason is `change` when what a reader did asks for too much, and `load`
+# when the document is written with too much.
+larger-than-can-be-built =
+    { $reason ->
+        [change] This change would make the document larger than can be built, so nothing was changed.
+       *[load] This makes the document larger than can be built. Use fewer iterations, items or cases.
+    }

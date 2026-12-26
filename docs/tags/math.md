@@ -369,11 +369,6 @@ expectedFailures:
         reason: "an extend's referencesAreFunctionSymbols naming a math is ignored: h x"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2986"
-        reason: "an extend writing referencesAreFunctionSymbols keeps its referent's reading of the content: h x and h(x) as they were"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -595,12 +590,6 @@ expect:
 name: floor and ceil of a value within roundoff of a whole number count it as that number
 doenetML: <p><math simplify>floor(0.29*100)</math>|<math simplify>ceil(0.07*100)</math></p>
 expect: { shows: "29|7" }
-expectedFailures:
-    cells:
-        ref: "#4736"
-        reason: "28 and 8: the floor and ceil of the floating-point value"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -679,13 +668,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "asList"'
-            - 'after the load: no warning at "$g"'
-            - 'after the load: no warning at "$h"'
-    cells:
-        ref: "#4534"
-        reason: "a group of several is read as its product or refused, cells-bad-math, with no warning at the reference"
-        fails:
-            - "after the load: shows"
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$h"'
 ```
@@ -767,11 +749,6 @@ expect: { shows: "29|7|true" }
 expectedFailures:
     js:
         ref: "#4737"
-        reason: "28, 8 and false: the floor and ceil of the floating-point value"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4738"
         reason: "28, 8 and false: the floor and ceil of the floating-point value"
         fails:
             - "after the load: shows"
@@ -1226,11 +1203,6 @@ expectedFailures:
         reason: "the assumption is not used"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4428"
-        reason: "the assumption is not used"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1238,12 +1210,6 @@ name: the assumptions property is the relation read, about the one symbol xy wit
 principle: ATTRIBUTES-1.1
 doenetML: <setup><math name="a" splitSymbols="false" assumptions="xy > 0">xy</math><math name="b" assumptions="xy > 0">xy</math></setup><p>$a.assumptions|$b.assumptions</p>
 expect: { shows: "\\operatorname{xy} > 0|x y > 0" }
-expectedFailures:
-    cells:
-        ref: "#4554"
-        reason: "a math has no assumptions property"
-        fails:
-            - 'after the load: shows'
 ```
 
 ## How it is shown
@@ -1851,12 +1817,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$m.numListItems"'
             - 'after the load: no warning at "$mi.numListItems"'
-    cells:
-        ref: "#3585"
-        reason: "no numListItems property: an error, not a warning"
-        fails:
-            - 'after the load: no warning at "$m.numListItems"'
-            - 'after the load: no warning at "$mi.numListItems"'
 ```
 
 ### math.unordered: `unordered` compares a tuple's entries in any order
@@ -1882,12 +1842,6 @@ expect:
         - { ref: $o.unordered, value: false }
         - { ref: $o2.unordered, value: false }
         - { ref: $u2.unordered, value: true }
-expectedFailures:
-    cells:
-        ref: "#3475"
-        reason: "unordered is a number, 1, 0 or NaN"
-        fails:
-            - "after the load: $o.unordered is"
 ```
 
 ```yaml case
@@ -1917,12 +1871,6 @@ expectedFailures:
         ref: "#4320"
         reason: "a math holding text and an unordered math is unordered"
         fails:
-            - "after the load: $b.unordered is"
-    cells:
-        ref: "#3475"
-        reason: "unordered is NaN when it isn't written"
-        fails:
-            - "after the load: $a.unordered is"
             - "after the load: $b.unordered is"
 ```
 
@@ -2075,14 +2023,4 @@ expectedFailures:
             - "after the load: renders m: anchor"
             - 'after the load: no error at "anchor=\"x\""'
             - 'after the load: no error at "anchor=\"(1,2,3)\""'
-    cells:
-        ref: "#3488"
-        reason: "an error at each tag, cells-bad-math, and neither is drawn"
-        fails:
-            - "after the load: renders t: it is"
-            - "after the load: renders m: it is"
-            - 'after the load: no error at "anchor=\"x\""'
-            - 'after the load: no error at "anchor=\"(1,2,3)\""'
-            - 'after the load: unexpected error cells-bad-math at "<text name=\"t\" anchor=\"x\">a</text>"'
-            - 'after the load: unexpected error cells-bad-math at "<math name=\"m\"'
 ```

@@ -14,18 +14,12 @@ impl<'c> Stamp<'c> {
     pub(super) fn expand_rows(&mut self) {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
-            // An extend of an entry of a list hides by it.
-            if let Some(p) = (self.c.plans.templates[t.index()].plan(e).settings()).map(|s| s.from)
-                && !self.c.plans.refs[p.index()].entries.is_empty()
-                && let (At::Comp(list), Some(_), _) = self.resolve(p, t)
-            {
-                self.view_reads_hides(list);
-            }
+            self.hides_by_entry(t, e, false);
             if self.component_type(Comp::Elem(t, e)).entry_row().is_none()
                 || (self.component_type(Comp::Elem(t, e)).holds_list_points()
                     && self.c.plans.templates[t.index()]
                         .plan(e)
-                        .points_from_elsewhere())
+                        .points_from_elsewhere(self.c.plans.templates[t.index()].row(e).copy))
                 || self.c.plans.templates[t.index()].plan(e).keeps_children
             {
                 continue;
@@ -37,58 +31,91 @@ impl<'c> Stamp<'c> {
                 .filter_map(|&(k, x)| match x {
                     EntryOf::Elem(x) => Some((k, Comp::Elem(t, x))),
                     EntryOf::StyleOf(_)
+                    | EntryOf::MayBeNone
                     | EntryOf::HiddenWith(_)
                     | EntryOf::Piece(_)
                     | EntryOf::Operand(_) => None,
                 })
                 .collect();
-            let styles: Vec<(u32, RefId)> = entries
+            let none: Vec<u32> = entries
                 .iter()
-                .filter_map(|&(k, x)| match x {
-                    EntryOf::StyleOf(p) => Some((k, p)),
-                    EntryOf::Elem(_)
-                    | EntryOf::HiddenWith(_)
-                    | EntryOf::Piece(_)
-                    | EntryOf::Operand(_) => None,
-                })
+                .filter(|(_, x)| *x == EntryOf::MayBeNone)
+                .map(|&(k, _)| k)
                 .collect();
-            let hiders: Vec<RefId> = entries
-                .iter()
-                .filter_map(|&(_, x)| match x {
-                    EntryOf::HiddenWith(p) => Some(p),
-                    EntryOf::Elem(_)
-                    | EntryOf::StyleOf(_)
-                    | EntryOf::Piece(_)
-                    | EntryOf::Operand(_) => None,
-                })
-                .collect();
-            for (i, &p) in hiders.iter().enumerate() {
-                if (i == 0 || hiders[i - 1] != p)
+            let kids = self.rows_of(Comp::Elem(t, e), t, &elems, &none);
+            self.elem_children.insert((t, e), kids);
+            self.row_givers(t, e, false);
+        }
+    }
+
+    /// What gives the rows of the lists that name an item a collect gathers
+    /// (`<list>$c[1] 7</list>`), once the collects have gathered.
+    pub(super) fn gathered_row_givers(&mut self) {
+        for (t, e) in std::mem::take(&mut self.rows_waiting) {
+            self.context = self.c.plans.templates[t.index()].row(e).node;
+            self.row_givers(t, e, true);
+        }
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            self.hides_by_entry(t, e, true);
+        }
+    }
+
+    /// Element `e` of template `t` hides by the entry of a list it extends
+    /// or is a repeat's item for, if any: one of a list a collect gathers
+    /// (`gathered`), or of another.
+    fn hides_by_entry(&mut self, t: TemplateId, e: ElemId, gathered: bool) {
+        let c = self.c;
+        if let Some(p) = (c.plans.templates[t.index()].plan(e).settings()).map(|s| s.from)
+            && !c.plans.refs[p.index()].entries.is_empty()
+            && c.plans.refs[p.index()].names_gathered() == gathered
+            && let (At::Comp(list), Some(_), _) = self.resolve(p, t)
+        {
+            self.view_reads_hides(list);
+        }
+    }
+
+    /// The hides and the styles of the rows of list `e` of template `t`, by
+    /// the references its entries are: those naming what a collect gathers
+    /// (`gathered`), or the others, the list then kept where it has any of
+    /// those.
+    fn row_givers(&mut self, t: TemplateId, e: ElemId, gathered: bool) {
+        let c = self.c;
+        let mut last = None;
+        for &(k, x) in &c.plans.templates[t.index()].plan(e).entry_elems {
+            let (EntryOf::StyleOf(p) | EntryOf::HiddenWith(p)) = x else {
+                continue;
+            };
+            if c.plans.refs[p.index()].names_gathered() != gathered {
+                if !gathered && self.rows_waiting.last() != Some(&(t, e)) {
+                    self.rows_waiting.push((t, e));
+                }
+                continue;
+            }
+            if let EntryOf::HiddenWith(_) = x {
+                if last.replace(p) != Some(p)
                     && let (At::Comp(of), None, _) = self.resolve(p, t)
                 {
                     self.view_reads_hides(of);
                 }
+                continue;
             }
-            let kids = self.rows_of(Comp::Elem(t, e), t, &elems);
             // A row a reference gives takes the style of what it names
             // (`EntryOf::StyleOf`), as the build gives it.
-            for (k, p) in styles {
-                let Some(&row) = kids.get(k as usize) else {
-                    continue;
-                };
-                let (At::Comp(of), None, _) = self.resolve(p, t) else {
-                    continue;
-                };
-                let ty = self.component_type(row);
-                if self.component_type(of) != ty {
-                    continue;
-                }
-                if let Some(pi) = ty.style_prop() {
-                    let (s, from) = (self.slot(row, pi), self.slot(of, pi));
-                    self.set(s, Def::Alias(from));
-                }
+            let Some(&row) = self.elem_children[&(t, e)].get(k as usize) else {
+                continue;
+            };
+            let (At::Comp(of), None, _) = self.resolve(p, t) else {
+                continue;
+            };
+            let ty = self.component_type(row);
+            if self.component_type(of) != ty {
+                continue;
             }
-            self.elem_children.insert((t, e), kids);
+            for pi in ty.row_settings() {
+                let (s, from) = (self.slot(row, pi), self.slot(of, pi));
+                self.set(s, Def::Alias(from));
+            }
         }
     }
 
@@ -114,11 +141,9 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let node = plans.templates[t.index()].row(e).node;
-            for k in 0..crate::style::OVERRIDES.len() as u8 {
-                if let Some(&port) = plans.style_overrides.get(&(node, k)) {
-                    let read = self.g.port(t, e, port.index());
-                    self.g.view_reads.push(read);
-                }
+            for &(_, port) in plans.style_overrides.get(&node).into_iter().flatten() {
+                let read = self.g.port(t, e, port.index());
+                self.g.view_reads.push(read);
             }
         }
     }
@@ -136,6 +161,14 @@ impl<'c> Stamp<'c> {
                 let (EntryOf::HiddenWith(p) | EntryOf::Piece(p) | EntryOf::Operand(p)) = x else {
                     continue;
                 };
+                // What stands for a conditional written there, which hides it.
+                let named = &plans.refs[p.index()];
+                if let (EntryOf::Operand(_), Some(Step::Iface(cid, _))) = (x, named.steps.last())
+                    && !self.c.dast.is_macro(named.node)
+                {
+                    let (t, e) = plans.choices[cid.index()].at;
+                    givers.push(Comp::Elem(t, e));
+                }
                 match self.resolve(p, t).0 {
                     At::Comp(of) => givers.push(of),
                     At::Iter(of) => {
@@ -152,24 +185,57 @@ impl<'c> Stamp<'c> {
             if !seen.insert(c) {
                 continue;
             }
-            if let Some(pi) = self.component_type(c).prop_index("hide") {
+            // A stand-in has the ports read of it alone.
+            if let Some(pi) = self.component_type(c).prop_index("hide")
+                && self.has_port(c, pi)
+            {
                 let hide = self.slot(c, pi);
                 // A constant one is read from what is written.
                 if !matches!(self.g.defs[hide.index()], Def::Const(_)) {
                     self.g.view_reads.push(hide);
                 }
             }
+            // Whether a case is shown, so what it holds gives the entry.
+            if let Some(pi) = self.component_type(c).gate_prop()
+                && self.has_port(c, pi)
+            {
+                self.g.view_reads.push(self.slot(c, pi));
+            }
+            // How many items an input's list gives (`Document::input_items`).
+            let ty = self.component_type(c);
+            if ty.tag() == "mathInput"
+                && self.writes(c, "list")
+                && let Some(pi) = ty.prop_index("numItems")
+            {
+                self.g.view_reads.push(self.slot(c, pi));
+            }
             givers.extend(self.children(c));
             if let Comp::Elem(t, e) = c {
                 givers.extend(self.extends.get(&(t, e)).copied());
+            }
+        }
+        // A collect's hide is its copies' too.
+        for (t, e) in self.collects.clone() {
+            let c = Comp::Elem(t, e);
+            if self.children(c).iter().any(|k| seen.contains(k))
+                && let Some(pi) = self.component_type(c).prop_index("hide")
+            {
+                self.g.view_reads.push(self.slot(c, pi));
             }
         }
     }
 
     /// The rows of list `c` of template `t`: entry `k` (0-based) is the
     /// component `elems` pairs with it, else a made row of the list's
-    /// entry type whose entry ports alias the entry's.
-    pub(super) fn rows_of(&mut self, c: Comp, t: TemplateId, elems: &[(u32, Comp)]) -> Vec<Comp> {
+    /// entry type whose entry ports alias the entry's. The rows `none`
+    /// names (0-based) are points that may be none (`EntryOf::MayBeNone`).
+    pub(super) fn rows_of(
+        &mut self,
+        c: Comp,
+        t: TemplateId,
+        elems: &[(u32, Comp)],
+        none: &[u32],
+    ) -> Vec<Comp> {
         let shape = self.shape(c);
         let Some(row) = shape.entry_row() else {
             return Vec::new();
@@ -217,8 +283,20 @@ impl<'c> Stamp<'c> {
                         None => Def::Const(Known::of(0.0)),
                     }
                 } else if Some(pi) == row.prop_index("numDimensions") {
-                    // A point of two coordinates (#2989).
-                    Def::Const(Known::of(2.0))
+                    // A point of two coordinates (#2989), or none.
+                    if none.contains(&(k as u32 - 1))
+                        && let [x, y] = ports[..]
+                    {
+                        self.coord_count(
+                            self.slot(Comp::Made(m), x),
+                            self.slot(Comp::Made(m), y),
+                            t,
+                        )
+                    } else {
+                        Def::Const(Known::of(2.0))
+                    }
+                } else if let Some(v) = row.point_row_default(pi) {
+                    Def::Const(Known::of(v))
                 } else {
                     Def::Alias(self.missing())
                 };

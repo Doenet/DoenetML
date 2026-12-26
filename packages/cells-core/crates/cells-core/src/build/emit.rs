@@ -316,9 +316,15 @@ impl Emit<'_> {
             #[cfg(feature = "slot-records")]
             walked: live_bits(&walked_slot),
         };
-        let slot_to_cell: Vec<CellIdx> = SlotId::below(n)
-            .map(|s| slot_cell[slot_cells.cell_of(s).index()])
-            .collect();
+        // Each table of the build this large is freed once read: the build is
+        // where a load's memory peaks (#3022).
+        drop((pooled_at, op_const));
+        // Every slot names its cell, in the same table: a slot that names its
+        // cell already has the value.
+        for s in SlotId::below(n) {
+            slot_cell[s.index()] = slot_cell[slot_cells.cell_of(s).index()];
+        }
+        let slot_to_cell = slot_cell;
         // The live walk follows what a cell needs, so a live cell needs no
         // dead one; the record, made from the template graph's walk, keeps
         // that in every build (`tests/live.rs`). A build that breaks it
@@ -373,9 +379,13 @@ impl Emit<'_> {
                 )
             })
             .collect();
+        drop((slot_cells, live_slot, read_constant));
 
         let mut instrs = Vec::with_capacity(derived_defs.len());
-        let mut operands = Operands::default();
+        // The folded instructions have operands of their own, which go once
+        // they have run.
+        let mut operands = self.room_for(&derived_defs);
+        let mut fold_operands = self.room_for(&fold_defs);
         let mut bound: Vec<CellIdx> = Vec::with_capacity(8);
         let mut value_types = vec![ValueType::Number; cells.len()];
         for &(s, ty) in &self.x.typed_slots {
@@ -443,11 +453,11 @@ impl Emit<'_> {
             };
             // A math the build was asked to show as written though its value
             // is math, no number (`e`, a group's `x y`): it is its text
-            // already, and shown as it is.
+            // already, and copied as it is, a write to it with it.
             if matches!(spec, OpSpec::Sym(SymKind::NumberAsWritten { .. }))
                 && value_types[bound[0].index()] == ValueType::Math
             {
-                spec = OpSpec::Shown;
+                spec = OpSpec::Copy;
                 bound.truncate(1);
                 value_types[slot_to_cell[s].index()] = ValueType::Math;
             }
@@ -539,7 +549,14 @@ impl Emit<'_> {
             }
             let instr = Instr {
                 out: slot_to_cell[s],
-                op: spec.bind(&bound, &mut operands),
+                op: spec.bind(
+                    &bound,
+                    if fold[s] {
+                        &mut fold_operands
+                    } else {
+                        &mut operands
+                    },
+                ),
             };
             if fold[s] {
                 folded.push(instr);
@@ -567,10 +584,13 @@ impl Emit<'_> {
                 Some(k) => &self.x.compiled.plans.extra_strings[k],
             };
             if let Some(h) = self.x.engine.exact_of_text(text) {
-                exact.insert(cell, h.get());
+                exact.insert(cell, crate::program::Exact::new(h));
             }
         }
         let decimal: crate::fx::HashSet<CellIdx> = (self.x.decimal_slots.iter())
+            .map(|s| slot_to_cell[s.index()])
+            .collect();
+        let simplified: crate::fx::HashSet<CellIdx> = (self.x.simplified_slots.iter())
             .map(|s| slot_to_cell[s.index()])
             .collect();
         // The strings every later build appends to its own table, which a
@@ -581,19 +601,18 @@ impl Emit<'_> {
         // are constants from here on (ADR 0028).
         if !folded.is_empty() {
             let mut once =
-                Program::schedule(folded, cells.len(), operands.clone()).map_err(|cell| {
-                    Failure {
-                        error: Error::Unchecked(format!(
-                            "the folded instructions form a cycle at cell {cell}"
-                        )),
-                        node: None,
-                    }
+                Program::schedule(folded, cells.len(), fold_operands).map_err(|cell| Failure {
+                    error: Error::Unchecked(format!(
+                        "the folded instructions form a cycle at cell {cell}"
+                    )),
+                    node: None,
                 })?;
             once.tapes = tapes.clone();
             once.style_texts = self.x.style_texts.clone();
             let mut state = crate::program::SymState::new(&once);
             state.exact = std::mem::take(&mut exact);
             state.decimal = decimal.clone();
+            state.simplified = simplified.clone();
             // The table the document will have: the build's own strings,
             // then those added since load.
             let mut strings = self.x.compiled.dast.strings.clone();
@@ -724,6 +743,10 @@ impl Emit<'_> {
                     continue;
                 }
                 let ty = self.x.components.component_type[c.index()];
+                // One boxed after it was planned has none of its ports.
+                if ty.plays(crate::components::Role::Refused) {
+                    continue;
+                }
                 for (op, _) in crate::components::derived::echoes_of(ty) {
                     if let Some(&port) = echoes.get(&(node, op)) {
                         let cell = slot_to_cell[slots.slot(c, port.index()).index()];
@@ -737,22 +760,66 @@ impl Emit<'_> {
             .into_iter()
             .map(|(c, list, base, s)| (c, (list, base, slot_to_cell[s.index()])))
             .collect();
+        let settings = std::mem::take(&mut self.x.settings_slots);
+        let chosen = std::mem::take(&mut self.x.chosen_slots);
+        [self.x.components.settings_by_cell, self.x.components.chosen] =
+            [settings, chosen].map(|slots| {
+                slots
+                    .into_iter()
+                    .map(|(c, base, cells, of)| {
+                        let index = cells
+                            .into_iter()
+                            .map(|(s, neg)| (slot_to_cell[s.index()], neg))
+                            .collect();
+                        (c, crate::document::ChosenSettings { base, index, of })
+                    })
+                    .collect()
+            });
         // The style overrides written as a reference, which the document
         // reads by component (#3010).
         let overrides = &self.x.compiled.plans.style_overrides;
         if !overrides.is_empty() {
             let slots = self.x.slots();
             let mut style_cells = crate::fx::HashMap::default();
+            let mut scope_cells = std::collections::BTreeMap::new();
             for c in CompIdx::below(n_comps) {
                 let node = self.x.components.dast_node[c.index()];
-                for k in 0..crate::style::OVERRIDES.len() as u8 {
-                    if let Some(&port) = overrides.get(&(node, k)) {
-                        let cell = slot_to_cell[slots.slot(c, port.index()).index()];
+                for &(k, port) in overrides.get(&node).into_iter().flatten() {
+                    let cell = slot_to_cell[slots.slot(c, port.index()).index()];
+                    if crate::style::is_scope_setting(k) {
+                        // One of several copies: they share the values.
+                        scope_cells.entry((node, k)).or_insert(cell);
+                    } else {
                         style_cells.insert((c, k), cell);
                     }
                 }
             }
             self.x.components.style_cells = style_cells;
+            self.x.components.scope_style_cells = scope_cells;
+        }
+        // The definitions and palettes a repeat, a case or an option puts
+        // in their scope, by the cases around each (#4195).
+        let placed = &self.x.compiled.plans.styles.placed;
+        if !placed.is_empty() {
+            let table = &self.x.components;
+            let mut styles = Vec::new();
+            for c in CompIdx::below(n_comps) {
+                let node = table.dast_node[c.index()];
+                if !placed.contains(&node) {
+                    continue;
+                }
+                let mut gates = Vec::new();
+                let mut at = table.parent[c.index()];
+                while at != CompIdx::NONE {
+                    if let Some(active) = table.component_type[at.index()].gate_prop() {
+                        let base = table.prop_base[at.index()] as usize;
+                        gates.push(table.prop_cells[base + active]);
+                    }
+                    at = table.parent[at.index()];
+                }
+                styles.push((node, gates));
+            }
+            self.x.components.placed_styles = styles;
         }
         // What each element that reads the first items of a collection
         // counts them by.
@@ -781,6 +848,7 @@ impl Emit<'_> {
             withheld: self.x.session.withheld.clone(),
             touched,
             made: self.x.session.made.clone(),
+            submitted: self.x.session.submitted.clone(),
             runtime_strings,
             typed: self.x.session.typed.clone(),
             pool,
@@ -839,7 +907,32 @@ impl Emit<'_> {
             live,
             exact,
             decimal,
+            simplified,
         })
+    }
+
+    /// Operands with room for what binding the instructions of `slots` adds:
+    /// the tables are long, and grown one by one would each be held twice
+    /// while they are copied.
+    fn room_for(&self, slots: &[usize]) -> Operands {
+        let (mut cells, mut syms) = (0, 0);
+        for &s in slots {
+            let BuiltSource::Op(op, _, count) = &self.x.sources[s] else {
+                continue;
+            };
+            let sym = matches!(
+                **op,
+                PlannedOp::Template { .. } | PlannedOp::Spec(OpSpec::Sym(_))
+            );
+            syms += sym as usize;
+            if sym || matches!(**op, PlannedOp::Spec(OpSpec::Vec(_))) {
+                cells += *count as usize;
+            }
+        }
+        let mut room = Operands::default();
+        room.cells.reserve_exact(cells);
+        room.syms.reserve_exact(syms);
+        room
     }
 
     /// The value a slot holds when it is a constant, through aliases.
@@ -879,7 +972,8 @@ impl Emit<'_> {
     /// The expression a slot will hold as a template over numeric cell
     /// leaves, when its shape is constant at build time: a constant handle, an
     /// instantiated template, or the derivative of one (taken here, once).
-    /// `None` when it depends on a math cell whose shape can change.
+    /// `None` when it depends on a math cell whose shape can change, and for
+    /// the derivative of what may be nothing, which is nothing.
     fn constant_shape(
         &mut self,
         slot: SlotId,
@@ -918,6 +1012,7 @@ impl Emit<'_> {
             Shaped::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::Derivative)), start) => {
                 let input = self.x.op_inputs[start.index()];
                 self.constant_shape(input, slot_to_cell, memo)
+                    .filter(|&h| !self.x.engine.may_be_nothing(h))
                     .map(|h| self.x.engine.derivative(h, "x"))
             }
             Shaped::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::DerivativeBy)), start) => {
@@ -925,6 +1020,7 @@ impl Emit<'_> {
                 match self.const_symbol(self.x.op_inputs[start.index() + 1]) {
                     Some(var) => self
                         .constant_shape(input, slot_to_cell, memo)
+                        .filter(|&h| !self.x.engine.may_be_nothing(h))
                         .map(|h| self.x.engine.derivative(h, &var)),
                     None => None,
                 }

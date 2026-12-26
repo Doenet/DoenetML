@@ -348,7 +348,7 @@ fn a_sequence_some_draw_empties_is_refused() {
     refused(
         r#"<selectFromSequence name="a" from="1" to="5"/>
 <selectFromSequence name="b" from="1" to="$a - 3"/>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "its sequence can be empty",
     );
     let src = r#"<selectFromSequence name="a" from="1" to="5"/>
@@ -380,7 +380,7 @@ fn a_sequence_some_iteration_empties_is_refused() {
         r#"<repeatForSequence name="r" length="20" indexName="i">
   <selectFromSequence name="s" from="1" to="10 - $i"/>
 </repeatForSequence>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "can be empty",
     );
     let src = r#"<repeatForSequence name="r" length="9" indexName="i">
@@ -502,12 +502,12 @@ fn excludes_may_read_constants_and_must_leave_a_value() {
 <selectFromSequence name="b" from="1" to="3"/>
 <selectFromSequence name="c" from="1" to="3"/>
 <selectFromSequence from="1" to="3" exclude="$a $b $c"/>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "exclude can leave nothing",
     );
     refused(
         r#"<selectFromSequence from="1" to="3" exclude="1 2 3"/>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "exclude can leave nothing",
     );
     // A list is written with spaces or with commas (LISTS-1.6), so this one
@@ -515,7 +515,7 @@ fn excludes_may_read_constants_and_must_leave_a_value() {
     accepted(r#"<selectFromSequence from="1" to="5" exclude="2, 4"/>"#);
     refused(
         r#"<selectFromSequence from="1" to="2" exclude="1, 2"/>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "exclude can leave nothing",
     );
 }
@@ -545,15 +545,16 @@ fn a_step_that_may_be_zero_is_refused() {
     refused(
         r#"<selectFromSequence name="s" from="-1" to="1"/>
 <selectFromSequence from="1" to="10" step="$s"/>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "step can be 0",
     );
 }
 
 // `<select numToSelect>` is shape: a document constant the build reads as
-// a number. An author's number may be read; an iteration index may not.
+// a number, or a value its scope decides, whose options cover the most it
+// can be (ADR 0129).
 #[test]
-fn a_selects_num_to_select_is_a_document_constant() {
+fn a_selects_num_to_select_is_one_its_options_cover() {
     let src = r#"<number name="n">2</number>
 <select name="s" numToSelect="$n">
   <option><number name="v">1</number></option>
@@ -571,40 +572,34 @@ fn a_selects_num_to_select_is_a_document_constant() {
         assert!(a != b && (1.0..=3.0).contains(&a) && (1.0..=3.0).contains(&b));
     }
     refused(
-        r#"<repeatForSequence length="3" indexName="i">
+        r#"<repeatForSequence length="4" indexName="i">
   <select numToSelect="$i"><option><number>1</number></option><option><number>2</number></option><option><number>3</number></option></select>
 </repeatForSequence>"#,
-        "cells-choice-domain",
-        "must be the same in every scope",
+        "doenet-e0073",
+        "it has 3 options, and its numToSelect (\"$i\") is from 1 to 4",
     );
     // More than its options, through a reference: the drawability check
     // reads the number the check evaluated.
     refused(
         r#"<number name="n">3</number>
 <select numToSelect="$n"><option><number>1</number></option><option><number>2</number></option></select>"#,
-        "cells-unsupported",
+        "doenet-e0035",
         "numToSelect=3 is more than the 2 options",
     );
 }
 
 /// An element written where a reference reads an index
-/// (`$pts[<number>2</number>]`) is refused, as one inside a list's entry
-/// index is, never read as no index and shown as the missing value with
-/// nothing said. One written as a function reference's argument
-/// (`$$f(<math>3</math>)`) is made, and read as the argument (NAMES-1.2).
+/// (`$pts[<number>2</number>]`) is read as the index (#4187), and one
+/// written as a function reference's argument (`$$f(<math>3</math>)`) as
+/// the argument (NAMES-1.2).
 #[test]
-fn an_element_in_an_index_is_refused_and_one_in_an_argument_is_read() {
-    let doc = load(
-        r#"<list type="point" name="pts">(1,2) (3,4)</list>
-           <p name="p">$pts[<number>2</number>].x</p>"#,
-    )
-    .unwrap();
-    let found = errors(&doc);
-    assert!(
-        found.iter().any(|e| e.contains("names nothing")),
-        "{found:?}"
-    );
+fn an_element_in_an_index_or_an_argument_is_read() {
     for (source, shows) in [
+        (
+            r#"<list type="point" name="pts">(1,2) (3,4)</list>
+               <p name="p">$pts[<number>2</number>].x</p>"#,
+            "3",
+        ),
         (
             r#"<function name="f" variables="x">x^2</function>
                <p name="p">$$f(3)</p>"#,
@@ -704,4 +699,18 @@ fn a_group_made_from_a_select_loads() {
     )
     .unwrap();
     assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "2");
+}
+
+/// A condition holding the word the core spells a reference by (`cellN5`)
+/// is an error there, as math holding it is, never read as a reference.
+#[test]
+fn a_condition_with_a_word_spelled_as_a_reference_is_refused() {
+    for content in ["x = cellN5", "$a = cellN0", "x = cellM0)"] {
+        let doc = load(&format!(
+            r#"<math name="a">x</math><boolean>{content}</boolean>"#
+        ))
+        .unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, ["cells-bad-math"], "{content}");
+    }
 }

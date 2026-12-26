@@ -12,11 +12,14 @@
         "Growth is fine; silent growth is not. Raise a ceiling in the commit",
         "that causes the growth, with the new observation, so the increase is",
         "in the diff where a reviewer can ask about it. The wasm's size",
-        "depends on the binaryen wasm-pack runs (its wasm-opt `-O`): CI's is",
+        "depends on the binaryen wasm-pack runs (its wasm-opt): CI's is",
         "the 117 wasm-pack 0.15 downloads, so observe with that one. The",
         "observations are CI's build (its Build job's log, which gives",
         "tenths of a kB, so they are rounded to 100 bytes); a local build",
-        "with another rustc can differ by about 1%."
+        "with another rustc can differ by about 1%.",
+        "",
+        "`maxRepeatedDataBytes` is for the constant data that repeats other",
+        "data in the wasm, 71 kB when it was set: the check says why."
     ],
     "files": {
         "dist-cells/cells_wasm_bg.wasm": {
@@ -24,7 +27,8 @@
             "observedBytes": 8738500,
             "maxBrotliBytes": 2563700,
             "observedBrotliBytes": 2441600,
-            "note": "The cells core, Rust compiled to wasm with link-time optimization at opt-level s ([profile.wasm-release] in packages/cells-core/Cargo.toml) and wasm-opt -O (packages/cells-core/crates/cells-wasm). Fetched by the worker beside its script, never inlined. Raised to 5% over 8738.5 / 2441.6 kB, the wasm on the tip of 2026-12-25 04:00 (aaa925608, rustc 1.97.1), from 8641.2 / 2407.3 kB: growth of 2.4% from 8533.1 kB at 01:00 (fffac3ea7), spread over the cells-exit work of 01:00 to 04:45; the core orchestrator's call by direct message 2026-12-25 04:49 UTC, agreed with stream 6 for the next checkpoint. Still under the 10123.3 / 2670.8 kB of opt-level 3. Observed on a local build with binaryen 117, as CI's, not CI's own build; a build with another rustc can differ by about 1%. Size reduction pass before 0.8; tighten once trimmed."
+            "maxRepeatedDataBytes": 120000,
+            "note": "The cells core, Rust compiled to wasm with link-time optimization at opt-level s ([profile.wasm-release] in packages/cells-core/Cargo.toml) and wasm-opt (its options: packages/cells-core/crates/cells-wasm/Cargo.toml). Fetched by the worker beside its script, never inlined. Raised to 5% over 8738.5 / 2441.6 kB, the wasm on the tip of 2026-12-25 04:00 (aaa925608, rustc 1.97.1), from 8641.2 / 2407.3 kB: growth of 2.4% from 8533.1 kB at 01:00 (fffac3ea7), spread over the cells-exit work of 01:00 to 04:45; the core orchestrator's call by direct message 2026-12-25 04:49 UTC, agreed with stream 6 for the next checkpoint. Still under the 10123.3 / 2670.8 kB of opt-level 3. Observed on a local build with binaryen 117, as CI's, not CI's own build; a build with another rustc can differ by about 1%. Size reduction pass before 0.8; tighten once trimmed."
         },
         "dist-cells/cells-worker.js": {
             "maxBytes": 248800,

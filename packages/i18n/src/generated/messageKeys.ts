@@ -885,6 +885,70 @@ export type MessageKey =
     | "parsons-empty-block"
     | "parsons-duplicate-blocks"
     | "tabular-column-cells-ignored"
+    | "collect-missing-from-or-component-type"
+    | "select-from-sequence-coprime-ignored-for-one"
+    | "circle-through-points-in-a-line"
+    | "line-through-one-point-twice"
+    | "cobweb-polyline-point-invalid"
+    | "label-labels-nothing"
+    | "ref-no-text"
+    | "spreadsheet-cell-displaced"
+    | "style-definitions-not-needed"
+    | "cells-limit-reached"
+    | "reference-goes-too-far"
+    | "reference-entry-by-made-name"
+    | "reference-renamed-property"
+    | "reference-has-no-value"
+    | "reference-index-form-unsupported"
+    | "reference-index-where-no-entries"
+    | "reference-index-past-the-end"
+    | "reference-iteration-of-several"
+    | "reference-to-component-in-error"
+    | "reference-value-of-other-type"
+    | "copy-unsupported"
+    | "reference-value-count"
+    | "repeat-count-reads-iterations"
+    | "type-depends-on-itself"
+    | "type-from-several"
+    | "list-of-lists-unsupported"
+    | "collect-gathers-nothing"
+    | "constraint-has-no-object"
+    | "attribute-does-nothing"
+    | "attribute-value-not-taken"
+    | "attribute-value-not-a-keyword"
+    | "attribute-value-not-a-size"
+    | "style-value-not-taken"
+    | "attribute-unsupported"
+    | "slider-range-empty"
+    | "clamp-number-range-empty"
+    | "wrap-number-range-empty"
+    | "random-numbers-range-empty"
+    | "choice-parameter-may-change"
+    | "graph-bounds-cross"
+    | "attribute-default-while-unusable"
+    | "choice-input-preselect-names-none"
+    | "math-operand-missing"
+    | "number-holds-blank"
+    | "math-not-read"
+    | "text-compared-with-quotes"
+    | "is-response-outside-award"
+    | "feedback-codes-undefined"
+    | "function-iterates-none"
+    | "side-by-side-child-not-a-block"
+    | "answer-inside-math"
+    | "action-can-never-act"
+    | "action-refused-now"
+    | "action-changes-components"
+    | "search-sorted-target-not-a-number"
+    | "change-can-never-land"
+    | "change-reaches-source-twice"
+    | "coordinate-third-dropped"
+    | "coordinate-third-zero"
+    | "legend-label-not-drawn"
+    | "cascade-message-not-shown"
+    | "not-supported-yet"
+    | "not-allowed-here"
+    | "larger-than-can-be-built"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1851,6 +1915,70 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-empty-block",
     "parsons-duplicate-blocks",
     "tabular-column-cells-ignored",
+    "collect-missing-from-or-component-type",
+    "select-from-sequence-coprime-ignored-for-one",
+    "circle-through-points-in-a-line",
+    "line-through-one-point-twice",
+    "cobweb-polyline-point-invalid",
+    "label-labels-nothing",
+    "ref-no-text",
+    "spreadsheet-cell-displaced",
+    "style-definitions-not-needed",
+    "cells-limit-reached",
+    "reference-goes-too-far",
+    "reference-entry-by-made-name",
+    "reference-renamed-property",
+    "reference-has-no-value",
+    "reference-index-form-unsupported",
+    "reference-index-where-no-entries",
+    "reference-index-past-the-end",
+    "reference-iteration-of-several",
+    "reference-to-component-in-error",
+    "reference-value-of-other-type",
+    "copy-unsupported",
+    "reference-value-count",
+    "repeat-count-reads-iterations",
+    "type-depends-on-itself",
+    "type-from-several",
+    "list-of-lists-unsupported",
+    "collect-gathers-nothing",
+    "constraint-has-no-object",
+    "attribute-does-nothing",
+    "attribute-value-not-taken",
+    "attribute-value-not-a-keyword",
+    "attribute-value-not-a-size",
+    "style-value-not-taken",
+    "attribute-unsupported",
+    "slider-range-empty",
+    "clamp-number-range-empty",
+    "wrap-number-range-empty",
+    "random-numbers-range-empty",
+    "choice-parameter-may-change",
+    "graph-bounds-cross",
+    "attribute-default-while-unusable",
+    "choice-input-preselect-names-none",
+    "math-operand-missing",
+    "number-holds-blank",
+    "math-not-read",
+    "text-compared-with-quotes",
+    "is-response-outside-award",
+    "feedback-codes-undefined",
+    "function-iterates-none",
+    "side-by-side-child-not-a-block",
+    "answer-inside-math",
+    "action-can-never-act",
+    "action-refused-now",
+    "action-changes-components",
+    "search-sorted-target-not-a-number",
+    "change-can-never-land",
+    "change-reaches-source-twice",
+    "coordinate-third-dropped",
+    "coordinate-third-zero",
+    "legend-label-not-drawn",
+    "cascade-message-not-shown",
+    "not-supported-yet",
+    "not-allowed-here",
+    "larger-than-can-be-built",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

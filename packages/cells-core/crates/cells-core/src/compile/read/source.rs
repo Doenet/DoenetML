@@ -22,6 +22,10 @@ impl SourceReader<'_> {
     ///
     /// [`Settled::left_out`]: crate::compile::ir::Settled
     pub(in crate::compile) fn is_presentation_child(&self, n: NodeId) -> bool {
+        // A clone of a clone may stand for no node of its own.
+        if n == NodeId::NONE {
+            return false;
+        }
         (self.dast.kind(n) == NodeKind::Element
             && matches!(
                 self.dast.str(n),
@@ -62,9 +66,10 @@ impl SourceReader<'_> {
         self.is_blank(n) || self.is_presentation_child(n) || self.is_owned_input(n)
     }
 
-    /// Children of element `e` have `e` as their parent.
-    pub(in crate::compile) fn child_scope(&self, _t: TemplateId, e: ElemId) -> ElemId {
-        e
+    /// Where element `e`'s children are read: from `e`, their parent, but
+    /// for those a module's attribute writes, where it is written.
+    pub(in crate::compile) fn child_scope(&self, t: TemplateId, e: ElemId) -> ElemId {
+        *self.settled.given_children.get(&(t, e)).unwrap_or(&e)
     }
 
     /// An on/off attribute that may also take a value: present and not
@@ -124,8 +129,11 @@ impl SourceReader<'_> {
         };
         // A list is no one value either, whatever its count (LISTS-1.7,
         // #4458); an `<updateValue>`'s `newValue` sets a list as a whole.
-        if !crate::dast::same_attr(self.dast.attr_name(a), "newValue")
-            && self.names_a_list_value(ar, t, p)
+        // An `<indexOf>`'s or a `<searchSorted>`'s `target` takes several.
+        let name = self.dast.attr_name(a);
+        if !crate::dast::same_attr(name, "newValue")
+            && (self.names_a_list_value(ar, t, p)
+                || !crate::dast::same_attr(name, "target") && self.names_a_list_prop(ar, t, p))
         {
             let message = super::maths::list_as_one_value(&self.dast.macro_display(m));
             ar.type_mix(m, &message);
@@ -192,13 +200,68 @@ impl SourceReader<'_> {
             .collect()
     }
 
-    /// The element children of `e`.
+    /// The last child of type `ty` that describes element `e` of template
+    /// `t` (its title, caption or short description, REFERENCES-1.7), one
+    /// written in a group or a module there included, whose content `e`
+    /// reads as if written in it (PLACEMENT-1.1).
+    pub(in crate::compile) fn described_by(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+    ) -> Option<ElemId> {
+        self.elem_children(t, e).into_iter().rev().find_map(|x| {
+            let el = &self.outlined(t).elems[x.index()];
+            if el.component_type == ty {
+                Some(x)
+            } else if stands_as_written(el) {
+                self.described_by(t, x, ty)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Whether a repeat, a select or a conditional among the children of
+    /// element `e` of template `t` may give it a child of type `ty` that
+    /// describes it: which one it is, the run decides.
+    pub(in crate::compile) fn may_be_described_by(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+    ) -> bool {
+        self.may_describe(t, &self.outlined(t).elems[e.index()].children, ty, false)
+    }
+
+    fn may_describe(&self, t: TemplateId, kids: &[Child], ty: ComponentType, made: bool) -> bool {
+        kids.iter().any(|c| {
+            let Child::Elem(x) = *c else {
+                return false;
+            };
+            let el = &self.outlined(t).elems[x.index()];
+            if el.component_type == ty {
+                return made;
+            }
+            let within = |b: TemplateId| self.may_describe(b, &self.outlined(b).children, ty, true);
+            match el.body {
+                Body::Repeat { template } => within(template),
+                Body::Choice(cid) => self.choice(cid).branches.iter().any(|&b| within(b)),
+                Body::Plain if stands_as_written(el) => {
+                    self.may_describe(t, &el.children, ty, made)
+                }
+                _ => false,
+            }
+        })
+    }
+
     /// Whether element `e` of template `t` is superseded by a later child
     /// of its parent of its type (REFERENCES-1.7, `mark_superseded`).
     pub(in crate::compile) fn superseded(&self, t: TemplateId, e: ElemId) -> bool {
         self.outlined(t).superseded.contains(&e)
     }
 
+    /// The element children of `e`.
     pub(in crate::compile) fn elem_children(&self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
         self.outlined(t).elems[e.index()]
             .children
@@ -231,6 +294,28 @@ impl SourceReader<'_> {
         out
     }
 
+    /// How many of the children of element `e` of template `t` are text
+    /// that isn't blank.
+    pub(in crate::compile) fn texts_written(&self, t: TemplateId, e: ElemId) -> usize {
+        (self.outlined(t).elems[e.index()].children.iter())
+            .filter(|c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()))
+            .count()
+    }
+
+    /// The list of components that is all branch `b` of a choice holds.
+    pub(in crate::compile) fn list_of_components_in(&self, b: TemplateId) -> Option<ElemId> {
+        match self.outlined(b).children[..] {
+            [Child::Elem(x)]
+                if self.outlined(b).elems[x.index()]
+                    .component_type
+                    .plays(Role::ItemList) =>
+            {
+                Some(x)
+            }
+            _ => None,
+        }
+    }
+
     /// Whether element `e` of template `t` orders components (a `<sort>`
     /// or `<shuffle>` of them, LISTS-2.5): its children are elements
     /// alone, each an object or content, and its type names a
@@ -240,7 +325,6 @@ impl SourceReader<'_> {
         t: TemplateId,
         e: ElemId,
     ) -> Option<PropSel> {
-        use crate::components::types::TypeKind;
         let el = self.outlined(t).elems[e.index()].clone();
         let order = el.component_type.resolve_prop("componentOrder")?;
         let d = self.dast;
@@ -253,18 +337,34 @@ impl SourceReader<'_> {
                 _ => false,
             });
         let kids = self.elem_children(t, e);
-        let all = !el.children.is_empty()
-            && kids.iter().all(|&k| {
-                let ty = self.outlined(t).elems[k.index()].component_type;
-                ty.response().is_none()
-                    && ty.list_entry().is_none()
-                    && crate::components::PropType::Is(ty).value_kind().is_none()
-                    && ty.resolve_prop("displacement").is_none()
-                    && ty
-                        .typing()
-                        .is_some_and(|x| matches!(x.kind, TypeKind::Object | TypeKind::Content))
-            });
+        let all = !el.children.is_empty() && kids.iter().all(|&k| self.kept_whole(t, k));
         (all && !written_text).then_some(order)
+    }
+
+    /// Whether element `k` of template `t` is, in a list of components, one
+    /// kept whole: one no value can be read of, a conditional (a
+    /// `<feedback>`) with what it shows, or a group of several or of one
+    /// such (LISTS-2.5).
+    pub(in crate::compile) fn kept_whole(&self, t: TemplateId, k: ElemId) -> bool {
+        use crate::components::types::TypeKind;
+        let ty = self.outlined(t).elems[k.index()].component_type;
+        if ty.plays(Role::Group) {
+            return match self.elem_children(t, k)[..] {
+                [] => false,
+                [one] => self.kept_whole(t, one),
+                _ => true,
+            };
+        }
+        if ty.plays(Role::ItemList) || ty.choice_prop().is_some() {
+            return true;
+        }
+        ty.response().is_none()
+            && ty.list_entry().is_none()
+            && crate::components::PropType::Is(ty).value_kind().is_none()
+            && ty.resolve_prop("displacement").is_none()
+            && ty
+                .typing()
+                .is_some_and(|x| matches!(x.kind, TypeKind::Object | TypeKind::Content))
     }
 
     /// The type of the items of list of components `e` of template `t`,
@@ -311,4 +411,11 @@ impl SourceReader<'_> {
             .filter(|&n| d.kind(n) != NodeKind::Element && !self.is_blank(n))
             .collect()
     }
+}
+
+/// Whether `el` is a group or a module, whose content its parent reads as
+/// if it were written in its place (PLACEMENT-1.1).
+fn stands_as_written(el: &Elem) -> bool {
+    matches!(el.body, Body::Plain)
+        && (el.component_type.plays(Role::Group) || el.component_type.plays(Role::Module))
 }

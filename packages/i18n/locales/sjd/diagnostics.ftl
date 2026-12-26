@@ -516,6 +516,10 @@ reference-no-referent = Ссылка объект элль кāвн: `{ $referen
 
 reference-multiple-referents = Ссылка мāҏhа объект кāввнма: `{ $reference }`
 
+reference-names-nothing = Ссылка объект элль кāвн: `{ $reference }`
+
+reference-names-several = Ссылка мāҏhа объект кāввнма: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Пāстэй форма `<{ $componentType }>` атрибут { $attribute } та̄ррьм.

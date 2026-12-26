@@ -12,7 +12,7 @@
 
 use crate::compile::api::{Arg, ElemWiring, Leaf, PlanCtx, Port, RefId, Source};
 use crate::components::EntryKind;
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, Wanted};
 use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{MAX_SEQUENCE, OpSpec, SymKind, VecOp};
 use crate::sym::{Engine, Handle, Tree};
@@ -69,36 +69,77 @@ impl crate::components::ComponentType {
 
     /// The type an element laid out as this type is when its `type` is
     /// `kind` (ADR 0074): a structural sequence of letters is one whose
-    /// items are texts; a `<repeatForSequence>` of letters or math repeats
-    /// over values counted when compiled.
-    /// The type a `<repeatForSequence>` of numbers is when it writes a
-    /// literal `exclude` (#3003): one whose values are counted when
-    /// compiled, as a typed one's are; any other type as it is.
-    pub(crate) fn excluding(self) -> crate::components::ComponentType {
-        use crate::components::ComponentType as T;
-        match self {
-            T::RepeatForSequence => T::RepeatForTypedSequence,
-            other => other,
-        }
-    }
-
-    /// The type of a `<repeatForSequence>` of numbers whose `exclude`
-    /// follows a value (#3003): its count is a structural cell.
-    pub(crate) fn excluding_by_value(self) -> crate::components::ComponentType {
-        use crate::components::ComponentType as T;
-        match self {
-            T::RepeatForSequence => T::RepeatForStructuralSequence,
-            other => other,
-        }
-    }
-
+    /// items are texts.
     pub(crate) fn typed(self, kind: SeqKind) -> crate::components::ComponentType {
         use crate::components::ComponentType as T;
         match (self, kind) {
             (T::StructuralSequence, SeqKind::Letters) => T::StructuralLetterSequence,
             (T::StructuralSequence, SeqKind::Math) => T::StructuralMathSequence,
-            (T::RepeatForSequence, SeqKind::Letters | SeqKind::Math) => T::RepeatForTypedSequence,
             _ => self,
+        }
+    }
+
+    /// The type of a `<sequence>` of `kind` counted when the document is
+    /// built.
+    pub(crate) fn sequence_counted_when_built(kind: SeqKind) -> Self {
+        crate::components::ComponentType::StructuralSequence.typed(kind)
+    }
+
+    /// Whether this is a `<sequence>` counted when the document is built,
+    /// whatever its values.
+    pub(crate) fn counts_sequence_when_built(self) -> bool {
+        use crate::components::ComponentType as T;
+        matches!(
+            self,
+            T::StructuralSequence | T::StructuralLetterSequence | T::StructuralMathSequence
+        )
+    }
+
+    /// Whether this is a `<sequence>`'s type, whatever its values and
+    /// however they are counted.
+    pub(crate) fn is_sequence(self) -> bool {
+        self == crate::components::ComponentType::Sequence || self.counts_sequence_when_built()
+    }
+
+    /// Whether this is a `<repeatForSequence>`'s type, whatever its values.
+    pub(crate) fn repeats_sequence(self) -> bool {
+        use crate::components::ComponentType as T;
+        matches!(
+            self,
+            T::RepeatForSequence
+                | T::RepeatForTypedSequence
+                | T::RepeatForLetterSequence
+                | T::RepeatForMathSequence
+        )
+    }
+
+    /// Whether a copy of one of type `self` may be one of type `other`:
+    /// the same, both a `<repeatForSequence>`, which the attributes a
+    /// copy writes lay out another way, or both a choice input, which the
+    /// choices a copy adds make one of texts (#4426). Its planner gives
+    /// every port.
+    pub(crate) fn same_tag_as(self, other: Self) -> bool {
+        crate::components::one_tag(self, other)
+            || self.repeats_sequence() && other.repeats_sequence()
+    }
+
+    /// Whether this is the `<repeatForSequence>` whose values are counted
+    /// when compiled.
+    pub(crate) fn counts_sequence_when_compiled(self) -> bool {
+        self == crate::components::ComponentType::RepeatForTypedSequence
+    }
+
+    /// The type of a `<repeatForSequence>` whose `type` is `kind`. With
+    /// every parameter `literal`, one of letters or maths, or of numbers
+    /// that `excludes` some (#3003), is counted when compiled (ADR 0074);
+    /// any other's count is a structural cell (#3793).
+    pub(crate) fn repeat_for_sequence(kind: SeqKind, literal: bool, excludes: bool) -> Self {
+        use crate::components::ComponentType as T;
+        match kind {
+            SeqKind::Number if !(literal && excludes) => T::RepeatForSequence,
+            _ if literal => T::RepeatForTypedSequence,
+            SeqKind::Letters => T::RepeatForLetterSequence,
+            _ => T::RepeatForMathSequence,
         }
     }
 }
@@ -187,19 +228,23 @@ impl LetterRun {
 }
 
 /// `length` as the current core takes it: a whole number from 0, else 0
-/// (it warns), at most [`MAX_SEQUENCE`].
-fn whole_length(length: f64) -> Result<usize> {
-    let n = if length.is_finite() && length >= 0.0 && length.fract() == 0.0 {
-        length
+/// (it warns).
+fn whole_length(length: f64) -> usize {
+    if length.is_finite() && length >= 0.0 && length.fract() == 0.0 {
+        length as usize
     } else {
-        0.0
-    };
-    if n > MAX_SEQUENCE as f64 {
+        0
+    }
+}
+
+/// `n`, at most [`MAX_SEQUENCE`].
+fn within_most(n: usize) -> Result<usize> {
+    if n > MAX_SEQUENCE {
         return Err(Error::Unsupported(format!(
             "<sequence> of more than {MAX_SEQUENCE} values"
         )));
     }
-    Ok(n as usize)
+    Ok(n)
 }
 
 /// The count of a run from `a` to `b` by `s`, rounded as the current core
@@ -209,7 +254,10 @@ fn count(a: f64, b: f64, s: f64) -> f64 {
 }
 
 fn all_four() -> Error {
-    Error::Unsupported("<sequence> with from, to, step and length all given".into())
+    Error::UnsupportedFor {
+        reason: "allFour",
+        message: "<sequence> with from, to, step and length all given".into(),
+    }
 }
 
 /// The number of letters `s` (`a` 1, `z` 26, `aa` 27, in either case), as
@@ -226,8 +274,16 @@ fn letter(attr: &str, s: &str) -> Result<f64> {
 
 /// A sequence of letters: `from` and `to` letters, `step` a number,
 /// counted as numbers, lower case unless `from` (else `to`) is all upper
-/// case, as the current core counts and shows them.
+/// case, as the current core counts and shows them. At most
+/// [`MAX_SEQUENCE`], for a caller that lists them.
 pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
+    let run = letter_run_of_any(p)?;
+    within_most(run.length)?;
+    Ok(run)
+}
+
+/// [`letter_run`] of any length, for one whose letters are its iterations.
+pub(crate) fn letter_run_of_any(p: &TypedParams) -> Result<LetterRun> {
     let from = p.from.as_deref().map(|s| letter("from", s)).transpose()?;
     let to = p.to.as_deref().map(|s| letter("to", s)).transpose()?;
     // A written step is a whole number, rounded as an integer attribute
@@ -247,12 +303,10 @@ pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
         .filter(|&s| {
             let zero = s == 0.0;
             if zero {
-                ignored = Some(Error::AttributeIgnored {
+                ignored = Some(Error::BadParameter {
                     attr: "step".into(),
-                    message: format!(
-                        "step=\"{}\" rounds to 0, and a sequence of letters steps by a whole number other than 0, so it is made as if step were not written",
-                        p.step.as_deref().unwrap_or("").trim()
-                    ),
+                    text: p.step.as_deref().unwrap_or("").trim().into(),
+                    wanted: Wanted::LetterStep,
                 });
             }
             !zero
@@ -288,11 +342,10 @@ pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
             (None, Some(length)) => {
                 let step = ((to - from) / (length - 1.0)).trunc();
                 if step == 0.0 && from != to {
-                    ignored = Some(Error::AttributeIgnored {
+                    ignored = Some(Error::BadParameter {
                         attr: "length".into(),
-                        message: format!(
-                            "no whole step makes {length} letters from the from to the to, so the sequence is made as if length were not written"
-                        ),
+                        text: length.to_string(),
+                        wanted: Wanted::LetterLength,
                     });
                     (from, 1.0, count(from, to, 1.0))
                 } else {
@@ -317,7 +370,7 @@ pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
     Ok(LetterRun {
         from,
         step,
-        length: whole_length(length)?,
+        length: whole_length(length),
         exclude,
         lowercase,
         ignored,
@@ -408,7 +461,7 @@ pub(crate) fn math_values_probed(p: &TypedParams, probes: &[String]) -> Result<P
     let (f, s) = (en.text(from), en.text(step));
     let mut values = Vec::new();
     let mut places = vec![None; probes.len()];
-    for k in 0..whole_length(length)? {
+    for k in 0..within_most(whole_length(length))? {
         let v = if k == 0 {
             from
         } else {

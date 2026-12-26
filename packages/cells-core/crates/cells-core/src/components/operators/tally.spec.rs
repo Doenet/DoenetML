@@ -50,10 +50,11 @@ spec! {
         expect { "t.numbers" = [2, 1, 1] }
     }
 
-    case "a value that is no number equals no category" {
+    case "a value that is no number equals only a category NaN" {
         doenet r#"<tally name="t" categories="1 2"><number>1</number><number>x</number><number>2</number></tally>
                   <tally name="n" type="text" categories="NaN fig"><number>x</number><text>fig</text></tally>"#;
-        expect { "t.numbers" = [1, 1], "n.numbers" = [0, 1] }
+        diagnostics["doenet-i0050"]
+        expect { "t.numbers" = [1, 1], "n.numbers" = [1, 1] }
     }
 
     case "categories given as components" {
@@ -106,9 +107,9 @@ spec! {
         }
     }
 
-    case "with no categories, a value that is no number is none" {
+    case "with no categories, the values that are no number are one, last" {
         doenet r#"<tally name="t"><number>x</number><number>y</number><number>1</number></tally>"#;
-        expect { "t.numComponents" = 1, "t.numbers" = [1.0, M, M], "t.categories" = [1.0, M, M] }
+        expect { "t.numComponents" = 2, "t.numbers" = [1.0, 2.0, M] }
     }
 
     case "with no categories, the categories follow the values" {
@@ -169,6 +170,24 @@ spec! {
                   <tally name="u" type="text" categories="2x 2*x">2x 2*x</tally>"#;
         expect { "t.numbers" = [2, 2], "u.numbers" = [1, 1] }
         diagnostics["doenet-w0142"]
+    }
+
+    case "a math a reference names as a category is that math, read back as it is" {
+        doenet r#"<math name="c">x+1</math><math name="w" splitSymbols="false">xy</math>
+                  <tally name="t" categories="$c x"><math>x+1</math><math>x</math></tally>
+                  <tally name="u" categories="$w"><math splitSymbols="false">xy</math><math>xy</math></tally>
+                  <tally name="v" categories="$c"><math>x + 1</math></tally>
+                  <text name="r">$v.categories[1]</text>"#;
+        expect { "t.numbers" = [1, 1], "u.numbers" = 1, "v.numbers" = 1, "r.value" = "x + 1" }
+        diagnostics["doenet-i0050"]
+    }
+
+    case "a written type converts the maths and the categories: the texts maths show" {
+        doenet r#"<math name="c">x+1</math>
+                  <tally name="t" type="text" categories="$c"><math>x+1</math></tally>
+                  <tally name="u" type="text" categories="x+1"><math>x+1</math></tally>"#;
+        expect { "t.numbers" = 1, "u.numbers" = 0 }
+        diagnostics["doenet-i0050"]
     }
 
     case "numItems is how many counts it holds" {

@@ -130,6 +130,38 @@ fn a_curve_is_not_extrapolated_and_hides_no_controls() {
 }
 
 #[test]
+fn hide_on_control_vectors_hides_their_points_controls() {
+    let mut d = load(
+        r#"<booleanInput name="b" prefill="true"/>
+           <graph>
+             <curve name="c" through="(1,2) (3,4) (5,1)"><bezierControls>
+               <controlVectors hide>(3,-3)</controlVectors>
+               <controlVectors>(3,3)</controlVectors>
+               <controlVectors hide="$b" direction="both">(1,1) (2,1)</controlVectors>
+             </bezierControls></curve>
+             <curve name="again" through="(1,2) (3,4)"><bezierControls>
+               <controlVectors pointNumber="2" hide>(3,-3)</controlVectors>
+               <controlVectors pointNumber="2">(3,3)</controlVectors>
+             </bezierControls></curve>
+             <curve name="whole" through="(1,2) (3,4)"><bezierControls hide>
+               <controlVectors>(3,-3)</controlVectors>
+             </bezierControls></curve>
+           </graph>
+           <p name="p">$c.hiddenControls; $again.hiddenControls; $whole.hiddenControls</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&d, "p"),
+        "true, false, true; false, false; false, false"
+    );
+    common::set(&mut d, "b", "value", 0.0);
+    assert_eq!(
+        common::text(&d, "p"),
+        "true, false, false; false, false; false, false"
+    );
+}
+
+#[test]
 fn a_curves_kind_is_the_current_cores_word() {
     let d = load(
         r#"<graph><curve name="c" through="(1,2) (3,4) (5,1)"/>
@@ -230,5 +262,53 @@ fn close_points(d: &Document) {
         "curvatureChangePoints",
     ] {
         close(&points(d, "e", prop), &points(d, "c", prop));
+    }
+}
+
+/// A written `parMin` or `parMax` is where a function's graph is drawn from
+/// or to, past the function's domain too, as the current core draws it
+/// (CORE-REQUESTS row 189, #4778).
+#[test]
+fn a_function_graph_is_drawn_over_its_written_parameter_range() {
+    for (src, want) in [
+        (
+            r#"<curve name="c" parMin="-1" parMax="3"><function>x^2</function></curve>"#,
+            (-1.0, 3.0),
+        ),
+        (
+            r#"<curve name="c" parMin="2"><function>x^2</function></curve>"#,
+            (2.0, 10.0),
+        ),
+        (
+            r#"<curve name="c" parMin="-10" parMax="$b"><function domain="(-1,5)">x^2</function></curve>"#,
+            (-10.0, 4.0),
+        ),
+        (
+            r#"<curve name="c" parMax="7"><function domain="(-1,5)">x^2</function></curve>"#,
+            (-1.0, 7.0),
+        ),
+        (
+            r#"<curve name="c" flipFunction parMin="-8" parMax="8"><function domain="(-1,1)">x^2</function></curve>"#,
+            (-8.0, 8.0),
+        ),
+        (
+            r#"<curve name="c" flipFunction parMax="1"><function>x^2</function></curve>"#,
+            (-10.0, 1.0),
+        ),
+    ] {
+        let d = load(&format!(
+            r#"<number name="b">4</number><graph>{src}</graph>"#
+        ))
+        .unwrap();
+        let got = (common::v(&d, "c", "xmin"), common::v(&d, "c", "xmax"));
+        assert_eq!(got, want, "{src}");
+        // Each sample has its value, past the domain too, but for one at
+        // the domain's open end.
+        let i = d.cell("c", "samples").unwrap().index();
+        let samples = &d.cells[i..i + cells_core::program::SAMPLES];
+        assert!(
+            samples[1..].iter().all(|v| v.is_finite()),
+            "{src} {samples:?}"
+        );
     }
 }

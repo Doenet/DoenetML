@@ -1199,7 +1199,7 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 expectedFailures:
     cells:
-        ref: "#3780 (decided 2026-12-21; ADR 0013)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the comma entry is a blank, as on the JavaScript core; the info is raised as the document runs, and the cells core's diagnostics are compile-stage only"
         fails:
             - 'after step 3 (typeMath): no info at "<mathInput name=\"mi\"/>"'
@@ -4486,13 +4486,6 @@ steps:
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3740"
-        reason: 'a <mathInput> and a <math> written in the answer don''t take its splitSymbols, and a <math splitSymbols="false"> in an award is compared split (#3704)'
-        fails:
-            - "after step 8 (submit): shows"
-            - "after step 16 (submit): shows"
 ```
 
 ```yaml case
@@ -4511,13 +4504,6 @@ steps:
     - { do: typeMath, name: ml, value: "4000", expect: {} }
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: f, expect: { shows: "[answer] [answer] 1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3704"
-        reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own"
-        fails:
-            - "after step 4 (submit): shows"
-            - "after step 8 (submit): shows"
 ```
 
 ```yaml case
@@ -4572,14 +4558,11 @@ expectedFailures:
             - "after step 6 (submit): shows"
     cells:
         ref: "#2990"
-        reason: "the answers are refused, not made without the attribute"
+        reason: "the case shows no error box, where DIAGNOSTICS-1.2 has one follow a tag whose attribute is in error"
         fails:
             - "after the load: shows"
-            - 'no error at "splitSymbols=\"$split\"'
-            - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"a\">'
-            - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"b\">'
-            - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"c\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - "after step 6 (submit): shows"
+            - "after step 13 (submit): shows"
 ```
 
 ```yaml case
@@ -4635,12 +4618,11 @@ expectedFailures:
             - "after step 12 (submit): shows"
     cells:
         ref: "#3749"
-        reason: "an award's splitSymbols is refused, and parseScientificNotation isn't read on an answer (#2986) or an award"
+        reason: "the case shows no error box, where DIAGNOSTICS-1.2 has one follow a tag whose attribute is in error"
         fails:
             - "after the load: shows"
-            - 'no error at "splitSymbols=\"$split\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><award splitSymbols=\"$split\">'
-            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - "after step 6 (submit): shows"
+            - "after step 12 (submit): shows"
 ```
 
 ```yaml case
@@ -4781,14 +4763,6 @@ steps:
   - { do: submit, name: a, expect: { shows: "[3] [2] [2] 2 \\cos(\\frac{2 \\pi (x - 3)}{2}) [answer] 0" } }
   - { do: typeMath, name: x, value: "10/3", expect: {} }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 1 } ] } }
-expectedFailures:
-    cells:
-        ref: "#3719, #3645"
-        reason: "$$f($x) of a function whose formula reads an input is cells-unsupported; a function in text shows a blank"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"x\"/><award credit='
-            - 'after step 4 (typeMath): Error: "x" does not resolve'
 ```
 
 ```yaml case
@@ -4886,11 +4860,6 @@ expectedFailures:
             - 'no warning at "$z'
             - 'no warning at "credit=\"$z\"'
             - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
-    cells:
-        ref: "#3701"
-        reason: "a blank credit gives no warning (#3734)"
-        fails:
-            - 'no warning at "credit=\"$z\"'
 ```
 
 ## C. Responses and submission
@@ -5005,14 +4974,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[false] [false] [answer] 2 0" }
-expectedFailures:
-    cells:
-        ref: "#3689"
-        reason: "the booleans written in the <when> are left out of the comparison, a cells-bad-math at the answer"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a\"><award><when><boolean'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -5161,12 +5122,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[3] [answer] 2 1" }
-expectedFailures:
-    cells:
-        ref: "#3715"
-        reason: "each iteration is a response, but the when compares the iterations' submitted values, whose `$mi` evaluates blank, so the credit is 0"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -5226,15 +5181,6 @@ expectedFailures:
             - 'after the load: no warning at "isResponse'
             - 'after step 1 (typeMath): no warning at "isResponse'
             - 'after step 2 (submit): no warning at "isResponse'
-    cells:
-        ref: "#3748"
-        reason: "the singular shows a blank with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$a.submittedResponse'
-            - 'after step 1 (typeMath): no error at "$a.submittedResponse'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): no error at "$a.submittedResponse'
 ```
 
 ```yaml case
@@ -5654,20 +5600,6 @@ steps:
     - { do: typeMath, name: cc.mi2, value: y, expect: {} }
     - { do: submit, name: a, expect: { shows: "[true] [x] [y] [answer] x y | x y 1" } }
     - { do: setBoolean, name: bi, value: false, expect: { shows: "[false] [u] [v] [answer] u v | x y 1" } }
-expectedFailures:
-    cells:
-        ref: "#3681"
-        reason: "a field through the conditionalContent names nothing"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.cc.mi1'
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.cc.mi2'
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cc.mi1'
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cc.mi2'
-            - "after step 1 (submit): shows"
-            - "after step 2 (setBoolean): shows"
-            - "after step 5 (submit): shows"
-            - "after step 6 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -5767,31 +5699,6 @@ expectedFailures:
             - 'after step 5 (submit): no warning at "bindValueTo=\"$a.submittedResponse\"'
             - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
             - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-    cells:
-        ref: "#3735"
-        reason: "no warning, and the bound inputs write the current and the submitted response"
-        fails:
-            - 'after the load: no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after the load: no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
-            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
-            - "after step 7 (typeMath): shows"
             - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
             - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
 ```
@@ -6003,10 +5910,9 @@ steps:
     - { do: typeMath, name: f, value: "5", expect: { showsOf: [{ name: p, shows: "1 false" }] } }
 expectedFailures:
     cells:
-        ref: "#3737, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "justSubmitted turns false when the list grows; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
-            - "after step 3 (typeMath): p shows"
             - 'after the load: unexpected info doenet-i0054 at "$s[1]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
             - 'after step 2 (submit): unexpected info doenet-i0054 at "$s[1]"'
@@ -6362,7 +6268,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; a type that disagrees boxes the <updateValue> rather than being an error at its attribute"
+        reason: "the values written are right; the error box ACTIONS-1.3 puts in place of each <updateValue> whose type disagrees is shown, and the case's shows leave it out"
         fails:
             - "after step 3 (click): shows"
             - "after the load: shows"
@@ -8178,8 +8084,8 @@ expectedFailures:
         fails:
             - 'after step 1 (load): no error at "<text extend=\"$a.colorCorrectnessPreliminary\"/>"'
             - 'after step 1 (load): no error at "<text extend=\"$a.showCorrectnessPreliminary\"/>"'
-            - 'after step 1 (load): unexpected error cells-unknown-prop at "$a.colorCorrectnessPreliminary"'
-            - 'after step 1 (load): unexpected error cells-unknown-prop at "$a.showCorrectnessPreliminary"'
+            - 'after step 1 (load): unexpected error doenet-e0106 at "$a.colorCorrectnessPreliminary"'
+            - 'after step 1 (load): unexpected error doenet-e0106 at "$a.showCorrectnessPreliminary"'
 ```
 
 ```yaml case

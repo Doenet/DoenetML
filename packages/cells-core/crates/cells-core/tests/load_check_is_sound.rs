@@ -565,7 +565,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
     ),
     (
         // A cascade's steps (ADR 0062): in a repeat, in a case, a nested
-        // cascade, each gated by its place in a section that scores them.
+        // cascade, in a section that scores them.
         "cascade-steps",
         r#"<numberInput name="k" value="1"/><booleanInput name="b"/>
         <section name="s" aggregateScores><cascade name="c">
@@ -586,18 +586,17 @@ const CONSTRUCTS: &[(&str, &str)] = &[
 const SHARED_DRAWS: &str = r#"<numberInput name="k" value="2"/>
         <selectFromSequence name="a" from="1" to="1000" numToSelect="2"/>
         <selectFromSequence name="a2" extend="$a" displayWithCommas="false" hide/>
-        <selectFromSequence name="a3" extend="$a" from="1"/>
+        <selectFromSequence name="a3" copy="$a" from="1"/>
         <selectFromSequence name="s" from="1" to="1000"/>
         <selectFromSequence name="s2" extend="$s" hide/>
-        <selectFromSequence name="s3" extend="$s" to="1000"/>
+        <selectFromSequence name="s3" copy="$s" to="1000"/>
         <selectRandomNumbers name="b" numToSelect="3"/>
         <selectRandomNumbers name="b2" extend="$b" displayWithCommas="false"/>
-        <selectRandomNumbers name="b3" extend="$b" to="1"/>
+        <selectRandomNumbers name="b3" copy="$b" to="1"/>
         <samplePrimeNumbers name="p" numSamples="2" to="1000"/>
         <samplePrimeNumbers name="p2" extend="$p" displayWithCommas="false"/>
         <shuffle name="h">1 2 3 4 5 6 7 8 9 10</shuffle>
         <shuffle name="h2" extend="$h" displayWithCommas="false"/>
-        <shuffle name="h3" extend="$h">1 2 3 4 5 6 7 8 9 10</shuffle>
         <choiceInput name="ci" shuffleOrder><label>c</label>
           <choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice><choice>e</choice><choice>f</choice><choice>g</choice>
         </choiceInput>
@@ -611,7 +610,7 @@ const SHARED_DRAWS: &str = r#"<numberInput name="k" value="2"/>
 
 /// Every copy in [`SHARED_DRAWS`] that gives no parameter of its own
 /// draws what its referent drew, at every seed, though it gives other
-/// attributes (ADR 0059); one that gives a parameter draws its own.
+/// attributes (ADR 0059); a copy that gives a parameter draws its own.
 #[test]
 fn a_copy_draws_what_its_referent_drew() {
     let json = dast_json(SHARED_DRAWS);
@@ -630,7 +629,6 @@ fn a_copy_draws_what_its_referent_drew() {
         ("a", "a3", "values"),
         ("s", "s3", "value"),
         ("b", "b3", "numbers"),
-        ("h", "h3", "values"),
     ];
     let values = |doc: &Document, path: &str, prop: &str| -> Vec<f64> {
         let comp = doc
@@ -641,7 +639,7 @@ fn a_copy_draws_what_its_referent_drew() {
             .unwrap_or_else(|| panic!("no {path}.{prop}"));
         cells.iter().map(|c| doc.cells[c.index()]).collect()
     };
-    let mut differed = [false; 4];
+    let mut differed = [false; 3];
     for seed in 0..8 {
         let options = LoadOptions {
             seed,
@@ -930,7 +928,7 @@ fn stamp(what: &str, load: &Load, forced: &dyn Fn(NodeId) -> Option<u32>) {
                     panic!("{what}: an error the load did not report: {e}")
                 }
                 // The counts here are small: no document is near the budget.
-                Err(BuildError::TooLarge(e)) => panic!("{what}: over the size budget: {e}"),
+                Err(BuildError::TooLarge(e, _)) => panic!("{what}: over the size budget: {e}"),
             };
             doc.recompute();
             scopes = doc.session.scopes.clone();

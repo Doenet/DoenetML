@@ -112,10 +112,10 @@ pub(super) fn plan_primes(
             .count() as f64;
         let merged = combinations::merged(lits);
         if combinations::too_many(&merged, left, left, replace, n) {
-            return Err(Error::ChoiceDomain {
-                tag: "selectPrimeNumbers".into(),
-                reason: "Excluded over 70% of combinations in selectPrimeNumbers".into(),
-            });
+            return Err(combinations::refused(
+                "doenet-e0051",
+                "Excluded over 70% of combinations in selectPrimeNumbers",
+            ));
         }
     }
     let avoid = if combos.is_empty() {
@@ -147,7 +147,13 @@ pub(super) fn plan_primes(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
-    let (n, live) = picks(ctx, "numToSelect", n)?;
+    let (n, live) = picks(
+        ctx,
+        "numToSelect",
+        n,
+        false,
+        super::select_random_numbers::DRAWS_AT_ONCE,
+    )?;
     let written = std::mem::take(&mut attrs.excludeCombinations);
     if live.is_some() && !written.is_empty() {
         return Err(Error::Unsupported(
@@ -184,5 +190,10 @@ mod spec;
 /// How many numbers its record draws (`numToSelect`): a reference to it among
 /// a list's children contributes as many (ADR 0041).
 fn count(record: &Record) -> Option<usize> {
-    draw_count("numToSelect", Attrs::of(record).numToSelect).ok()
+    draw_count(
+        "numToSelect",
+        Attrs::of(record).numToSelect,
+        super::select_random_numbers::DRAWS_AT_ONCE,
+    )
+    .ok()
 }

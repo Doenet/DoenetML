@@ -49,6 +49,11 @@ pub struct Session {
     /// Every copy with state that is made (ADR 0056), by its scope and
     /// element key: it took its referent's state when it was first shown.
     pub made: Arc<HashSet<(ScopeId, ElemKey)>>,
+    /// The answers just submitted when the tick being made rebuilds, by
+    /// their `justSubmitted`'s (scope, template slot): for each, how many
+    /// cells its credit read before, or none for one the tick submits
+    /// (`Document::credit_stores`). Empty between ticks.
+    pub(crate) submitted: Arc<HashMap<(ScopeId, TemplateSlot), Option<usize>>>,
     /// Strings interned since load, appended after every build's own
     /// table.
     pub runtime_strings: Vec<String>,
@@ -224,6 +229,16 @@ impl Counts {
             counts.set(l.key.0, l.key.1, built.live_length(l));
         }
         counts
+    }
+
+    /// The counts by the nodes `to` gives, those of another compile; one it
+    /// has no node for is left out.
+    pub(crate) fn rekeyed(&self, to: impl Fn(NodeId) -> Option<NodeId>) -> Counts {
+        Counts(
+            (self.0.iter())
+                .filter_map(|(&(scope, node), &n)| Some(((scope, to(node)?), n)))
+                .collect(),
+        )
     }
 
     /// Stamp repeat element `node` in `scope` with `n` iterations, whatever

@@ -34,7 +34,8 @@ impl Document {
     }
 
     /// Requests a reader made of component `comp`, an input: refused, all
-    /// in `dropped`, while `comp` is disabled (INHERITANCE-1.4, ADR 0122),
+    /// in `dropped`, while `comp` is disabled (INHERITANCE-1.4, ADR 0122)
+    /// and they ask for more than a move of it in a graph,
     /// else applied as [`Self::request`] applies them. Two inputs may show
     /// one cell (`$n` bound to both), so the cell alone does not say whose
     /// entry it is. A read-only document, drawn disabled throughout, still
@@ -43,6 +44,7 @@ impl Document {
         if comp.index() < self.n_components()
             && self.comp_disabled(comp)
             && !(self.read_only && self.is_navigation(requests))
+            && (self.read_only || !self.only_moves(comp, requests))
         {
             return TickOutcome {
                 dropped: requests.to_vec(),
@@ -68,7 +70,36 @@ impl Document {
         // A student's change of an input is the input acting (ADR 0094):
         // what waits on it (`triggerWith`) is pressed after the tick.
         let acted = self.inputs_changed(requests);
-        self.tick_and_follow(requests, groups, true, &acted)
+        let stuck = |g: &Vec<PointRequest>| matches!(g[..], [p] if self.is_symbol_center(&p));
+        if !groups.iter().any(stuck) {
+            return self.tick_and_follow(requests, groups, true, &acted);
+        }
+        let (stay, groups): (Vec<_>, Vec<_>) = groups.iter().cloned().partition(stuck);
+        let mut out = self.tick_and_follow(requests, &groups, true, &acted);
+        out.dropped.extend(stay.iter().flatten().map(|p| Request {
+            cell: p.cells[0],
+            value: p.values[0],
+        }));
+        out
+    }
+
+    /// Whether `p` asks for the center of a circle that is a symbol, no
+    /// number: the whole circle, which then stays where it was
+    /// (INTERACTION-1.4, #4062). A point alone takes the number.
+    fn is_symbol_center(&self, p: &PointRequest) -> bool {
+        let symbol = |c: CellIdx| {
+            (self.cells.get(c.index()))
+                .is_some_and(|&x| crate::program::symbolic_handle(x).is_some())
+        };
+        p.cells.iter().any(|&c| symbol(c))
+            && (self.components.component_type.iter().enumerate()).any(|(c, ty)| {
+                let c = CompIdx::from_index(c);
+                ty.def().flags.center_in_numbers
+                    && ["cx", "cy"].iter().zip(p.cells).all(|(name, cell)| {
+                        self.prop_cells(c, name)
+                            .is_some_and(|cells| cells.first() == Some(&cell))
+                    })
+            })
     }
 
     /// A tick on any cell, without the check that it is an input's.
@@ -212,43 +243,53 @@ impl Document {
         }
         self.snap_sticky(&mut accepted, &mut finite_groups);
         let essentials = self.essentials();
-        // The build's symbolic state and the document's engine, which are
-        // separate fields, so both are lent at once.
-        let mut sym = SymRun {
-            state: &mut self.built.sym,
-            engine: &mut self.math.engine,
-            texts: Some(crate::program::Texts {
-                strings: &mut self.built.strings,
-                interned: &mut self.built.interned,
-                added: &mut self.session.runtime_strings,
-                typed: &self.session.typed,
-            }),
+        let mut inv = self.inverted(&accepted, &finite_groups);
+        // A number takes no math, so a request one of whose writes is a
+        // math that is no number is refused whole, never half applied
+        // (INTERACTION-1.1, ACTIONS-1.4). Which one it is, each inverted
+        // alone tells.
+        // Nor does a `<number>` or an `<integer>` take what a reader emptied,
+        // by a request or in an edit an input enters, whose base it resets.
+        let entry = checked || requests.iter().any(|r| r.value == super::NO_EDIT);
+        let refuses = |doc: &Self, inv: &crate::tick::invert::Inversion| {
+            doc.writes_math_to_number(inv) || entry && doc.empties_a_number(inv)
         };
-        let inv = invert_requests(
-            &self.built.program,
-            &mut sym,
-            &self.built.cells,
-            essentials.clone(),
-            &accepted,
-            &finite_groups,
-        );
+        if refuses(self, &inv) {
+            accepted.retain(|&r| {
+                let alone = self.inverted(&[r], &[]);
+                let refused = refuses(self, &alone);
+                if refused {
+                    tick.dropped.push(r);
+                }
+                !refused
+            });
+            inv = self.inverted(&accepted, &finite_groups);
+        }
         tick.dropped.extend(inv.dropped);
         let exact = inv.exact;
-        let maths = if exact.is_empty() && inv.symbolic_leaves.is_empty() {
+        // The cells of maths, a point's own coordinates among them, which
+        // are maths too: `1/2` entered in one stays 1/2.
+        let mut maths = if exact.is_empty() {
             Default::default()
         } else {
             self.math_value_cells()
         };
+        maths.extend((exact.iter().map(|&(cell, _)| cell)).filter(|&cell| {
+            self.owned_by(cell, |ty| ty.is_graphical() && ty.prop_index("x").is_some())
+        }));
+        // Those whose state is a math's own: its number, or a tuple's; a
+        // math cell holds a handle, which is no number to look one up by.
+        let owned: crate::fx::HashSet<CellIdx> = exact
+            .iter()
+            .map(|&(cell, _)| cell)
+            .filter(|&cell| {
+                self.built.value_types.get(cell.index()) == Some(&crate::program::ValueType::Number)
+                    && self.owned_by(cell, |ty| {
+                        ty.prop_index("expr").is_some() && ty.prop_index("written").is_some()
+                    })
+            })
+            .collect();
         let mut writes = inv.writes;
-        // A symbolic number a number leaf wrote lands only on a math's
-        // value; a `<number>` takes no math (ADR 0139, amended).
-        if !inv.symbolic_leaves.is_empty() {
-            writes.retain(|(cell, v)| {
-                !(crate::program::symbolic_handle(*v).is_some()
-                    && inv.symbolic_leaves.contains(cell)
-                    && !maths.contains(cell))
-            });
-        }
         // An answer whose credit depends on what the tick changes was not
         // just submitted (ADR 0097).
         self.clear_just_submitted(&mut writes);
@@ -285,9 +326,21 @@ impl Document {
         // not have (5/2 to 2.5): what shows it is shown again.
         let mut exact_changed: Vec<CellIdx> = Vec::new();
         if !sym.state.exact.is_empty() || !exact.is_empty() {
-            let new: crate::fx::FxMap<CellIdx, u32> = exact
+            // A math's own number keeps it as typed; one it reads elsewhere
+            // (a `<number>`'s), the exact number.
+            let new: crate::fx::FxMap<CellIdx, crate::program::Exact> = exact
                 .into_iter()
-                .filter(|(cell, _)| maths.contains(cell))
+                .filter_map(|(cell, h)| {
+                    let own = owned.contains(&cell);
+                    let h = crate::program::Exact::of_typed(sym.engine, crate::sym::Handle::new(h));
+                    let exact = || sym.engine.is_exact_number(h.number());
+                    if own {
+                        Some((cell, h))
+                    } else {
+                        (maths.contains(&cell) && exact())
+                            .then(|| (cell, crate::program::Exact::new(h.number())))
+                    }
+                })
                 .collect();
             for &(cell, _) in &writes {
                 let old = sym.state.exact.remove(&cell);
@@ -301,21 +354,19 @@ impl Document {
             }
         }
         for (cell, mut value) in writes {
-            // An emptied entry (the plain NaN) into a number or a text that
-            // starts as the blank is the blank again, as a reload restores
-            // it (#4604): an image's `aspectRatio` cleared (#4555).
+            // What a reader empties (the plain NaN) is the blank, in a
+            // number or a text whatever it held (a circle's radius, a
+            // vertex's coordinate), as in the current core; what an action
+            // computes with no value (`0/0`) is `NaN`, which a saved state
+            // tells from the blank.
             let types = &self.built.value_types;
-            let defaults = &self.built.structure.essential_defaults;
             if value.is_nan()
                 && crate::program::symbolic_handle(value).is_none()
                 && matches!(
                     types.get(cell.index()),
                     Some(crate::program::ValueType::Number | crate::program::ValueType::Text)
                 )
-                && (cell.index().checked_sub(essentials.start))
-                    .filter(|_| essentials.contains(&cell.index()))
-                    .and_then(|k| defaults.get(k))
-                    .is_some_and(|&d| crate::program::is_missing(d))
+                && checked
             {
                 value = crate::program::MISSING;
             }
@@ -352,7 +403,14 @@ impl Document {
                         &mut tick.changed,
                     ),
             }
-            if !self.structure_settled() {
+            // A count no repeat follows (a text's items, #2988) takes no
+            // rebuild of its own, but may go past what reads it takes.
+            let texts_changed = (tick.changed.iter()).any(|c| {
+                self.built.value_types.get(c.index()) == Some(&crate::program::ValueType::Text)
+            });
+            let grown = |doc: &Self| (doc.built.past_cap()).any(|(node, ..)| !past.contains(&node));
+            if !self.structure_settled() || grown(self) {
+                self.note_submitted(&tick.changed);
                 match self.rebuild_for_request(past) {
                     Ok(passes) => {
                         tick.rebuilt = true;
@@ -388,6 +446,17 @@ impl Document {
                         tick.dropped = refused;
                     }
                 }
+            }
+            // A list now shorter, or a text of fewer items: what was an
+            // error for its length may read it.
+            let may_recompile = tick.rebuilt || texts_changed;
+            if may_recompile && !tick.rebuilt {
+                self.note_submitted(&tick.changed);
+            }
+            if may_recompile && let Some(passes) = self.recompile_for_shorter() {
+                tick.rebuilt = true;
+                tick.rebuild_passes += passes;
+                tick.changed.clear();
             }
         }
         tick
@@ -522,18 +591,175 @@ impl Document {
         node != crate::dast::NodeId::NONE && self.loaded.literal_attrs.references_ref(node)
     }
 
+    /// Whether math input `comp` writes a `prefillLatex` it does not start
+    /// as ([`crate::dast::LiteralAttrs::overrules_latex`]).
+    pub(crate) fn overrules_latex(&self, comp: crate::document::CompIdx) -> bool {
+        (self.components.dast_node.get(comp.index()))
+            .is_some_and(|&node| self.loaded.literal_attrs.overrules_latex(node))
+    }
+
     /// [`Self::attr_text`] of `comp`, else of the nearest of its referents
     /// that writes it: a reference is shown as its referent is, unless it
-    /// says otherwise (ADR 0024), as the bridge's `attrThrough`.
+    /// says otherwise (ADR 0024), as the bridge's `attrThrough`. A setting
+    /// written with a reference (`boxed="$b"`) is what its echo holds, as
+    /// an author would write it; a view that reads one has its cells from
+    /// [`Self::setting_reads`].
     pub fn attr_through(&self, comp: crate::document::CompIdx, name: &str) -> Option<String> {
+        if let Some(name) = self
+            .settings_written_to()
+            .find(|given| crate::dast::same_attr(given, name))
+            && let Some(text) = self.setting_text(comp, name)
+        {
+            return Some(text);
+        }
+        let written_to = self
+            .settings_written_to()
+            .any(|given| crate::dast::same_attr(given, name));
         let mut k = Some(comp);
         while let Some(at) = k {
+            // A copy of one whose echo no port of its type's table holds
+            // has none of its own: its referent's.
+            if written_to
+                && at != comp
+                && let Some(text) = self.setting_text(at, name)
+            {
+                return Some(text);
+            }
             if let Some(text) = self.attr_text(at, name) {
                 return Some(text);
             }
-            k = self.components.referent(at);
+            if let Some(name) = self
+                .settings_given(at)
+                .find(|given| crate::dast::same_attr(given, name))
+            {
+                return (self.setting_text(comp, name)).or_else(|| self.setting_text(at, name));
+            }
+            k = self.referent(at);
         }
         None
+    }
+
+    /// The component `comp` is again, through each `extend`: itself where
+    /// it extends nothing, or is a copy.
+    pub(crate) fn extended_source(
+        &self,
+        comp: crate::document::CompIdx,
+    ) -> crate::document::CompIdx {
+        let mut at = comp;
+        for _ in 0..64 {
+            let node = self.components.dast_node.get(at.index());
+            let copied = node.is_some_and(|n| self.loaded.unlinked.binary_search(n).is_ok());
+            let Some(next) = self.components.referent(at).filter(|_| !copied) else {
+                break;
+            };
+            at = next;
+        }
+        at
+    }
+
+    /// [`Self::attr_through`] of what the element of `comp` writes itself,
+    /// not of its referents.
+    pub(crate) fn setting_written(
+        &self,
+        comp: crate::document::CompIdx,
+        name: &str,
+    ) -> Option<String> {
+        self.attr_text(comp, name).or_else(|| {
+            let name = (self.settings_given(comp)).find(|g| crate::dast::same_attr(g, name))?;
+            self.setting_text(comp, name)
+        })
+    }
+
+    /// The settings the element of `comp` writes with a reference, which
+    /// its type echoes.
+    fn settings_given(
+        &self,
+        comp: crate::document::CompIdx,
+    ) -> impl Iterator<Item = &'static str> + '_ {
+        let given = &self.loaded.given_settings;
+        let node = (self.components.dast_node.get(comp.index()).copied())
+            .filter(|&n| n != crate::dast::NodeId::NONE);
+        let from = node.map_or(given.len(), |n| given.partition_point(|&(at, _)| at < n));
+        given
+            .iter()
+            .skip(from)
+            .take_while(move |&&(at, _)| Some(at) == node)
+            .map(|&(_, name)| name)
+    }
+
+    /// The settings a write may change, on any element
+    /// ([`given_settings`](crate::components::derived::given_settings)).
+    fn settings_written_to(&self) -> impl Iterator<Item = &'static str> + '_ {
+        (self.loaded.given_settings.iter().rev())
+            .take_while(|(node, _)| *node == crate::dast::NodeId::NONE)
+            .map(|&(_, name)| name)
+    }
+
+    /// The cell of the echo `name` of `comp` (ADR 0124): its type table's,
+    /// or one planned in a port of no table; and whether it is a flag, and
+    /// whether a text.
+    fn setting_cell(
+        &self,
+        comp: crate::document::CompIdx,
+        name: &str,
+    ) -> Option<(CellIdx, bool, bool)> {
+        let ty = self.component_type(comp);
+        if let Some(pi) = (ty.prop_defs().iter()).position(|d| d.name == name && d.is_setting()) {
+            let def = ty.prop_defs().get(pi)?;
+            // Read as its row is planned: a slider's `width` is a text.
+            let text = def.text
+                || ty.prop_type(name).and_then(|of| of.value_kind())
+                    == Some(crate::compile::api::ValueKind::Text);
+            return Some((*self.comp_cells(comp).get(pi)?, def.boolean, text));
+        }
+        let echo = crate::components::derived::echoes_of(ty)
+            .find(|(_, d)| d.name == name)
+            .and_then(|(_, d)| d.echo)?;
+        Some((self.echo_cell(comp, name)?, echo.boolean(), echo.text()))
+    }
+
+    /// What the echo `name` of `comp` holds, as an author would write it;
+    /// none where the load keeps no value, or it holds none.
+    fn setting_text(&self, comp: crate::document::CompIdx, name: &str) -> Option<String> {
+        let (cell, flag, text) = self.setting_cell(comp, name)?;
+        let v = *self.cells.get(cell.index()).filter(|_| self.keeps(cell))?;
+        if v.is_nan() {
+            return None;
+        }
+        Some(if flag {
+            (v != 0.0).to_string()
+        } else if text {
+            self.text_of(v)?.to_string()
+        } else {
+            v.to_string()
+        })
+    }
+
+    /// The cells [`Self::attr_through`] reads of `comp`: the echo of each
+    /// setting it, or what it refers to, writes with a reference.
+    pub(crate) fn setting_reads(&self, comp: crate::document::CompIdx) -> Vec<CellIdx> {
+        let mut cells: Vec<CellIdx> = (self.settings_written_to())
+            .filter_map(|name| Some(self.setting_cell(comp, name)?.0))
+            .filter(|&cell| self.keeps(cell))
+            .collect();
+        let chosen = &self.components.chosen;
+        let any = !self.loaded.given_settings.is_empty() || !chosen.is_empty();
+        let mut k = any.then_some(comp);
+        while let Some(at) = k {
+            let index = chosen.get(&at).into_iter().flat_map(|c| &c.index);
+            cells.extend(index.map(|&(cell, _)| cell));
+            cells.extend(
+                self.settings_given(at)
+                    .chain(self.settings_written_to().filter(|_| at != comp))
+                    .filter_map(|name| {
+                        let held = self.setting_cell(comp, name);
+                        Some(held.or_else(|| self.setting_cell(at, name))?.0)
+                    })
+                    .filter(|&cell| self.keeps(cell)),
+            );
+            k = self.referent(at);
+        }
+        cells
     }
 
     /// Every literal attribute of every element (`name` aside), keyed by
@@ -576,18 +802,114 @@ fn write_cell(cells: &mut [f64], cell: CellIdx, value: f64) {
 }
 
 impl Document {
+    /// What `requests` and `groups` write, inverted over the document as it
+    /// is.
+    fn inverted(
+        &mut self,
+        requests: &[Request],
+        groups: &[Vec<PointRequest>],
+    ) -> crate::tick::invert::Inversion {
+        let essentials = self.essentials();
+        // The build's symbolic state and the document's engine, which are
+        // separate fields, so both are lent at once.
+        let mut sym = SymRun {
+            state: &mut self.built.sym,
+            engine: &mut self.math.engine,
+            texts: Some(crate::program::Texts {
+                strings: &mut self.built.strings,
+                interned: &mut self.built.interned,
+                added: &mut self.session.runtime_strings,
+                typed: &self.session.typed,
+            }),
+        };
+        invert_requests(
+            &self.built.program,
+            &mut sym,
+            &self.built.cells,
+            essentials,
+            requests,
+            groups,
+        )
+    }
+
+    /// Whether a write of `inv` gives a number a math that is no number:
+    /// the own value of a type with a value and no expression (a
+    /// `<number>`, an `<integer>`, a `<slider>`), or a number leaf that is
+    /// no math's value (ADR 0139, amended). A `<number>` that shows a
+    /// math's value or a coordinate shares its cell and doesn't own it. An
+    /// entry a list of numbers holds takes none either.
+    fn writes_math_to_number(&self, inv: &crate::tick::invert::Inversion) -> bool {
+        let symbolic = |v: f64| crate::program::symbolic_handle(v).is_some();
+        if !inv.writes.iter().any(|&(_, v)| symbolic(v)) {
+            return false;
+        }
+        let maths = self.math_value_cells();
+        let numbers = self.value_cells(Self::number_value);
+        inv.writes.iter().any(|(cell, v)| {
+            symbolic(*v)
+                && (self.owned_by(*cell, |ty| {
+                    numbers.contains(cell) && Self::number_value(ty).is_some()
+                        // A math's own list is its tuple's entries.
+                        || ty.prop_index("expr").is_none()
+                            && ty.shape().entry() == Some(crate::components::EntryKind::Number)
+                }) || inv.symbolic_leaves.contains(cell) && !maths.contains(cell))
+        })
+    }
+
+    /// Whether a write of `inv` empties a number a value tag holds as its
+    /// own (a `<number>`'s, an `<integer>`'s): a bound input writes one a number or nothing
+    /// (INTERACTION-1.1).
+    fn empties_a_number(&self, inv: &crate::tick::invert::Inversion) -> bool {
+        inv.writes.iter().any(|&(cell, v)| {
+            v.is_nan()
+                && crate::program::symbolic_handle(v).is_none()
+                && self.built.value_types.get(cell.index())
+                    == Some(&crate::program::ValueType::Number)
+                && self.owned_by(cell, |ty| {
+                    Self::number_value(ty).is_some() && !ty.is_input() && !ty.is_graphical()
+                })
+        })
+    }
+
+    /// The value prop of a type with a value and no expression.
+    fn number_value(ty: crate::components::ComponentType) -> Option<usize> {
+        (ty.prop_index("expr").is_none())
+            .then(|| ty.prop_index("value"))
+            .flatten()
+    }
+
+    /// Whether the element whose state essential cell `cell` is, not one
+    /// that shares it, is of a type `of` holds of.
+    fn owned_by(
+        &self,
+        cell: CellIdx,
+        of: impl Fn(crate::components::ComponentType) -> bool,
+    ) -> bool {
+        (cell.index().checked_sub(self.essentials().start))
+            .and_then(|k| self.built.structure.essential_keys.get(k))
+            .is_some_and(|&(key, _)| of(self.loaded.keys.key_type(key)))
+    }
+
+    /// The cell of the prop `of` gives for a component's type, of every
+    /// component it gives one.
+    fn value_cells(
+        &self,
+        of: impl Fn(crate::components::ComponentType) -> Option<usize>,
+    ) -> crate::fx::HashSet<CellIdx> {
+        (0..self.n_components() as u32)
+            .map(CompIdx::new)
+            .filter_map(|c| self.comp_cells(c).get(of(self.component_type(c))?).copied())
+            .collect()
+    }
+
     /// The value cell of each math, a type with an expression and its
     /// text as written (`expr`, `written`): where an exact number a reader
     /// types may be kept (ADR 0141). A `<number>`'s is a number.
     fn math_value_cells(&self) -> crate::fx::HashSet<CellIdx> {
-        (0..self.n_components() as u32)
-            .map(CompIdx::new)
-            .filter_map(|c| {
-                let ty = self.component_type(c);
-                ty.prop_index("written")?;
-                ty.prop_index("expr")?;
-                self.comp_cells(c).get(ty.prop_index("value")?).copied()
-            })
-            .collect()
+        self.value_cells(|ty| {
+            ty.prop_index("written")?;
+            ty.prop_index("expr")?;
+            ty.prop_index("value")
+        })
     }
 }

@@ -216,3 +216,181 @@ fn an_evaluation_in_math_of_any_formula() {
         assert_eq!(common::text(&doc, "p"), shows, "{function}");
     }
 }
+
+/// A function of one with a domain is the blank outside it, shows its
+/// formula, and has its extrema; so is a curve or a piece written with it.
+#[test]
+fn a_function_of_one_on_a_domain_or_with_no_formula() {
+    const F: &str = r#"<function name="f" maxima="(2,5)" minima="(-2,-3)"/>"#;
+    const D: &str = r#"<function name="f" domain="(-1,3]">x^2-2</function>"#;
+    for (given, shown, shows) in [
+        (
+            format!("{D}<function name=\"g\">$$f(x)+1</function>"),
+            "$$g(5)|$$g(2)|$$g(-1)|<math>$g.formula</math>|<number>$$g(5)</number>|$g.minima",
+            "＿ + 1|3|＿ + 1|x² - 2 + 1|＿|(0, -1)",
+        ),
+        (
+            format!("{D}<function name=\"g\">$$f(x-2)+1</function>"),
+            "$$g(5)|$$g(6)|$g.minima",
+            "8|＿ + 1|(2, -1)",
+        ),
+        (
+            format!(
+                "{D}<function name=\"g\">$$f(x)+1</function><function name=\"h\">$$g(x)+1</function>"
+            ),
+            "$$h(2)|$$h(5)|<boolean>$g.formula = x^2-1</boolean>",
+            "4|＿ + 1 + 1|true",
+        ),
+        (
+            format!(
+                "{F}<function name=\"g\">$$f(2x)+1</function><derivative name=\"d\">$g</derivative>"
+            ),
+            "$$g(1.5)|$g.maxima|$g.minima|<math>$g.formula</math>|<math>$d.formula</math>|<number>$$d(1.5)</number>",
+            "5|(1, 6)|(-1, -2)|＿|＿|＿",
+        ),
+        (
+            format!(
+                "{F}<graph><curve name=\"c\">$$f(x)+1</curve><point name=\"P\" x=\"1.5\" y=\"0\"><constrainTo>$c</constrainTo></point></graph>"
+            ),
+            "$P",
+            "(1.5, 5.66)",
+        ),
+        (
+            format!(
+                "{F}<piecewiseFunction name=\"g\"><function domain=\"[0,2]\">$$f(x)+1</function></piecewiseFunction>"
+            ),
+            "$$g(1.5)",
+            "5.66",
+        ),
+    ] {
+        let doc = load(&format!(r#"{given}<p name="p">{shown}</p>"#)).unwrap();
+        assert_eq!(common::text(&doc, "p"), shows, "{given}");
+        assert_eq!(cells_core::testing::reference::check(&doc), None);
+    }
+}
+
+/// A point constrained to a function goes to its graph's point over it, and
+/// with none there to the nearest, by where a drag asked it to be.
+#[test]
+fn a_point_over_no_point_of_a_graph_goes_to_the_nearest() {
+    let mut doc = load(
+        r#"<function name="f">sqrt(x)</function><graph><point name="P" x="-1" y="3"><constrainTo>$f</constrainTo></point></graph><p name="p">$P</p>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("P").unwrap();
+    let cells = ["x", "y"].map(|prop| doc.prop_cells(c, prop).unwrap()[0]);
+    assert_eq!(common::text(&doc, "p"), "(0.54, 0.735)");
+    for (values, shown) in [([4.0, 7.0], "(4, 2)"), ([-1.0, 3.0], "(0.54, 0.735)")] {
+        doc.request_points(&[cells_core::PointRequest { cells, values }]);
+        assert_eq!(common::text(&doc, "p"), shown);
+        assert_eq!(cells_core::testing::reference::check(&doc), None);
+    }
+}
+
+/// An ODE system's solution has no formula: a function that extends one
+/// shows 0, as the current core's does, never what the engine holds for it, is evaluated
+/// numerically, and has its value in another function's formula.
+#[test]
+fn a_function_of_an_ode_solution_has_values_and_no_formula() {
+    let doc = load(
+        r#"<setup><odeSystem name="ode" initialConditions="2"><rightHandSide>x</rightHandSide></odeSystem><function name="s" extend="$ode.numericalSolutions[1]"/><function name="u">$$s(x)+1</function></setup>
+           <p name="p">$s.formula|<math>$s</math>|<text>$s.formula</text>|$$s(0)|<math>$$s(0)+1</math>|$$s(y)|$u.formula|$$u(0)|<boolean>$$s(0)=2</boolean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "0|0|0|2|2 + 1|NaN|＿|3|true");
+}
+
+/// An evaluation written in an attribute (`radius="$$f(1)"`) is a value
+/// there as in content, of a function no formula is put in for too: one
+/// given by points, of pieces, or with a domain.
+#[test]
+fn an_evaluation_in_an_attribute_is_its_value() {
+    let doc = load(
+        r#"<function name="f" through="(0,1) (1,3.75)"/>
+           <function name="h" domain="[0,2]">x+1</function>
+           <piecewiseFunction name="g"><function domain="[0,1]">x</function><function domain="(1,4]">9</function></piecewiseFunction>
+           <circle name="a" radius="$$f(1)"/><circle name="b" radius="2$$g(3)"/>
+           <circle name="c" radius="$$h($$h(0))"/><circle name="d" radius="$$h(5)"/>
+           <point name="P" xs="$$f(1) 2"/>
+           <line name="l" equation="y=$$f(1)x+$$f(0)"/>
+           <line name="k" through="(2,5) (0,$$f(0))"/>
+           <p name="s">$l.slope, $k.slope</p>
+           <function name="u">x+1</function><line name="o" equation="y=$$u(1)x+$$u(0)"/>
+           <repeat for="$$u(1) 5" valueName="n" name="w"><number>$n</number></repeat>
+           <p name="q">$o.equation, $w</p>
+           <repeat for="0 1" valueName="n" name="r"><circle name="e" radius="$$f($n)"/></repeat>"#,
+    )
+    .unwrap();
+    let shown = |path: &str, prop: &str| common::v(&doc, path, prop);
+    assert_eq!(shown("a", "radius"), 3.75);
+    assert_eq!(shown("b", "radius"), 18.0);
+    assert_eq!(shown("c", "radius"), 2.0);
+    assert!(shown("d", "radius").is_nan());
+    assert_eq!(shown("P", "x"), 3.75);
+    assert_eq!(shown("P", "y"), 2.0);
+    assert_eq!(common::text(&doc, "s"), "3.75, 2");
+    // Computed, not the formula put in.
+    assert_eq!(common::text(&doc, "q"), "y = 2 x + 1, 2, 5");
+    assert_eq!(shown("r[1].e", "radius"), 1.0);
+    assert_eq!(shown("r[2].e", "radius"), 3.75);
+}
+
+/// A function outside a repeat is evaluated in it as outside: on its
+/// domain, and by its pieces, not as a plain formula.
+#[test]
+fn a_function_is_evaluated_in_a_repeat_as_outside_it() {
+    for (f, shows) in [
+        (
+            r#"<function name="f" through="(0,1) (1,3.75)"/>"#,
+            "3.75 9.25",
+        ),
+        (
+            r#"<function name="f" domain="[0,2]">x+1</function>"#,
+            "2 ＿",
+        ),
+        (
+            r#"<piecewiseFunction name="f"><function domain="[0,1]">x</function><function domain="(1,4]">9</function></piecewiseFunction>"#,
+            "1 9",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"{f}<p name="p">$$f(1) $$f(3)</p>
+               <repeat for="0" valueName="n" name="r"><p name="p">$$f(1) $$f(3)</p></repeat>
+               <conditionalContent name="c"><case condition="true"><p name="q">$$f(1) $$f(3)</p></case></conditionalContent>"#
+        ))
+        .unwrap();
+        let texts: Vec<String> = (0..doc.n_components() as u32)
+            .map(cells_core::CompIdx::new)
+            .filter(|&c| format!("{:?}", doc.component_type(c)) == "P")
+            .map(|c| doc.rendered_text(c))
+            .collect();
+        assert_eq!(texts, [shows; 3], "{f}");
+    }
+}
+
+/// An evaluation of a function a select, a conditional or a group of one
+/// stands for (CHOICES-1.8): that one, by its own variables and domain, as
+/// the choice changes; a blank while no case is shown.
+#[test]
+fn an_evaluation_of_a_function_a_choice_makes() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><select name="s"><option><function name="f" variables="t" domain="(0,2)">t^2</function></option></select>
+<conditionalContent name="c"><case condition="$b"><function name="f" variables="t">t^2</function></case><else><function name="f">x^3</function></else></conditionalContent>
+<conditionalContent name="one" condition="$b"><function name="h">x^2</function></conditionalContent>
+<group name="g"><function>x^2</function></group>
+<p name="ps">$$s(1), $$s(y), $$s.f(1)</p><p name="pc">$$c(3), $$c.f(3), $$c(y)</p>
+<p name="po"><math>$$one(3)</math> $$one.h(3)</p><p name="pg">$$g(3)</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("ps").unwrap()),
+        "1, y², 1"
+    );
+    let shown = |doc: &Document, name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(shown(&doc, "pg"), "9");
+    assert_eq!(shown(&doc, "pc"), "27, 27, y³");
+    assert_eq!(shown(&doc, "po"), "\u{ff3f} \u{ff3f}");
+    common::set(&mut doc, "b", "value", 1.0);
+    assert_eq!(shown(&doc, "pc"), "9, 9, y²");
+    assert_eq!(shown(&doc, "po"), "9 9");
+}

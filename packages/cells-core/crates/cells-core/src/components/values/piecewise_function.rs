@@ -2,10 +2,10 @@
 //! `<function>`s among its children, each on its own domain (ADR 0049).
 
 use crate::compile::api::*;
-use crate::components::Role;
+use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::components::values::curve::{self, graph_range, plan_domain};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::program::{SymKind, VecOp};
 
 component! {
@@ -42,7 +42,7 @@ component! {
         samples: by_planner { rendered, sampled: curve },
         // Its extrema (ADR 0061): its pieces', each on what of its domain
         // no earlier piece takes, and the ends between them.
-        xscale: by_planner,
+        xscale: by_planner { private },
         minima: by_planner { expr_when: minima },
         maxima: by_planner { expr_when: maxima },
         extrema: computed(OpSpec::Sym(SymKind::MergeExtrema), [minima, maxima]) {
@@ -70,8 +70,10 @@ component! {
         // Its variable as one math cell, which `variables` lists.
         variablesExpr: by_planner,
         // What a numeric evaluation reads as its one piece: its pieces
-        // (`SymKind::PiecewisePieces`), an interpolated one's too.
-        evalExpr: by_planner,
+        // (`SymKind::PiecewisePieces`), an interpolated one's too, which
+        // its formula can't write. Rendered: the PreFigure conversion draws
+        // each on its domain.
+        evalExpr: by_planner { rendered },
         // Its label as text (INHERITANCE-1.9), as a `<function>`'s.
         label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
@@ -114,9 +116,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let fp = curve::Props::PORTS;
     let mut pieces = Vec::new();
-    let children = ctx.children_playing(Role::Function);
+    let children = ctx.functions_held()?;
     // Its variable: the one `variables` names, else its first piece's,
     // else `x` (ADR 0104).
     let (name, written) = if attrs.variables.is_empty() {
@@ -128,36 +129,45 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .into_iter()
         .next()
         .flatten();
-    let num_outputs = match children.first() {
-        Some(first) => Wire::from(first.port(fp.numOutputs)),
+    let of_first = |name: &str| children.first().and_then(|f| f.prop(name));
+    let num_outputs = match of_first("numOutputs") {
+        Some(n) => Wire::from(n),
         None => Wire::constant(1.0),
     };
-    let variable = match (written, children.first()) {
+    let variable = match (written, of_first("variable")) {
         (Some(v), _) => v.wire,
-        (None, Some(first)) => Wire::from(first.port(fp.variable)),
+        (None, Some(first)) => Wire::from(first),
         (None, None) => Wire::from(ctx.symbol("x")),
     };
     // Each piece as a numeric evaluation reads it: its formula, or an
     // interpolated function's pieces (`evalExpr`), which an evaluation
     // and the curve take on the piece's domain and the formula can't
     // write (`sym::piecewise::cases`).
-    for piece in children {
-        for port in [
-            fp.evalExpr,
-            fp.variable,
-            fp.domainMin,
-            fp.domainMax,
-            fp.domainMinClosed,
-            fp.domainMaxClosed,
-        ] {
-            pieces.push(wiring.hidden(piece.port(port)));
+    for piece in &children {
+        for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
+            let port = piece
+                .prop(name)
+                .ok_or_else(|| Error::Unsupported(format!("a <{}> as a piece", piece.ty.tag())))?;
+            pieces.push(wiring.hidden(port));
         }
     }
     let n = pieces.len() / crate::program::PIECE_CELLS;
     let mut cases = vec![at.variable];
     cases.extend(pieces.iter().copied());
     let eval_expr = Wire::computed(OpSpec::Sym(SymKind::PiecewisePieces), cases.clone());
-    let expr = Wire::computed(OpSpec::Sym(SymKind::PiecewiseCases), cases);
+    // A function operator has a value and no formula to write, so the whole
+    // has none, as with an interpolated piece.
+    let operator = |ty| {
+        matches!(
+            ty,
+            ComponentType::ClampFunction | ComponentType::WrapFunctionPeriodic
+        )
+    };
+    let expr = if children.iter().any(|piece| operator(piece.ty)) {
+        Wire::missing()
+    } else {
+        Wire::computed(OpSpec::Sym(SymKind::PiecewiseCases), cases)
+    };
     let xscale = Wire::attr(attr::xscale, attrs.xscale).unwrap_or_else(|| Wire::constant(1.0));
     let mut f = vec![
         at.domainMin,

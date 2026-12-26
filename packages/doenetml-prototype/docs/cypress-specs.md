@@ -433,10 +433,10 @@ reload/host cases, which move to family 7.
      `layoutSelect.cy.js` and `layoutRenderCommas.cy.js`, whole files. The two "test
      renderers" cases of `renderCommas` read the rendered text only, not each element's `text`
      state variable; both are known failures on CORE-REQUESTS row 23 (#3960).
-   - **Tried, not yet worth porting** (most cases fail on renderer parity, so they would be
-     almost all known failures):
-     - `tagSpecific/list.cy.js`: list numbers don't line up with the first row, and choice
-       inputs draw no label element;
+   - **Ported** whole after all: `prototype/listTag.cy.js` (`tagSpecific/list.cy.js`,
+     20 `it` sites, 37 tests with its loops, all pass on 2026-12-25). The renderer gaps
+     first found here (list numbers off the first row, choice inputs with no label
+     element) were fixed since.
    - **Ported**: `prototype/sectioningTag.cy.js` (`tagSpecific/sectioning.cy.js`, 10 of
      15 pass, its skipped theorem case kept skipped as in the original; the two
      postponeRendering cases aren't ported, an accepted difference: the cells core renders
@@ -546,7 +546,7 @@ reload/host cases, which move to family 7.
        (a catalog gap), math islands not pinned left-to-right (#2930), the lineSegment
        ignored-attribute warning untranslated for a Spanish reader (#3997), no math input
        preview (#2928). Its diagnostics cases assert the spec's warnings (code
-       `cells-ignored-attribute`, one at each ignored attribute; docs/tags/lineSegment.md,
+       `cells-attribute-ignored`, one at each ignored attribute; docs/tags/lineSegment.md,
        #4071), not the JS core's info doenet-i0001;
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
        stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
@@ -661,6 +661,26 @@ input kind). The rest:
 | `tagSpecific/vennMeasure.cy.js` | 1 | not a port: a memory-workstream measurement of the JS page (#1441) |
 | `tagSpecific/curve.bezier.cy.js` | 0 | nothing to port: every case is `it.skip` |
 | `tagSpecific/componentsize.cy.js` | 0 | nothing to port: every case is `it.skip` |
+
+### 5.3 Case by case (2026-12-25)
+
+Every source case title outside `prototype/` and `standalone/` checked
+against the prototype specs' text, on 87535495e. The sources have 875 `it`
+sites (and 24 `it.skip`); the ports have 925 `it` and `knownFailure` sites.
+34 titles had no match. This table is the record of what is left
+(the orchestrator's decision, 2026-12-25), and it is all ported or settled:
+
+| source | cases | status |
+|---|---|---|
+| `tagSpecific/list.cy.js` | 20 | **ported**: `prototype/listTag.cy.js`, all 37 tests pass |
+| `tagSpecific/textinput.cy.js`, `mathinput.cy.js`, `codeeditor.cy.js`: "keeps every key when core replies before the renderer update" and two textinput cases on held-back updates | 6 | **ported**: `prototype/coreRepliesLate.cy.js`, all 6 pass. The core's replies are held and let through one at a time (`prototype/holdCoreReplies.js`), the cells core's form of the race. The replaced-core case found that an action sent to a replaced worker never settled, so the input kept its old text after a rebuild; fixed in the prototype (`startNewLoad`, `test/action-overtaken.test.ts`) |
+| `tagSpecific/slider.cy.js` "computes values from its current from, step, and items" | 1 | settled: split in the port, the items half its own case, "a text slider takes its current items", a known failure (#3348) |
+| `tagSpecific/slider.cy.js` "snaps to core-constrained on mouseup" | 1 | **ported whole**: the port now has the original's title and its checks while the drag is held (the dragged handle stays at 5, the other slider shows 6) |
+| `accessibility/listItemParagraphRoles.cy.js` "content pulled in by a composite claims the lead of its list item" | 1 | settled: ported as "content pulled in by a copy leads its list item like its own", a decided difference (a copy has no wrapper of its own, #4042) |
+| `DocViewer/offscreenUpdates.cy.js` "a keystroke updates what is on screen before what is far away" | 1 | settled: named in the port's header (it checks the JS viewer's update order; the cells core sends every update at once) |
+| `DocViewer/documentStopped.cy.js` "with no retry", `documentBuildFailure.cy.js` "the seam does not fail" | 2 | settled: named in the ports' headers |
+| `DocViewer/actionResults.cy.js` | 1 | settled: covered, see 5.1 |
+| `tagSpecific/vennMeasure.cy.js` | 1 | settled: not a port, see 5.1 |
 
 ### 5.2 The component specs
 

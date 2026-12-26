@@ -27,40 +27,29 @@
 *.doenetML                         #4057  deferred
 
 # Every public property and attribute of the shared tags: a name no tag has,
-*@feedbackCodes                    #2866
-*@numPeriodicSetMatchesRequired    #2866
 *@referencesAreResponses           #2866
-cobwebPolyline@rotationHandleVertices #2866
+cobwebPolyline@rotationHandleVertices #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
 *@video                            #2866
 *@videoCreditLabel                 #2866
 *@z                                #2866
-*.alwaysVisible                    #2866
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
 *.colorCorrectness                 #2866
 *.conditionSatisfied               #2866
-*.controlPoints                    #2866
-*.controlVectors                   #2866
 *.creditAchievedIfSubmit           #2866
-*.creditByAttempt                  #2866
-*.currentResponse                  #2866
 *.effectiveRenderer                #2866
 *.f                                #2866
-*.feedbackCodes                    #2866
 *.fractionSatisfiedIfSubmit        #2866
 *.fs                               #2866
 *.hasAuthorAnnotations             #2866
-*.items                            #2866
 *.maxNumber                        #2866
 *.numComponents                    #2866
 *.numSubmittedResponses            #2866
 *.numValues                        #2866
-*.numVectors                       #2866
 *.outliers                         #2866
 *.prefigureXML                     #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
-*.submittedResponse                #2866
 *.xLabel                           #2866
 *.yLabel                           #2866
 *.z                                #2866
@@ -101,36 +90,33 @@ clampNumber.assumptions            #2866
 clampNumber@format                 #2866
 clampNumber.x                      #2866  accepted: LISTS-1.3, a number has no coordinates
 clampNumber.y                      #2866  accepted: LISTS-1.3, a number has no coordinates
-cobwebPolyline@allowDilation       #2866
-cobwebPolyline@allowReflection     #2866
-cobwebPolyline@allowRotation       #2866
-cobwebPolyline@allowTranslation    #2866
-cobwebPolyline@minShrink           #2866
-cobwebPolyline@preserveSimilarity  #2866
-cobwebPolyline@rigid               #2866
-cobwebPolyline@rotateAround        #2866
-cobwebPolyline@rotationCenter      #2866
-cobwebPolyline@rotationVertex      #2866
-cobwebPolyline@vertices            #2866
-cobwebPolyline@verticesDraggable   #2866
+cobwebPolyline@allowDilation       #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
+cobwebPolyline@allowReflection     #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
+cobwebPolyline@allowRotation       #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
+cobwebPolyline@allowTranslation    #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
+cobwebPolyline@minShrink           #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
+cobwebPolyline@preserveSimilarity  #2866  accepted: the current core moves only the initial point with it, no use on a cobweb
+cobwebPolyline@rigid               #2866  accepted: the current core stops every drag of the cobweb; verticesDraggable="false" says that
+cobwebPolyline@rotateAround        #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
+cobwebPolyline@rotationCenter      #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
+cobwebPolyline@rotationVertex      #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
+cobwebPolyline@vertices            #2866  accepted: inert on the current core, which computes them
 codeEditor.height                  #2866
 codeEditor.width                   #2866
 collect@maxNumber                  #2866
-constrainToInterior.relativeToGraphScales #2866
-controlVectors@asList              #2866
-controlVectors@maxNumber           #2866
-controlVectors@unordered           #2866
-controlVectors.avoidScientificNotation #2866
-controlVectors.displayDecimals     #2866
-controlVectors.displayDigits       #2866
-controlVectors.displaySmallAsZero  #2866
-controlVectors.numItems            #2866
-controlVectors.padZeros            #2866
-controlVectors.unordered           #2866
+controlVectors@asList              #2866  accepted: a list setting that changes no curve on the current core
+controlVectors@maxNumber           #2866  accepted: a list setting that changes no curve on the current core
+controlVectors@unordered           #2866  accepted: a list setting that changes no curve on the current core
+controlVectors.avoidScientificNotation #2866  accepted: nothing displays a <controlVectors>, and the current core gives one value per vector
+controlVectors.displayDecimals     #2866  accepted: nothing displays a <controlVectors>, and the current core gives one value per vector
+controlVectors.displayDigits       #2866  accepted: nothing displays a <controlVectors>, and the current core gives one value per vector
+controlVectors.displaySmallAsZero  #2866  accepted: nothing displays a <controlVectors>, and the current core gives one value per vector
+controlVectors.padZeros            #2866  accepted: nothing displays a <controlVectors>, and the current core gives one value per vector
+controlVectors.unordered           #2866  accepted: a list setting that changes no curve on the current core
 convertSetToList@assumptions       #2866
 convertSetToList.assumptions       #2866
-electronConfiguration@expand       #2866
-electronConfiguration@simplify     #2866
+electronConfiguration@expand       #2866  accepted: the current core multiplies the orbitals out, 4p^3 s^4 for no configuration
+electronConfiguration@simplify     #2866  accepted: the current core multiplies the orbitals out, 4p^3 s^4 for no configuration
 evaluate@assumptions               #2866
 evaluate.assumptions               #2866
 evaluate@format                    #2866
@@ -145,7 +131,7 @@ ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
 matrix@format                      #2866
-matrix@unordered                   #2866
+matrix@unordered                   #2866  accepted: the current core ignores it, its $m.unordered always false
 matrix.x                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
 matrix.y                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
 odeSystem@number                   #2866

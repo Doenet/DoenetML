@@ -444,6 +444,10 @@ reference-no-referent = Akukho nto ibhekiselwe kuyo ifunyenweyo kule mbekiselo: 
 
 reference-multiple-referents = Kufunyenwe izinto ezininzi ekubhekiselwa kuzo kule mbekiselo: `{ $reference }`
 
+reference-names-nothing = Akukho nto ibhekiselwe kuyo ifunyenweyo kule mbekiselo: `{ $reference }`
+
+reference-names-several = Kufunyenwe izinto ezininzi ekubhekiselwa kuzo kule mbekiselo: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ifomathi ayisebenzi kwimpawu { $attribute } ye-`<{ $componentType }>`.

@@ -25,6 +25,43 @@ spec! {
         expect { "ml.numItems" = 3, "ext.numItems" = 3 }
     }
 
+    // #4112: ACTIONS-1.4's counts, a value's and an input's left to the click.
+    case "another count, both fixed by the DoenetML, can never act" {
+        doenet r#"<number name="a">1</number><number name="b">2</number><list name="l">$a $b</list>
+                  <updateValue name="more" target="$l" newValue="$l, 3"/><updateValue name="none" target="$l" newValue=""/>
+                  <updateValue name="same" target="$l" newValue="$b 7"/>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts"]
+        act("same", "updateValue")
+        expect { "a.value" = 2, "b.value" = 7 }
+    }
+
+    // #4389: a list of points whose items read others takes as many too.
+    case "a list of points with a sum of a reference takes as many as it has" {
+        doenet r#"<math name="a">3</math><list name="l" type="point">(1,2) $a+1</list><text name="t">$l</text>
+                  <updateValue name="few" target="$l" newValue="(1,2)"/><updateValue name="same" target="$l" newValue="(5,6) 7"/>"#;
+        diagnostics["cells-action-never-acts"]
+        act("same", "updateValue")
+        expect { "t.value" = "(5, 6), 7", "a.value" = 6 }
+    }
+
+    case "a count a value decides is left to the click" {
+        doenet r#"<number name="a">1</number><number name="b">2</number><list name="l">$a $b</list>
+                  <list name="own" type="number">5 6 7</list><mathInput list name="mi"/>
+                  <updateValue name="u" target="$l" newValue="$own"/><updateValue name="v" target="$l" newValue="$mi 3"/>"#;
+        expect { "a.value" = 1 }
+    }
+
+    case "past a maxNumber written, a fixed count can never act, and a live one is left to the click" {
+        doenet r#"<list name="m" type="number" maxNumber="2">5 6</list>
+                  <updateValue name="three" target="$m" newValue="7 8 9"/>
+                  <updateValue name="more" target="$m" newValue="$m 9"/><updateValue name="one" target="$m" newValue="7"/>"#;
+        diagnostics["cells-action-never-acts"]
+        act("one", "updateValue")
+        expect { "m.numItems" = 1 }
+        act("more", "updateValue")
+        expect { "m.numItems" = 2 }
+    }
+
     case "with no type, a text target takes its new value as text (ACTIONS-1.3)" {
         doenet r#"<text name="t">a</text><updateValue name="uv" target="$t" newValue="hi there"><label>u</label></updateValue>
                   <textInput name="ti" prefill="a"><label>i</label></textInput><updateValue name="uw" target="$ti" newValue="x+1"><label>w</label></updateValue>"#;
@@ -361,5 +398,116 @@ spec! {
     case "a repeatForSequence's value an input is bound to can't be an action's target" {
         doenet r#"<repeatForSequence from="5" to="6" valueName="v" name="r"><mathInput name="mv" bindValueTo="$v"><label>v</label></mathInput></repeatForSequence><updateValue name="uv" target="$r[2].v" newValue="100"/>"#;
         diagnostics["cells-request-lands-nowhere", "cells-action-never-acts"]
+    }
+
+    // A new value computed from points (#4098): the point they make, for a
+    // point; as written, for a math.
+    case "a new value reads points and a vector's props" {
+        doenet r#"<vector name="v" tail="(1,1)" head="(4,3)"/><point name="P">(1,2)</point><math name="m">x</math>
+                  <updateValue name="shift" target="$v.tail" newValue="$v.tail+(1,1)"/><updateValue name="twice" target="$v" newValue="2$v"/>
+                  <updateValue name="move" target="$P" newValue="2$P+(1,1)"/><updateValue name="back" target="$P" newValue="-$P"/>
+                  <updateValue name="sum" target="$m" newValue="$P+(1,1)"/>"#;
+        act("shift", "updateValue")
+        expect { "v.tail" = (2, 2), "v.head" = (4, 3) }
+        act("twice", "updateValue")
+        expect { "v.tail" = (2, 2), "v.head" = (6, 4) }
+        act("move", "updateValue")
+        expect { "P.coords" = (3, 5) }
+        act("sum", "updateValue")
+        expect { "m.expr" = "(3, 5) + (1, 1)" }
+        act("back", "updateValue")
+        expect { "P.coords" = (-3, -5) }
+    }
+
+    // One whose dimension the target can't have, or a point for a number, is
+    // an error at load (#4120, INTERACTION-1.6).
+    case "a new value of points that its target can't hold is an error at load" {
+        doenet r#"<point name="P">(1,2)</point><number name="n">3</number>
+                  <updateValue target="$P" newValue="$P+(1,1,1)"/><updateValue target="$P" newValue="(1,1,1)-2$P"/><updateValue target="$P" newValue="7"/>
+                  <updateValue target="$n" newValue="$P+(1,1)"/><updateValue target="$P" newValue="$P-(1,1)"/><updateValue target="$n" newValue="$P.x+1"/>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts", "cells-action-never-acts", "cells-action-never-acts"]
+    }
+
+    // ACTIONS-1.3 (#3592): a value into a text is as text shows it.
+    case "a value of another type written into a text is its text" {
+        doenet r#"<math name="m">x+1</math><number name="n">3</number><boolean name="b">true</boolean><text name="t">a</text>
+                  <updateValue name="um" target="$t" newValue="$m"/><updateValue name="un" target="$t" newValue="$n"/>
+                  <updateValue name="ub" target="$t" newValue="$b"/><updateValue name="uj" target="$t" newValue="$m and $n"/>"#;
+        act("um", "updateValue")
+        expect { "t.value" = "x + 1" }
+        act("un", "updateValue")
+        expect { "t.value" = "3" }
+        act("ub", "updateValue")
+        expect { "t.value" = "true" }
+        act("uj", "updateValue")
+        expect { "t.value" = "x + 1 and 3" }
+    }
+
+    // What is typed, not entered (ACTIONS-1.3, #3592); the next entry is
+    // the value again.
+    case "an input's immediateValue is set, and its value stays" {
+        doenet r#"<textInput name="ti" prefill="hi"><label>a</label></textInput><updateValue name="u" target="$ti.immediateValue" newValue="bye now"/>
+                  <mathInput name="mi" prefill="x"><label>b</label></mathInput><updateValue name="v" target="$mi.immediateValue" newValue="y+1"/>
+                  <updateValue name="w" target="$mi.immediateValue" newValue="3"/><codeEditor name="ce" prefill="hi"><label>c</label></codeEditor>
+                  <updateValue name="c" target="$ce.immediateValue" newValue="bye"/>"#;
+        act("u", "updateValue")
+        expect { "ti.value" = "hi", "ti.immediateValue" = "bye now" }
+        act("v", "updateValue")
+        expect { "mi.expr" = "x", "mi.immediateValue" = "y + 1" }
+        act("w", "updateValue")
+        expect { "mi.expr" = "x", "mi.immediateValue" = "3" }
+        act("c", "updateValue")
+        expect { "ce.value" = "hi", "ce.immediateValue" = "bye" }
+        act("mi", "updateValue")
+        expect { "mi.expr" = "3" }
+    }
+
+    // A text is the math it writes, never the id the core keeps it by
+    // (REFERENCES-2.2, #4147).
+    case "a text sets a number, a math and a coordinate to what it writes" {
+        doenet r#"<textInput name="t" prefill="hello"><label>a</label></textInput><number name="n">1</number><math name="m">3</math>
+                  <graph decorative="true"><point name="P">(1,2)</point></graph>
+                  <updateValue name="u" target="$n" newValue="$t"/><updateValue name="v" target="$m" newValue="$t"/>
+                  <updateValue name="w" target="$P.x" newValue="$t"/><p>$m</p>"#;
+        act("u", "updateValue")
+        expect { "n.value" = 1.0 }
+        act_text("t", "updateImmediateValue", "4")
+        act("t", "updateValue")
+        act("u", "updateValue")
+        expect { "n.value" = 4.0 }
+        act("v", "updateValue")
+        expect { "m.value" = 4.0 }
+        act("w", "updateValue")
+        expect { "P.x" = 4.0 }
+    }
+
+    // A math that is no number is refused by a number, and taken by a
+    // `<math>3</math>` and by a coordinate, as an entry is (INTERACTION-1.1).
+    case "a math that is no number is refused by a number and taken by a math" {
+        doenet r#"<math name="z">z</math><number name="n">1</number><math name="m">3</math>
+                  <graph decorative="true"><circle name="c" center="(1,2)" radius="3"/></graph>
+                  <updateValue name="u" target="$n" newValue="$z"/><updateValue name="v" target="$m" newValue="$z"/>
+                  <updateValue name="w" target="$c.area" newValue="z"/><text name="s">$m</text><p>$c.radius</p>"#;
+        act("u", "updateValue")
+        expect { "n.value" = 1.0 }
+        act("v", "updateValue")
+        expect { "s.value" = "z" }
+        act("w", "updateValue")
+        expect { "c.radius" = 3.0 }
+    }
+
+    // A list of numbers takes numbers alone, all of them or none
+    // (INTERACTION-1.1, ACTIONS-1.4).
+    case "a list of numbers refuses a value with an entry that is no number" {
+        doenet r#"<list name="l" type="number">1 2 3</list><number name="a">1</number><list name="k" type="number">$a 2 3</list>
+                  <updateValue name="u" target="$l" newValue="z"/><updateValue name="v" target="$l" newValue="4 z"/><updateValue name="w" target="$l" newValue="4 5"/>
+                  <updateValue name="x" target="$k" newValue="4 z 5"/><updateValue name="y" target="$k" newValue="4 5 6"/><text name="s">$l | $k</text>"#;
+        act("u", "updateValue")
+        act("v", "updateValue")
+        act("x", "updateValue")
+        expect { "s.value" = "1, 2, 3 | 1, 2, 3", "a.value" = 1.0 }
+        act("w", "updateValue")
+        act("y", "updateValue")
+        expect { "s.value" = "4, 5 | 4, 5, 6", "a.value" = 4.0 }
     }
 }

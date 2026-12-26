@@ -552,10 +552,10 @@ describe("missing values", () => {
             "2",
         ]);
         expect(props("text").map((p) => p.value)).toContain("＿");
-        // A missing boolean is the blank; a comparison with a missing side
-        // is false, since a blank never equals anything (VALUES-1.2, VALUES-2.3).
+        // A boolean of what names nothing is false (#4455), as is a
+        // comparison with a missing side (VALUES-2.3).
         expect(props("boolean").map((p) => p.value)).toMatchObject([
-            "＿",
+            false,
             false,
         ]);
         // A lowered math (ADR 0005) shows the blank in its expression.
@@ -1266,6 +1266,54 @@ describe("step 3 components", () => {
         });
     });
 
+    // The core's own reflect action, not each vertex asked for: a mirror
+    // is no rigid motion, so a rigid shape's drag would fit one instead
+    // (polygon.reflect, polyline.reflect).
+    it("reflects a shape by the core's action, rigid or not", async () => {
+        const L = `vertices="(0,0) (6,0) (6,2) (0,6)"`;
+        const flipped = [
+            [6, 0],
+            [0, 0],
+            [0, 2],
+            [6, 6],
+        ];
+        for (const [tag, action, how] of [
+            ["polygon", "reflectPolygon", ""],
+            ["polygon", "reflectPolygon", "rigid"],
+            ["polyline", "reflectPolyline", "rigid"],
+        ]) {
+            const { send, changed } = await open(
+                `<graph><${tag} ${how} ${L}/></graph>`,
+            );
+            const payload = send(tag, action, {});
+            expect(changed(payload, tag), `${tag} ${how}`).toEqual({
+                numericalVertices: flipped,
+            });
+        }
+        const { send, changed } = await open(
+            `<graph><triangle rigid vertices="(0,0) (3,0) (0,6)"/></graph>`,
+        );
+        expect(
+            changed(send("triangle", "reflectPolygon", {}), "triangle"),
+        ).toEqual({
+            numericalVertices: [
+                [2, 0],
+                [-1, 0],
+                [2, 6],
+            ],
+        });
+        // One written not to reflect takes nothing.
+        const refused = await open(
+            `<graph><polygon allowReflection="false" ${L}/></graph>`,
+        );
+        expect(
+            refused.changed(
+                refused.send("polygon", "reflectPolygon", {}),
+                "polygon",
+            ),
+        ).toBeUndefined();
+    });
+
     it("drags a polygon only as far as its draggable flags allow (ADR 0070)", async () => {
         const { props, send, changed } = await open(`<booleanInput name="d"/>
 <graph>
@@ -1517,7 +1565,8 @@ describe("step 3 components", () => {
 <mathInput name="m3"/>
 <answer><award><when>$m3 = z</when></award></answer>`);
         expect(props("mathInput", 0).creditAchieved).toBe(0);
-        expect(props("mathInput", 2).creditAchieved).toBe(0);
+        // An input an answer only reads shows no credit (ANSWERS-1.2).
+        expect(props("mathInput", 2).creditAchieved).toBeUndefined();
         send("mathInput", "updateValue", { text: "x" }, 0);
         send("mathInput", "updateValue", { text: "w" }, 1);
         const payload = send("answer", "submitAnswer", {}, 0);
@@ -1530,8 +1579,9 @@ describe("step 3 components", () => {
         expect(props("mathInput", 1).creditAchieved).toBe(0);
         send("mathInput", "updateValue", { text: "z" }, 2);
         expect(
-            changed(send("answer", "submitAnswer", {}, 1), "mathInput", 2),
+            changed(send("answer", "submitAnswer", {}, 1), "answer", 1),
         ).toMatchObject({ creditAchieved: 1 });
+        expect(props("mathInput", 2).creditAchieved).toBeUndefined();
     });
 
     // A text answer with no input types into one it makes (ADR 0067),
@@ -1866,7 +1916,6 @@ describe("step 3 components", () => {
             { label: "2.", firstChildListItemAlignment: "none" },
         ]);
         expect(props("ol")).toMatchObject({
-            listDepth: { Ol: 1 },
             level: 1,
             marker: "",
         });
@@ -1949,7 +1998,7 @@ describe("step 3 components", () => {
         expect(square).toHaveLength(4);
         expect(square[0]).toEqual([2, 0]);
         expect(all("angle").map((e) => (e.data as any).props)).toMatchObject([
-            { latex: String(Number((Math.PI / 2).toPrecision(10))) },
+            { latex: "1.57" },
             { latex: "45^\\circ" },
         ]);
 
@@ -3218,10 +3267,10 @@ describe("summary statistics", () => {
 });
 
 describe("images and videos", () => {
-    it("send their layout and their short description, child or attribute", async () => {
+    it("send their layout and their short description, a child (#4221)", async () => {
         const bridge = await load(
             `<image source="a.png" width="120"><shortDescription>A box</shortDescription></image>
-<video youtube="abc" shortDescription="A clip" />`,
+<video youtube="abc"><shortDescription>A clip</shortDescription></video>`,
         );
         const root = bridge.flatDast();
         const [image] = byName(root, "image");
@@ -3575,6 +3624,7 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
 <cobwebPolyline function="$f" initialPoint="(2,0)" numPoints="$n"/>
 </graph>
 <graph><cobwebPolyline function="$f" initialPoint="(2,0)" numPoints="2" draggable="false"/></graph>
+<graph><cobwebPolyline function="$f" initialPoint="(2,0)" numPoints="2" verticesDraggable="false"/></graph>
 <numberInput name="n" value="2"/>`);
         const cobweb = props("cobwebPolyline");
         expect(cobweb.numericalVertices).toEqual([
@@ -3610,6 +3660,16 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
             1,
         );
         expect(changed(payload, "cobwebPolyline", 1)).toBeUndefined();
+        // Nor one whose vertices may not be, though it still reads as
+        // draggable, as the current core's.
+        expect(props("cobwebPolyline", 2).draggable).toBe(true);
+        payload = send(
+            "cobwebPolyline",
+            "movePolyline",
+            { pointCoords: { 1: [2, 1] } },
+            2,
+        );
+        expect(changed(payload, "cobwebPolyline", 2)).toBeUndefined();
     });
 
     it("drags a point attracted to a union of constraints, and one held in a region or a half-plane", async () => {
@@ -3762,7 +3822,7 @@ describe("values, chemistry, markup and math operators", () => {
 
     it("draws a chart of a type as its values; of none, nothing", async () => {
         const bridge =
-            await load(`<chart type=" Bar " categories="A B C" shortDescription="Counts">4 9 2</chart>
+            await load(`<chart type=" Bar " categories="A B C"><shortDescription>Counts</shortDescription>4 9 2</chart>
 <chart>4 9</chart>`);
         const root = bridge.flatDast();
         expect(

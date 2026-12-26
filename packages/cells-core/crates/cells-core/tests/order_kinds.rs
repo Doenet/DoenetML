@@ -2,6 +2,8 @@
 //! where a text, a list, another operator or a chart reads it: the kind of
 //! the operands, references among them (CORE-REQUESTS row 243).
 
+mod common;
+
 use std::collections::HashMap;
 
 use cells_core::testing::test_utils::load;
@@ -89,10 +91,7 @@ fn values_that_are_true_or_false_show_as_such() {
         "false, true|false|1, 1"
     );
     let sort = format!(r#"<sort name="s">{operands}</sort>"#);
-    assert_eq!(
-        shown(&sort, "$s|$s[1]|$s.values|$s.values[2]"),
-        "false, true|false|false, true|true"
-    );
+    assert_eq!(shown(&sort, "$s|$s[1]|$s[2]"), "false, true|false|true");
 }
 
 #[test]
@@ -111,4 +110,65 @@ fn a_chart_is_labeled_by_a_tally_s_categories() {
         let sent = serde_json::to_value(&root.elements[&id]).unwrap();
         assert_eq!(sent["data"]["props"]["categories"].to_string(), labels);
     }
+}
+
+/// A collection whose count a value gives, of maths, texts or booleans, is
+/// ordered and searched as one of numbers is: its live items alone.
+#[test]
+fn live_maths_and_texts_are_ordered_and_searched() {
+    let maths = r#"<tally name="t">y x^2 y</tally>"#;
+    let texts = r#"<tally name="t" type="text">b a b c</tally>"#;
+    let powers = r#"<integer name="n">3</integer><setup><repeatForSequence name="r" from="1" to="$n" valueName="v"><math>x+$v</math></repeatForSequence></setup>"#;
+    for (before, body, shows) in [
+        (
+            maths,
+            r#"<sort>$t.categories</sort>|<sort name="s">$t.categories a 3</sort>|$s.numItems|$s[2]"#,
+            "x², y|3, a, x², y|4|a",
+        ),
+        (
+            maths,
+            r#"<indexOf target="y">$t.categories</indexOf>|<indexOf target="z">$t.categories z</indexOf>|<sortIndices>$t.categories</sortIndices>"#,
+            "2|3|1, 2",
+        ),
+        (
+            texts,
+            r#"<sort>$t.categories <text>B</text></sort>|<indexOf target="b">$t.categories</indexOf>|<argMax>$t.categories</argMax>"#,
+            "B, a, b, c|2|3",
+        ),
+        (
+            r#"<tally name="t"><boolean>true</boolean><boolean>false</boolean></tally>"#,
+            "<sort>$t.categories</sort>",
+            "false, true",
+        ),
+        (
+            powers,
+            r#"<sort>$r a</sort>|<searchSorted target="x+2">$r</searchSorted>"#,
+            "a, x + 1, x + 2, x + 3|2",
+        ),
+    ] {
+        assert_eq!(shown(before, body), shows, "{body}");
+    }
+}
+
+/// They follow their count, past as many as are read at first too, and a
+/// blank among a shuffle's live items is kept.
+#[test]
+fn live_maths_follow_their_count() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/>
+        <setup><repeatForSequence name="r" from="1" to="$n" valueName="v"><math>x+$v</math></repeatForSequence></setup>
+        <p name="p"><sort name="s">$r</sort>|<indexOf target="x+4">$r</indexOf>|<count>$s</count>|<shuffle name="h">$r <math/></shuffle> $h.numItems</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    let text = doc.rendered_text(p);
+    assert!(text.starts_with("x + 1, x + 2|0|2|"), "{text}");
+    assert!(text.ends_with(" 3") && text.contains('\u{ff3f}'), "{text}");
+    common::type_into(&mut doc, "n", "4");
+    let text = doc.rendered_text(p);
+    assert!(
+        text.starts_with("x + 1, x + 2, x + 3, x + 4|4|4|"),
+        "{text}"
+    );
+    assert!(text.ends_with(" 5"), "{text}");
 }

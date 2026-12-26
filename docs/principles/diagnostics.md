@@ -307,8 +307,7 @@ case not chosen is reported only once it is shown), #4248 (a `<slider>` with no 
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
 has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>` written
 after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the cells core
-gives no warning for a label that labels nothing), #4410 (the cells core sends an input in an
-equation no name from it, and reports it).
+gives no warning for a label that labels nothing).
 
 **Cases.**
 
@@ -608,16 +607,6 @@ expect:
         ti: { shortDescription: x = blank + 3 }
         te: { shortDescription: y = blank }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders mi: shortDescription"
-            - "after the load: renders ti: shortDescription"
-            - "after the load: renders te: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -627,13 +616,6 @@ expect:
     renders:
         ci: { shortDescription: y = blank x + 1 }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders ci: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<choiceInput"'
 ```
 
 ```yaml case
@@ -649,14 +631,6 @@ expect:
         tiMacro: { shortDescription: w = blank }
         tiAmpersand: { shortDescription: z = blank }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders tiMacro: shortDescription"
-            - "after the load: renders tiAmpersand: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -666,13 +640,6 @@ expect:
     renders:
         ti: { shortDescription: blank/2 = sin(x) }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders ti: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -683,14 +650,6 @@ expect:
         a: { shortDescription: blank 1 of 2 + blank = 5 }
         b: { shortDescription: blank + blank 2 of 2 = 5 }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders a: shortDescription"
-            - "after the load: renders b: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -1019,15 +978,11 @@ steps:
                 code: doenet-w0072
 expectedFailures:
     cells:
-        ref: "#3075"
-        reason: "a collect from a section in a branch interface isn't supported: an error at the collect, where the principle says an info"
+        ref: "#3075 (decided 2026-12-21; ADR 0013)"
+        reason: "a collect that finds nothing gives no info: what it finds is known only as the document runs"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "<collect from=\"$cc.S\" componentType='
-            - 'after the load: unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
             - 'after step 2 (setBoolean): no info at "<collect from=\"$cc.S\" componentType='
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
 ```
 
 ```yaml case
@@ -1353,11 +1308,9 @@ steps:
       }
 expectedFailures:
     cells:
-        ref: "#3794, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "$r[3], an iteration of a paragraph read by index outside a math, is refused: an error box; the info stays once the index is valid"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays once the index is valid"
         fails:
-            - "shows"
-            - 'unexpected error cells-uncopyable-type at "$r[3]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$g[$n]"'
 ```
 
@@ -2057,43 +2010,6 @@ expectedFailures:
             - 'after step 11 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 11 (click): no error at "<updateValue name=\"uw3\"'
             - 'after step 11 (click): no error at "<updateValue name=\"uw4\"'
-    cells:
-        ref: "#4101, #4106"
-        reason: "warnings, never an info or an error; two lists of references warn at load, and a list of points as a target is an arity error"
-        fails:
-            - "after the load: btn shows"
-            - 'after the load: no error at "<updateValue name=\"uw4\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 3 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 4 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 4 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - "after step 5 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 5 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 5 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 6 (setBoolean): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 6 (setBoolean): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 6 (setBoolean): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 7 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 7 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 7 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 8 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 8 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 8 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 9 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 9 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 9 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 10 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 10 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 10 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - 'after step 11 (click): pts shows "( 3, 4 ), ( 1, 2 ) | ( 3, 4 ), ( 1, 2 )", expected "(5, 6), (7, 8)'
-            - "after step 11 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 11 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 11 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
 ```
 
 ```yaml case
@@ -2647,7 +2563,6 @@ expectedFailures:
             - 'after step 5 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 8 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 9 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 10 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 11 (load): unexpected error doenet-e0094 at "$cc.x"'
@@ -3870,7 +3785,7 @@ silent; so are an alignment or a border a table tag doesn't take, read as the de
 not written), #2825 (no error box after a tag with an attribute in error), #4037 (`rowNum` and
 `colNum` on a row or a cell of a `<tabular>` are ignored with no warning), #4169 (an empty `slope`
 or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<slider>`'s
-`step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (`from`,
+`step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (the JavaScript core: `from`,
 `to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style attribute
 written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
 #4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is `convertBoolean=""`).
@@ -4263,13 +4178,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "convertBoolean=\"\""'
             - 'after the load: unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#4615"
-        reason: 'convertBoolean="" is read as true, with no warning'
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "convertBoolean=\"\""'
-            - 'after the load: no warning at "$b"'
 ```
 
 ```yaml case

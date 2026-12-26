@@ -70,6 +70,12 @@ expect: { shows: "[3 2] [3 4] [5 4]" }
 ```
 
 ```yaml case
+name: a copy of an extend of a module, or of an extend of a copy, takes its own attributes
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n] <number>$n+1</number></p></module></setup><module name="c" copy="$m" n="4"/><module name="d" extend="$m"/><module copy="$d" n="3"/><module name="e" extend="$c"/><module copy="$e" n="6"/><module copyWithState="$e" n="7"/><module copy="$e"/>
+expect: { shows: "[4] 5 [1] 2 [3] 4 [4] 5 [6] 7 [7] 8 [4] 5" }
+```
+
+```yaml case
 name: a copy's attributes are read through its name
 doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><boolean name="b">false</boolean></moduleAttributes><p>[$n $b]</p></module></setup><module name="c" copy="$m" n="4"/><p>{$c.n} {$c.b}</p>
 expect: { shows: "[4 false] {4} {false}" }
@@ -230,13 +236,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "n=\"\""'
-    cells:
-        ref: "#4214"
-        reason: "an error at the whole tag, with a box, and the module's default, not the earlier copy's value"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "n=\"\""'
-            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$c\" n=\"\"/>"'
 ```
 
 ```yaml case
@@ -344,25 +343,6 @@ steps:
       expect:
           shows: "(0, 0) -3 [2] [graph]"
           renders: { "r[1].p2.vertex2": { coords: [5, -3] }, "r[2].p2.vertex2": { coords: [9, -3] } }
-expectedFailures:
-    cells:
-        ref: "#3801"
-        reason: "a module copy in an iteration refuses its declared attribute, as one naming itself (an error e0055), so its vertex isn't the one given and a drag of it writes nothing back"
-        fails:
-            - "after the load: renders r[1].p2.vertex2: coords"
-            - 'after the load: unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
-            - "after step 1 (typeMath): renders r[1].p2.vertex2: coords"
-            - "after step 1 (typeMath): renders r[2].p2.vertex2: it is not drawn"
-            - 'after step 1 (typeMath): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
-            - "after step 2 (drag): renders r[2].p2.vertex2: it is not drawn"
-            - 'after step 2 (drag): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
-            - "after step 3 (drag): shows"
-            - "after step 3 (drag): renders r[1].p2.vertex2: coords"
-            - "after step 3 (drag): renders r[2].p2.vertex2: it is not drawn"
-            - 'after step 3 (drag): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
-            - "after step 4 (reload): shows"
-            - "after step 4 (reload): renders r[1].p2.vertex2: coords"
-            - 'after step 4 (reload): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
 ```
 
 ## Types
@@ -409,13 +389,6 @@ steps:
 name: a text written empty is the empty text
 doenetML: <setup><module name="m"><moduleAttributes><text name="t">d</text></moduleAttributes><p>[$t]</p></module></setup><module copy="$m" t=""/>
 expect: { shows: "[]" }
-expectedFailures:
-    cells:
-        ref: "#4214"
-        reason: "an error at the whole tag, with a box, and the default kept"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" t=\"\"/>"'
 ```
 
 ```yaml case
@@ -432,12 +405,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "n=\"abc\""'
-    cells:
-        ref: "#4208"
-        reason: "the number is NaN, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "n=\"abc\""'
 ```
 
 ```yaml case
@@ -450,13 +417,6 @@ expect: { shows: "[3, 4, 5] {3, 4, 5} {4}" }
 name: a list written empty is the empty list
 doenetML: <setup><module name="m"><moduleAttributes><list type="number" name="vals">1 2</list></moduleAttributes><p>[$vals]</p></module></setup><module copy="$m" vals=""/>
 expect: { shows: "[]" }
-expectedFailures:
-    cells:
-        ref: "#4206"
-        reason: "an empty list is refused, with an error at the module, and the default is kept"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" vals=\"\"/>"'
 ```
 
 ```yaml case
@@ -472,13 +432,29 @@ expect:
 name: a label is the label's text, and is read through the copy
 doenetML: <setup><module name="m"><moduleAttributes><label name="lab">Default</label></moduleAttributes><p>[$lab]</p></module></setup><module copy="$m"/><module name="c" copy="$m" lab="New one"/><p>{$c.lab}</p>
 expect: { shows: "[Default] [New one] {New one}" }
-expectedFailures:
-    cells:
-        ref: "#4207"
-        reason: "the label attribute is refused, and the default is kept"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "lab=\"New one\""'
+```
+
+```yaml case
+name: a label follows a reference in what it is given, in a copy of a copy, in a copied section and in a repeat, and a title or a label written empty is empty
+doenetML: |
+    <setup>
+      <module name="m"><moduleAttributes><label name="lab">Def</label></moduleAttributes><p>[$lab]</p></module>
+      <module name="mt"><moduleAttributes><title name="t">Def</title></moduleAttributes><p>[$t]</p></module>
+    </setup>
+    <textInput name="ti">q</textInput>
+    <section name="s"><module name="c" copy="$m" lab="w $ti"/></section>
+    <section name="u" copy="$s"/>
+    <module name="d" copy="$c"/><module copy="$c" lab="Own"/>
+    <repeat for="5 6" valueName="v"><module copy="$m" lab="n$v"/></repeat>
+    <module copy="$m" lab=""/><module copy="$mt" t="T"/><module copy="$mt" t=""/>
+    <p>$u.c.lab, $d.lab</p>
+expect:
+    shows: "[q] [w q] [w q] [w q] [Own] [n5] [n6] [] [T] [] w q, w q"
+steps:
+    - do: typeText
+      name: ti
+      value: z
+      expect: { shows: "[z] [w z] [w z] [w z] [Own] [n5] [n6] [] [T] [] w z, w z" }
 ```
 
 ## Undeclared attributes

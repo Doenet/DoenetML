@@ -8,8 +8,11 @@
 
 use super::Planning;
 use crate::compile::*;
+use crate::program::TextMatch;
 
+mod constant;
 mod counted;
+pub(crate) use constant::constant_condition;
 
 /// How many references deep a comparison follows a math that holds one
 /// reference to find whether it is written `unordered` (ADR 0104).
@@ -47,6 +50,9 @@ pub(super) struct Compare {
     pub(super) case_insensitive: bool,
     /// How many sign errors a match forgives (`numSignErrorsMatched`).
     pub(super) sign_errors: u8,
+    /// How many items of a list must match a periodic set
+    /// (`numPeriodicSetMatchesRequired`), 0 for the default.
+    pub(super) periodic_matches: u8,
     /// `simplifyOnCompare` is written as a literal level, not a
     /// reference: only then does a content comparison simplify
     /// ([`Compare::content_equals`]).
@@ -69,6 +75,7 @@ impl Default for Compare {
             match_blanks: false,
             case_insensitive: false,
             sign_errors: 0,
+            periodic_matches: 0,
             simplify_literal: true,
         }
     }
@@ -90,6 +97,7 @@ impl Compare {
             match_blanks: self.match_blanks,
             case_insensitive: self.case_insensitive,
             sign_errors: self.sign_errors,
+            periodic_matches: self.periodic_matches,
         }
     }
 
@@ -140,6 +148,7 @@ impl Compare {
             || self.match_blanks
             || self.case_insensitive
             || self.sign_errors > 0
+            || self.periodic_matches > 0
         {
             SymKind::Compare { opts: self.opts() }
         } else if self.syntactic {
@@ -191,7 +200,10 @@ impl<'a> Planning<'a> {
         let was = std::mem::replace(&mut self.ar.booleans_in_math, true);
         let r = self.rd.math_tokens(&mut self.ar, t, scope, nodes);
         self.ar.booleans_in_math = was;
-        r
+        r.map(|(mut toks, src)| {
+            expr::absolute_bars(&mut toks);
+            (toks, src)
+        })
     }
 
     /// What each reference among `toks` reads, where the templates tell.
@@ -282,7 +294,14 @@ impl<'a> Planning<'a> {
         let mut refs = Vec::new();
         for &n in nodes {
             match d.kind(n) {
-                NodeKind::Text => spelled.push_str(d.str(n)),
+                // A placeholder's mark in the text itself is no character of
+                // an answer.
+                NodeKind::Text => spelled.push_str(
+                    &(d.str(n).replace('\u{0}', " "))
+                        .replace('≠', "!=")
+                        .replace('≤', "<=")
+                        .replace('≥', ">="),
+                ),
                 // A reference, or an element in a value position (ADR 0113).
                 NodeKind::Macro | NodeKind::Element => {
                     spelled.push_str(&format!("\u{0}{}\u{0}", refs.len()));
@@ -292,6 +311,31 @@ impl<'a> Planning<'a> {
             }
         }
         (spelled, refs)
+    }
+
+    /// Whether reference `m` names an answer whole, which is its response.
+    fn names_an_answer(&self, t: TemplateId, scope: ElemId, m: NodeId) -> bool {
+        let &[name] = self.rd.dast.macro_path(m) else {
+            return false;
+        };
+        let Ok(Some((hops, e))) = self.rd.lookup(t, scope, name) else {
+            return false;
+        };
+        let ty = (self.rd.referent_row(self.rd.template_up(t, hops), e)).component_type;
+        ty.def().machinery == Some(crate::components::Machinery::Answer)
+    }
+
+    /// Whether node `n` reads a text value, a response of an answer that
+    /// is one (`$a.submittedResponse`) among them (#4487).
+    fn reads_text(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> bool {
+        self.rd.node_reads_text(t, scope, n)
+            || self.rd.dast.kind(n) == NodeKind::Macro
+                && (crate::compile::names_responses(self.rd.dast, n)
+                    || self.names_an_answer(t, scope, n))
+                && (self
+                    .rd
+                    .plan_value_ref(&mut self.ar, t, scope, n, "a condition"))
+                .is_ok_and(|p| self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text))
     }
 
     /// [`plan_text_condition`](Self::plan_text_condition) of `spelled`,
@@ -336,21 +380,9 @@ impl<'a> Planning<'a> {
         }
         // A text read only as `isblank($t)` (VALUES-2.5, VALUES-2.4) is the
         // general parser's: no text is compared.
-        let lower = spelled.to_ascii_lowercase();
-        let in_isblank = |k: usize| {
-            let at = format!("\u{0}{k}\u{0}");
-            lower.match_indices(&at).all(|(i, _)| {
-                let before = lower[..i].trim_end();
-                let after = lower[i + at.len()..].trim_start();
-                before
-                    .strip_suffix('(')
-                    .is_some_and(|b| b.trim_end().ends_with("isblank"))
-                    && after.starts_with(')')
-            })
-        };
         if !placeholders(spelled).any(|k| {
             let m = refs[k];
-            (self.rd.node_reads_text(t, scope, m) && !in_isblank(k))
+            (self.reads_text(t, scope, m) && !only_in_isblank(spelled, k))
                 || self.chosen_texts(t, scope, m).is_some()
         }) {
             return Ok(None);
@@ -401,8 +433,8 @@ impl<'a> Planning<'a> {
         }
         let mut entries: Vec<Vec<Port>> = Vec::with_capacity(2);
         for p in lists {
-            let count = match self.splice(t, scope, p) {
-                super::lists::Splice::Entries(k) if k > 0 && k < 32 => k,
+            let count = match self.static_entries(t, p) {
+                Some(k) if k > 0 && k < 32 => k,
                 _ => return Ok(None),
             };
             entries.push(
@@ -490,8 +522,11 @@ impl<'a> Planning<'a> {
                                 .map(|e| (p, e == crate::components::EntryKind::Text))
                         });
                     match list {
+                        Some((p, true)) => Side::List(p, true),
+                        // A text a response records, whose type alone may
+                        // hold a list, is one too.
+                        _ if self.reads_text(t, scope, n) => Side::One(n),
                         Some((p, text)) => Side::List(p, text),
-                        None if self.rd.node_reads_text(t, scope, n) => Side::One(n),
                         None => return Ok(None),
                     }
                 }
@@ -520,8 +555,8 @@ impl<'a> Planning<'a> {
         let mut counts = [0usize; 2];
         for (k, s) in sides.iter().enumerate() {
             counts[k] = match s {
-                Side::List(p, _) => match self.splice(t, scope, *p) {
-                    super::lists::Splice::Entries(n) if n < 32 => n,
+                Side::List(p, _) => match self.static_entries(t, *p) {
+                    Some(n) if n < 32 => n,
                     _ => return Ok(None),
                 },
                 Side::Chosen(c) => c.items.len(),
@@ -637,7 +672,8 @@ impl<'a> Planning<'a> {
         };
         let text_eq = OpSpec::Sym(SymKind::TextEquals {
             case_insensitive: compare.case_insensitive,
-            exact: true,
+            matching: TextMatch::Whole,
+            blanks: compare.match_blanks,
         });
         let mut all: Option<Port> = None;
         for (i, &a) in inner.iter().enumerate() {
@@ -698,16 +734,15 @@ impl<'a> Planning<'a> {
     ) -> Result<Port> {
         match tree {
             Clause::Leaf(s) => {
-                // The values chosen in a choice input that selects several,
-                // compared as they are alone (#3691).
-                if placeholders(s).any(|k| self.chosen_texts(c.t, c.scope, c.refs[k]).is_some())
-                    && let Some(port) =
-                        self.list_relation(c.t, c.scope, s.trim(), c.refs, c.compare, wiring)?
+                // A list of texts, the values chosen in a choice input
+                // among them, compared as it is alone (#3691).
+                if let Some(port) =
+                    self.list_relation(c.t, c.scope, s.trim(), c.refs, c.compare, wiring)?
                 {
                     return Ok(port);
                 }
-                let reads_text =
-                    placeholders(s).any(|k| self.rd.macro_reads_text(c.t, c.scope, c.refs[k]));
+                let reads_text = placeholders(s)
+                    .any(|k| !only_in_isblank(s, k) && self.reads_text(c.t, c.scope, c.refs[k]));
                 if reads_text {
                     self.text_clause(c, s, wiring)
                 } else {
@@ -814,12 +849,25 @@ impl<'a> Planning<'a> {
     ) -> Result<Port> {
         let (t, scope, refs) = (c.t, c.scope, c.refs);
         let d = self.rd.dast;
-        let refuse = |what: &str| {
-            Error::Unsupported(format!(
+        let refuse = |what: &str| Error::UnsupportedFor {
+            reason: "textCompared",
+            message: format!(
                 "{what}: a text value compares only as `$t = text`, `$t != text` or `$t = $u`"
-            ))
+            ),
         };
-        let Some((lhs, rhs, negate)) = split_equality(spelled) else {
+        // One `=` or `!=`, or one membership or containment: in a text, one
+        // entry, `within` asks whether the left side occurs in it.
+        let relation = match split_equality(spelled) {
+            Some((l, r, negate)) => Some((l, r, negate, TextMatch::Whole)),
+            None => split_set_relation(spelled).map(|(l, rel, r)| {
+                let matching = match rel.ends_with("elementof") {
+                    true => TextMatch::Within,
+                    false => TextMatch::Whole,
+                };
+                (l, r, rel.starts_with("not"), matching)
+            }),
+        };
+        let Some((lhs, rhs, negate, matching)) = relation else {
             let lone = spelled
                 .trim()
                 .strip_prefix('\u{0}')
@@ -837,7 +885,7 @@ impl<'a> Planning<'a> {
                 let m = refs
                     .iter()
                     .copied()
-                    .find(|&m| self.rd.node_reads_text(t, scope, m))
+                    .find(|&m| self.reads_text(t, scope, m))
                     .expect("a text reference among them");
                 let message = format!(
                     "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
@@ -847,25 +895,105 @@ impl<'a> Planning<'a> {
                 let missing = Source::constant(crate::program::MISSING);
                 return Ok(two_valued(wiring, missing));
             }
+            // A text beside words or other values, with nothing that compares
+            // or tests one, is no truth value either: a type mix (#3540).
+            let relates = spelled.contains(['=', '(', '∈', '∉', '⊂', '⊆', '⊄', '⊈'])
+                || spelled.split(|c: char| !c.is_alphanumeric()).any(|w| {
+                    let w = w.to_ascii_lowercase();
+                    w.ends_with("elementof") || w.contains("subset") || w.contains("superset")
+                });
+            if !relates {
+                let at = placeholders(spelled)
+                    .map(|k| refs[k])
+                    .find(|&m| d.kind(m) == NodeKind::Macro && self.reads_text(t, scope, m));
+                // Tags alone, with no word and no reference to a text among
+                // them: false, with nothing said, as the current core has it
+                // (#3715).
+                let words = (spelled.split('\u{0}').step_by(2)).any(|w| !w.trim().is_empty());
+                if !words && at.is_none() {
+                    let missing = Source::constant(crate::program::MISSING);
+                    return Ok(two_valued(wiring, missing));
+                }
+                let message = "a text beside other content is not true or false: to test one, write a comparison such as `$t = hello`";
+                let mix = mix_in(self, c.nodes, at, message);
+                return Ok(two_valued(wiring, mix));
+            }
             return Err(refuse(
                 "a text value in a condition that is not one `=` or `!=`",
             ));
         };
+        // A text never equals a number or a math, not even one that shows
+        // the same (`$mi = $t`), as the current core compares them.
+        let mixed = [&lhs, &rhs].into_iter().any(|s| {
+            s.strip_prefix('\u{0}')
+                .and_then(|r| r.strip_suffix('\u{0}'))
+                .and_then(|k| k.parse::<usize>().ok())
+                .is_some_and(|k| {
+                    !self.reads_text(t, scope, refs[k])
+                        && self
+                            .rd
+                            .plan_value_ref(&mut self.ar, t, scope, refs[k], "a condition")
+                            .is_ok_and(|p| {
+                                matches!(
+                                    self.rd.ref_value_kind(&self.ar, t, p),
+                                    Some(ValueKind::Number | ValueKind::Math)
+                                )
+                            })
+                })
+        });
+        if mixed && !negate && split_equality(spelled).is_some() {
+            return Ok(wiring.hidden(Source::constant(0.0)));
+        }
         let mut side = |cp: &mut Self, s: &str| -> Result<Port> {
             let lone = s
                 .strip_prefix('\u{0}')
                 .and_then(|r| r.strip_suffix('\u{0}'))
                 .and_then(|k| k.parse::<usize>().ok());
             match lone {
-                Some(k) if cp.rd.node_reads_text(t, scope, refs[k]) => {
+                Some(k) if cp.reads_text(t, scope, refs[k]) => {
                     let p = cp
                         .rd
                         .plan_value_ref(&mut cp.ar, t, scope, refs[k], "a condition")?;
+                    // A conditional of a text in each case: the one shown.
+                    let p = cp.rd.through_cases_of_ones(&mut cp.ar, t, p);
                     Ok(wiring.hidden(Source::reference(p)))
                 }
                 Some(_) => Err(refuse("a text value compared with a number")),
+                // Texts side by side: one text, joined as written.
                 None if s.contains('\u{0}') => {
-                    Err(refuse("a text value inside a larger expression"))
+                    if !placeholders(s).all(|k| cp.reads_text(t, scope, refs[k])) {
+                        return Err(refuse("a text value inside a larger expression"));
+                    }
+                    let mut parts = Vec::new();
+                    for (i, piece) in s.split('\u{0}').enumerate() {
+                        let source = if i % 2 == 1 {
+                            let k: usize = piece.parse().expect("a placeholder's index");
+                            Source::reference(cp.rd.plan_value_ref(
+                                &mut cp.ar,
+                                t,
+                                scope,
+                                refs[k],
+                                "a condition",
+                            )?)
+                        } else if piece.is_empty() {
+                            continue;
+                        } else {
+                            let id = cp.ar.intern_literal(cp.rd.dast, piece);
+                            Source::Leaf(Leaf::GivenText(Some(id)))
+                        };
+                        parts.push(wiring.hidden(source));
+                    }
+                    if parts.len() > usize::from(u8::MAX) {
+                        return Err(Error::Unsupported(
+                            "more than 255 texts side by side in a condition".into(),
+                        ));
+                    }
+                    let join = SymKind::JoinWith {
+                        n: crate::limits::byte(parts.len()),
+                        kinds: 0,
+                        sep: crate::program::texts::Sep::Empty,
+                    };
+                    Ok(wiring.hidden(Source::computed(OpSpec::Sym(join), parts)))
                 }
                 None => {
                     let id = cp.ar.intern_literal(cp.rd.dast, s);
@@ -880,7 +1008,8 @@ impl<'a> Planning<'a> {
         let eq = wiring.hidden(Source::computed(
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: c.compare.case_insensitive,
-                exact: true,
+                matching,
+                blanks: c.compare.match_blanks,
             }),
             vec![a, b],
         ));
@@ -1005,9 +1134,11 @@ impl<'a> Planning<'a> {
             self.ar.warn_at_attribute(
                 el,
                 "unorderedCompare",
-                "cells-attribute-ignored",
+                crate::diagnostics::IGNORED,
                 "unorderedCompare is ignored beside matchByExactPositions: entries match only where they stand",
-                Default::default(),
+                crate::diagnostics::ignored_beside("unorderedCompare", "matchByExactPositions")
+                    .into_iter()
+                    .collect(),
             );
         }
         let symbolic = els
@@ -1049,12 +1180,17 @@ impl<'a> Planning<'a> {
             self.ar.warn_at_attribute(
                 el,
                 "matchByExactPositions",
-                "cells-attribute-ignored",
+                crate::diagnostics::IGNORED,
                 match sets {
                     true => "matchByExactPositions changes nothing here: a set's elements have no positions",
                     false => "matchByExactPositions changes nothing here: without matchPartial, nothing compared is unordered",
                 },
-                Default::default(),
+                crate::diagnostics::ignored(
+                    "matchByExactPositions",
+                    if sets { "set" } else { "ordered" },
+                )
+                .into_iter()
+                .collect(),
             );
         }
     }
@@ -1153,8 +1289,31 @@ impl<'a> Planning<'a> {
                 }
             }
         };
+        // How many items a list shows of a periodic set, the nearest given:
+        // a literal count, as the allowed error is. Fewer than 1 is 1, as
+        // a list with no items matches none.
+        let periodic_matches = match els
+            .iter()
+            .find_map(|&el| self.rd.dast.attr(el, "numPeriodicSetMatchesRequired"))
+        {
+            None => 0,
+            Some(a) => {
+                let text = self.rd.attr_text(a).unwrap_or_default();
+                match text.trim().parse::<u8>() {
+                    Ok(3) => 0,
+                    Ok(n) => n.max(1),
+                    Err(_) => {
+                        return Err(Error::Unsupported(format!(
+                            "numPeriodicSetMatchesRequired=\"{}\": only a literal count is modelled",
+                            text.trim()
+                        )));
+                    }
+                }
+            }
+        };
         Ok(Compare {
             sign_errors,
+            periodic_matches,
             allowed_error,
             error_is_absolute: on("allowedErrorIsAbsolute"),
             error_in_exponents: on("includeErrorInNumberExponents"),
@@ -1203,14 +1362,26 @@ impl<'a> Planning<'a> {
         let mut by_value = Vec::new();
         for tok in toks {
             let Token::Cell(p) = tok else { continue };
-            let Some((tt, e)) = self.rd.static_target(&self.ar, t, *p) else {
-                continue;
+            let (written, ty) = match self.rd.static_target(&self.ar, t, *p) {
+                Some((tt, e)) => (
+                    self.unordered_as_written(tt, e),
+                    self.rd.referent_row(tt, e).component_type,
+                ),
+                // A list by an index is so as the one named is.
+                None if self.rd.names_list_by_index(&self.ar, t, *p)
+                    && self.ar.refs[p.index()].prop.is_none() =>
+                {
+                    match self.rd.ref_target_type(&self.ar, t, *p) {
+                        Ok(Some(ty)) => (None, ty),
+                        _ => continue,
+                    }
+                }
+                None => continue,
             };
-            match self.unordered_as_written(tt, e) {
+            match written {
                 Some(true) => fixed.push(*p),
                 Some(false) => {}
                 None => {
-                    let ty = self.rd.referent_row(tt, e).component_type;
                     if let Some(sel) = ty.resolve_prop("unordered") {
                         let mut plan = self.ar.refs[p.index()].clone();
                         plan.prop = Some(RefProp::of(ty, sel));
@@ -1277,11 +1448,18 @@ impl<'a> Planning<'a> {
             if node == NodeId::NONE {
                 return Some(false);
             }
+            if row.component_type.def().flags.compares_unordered {
+                return Some(true);
+            }
             if let Some(a) = d.attr(node, "unordered") {
                 return self
                     .rd
                     .attr_text(a)
                     .map(|_| self.rd.attr_on(node, "unordered"));
+            }
+            // An extend of a list by an index is so as the one named is.
+            if self.rd.extends_as_content(t, e) {
+                return None;
             }
             // A type with the setting takes a sole child's (a `<math>`).
             if row.component_type.prop_index("unordered").is_none() {
@@ -1334,7 +1512,16 @@ impl<'a> Planning<'a> {
         let mut sym = String::new();
         for &n in nodes {
             match d.kind(n) {
-                NodeKind::Text => sym.push_str(d.str(n)),
+                NodeKind::Text => {
+                    // The author's own word is no reference's leaf.
+                    if let Some(word) = crate::sym::engine::reserved_leaf(d.str(n)) {
+                        return Err(Error::BadMath {
+                            text: MathSrc(nodes).text(d),
+                            reason: crate::sym::engine::reserved_leaf_reason(word),
+                        });
+                    }
+                    sym.push_str(d.str(n));
+                }
                 NodeKind::Macro | NodeKind::Element => {
                     let p = self
                         .rd
@@ -1407,6 +1594,14 @@ struct CondParser<'t> {
     counting: bool,
 }
 
+/// How a side of `=` that is a condition starts
+/// ([`CondParser::condition_side`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ConditionSide {
+    Not,
+    Parens { close: usize },
+}
+
 /// What a reference in a condition reads, and where it is written.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct RefKind {
@@ -1449,10 +1644,13 @@ impl<'t> CondParser<'t> {
     /// with `=` or `!=`: a condition compares a text as a text, never as
     /// the number or the expression it writes.
     fn text_refused(&self, m: NodeId) -> Error {
-        Error::Unsupported(format!(
-            "a text value (${}) in a condition: a text value compares only as `$t = text`, `$t != text` or `$t = $u`",
-            self.dast.macro_display(m)
-        ))
+        Error::UnsupportedFor {
+            reason: "textCompared",
+            message: format!(
+                "a text value (${}) in a condition: a text value compares only as `$t = text`, `$t != text` or `$t = $u`",
+                self.dast.macro_display(m)
+            ),
+        }
     }
 
     /// The node of the boolean reference operand `a` is alone, if it is one.
@@ -1466,41 +1664,79 @@ impl<'t> CondParser<'t> {
         }
     }
 
-    /// The reference `a` is, where it is one to a number and `b` is the
-    /// word `true` or `false`.
-    fn number_and_word(&self, a: &Operand, b: &Operand) -> Option<NodeId> {
-        let word = matches!(&self.toks[b.span.clone()], [Token::Ident(w)]
-            if w.eq_ignore_ascii_case("true") || w.eq_ignore_ascii_case("false"));
-        match &self.toks[a.span.clone()] {
-            [Token::Cell(p)] if word => self
-                .kind_of(*p)
-                .filter(|k| k.kind == ValueKind::Number)
-                .map(|k| k.node),
-            _ => None,
+    /// Where and why operand `a` is not true or false, where `b` is the
+    /// word `true` or `false` (#3539): a number, a math or a list by a
+    /// reference, or an expression of them. A call that tells
+    /// (`isblank(v)`) is true or false.
+    fn mixed_with_word(&self, a: &Operand, b: &Operand) -> Option<(Option<NodeId>, String)> {
+        let word = |o: &Operand| {
+            matches!(&self.toks[o.span.clone()], [Token::Ident(w)]
+                if w.eq_ignore_ascii_case("true") || w.eq_ignore_ascii_case("false"))
+        };
+        if !word(b) || word(a) || self.is_telling_call(&a.span) {
+            return None;
         }
+        let toks = &self.toks[a.span.clone()];
+        if let [Token::Cell(p)] = toks {
+            let k = self.kind_of(*p)?;
+            return match k.kind {
+                ValueKind::List => {
+                    let display = self.dast.macro_display(k.node);
+                    let at = if display.starts_with('<') { "" } else { "$" };
+                    let message = format!("`{at}{display}` is a list, not true or false");
+                    Some((Some(k.node), message))
+                }
+                ValueKind::Text => None,
+                _ => self.not_boolean(a),
+            };
+        }
+        self.expression_not_boolean(a)
+    }
+
+    /// Where and why operand `a`, an expression of numbers and maths (`$n +
+    /// 0`, #3553), is not true or false: at the first reference in it, or,
+    /// with none, at what holds the condition. None for one reference, for
+    /// one holding a text, which is compared, or refused, as a text, and
+    /// for one holding a value the records don't tell the type of.
+    fn expression_not_boolean(&self, a: &Operand) -> Option<(Option<NodeId>, String)> {
+        let toks = &self.toks[a.span.clone()];
+        let other = |t: &Token| {
+            matches!(t, Token::Cell(p)
+                if self.kind_of(*p).is_none_or(|k| k.kind == ValueKind::Text))
+        };
+        if matches!(toks, [] | [Token::Cell(_)])
+            || toks.iter().any(other)
+            || self.is_telling_call(&a.span)
+        {
+            return None;
+        }
+        let at = toks.iter().find_map(|t| match t {
+            Token::Cell(p) => self.kind_of(*p).map(|k| k.node),
+            _ => None,
+        });
+        let message = "a number or a math is read as true or false, which it is not: to test it, write a comparison such as `$n != 0`";
+        Some((at, message.to_string()))
     }
 
     /// Where and why operand `a` is not true or false, when it is surely
     /// a value of another type: a reference to a number, a math or a text
     /// alone, or a literal number (VALUES-1.4).
-    fn not_boolean(&self, a: &Operand) -> Option<(NodeId, String)> {
+    fn not_boolean(&self, a: &Operand) -> Option<(Option<NodeId>, String)> {
         match &self.toks[a.span.clone()] {
             [Token::Cell(p)] => {
                 let k = self.kind_of(*p)?;
                 match k.kind {
                     ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point => {
                         let display = self.dast.macro_display(k.node);
-                        Some((k.node, not_a_boolean(&display, k.kind)))
+                        Some((Some(k.node), not_a_boolean(&display, k.kind)))
                     }
                     ValueKind::Boolean | ValueKind::List => None,
                 }
             }
-            [Token::Num(v)] => self.src.0.first().map(|&n| {
-                (
-                    n,
-                    format!("`{v}` is a number, not true or false: write `true` or `false`"),
-                )
-            }),
+            [Token::Num(v)] => Some((
+                None,
+                format!("`{v}` is a number, not true or false: write `true` or `false`"),
+            )),
             _ => None,
         }
     }
@@ -1697,6 +1933,9 @@ impl<'t> CondParser<'t> {
     /// A parenthesized condition, or a comparison of two operands, or a
     /// lone operand.
     fn cmp(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
+        if let Some(held) = self.condition_first(cp, wiring)? {
+            return Ok(held);
+        }
         if let Some(Token::LParen) = self.peek(0) {
             let close = self.matching(self.pos)?;
             // Where booleans count, `($n > 1) + 1` is an operand.
@@ -1737,13 +1976,22 @@ impl<'t> CondParser<'t> {
             }
             // A side naming a list is the set of its entries
             // (boolean.lists, #3536).
+            let post = match self.compare.syntactic {
+                true => self.compare.post,
+                false => Post::None,
+            };
             let lists = u8::from(self.names_list(&a)) | (u8::from(self.names_list(&b)) << 1);
             let (a, b) = (
-                self.symbolic(cp, wiring, &a, Post::None),
-                self.symbolic(cp, wiring, &b, Post::None),
+                self.symbolic(cp, wiring, &a, post),
+                self.symbolic(cp, wiring, &b, post),
             );
+            // An element matches as the comparison's settings say, whole.
+            let opts = crate::sym::CompareOpts {
+                partial: false,
+                ..self.compare.opts()
+            };
             let holds = wiring.hidden(Source::computed(
-                OpSpec::Sym(SymKind::SetRelation { rel, lists }),
+                OpSpec::Sym(SymKind::SetRelation { rel, lists, opts }),
                 vec![a, b],
             ));
             return Ok(if negated {
@@ -1763,10 +2011,15 @@ impl<'t> CondParser<'t> {
                     let text = wiring.hidden(Source::reference(*p));
                     let empty = cp.ar.intern_literal(self.dast, "");
                     let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+                    let text = wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::TextOnBlank),
+                        vec![text, empty],
+                    ));
                     return Ok(wiring.hidden(Source::computed(
                         OpSpec::Sym(SymKind::TextEquals {
                             case_insensitive: false,
-                            exact: false,
+                            matching: TextMatch::Answer,
+                            blanks: true,
                         }),
                         vec![text, empty],
                     )));
@@ -1803,7 +2056,7 @@ impl<'t> CondParser<'t> {
             // A lone operand holds only when it is a boolean: a number, a
             // math or a text is a type mix (VALUES-1.4).
             if let Some(mix) = self.not_boolean(&a) {
-                return Ok(two_valued(wiring, cp.ar.type_mix(mix.0, &mix.1)));
+                return Ok(two_valued(wiring, self.mix_at(cp, mix.0, &mix.1)));
             }
             if let Some(mix) = self.booleans_mixed(cp, &[&a]) {
                 return Ok(two_valued(wiring, mix));
@@ -1821,13 +2074,19 @@ impl<'t> CondParser<'t> {
             // A word, a symbol or a number written as an expression, with
             // no reference in it, is no boolean: a type mix at the tag
             // that holds it, false (VALUES-1.4, #3540, #3553).
-            if let Some(owner) = self.literal_not_boolean(&a) {
+            if self.literal_not_boolean(&a) {
                 let written = render_tokens(&self.toks[a.span.clone()]);
                 let message = format!(
                     "`{}` is not true or false: write `true` or `false`, or compare it",
                     written.trim()
                 );
-                return Ok(two_valued(wiring, cp.ar.type_mix(owner, &message)));
+                return Ok(two_valued(wiring, self.mix_at(cp, None, &message)));
+            }
+            // Nor is one with a reference in it, `$n + 0` (#3553).
+            if !self.counting
+                && let Some((node @ Some(_), message)) = self.expression_not_boolean(&a)
+            {
+                return Ok(two_valued(wiring, self.mix_at(cp, node, &message)));
             }
             let a = self.number(cp, wiring, &a);
             if when_part {
@@ -1836,6 +2095,24 @@ impl<'t> CondParser<'t> {
             return Ok(wiring.hidden(Source::computed(OpSpec::Truthy, vec![a])));
         };
         self.pos += width;
+        // A boolean compared with a condition, `$b = not $c` or
+        // `$b = ($n > 1)` (VALUES-1.3, #2992).
+        if matches!(rel, "=" | "!=")
+            && let Some(starts) = self.condition_side(self.pos)
+            && (self.is_boolean(&a.span) || starts == ConditionSide::Not)
+        {
+            let mix = self.not_boolean(&a);
+            if mix.is_none() && !self.is_boolean(&a.span) {
+                return Err(self.err("expected a value".into()));
+            }
+            let b = self.condition_operand(cp, wiring)?;
+            // What is not true or false equals no condition (VALUES-1.4).
+            if let Some((node, message)) = mix {
+                return Ok(two_valued(wiring, self.mix_at(cp, node, &message)));
+            }
+            let a = self.number(cp, wiring, &a);
+            return Ok(same_truth(wiring, a, rel, b));
+        }
         let b = self.operand(cp, wiring)?;
         let mut held = self.relate(cp, wiring, a, rel, b.clone())?;
         // A chain, `-1 < $a <= 4`, holds when each link does, every middle
@@ -1858,19 +2135,99 @@ impl<'t> CondParser<'t> {
         Ok(held)
     }
 
+    /// Whether a side of `=` starting at token `at` is a condition: `not`
+    /// and what it negates, or one in parentheses that is the whole side.
+    fn condition_side(&self, at: usize) -> Option<ConditionSide> {
+        match self.toks.get(at)? {
+            Token::Ident(w) if w.eq_ignore_ascii_case("not") => Some(ConditionSide::Not),
+            Token::LParen if !self.counting => {
+                let close = self.matching(at).ok()?;
+                let whole = match self.toks.get(close + 1) {
+                    None | Some(Token::Eq | Token::Op('&' | '|' | '!')) => true,
+                    Some(Token::Ident(w)) => ["and", "or", "xor"]
+                        .iter()
+                        .any(|k| w.eq_ignore_ascii_case(k)),
+                    Some(next) => next.closes(),
+                };
+                // Commas make it a tuple, compared as a math.
+                (whole
+                    && self.toks[at + 1..close].iter().any(is_condition_token)
+                    && !self.toks[at + 1..close].contains(&Token::Comma))
+                .then_some(ConditionSide::Parens { close })
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether the tokens in `span` are one boolean: a reference to one, or
+    /// `true` or `false`.
+    fn is_boolean(&self, span: &std::ops::Range<usize>) -> bool {
+        !matches!(self.lone(span), Lone::Other)
+    }
+
+    /// The condition that is the side of `=` at the cursor
+    /// ([`Self::condition_side`]): whether it holds, wholly.
+    fn condition_operand(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
+        // A boolean equals one that holds, not the part of it that does.
+        let partial = std::mem::replace(&mut self.compare.partial, false);
+        let held = self.not(cp, wiring);
+        self.compare.partial = partial;
+        Ok(wiring.hidden(Source::computed(OpSpec::Truthy, vec![held?])))
+    }
+
+    /// A condition in parentheses compared with a boolean after it,
+    /// `($n > 1) = $b`, or with another condition that starts with `not`;
+    /// None where the tokens at the cursor are no such comparison.
+    fn condition_first(
+        &mut self,
+        cp: &mut Planning,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Port>> {
+        let Some(ConditionSide::Parens { close }) = self.condition_side(self.pos) else {
+            return Ok(None);
+        };
+        let start = std::mem::replace(&mut self.pos, close + 1);
+        let relation = self
+            .relation()
+            .filter(|(rel, _)| matches!(*rel, "=" | "!="));
+        self.pos = start;
+        let Some((rel, width)) = relation else {
+            return Ok(None);
+        };
+        let after = close + 1 + width;
+        let not = self.condition_side(after) == Some(ConditionSide::Not);
+        // One boolean, up to what ends the side.
+        let boolean = after < self.toks.len()
+            && self.is_boolean(&(after..after + 1))
+            && self
+                .toks
+                .get(after + 1)
+                .is_none_or(|t| t.closes() || is_condition_token(t));
+        if !not && !boolean {
+            return Ok(None);
+        }
+        self.pos += 1;
+        let partial = std::mem::replace(&mut self.compare.partial, false);
+        let held = self.or(cp, wiring);
+        self.compare.partial = partial;
+        let held = wiring.hidden(Source::computed(OpSpec::Truthy, vec![held?]));
+        if self.pos != close {
+            return Err(self.err("missing ')'".into()));
+        }
+        self.pos = after;
+        let other = if not {
+            self.condition_operand(cp, wiring)?
+        } else {
+            let b = self.operand(cp, wiring)?;
+            self.number(cp, wiring, &b)
+        };
+        Ok(Some(same_truth(wiring, held, rel, other)))
+    }
+
     /// The relation the tokens at the cursor write, and how many tokens
     /// it spans.
     fn relation(&self) -> Option<(&'static str, usize)> {
-        match (self.peek(0), self.peek(1)) {
-            (Some(Token::Op('<')), Some(Token::Eq)) => Some(("<=", 2)),
-            (Some(Token::Op('>')), Some(Token::Eq)) => Some((">=", 2)),
-            (Some(Token::Op('!')), Some(Token::Eq)) => Some(("!=", 2)),
-            (Some(Token::Eq), Some(Token::Eq)) => Some(("=", 2)),
-            (Some(Token::Op('<')), _) => Some(("<", 1)),
-            (Some(Token::Op('>')), _) => Some((">", 1)),
-            (Some(Token::Eq), _) => Some(("=", 1)),
-            _ => None,
-        }
+        relation_at(&self.toks[self.pos..])
     }
 
     /// Whether `a rel b` holds: one link of a comparison.
@@ -1887,14 +2244,18 @@ impl<'t> CondParser<'t> {
         if !self.counting
             && let Some(mix) = self.booleans_mixed(cp, &[&a, &b])
         {
-            return Ok(two_valued(wiring, mix));
+            return Ok(mix_compared(wiring, mix, rel));
+        }
+        // A number compared with `true` or `false` (#3539).
+        if !self.counting
+            && let Some((node, message)) = self
+                .mixed_with_word(&a, &b)
+                .or_else(|| self.mixed_with_word(&b, &a))
+        {
+            return Ok(mix_compared(wiring, self.mix_at(cp, node, &message), rel));
         }
         let mix = match (self.boolean_ref(&a), self.boolean_ref(&b)) {
             _ if self.counting => None,
-            // A number compared with `true` or `false` (#3539).
-            (None, None) => self
-                .number_and_word(&a, &b)
-                .or_else(|| self.number_and_word(&b, &a)),
             (Some(m), None) if self.not_boolean(&b).is_some() => Some(m),
             (None, Some(m)) if self.not_boolean(&a).is_some() => Some(m),
             _ => None,
@@ -1905,7 +2266,7 @@ impl<'t> CondParser<'t> {
                 Some(k) if k.kind == ValueKind::Number => not_a_boolean(&display, k.kind),
                 _ => boolean_as_number(&display),
             };
-            return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
+            return Ok(mix_compared(wiring, cp.ar.type_mix(m, &message), rel));
         }
         // A text compared alone is compared as a text, never as the number
         // it writes (VALUES-1.4): ordered, it can never hold, a type mix; `=` and
@@ -2093,6 +2454,18 @@ impl<'t> CondParser<'t> {
             }
             self.pos += 1;
         }
+        // Parentheses around one boolean say nothing: `($b) = true`.
+        let mut span = start..self.pos;
+        while span.len() > 2
+            && self.toks[span.start] == Token::LParen
+            && self.matching(span.start).ok() == Some(span.end - 1)
+        {
+            span = span.start + 1..span.end - 1;
+        }
+        if span.len() == 1 && self.is_boolean(&span) {
+            let numeric = self.numeric_of(cp, span.clone())?;
+            return Ok(Operand { span, numeric });
+        }
         // A call that tells a boolean, alone, is `cmp`'s to read.
         let alone = self.is_telling_call(&(start..self.pos))
             && self.relation().is_none()
@@ -2208,21 +2581,21 @@ impl<'t> CondParser<'t> {
         cp.sym_operand(wiring, text, post)
     }
 
-    /// The tag holding the condition, when operand `a`, standing alone
-    /// where a boolean is read, is written with no reference and is not
-    /// `true` or `false`: a word, a symbol or a number.
-    fn literal_not_boolean(&self, a: &Operand) -> Option<NodeId> {
+    /// Whether operand `a`, standing alone where a boolean is read, is
+    /// written with no reference and is not `true` or `false`: a word, a
+    /// symbol or a number.
+    fn literal_not_boolean(&self, a: &Operand) -> bool {
         let toks = &self.toks[a.span.clone()];
-        if toks.iter().any(|t| matches!(t, Token::Cell(_)))
-            || matches!(toks, [Token::Ident(w)]
+        !toks.iter().any(|t| matches!(t, Token::Cell(_)))
+            && !matches!(toks, [Token::Ident(w)]
                 if w.eq_ignore_ascii_case("true") || w.eq_ignore_ascii_case("false"))
-        {
-            return None;
-        }
-        let first = *self.src.0.first()?;
-        let d = self.dast;
-        NodeId::below(d.len())
-            .find(|&k| d.kind(k) == NodeKind::Element && d.children(k).contains(&first))
+    }
+
+    /// A type mix at reference `node`; at the whole tag or attribute that
+    /// holds the condition where it is of what is written there (VALUES-1.4,
+    /// #4485).
+    fn mix_at(&self, cp: &mut Planning, node: Option<NodeId>, message: &str) -> Source {
+        mix_in(cp, self.src.0, node, message)
     }
 
     /// Whether operand `a` is one reference to a list.
@@ -2268,12 +2641,32 @@ impl<'t> CondParser<'t> {
     }
 }
 
+/// Whether two sides that are each true or false are the same (`rel` is
+/// `=`) or not.
+fn same_truth(wiring: &mut ElemWiring, a: Port, rel: &str, b: Port) -> Port {
+    let same = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
+    match rel {
+        "=" => same,
+        _ => wiring.hidden(Source::computed(OpSpec::Not, vec![same])),
+    }
+}
+
 /// A condition holding a type mix (a blank) as a hidden port of `wiring`:
 /// it reports its blank, and does not hold (VALUES-1.3: a boolean is never
 /// blank).
 fn two_valued(wiring: &mut ElemWiring, blank: Source) -> Port {
     let blank = wiring.hidden(blank);
     wiring.hidden(Source::computed(OpSpec::Truthy, vec![blank]))
+}
+
+/// A comparison by `rel` with a type mix (a blank) on a side: a blank
+/// equals nothing, so only `!=` holds (VALUES-1.3).
+fn mix_compared(wiring: &mut ElemWiring, blank: Source, rel: &str) -> Port {
+    let held = two_valued(wiring, blank);
+    match rel {
+        "!=" => wiring.hidden(Source::computed(OpSpec::Not, vec![held])),
+        _ => held,
+    }
 }
 
 /// Where a condition holding a text value is planned from, for its
@@ -2381,6 +2774,19 @@ fn split_connective(s: &str, word: &str, sym: &str) -> Vec<String> {
     parts
 }
 
+/// Whether placeholder `k` of `spelled` stands only as `isblank($t)`, which
+/// the general parser reads.
+fn only_in_isblank(spelled: &str, k: usize) -> bool {
+    let lower = spelled.to_ascii_lowercase();
+    let at = format!("\u{0}{k}\u{0}");
+    lower.match_indices(&at).all(|(i, _)| {
+        let before = lower[..i].trim_end();
+        let after = lower[i + at.len()..].trim_start();
+        (before.strip_suffix('(')).is_some_and(|b| b.trim_end().ends_with("isblank"))
+            && after.starts_with(')')
+    })
+}
+
 /// The placeholder indices in `s`.
 fn placeholders(s: &str) -> impl Iterator<Item = usize> + '_ {
     s.split('\u{0}')
@@ -2485,6 +2891,20 @@ fn split_set_relation(s: &str) -> Option<(String, &'static str, String)> {
     (!lhs.is_empty() && !rhs.is_empty()).then(|| (lhs.to_string(), rel, rhs.to_string()))
 }
 
+/// The comparison `toks` start with, and how many of them write it.
+fn relation_at(toks: &[Token]) -> Option<(&'static str, usize)> {
+    match toks {
+        [Token::Op('<'), Token::Eq, ..] => Some(("<=", 2)),
+        [Token::Op('>'), Token::Eq, ..] => Some((">=", 2)),
+        [Token::Op('!'), Token::Eq, ..] => Some(("!=", 2)),
+        [Token::Eq, Token::Eq, ..] => Some(("=", 2)),
+        [Token::Op('<'), ..] => Some(("<", 1)),
+        [Token::Op('>'), ..] => Some((">", 1)),
+        [Token::Eq, ..] => Some(("=", 1)),
+        _ => None,
+    }
+}
+
 /// Tokens that only appear in conditions, never in their math operands.
 fn is_condition_token(t: &Token) -> bool {
     match t {
@@ -2537,6 +2957,7 @@ fn render_tokens(toks: &[Token]) -> String {
             Token::Ident(s) => s.clone(),
             Token::Cell(p) => crate::sym::engine::leaf_name(p.get(), false),
             Token::Op(c) => c.to_string(),
+            Token::Factorial => "!".into(),
             Token::LParen => "(".into(),
             Token::RParen => ")".into(),
             Token::Comma => ",".into(),
@@ -2555,4 +2976,30 @@ enum Lone {
     Boolean(RefId),
     Literal(bool),
     Other,
+}
+
+/// A type mix in the condition content `nodes` writes: at reference `node`,
+/// or at the whole tag or attribute that holds it.
+fn mix_in(cp: &mut Planning, nodes: &[NodeId], node: Option<NodeId>, message: &str) -> Source {
+    if let Some(node) = node {
+        return cp.ar.type_mix(node, message);
+    }
+    let d = cp.rd.dast;
+    let Some(&first) = nodes.first() else {
+        return Source::constant(crate::program::MISSING);
+    };
+    let elements = || NodeId::below(d.len()).filter(|&n| d.kind(n) == NodeKind::Element);
+    if let Some(tag) = elements().find(|&n| d.children(n).contains(&first)) {
+        return cp.ar.type_mix(tag, message);
+    }
+    let written = elements()
+        .flat_map(|n| d.attrs(n).map(move |a| (n, a)))
+        .find(|&(_, a)| d.attr_children(a).contains(&first));
+    let Some((n, a)) = written else {
+        return cp.ar.type_mix(first, message);
+    };
+    let mut w = crate::Diagnostic::warning("doenet-w0203", Some(n), message.to_string());
+    w.attribute = Some(d.attr_name(a).to_string());
+    cp.ar.report(w);
+    Source::constant(crate::program::MISSING)
 }

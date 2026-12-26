@@ -65,6 +65,10 @@ type PolylineData = {
  * where it has them, and an equilibrium curve is
  * dashed while it is unstable, which a click on a switchable one switches.
  */
+/** A vertex's coordinate as JSXGraph draws it: NaN, a gap, where the core
+ * sends none. */
+const coordinate = (v: unknown) => (typeof v === "number" ? v : Number.NaN);
+
 export const PolylineInGraph: BasicComponent<PolylineData> = ({
     node,
     htmlId,
@@ -261,8 +265,11 @@ function Curve({
                 highlightFillColor: color,
                 highlightStrokeColor: color,
             };
-            curve.dataX = numericalVertices.map(([x]) => x);
-            curve.dataY = numericalVertices.map(([, y]) => y);
+            // A sample the core has no value for (a function at an open
+            // end of its domain) is null: NaN breaks the curve there, where
+            // JSXGraph would read a null as 0 and draw down to the axis.
+            curve.dataX = numericalVertices.map(([x]) => coordinate(x));
+            curve.dataY = numericalVertices.map(([, y]) => coordinate(y));
             const dash = dashed ? 2 : 0;
             if (curve.getAttribute("dash") !== dash) {
                 curve.setAttribute({ dash });

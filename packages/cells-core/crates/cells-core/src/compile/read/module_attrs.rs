@@ -3,6 +3,7 @@
 //! `<moduleAttributes>` holds is that component's content.
 
 use crate::compile::*;
+use crate::dast::Rejected;
 
 /// Reading a module's attributes: which attribute, if any, is an element's
 /// content. Read-only.
@@ -55,7 +56,7 @@ impl Reader<'_> {
             if row.node != NodeId::NONE && is_extend(row) && !through_extend {
                 return None;
             }
-            if let Some(written) = self.written_module_attr(t, module, e) {
+            if let Some(written) = self.written_module_attr(ar, t, module, e) {
                 // An attribute whose reference names the component it would
                 // give the content of is left unread, which reports it
                 // (NAMES-1.5, NAMES-1.7): the component keeps its default.
@@ -74,6 +75,51 @@ impl Reader<'_> {
         (original != e)
             .then(|| self.module_attr_from(ar, t, original, true))
             .flatten()
+    }
+
+    /// The attribute whose content is the children of element `e`, read as
+    /// its text (a `<label>`), and the module `e` is in, which writes it
+    /// (ADR 0117, #4207). A clone whose module writes none
+    /// has its original's, so none are given here. Finding it marks the
+    /// attribute read.
+    pub(in crate::compile) fn module_children(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(ElemId, AttrId)> {
+        let elems = &self.outlined(t).elems;
+        let el = &elems[e.index()];
+        let def = el.component_type.def();
+        // One made from another shows that one's.
+        let made = el.extend.is_some() && !el.cloned;
+        if el.name == StrId::NONE
+            || made
+            || !def.flags.container
+            || def.reads_as != Some(Role::TextValue.ty())
+            || !self.declares_module_attr(ar, t, e)
+        {
+            return None;
+        }
+        let module = self.module_holding(ar, t, e)?;
+        let a = self.written_module_attr(ar, t, module, e)?;
+        let d = self.dast;
+        // A component named inside the default would be named by nothing:
+        // the attribute is left unread, which reports it.
+        let mut within = d.children(self.clone_source(ar, t, e)?).to_vec();
+        while let Some(n) = within.pop() {
+            if d.kind(n) == NodeKind::Element {
+                if d.attr_peek(n, "name").is_some() {
+                    return None;
+                }
+                within.extend(d.children(n));
+            }
+        }
+        if self.attr_reads_itself(ar, t, e, a).is_some() {
+            return None;
+        }
+        d.attr(elems[module.index()].node, d.attr_name(a))?;
+        Some((module, a))
     }
 
     /// The component of `module`'s `<moduleAttributes>` that declares an
@@ -116,9 +162,15 @@ impl Reader<'_> {
         d.attr_children(a).iter().find_map(|&n| {
             let path = d.macro_path(n);
             let (&first, rest) = path.split_first()?;
-            let mut at = self.lookup(t, scope, first).ok()??.1;
+            // A name of an outer template (an iteration's value, what is
+            // outside the repeat) is none of this one's.
+            let here = |s: ElemId, name| match self.lookup(t, s, name).ok()?? {
+                (0, at) => Some(at),
+                _ => None,
+            };
+            let mut at = (self.owners_child(t, scope, n, first)).or_else(|| here(scope, first))?;
             for &part in rest {
-                at = self.lookup(t, at, part).ok()??.1;
+                at = here(at, part)?;
             }
             (at == e).then_some(path.len() == 1)
         })
@@ -132,8 +184,15 @@ impl Reader<'_> {
 
     /// The attribute `module`, as written, writes of element `e`'s name;
     /// none on a clone or an `extend`. Matched exactly (NAME-0, D51), as
-    /// the current core does, else in another case (NAMES-2.2).
-    fn written_module_attr(&self, t: TemplateId, module: ElemId, e: ElemId) -> Option<AttrId> {
+    /// the current core does, else in another case (NAMES-2.2). One whose
+    /// value `e` can't take is as not written ([`Self::unfit_for_module`]).
+    fn written_module_attr(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        module: ElemId,
+        e: ElemId,
+    ) -> Option<AttrId> {
         let elems = &self.outlined(t).elems;
         let row = &elems[module.index()];
         if row.node == NodeId::NONE || is_extend(row) {
@@ -149,6 +208,50 @@ impl Reader<'_> {
                 d.attrs(row.node)
                     .find(|&a| d.attr_name(a).eq_ignore_ascii_case(name))
             })
+            .filter(|&a| self.unfit_for_module(ar, t, e, a).is_none())
+    }
+
+    /// Why the value attribute `a` gives element `e`, which a module's
+    /// attributes declare, is none `e` takes, so that `a` is read as not
+    /// written (module.types, PLACEMENT-1.3, DIAGNOSTICS-2.8): empty,
+    /// which only a text and a list have as a value (a boolean written
+    /// bare is true), or literal text that is no number or no boolean.
+    pub(in crate::compile) fn unfit_for_module(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        a: AttrId,
+    ) -> Option<Rejected> {
+        let d = self.dast;
+        let tag = d.str(self.clone_source(ar, t, e)?);
+        if d.attr_is_blank(a) {
+            let bare = d.attr_children(a).is_empty();
+            let has_one = matches!(tag, "text" | "list")
+                || (ComponentType::from_tag(tag))
+                    .is_some_and(|ty| ty.reads_as() == Some(Role::TextValue.ty()))
+                || tag.ends_with("List")
+                || tag == "boolean" && bare;
+            return (!has_one).then_some(Rejected::Blank);
+        }
+        let text = self.attr_text(a)?;
+        let text = text.trim();
+        match tag {
+            "number" | "integer" => {
+                let mut engine = crate::sym::Engine::new();
+                let reads = crate::compile::ir::expr::number_as_math(text).is_some()
+                    || super::scientific_literal(text).is_some()
+                    || engine
+                        .parse(text)
+                        .is_ok_and(|h| !engine.evaluate(h, None).is_nan());
+                (!reads).then_some(Rejected::Number)
+            }
+            "boolean" => (!["true", "false"]
+                .iter()
+                .any(|b| b.eq_ignore_ascii_case(text)))
+            .then_some(Rejected::Boolean),
+            _ => None,
+        }
     }
 
     /// Where the module attribute that is element `e`'s content is read
@@ -182,7 +285,7 @@ impl Reader<'_> {
             return row.name_scope;
         };
         if row.node != NodeId::NONE {
-            return match self.written_module_attr(t, module, e) {
+            return match self.written_module_attr(ar, t, module, e) {
                 Some(_) => row.name_scope,
                 None => self.module_attr_scope(ar, t, original),
             };
@@ -270,6 +373,7 @@ impl Reader<'_> {
         if el.node != NodeId::NONE {
             let parent = el.name_scope;
             if parent == ROOT_SCOPE
+                || el.name == StrId::NONE
                 || !elems[parent.index()]
                     .component_type
                     .plays(Role::ModuleAttributes)

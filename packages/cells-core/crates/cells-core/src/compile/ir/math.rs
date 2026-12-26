@@ -120,6 +120,9 @@ pub(crate) enum SymText {
     },
     /// One reference's leaf alone.
     Leaf(RefId),
+    /// One reference's leaf alone, a value of a repeat's `for` read as math
+    /// beside others: a change to the value goes through it.
+    Piece(RefId),
     /// Text the compile spelled already (a condition's operand).
     Spelled(String),
     /// Spelled text read with options (a math list's entry mixing text
@@ -135,7 +138,7 @@ impl SymText {
     pub(crate) fn plans(&self) -> Vec<RefId> {
         match self {
             SymText::Nodes { plans, .. } => plans.to_vec(),
-            SymText::Leaf(p) => vec![*p],
+            SymText::Leaf(p) | SymText::Piece(p) => vec![*p],
             SymText::Spelled(text) | SymText::SpelledAs(text, _) => text
                 .split(|c: char| !c.is_ascii_alphanumeric())
                 .filter_map(|w| w.strip_prefix("cellN").or_else(|| w.strip_prefix("cellM")))
@@ -169,7 +172,7 @@ impl SymText {
                 }
                 text
             }
-            SymText::Leaf(p) => leaf(*p),
+            SymText::Leaf(p) | SymText::Piece(p) => leaf(*p),
             SymText::Spelled(text) | SymText::SpelledAs(text, _) => text.clone(),
         }
     }
@@ -227,8 +230,11 @@ impl SymText {
 pub(crate) enum ParsedMath {
     /// A math: one expression.
     Expr(ExprId),
-    /// A point or a tuple: an expression per entry.
+    /// A tuple of what it names: an expression per entry.
     Entries(Vec<ExprId>),
+    /// A tuple whose text names nothing: one expression, which takes any
+    /// value (#3480), and one per entry, as written.
+    Held(ExprId, Vec<ExprId>),
     /// Lists and values in brackets, `($l, x)` (LISTS-2.9): the brackets,
     /// and an expression per part, the lists as the references they are.
     Bracketed(crate::sym::Brackets, Vec<BracketPart>),

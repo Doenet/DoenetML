@@ -9,6 +9,7 @@
 //! ancestor share keys neither.
 
 use crate::fx::HashMap;
+use crate::order::InOrder as _;
 
 use serde_json::{Value, json};
 
@@ -161,6 +162,10 @@ impl Seal<'_> {
                     // carries the name.
                     let name = (el.name != StrId::NONE)
                         .then(|| self.dast.strings.get(el.name).trim())
+                        // Nor one that isn't a name (`name=" "`, `name="p#1"`,
+                        // each an error), which may be spelled as the key
+                        // of an element with none.
+                        .filter(|s| !s.is_empty() && !s.contains(['.', '#', '+', '[']))
                         .filter(|s| {
                             self.names
                                 .id(s)
@@ -310,6 +315,25 @@ impl Keys {
             .map(|n| n.into_owned())
     }
 
+    /// How many of the ports of `key` are public.
+    pub(crate) fn public_ports(&self, key: ElemKey) -> u32 {
+        self.n_public[key.index()]
+    }
+
+    /// Each key's hidden ports that have a name, in order, with it.
+    pub(crate) fn hidden_names(&self) -> HashMap<ElemKey, Vec<(u32, &str)>> {
+        let mut out: HashMap<ElemKey, Vec<(u32, &str)>> = HashMap::default();
+        #[allow(clippy::iter_over_hash_type, reason = "each key's are sorted below")]
+        for (&(key, port), name) in &self.hidden {
+            out.entry(key).or_default().push((port, name));
+        }
+        #[allow(clippy::iter_over_hash_type, reason = "each is sorted by itself")]
+        for ports in out.values_mut() {
+            ports.order();
+        }
+        out
+    }
+
     /// Whether the slot of `key` saved as `prop` is view state: a graph's
     /// own bounds, which only pan and zoom write.
     pub(crate) fn is_view(&self, key: ElemKey, prop: &str) -> bool {
@@ -340,7 +364,7 @@ impl Keys {
             return Some(port);
         }
         // A named sequence's entry (an answer's `submittedIndices2`).
-        if component_type.given_coords().is_some()
+        if component_type.has_list_ports()
             && let Some(port) = component_type
                 .shape()
                 .sequence_slot_named(self.n_public[key.index()] as usize, name)

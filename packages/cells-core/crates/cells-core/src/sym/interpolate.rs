@@ -6,6 +6,7 @@
 //! and last extended to the infinite ends. Its pieces are expressions in
 //! the function's variable on domains (ADR 0049).
 
+use crate::order::InOrder as _;
 use math_expressions as me;
 use me::Expr;
 use me::expr::SeqKind;
@@ -45,6 +46,15 @@ impl Kind {
             Kind::Point => 3.0,
         }
     }
+}
+
+/// Added to a point's [`code`] where it is past the end of the list of a
+/// live length it is an entry of: no point is given there.
+pub(crate) const NO_POINT: f64 = 32.0;
+
+/// Whether a code has [`NO_POINT`].
+pub(crate) fn no_point(code: f64) -> bool {
+    code.is_finite() && code as i64 & 32 != 0
 }
 
 /// The code of a given point's kind and which of its `x`, `y` and slope
@@ -123,8 +133,8 @@ fn interpolation_points(given: &[Given], xscale: f64, yscale: f64) -> Option<Vec
             }
         }
     }
-    with_x.sort_by(|a, b| a.x.total_cmp(&b.x));
-    without_x.sort_by(|a, b| num(a.y).total_cmp(&num(b.y)));
+    with_x.order_by(|a, b| a.x.total_cmp(&b.x));
+    without_x.order_by(|a, b| num(a.y).total_cmp(&num(b.y)));
 
     let mut x_prev = f64::NEG_INFINITY;
     for p in &with_x {
@@ -651,10 +661,12 @@ pub(crate) const PIECE_OUT: usize = 5;
 /// coefficients ([`Engine::interpolate`]).
 pub(crate) const HEAD_OUT: usize = 3;
 
-/// The most pieces a spline through `n` prescribed points has: each adds
-/// itself and at most two points before it, and the ends one each.
-pub(crate) const fn max_pieces(n: usize) -> usize {
-    3 * n + 1
+/// The most pieces a spline through `n` prescribed points, `extrema` of
+/// them maxima, minima or extrema, has: with any of those each point adds
+/// itself and at most two points before it, else itself alone, and the
+/// ends one each.
+pub(crate) const fn max_pieces(n: usize, extrema: usize) -> usize {
+    if extrema == 0 { n + 1 } else { 3 * n + 1 }
 }
 
 impl Engine {
@@ -690,6 +702,23 @@ impl Engine {
         } else {
             1.0
         };
+        // A point that is missing makes the function a blank everywhere
+        // (VALUES-2.3): one piece, the blank.
+        let missing = |v: Option<f64>| v.is_some_and(crate::program::is_blank_number);
+        if given.iter().any(|g| missing(g.x) || missing(g.y)) {
+            let ends = [f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
+            let mut piece = vec![Expr::Blank];
+            piece.extend(ends.map(number));
+            let list = Expr::Seq(SeqKind::List, vec![Expr::Seq(SeqKind::Tuple, piece)]);
+            whole[0] = self.store(list).to_value();
+            let none = Expr::Seq(SeqKind::List, Vec::new());
+            whole[1..].fill(self.store(none).to_value());
+            if let Some(cells) = out.as_chunks_mut::<PIECE_OUT>().0.first_mut() {
+                cells[0] = self.blank().to_value();
+                cells[1..].copy_from_slice(&ends);
+            }
+            return;
+        }
         let Some(pts) = interpolation_points(given, xscale, yscale) else {
             for cell in whole.iter_mut() {
                 *cell = self.store(Expr::Seq(SeqKind::List, Vec::new())).to_value();

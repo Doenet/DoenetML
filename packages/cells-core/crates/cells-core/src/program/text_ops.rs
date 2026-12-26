@@ -172,6 +172,18 @@ pub fn split(text: &str, by: SplitBy) -> Vec<String> {
     }
 }
 
+/// What `text` gives a list of texts it is joined into: a list's items,
+/// each trimmed, or itself, one item.
+pub(crate) fn joined_items(text: &str, list: bool) -> Vec<String> {
+    match list {
+        true => split(text, SplitBy::ListEntry)
+            .iter()
+            .map(|item| item.trim().to_string())
+            .collect(),
+        false => vec![text.trim().to_string()],
+    }
+}
+
 /// The items of `text` as a text's `list` reads them (#2988, text.list):
 /// split at each comma outside brackets (`( [ {` and `⟨`, any closer
 /// closing any opener), each trimmed; when the brackets don't balance,
@@ -514,39 +526,91 @@ mod tests {
     }
 }
 
+/// English's samples for [`group_leading_number`].
+pub(crate) const ENGLISH_NUMBERS: &str = "1,111,111.1\n-1,111,111.1";
+
 /// `text` with the decimal number it begins with (`-?\d+(\.\d+)?`)
-/// grouped in threes by commas, every digit kept, the rest as written, as
-/// the current core's `<intComma>` (`IntComma.js`, `formatDecimalString`
-/// in English): `1234567.50 m` is `1,234,567.50 m`; text that begins with
-/// no number is itself.
-pub(crate) fn group_leading_number(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let sign = usize::from(bytes.first() == Some(&b'-'));
-    // The fraction digits after a point are kept as written, so only the
-    // integer digits are read.
-    let whole = bytes[sign..]
-        .iter()
-        .take_while(|b| b.is_ascii_digit())
-        .count();
-    if whole == 0 {
+/// grouped as `samples` is, every digit kept, the rest as written, as the
+/// current core's `<intComma>` (`IntComma.js`, `formatDecimalString`):
+/// `1234567.50 m` is `1,234,567.50 m`; text that begins with no number is
+/// itself. `samples` is a number of ones as the document's language writes
+/// it, two separators in its whole part at least and one digit after its
+/// point, and on a second line the same number negative: what stands
+/// before its digits, between its groups and at its point, and how long
+/// its last group and the others are, is read off it. One that is not
+/// that leaves the text as written.
+pub(crate) fn group_leading_number(text: &str, samples: &str) -> String {
+    let digits = |s: &str| s.bytes().take_while(u8::is_ascii_digit).count();
+    let unsigned = text.strip_prefix('-').unwrap_or(text);
+    let sample = (samples.split('\n')).nth(usize::from(unsigned.len() < text.len()));
+    let (whole, rest) = unsigned.split_at(digits(unsigned));
+    let pattern = sample.and_then(|sample| {
+        let (start, end) = (sample.find('1')?, sample.rfind('1')?);
+        let number = &sample[start..end];
+        let whole = &number[..number.rfind('1')? + 1];
+        let last = whole.len() - whole.trim_end_matches('1').len();
+        let before = &whole[..whole.len() - last];
+        let between = &before[before.rfind('1')? + 1..];
+        let before = before.strip_suffix(between)?;
+        let others = before.len() - before.trim_end_matches('1').len();
+        Some((
+            &sample[..start],
+            between,
+            &number[whole.len()..],
+            last,
+            others,
+        ))
+    });
+    let Some((prefix, between, point, last, others)) = pattern.filter(|_| !whole.is_empty()) else {
         return text.to_string();
-    }
-    let integer = &text[sign..sign + whole];
-    let mut grouped = String::with_capacity(text.len() + whole / 3);
-    grouped.push_str(&text[..sign]);
-    for (i, d) in integer.char_indices() {
-        if i > 0 && (whole - i) % 3 == 0 {
-            grouped.push(',');
+    };
+    let mut grouped = String::with_capacity(text.len() + whole.len());
+    grouped.push_str(prefix);
+    for (i, d) in whole.char_indices() {
+        let left = whole.len() - i;
+        if i > 0 && left >= last && (left - last) % others == 0 {
+            grouped.push_str(between);
         }
         grouped.push(d);
     }
-    grouped.push_str(&text[sign + whole..]);
+    match rest.strip_prefix('.').filter(|r| digits(r) > 0) {
+        Some(fraction) => {
+            grouped.push_str(point);
+            grouped.push_str(fraction);
+        }
+        None => grouped.push_str(rest),
+    }
     grouped
 }
 
 #[cfg(test)]
 mod group_tests {
-    use super::group_leading_number as g;
+    use super::{ENGLISH_NUMBERS, group_leading_number};
+
+    fn g(text: &str) -> String {
+        group_leading_number(text, ENGLISH_NUMBERS)
+    }
+
+    /// As other languages write it, from a sample of each: Spanish, Hindi,
+    /// Swedish, whose minus is not `-`, and Arabic, with a mark before it.
+    #[test]
+    fn a_language_writes_its_own_separators() {
+        let es = "1.111.111,1\n-1.111.111,1";
+        assert_eq!(group_leading_number("25236501.35 m", es), "25.236.501,35 m");
+        assert_eq!(group_leading_number("-1000.", es), "-1.000.");
+        let hi = "11,11,111.1\n-11,11,111.1";
+        assert_eq!(group_leading_number("25236501.35", hi), "2,52,36,501.35");
+        assert_eq!(group_leading_number("100", hi), "100");
+        let sv = "1\u{a0}111\u{a0}111,1\n\u{2212}1\u{a0}111\u{a0}111,1";
+        assert_eq!(
+            group_leading_number("-1234.50", sv),
+            "\u{2212}1\u{a0}234,50"
+        );
+        let ar = "1,111,111.1\n\u{200e}-1,111,111.1";
+        assert_eq!(group_leading_number("-1234", ar), "\u{200e}-1,234");
+        // No sample at all: as written.
+        assert_eq!(group_leading_number("-1234.5", "x"), "-1234.5");
+    }
 
     /// As the current core's `<intComma>` in English: the number a text
     /// begins with grouped, every digit and the rest kept.

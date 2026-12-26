@@ -227,7 +227,7 @@ fn a_tuple_holds_its_entries_as_written() {
         ("<math>(e^$n, 1)</math>", "(e², 1)"),
         (
             r#"<group name="g"><math>x</math> y</group> <math>(2$g, 1)</math>"#,
-            "x y (2 x, 1)",
+            "x y (2 x y, 1)",
         ),
         (
             r#"<math>($M, 2$M)</math><mathInput name="M" prefill="x+1"/>"#,
@@ -414,4 +414,23 @@ fn a_shape_reads_the_number_of_a_symbolic_entry() {
             assert_eq!(reference::check(&doc), None);
         }
     }
+}
+
+/// An entry of a tuple is the math it writes (math.content), `6/4` and not
+/// 3/2 or 1.5, wherever it is read; a point simplifies it. A shape with the
+/// math in it reads an entry's number, no number for one with a symbol.
+#[test]
+fn an_entry_of_a_tuple_is_as_written() {
+    let doc = load(
+        r#"<math name="m">(6/4, 2+3, sqrt(4), -6/4)</math><math name="p">(6/4,-6/4)</math><graph><point name="P">$p</point>
+        <vector name="v"><math>(6/4,2)</math></vector><vector name="w"><math>(x,2)</math></vector></graph>
+        <p name="t">$m[1]|<math>$m[1]+1</math>|<number>$m[1]</number>|$m[2]|<math simplify>$m[2]</math>|$m[3]|<mathList>$m[4] 2</mathList>|$P|$v</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "t"),
+        "6/4|6/4 + 1|1.5|2 + 3|5|sqrt(4)|-6/4, 2|(3/2, -3/2)|(3/2, 2)"
+    );
+    assert_eq!(common::v(&doc, "v", "headX"), 1.5);
+    assert!(common::v(&doc, "w", "headX").is_nan());
 }

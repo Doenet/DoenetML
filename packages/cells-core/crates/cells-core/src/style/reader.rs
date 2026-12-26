@@ -12,6 +12,7 @@
 //! reader's values for it change nothing.
 
 use crate::fx::HashMap;
+use crate::order::InOrder as _;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -81,7 +82,7 @@ impl ReaderOverrides {
         let mut done: HashMap<*const Scope, Arc<Scope>> = HashMap::default();
         let mut scopes = HashMap::with_capacity_and_hasher(tables.scopes.len(), Default::default());
         let mut nodes: Vec<_> = tables.scopes.iter().collect();
-        nodes.sort_by_key(|(n, _)| **n);
+        nodes.order_by_key(|(n, _)| **n);
         for (&node, scope) in nodes {
             let over = done
                 .entry(Arc::as_ptr(scope))
@@ -96,6 +97,7 @@ impl ReaderOverrides {
         StyleTables {
             scopes,
             headings: tables.headings.clone(),
+            placed: tables.placed.clone(),
         }
     }
 

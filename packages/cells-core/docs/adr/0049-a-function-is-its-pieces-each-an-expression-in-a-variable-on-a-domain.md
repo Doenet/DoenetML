@@ -36,7 +36,7 @@ wave's work, so this one must not invent an interval type.
   (`compile/read/maths.rs`, `plan_interval`): one interval, `[a, b)`,
   each endpoint math text or a reference, `infinity` spelled as a word or
   `∞`. Anything else (several intervals, a reference to an interval) is
-  the warning `cells-bad-domain` and the whole line, as the current core
+  the warning `doenet-w0039` and the whole line, as the current core
   warns and uses the real line. No interval value is made.
 - **The variable is a math cell** holding its symbol, so a function in
   `q` evaluates, samples and differentiates in `q`, and a `$f` reference
@@ -114,3 +114,13 @@ its pieces.
 formula, its pieces combined into cases (`SymKind::PiecewiseCases`), which
 math reads and LaTeX writes as a `cases` environment; it is copyable and
 reads `variables`. The refusal of math reading one is gone.
+
+## Amendment (2026-12-25): a point over no point of a function's graph
+
+A point constrained to a function goes to the graph's point over it, as
+before. Where the function has no value there (`sqrt(x)` at -1), it had no
+position; it goes to the nearest point of the graph (point.constraints), and
+stays where it was asked to be when there is none near. The current core
+does so too, but looks for the nearest only over x from 0 to 1.
+`SymKind::OnFunction` gives both coordinates, and a drag writes both to the
+point asked, so the nearest is to where the point was last dragged.

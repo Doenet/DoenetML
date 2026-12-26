@@ -78,4 +78,17 @@ spec! {
         request { "P.coords" = (1, 2) }
         expect { "P.coords" = (1, 2) }
     }
+
+    case "a point held in its interior" {
+        doenet r#"<graph>
+                    <function name="f">4</function><function name="g">-x</function>
+                    <regionBetweenCurves name="r" boundaryValues="1 3">$f $g</regionBetweenCurves>
+                    <point name="P" x="2" y="9"><constrainToInterior>$r</constrainToInterior></point>
+                  </graph>"#;
+        expect { "P.coords" = (2, 4), "P.constraintUsed" = 1 }
+        request { "P.coords" = (5, -6) }
+        expect { "P.coords" = (3, -3) }
+        request { "P.coords" = (1.5, 2) }
+        expect { "P.coords" = (1.5, 2) }
+    }
 }

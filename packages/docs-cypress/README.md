@@ -33,6 +33,14 @@ From the repo root, run the tests headlessly:
 npm run test:docs-cypress
 ```
 
+The live examples on the cells core (`cypress/e2e/examples/`) run only against
+the site built with the prototype viewer, `npm run build:prototype` in
+`packages/docs-nextra` in place of `npm run build:docs`:
+
+```bash
+npm run test-cypress-docs-cells -w packages/docs-cypress
+```
+
 Or open the Cypress UI for interactive development:
 
 ```bash

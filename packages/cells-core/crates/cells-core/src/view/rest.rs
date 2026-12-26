@@ -4,15 +4,16 @@
 //! paginators, a code editor, a chart, a ref, a cascade and an animation's
 //! clock. The bridge's contracts for them (`contracts.ts`), ported.
 
+use crate::order::InOrder as _;
 use serde_json::{Value, json};
 
 use crate::document::{Child, CompIdx, Document};
 use crate::program::SAMPLES;
 
-use super::elements::{Contract, Props};
+use super::elements::{Contract, Props, props};
 use super::graph::{curve_props, run};
 use super::inputs::{input_credit, math_input_props, parsons_blocks, presentation, shown_items};
-use super::read::{Reader, children_of_type, flag, is_tag, list_cells, prop_cell};
+use super::read::{Reader, children_of_type, described_by, flag, is_tag, list_cells, prop_cell};
 use super::values::num;
 
 /// The components of type `tag` whose parent is `c`, in order: those a
@@ -49,11 +50,11 @@ fn live_cells(
 /// The style `c` is drawn in as style number `n`, its cells recorded.
 fn style_numbered(r: &mut Reader<'_>, c: CompIdx, n: f64) -> Value {
     let mut reads = Vec::new();
-    let json = r.doc.selected_style_numbered(c, n, &mut reads);
+    let style = r.doc.selected_style_numbered(c, n, &mut reads);
     for cell in reads {
         r.follow(cell);
     }
-    serde_json::from_str(&json).unwrap_or_else(|_| json!({}))
+    Value::Object(style)
 }
 
 /// The styles a chart draws in beside its `series`' own: a pie's, one a
@@ -150,17 +151,15 @@ fn chart_drawing(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             out.insert(tag.into(), text.into());
         }
     }
+    // Its title, none where its last `<title>` is hidden on its own
+    // account, as the current core's (`hiddenIgnoreParent`).
+    let hidden_title = held_of_type(r.doc, c, "title")
+        .last()
+        .is_some_and(|&k| super::read::hidden_by_hide(r, k));
     let title = r.text(c, "title");
-    if !title.is_empty() {
+    if !title.is_empty() && !hidden_title {
         out.insert("title".into(), title.into());
     }
-}
-
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
 }
 
 /// An input's presentation (its label, short description, …) and `more`.
@@ -168,6 +167,23 @@ fn input_with<const N: usize>(r: &mut Reader<'_>, c: CompIdx, more: [(&str, Valu
     let mut out = props(more);
     presentation(r, c, &mut out);
     out
+}
+
+/// The least width of box `c` of a matrix or a fraction input, in pixels:
+/// its input's `minComponentWidth` (#2996), as the current core's box, whose
+/// renderer reads its own `minWidth`.
+fn least_box_width(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    let input = doc.parent(c).and_then(|p| {
+        if is_tag(doc, p, "_matrixInputRow") {
+            doc.parent(p)
+        } else {
+            Some(p)
+        }
+    });
+    if let Some(p) = input.filter(|&p| prop_cell(doc, p, "minComponentWidth").is_some()) {
+        out.insert("minWidth".into(), r.num(p, "minComponentWidth").into());
+    }
 }
 
 /// A matrix input's box's row and column, from 1: its row's place among
@@ -193,7 +209,7 @@ fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
 }
 
 /// A short description: the text of the last `<shortDescription>` child,
-/// else the `shortDescription` attribute; trimmed, as the current core's
+/// trimmed, as the current core's
 /// graph, chart and image trim it, so one written across lines doesn't
 /// start with a newline (CORE-REQUESTS 46).
 pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
@@ -202,34 +218,38 @@ pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     // and a chart, whose children are its values, holds its apart.
     let mut at = c;
     let child = loop {
-        let mut own = children_of_type(doc, at, "shortDescription").pop();
+        let mut own = described_by(r, at, "shortDescription");
         if own.is_none() && is_tag(doc, at, "chart") {
             own = held_of_type(doc, at, "shortDescription").pop();
         }
-        if own.is_some() || doc.attr_text(at, "shortDescription").is_some() {
+        if own.is_some() {
             break own;
         }
-        match doc.components.referent(at) {
+        match doc.referent(at) {
             Some(referent) => at = referent,
             None => break None,
         }
     };
-    let text = match child {
-        // Its value: its children as text, as the current core writes
-        // them (`x²`, CORE-REQUESTS row 181).
-        Some(k)
-            if doc
-                .children(k)
-                .any(|ch| matches!(ch, crate::document::Child::Component(_)))
-                && doc.prop_cells(k, "value").is_some_and(|c| !c.is_empty()) =>
-        {
-            shown_text(r, k);
-            r.text(k, "value")
-        }
-        Some(k) => shown_text(r, k),
-        None => doc.attr_text(at, "shortDescription").unwrap_or_default(),
-    };
-    text.trim().to_string()
+    child
+        .map(|k| described_text(r, k).trim().to_string())
+        .unwrap_or_default()
+}
+
+/// The text of the `<shortDescription>` `k`.
+pub(crate) fn described_text(r: &mut Reader<'_>, k: CompIdx) -> String {
+    let doc = r.doc;
+    let shown = shown_text(r, k);
+    // Its value, where it holds more than text or extends another: its
+    // children as text, as the current core writes them (`x²`,
+    // CORE-REQUESTS row 181).
+    let composed = doc.referent(k).is_some()
+        || doc
+            .children(k)
+            .any(|ch| matches!(ch, crate::document::Child::Component(_)));
+    match composed && doc.prop_cells(k, "value").is_some_and(|c| !c.is_empty()) {
+        true => r.text(k, "value"),
+        false => shown,
+    }
 }
 
 /// The text component `k` shows, its children's composed (a
@@ -248,7 +268,7 @@ pub(crate) fn shown_text(r: &mut Reader<'_>, k: CompIdx) -> String {
         for &cell in doc.comp_cells(c) {
             r.follow(cell);
         }
-        if let Some(referent) = doc.components.referent(c) {
+        if let Some(referent) = doc.referent(c) {
             stack.push(referent);
         }
         for child in doc.children(c) {
@@ -279,7 +299,7 @@ fn media_layout(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
 /// A size attribute as CSS, as the current core's `sizeToCSS` writes
 /// one: a bare number in pixels; none when absent.
 fn size_attr(doc: &Document, c: CompIdx, name: &str) -> Option<String> {
-    let text = doc.attr_text(c, name)?;
+    let text = doc.attr_through(c, name)?;
     let text = text.trim();
     if text.is_empty() {
         return None;
@@ -399,7 +419,7 @@ fn number_line(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         .map(ast_number)
         .filter(|x| x.is_finite())
         .collect();
-    additional.sort_by(f64::total_cmp);
+    additional.order_by(f64::total_cmp);
 
     // The line as the core holds it, for a viewer's edits
     // (`numberLineEdit` in `@doenet/doenetml-core`), as the bridge sends it.
@@ -670,27 +690,8 @@ pub(crate) fn formula_definitions(
             num_outputs = outputs;
         }
     }
-    let mut end_of = |name| r.kept_prop(c, name).unwrap_or(f64::NAN);
-    let (lo, hi) = (end_of("domainMin"), end_of("domainMax"));
-    // An infinite end as the math tree writes it (`{"$": "Inf"}`), which
-    // the converter's math reads as ±∞; `null` it can't read.
-    let end = |v: f64| -> Value {
-        if v.is_infinite() {
-            json!({ "$": if v > 0.0 { "Inf" } else { "-Inf" } })
-        } else {
-            json!(v)
-        }
-    };
-    let domain = if num_inputs == 1.0 && (lo.is_finite() || hi.is_finite()) {
-        json!([[
-            "interval",
-            ["tuple", end(lo), end(hi)],
-            [
-                "tuple",
-                r.bool(c, "domainMinClosed"),
-                r.bool(c, "domainMaxClosed")
-            ]
-        ]])
+    let domain = if num_inputs == 1.0 {
+        super::graph::interval_domain(r, c, "")
     } else if num_inputs >= 2.0 {
         // An interval per input, as its `domain` holds them, where the
         // type has one (a field's, a function's of several variables).
@@ -973,14 +974,14 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     .find(|&p| doc.component_type(p).tag() == "graph")
                 {
                     let written = doc
-                        .attr_text(c, "width")
+                        .attr_through(c, "width")
                         .and_then(|w| crate::components::Length::parse(&w));
                     let size = match written {
                         Some(w) if w.absolute => w.size,
                         Some(w) => w.size / 100.0 * (r.num(graph, "xmax") - r.num(graph, "xmin")),
                         None => {
                             crate::components::containers::media::percent_width(
-                                doc.attr_text(c, "size")
+                                doc.attr_through(c, "size")
                                     .as_deref()
                                     .unwrap_or("medium")
                                     .trim(),
@@ -1176,6 +1177,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     let (rows, columns) = (r.num(c, "numRows"), r.num(c, "numColumns"));
                     // Shown unless written false: the core's default (`echo("true")`).
                     let show = super::graph::flag_or(r.doc, c, "showSizeControls", true);
+                    let width = r.num(c, "minComponentWidth");
                     let mut out = input_with(
                         r,
                         c,
@@ -1183,6 +1185,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             ("numRows", rows.into()),
                             ("numColumns", columns.into()),
                             ("showSizeControls", show.into()),
+                            ("minComponentWidth", width.into()),
                         ],
                     );
                     input_credit(r, c, &mut out);
@@ -1213,6 +1216,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             format!("row {row}, column {column}").into(),
                         );
                     }
+                    least_box_width(r, c, &mut out);
                     out
                 }),
                 ..Contract::default()
@@ -1224,7 +1228,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             "fractionInput",
             Contract {
                 props: Some(|r, c| {
-                    let mut out = input_with(r, c, []);
+                    let width = r.num(c, "minComponentWidth");
+                    let mut out = input_with(r, c, [("minComponentWidth", width.into())]);
                     input_credit(r, c, &mut out);
                     out
                 }),
@@ -1243,6 +1248,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     if let Some(parent) = r.doc.parent(c) {
                         input_credit(r, parent, &mut out);
                     }
+                    least_box_width(r, c, &mut out);
                     // Its fraction input says the credit; the box's own
                     // description stays its part.
                     out.insert(
@@ -1362,7 +1368,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             "paginatorControls",
             bare_with(|r, c| {
                 let doc = r.doc;
-                let attr = |name| doc.attr_text(c, name).map_or(Value::Null, Value::from);
+                let attr = |name| doc.attr_through(c, name).map_or(Value::Null, Value::from);
                 props([
                     ("currentPage", r.num(c, "currentPage").into()),
                     ("numPages", r.num(c, "numPages").into()),
@@ -1528,12 +1534,12 @@ pub(crate) fn doenet_image_id(source: &str) -> Option<String> {
 fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
     for name in ["authorName", "authorUrl", "imageName", "originalUrl"] {
         let value = doc
-            .attr_text(c, name)
+            .attr_through(c, name)
             .map(|t| t.trim().to_string())
             .filter(|t| !t.is_empty());
         out.insert(name.into(), value.map_or(Value::Null, Value::from));
     }
-    let codes = doc.attr_text(c, "licenseCodes");
+    let codes = doc.attr_through(c, "licenseCodes");
     out.insert(
         "licenseCodes".into(),
         codes.as_deref().map_or(Value::Null, |t| {
@@ -1545,13 +1551,13 @@ fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
         }),
     );
     let version = crate::components::containers::image::license_version(
-        doc.attr_text(c, "licenseVersion").as_deref(),
+        doc.attr_through(c, "licenseVersion").as_deref(),
     );
     let (names, urls) = crate::components::containers::image::licenses(
         codes.as_deref(),
         &version,
-        doc.attr_text(c, "licenseName").as_deref(),
-        doc.attr_text(c, "licenseUrl").as_deref(),
+        doc.attr_through(c, "licenseName").as_deref(),
+        doc.attr_through(c, "licenseUrl").as_deref(),
     );
     let (names, urls): (Vec<Value>, Vec<Value>) = (
         names.into_iter().map(Value::from).collect(),
