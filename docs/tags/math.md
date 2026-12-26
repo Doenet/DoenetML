@@ -401,12 +401,14 @@ numbers, as the tag of the same name computes its items, a fraction staying exac
 is `5/12`):
 
 - `sum`, `prod`, `mean` and `median` as sum.value, product.value, mean.value and median.middle;
-- `variance` and `std` the sample's, as variance.sample and standardDeviation.sample, `std` where
-  it is a whole number or a fraction (`std(13, 25, 1)` is 12, `std(0, 1/2, 1)` is `1/2`); of one
-  value there is none, and the function is left as written, `variance(5)`;
-- `count` the number of its arguments, as count.items: `count(3 17)` is 1;
+- `variance` and `std` the sample's, as variance.sample and standardDeviation.sample
+  (`std(13, 25, 1)` is 12, `std(0, 1/2, 1)` is `1/2`); of one value there is none, and the function
+  is left as written, `variance(5)`;
+- `count` the number of its arguments, as count.items: `count(3 17)` is 1, and a tuple or an array
+  is one argument (LISTS-1.7), so `count((1, 2, 3))` is 1 and `count((1, 2), 3)` is 2;
 - `min` and `max` the smallest and the largest, as min.value and max.value;
-- `round` to the nearest whole number, a half away from zero, as round.digits does;
+- `round` to the nearest whole number, a half away from zero, as round.digits does; with a second
+  argument `n`, to `n` decimal places, as `numDecimals` does: `round(3.14159, 1)` is 3.1;
 - `floor` and `ceil` as floor.value and ceil.value, a value within floating-point roundoff of a
   whole number counting as that number: `floor(0.29*100)` is 29;
 - `mod` the remainder, which takes the sign of the divisor, as mod.value: `mod(-7, 3)` is 2;
@@ -414,6 +416,12 @@ is `5/12`):
 
 The other functions it simplifies as it does any number (math.simplify): `sqrt(40)` is
 `2 \sqrt{10}`.
+
+An exact number that isn't a fraction, such as `pi`, `e` or `sqrt(2)`, is a number here too: a full
+simplify computes a function of it when the answer is exact (`floor(pi)` is 3, `max(pi, 3)` is
+`π`, `abs(-pi)` is `π`, `sign(-pi)` is -1), and never replaces an exact value with a rounded
+decimal: where it doesn't compute the answer exactly, the function is left as written, so
+`std(1, 2)` stays `std(1, 2)`.
 
 An argument with no numerical value leaves the function as written: `min(x, 1)` stays
 `min(x, 1)`. Each argument is one value (LISTS-1.7): a product written between two commas is one
@@ -426,11 +434,8 @@ A `<number>` reads its content as a math does and evaluates it (VALUES-2.8), so 
 functions with no `simplify`: `<number>mod(17, 3)</number>` is 2, and
 `<number>floor(0.29*100)</number>` is 29. So does a comparison in a `<boolean>`.
 
-Not stated yet: whether `gcd` and `lcm` are functions in a math; how many a `count` of a tuple is
-(`count((1, 2, 3))`); what a full simplify does with a function of an exact number that isn't a
-fraction (`floor(pi)`, `min(pi, 3)`), and with a `std` whose value isn't a fraction (`std(1, 2)`,
-which both cores leave as written); a second argument to `round`; and whether a written decimal is
-read exactly (#4720).
+Not stated yet: `gcd` and `lcm`, which are to become functions in a math later (#4830); a
+negative second argument to `round`; and whether a written decimal is read exactly (#4720).
 
 ```yaml case
 name: a function is kept as written until a full simplify computes it
@@ -698,6 +703,63 @@ expect:
 ```
 
 ```yaml case
+name: a function of an exact number is computed where the answer is exact, and otherwise left as written
+doenetML: |
+    <p><math simplify>floor(pi)</math>|<math simplify>ceil(e)</math>|<math simplify>round(pi)</math>|<math simplify>min(pi,3)</math>|<math simplify>max(pi,3)</math>|<math simplify>abs(-pi)</math>|<math simplify>sign(-pi)</math>|<math simplify>floor(sqrt(2))</math>|<math simplify>std(1,2)</math></p>
+expect:
+    shows: '3|3|3|3|\pi|\pi|-1|1|\operatorname{std}( 1, 2 )'
+expectedFailures:
+    js:
+        ref: "#4834"
+        reason: "left as written"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4835"
+        reason: "left as written"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: round with a second argument rounds to that many decimal places
+doenetML: |
+    <p><math simplify>round(3.14159,1)</math>|<math simplify>round(1234.5678,1)</math>|<math simplify>round(2.5,0)</math>|<number>round(3.14159,1)</number>|<math simplify>round(x,1)</math></p>
+expect:
+    shows: '3.1|1234.6|3|3.1|\operatorname{round}( x, 1 )'
+expectedFailures:
+    js:
+        ref: "#4832"
+        reason: "left as written; NaN in a number"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4832"
+        reason: "left as written; NaN in a number"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: LISTS-1.7
+name: a tuple or an array is one argument of count
+doenetML: |
+    <p><math simplify>count((1,2,3))</math>|<math simplify>count([3,17,5-4])</math>|<math simplify>count((1,2),3)</math>|<number>count((1,2,3))</number></p>
+expect: { shows: "1|1|2|1" }
+expectedFailures:
+    js:
+        ref: "#4836"
+        reason: "counts the tuple's entries"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4837"
+        reason: "counts the tuple's entries"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 principle: VALUES-2.8
 name: a floor or ceil in a number or a condition, of a value within roundoff of a whole number, counts it as that number
 doenetML: <p><number>floor(0.29*100)</number>|<number>ceil(0.07*100)</number>|<boolean>floor(0.29*100) = 29</boolean></p>
@@ -717,7 +779,8 @@ expectedFailures:
 
 ### math.scientific-notation: `parseScientificNotation` reads `2E3` as 2000
 
-**Statement.** In the content, `E` is a letter: `2E3` is `2` times the symbol `E3`. With
+**Statement.** In the content, `E` is a letter, with no numerical value (`e` is Euler's number):
+`2E3` is `2` times the symbol `E3`, and `<number>E</number>` is `NaN`. With
 `parseScientificNotation`, a number followed by `E` and a whole number is that power of ten: `2E3`
 is 2000, `2.5E3` is 2500 and `2E-3` is 0.002. A math written inside another takes the outer math's
 `parseScientificNotation` unless it writes its own (INHERITANCE-1.8). It is written literally
@@ -730,6 +793,23 @@ doenetML: |
     <p><math simplify>2E3+3E2</math>|<math parseScientificNotation>2E3</math>|<math parseScientificNotation>x+2E3</math>|<math parseScientificNotation>2.5E3</math>|<math parseScientificNotation>2E-3</math>|<math parseScientificNotation displaySmallAsZero="false">1E-15</math></p>
 expect:
     shows: '3 \operatorname{E2} + 2 \operatorname{E3}|2000|x + 2000|2500|0.002|1 10^{-15}'
+```
+
+```yaml case
+name: E has no numerical value
+doenetML: <p><number>E</number>|<number>E+1</number>|<isNumber>E</isNumber>|<math simplify>E+E</math>|<number>1E-300</number></p>
+expect: { shows: "NaN|NaN|false|2 E|NaN" }
+expectedFailures:
+    js:
+        ref: "#4833"
+        reason: "E is Euler's number"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4833"
+        reason: "E is Euler's number"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
