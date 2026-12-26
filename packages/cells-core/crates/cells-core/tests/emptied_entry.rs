@@ -39,3 +39,69 @@ fn a_number_keeps_its_value_when_a_reader_clears_its_input() {
         (kept.clone(), kept)
     );
 }
+
+/// A number response computed with no value (`0/0`) is recorded as NaN,
+/// and one computed from a blank as the blank, live and after a reload
+/// (VALUES-2.3, #4338).
+#[test]
+fn a_response_of_no_value_is_recorded_as_nan() {
+    let src = r#"<mathInput name="mi"/>
+<answer name="a"><award><when><number isResponse>2$mi</number> = 6</when></award></answer>
+<answer name="c"><award><when><number isResponse>0/0</number> = 1</when></award></answer>
+<p name="p">[$a.submittedResponse] [$c.submittedResponse]</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(text(&doc, "p"), "[\u{ff3f}] [\u{ff3f}]");
+    for a in ["a", "c"] {
+        let a = doc.resolve_path(a).unwrap();
+        doc.submit(a);
+    }
+    assert_eq!(text(&doc, "p"), "[\u{ff3f}] [NaN]");
+    let mut reloaded = load(src).unwrap();
+    reloaded.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(text(&reloaded, "p"), "[\u{ff3f}] [NaN]");
+}
+
+/// A boolean response with no value is recorded as false: a boolean is
+/// never blank, but a response not yet submitted is (VALUES-1.3, #4372).
+#[test]
+fn a_boolean_response_of_no_value_is_recorded_as_false() {
+    let mut doc = load(
+        r#"<number name="five">5</number><list type="boolean" name="bl">true</list>
+<answer name="a"><award><when><boolean isResponse>$bl[$five]</boolean></when></award></answer>
+<p name="p">$a.submittedResponse</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "\u{ff3f}");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(text(&doc, "p"), "false");
+}
+
+/// A condition compares an answer's text response as a text, as it does the
+/// input's: before a submission, a blank, which equals nothing (#4487).
+#[test]
+fn a_text_response_compares_in_a_condition() {
+    let mut doc = load(
+        r#"<answer name="a"><textInput name="ti"/><award>hello</award></answer>
+<p name="p"><boolean>$a.submittedResponse = hello</boolean> <boolean>$a.submittedResponse = <text/></boolean> <boolean>$a.submittedResponse = $a.currentResponse and $a.currentResponses.ti != b</boolean> <conditionalContent><case condition="$a.submittedResponse = hello">y</case><else>n</else></conditionalContent></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.message.contains("text value"))
+            .count(),
+        0
+    );
+    let a = doc.resolve_path("a").unwrap();
+    assert_eq!(text(&doc, "p"), "false false false n");
+    doc.submit(a);
+    assert_eq!(text(&doc, "p"), "false true true n");
+    let ti = doc.resolve_path("ti").unwrap();
+    let hello = doc.typed_text("hello");
+    doc.act(ti, "updateImmediateValue", &[hello]);
+    doc.act(ti, "updateValue", &[]);
+    assert_eq!(text(&doc, "p"), "false true false n");
+    doc.submit(a);
+    assert_eq!(text(&doc, "p"), "true false true y");
+}
