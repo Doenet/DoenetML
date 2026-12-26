@@ -2160,18 +2160,7 @@ impl Reader<'_> {
                             && decl.name == "credit" =>
                     {
                         let tag = d.str(node).to_string();
-                        let mut warning = crate::diagnostics::Diagnostic::warning(
-                            "doenet-w0271",
-                            Some(node),
-                            format!(
-                                "The `credit` `{text}` is not a number, so this `<{tag}>` gives no credit. Write a number from 0 to 1."
-                            ),
-                        );
-                        warning.attribute = Some("credit".to_string());
-                        warning.args = crate::diagnostics::texts(vec![
-                            ("value", text),
-                            ("componentType", tag),
-                        ]);
+                        let warning = crate::diagnostics::credit_not_a_number(node, tag, text);
                         // The record is read again where its element is
                         // planned: one warning.
                         if !ar
@@ -2202,6 +2191,9 @@ impl Reader<'_> {
                     r if decl.name == "target" => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
                     r => {
                         let v = blank_on_bad_math(ar, r)?;
+                        if decl.name == "credit" {
+                            self.warn_credit_of_blank(ar, t, node, &v);
+                        }
                         AttrValue::Scalar(self.number_of_text_ref(ar, t, v))
                     }
                 }
@@ -2736,6 +2728,13 @@ pub(in crate::compile) fn made_by_reference(d: &crate::dast::Dast, node: NodeId)
     })
 }
 
+/// Whether type `ty` is a list over a value: maths', texts' or booleans'.
+pub(in crate::compile) fn is_list_whole(ty: ComponentType) -> bool {
+    crate::components::values::over_value::is_over_value(ty)
+        || ty.plays(Role::WrittenTexts)
+        || ty.plays(Role::WrittenBooleans)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2894,11 +2893,4 @@ mod tests {
         assert_eq!(merged.child_math().unwrap()[0], NodeId::from_index(3));
         assert_eq!(merged.group(0).len(), 2);
     }
-}
-
-/// Whether type `ty` is a list over a value: maths', texts' or booleans'.
-pub(in crate::compile) fn is_list_whole(ty: ComponentType) -> bool {
-    crate::components::values::over_value::is_over_value(ty)
-        || ty.plays(Role::WrittenTexts)
-        || ty.plays(Role::WrittenBooleans)
 }

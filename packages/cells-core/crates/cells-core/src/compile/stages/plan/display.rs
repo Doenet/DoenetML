@@ -248,10 +248,22 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
                     Source::own(held?)
                 }
-                None => self.echo_reference(t, e, a, row.name, kind)?,
+                None => {
+                    let source = self.echo_reference(t, e, a, row.name, kind)?;
+                    match row.name {
+                        "displaySmallAsZero" => self.no_threshold(t, e, &source).unwrap_or(source),
+                        _ => source,
+                    }
+                }
             };
             let source = if echo.integer {
-                self.integer(t, e, source)
+                // Decimals that are no number round nothing, as digits that
+                // are none (0) do, not to a whole number.
+                let none = match row.name {
+                    "displayDecimals" => f64::NEG_INFINITY,
+                    _ => 0.0,
+                };
+                self.integer(t, e, source, none)
             } else {
                 source
             };
@@ -282,7 +294,10 @@ impl Planning<'_> {
         }
         if let Some(whole) = self.extends_by_index(t, e) {
             let holds = crate::components::HOLD_PROPS;
-            for name in (holds.into_iter()).chain(["hide", "styleNumber", "unordered"]) {
+            // What another type's build makes of the one named has the rest.
+            let lists = holds_values(component_type) || component_type.lists_points();
+            let rest = (holds.into_iter()).chain(["hide", "unordered"]);
+            for name in rest.filter(|_| lists).chain(["styleNumber"]) {
                 let pi = component_type.prop_index(name);
                 if d.attr_peek(node, name).is_none()
                     && let Some(pi) = pi
@@ -459,7 +474,13 @@ impl Planning<'_> {
                 // ports after the plan's. So is text that is not `true` or
                 // `false` (`hide="1"`, `hide="not 1"`): a type mix, with a
                 // warning at it (VALUES-1.4, #4485).
-                _ if def.name == "hide" && self.rd.single_macro(a).is_none() => {
+                // So is a setting that is true or false (`padZeros="$n=4"`).
+                _ if self.rd.single_macro(a).is_none()
+                    && (def.name == "hide"
+                        || component_type
+                            .prop_type(def.name)
+                            .is_some_and(crate::components::PropType::is_boolean)) =>
+                {
                     let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
                     let mut wiring = ElemWiring::resume(component_type, ports);
                     let held = self.plan_condition(t, scope, &mut wiring, d.attr_children(a));
@@ -479,6 +500,10 @@ impl Planning<'_> {
                     // and the setting not given.
                     if self.rd.several_in_one(&mut self.ar, t, a, &v) {
                         Source::constant(f64::NAN)
+                    } else if def.name == "displaySmallAsZero"
+                        && let Some(source) = self.no_threshold(t, e, &v)
+                    {
+                        source
                     } else if matches!(
                         def.name,
                         "displayDigits" | "displayDecimals" | "displaySmallAsZero"
@@ -497,6 +522,30 @@ impl Planning<'_> {
             self.tables[t.index()].plans[e.index()].props[pi] = source;
         }
         Ok(())
+    }
+
+    /// `source`, what a `displaySmallAsZero` is written as, where that is no
+    /// number, which leaves small numbers as they are: a boolean, a type mix
+    /// with a warning (VALUES-1.4), not a threshold of 1; and an
+    /// expression, while it is none. None for any other.
+    fn no_threshold(&mut self, t: TemplateId, e: ElemId, source: &Source) -> Option<Source> {
+        match *source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
+                if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Boolean) {
+                    return None;
+                }
+                let node = self.ar.refs[p.index()].node;
+                let message =
+                    crate::compile::read::boolean_as_number(&self.rd.dast.macro_display(node));
+                self.ar.type_mix(node, &message);
+                Some(Source::constant(0.0))
+            }
+            Source::Flow(_) => {
+                let held = self.hide(t, e, source.clone());
+                Some(Source::computed_k(OpSpec::NanTo, held, 0.0))
+            }
+            _ => None,
+        }
     }
 
     /// `source`, a setting that is true or false (`hide`), where it is one
@@ -818,7 +867,11 @@ impl Planning<'_> {
         };
         // Which a collect gathers, only the run says.
         if !matches!(whole.steps.last(), Some(Step::Item(..))) {
-            let (rt, x) = target.ok()?.1?;
+            let mut at = target.ok()?.1?;
+            if matches!(whole.steps.last(), Some(Step::Iter(_))) {
+                at = self.rd.iterations_child(at)?;
+            }
+            let (rt, x) = at;
             if !writes(rt, x) {
                 return None;
             }
@@ -828,24 +881,41 @@ impl Planning<'_> {
         Some(Source::reference(self.ar.push_ref(whole)))
     }
 
-    /// The list that the one of element `e` extends by an index only the run
-    /// knows (`<list extend="$r[$i].l"/>`), whose attributes it takes where it
+    /// What element `e` extends by an index only the run knows (`<list
+    /// extend="$r[$i].l"/>`), whose attributes it takes where it
     /// writes none (REFERENCES-1.5).
     fn extends_by_index(&mut self, t: TemplateId, e: ElemId) -> Option<RefPlan> {
         let row = self.rd.own_row(t, e);
-        let (node, scope, ty) = (row.node, row.name_scope, row.component_type);
-        if node == NodeId::NONE
-            || !holds_values(ty) && !ty.lists_points()
-            || self.rd.dast.copy_kind(node) != Some(CopyKind::Extend)
-        {
+        let (node, scope) = (row.node, row.name_scope);
+        if node == NodeId::NONE || self.rd.dast.copy_kind(node) != Some(CopyKind::Extend) {
             return None;
         }
-        let whole = self.whole_of(t, scope, node)?;
+        let lists = holds_values(row.component_type) || row.component_type.lists_points();
+        let whole = if lists {
+            self.whole_of(t, scope, node)?
+        } else {
+            row.component_type.style_prop()?;
+            let of = &self.ar.refs[row.extend?.index()];
+            let indexed = |s: &Step| matches!(s, Step::Iter(_) | Step::Item(..));
+            if of.prop.is_some() || !of.entries.is_empty() || !of.steps.iter().any(indexed) {
+                return None;
+            }
+            of.clone()
+        };
         // The one list, not the iteration that holds it. What stands for
         // those the cases of a conditional declare holds theirs.
-        let by_index = |s: &Step| matches!(s, Step::Iter(ix) | Step::Item(_, ix) if ix.constant_value().is_none());
+        let last = whole.steps.last();
+        let whole_iteration = matches!(last, Some(Step::Iter(_)));
+        // One of another type by a number, too, where that is no one element
+        // here, whose settings are read as written.
+        let by_index = |s: &Step| {
+            matches!(s, Step::Iter(ix) | Step::Item(_, ix)
+                if ix.constant_value().is_none()
+                    || !lists)
+        };
         (whole.steps.iter().any(by_index)
-            && !matches!(whole.steps.last(), Some(Step::Iter(_) | Step::Iface(..))))
+            && !(lists && whole_iteration)
+            && !matches!(last, Some(Step::Iface(..))))
         .then_some(whole)
     }
 
@@ -1578,18 +1648,18 @@ impl Planning<'_> {
     }
 
     /// `source` as an integer echo holds it ([`Echo::integer`]): rounded
-    /// as `Math.round` rounds, 0 where it is no number. A constant at once;
+    /// as `Math.round` rounds, `none` where it is no number. A constant at once;
     /// else as computed, which a tick may change.
     ///
     /// [`Echo::integer`]: crate::components::derived::Echo::integer
-    fn integer(&mut self, t: TemplateId, e: ElemId, source: Source) -> Source {
+    fn integer(&mut self, t: TemplateId, e: ElemId, source: Source, none: f64) -> Source {
         if let Source::Leaf(Leaf::Const(v)) = source {
             let v = crate::program::js_round(v);
-            return Source::constant(if v.is_nan() { 0.0 } else { v });
+            return Source::constant(if v.is_nan() { none } else { v });
         }
         let given = self.hide(t, e, source);
         let rounded = self.hide(t, e, Source::computed(OpSpec::Round, vec![given]));
-        Source::computed_k(OpSpec::NanTo, rounded, 0.0)
+        Source::computed_k(OpSpec::NanTo, rounded, none)
     }
 
     /// An echoed attribute written with references (ADR 0124): one
@@ -1711,11 +1781,27 @@ impl Planning<'_> {
         if plan.names_nothing() || plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
-        let theirs = self.rd.referent_row(rt, re);
+        let theirs = match self.rd.static_target(&self.ar, t, p) {
+            Some((rt, re)) if self.tables[rt.index()].is_box(re) => return None,
+            Some((rt, re)) => self.rd.referent_row(rt, re).component_type,
+            None if self.names_a_made_point(t, p) => return None,
+            // One a collect gathers or an index chooses: of its type.
+            None => self.rd.ref_target(&self.ar, t, p).ok()?.0?,
+        };
         let name = row.component_type.prop_defs()[pi].name;
-        (!self.tables[rt.index()].is_box(re) && theirs.component_type.prop_index(name) == Some(pi))
-            .then_some(p)
+        (theirs.prop_index(name) == Some(pi)).then_some(p)
+    }
+
+    /// Whether reference `p` names a point a shape or a list makes, which
+    /// writes nothing of its own.
+    pub(super) fn names_a_made_point(&self, t: TemplateId, p: RefId) -> bool {
+        match self.ar.refs[p.index()].steps.last() {
+            Some(Step::Item(Collection::ListPoints, _)) => true,
+            Some(Step::Iter(_)) => (self.rd.ref_target(&self.ar, t, p).ok())
+                .and_then(|target| self.rd.iterations_child(target.1?))
+                .is_some_and(|(t, e)| self.rd.referent_row(t, e).node == NodeId::NONE),
+            _ => false,
+        }
     }
 
     /// A presentation setting written as a text among `choices` (ADR
