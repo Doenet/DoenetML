@@ -164,14 +164,14 @@ expectedFailures:
 **Statement.** `derivVariables` (or `derivVariable`, the same) names the symbols the derivative is
 with respect to, one after another, so a symbol written twice differentiates twice
 (`derivVariables="x x y"`), and one the formula doesn't hold gives 0. A derivative takes its
-function's variables as its own: the same inputs, in the same order, so it is evaluated with as
-many arguments (function.evaluate). `variables` (or `variable`) written on a derivative names its
+function's variables as its own: the same inputs, in the same order, so it is evaluated with as many
+arguments (function.evaluate). `variables` (or `variable`) written on a derivative names its
 variables instead, as on a function (function.variables), invalid values included, and with no
-`derivVariables` it is with respect to the first of them. `$d.variables` lists its variables and
-`$d.derivVariables` the symbols it is with respect to. Where `variables` leaves out a variable of
-its function, the derivative is a function of the ones written alone, the others constants, with a
-warning at the derivative that names those left out (DIAGNOSTICS-2.1); renaming or reordering them
-is no warning.
+`derivVariables` it is with respect to the first of them. `$d.variables` lists its variables,
+`$d.numInputs` is how many there are, and `$d.derivVariables` the symbols it is with respect to.
+Where `variables` leaves out a variable of its function, the derivative is a function of the ones
+written alone, the others constants, with a warning at the derivative that names those left out
+(DIAGNOSTICS-2.1); renaming or reordering them is no warning.
 
 ```yaml case
 name: derivVariables in order, twice, a symbol the formula doesn't hold, and a subscript
@@ -416,8 +416,9 @@ steps:
   not stated.
 - **The domain of a derivative with more variables than its function**: what `$d.domain` gives is
   not stated (#4757).
-- **`numInputs` on a derivative or a function operator**: not stated; a function of several inputs
-  is not stated by the function spec yet.
+- **`numInputs` written as an attribute on a derivative or a function operator**: not stated; a
+  function of several inputs is not stated by the function spec yet. (`$d.numInputs` as a property
+  is stated, derivative.variables.)
 - **The derivative of an interpolated "function" through two points with the same `x`**: not
   stated.
 - **A function made from an interpolated function with another variable** (`<function name="m"
