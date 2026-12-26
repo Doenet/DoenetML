@@ -74,6 +74,24 @@ spec! {
         expect { "A.coords" = (1.2, 2.3, 3.4) }
     }
 
+    // ADR 0139, amended: a sum of a coordinate that is a symbol is math, as
+    // the current core's, through whatever passes the coordinate on; one of
+    // numbers stays a number.
+    case "arithmetic on a coordinate that is a symbol makes math" {
+        doenet r#"<number name="n">2</number>
+                  <graph><point name="P">(a,2)</point><point name="E" extend="$P"/><point name="G">(a,2)<constrainToGrid/></point>
+                  <point name="Q">($P.x+1,$P.y+1)</point><point name="R">($Q.x*2,1)</point>
+                  <point name="S">($E.x+1,$G.x+1)</point><point name="N">($P.y+$n,1)</point>
+                  <lineSegment name="s" endpoints="(a,1) (b,2)"/><point name="M">($s.midpoint.x+1,0)</point>
+                  <circle name="c" center="($P.x-1,0)"/></graph>
+                  <repeat for="1 2" valueName="v"><graph><point name="A">(a+$v,1)</point><point>($A.x+1,1)</point></graph></repeat>
+                  <text name="t">$Q $R $S $M $c.center</text><number name="k">$P.x+1</number>"#;
+        expect {
+            "t.value" = "(a + 1, 3) (2 (a + 1), 1) (a + 1, a + 1) (1 + (a + b)/2, 0) (a - 1, 0)",
+            "N.x" = 4, "k.value" = f64::NAN,
+        }
+    }
+
     case "a constraint's attributes read back" {
         doenet r#"<graph><point>(1,2)<constrainToGrid name="g" dx="2" zOffset="0.5"/></point>
                   <point>(1,2)<constrainToGraph name="b" buffer="0.1"/></point>
