@@ -258,14 +258,6 @@ pub(crate) mod control_vectors_tag {
             numDimensions: computed(OpSpec::Copy, [(2.0)]),
         }
         alternate_names { numVectors: numItems }
-        // Taken and shown by nothing, as in the current core.
-        presentation {
-            displayDigits,
-            displayDecimals,
-            displaySmallAsZero,
-            padZeros,
-            avoidScientificNotation,
-        }
         attributes {
             direction: ChoiceOrRef(&DIRECTIONS),
             pointNumber: Literal(0.0),

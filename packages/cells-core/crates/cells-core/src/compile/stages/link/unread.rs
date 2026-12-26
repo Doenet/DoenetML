@@ -342,9 +342,12 @@ fn unread_attributes(
             // hold a reference in it: an error at it, and it is as if not
             // written (ATTRIBUTES-1.2, DIAGNOSTICS-2.8).
             for a in dast.attrs(n).filter(|&a| {
-                let name = dast.attr_name(a);
-                ty.is_some_and(|ty| crate::components::derived::drawn_as_written(ty, name))
-                    && (dast.attr_children(a).iter()).any(|&c| dast.kind(c) == NodeKind::Macro)
+                // Whether it holds a reference first: few do, and the rest
+                // compares the name with many.
+                (dast.attr_children(a).iter()).any(|&c| dast.kind(c) == NodeKind::Macro)
+                    && ty.is_some_and(|ty| {
+                        crate::components::derived::drawn_as_written(ty, dast.attr_name(a))
+                    })
             }) {
                 let error = Error::AttributeWrittenAsReference {
                     attr: dast.attr_name(a).to_string(),

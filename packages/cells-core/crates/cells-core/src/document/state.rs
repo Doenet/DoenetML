@@ -499,13 +499,15 @@ impl Document {
             }
         }
         for (at, of, kind) in parked_bases {
-            if let Some(&entered) = self.session.parked.get(&(at.0, at.1, of)) {
-                let base = Parked {
-                    value: entered.value,
-                    ..kind
-                };
-                self.session.parked.insert(at, base);
-            }
+            // Over a value never entered, which the iteration makes anew:
+            // NaN until then ([`Self::enter_restored_edits`]). The entry is
+            // saved again as it was read, never as this.
+            let entered = self.session.parked.get(&(at.0, at.1, of));
+            let base = Parked {
+                value: entered.map_or(f64::NAN, |e| e.value),
+                ..kind
+            };
+            self.session.parked.insert(at, base);
         }
         // The copies made before the reload are made (ADR 0056).
         if let Some(made) = saved.get("made").and_then(Value::as_array) {

@@ -157,7 +157,11 @@ const MATH_SHAPED: &[ComponentType] = &[
 
 /// What has a matrix's rows and columns (`rows`, `columns`) of its own
 /// expression: a `<matrix>` and a matrix input.
-const MATRIX_LINED: &[ComponentType] = &[ComponentType::Matrix, ComponentType::MatrixInput];
+const MATRIX_LINED: &[ComponentType] = &[
+    ComponentType::Matrix,
+    ComponentType::MatrixInput,
+    ComponentType::BoundMatrixInput,
+];
 
 /// What a reference reads as a vector (`vector`): what holds one math
 /// whose shape a reference reads, a math's kin that hold one too (a
@@ -2019,9 +2023,17 @@ pub(crate) fn drawn_as_written(ty: ComponentType, name: &str) -> bool {
 }
 
 /// Whether `name` is a number display setting that type `ty` neither has nor
-/// echoes: it shows nothing by it.
+/// echoes: it shows nothing by it. A `<list>`, a `<sort>` and a `<shuffle>`
+/// show their entries by it; `<controlVectors>` takes it, as in the current
+/// core.
 pub(crate) fn ignores_setting(ty: ComponentType, name: &str) -> bool {
+    use ComponentType as T;
+    let takes = matches!(
+        ty,
+        T::UntypedList | T::Sort | T::Shuffle | T::ControlVectors
+    );
     (crate::document::DISPLAY_SETTINGS.iter())
+        .filter(|_| !takes)
         .find(|s| crate::dast::same_attr(s, name))
         .is_some_and(|s| ty.prop_index(s).is_none() && !echoes_of(ty).any(|(_, d)| d.name == *s))
 }
