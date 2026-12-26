@@ -2493,6 +2493,24 @@ impl<'c> Stamp<'c> {
         all
     }
 
+    /// Whether the wrapper `c`, a case of it for a conditional, holds text,
+    /// which its component's value alone would leave out (`2<math>x</math>`).
+    fn holds_text_beside(&self, c: Comp) -> bool {
+        let plans = &self.c.plans;
+        let Comp::Elem(t, e) = c else { return false };
+        let row = plans.templates[t.index()].row(e);
+        let text = |held: &[Child]| {
+            held.iter().any(
+                |k| matches!(k, Child::Text(s) if !self.c.dast.strings.get(*s).trim().is_empty()),
+            )
+        };
+        match row.body {
+            Body::Choice(cid) => (plans.choices[cid.index()].branches.iter())
+                .any(|b| text(&plans.templates[b.index()].children)),
+            _ => text(&row.children),
+        }
+    }
+
     /// Component `c`'s children but the setups, which are no components of
     /// a wrapper (LISTS-2.4).
     pub(super) fn shown_children(&self, c: Comp) -> Vec<Comp> {

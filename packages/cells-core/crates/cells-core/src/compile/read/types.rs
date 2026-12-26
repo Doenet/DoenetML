@@ -88,6 +88,24 @@ impl SourceReader<'_> {
         }
     }
 
+    /// The one element `children` hold, nothing shown beside it: text there
+    /// (`2<math>x</math>`) makes them content, read whole (PLACEMENT-1.1).
+    fn alone(&self, children: &[Child], t: TemplateId) -> Option<ElemId> {
+        let mut shown = children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            c => !self.never_shown(t, c),
+        });
+        match (shown.next(), shown.next()) {
+            (Some(&Child::Elem(e)), None) => Some(e),
+            _ => None,
+        }
+    }
+
+    /// The one element template `t` holds, no text beside it.
+    pub(in crate::compile) fn only_elem(&self, t: TemplateId) -> Option<ElemId> {
+        self.alone(&self.outlined(t).children, t)
+    }
+
     /// The one element a group of one (or a group of one group of one, ...)
     /// stands in as (ADR 0076 §5): `None` for any other element.
     pub(in crate::compile) fn stands_in_element(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
@@ -98,14 +116,8 @@ impl SourceReader<'_> {
         {
             return None;
         }
-        let mut comps = el
-            .children
-            .iter()
-            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
-        match (comps.next(), comps.next()) {
-            (Some(Child::Elem(c)), None) => Some(self.stands_in_element(t, *c).unwrap_or(*c)),
-            _ => None,
-        }
+        let c = self.alone(&el.children, t)?;
+        Some(self.stands_in_element(t, c).unwrap_or(c))
     }
 
     /// Whether choice `cid` is a reactive one whose every case, an else
@@ -235,15 +247,9 @@ impl SourceReader<'_> {
     }
 
     /// The type of the one component `children` holds, when they hold
-    /// exactly one element.
+    /// exactly one element and no text beside it.
     fn one_component(&self, children: &[Child], t: TemplateId) -> Option<ComponentType> {
-        let mut comps = children
-            .iter()
-            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
-        match (comps.next(), comps.next()) {
-            (Some(Child::Elem(e)), None) => self.elem_author_type(t, *e),
-            _ => None,
-        }
+        self.elem_author_type(t, self.alone(children, t)?)
     }
 
     /// The type of a template that holds one component.
