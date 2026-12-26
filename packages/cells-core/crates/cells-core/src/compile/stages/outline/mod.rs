@@ -717,26 +717,11 @@ impl<'a> Outlining<'a> {
         if node != NodeId::NONE {
             elem_at.entry((t, node)).or_insert(ElemId::from_index(e));
         }
-        tpl.elems.push(Elem {
-            node,
-            component_type,
-            name,
-            name_scope,
-            children: Vec::new(),
-            extend: None,
-            cloned: false,
-            copy: if node == NodeId::NONE {
-                CopyKind::Extend
-            } else {
-                dast.copy_kind(node).unwrap_or_default()
-            },
-            planned_as: component_type,
-            body: Body::Plain,
-            clones_pending: false,
-            value: false,
-            iteration_value: false,
-            source: NodeId::NONE,
-        });
+        let copy = match node {
+            NodeId::NONE => CopyKind::Extend,
+            _ => dast.copy_kind(node).unwrap_or_default(),
+        };
+        (tpl.elems).push(Elem::new(node, component_type, name, name_scope, copy));
         if let Some(id) = name_id {
             // Two siblings with one name are allowed: the name is ambiguous
             // where both are visible, an error only at a reference that
@@ -937,7 +922,7 @@ impl<'a> Outlining<'a> {
                     for &c in d.attr_children(a) {
                         if d.kind(c) == NodeKind::Element && !self.rd().is_not_content(c) {
                             let x = self.add_elem(t, c, e);
-                            self.outlined_mut(t).elems[x.index()].value = true;
+                            self.outlined_mut(t).elems[x.index()].mark_value();
                         }
                     }
                 }
@@ -996,7 +981,7 @@ impl<'a> Outlining<'a> {
                 within.extend(d.children(c));
             } else if self.rd().value_elem(t, c).is_none() {
                 let x = self.add_elem(t, c, e);
-                self.outlined_mut(t).elems[x.index()].value = true;
+                self.outlined_mut(t).elems[x.index()].mark_value();
             }
         }
     }
@@ -1075,18 +1060,9 @@ impl<'a> Outlining<'a> {
                     })
             })
             .typed(typed);
-        // A sequence of numbers that excludes some, written literally, is
-        // counted when compiled (#3003).
-        let component_type = if typed == crate::components::values::typed_sequence::SeqKind::Number
-            && d.attr_peek(el, "exclude")
-                .is_some_and(|a| self.rd().attr_text(a).is_some())
-        {
-            component_type.excluding()
-        } else if typed == crate::components::values::typed_sequence::SeqKind::Number
-            && d.attr_peek(el, "exclude").is_some()
-        {
-            // One that follows a value: counted where it runs (#3003).
-            component_type.excluding_by_value()
+        let component_type = if component_type.repeats_sequence() {
+            self.rd()
+                .repeat_for_sequence_type(&|attr| d.attr_peek(el, attr))
         } else {
             component_type
         };
@@ -1306,7 +1282,7 @@ impl<'a> Outlining<'a> {
                 } else {
                     if let Some(vn) = self.rd().attr_name_str(el, "valueName") {
                         let v = self.add_synthetic(sub, value_type, vn);
-                        self.outlined_mut(sub).elems[v.index()].iteration_value = true;
+                        self.outlined_mut(sub).elems[v.index()].mark_iteration_value();
                         if machinery == Some(Machinery::RepeatFor) {
                             self.repeat_items.push((t, e));
                         }
@@ -1633,7 +1609,7 @@ impl<'a> Outlining<'a> {
     pub(super) fn mark_values(&mut self, t: TemplateId, kids: &[Child]) {
         for k in kids {
             if let Child::Elem(x) = *k {
-                self.outlined_mut(t).elems[x.index()].value = true;
+                self.outlined_mut(t).elems[x.index()].mark_value();
                 // A group of one stands for it (LISTS-2.4): that one is
                 // read as a value too (#3668).
                 let el = &self.outlined(t).elems[x.index()];

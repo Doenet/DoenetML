@@ -1665,7 +1665,7 @@ impl<'c> Builder<'c> {
             // An element written where its parent reads a value (ADR 0113)
             // is a component of it, never among the children it draws.
             if let Child::Elem(x) = *ch
-                && self.compiled.plans.templates[t.index()].row(x).value
+                && self.compiled.plans.templates[t.index()].row(x).is_value()
             {
                 let k = self.scope_comps[scope.index()][x.index()];
                 if k != CompIdx::NONE {
@@ -3293,7 +3293,7 @@ impl<'c> Builder<'c> {
         // the type it names, not the root's that stands in (#3811).
         self.place_early(referent)?;
         let rk = self.components.component_type[referent.index()];
-        if rk != component_type {
+        if !rk.same_tag_as(component_type) {
             return Err(Error::ExtendTypeMismatch {
                 referent: self.compiled.ref_written(p),
                 referent_type: rk.tag().into(),

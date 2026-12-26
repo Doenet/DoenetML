@@ -19,7 +19,7 @@ mod math;
 mod permission;
 #[cfg(feature = "testing")]
 pub use read::unkept;
-mod read;
+pub(crate) mod read;
 mod rest;
 mod submission;
 mod tree;
