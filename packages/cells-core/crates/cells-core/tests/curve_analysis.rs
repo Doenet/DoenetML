@@ -265,8 +265,9 @@ fn close_points(d: &Document) {
     }
 }
 
-/// A written `parMin` or `parMax` cuts what is drawn of a function's graph,
-/// as the current core's renderer does, within the function's domain.
+/// A written `parMin` or `parMax` is where a function's graph is drawn from
+/// or to, past the function's domain too, as the current core draws it
+/// (CORE-REQUESTS row 189, #4778).
 #[test]
 fn a_function_graph_is_drawn_over_its_written_parameter_range() {
     for (src, want) in [
@@ -280,7 +281,15 @@ fn a_function_graph_is_drawn_over_its_written_parameter_range() {
         ),
         (
             r#"<curve name="c" parMin="-10" parMax="$b"><function domain="(-1,5)">x^2</function></curve>"#,
-            (-1.0, 4.0),
+            (-10.0, 4.0),
+        ),
+        (
+            r#"<curve name="c" parMax="7"><function domain="(-1,5)">x^2</function></curve>"#,
+            (-1.0, 7.0),
+        ),
+        (
+            r#"<curve name="c" flipFunction parMin="-8" parMax="8"><function domain="(-1,1)">x^2</function></curve>"#,
+            (-8.0, 8.0),
         ),
         (
             r#"<curve name="c" flipFunction parMax="1"><function>x^2</function></curve>"#,
@@ -293,5 +302,13 @@ fn a_function_graph_is_drawn_over_its_written_parameter_range() {
         .unwrap();
         let got = (common::v(&d, "c", "xmin"), common::v(&d, "c", "xmax"));
         assert_eq!(got, want, "{src}");
+        // Each sample has its value, past the domain too, but for one at
+        // the domain's open end.
+        let i = d.cell("c", "samples").unwrap().index();
+        let samples = &d.cells[i..i + cells_core::program::SAMPLES];
+        assert!(
+            samples[1..].iter().all(|v| v.is_finite()),
+            "{src} {samples:?}"
+        );
     }
 }
