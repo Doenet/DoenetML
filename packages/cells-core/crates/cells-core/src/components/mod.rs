@@ -3213,7 +3213,7 @@ mod tests {
         // catalog message takes a list (CORE-REQUESTS row 153).
         // `written_as_value` and `notation_math`: an `<m>` written in a
         // math or a list of maths is read as its math (#3163).
-        // `names_group_of_several`: a shuffle keeps a group of several
+        // `names_group_kept`: a shuffle keeps a group of several
         // whole, one operand (#3163).
         // `group_of_several`: a group of several written with text and
         // elements alone is its content in a text or a boolean (#3015).

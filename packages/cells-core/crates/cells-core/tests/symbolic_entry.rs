@@ -603,3 +603,80 @@ fn an_entry_of_a_simplified_tuple_is_simplified() {
         assert_eq!(text(&doc, "p"), shown, "{typed}");
     }
 }
+
+/// The same number entered another way is shown the new way: `0.5` over
+/// `1/2`, in a point's coordinate, a math and a tuple's entry; and a double
+/// negative stays one in a tuple's entry, as in a math.
+#[test]
+fn a_number_entered_another_way_is_shown_that_way() {
+    let entered = |source: &str, entries: &[(&str, &str)]| {
+        let mut doc = load(source).unwrap();
+        let i = doc.resolve_path("i").unwrap();
+        for &(latex, shown) in entries {
+            // As a viewer types it: the edit, then Enter.
+            let h = doc.parse_math_latex_for(i, latex).unwrap();
+            doc.act(i, "updateImmediateValue", &[h]);
+            doc.act(i, "updateValue", &[]);
+            assert_eq!(text(&doc, "p"), shown, "{latex} in {source}");
+        }
+        let mut again = load(source).unwrap();
+        again.restore_state(&doc.save_state()).unwrap();
+        assert_eq!(text(&again, "p"), text(&doc, "p"), "{source}, restored");
+    };
+    entered(
+        r#"<graph><point name="P">(3,2)</point></graph><mathInput name="i">$P.x</mathInput><p name="p">$P|$P.x|<number>$P.x</number></p>"#,
+        &[
+            (r"\frac{2}{4}", "(1/2, 2)|1/2|0.5"),
+            ("0.5", "(0.5, 2)|0.5|0.5"),
+            (r"\frac{1}{2}", "(1/2, 2)|1/2|0.5"),
+            ("0.5", "(0.5, 2)|0.5|0.5"),
+        ],
+    );
+    entered(
+        r#"<math name="m">3</math><mathInput name="i">$m</mathInput><p name="p">$m</p>"#,
+        &[(r"\frac{2}{4}", "2/4"), ("0.5", "0.5"), ("-(-2)", "-(-2)")],
+    );
+    entered(
+        r#"<math name="m">(3,2)</math><mathInput name="i">$m.x</mathInput><p name="p">$m|$m.x</p>"#,
+        &[
+            (r"\frac{2}{4}", "(2/4, 2)|2/4"),
+            ("0.5", "(0.5, 2)|0.5"),
+            ("-(-2)", "(-(-2), 2)|-(-2)"),
+        ],
+    );
+}
+
+/// An interval has endpoints, not coordinates: `.x` of one names nothing,
+/// an error (LISTS-1.3), whether it is written so or made from a pair; a
+/// tuple, a vector and a triple keep theirs.
+#[test]
+fn an_interval_has_no_coordinates() {
+    for (maths, error) in [
+        ("<math name='s' createIntervals>(1,2)</math>", true),
+        ("<math name='s'>(1,2]</math>", true),
+        (
+            "<math name='m'>(1,2)</math><math name='s' extend='$m' createIntervals/>",
+            true,
+        ),
+        (
+            "<math name='m' createIntervals>(1,2)</math><math name='s' extend='$m'/>",
+            true,
+        ),
+        (
+            "<math name='m' createIntervals>(1,2)</math><math name='s' extend='$m' createIntervals='false'/>",
+            false,
+        ),
+        ("<math name='s' createIntervals>(1,2,3)</math>", false),
+        (
+            "<math name='s' createIntervals createVectors>(1,2)</math>",
+            false,
+        ),
+    ] {
+        let doc = load(&format!("{maths}<p name='p'>$s.x</p>")).unwrap();
+        let errors = (doc.diagnostics().iter())
+            .filter(|d| d.code == "doenet-e0106")
+            .count();
+        assert_eq!(errors, usize::from(error), "{maths}");
+        assert_eq!(text(&doc, "p"), if error { "＿" } else { "1" }, "{maths}");
+    }
+}
