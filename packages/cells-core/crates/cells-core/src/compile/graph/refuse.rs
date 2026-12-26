@@ -233,7 +233,7 @@ impl Graph for Cells<'_> {
             &self.g.defs[node.index()],
             Def::Op(op) if matches!(
                 **op,
-                GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Count | crate::program::SymKind::CoordCount))
+                GraphOp::Spec(OpSpec::Sym(kind)) if kind.shape_only()
             )
         )
     }
