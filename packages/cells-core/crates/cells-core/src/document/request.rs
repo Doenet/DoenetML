@@ -248,9 +248,11 @@ impl Document {
         // math that is no number is refused whole, never half applied
         // (INTERACTION-1.1, ACTIONS-1.4). Which one it is, each inverted
         // alone tells.
-        // Nor does a `<number>` or an `<integer>` take what a reader emptied.
+        // Nor does a `<number>` or an `<integer>` take what a reader emptied,
+        // by a request or in an edit an input enters, whose base it resets.
+        let entry = checked || requests.iter().any(|r| r.value == super::NO_EDIT);
         let refuses = |doc: &Self, inv: &crate::tick::invert::Inversion| {
-            doc.writes_math_to_number(inv) || checked && doc.empties_a_number(inv)
+            doc.writes_math_to_number(inv) || entry && doc.empties_a_number(inv)
         };
         if refuses(self, &inv) {
             accepted.retain(|&r| {
@@ -265,11 +267,16 @@ impl Document {
         }
         tick.dropped.extend(inv.dropped);
         let exact = inv.exact;
-        let maths = if exact.is_empty() {
+        // The cells of maths, a point's own coordinates among them, which
+        // are maths too: `1/2` entered in one stays 1/2.
+        let mut maths = if exact.is_empty() {
             Default::default()
         } else {
             self.math_value_cells()
         };
+        maths.extend((exact.iter().map(|&(cell, _)| cell)).filter(|&cell| {
+            self.owned_by(cell, |ty| ty.is_graphical() && ty.prop_index("x").is_some())
+        }));
         // Those whose state is a math's own: its number, or a tuple's; a
         // math cell holds a handle, which is no number to look one up by.
         let owned: crate::fx::HashSet<CellIdx> = exact
@@ -582,6 +589,13 @@ impl Document {
             return false;
         };
         node != crate::dast::NodeId::NONE && self.loaded.literal_attrs.references_ref(node)
+    }
+
+    /// Whether math input `comp` writes a `prefillLatex` it does not start
+    /// as ([`crate::dast::LiteralAttrs::overrules_latex`]).
+    pub(crate) fn overrules_latex(&self, comp: crate::document::CompIdx) -> bool {
+        (self.components.dast_node.get(comp.index()))
+            .is_some_and(|&node| self.loaded.literal_attrs.overrules_latex(node))
     }
 
     /// [`Self::attr_text`] of `comp`, else of the nearest of its referents

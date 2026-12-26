@@ -132,7 +132,8 @@ impl Core {
     /// without them. `load_seed`, a seed of the load's own apart from the
     /// variant's, is what a sampler without `variantDeterminesSeed` draws
     /// from: the host gives a fresh one per new load (#3011); a reload's
-    /// state brings back the draws.
+    /// state brings back the draws. `solution_display_mode` is the host's
+    /// `solutionDisplayMode`, `button` without it.
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -148,6 +149,7 @@ impl Core {
         show_correctness: Option<bool>,
         show_feedback: Option<bool>,
         load_seed: Option<f64>,
+        solution_display_mode: Option<String>,
     ) -> Result<Core, JsError> {
         // The reference sites (a core API `showReference`, ADR 0120): a JSON
         // array of `[reference, at]`, each a DAST macro node, `at` null for
@@ -181,6 +183,12 @@ impl Core {
                 sites,
                 show_correctness: show_correctness.unwrap_or(true),
                 show_feedback: show_feedback.unwrap_or(true),
+                solution_display_mode: match solution_display_mode.as_deref() {
+                    Some("displayed") => cells_core::api::SolutionDisplayMode::Displayed,
+                    Some("none") => cells_core::api::SolutionDisplayMode::None,
+                    // How a button asks the host is the host's.
+                    _ => cells_core::api::SolutionDisplayMode::Button,
+                },
                 load_seed: load_seed.map(|s| s as u64),
                 ..Default::default()
             },

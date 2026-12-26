@@ -14,41 +14,52 @@ impl Outlining<'_> {
     pub(super) fn add_index_exprs(&mut self) {
         let d = self.dast;
         let indexed = |n: NodeId| d.kind(n) == NodeKind::Macro && d.macro_has_index(n);
-        for ti in 0..self.settled.templates.len() {
+        let mut ti = 0;
+        while ti < self.settled.templates.len() {
             let t = TemplateId::from_index(ti);
-            let tpl = self.outlined(t);
-            // Each place a reference is written: an element's attributes
-            // and its own content (an element whose content is a template
-            // of its own holds it there), and the template's `$ref`
-            // children.
-            let mut found: Vec<(NodeId, ElemId)> = Vec::new();
-            for (i, el) in tpl.elems.iter().enumerate() {
-                if el.node == NodeId::NONE || el.cloned {
-                    continue;
+            ti += 1;
+            // Of what is written, then of the components written in its
+            // indices, which are made on the way.
+            let (mut elems, mut refs) = (0, 0);
+            loop {
+                let tpl = self.outlined(t);
+                if elems == tpl.elems.len() && refs == tpl.ref_children.len() {
+                    break;
                 }
-                for a in d.attrs(el.node) {
-                    found.extend(
-                        d.attr_children(a)
-                            .iter()
-                            .filter(|&&n| indexed(n))
-                            .map(|&n| (n, el.name_scope)),
-                    );
+                // Each place a reference is written: an element's attributes
+                // and its own content (an element whose content is a template
+                // of its own holds it there), and the template's `$ref`
+                // children.
+                let mut found: Vec<(NodeId, ElemId)> = Vec::new();
+                for (i, el) in tpl.elems.iter().enumerate().skip(elems) {
+                    if el.node == NodeId::NONE || el.cloned {
+                        continue;
+                    }
+                    for a in d.attrs(el.node) {
+                        found.extend(
+                            d.attr_children(a)
+                                .iter()
+                                .filter(|&&n| indexed(n))
+                                .map(|&n| (n, el.name_scope)),
+                        );
+                    }
+                    if matches!(el.body, Body::Plain) {
+                        let scope = ElemId::from_index(i);
+                        found.extend(
+                            d.children(el.node)
+                                .iter()
+                                .filter(|&&n| indexed(n))
+                                .map(|&n| (n, scope)),
+                        );
+                    }
                 }
-                if matches!(el.body, Body::Plain) {
-                    let scope = ElemId::from_index(i);
-                    found.extend(
-                        d.children(el.node)
-                            .iter()
-                            .filter(|&&n| indexed(n))
-                            .map(|&n| (n, scope)),
-                    );
+                for rc in tpl.ref_children.iter().skip(refs).filter(|rc| rc.has_index) {
+                    found.push((rc.node, rc.owner.unwrap_or(ROOT_SCOPE)));
                 }
-            }
-            for rc in tpl.ref_children.iter().filter(|rc| rc.has_index) {
-                found.push((rc.node, rc.owner.unwrap_or(ROOT_SCOPE)));
-            }
-            for (n, scope) in found {
-                self.add_index_exprs_in(t, scope, n);
+                (elems, refs) = (tpl.elems.len(), tpl.ref_children.len());
+                for (n, scope) in found {
+                    self.add_index_exprs_in(t, scope, n);
+                }
             }
         }
     }
@@ -65,7 +76,17 @@ impl Outlining<'_> {
                 let Some(&first) = index.first() else {
                     continue;
                 };
-                if is_index_expr(d, index) && !self.settled.index_exprs.contains_key(&(t, first)) {
+                // A component there is one a `<number>` reads as a value; any
+                // other is refused where the index is read.
+                let refused = index.iter().any(|&k| {
+                    d.kind(k) == NodeKind::Element
+                        && d.str(k) != "evaluate"
+                        && !self.rd().is_value_element(Role::Value.ty(), k)
+                });
+                if is_index_expr(d, index)
+                    && !refused
+                    && !self.settled.index_exprs.contains_key(&(t, first))
+                {
                     let Ok(x) =
                         self.push_elem(t, NodeId::NONE, Role::Value.ty(), StrId::NONE, scope)
                     else {
@@ -75,6 +96,16 @@ impl Outlining<'_> {
                     self.outlined_mut(t).elems[x.index()].source = n;
                     self.settled.index_exprs.insert((t, first), x);
                     self.settled.index_expr_nodes.insert((t, x), index.into());
+                    // A component in it is a value the number reads; an
+                    // evaluation of a plain function is written out in it.
+                    for &k in index
+                        .iter()
+                        .filter(|&&k| self.rd().is_value_element(Role::Value.ty(), k))
+                        .collect::<Vec<_>>()
+                    {
+                        let kid = Child::Elem(self.add_elem(t, k, x));
+                        self.mark_values(t, &[kid]);
+                    }
                     self.work.to_plan.push((t, x));
                 }
                 for &m in index {

@@ -892,6 +892,9 @@ pub(crate) enum Token {
     Ident(String),
     Cell(RefId),
     Op(char),
+    /// The `!` after a value (`5!`, `$n! = 2`), the engine's to read. The
+    /// one before a condition, or of a `!=`, is an `Op`.
+    Factorial,
     LParen,
     RParen,
     Comma,
@@ -916,6 +919,17 @@ impl Token {
     /// need not match (`[1, 2)`).
     pub(crate) fn closes(&self) -> bool {
         matches!(self, Token::RParen | Token::Close(_))
+    }
+
+    /// Whether a value ends with it, so that a `!` next is a factorial.
+    fn ends_value(&self) -> bool {
+        match self {
+            Token::Num(_) | Token::Cell(_) | Token::Factorial => true,
+            Token::Ident(w) => !["and", "or", "xor", "not"]
+                .iter()
+                .any(|k| w.eq_ignore_ascii_case(k)),
+            t => t.closes(),
+        }
     }
 }
 
@@ -996,11 +1010,15 @@ pub(crate) fn tokenize_with(
             }
             if scientific && matches!(chars.get(i), Some('e' | 'E')) {
                 let sign = usize::from(matches!(chars.get(i + 1), Some('+' | '-')));
-                if chars.get(i + 1 + sign).is_some_and(char::is_ascii_digit) {
-                    i += 1 + sign;
-                    while chars.get(i).is_some_and(char::is_ascii_digit) {
-                        i += 1;
-                    }
+                let mut end = i + 1 + sign;
+                let digits = end;
+                while chars.get(end).is_some_and(char::is_ascii_digit) {
+                    end += 1;
+                }
+                // Not where a letter follows, as the engine reads it:
+                // `2E3x` is `2 E3x`.
+                if end > digits && !chars.get(end).is_some_and(|c| c.is_alphabetic()) {
+                    i = end;
                 }
             }
             let s: String = chars[start..i].iter().collect();
@@ -1031,9 +1049,27 @@ pub(crate) fn tokenize_with(
             // here, the engine's to read by its spelling.
             out.push(Token::Ident("...".into()));
             i += 3;
+        } else if let Some(op) = match c {
+            '≤' => Some('<'),
+            '≥' => Some('>'),
+            '≠' => Some('!'),
+            _ => None,
+        } {
+            // As `<=`, `>=` and `!=`, which only conditions use.
+            out.extend([Token::Op(op), Token::Eq]);
+            i += 1;
         } else {
             out.push(match c {
+                '!' if chars.get(i + 1) != Some(&'=')
+                    && out.last().is_some_and(Token::ends_value) =>
+                {
+                    Token::Factorial
+                }
                 '+' | '-' | '*' | '/' | '^' => Token::Op(c),
+                '·' | '×' => Token::Op('*'),
+                '∧' => Token::Op('&'),
+                '∨' => Token::Op('|'),
+                '¬' => Token::Op('!'),
                 // The percent unit after what it follows (`40%`, `$n%`,
                 // `<number>50</number>%`) and the dollar before (`$5`: a
                 // reference is read before the text is), the engine's to
@@ -1072,6 +1108,51 @@ pub(crate) fn tokenize_with(
     Ok(())
 }
 
+/// Rewrites the bars around a value in a condition as its absolute value
+/// (`|$n - 5| > 1` as `abs($n - 5) > 1`). A bar where a value may start
+/// opens one; one after a value closes the last opened, or, with none
+/// open, is an `or`, as `||` is. Bars that don't pair are left.
+pub(crate) fn absolute_bars(toks: &mut Vec<Token>) {
+    let bar = Token::Op('|');
+    if !toks.contains(&bar) {
+        return;
+    }
+    let mut out: Vec<Token> = Vec::with_capacity(toks.len() + 4);
+    // The bars open within each bracket around here.
+    let mut open = vec![0usize];
+    let mut after_or = false;
+    for tok in toks.iter() {
+        let level = open.last_mut().expect("the text itself is one");
+        if *tok == bar {
+            if out.last().is_some_and(Token::ends_value) {
+                if *level > 0 {
+                    *level -= 1;
+                    out.push(Token::RParen);
+                } else {
+                    after_or = true;
+                    out.push(bar.clone());
+                }
+            } else if std::mem::take(&mut after_or) {
+                out.push(bar.clone());
+            } else {
+                *level += 1;
+                out.extend([Token::Ident("abs".into()), Token::LParen]);
+            }
+            continue;
+        }
+        after_or = false;
+        if tok.opens() {
+            open.push(0);
+        } else if tok.closes() && open.pop() != Some(0) || open.is_empty() {
+            return;
+        }
+        out.push(tok.clone());
+    }
+    if open == [0] {
+        *toks = out;
+    }
+}
+
 /// Math tokens spelled as text the engine parses: a cell leaf by its leaf
 /// name, `pi` by name, a call's parenthesis glued to its name and an
 /// operator's characters to each other.
@@ -1101,7 +1182,7 @@ pub(crate) fn spell_into(
             (before, tok),
             (Some(Token::Ident(_)), Token::LParen)
                 | (Some(Token::Op(_)), Token::Op(_))
-                | (Some(_), Token::Op('\''))
+                | (Some(_), Token::Op('\'') | Token::Factorial)
         );
         if k > 0 && !glued {
             text.push(' ');
@@ -1119,6 +1200,7 @@ pub(crate) fn spell_into(
             Token::Ident(name) => text.push_str(name),
             Token::Cell(r) => text.push_str(&crate::sym::engine::leaf_name(r.get(), false)),
             Token::Op(c) => text.push(*c),
+            Token::Factorial => text.push('!'),
             Token::LParen => text.push('('),
             Token::RParen => text.push(')'),
             Token::Comma => text.push(','),
@@ -1189,20 +1271,11 @@ pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
         let nothing_before = before.is_none_or(|t| t.opens() || *t == Token::Comma);
         // Nothing to its right: the end, a closing bracket or a comma.
         let nothing_after = after.is_none_or(|t| t.closes() || *t == Token::Comma);
-        // A factorial ends the term before it (`5!/3!`, `x!!`); the `!` of
-        // a `!=` is no factorial.
-        let mut run = run;
-        while !nothing_before
-            && let [Token::Op('!'), rest @ ..] = run
-            && !matches!(rest, [Token::Eq, ..])
-        {
-            run = rest;
-        }
         let [first, ..] = run else {
             continue;
         };
         let last = &run[run.len() - 1];
-        // A sign may start a term; a lone `!` (a factorial, or a not) is
+        // A sign may start a term; a lone `!` (a not) is
         // not looked at.
         let prefix = matches!(first, Token::Op('+' | '-'));
         if run == [Token::Op('!')] {
@@ -1392,7 +1465,7 @@ pub(crate) fn is_decimal_polynomial(toks: &[Token], vars: &[String]) -> bool {
         Token::Ident(name) => vars.contains(name),
         Token::Op(op) => matches!(op, '+' | '-' | '*' | '^'),
         Token::Cell(_) | Token::LParen | Token::RParen | Token::Comma => true,
-        Token::Eq | Token::Open(_) | Token::Close(_) | Token::Opaque(_) => false,
+        Token::Eq | Token::Factorial | Token::Open(_) | Token::Close(_) | Token::Opaque(_) => false,
     })
 }
 

@@ -205,7 +205,7 @@ impl Copier<'_> {
     }
 
     /// The text `s`, written for `of`.
-    fn text(&mut self, s: &str, of: NodeId) -> NodeId {
+    pub(super) fn text(&mut self, s: &str, of: NodeId) -> NodeId {
         let s = self.b.intern(s);
         let leaf = self.b.leaf(NodeKind::Text, s);
         self.wrote(leaf, of)

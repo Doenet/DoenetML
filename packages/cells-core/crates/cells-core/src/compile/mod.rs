@@ -136,6 +136,9 @@ pub(crate) struct HostSettings {
     /// The host's `showFeedback` flag (`LoadOptions`): false, no award,
     /// choice, choice input or answer gives feedback (#2993).
     pub(crate) show_feedback: bool,
+    /// The host's `solutionDisplayMode` (`LoadOptions`): `Displayed` and
+    /// `None` fix every solution's `open` (solution.display-mode).
+    pub(crate) solution_display_mode: crate::api::SolutionDisplayMode,
     /// How many items the elements that read the first of a collection must
     /// read, where the document as it loads has more than they were
     /// compiled for (#3847).
@@ -187,6 +190,7 @@ impl Default for HostSettings {
             words: Default::default(),
             show_correctness: true,
             show_feedback: true,
+            solution_display_mode: crate::api::SolutionDisplayMode::Button,
             live_needs: Default::default(),
         }
     }
@@ -558,6 +562,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     let shown = dast.with_shown_items();
     let dast = shown.as_ref().unwrap_or(dast);
     let made = (dast.has_choice_repeats()
+        || dast.has_held_awards()
         || dast.has_math_cases()
         || dast.has_answer_values()
         || !dast.answer_runs().is_empty()

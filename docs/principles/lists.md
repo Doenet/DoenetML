@@ -9837,14 +9837,14 @@ expectedFailures:
             - 'after step 2 (click): no info at "$pl[3]"'
     cells:
         ref: "#4697"
-        reason: "a list holding a repeatForSequence of points is refused (cells-no-default-prop), so it draws nothing"
+        reason: "a label's forObject naming an entry of a list by an index is refused, so the legend draws nothing"
         fails:
             - 'after the load: no info at "$pl[3]"'
             - 'after step 1 (click): renders lg: entries has 0 entries'
             - 'after step 2 (click): no info at "$pl[3]"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"pl\" type=\"point\"><repeatForSequence length=\"$k\" valueName=\"v\"><point>'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<list name=\"pl\" type=\"point\"><repeatForSequence length=\"$k\" valueName=\"v\"><point>'
-            - 'after step 2 (click): unexpected error cells-arity-mismatch at "<list name=\"pl\" type=\"point\"><repeatForSequence length=\"$k\" valueName=\"v\"><point>'
+            - 'after the load: unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
+            - 'after step 2 (click): unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
 ```
 
 ### LISTS-1.5: a hidden entry is not drawn but still counts; a list's own attributes act on its entries
@@ -10042,13 +10042,6 @@ doenetML: |
     <p><list splitSymbols="false">xy yz</list>|<list splitSymbols="false">xy <math splitSymbols>yz</math> <math>zx</math></list></p>
 expect:
     shows: "f(x), h x, a x|f x, h(x), a x|h x, g(x), a(x) \\operatorname{xy}, \\operatorname{yz}|\\operatorname{xy}, y z, \\operatorname{zx}"
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "functionSymbols and splitSymbols are unsupported on a list: errors at the list, and its pieces are read without them, with an info that xy is a product"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected info doenet-i0062 at "<list splitSymbols=\"false\">xy yz</list>"'
 ```
 
 ```yaml case

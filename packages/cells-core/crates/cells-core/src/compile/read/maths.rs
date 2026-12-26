@@ -171,7 +171,8 @@ impl SourceReader<'_> {
         nodes: &[NodeId],
         read: MathRead,
     ) -> Result<MathText> {
-        let (toks, macros) = self.tokenize_math_as(nodes, true)?;
+        let scientific = read.opts.as_ref().is_some_and(|o| o.scientific);
+        let (toks, macros) = self.tokenize_math_with(nodes, true, scientific)?;
         Ok(MathText {
             toks,
             macros,
@@ -240,10 +241,15 @@ impl SourceReader<'_> {
                             reason: crate::sym::engine::reserved_leaf_reason(word),
                         });
                     }
-                    let mut run = Vec::new();
-                    match expr::tokenize_with(d.str(n), &mut run, scientific) {
-                        Ok(()) => toks.append(&mut run),
-                        Err(reason) if lenient => toks.push(Token::Opaque(reason)),
+                    // After what is before it: the `!` of `$n!` is a
+                    // factorial.
+                    let before = toks.len();
+                    match expr::tokenize_with(d.str(n), &mut toks, scientific) {
+                        Ok(()) => {}
+                        Err(reason) if lenient => {
+                            toks.truncate(before);
+                            toks.push(Token::Opaque(reason));
+                        }
                         Err(reason) => {
                             return Err(Error::BadMath {
                                 // The text up to where tokenizing failed.
@@ -1452,11 +1458,28 @@ impl SourceReader<'_> {
             return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
         }
         let mut entries = Vec::with_capacity(parts.len());
+        // The references in the entries before.
+        let mut before = 0;
         for part in &parts {
             let id = self.parse_tokens(ar, part, mt.src())?;
             // A symbolic entry is read by its text, spelled as the compile
-            // reads it.
-            ar.sym_text.insert(id, SymText::Spelled(spelled(part)));
+            // reads it, with the math's settings; its references that are
+            // function symbols by their place in it.
+            let text = spelled(part);
+            let named = (part.iter())
+                .filter(|tok| matches!(tok, Token::Cell(_)))
+                .count() as u32;
+            let text = match mt.read.as_ref().and_then(|r| r.opts.clone()) {
+                Some(mut opts) => {
+                    opts.ref_functions = (opts.ref_functions.iter())
+                        .filter_map(|&i| i.checked_sub(before).filter(|&i| i < named))
+                        .collect();
+                    SymText::SpelledAs(text, Box::new(opts))
+                }
+                None => SymText::Spelled(text),
+            };
+            before += named;
+            ar.sym_text.insert(id, text);
             entries.push(id);
         }
         if !expr::names_anything(mt.tokens()) {

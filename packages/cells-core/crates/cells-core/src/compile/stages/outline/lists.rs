@@ -92,6 +92,9 @@ impl Outlining<'_> {
     /// another `<list>`, so they are settled again until none changes.
     pub(super) fn settle_lists(&mut self) {
         let lists = std::mem::take(&mut self.lists);
+        for &(t, e, _) in &lists {
+            self.blank_inputs_in_cases(t, e);
+        }
         // Each list's references, planned once.
         let refs: Vec<Vec<RefId>> = lists
             .iter()
@@ -204,7 +207,19 @@ impl Outlining<'_> {
         }
         for (k, &(t, e, settle)) in lists.iter().enumerate() {
             let node = self.outlined(t).elems[e.index()].node;
-            match results[k].take().expect("each list settled") {
+            let settled = results[k].take().expect("each list settled");
+            // One made from a name that is of unlike lists in the cases
+            // (`<list extend="$cc.x"/>`) is that error, as an item is.
+            // It is the reference's, and the compile runs again with that
+            // naming nothing.
+            let settled = match self.extends_unlike_cases(node, &refs[k]) {
+                Some(error) => {
+                    self.boxes.fail(error.clone(), Some(node));
+                    Err(error)
+                }
+                None => settled,
+            };
+            match settled {
                 Ok(s) => {
                     // A collection whose count is a cell among its items:
                     // the capped list of its type (ADR 0129, amended).
@@ -613,6 +628,9 @@ impl Outlining<'_> {
             text.push_str(d.str(c));
         }
         match list::hint(&text) {
+            // Each a symbol, where the list says so (#2986).
+            Some(Hint::Words(_))
+                if (self.rd().list_read_opts(node, NodeId::NONE)).is_some_and(|o| o.no_split) => {}
             Some(Hint::Words(w)) => {
                 self.ar.warn_with(
                     node,
@@ -850,6 +868,27 @@ impl Outlining<'_> {
             } else if !self.choice_ref_made(t, id) {
                 self.work.macros.push((t, id));
             }
+        }
+    }
+
+    /// The every-branch error of the interface name the list written at
+    /// `node` extends or copies, whose type the cases disagree on
+    /// (DIAGNOSTICS-2.7, #4597). `refs` are the list's references.
+    fn extends_unlike_cases(&self, node: NodeId, refs: &[RefId]) -> Option<Error> {
+        let d = self.dast;
+        if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
+            return None;
+        }
+        let a = d
+            .attr_peek(node, "extend")
+            .or_else(|| d.attr_peek(node, "copy"))?;
+        let m = self.rd().single_macro(a)?;
+        let plan = (refs.iter().map(|p| &self.ar.refs[p.index()])).find(|plan| plan.node == m)?;
+        match plan.steps.last() {
+            Some(Step::Iface(cid, path)) if plan.prop.is_none() && plan.entries.is_empty() => {
+                self.rd().iface_name_differs(*cid, path, m)
+            }
+            _ => None,
         }
     }
 
@@ -2010,6 +2049,70 @@ impl Outlining<'_> {
         let row = &self.outlined(t).elems[k.index()];
         matches!(row.body, Body::Repeat { template }
             if !row.component_type.is_input() && self.one_input(template).is_some())
+    }
+
+    /// Each input that is all a case or an option of a choice written in
+    /// list `e` of template `t` holds stands for no value: an error at the
+    /// input, and in its place a blank, of the type of the other cases or
+    /// items (LISTS-2.5, REFERENCES-1.11, #4575).
+    fn blank_inputs_in_cases(&mut self, t: TemplateId, e: ElemId) {
+        let kids = self.rd().elem_children(t, e);
+        let mut todo: Vec<(TemplateId, ElemId)> = kids.iter().map(|&k| (t, k)).collect();
+        let mut inputs = Vec::new();
+        let mut others = Vec::new();
+        while let Some((ct, x)) = todo.pop() {
+            let Body::Choice(cid) = self.outlined(ct).elems[x.index()].body else {
+                others.extend(self.rd().elem_author_type(ct, x));
+                continue;
+            };
+            for &b in &self.settled.choices[cid.index()].branches {
+                match (self.one_input(b), self.rd().one_elem(b)) {
+                    (Some(input), Some(x)) => inputs.push((b, x, input)),
+                    (None, Some(x)) => todo.push((b, x)),
+                    _ => {}
+                }
+            }
+        }
+        let list = self.outlined(t).elems[e.index()].node;
+        for (b, x, (mark, input)) in inputs {
+            let error = Error::AtNode {
+                mark,
+                error: Box::new(Error::InputNotShown {
+                    input: input.into(),
+                    tag: match list {
+                        NodeId::NONE => "list".into(),
+                        n => self.dast.str(n).into(),
+                    },
+                }),
+            };
+            self.boxes
+                .box_in_place(&self.settled.templates, &mut self.tables, b, x, error);
+            let value = others.first().copied().or_else(|| {
+                let kind = PropType::Is(ComponentType::from_tag(input)?).value_kind()?;
+                Some(match kind {
+                    ValueKind::Text => Role::TextValue.ty(),
+                    ValueKind::Boolean => Role::BooleanValue.ty(),
+                    _ => Role::MathValue.ty(),
+                })
+            });
+            let p = self.ar.push_ref(RefPlan {
+                then: None,
+                hops: 0,
+                steps: vec![Step::Nothing],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Written,
+                node: mark,
+            });
+            let blank = self.add_synthetic(b, value.unwrap_or(Role::MathValue.ty()), StrId::NONE);
+            self.outlined_mut(b).elems[blank.index()].extend = Some(p);
+            self.work.to_plan.push((b, blank));
+            for c in &mut self.outlined_mut(b).children {
+                if matches!(c, Child::Elem(k) if *k == x) {
+                    *c = Child::Elem(blank);
+                }
+            }
+        }
     }
 
     /// The input that is all template `t` holds, alone or as a group's one

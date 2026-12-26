@@ -1699,7 +1699,12 @@ impl RequestEngine<'_> {
                                 self.exact.insert(input, h);
                             }
                         }
-                        if v != self.cells[input.index()] || self.exact.contains_key(&input) {
+                        // The same number written another way (`0.5` over
+                        // `2/4`) is a change too.
+                        if v != self.cells[input.index()]
+                            || self.exact.contains_key(&input)
+                            || self.sym.state.exact.contains_key(&input)
+                        {
                             produced.write(input, v);
                         }
                         true
@@ -1800,7 +1805,11 @@ impl RequestEngine<'_> {
                                     if typed {
                                         self.exact.insert(input, w);
                                     }
-                                    if v.is_finite() && (v != have || typed) {
+                                    if v.is_finite()
+                                        && (v != have
+                                            || typed
+                                            || self.sym.state.exact.contains_key(&input))
+                                    {
                                         produced.write(input, v);
                                     } else if !list
                                         && !v.is_finite()

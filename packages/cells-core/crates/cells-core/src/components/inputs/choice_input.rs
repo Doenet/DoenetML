@@ -3,6 +3,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::dast::{Dast, NodeId, NodeKind};
 use crate::document::{ActionView, CompIdx};
 use crate::error::{Error, Result};
 use crate::limits::byte;
@@ -73,6 +74,10 @@ macro_rules! choice_input_component {
                 // none does, by which the view tells that its answer
                 // records the choice and not its place.
                 liveRanks: by_planner { private, read_by_action },
+                // With `selectMultiple`, which choice its `preselectChoice`
+                // names, by its place among the choices; absent otherwise
+                // (choiceInput.preselect).
+                preselected: by_planner { private },
                 // Whether a student changed it: the bridge writes 1 with a
                 // student's write (ADR 0094).
                 valueChanged: by_planner { interactive, boolean },
@@ -129,7 +134,7 @@ macro_rules! choice_input_component {
                 bindValueTo: Ref,
             }
             actions { updateSelectedIndices: select, focusChanged: crate::components::inputs::focus_changed [Edit] }
-            params { VALUE_CHANGED, FOCUSED }
+            params { VALUE_CHANGED, FOCUSED, CHOSEN }
             // Its choices are built as components, and counted here.
             children: Rendered {
                 choices: [Choice],
@@ -174,47 +179,176 @@ choice_input_component! {
 }
 
 /// The type a `<choiceInput>` written at `node` is: one of math values
-/// where it holds choices, written in it, each of whose content is one
-/// component holding a math (a `<math>`, a `<number>`, math notation),
-/// as the current core decides it at load (`propertyTypesAtLoad.ts`,
-/// TYPES-1.1, #3731). Space around the one component is content, so its
-/// choice a text (`Choice.js`'s `math`). Choices made by a repeat, a
-/// group or a select, and a reference, keep its texts here.
-fn math_choices(d: &crate::dast::Dast, node: crate::dast::NodeId) -> Option<ComponentType> {
-    use crate::dast::NodeKind;
-    let holds_math = |n: crate::dast::NodeId| {
-        d.kind(n) == NodeKind::Element
-            && ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
-                ty.is_notation()
-                    || ty
-                        .def()
-                        .default_prop
-                        .and_then(|name| ty.prop_type(name))
-                        .and_then(|pt| pt.value_kind())
-                        .is_some_and(|k| matches!(k, ValueKind::Math | ValueKind::Number))
-            })
-    };
+/// where it holds choices, each of whose content is one component holding a
+/// math (a `<math>`, a `<number>`, math notation), or a reference to one, as
+/// the current core decides it at load (`propertyTypesAtLoad.ts`, TYPES-2.1,
+/// #3731), also those in a `<shuffle>`, a `<sort>` or a plain `<group>`.
+/// Space around the one component is content, so its choice a text
+/// (`Choice.js`'s `math`). What a reference names is found by its name
+/// alone here, so of elements with one name each must hold a math; one that
+/// is not found keeps the texts.
+fn math_choices(d: &Dast, node: NodeId) -> Option<ComponentType> {
     let mut any = false;
-    // Those of a `<conditionalContent>` too, shown or not (TYPES-1.1).
-    let mut nodes = Vec::new();
-    for &c in d.children(node) {
-        match d.choice_cases(c) {
-            Some(cases) => nodes.extend(cases.into_iter().flat_map(|k| k.choices)),
-            None => nodes.push(c),
+    (choices_are_maths(d, node, &mut any, 0) && any).then_some(ComponentType::MathChoiceInput)
+}
+
+/// How many references deep a choice's type is followed.
+const DEEPEST: usize = 8;
+
+/// Whether every choice in `node` holds one math; `any` where it has one.
+fn choices_are_maths(d: &Dast, node: NodeId, any: &mut bool, depth: usize) -> bool {
+    d.children(node).iter().all(|&c| {
+        // Those of a `<conditionalContent>` too, shown or not (TYPES-1.1).
+        if let Some(cases) = d.choice_cases(c) {
+            return (cases.iter().flat_map(|k| &k.choices)).all(|&c| one_choice(d, c, any, depth));
         }
+        one_choice(d, c, any, depth)
+    })
+}
+
+/// [`choices_are_maths`] of one child.
+fn one_choice(d: &Dast, c: NodeId, any: &mut bool, depth: usize) -> bool {
+    match (d.kind(c), d.str(c)) {
+        (NodeKind::Text, text) => text.trim().is_empty(),
+        (NodeKind::Element, "label") => true,
+        (NodeKind::Element, "choice") => match d.children(c) {
+            &[one] if holds_math(d, one, depth) => {
+                *any = true;
+                true
+            }
+            _ => false,
+        },
+        (NodeKind::Element, "shuffle" | "sort" | "group") => choices_are_maths(d, c, any, depth),
+        _ => false,
     }
-    for c in nodes {
-        match d.kind(c) {
-            NodeKind::Text if d.str(c).trim().is_empty() => {}
-            NodeKind::Element if d.str(c) == "label" => {}
-            NodeKind::Element if d.str(c) == "choice" => match d.children(c) {
-                [one] if holds_math(*one) => any = true,
-                _ => return None,
-            },
-            _ => return None,
+}
+
+/// Whether `n`, a component or a reference to one, holds one math.
+fn holds_math(d: &Dast, n: NodeId, depth: usize) -> bool {
+    let is_math = |k: ValueKind| matches!(k, ValueKind::Math | ValueKind::Number);
+    let kind_of = |ty: ComponentType, prop: &str| {
+        (ty.prop_type(prop).and_then(|pt| pt.value_kind())).is_some_and(is_math)
+    };
+    match d.kind(n) {
+        NodeKind::Element => ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+            ty.is_notation() || ty.def().default_prop.is_some_and(|prop| kind_of(ty, prop))
+        }),
+        NodeKind::Macro if depth < DEEPEST && !d.is_function_macro(n) => {
+            let parts: Vec<_> = d.macro_parts(n).collect();
+            let indices = |i: usize| d.part_indices(parts[i]).count();
+            let names = d.macro_path(n);
+            let Some(last) = parts.len().checked_sub(1) else {
+                return false;
+            };
+            let name_of = |i: usize| d.strings.get(names[i]).trim();
+            let whole = (0..last).all(|i| indices(i) == 0);
+            let named = |i: usize| {
+                let name = name_of(i);
+                NodeId::below(d.len()).filter(move |&x| {
+                    d.kind(x) == NodeKind::Element && written(d, x, "name") == Some(name)
+                })
+            };
+            let all = |i: usize, is: &dyn Fn(NodeId) -> bool| {
+                let mut found = named(i).peekable();
+                found.peek().is_some() && found.all(is)
+            };
+            // By its name, or what holds it and its name.
+            match indices(last) {
+                0 => {
+                    whole
+                        && (last == 0 && names_iteration_math(d, name_of(0), depth)
+                            || all(last, &|x| holds_one(d, x, depth + 1))
+                            || last == 1
+                                && named(last).next().is_none()
+                                && all(0, &|x| {
+                                    ComponentType::from_tag(d.str(x)).is_some_and(|ty| {
+                                        kind_of(ty, name_of(1))
+                                            || d.str(x) == "point" && name_of(1) == "coords"
+                                    })
+                                }))
+                }
+                // An entry of a list of maths.
+                1 => whole && all(last, &|x| lists_maths(d, x)),
+                _ => false,
+            }
         }
+        _ => false,
     }
-    any.then_some(ComponentType::MathChoiceInput)
+}
+
+/// Whether element `x`, which a choice names, holds one math: a choice input
+/// of maths too.
+fn holds_one(d: &Dast, x: NodeId, depth: usize) -> bool {
+    match d.str(x) {
+        "choiceInput" => {
+            let mut any = false;
+            choices_are_maths(d, x, &mut any, depth) && any
+        }
+        // Its coordinates.
+        "point" => true,
+        // Of one math.
+        "select" => {
+            matches!(written(d, x, "type"), Some("math" | "number"))
+                && d.attr_peek(x, "numToSelect").is_none()
+        }
+        _ => holds_math(d, x, depth),
+    }
+}
+
+/// Whether `name` is what a repeat calls the value of an iteration, a math or
+/// a number, or the iteration's place; every one that calls something so.
+fn names_iteration_math(d: &Dast, name: &str, depth: usize) -> bool {
+    let mut any = false;
+    let all = NodeId::below(d.len()).all(|x| {
+        let sequence = match (d.kind(x), d.str(x)) {
+            (NodeKind::Element, "repeat") => false,
+            (NodeKind::Element, "repeatForSequence") => true,
+            _ => return true,
+        };
+        let calls = |attr: &str| written(d, x, attr).is_some_and(|n| n == name);
+        if calls("indexName") {
+            any = true;
+            return true;
+        }
+        if !calls("valueName") {
+            return true;
+        }
+        any = true;
+        match written(d, x, "type") {
+            Some(ty) => matches!(ty, "math" | "number"),
+            None if sequence => d.attr_peek(x, "type").is_none(),
+            None => d.attr_peek(x, "for").is_some_and(|a| {
+                matches!(d.attr_children(a), &[m] if d.kind(m) == NodeKind::Macro
+                && !d.macro_has_index(m)
+                && depth < DEEPEST
+                && (d.macro_path(m).last()).is_some_and(|&id| {
+                    let mut lists = NodeId::below(d.len()).filter(|&l| {
+                        d.kind(l) == NodeKind::Element
+                            && written(d, l, "name") == Some(d.strings.get(id).trim())
+                    }).peekable();
+                    lists.peek().is_some() && lists.all(|l| lists_maths(d, l))
+                }))
+            }),
+        }
+    });
+    any && all
+}
+
+/// The text attribute `name` of element `x` is written as, trimmed.
+fn written<'d>(d: &'d Dast, x: NodeId, name: &str) -> Option<&'d str> {
+    match d.attr_children(d.attr_peek(x, name)?) {
+        &[k] if d.kind(k) == NodeKind::Text => Some(d.str(k).trim()),
+        _ => None,
+    }
+}
+
+/// Whether element `x` is a list each of whose entries is a math.
+fn lists_maths(d: &Dast, x: NodeId) -> bool {
+    match d.str(x) {
+        "mathList" | "numberList" => true,
+        "list" => matches!(written(d, x, "type"), Some("math" | "number")),
+        _ => false,
+    }
 }
 
 /// `<choiceInput>` whose choices each hold one math (#3731).
@@ -379,6 +513,17 @@ pub(crate) fn preselect_rank(record: &Record, place: usize) -> f64 {
         Some(m) if pre(m) => (choices[..place].iter().filter(|m| pre(m)).count()) as f64,
         _ => 0.0,
     }
+}
+
+/// Whether a choice input of record `record` selects several and starts
+/// with the choice its `preselectChoice` names, which its choices read
+/// (choiceInput.preselect).
+pub(crate) fn preselects_multiple(record: &Record) -> bool {
+    let attrs = Attrs::of(record);
+    selects_multiple(record)
+        && attrs.preselectChoice.is_some()
+        && attrs.bindValueTo.is_none()
+        && !(attrs.choices.iter()).any(|m| super::choice::Attrs::of(&m.record).preSelect)
 }
 
 /// Whether a choice input of record `record` gives partial credit with
@@ -1181,19 +1326,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 place,
             )))))
         });
+    let own_preselects = preselects_multiple(ctx.record()) && own_choices;
+    let preselected_choice: Wire = match &attrs.preselectChoice {
+        Some(s) if own_preselects => {
+            let place = wiring.hidden(s.clone());
+            // Of choices that come and go, each holds the rank of its place.
+            if live_choices.is_some() {
+                Wire::own(place)
+            } else {
+                Wire::own(choice_at(&mut wiring, place))
+            }
+        }
+        _ => Wire::absent(),
+    };
     let start: Wire = match (attrs.selectedIndex, preselected, attrs.preselectChoice) {
         (Some(s), _, _) => s.into(),
         (None, Some(j), _) => Source::given((j + 1) as f64).into(),
         (None, None, _) if first_shown_pre.is_some() => first_shown_pre.expect("checked"),
-        (
-            None,
-            None,
-            Some(Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))),
-        ) => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(
-            p,
-            crate::compile::ir::Sel::Whole,
-        ))))
-        .into(),
+        (None, None, Some(s)) if !multiple && !matches!(s, Source::Leaf(_)) => {
+            // Followed until the reader chooses, as a prefill is
+            // (INTERACTION-1.1).
+            let chosen = wiring.param(param::CHOSEN, 0.0);
+            let named = wiring.hidden(s);
+            let held = wiring.hidden_wire(Wire::given(GivenId::Children(0), 0.0));
+            Source::vector(VecOp::Follow, vec![chosen, named, held]).into()
+        }
         (None, None, Some(s)) => s.into(),
         (None, None, None) => Source::given(0.0).into(),
     };
@@ -1394,6 +1551,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         focused: Wire::param(param::FOCUSED, 0.0),
         boundChosen: bound_chosen,
         liveRanks: live_ranks,
+        preselected: preselected_choice,
         preliminaryIndex: match bound {
             _ if multiple => Wire::constant(0.0),
             Some(bound) => bound,

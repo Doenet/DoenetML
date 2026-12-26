@@ -18,6 +18,7 @@ mod case_lists;
 pub(crate) use case_lists::WholeCases;
 pub(crate) mod choice_cases;
 pub(crate) mod choice_repeats;
+pub(crate) mod held_awards;
 mod json;
 mod math_cases;
 mod parse_errors;
@@ -1684,6 +1685,10 @@ const OTHER_SPELLINGS: u64 = {
 
 /// The rename attribute name `name` is either spelling of, if any.
 pub fn renamed(name: &str) -> Option<&'static (&'static str, &'static str)> {
+    // Few names have another spelling, and their lengths say which can.
+    if OTHER_SPELLINGS >> name.len().min(63) & 1 == 0 {
+        return None;
+    }
     RENAMED_ATTRS
         .iter()
         .find(|(new, old)| name.eq_ignore_ascii_case(new) || name.eq_ignore_ascii_case(old))

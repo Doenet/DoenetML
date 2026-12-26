@@ -246,6 +246,13 @@ impl<'a> Planning<'a> {
             if node == NodeId::NONE || self.rd.is_presentation_child(node) {
                 continue;
             }
+            // Else it would earn nothing, and say nothing (#3709).
+            if self.rd.dast.unread_award_in(node) {
+                return Err(Error::Unsupported(format!(
+                    "an <award> in this <{}> in an <answer>",
+                    self.rd.dast.str(node)
+                )));
+            }
             match self.rd.owned_row(t, e, k).component_type {
                 ty if ty.response().is_some() => inputs.push(k),
                 // An award made with `extend` or `copyWithState` is an
@@ -3069,6 +3076,8 @@ impl<'a> Planning<'a> {
                 "an <answer type=\"text\"> with both content and <award> children".into(),
             ));
         }
+        self.plan_written_responses(t, e, &mut Vec::new());
+        self.plan_considered(t, e, &[], &[])?;
         let mut planned: Vec<ElemId> = Vec::new();
         for (j, &a) in awards.iter().enumerate() {
             let form = self.rd.award_form(&self.ar, t, a)?;
@@ -3080,6 +3089,7 @@ impl<'a> Planning<'a> {
                     "an <award> with both a <when> and content".into(),
                 ));
             }
+            self.check_references_are_responses(t, e, &form)?;
             let mut award_wiring = ElemWiring::of(Role::Award.ty());
             let credit = self.award_credit(t, a, &form.attr_els(), &mut award_wiring)?;
             let (written, credit) = clamp_credit(&mut award_wiring, credit);
@@ -3215,6 +3225,10 @@ impl<'a> Planning<'a> {
         compare: super::condition::Compare,
         wiring: &mut ElemWiring,
     ) -> Result<Port> {
+        // Nothing written is false, as an empty `<boolean>` is.
+        if nodes.iter().all(|&n| self.rd.is_blank(n)) {
+            return Ok(wiring.hidden(Source::constant(0.0)));
+        }
         let mut written = nodes.iter().copied().filter(|&n| !self.rd.is_blank(n));
         if let (Some(m), None) = (written.next(), written.next())
             && self.rd.dast.kind(m) == crate::dast::NodeKind::Macro
@@ -3522,10 +3536,31 @@ impl<'a> Planning<'a> {
             .enclosing_row(t, w)
             .is_some_and(|(_, _, row)| row.component_type.plays(Role::When));
         let partial = compare.partial && !nested;
-        let met = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
+        // With nothing in it, or a condition that doesn't parse (`$m = `), it
+        // never holds, a warning at it for the second, as a `<boolean>`'s
+        // (VALUES-1.2).
+        let mut unread = nodes.iter().all(|&n| self.rd.is_blank(n));
+        let read = match unread {
+            true => Ok(when_wiring.hidden(Source::constant(0.0))),
+            false => self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring),
+        };
+        let met = match read {
+            // Text missing something is no condition; any other the core
+            // can't read may be one, and is refused, not false.
+            Err(Error::BadMath { text, reason })
+                if !text.contains('|')
+                    && (reason.starts_with("expected") || reason.starts_with("missing")) =>
+            {
+                let error = Error::BadMath { text, reason };
+                unread = true;
+                (self.ar).warn_with(w_el, error.code(), &error.to_string(), error.args());
+                when_wiring.hidden(Source::constant(0.0))
+            }
+            met => met?,
+        };
         // `$w` is whether its condition holds of the values it names now,
         // while its award's credit is of what the answer submitted.
-        let port = if self.rd.own_row(t, w).name == StrId::NONE {
+        let port = if unread || self.rd.own_row(t, w).name == StrId::NONE {
             met
         } else {
             let warned = self.ar.warnings.len();
@@ -3769,6 +3804,20 @@ impl<'a> Planning<'a> {
                 ))
             }
         };
+        // One held in a case or an option is there while that is (#3709).
+        let own = self.rd.own_row(t, form.e).node;
+        let holds = match self
+            .rd
+            .dast
+            .attr_peek(own, crate::dast::held_awards::SHOWN_WHEN)
+        {
+            Some(when) => {
+                let when = self.rd.dast.attr_children(when);
+                let there = self.plan_condition(t, form.e, &mut wiring, when)?;
+                wiring.hidden(Source::computed(OpSpec::Mul, vec![there, holds]))
+            }
+            None => holds,
+        };
         self.check_references_are_responses(t, answer_e, form)?;
         let feedback = self.award_feedback(t, form.e, &form.attr_els(), &mut wiring);
         let awarded = award_awarded(&mut wiring, answer_e, awards, j, credited);
@@ -3897,9 +3946,8 @@ impl<'a> Planning<'a> {
     }
 
     /// `referencesAreResponses="$mi1 $mi2"` on an award (ADR 0077): each
-    /// reference an input whose value its `<when>` reads, which is a
-    /// response already, as every input a when names is. A reference to
-    /// anything else (a point, whose value would be recorded at submit) is
+    /// reference an input or a value its `<when>` or its content reads,
+    /// which outlining made a response. A reference to anything else is
     /// refused.
     fn check_references_are_responses(
         &mut self,
@@ -3917,12 +3965,10 @@ impl<'a> Planning<'a> {
         };
         let refused = || {
             Error::Unsupported(
-                "<award referencesAreResponses> naming other than an input its <when> reads".into(),
+                "<award referencesAreResponses> naming other than an input or a value it reads"
+                    .into(),
             )
         };
-        if form.when.is_none() {
-            return Err(refused());
-        }
         // A value that is no input is recorded by a response of its own
         // (ADR 0098), which outlining made for it. A reference through an
         // index is one only where a when reads it by the same path, and is
