@@ -417,6 +417,8 @@ on):
   - a variable (an identifier), as in `for (const name of names) it(name, …)`: its name as
     written, so the row's Test is `name`, also where it is written with a type
     (`name as string`);
+  - a variable's property, names and dots only, as in `for (const row of rows) it(row.name, …)`:
+    as written, so the row's Test is `row.name` (an index, a call or `?.` is no name);
   - an `it.each(table)(name, …)` (or `test.each`, `it.skip.each`, `test.for`, or with a tagged
     template table): one row for the whole `each`, whose name is `name` as written, a string with
     its `%s` or `$var` placeholders, or a template as above;
@@ -560,7 +562,8 @@ The features of the case format a row may name, as `open: needs a format feature
 - a row's line doesn't start a test of that name in its file;
 - a row's "Tagged with" isn't the test's tags;
 - a test of a covered file isn't listed, or is listed twice, or its name is neither a string, a
-  template nor a variable (an expression such as `names[0]`, which a record can't list);
+  template, a variable nor a variable's property (an expression such as `names[0]`, which a record
+  can't list);
 - a covered file has no section, or a section names a file the header doesn't cover;
 - a row's category isn't one of the above, or doesn't name what it needs;
 - what it names doesn't exist: an id the registry doesn't have, a case that doesn't check that id,

@@ -137,7 +137,6 @@ tagSpecific/solveequations.test.ts
 tagSpecific/split.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
-utils/cardSort.test.ts
 utils/collectionsAtLoad.test.ts
 utils/componentKinds.test.ts
 utils/deferredRendererUpdates.test.ts

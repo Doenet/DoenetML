@@ -265,7 +265,8 @@ export function sourceText(node: ts.Node, sf: ts.SourceFile): string {
 }
 
 /** A test's name: a string's text, a template's source between its
- * backticks, a variable's name as written (`name` for `it(name, …)`), or a
+ * backticks, a variable's name as written (`name` for `it(name, …)`), a
+ * variable's property as written (`row.name` for `it(row.name, …)`), or a
  * conditional whose two branches are each a name, as written
  * (`` gap ? `${title} [gap: ${gap}]` : title ``). Undefined when it is none
  * of these. */
@@ -286,7 +287,19 @@ function nameOf(
         return sourceText(node, sf).slice(1, -1);
     }
     if (ts.isIdentifier(node)) return node.text;
+    if (isPropertyChain(node)) return sourceText(node, sf);
     return literalStrings([node])?.[0];
+}
+
+/** A variable's property, as `row.name` or `case_.data.title`: names and
+ * dots only, no index, call or `?.`. */
+function isPropertyChain(node: ts.Node): boolean {
+    while (ts.isPropertyAccessExpression(node)) {
+        if (node.questionDotToken !== undefined) return false;
+        if (!ts.isIdentifier(node.name)) return false;
+        node = node.expression;
+    }
+    return ts.isIdentifier(node);
 }
 
 /** `node` without parentheses, `as …` and `satisfies …`. */
@@ -645,7 +658,7 @@ export function checkScreeningRecord(
         const { tests, unnamed } = testsInSource(source, section.file);
         for (const line of unnamed) {
             problems.push(
-                `${base}:${line}: a test whose name isn't a string, a template, a variable or a conditional of them, which a record can't list`,
+                `${base}:${line}: a test whose name isn't a string, a template, a variable, a variable's property or a conditional of them, which a record can't list`,
             );
         }
         const byLine = new Map(tests.map((t) => [t.line, t]));
