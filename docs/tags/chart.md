@@ -42,7 +42,7 @@ name: a reference to a number list is the chart's data, its categories a referen
 doenetML: |
     <list type="number" name="counts">3 5 2</list>
     <list type="text" name="kinds">apple pear plum</list>
-    <chart name="c" type="bar" categories="$kinds" displayValues size="large">
+    <chart name="c" type="bar" categories="$kinds" displayValues size="large" legendPosition="outsideBottom">
         <shortDescription>Fruit, <number>$counts[1]</number> apples</shortDescription>
         <yLabel>count</yLabel>
         $counts
@@ -63,10 +63,10 @@ doenetML: |
         <yLabel>n</yLabel>
         $a $b $d
     </chart>
-    <chart name="e" type="bar"><shortDescription>Written</shortDescription>1/2 3/4 <number>2</number></chart>
+    <chart name="e" type="bar"><shortDescription>Written</shortDescription>1/2 3/4 <number>2</number> <math>5</math></chart>
     <p name="p">$c.values|$e.values</p>
 expect:
-    showsOf: [{ name: p, shows: "4, 1, 7|0.5, 0.75, 2" }]
+    showsOf: [{ name: p, shows: "4, 1, 7|0.5, 0.75, 2, 5" }]
 ```
 
 ```yaml case
@@ -396,16 +396,17 @@ isn't one of its values. `$c.xLabel` and `$c.yLabel` are the labels' text, as a 
 (`xLabel.content`, `yLabel.content`), empty where none is written.
 
 ```yaml case
-name: the axis labels are the chart's properties
+name: the axis labels are the chart's properties, empty with none
 doenetML: |
     <chart name="c" type="line">
         <shortDescription>A</shortDescription>
         <xLabel>trial</xLabel><yLabel>value</yLabel>
         1 2
     </chart>
-    <p name="p">$c.xLabel|$c.yLabel|$c.values</p>
+    <chart name="d" type="line"><shortDescription>B</shortDescription>1 2</chart>
+    <p name="p">$c.xLabel|$c.yLabel|$c.values|[$d.xLabel][$d.yLabel]</p>
 expect:
-    showsOf: [{ name: p, shows: "trial|value|1, 2" }]
+    showsOf: [{ name: p, shows: "trial|value|1, 2|[][]" }]
 expectedFailures:
     cells:
         ref: "#4982"
@@ -414,6 +415,8 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-unknown-prop at "$c.xLabel"'
             - 'after the load: unexpected error cells-unknown-prop at "$c.yLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$d.xLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$d.yLabel"'
 ```
 
 ### chart.title: `title` is the text of the chart's `<title>`, empty with none; a hidden title is no title

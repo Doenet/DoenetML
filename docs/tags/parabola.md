@@ -23,8 +23,8 @@ differently among a graph's kinds (Open items), so the cases read its values, no
 no point (nothing written, or `through=""`) it is `y = x²`. Through one point, that point is its
 vertex and `a` is 1. Through two points, `a` is 1 and the parabola passes through both. Through
 three points, it is the one parabola through the three; through three on a line, it is that line,
-with `a` 0. Two points at the same place, written so or dragged there, count as one. A point may be a reference to a point, which it then
-is (ATTRIBUTES-1.2; parabola.changes).
+with `a` 0. Two points at the same place, written so or dragged there, count as one. A point may be
+a reference to a point, which it then is (ATTRIBUTES-1.2; parabola.changes).
 
 ```yaml case
 # Pinning: the reference page states y = x² and three points; one and two points are as both cores
@@ -519,30 +519,39 @@ steps:
 the input (INTERACTION-1.1).
 
 ```yaml case
-principle: [INHERITANCE-1.2, INHERITANCE-2.1]
-name: "fixLocation: a coefficient typed snaps back"
+principle: [INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-2.1]
+name: "fixLocation or fixed: a coefficient typed snaps back"
 doenetML: |
-    <graph><parabola name="q" through="(0,0)" fixLocation/></graph>
-    <mathInput name="mi" bindValueTo="$q.c"/><mathInput name="free"/>
-    <p name="o">$q.equation</p>
+    <graph><parabola name="q" through="(0,0)" fixLocation/><parabola name="r" through="(0,0)" fixed/></graph>
+    <mathInput name="mi" bindValueTo="$q.c"/><mathInput name="mf" bindValueTo="$r.c"/><mathInput name="free"/>
+    <p name="o">$q.equation|$r.equation</p>
 expect:
     showsOf:
-        - { name: o, shows: "y = x^{2}" }
+        - { name: o, shows: "y = x^{2}|y = x^{2}" }
     diagnostics:
         - { level: warning, marks: '<mathInput name="mi" bindValueTo="$q.c"/>' }
+        - { level: warning, marks: '<mathInput name="mf" bindValueTo="$r.c"/>' }
 steps:
     - do: typeMath
       name: mi
       value: "3"
       expect:
           showsOf:
-              - { name: o, shows: "y = x^{2}" }
+              - { name: o, shows: "y = x^{2}|y = x^{2}" }
               - { name: mi, shows: "[0]" }
           diagnostics:
-              - {
-                    level: warning,
-                    marks: '<mathInput name="mi" bindValueTo="$q.c"/>',
-                }
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$q.c"/>' }
+              - { level: warning, marks: '<mathInput name="mf" bindValueTo="$r.c"/>' }
+    - do: typeMath
+      name: mf
+      value: "3"
+      expect:
+          showsOf:
+              - { name: o, shows: "y = x^{2}|y = x^{2}" }
+              - { name: mf, shows: "[0]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$q.c"/>' }
+              - { level: warning, marks: '<mathInput name="mf" bindValueTo="$r.c"/>' }
     - do: typeMath
       name: free
       value: "1"
@@ -550,27 +559,32 @@ steps:
           showsOf:
               - { name: free, shows: "[1]" }
           diagnostics:
-              - {
-                    level: warning,
-                    marks: '<mathInput name="mi" bindValueTo="$q.c"/>',
-                }
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$q.c"/>' }
+              - { level: warning, marks: '<mathInput name="mf" bindValueTo="$r.c"/>' }
 expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning at the binding; typing snaps back"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mf\" bindValueTo=\"$r.c\"/>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$r.c\"/>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$r.c\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$r.c\"/>"'
     cells:
         ref: "#4959"
-        reason: "a coefficient typed reaches the parabola, with no warning"
+        reason: "with fixLocation, a coefficient typed reaches the parabola, with no warning"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
             - "after step 1 (typeMath): o shows"
             - "after step 1 (typeMath): mi shows"
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
+            - "after step 2 (typeMath): o shows"
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
 ```
 
 ## Constraining a point

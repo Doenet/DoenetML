@@ -156,6 +156,7 @@ expect:
 ```
 
 ```yaml case
+principle: regionBetweenCurves.region
 name: functions by reference, and functions written inside
 doenetML: |
     <graph>
