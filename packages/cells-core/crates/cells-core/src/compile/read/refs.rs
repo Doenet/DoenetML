@@ -12268,7 +12268,7 @@ impl SourceReader<'_> {
             && crate::components::inputs::math_input::list_attr_makes_a_list(ty)
             && !self.holds_one_entry(ar, t, e)
         {
-            EntryIndex::IN_HANDLE
+            EntryIndex::ITEM
         } else {
             EntryIndex::INSIDE
         }

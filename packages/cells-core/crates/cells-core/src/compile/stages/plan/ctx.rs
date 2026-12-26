@@ -5637,7 +5637,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         // A math input holding a list, whose entries are its value's.
         if self.names_list_input(p) {
-            let count = LiveCount::of(self.ref_prop(p, "numListItems")?);
+            let count = LiveCount::of(self.ref_prop(p, "numItems")?);
             return Some((count, self.entries_in_handle(p, cap)));
         }
         let ty = self.ref_elem_type(p)?;
@@ -5655,7 +5655,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 let mut one = self.p.ar.refs[p.index()].clone();
                 one.entries.push(EntryIndex {
                     index: IndexPlan::constant(k as i64),
-                    width: EntryIndex::IN_HANDLE,
+                    width: EntryIndex::ITEM,
                 });
                 self.p.ar.push_ref(one)
             })
