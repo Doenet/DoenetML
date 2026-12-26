@@ -108,6 +108,7 @@ impl Parsing<'_> {
         }
         if !blank.is_empty() {
             self.warn_numbers_of_blanks(&blank);
+            self.ar.blank_maths = blank.into_keys().collect();
         }
         for ((t, e), mt) in math_texts {
             if self.tables[t.index()].is_box(e) {

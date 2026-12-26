@@ -6432,6 +6432,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn(node, code, message)
     }
 
+    /// Its `weight`, when it writes one, is unused while `aggregate`, its
+    /// `aggregateScores`, is 0: a warning once what that references is
+    /// known, where it is one reference (`Planning::warn_weight_unused`).
+    pub(crate) fn weight_unused_while_zero(&mut self, aggregate: &Source) {
+        if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = *aggregate
+            && self.written_attr_nodes("weight").is_some()
+        {
+            let at = (self.node(), self.t, p);
+            self.p.ar.weight_refs.push(at);
+        }
+    }
+
     /// [`Self::warn`], with the values that fill the coded message's
     /// blanks, by name.
     pub(crate) fn warn_with(
