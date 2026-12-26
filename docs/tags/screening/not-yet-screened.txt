@@ -111,15 +111,11 @@ tagSpecific/listOfObjects.test.ts
 tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/lorem.test.ts
 tagSpecific/matrix.test.ts
-tagSpecific/matrixinput.test.ts
 tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
 tagSpecific/parabola.test.ts
-tagSpecific/parsons.test.ts
 tagSpecific/pegboard.test.ts
-tagSpecific/periodicset.test.ts
 tagSpecific/piecewisefunction.test.ts
-tagSpecific/pluralize.test.ts
 tagSpecific/pretzel.test.ts
 tagSpecific/ray.test.ts
 tagSpecific/regionBetweenCurves.test.ts
@@ -127,10 +123,8 @@ tagSpecific/regularPolygon.test.ts
 tagSpecific/singlecharactercomponents.test.ts
 tagSpecific/slopeField.test.ts
 tagSpecific/solveequations.test.ts
-tagSpecific/split.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
-utils/cardSort.test.ts
 utils/collectionsAtLoad.test.ts
 utils/componentKinds.test.ts
 utils/deferredRendererUpdates.test.ts
