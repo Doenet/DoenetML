@@ -2067,17 +2067,6 @@ doenetML: |
 expect: { shows: "[1] 1, 2, 3 1x2, 2x4, 3x6 110, 220, 330 1, 2 11, 24 7, 7 72, 74 12, 24, 36" }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 2, 3 2x4, 3x6 210, 320 1, 2 11, 24 7, 7 72, 74 24, 36" } }
-expectedFailures:
-    cells:
-        ref: "#4753"
-        reason: "a valueName or indexName written on a copy leaves the source's $v unknown, an error box in each iteration of the source and of the copies"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0104 at "$v"'
-            - 'after the load: unexpected error doenet-e0104 at "$v"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$v"'
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name

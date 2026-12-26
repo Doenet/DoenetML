@@ -695,24 +695,7 @@ impl<'a> Outlining<'a> {
             ..
         } = &mut self.settled;
         let tpl = &mut templates[t.index()];
-        let name_id = (name != StrId::NONE).then(|| {
-            let s = dast.strings.get(name).trim();
-            let id = match names.ids.get(s) {
-                Some(&id) => id,
-                None => {
-                    let id = NameId::from_index(names.ids.len());
-                    names.ids.insert(s.into(), id);
-                    names.texts.push(s.into());
-                    id
-                }
-            };
-            let by_str = &mut names.by_str;
-            if by_str.len() <= name.index() {
-                by_str.resize(dast.strings.len().max(name.index() + 1), NO_NAME);
-            }
-            by_str[name.index()] = id;
-            id
-        });
+        let name_id = (name != StrId::NONE).then(|| names.intern(dast, name));
         let e = tpl.elems.len();
         if node != NodeId::NONE {
             elem_at.entry((t, node)).or_insert(ElemId::from_index(e));

@@ -51,6 +51,26 @@ impl NameTable {
         }
     }
 
+    /// The id of the DAST string `name` as an element's name, made if it
+    /// has none.
+    pub(in crate::compile) fn intern(&mut self, dast: &Dast, name: StrId) -> NameId {
+        let s = dast.strings.get(name).trim();
+        let id = match self.ids.get(s) {
+            Some(&id) => id,
+            None => {
+                let id = NameId::from_index(self.ids.len());
+                self.ids.insert(s.into(), id);
+                self.texts.push(s.into());
+                id
+            }
+        };
+        if self.by_str.len() <= name.index() {
+            (self.by_str).resize(dast.strings.len().max(name.index() + 1), NO_NAME);
+        }
+        self.by_str[name.index()] = id;
+        id
+    }
+
     /// The name with id `id`.
     pub(in crate::compile) fn text(&self, id: NameId) -> &str {
         &self.texts[id.index()]
@@ -130,6 +150,48 @@ impl NameTable {
             .map(|&id| self.text(id))
             .collect::<Vec<_>>()
             .join(".")
+    }
+}
+
+/// The iteration names in the body of a copy of a repeat (COPIES-1.12). Its
+/// template is what the source holds, then what each copy on the way to it
+/// does, and what is written in each sees the names that one gives the
+/// iteration's value and index (NAMES-1.4): a copy that names them anew
+/// leaves its source's `$v` what it was.
+#[derive(Debug, Default)]
+pub(in crate::compile) struct CopyNames {
+    /// The value and the index of the iteration, those that are named.
+    pub(in crate::compile) items: [Option<ElemId>; 2],
+    /// What each level names them, the source first and the copy last.
+    pub(in crate::compile) levels: Vec<[Option<NameId>; 2]>,
+    /// The level each reference in the body is written at.
+    pub(in crate::compile) level_of: HashMap<NodeId, u32>,
+    /// Whether the last level is the copy's own content.
+    pub(in crate::compile) own: bool,
+}
+
+impl CopyNames {
+    /// Whether reference `m` is written in the copy's own content.
+    pub(in crate::compile) fn written_in_copy(&self, m: NodeId) -> bool {
+        self.own && self.level_of.get(&m).map(|&l| l as usize + 1) == Some(self.levels.len())
+    }
+
+    /// What name `id` names at the root of the body for reference `m`,
+    /// where it names `hit` by the name table: the item `m`'s level names
+    /// so, and none that only another level does.
+    pub(in crate::compile) fn seen(&self, m: NodeId, id: NameId, hit: NameHit) -> NameHit {
+        let Some(&level) = self.level_of.get(&m) else {
+            return hit;
+        };
+        let named = (self.levels[level as usize].iter())
+            .position(|&n| n == Some(id))
+            .and_then(|k| self.items[k]);
+        match (named, hit) {
+            (_, NameHit::Ambiguous) => NameHit::Ambiguous,
+            (Some(e), _) => NameHit::One(e),
+            (None, NameHit::One(e)) if self.items.contains(&Some(e)) => NameHit::None,
+            (None, hit) => hit,
+        }
     }
 }
 

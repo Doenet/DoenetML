@@ -1362,3 +1362,49 @@ fn a_copy_of_a_copy_takes_the_attributes_the_copy_between_writes() {
         "b;b, c;c, d;c, d;c, d, e;d"
     );
 }
+
+/// A copy of a repeat may name its value and index anew (COPIES-1.12): what
+/// it copies sees them by the names its source gives, and what is written
+/// in it by its own, or a component further out of that name (NAMES-1.4,
+/// #4753).
+#[test]
+fn a_copy_of_a_repeat_names_its_value_and_index_anew() {
+    let shown = |src: &str| {
+        let doc = load(&format!(r#"<group name="all">{src}</group>"#)).unwrap();
+        assert!(
+            doc.diagnostics().is_empty(),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        text(&doc, "all")
+    };
+    const R: &str = r#"<repeat for="5 6" valueName="v" indexName="k" name="r"><number>$v+10$k</number></repeat>;"#;
+    for (copy, shows) in [
+        (r#"<repeat copy="$r" valueName="u"/>"#, "15, 26;15, 26"),
+        // One name for the other item.
+        (r#"<repeat copy="$r" valueName="k"/>"#, "15, 26;15, 26"),
+        (
+            r#"<repeat copy="$r" valueName="k" indexName="v"/>"#,
+            "15, 26;15, 26",
+        ),
+        (
+            r#"<repeat copy="$r" valueName="k" indexName="v"><text>:$k$v</text></repeat>"#,
+            "15, 26;15:51, 26:62",
+        ),
+        // A copy of a copy, and from outside.
+        (
+            r#"<repeat copy="$r" name="q" valueName="u"/>;<repeat copy="$q" valueName="w"><text>:$w</text></repeat>;$q[2].u;$q[1].v"#,
+            "15, 26;15, 26;15:5, 26:6;6;5",
+        ),
+    ] {
+        assert_eq!(shown(&format!("{R}{copy}")), shows, "{copy}");
+    }
+    // Written in the copy, a name only the source gives is looked for
+    // further out; and written in the source, one only the copy gives.
+    assert_eq!(
+        shown(
+            r#"<text name="v">o</text>;<text name="u">p</text>;<repeat for="5 6" valueName="v" name="r"><text>$v$u</text></repeat>;<repeat copy="$r" valueName="u"><text>:$u$v</text></repeat>"#
+        ),
+        "o;p;5p, 6p;5p:5o, 6p:6o"
+    );
+}
