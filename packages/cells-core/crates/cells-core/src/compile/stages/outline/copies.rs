@@ -755,7 +755,7 @@ impl Outlining<'_> {
     /// of those its DoenetML fixes.
     fn surely_iterates(&self, st: TemplateId, x: ElemId, k: i64) -> bool {
         self.rd()
-            .written_iterations(st, x)
+            .iterations_at_load(st, x)
             .is_some_and(|n| (1..=n).contains(&k))
     }
 
@@ -2914,8 +2914,8 @@ impl Outlining<'_> {
     }
 
     /// Whether a reference to iteration `it` is a group copying it: one
-    /// holding other than one component, or one that is a container with
-    /// no value to read (a `<p>`) or a repeat, whose components it shows.
+    /// holding other than one component, or one with text beside it, or one
+    /// that is a container with no value to read (a `<p>`) or a repeat, whose components it shows.
     fn copied_whole(&self, it: TemplateId) -> bool {
         let mut held = self.outlined(it).children.iter().filter_map(|c| match c {
             Child::Elem(x) => Some(&self.outlined(it).elems[x.index()]),
@@ -2924,6 +2924,15 @@ impl Outlining<'_> {
         let (Some(el), None) = (held.next(), held.next()) else {
             return true;
         };
+        // Text or a reference beside it is shown too.
+        let beside = self.outlined(it).children.iter().any(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            Child::Macro(_) => true,
+            Child::Elem(_) => false,
+        });
+        if beside {
+            return true;
+        }
         let ty = el.component_type;
         matches!(el.body, Body::Repeat { .. })
             || (matches!(el.body, Body::Plain)

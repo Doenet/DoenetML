@@ -21,6 +21,7 @@
 import {
     FluentBundle,
     FluentResource,
+    formatDecimalString,
     intlLocale,
     negotiateLocales,
     resolveDocumentLocale,
@@ -80,11 +81,24 @@ const CORE_WORDS: Record<string, (t: Translator) => string> = {
     "boolean-false": (t) => t("boolean-false", undefined, "false"),
 };
 
+/** How `locale` writes a number, for the core's `<intComma>` (#3005): one of
+ * ones, long enough to show each group's length, then the same negative
+ * (`cells_core`'s `group_leading_number` reads them). */
+function numberSamples(locale: string): string {
+    return ["1111111.1", "-1111111.1"]
+        .map((n) => formatDecimalString(locale, n))
+        .join("\n");
+}
+
+/** English's, which the core has. */
+const ENGLISH_NUMBERS = "1,111,111.1\n-1,111,111.1";
+
 /** The parts of an automatic title the core asks a template for. */
 const TITLE_PARTS = ["name", "number", "name-number"] as const;
 
 /** The words of one load: the core's, by message id, and the bridge's, by
- * tag. In English, the core's are only `locale` and the bridge's empty. */
+ * tag. In English, the core's are only `locale`, and how it writes numbers
+ * where not as the core does, and the bridge's empty. */
 export type CellsWords = {
     /** The language they are in. */
     locale: string;
@@ -184,6 +198,9 @@ export function cellsWords(
     // The language itself, which the core gives as the document's
     // `locale` (`$doc.locale`), in every language.
     const words: CellsWords = { locale, core: { locale }, bridge: {} };
+    // Before English returns: Indian English groups in twos.
+    const samples = numberSamples(locale);
+    if (samples !== ENGLISH_NUMBERS) words.core["number-samples"] = samples;
     if (locale.split("-")[0].toLowerCase() === "en") return words;
     const t = catalogTranslator(locale, localeData?.resources ?? {});
     for (const [tag, word] of Object.entries(SECTION_NAMES)) {
