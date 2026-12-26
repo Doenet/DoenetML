@@ -3440,6 +3440,8 @@ mod tests {
         // follows a value (#3380).
         // `live_cap_from`: a cobweb's fewer places (row 246).
         // `conditional_shown`: a text reads a conditional a reference names.
+        // `weight_unused_while_zero`: a weight its section doesn't carry
+        // (#3010).
         // `live_cap_up_to`: a sampler holds more than an operator reads (#4348).
         // `is_a_list_given`: a list given to a function is its items, none
         // for an empty one (#4581).

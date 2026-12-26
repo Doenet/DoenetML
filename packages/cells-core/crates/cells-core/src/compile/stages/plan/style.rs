@@ -160,6 +160,7 @@ impl<'a> Planning<'a> {
             };
             if given {
                 self.ar.style_zero.push(StyleZero {
+                    weight: false,
                     node,
                     template: rt,
                     elem: re,
@@ -184,6 +185,28 @@ impl<'a> Planning<'a> {
                 })
             {
                 d.attribute = Some("styleNumber".to_string());
+            }
+        }
+    }
+
+    /// A `weight` left unused by an `aggregateScores` that references a
+    /// value the DoenetML gives as false, warned as a `styleNumber` of 0 is
+    /// ([`Self::warn_style_zero`]).
+    pub(super) fn warn_weight_unused(&mut self) {
+        for (node, t, p) in std::mem::take(&mut self.ar.weight_refs) {
+            match self.style_ref_zero(t, p) {
+                Some((template, elem, port, true)) => self.ar.style_zero.push(StyleZero {
+                    weight: true,
+                    node,
+                    template,
+                    elem,
+                    port,
+                }),
+                Some(_) => {
+                    let message = crate::components::containers::check_work::UNUSED_WEIGHT;
+                    self.ar.warn(node, "doenet-w0254", message);
+                }
+                None => {}
             }
         }
     }

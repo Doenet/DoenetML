@@ -2007,6 +2007,59 @@ impl SourceReader<'_> {
         (ar.refs[q.index()].hops == 0).then_some(q)
     }
 
+    /// Reference `p` of template `t`, or, where it names a group that holds
+    /// one reference and nothing else, that reference as read from `t`, and
+    /// so on through the groups it names. A response not made yet is the
+    /// error; another reference in error leaves the group.
+    pub(in crate::compile) fn through_groups_of_a_ref(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        mut p: RefId,
+    ) -> Result<RefId> {
+        for _ in 0..64 {
+            let plan = &ar.refs[p.index()];
+            let hops = plan.hops;
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                break;
+            }
+            let Some(&Step::Elem(mut x)) = plan.steps.last() else {
+                break;
+            };
+            if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+                break;
+            }
+            let rt = self.template_up(t, hops);
+            // A group of one stands for it.
+            while let Some(k) = self.one_held(rt, x) {
+                x = k;
+            }
+            let el = &self.outlined(rt).elems[x.index()];
+            if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+                break;
+            }
+            let mut kids = el.children.iter().filter(|c| match c {
+                Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
+                _ => true,
+            });
+            let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+                break;
+            };
+            let node = self.outlined(rt).ref_children[id.index()].node;
+            p = match self.plan_ref(ar, rt, x, node) {
+                Ok(q) if hops == 0 => q,
+                Ok(q) => {
+                    let mut plan = ar.refs[q.index()].clone();
+                    plan.hops += hops;
+                    ar.push_ref(plan)
+                }
+                Err(error @ Error::NoResponse(_)) => return Err(error),
+                Err(_) => break,
+            };
+        }
+        Ok(p)
+    }
+
     /// Reference `p`, planned from `t`, naming a repeat bare whose
     /// iterations each hold several components, made to read its
     /// `products` (ADR 0136).
