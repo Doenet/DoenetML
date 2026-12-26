@@ -7268,3 +7268,31 @@ fn an_integer_is_shown_rounded_as_a_number_is() {
     let shown: Vec<&str> = shown.iter().map(|(_, t)| &t[..]).collect();
     assert_eq!(shown, ["12000", "12300", "4.0", "12345", "＿"]);
 }
+
+/// A math input that is bound, or has content or a `prefill`, starts as that
+/// and not as its `prefillLatex`, in its box too, as in the current core.
+#[test]
+fn what_an_input_is_bound_to_wins_over_its_prefill_latex() {
+    for attrs in [
+        r#"prefillLatex="y" bindValueTo="$m"/>"#,
+        r#"prefillLatex="$l" bindValueTo="$m"/>"#,
+        r#"prefillLatex="y" prefill="x^2"/>"#,
+        r#"prefillLatex="y" prefill="$m"/>"#,
+        r#"prefillLatex="$l" prefill="$m"/>"#,
+        r#"prefillLatex="y">$m</mathInput>"#,
+    ] {
+        let doc = load(&format!(
+            r#"<setup><math name="m">x^2</math><m name="l">y</m></setup><mathInput name="mi" {attrs}<p name="p">$mi|$mi.rawRendererValue</p>"#
+        ))
+        .unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "x²|x^{2}", "{attrs}");
+        let (mut v, _) = view(&doc, DisplayFlags::default());
+        let root = v.flat_dast(&doc);
+        assert_eq!(
+            props(element(&root, &v, &doc, "mi"))["rawRendererValue"],
+            "x^{2}",
+            "{attrs}"
+        );
+    }
+}

@@ -731,17 +731,24 @@ steps:
 expectedFailures:
     cells:
         ref: "#3767"
-        reason: "a <group> of one feedback among a <shuffle>'s components is read as a value: the shuffle falls back to values, refused"
+        reason: "a shuffle of components is not extended where one of them is made by an extend, and one of its components is not shown by an index"
         fails:
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
+            - 'after the load: unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after the load: unexpected error cells-unsupported at "$sh['
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$sh['
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 4 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 5 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
+            - 'after step 2 (submit): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 2 (submit): unexpected error cells-unsupported at "$sh['
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$sh['
+            - 'after step 4 (submit): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "$sh['
+            - 'after step 5 (typeMath): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$sh['
             - "after step 6 (submit): shows"
-            - 'after step 6 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
+            - 'after step 6 (submit): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 6 (submit): unexpected error cells-unsupported at "$sh['
 ```
 
 Each of `«a»` to `«e»` is one item shown, `A`, `B`, `C` or `good` (one of them a `<group>` holding

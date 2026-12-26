@@ -200,7 +200,10 @@ impl<'a> Planning<'a> {
         let was = std::mem::replace(&mut self.ar.booleans_in_math, true);
         let r = self.rd.math_tokens(&mut self.ar, t, scope, nodes);
         self.ar.booleans_in_math = was;
-        r
+        r.map(|(mut toks, src)| {
+            expr::absolute_bars(&mut toks);
+            (toks, src)
+        })
     }
 
     /// What each reference among `toks` reads, where the templates tell.
@@ -293,7 +296,12 @@ impl<'a> Planning<'a> {
             match d.kind(n) {
                 // A placeholder's mark in the text itself is no character of
                 // an answer.
-                NodeKind::Text => spelled.push_str(&d.str(n).replace('\u{0}', " ")),
+                NodeKind::Text => spelled.push_str(
+                    &(d.str(n).replace('\u{0}', " "))
+                        .replace('≠', "!=")
+                        .replace('≤', "<=")
+                        .replace('≥', ">="),
+                ),
                 // A reference, or an element in a value position (ADR 0113).
                 NodeKind::Macro | NodeKind::Element => {
                     spelled.push_str(&format!("\u{0}{}\u{0}", refs.len()));
@@ -889,7 +897,7 @@ impl<'a> Planning<'a> {
             }
             // A text beside words or other values, with nothing that compares
             // or tests one, is no truth value either: a type mix (#3540).
-            let relates = spelled.contains(['=', '(', '≠', '∈', '∉', '⊂', '⊆', '⊄', '⊈'])
+            let relates = spelled.contains(['=', '(', '∈', '∉', '⊂', '⊆', '⊄', '⊈'])
                 || spelled.split(|c: char| !c.is_alphanumeric()).any(|w| {
                     let w = w.to_ascii_lowercase();
                     w.ends_with("elementof") || w.contains("subset") || w.contains("superset")
@@ -2940,6 +2948,7 @@ fn render_tokens(toks: &[Token]) -> String {
             Token::Ident(s) => s.clone(),
             Token::Cell(p) => crate::sym::engine::leaf_name(p.get(), false),
             Token::Op(c) => c.to_string(),
+            Token::Factorial => "!".into(),
             Token::LParen => "(".into(),
             Token::RParen => ")".into(),
             Token::Comma => ",".into(),

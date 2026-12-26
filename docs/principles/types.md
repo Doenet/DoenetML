@@ -450,11 +450,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a conditional in a <when> whose cases mark responses of two types is refused at the answer (cells-unsupported), not at the conditional"
+        reason: "the error is at the conditional, and its answer shows it alone, without the rest of the <when>"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<conditionalContent><case'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><'
 ```
 
 ```yaml case
@@ -769,29 +767,6 @@ expectedFailures:
         reason: "a missing number response is recorded as NaN, not as a blank"
         fails:
             - "after step 16 (submit): p2 shows"
-    cells:
-        ref: "#3679"
-        reason: "referencesAreResponses on an award is refused"
-        fails:
-            - "after step 14 (submit): o shows"
-            - "after step 14 (submit): u shows"
-            - "after the load: unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 1 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 3 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 4 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 5 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 6 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 7 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 8 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 9 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 10 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 11 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 12 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 13 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 14 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 15 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
-            - "after step 16 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
 ```
 
 ```yaml case

@@ -589,6 +589,13 @@ impl Document {
         node != crate::dast::NodeId::NONE && self.loaded.literal_attrs.references_ref(node)
     }
 
+    /// Whether math input `comp` writes a `prefillLatex` it does not start
+    /// as ([`crate::dast::LiteralAttrs::overrules_latex`]).
+    pub(crate) fn overrules_latex(&self, comp: crate::document::CompIdx) -> bool {
+        (self.components.dast_node.get(comp.index()))
+            .is_some_and(|&node| self.loaded.literal_attrs.overrules_latex(node))
+    }
+
     /// [`Self::attr_text`] of `comp`, else of the nearest of its referents
     /// that writes it: a reference is shown as its referent is, unless it
     /// says otherwise (ADR 0024), as the bridge's `attrThrough`. A setting
