@@ -19,7 +19,10 @@ impl<'c> Builder<'c> {
             // A list over a value that joins several has an item an
             // iteration, no rows; each finds the piece it comes from.
             let ty = self.components.component_type[comp.index()];
-            if ty.is_over_value() || ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+            if ty.is_over_value()
+                || ty == ComponentType::PointListOverIterations
+                || ty.plays(Role::WrittenTexts)
+                || ty.plays(Role::WrittenBooleans)
             {
                 let pieces = self.compiled.plans.templates[inst.template.index()]
                     .plan(inst.elem)

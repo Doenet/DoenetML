@@ -2831,7 +2831,6 @@ impl<'a> Planning<'a> {
         // (a sort): where each entry comes from is found by its pieces.
         let points = row.entry_ports().len() == 2;
         if capped
-            && !points
             && pieces.iter().any(|piece| {
                 matches!(piece, ListPiece::Reference(q) | ListPiece::Element(q)
                 if self.live_piece(t, *q, &mut Vec::new(), points, wide)
@@ -2893,6 +2892,22 @@ impl<'a> Planning<'a> {
                                 }
                             }
                             m
+                        }
+                        // The points a collect gathers, each its own entry.
+                        Splice::Value
+                            if points
+                                && !capped
+                                && let CollectPoints::Each(refs) = self.rd.collect_points(
+                                    &mut self.ar,
+                                    t,
+                                    *q,
+                                    self.rd.own_row(t, e).node,
+                                ) =>
+                        {
+                            for j in k..(k + refs.len()).min(n) {
+                                rows.push((j as u32, EntryOf::HiddenWith(*q)));
+                            }
+                            refs.len()
                         }
                         Splice::Value => {
                             if points && k < n && self.rd.may_have_no_coords(&mut self.ar, t, *q) {

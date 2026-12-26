@@ -96,7 +96,13 @@ impl Planning<'_> {
                 Source::constant(1.0)
             };
         }
-        self.tables[t.index()].plans[e.index()].props = props;
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props = props;
+        // A list shows its points by their own settings after its own
+        // (LISTS-1.5).
+        if own_ty == ComponentType::PointListOverIterations {
+            plan.entry_elems = vec![(0, EntryOf::Piece(source))];
+        }
         // The item: the point of this iteration of the source, `$r[i]`'s
         // point, read from the shape's body.
         let Body::Repeat { template: sub } = self.rd.own_row(t, e).body else {
