@@ -2893,21 +2893,20 @@ impl<'a> Planning<'a> {
                             }
                             m
                         }
-                        // The points a collect gathers, each its own entry.
+                        // The points of a repeat, a collect or a shape's
+                        // list, each its own entry.
                         Splice::Value
                             if points
                                 && !capped
-                                && let CollectPoints::Each(refs) = self.rd.collect_points(
-                                    &mut self.ar,
-                                    t,
-                                    *q,
-                                    self.rd.own_row(t, e).node,
-                                ) =>
+                                && let Some(m) = self.points_given(t, e, *q) =>
                         {
-                            for j in k..(k + refs.len()).min(n) {
-                                rows.push((j as u32, EntryOf::HiddenWith(*q)));
+                            if self.ar.refs[q.index()].prop.is_none() {
+                                rows.extend(
+                                    (k..(k + m).min(n))
+                                        .map(|j| (j as u32, EntryOf::HiddenWith(*q))),
+                                );
                             }
-                            refs.len()
+                            m
                         }
                         Splice::Value => {
                             if points && k < n && self.rd.may_have_no_coords(&mut self.ar, t, *q) {
@@ -3422,6 +3421,23 @@ impl<'a> Planning<'a> {
             out.push(self.ar.push_ref(q));
         }
         Some(out)
+    }
+
+    /// How many points reference `p` in list `e` of template `t` gives,
+    /// where it names whole several that are no list's entries, as
+    /// [`Self::point_entries`] reads them.
+    fn points_given(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Option<usize> {
+        if let Ok(Some(n)) = self.rd.array_items_of_plan(&self.ar, t, p) {
+            return Some(n);
+        }
+        if let Some(points) = self.repeat_point_refs(t, p) {
+            return Some(points.len());
+        }
+        let reader = self.rd.own_row(t, e).node;
+        match self.rd.collect_points(&mut self.ar, t, p, reader) {
+            CollectPoints::Each(points) => Some(points.len()),
+            _ => None,
+        }
     }
 
     /// The points `pieces`, the children of point list `e` of template

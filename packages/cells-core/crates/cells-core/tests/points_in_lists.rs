@@ -115,3 +115,13 @@ fn they_follow_a_change() {
         "(0.667, 1), (1, 1)|(0.667, 1), (1, 1), (5, 6)"
     );
 }
+
+/// A point written after a shape's vertices shows by its own settings.
+#[test]
+fn a_point_after_a_shapes_vertices_keeps_its_place() {
+    shows(
+        r#"<graph><polygon name="pg" vertices="(1,2) (3,4) (5,7)"/></graph>"#,
+        r#"<list type="point">$pg.vertices <point displayDigits="4">(1.23456,1)</point> <point hide>(8,8)</point></list>"#,
+        "(1, 2), (3, 4), (5, 7), (1.235, 1)",
+    );
+}
