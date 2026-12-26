@@ -2901,7 +2901,10 @@ fn run_text(
             let text = (!is_missing(v(0)) && !v(0).is_nan())
                 .then(|| texts.as_deref().and_then(|t| t.get(v(0))))
                 .flatten()
-                .map(text_ops::group_leading_number);
+                .map(|text| {
+                    let samples = texts.as_deref().and_then(|t| t.get(v(1)));
+                    text_ops::group_leading_number(text, samples.unwrap_or_default())
+                });
             out[0] = match (text, texts) {
                 (Some(text), Some(t)) => t.intern(&text),
                 _ => v(0),
