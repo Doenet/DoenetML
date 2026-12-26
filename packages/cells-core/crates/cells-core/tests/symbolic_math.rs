@@ -48,6 +48,25 @@ fn a_segment_with_an_end_that_is_no_number_has_its_midpoint_and_length_as_math()
 }
 
 #[test]
+fn the_length_of_a_vector_or_a_radius_to_a_point_that_is_no_number_is_math() {
+    assert_eq!(
+        shows(
+            r#"<graph><vector name="v" displacement="(2,x)"/><vector name="w" head="(a,b)" tail="(1,2)"/>
+            <vector name="z" displacement="(3,4)" tail="(a,0)"/><vector name="u">(3,x)</vector><vector name="e">(,2)</vector></graph>
+            <p name="t">$v.magnitude | $w.magnitude | $z.magnitude | $u.magnitude | $e.magnitude | <math>$v.magnitude+1</math></p>"#
+        ),
+        "sqrt(x² + 4) | sqrt((a - 1)² + (b - 2)²) | 5 | sqrt(x² + 9) | ＿ | sqrt(x² + 4) + 1"
+    );
+    assert_eq!(
+        shows(
+            r#"<graph><circle name="c" center="(a,0)" through="(3,4)"/></graph>
+            <p name="t">$c.radius | $c.diameter | $c.circumference | $c.area</p>"#
+        ),
+        "sqrt(16 + (-a + 3)²) | 2 sqrt(16 + (-a + 3)²) | 2 π sqrt(16 + (-a + 3)²) | π sqrt(16 + (-a + 3)²)²"
+    );
+}
+
+#[test]
 fn a_whole_drag_of_a_segment_with_an_end_that_is_no_number_moves_nothing() {
     // INTERACTION-1.4 (#4062): a point that can't take a number keeps the
     // whole object where it was; a drag of the other end alone moves it.

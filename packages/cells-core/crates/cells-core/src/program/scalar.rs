@@ -20,7 +20,12 @@ impl Op {
     pub fn keeps_symbolic(&self) -> bool {
         matches!(
             self,
-            Op::Copy(..) | Op::Shown(..) | Op::BlankTo(..) | Op::ZeroTo(..) | Op::NumberOrMath(..)
+            Op::Copy(..)
+                | Op::Shown(..)
+                | Op::BlankTo(..)
+                | Op::ZeroTo(..)
+                | Op::NumberOrMath(..)
+                | Op::Length(..)
         )
     }
 }
@@ -378,6 +383,14 @@ scalar_ops! {
     }
     /// `a * b`.
     Mul(a, b) {
+        eval: a * b,
+        exact |d| (b != 0.0 && b.is_finite()).then_some((A, d / b)),
+        range: a.times(b),
+    }
+    /// `a * b` of a length and a number: as [`Op::Mul`], and where a factor
+    /// is a symbolic number, their product as math (ADR 0139), made where
+    /// the program steps it.
+    MulCoord(a, b) {
         eval: a * b,
         exact |d| (b != 0.0 && b.is_finite()).then_some((A, d / b)),
         range: a.times(b),

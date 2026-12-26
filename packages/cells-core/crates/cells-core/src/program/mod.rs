@@ -499,7 +499,9 @@ impl Program {
                 symbolic_pair(sym.engine, by, dim as usize, cells, inputs, &mut buf[..n]);
             }
             if let Op::Vec(_, _, v, _) = ins.op
-                && let op @ (VecOp::Centroid { .. } | VecOp::SegmentMeasures) = self.vecs[v.index()]
+                && let op @ (VecOp::Centroid { .. }
+                | VecOp::SegmentMeasures
+                | VecOp::CircleCenterPoint) = self.vecs[v.index()]
                 && buf[..n].iter().any(|x| x.is_nan())
             {
                 let inputs = &self.operands[ins.op.operand_range()];
@@ -526,10 +528,11 @@ impl Program {
             }
         } else {
             let mut new = ins.op.eval(cells);
-            if let Op::SubCoord(a, b) = ins.op
+            if let Op::SubCoord(a, b) | Op::MulCoord(a, b) = ins.op
                 && new.is_nan()
             {
-                new = symbolic_difference(sym.engine, cells[a.index()], cells[b.index()], new);
+                let ab = [cells[a.index()], cells[b.index()]];
+                new = symbolic_arithmetic(sym.engine, ins.op, ab, new);
             }
             match changed {
                 Some(changed) => {
@@ -745,7 +748,7 @@ impl Program {
         let ops: Option<(char, CellIdx, Option<CellIdx>)> = match ins.op {
             Op::Add(a, b) => Some(('+', a, Some(b))),
             Op::Sub(a, b) | Op::SubCoord(a, b) => Some(('-', a, Some(b))),
-            Op::Mul(a, b) => Some(('*', a, Some(b))),
+            Op::Mul(a, b) | Op::MulCoord(a, b) => Some(('*', a, Some(b))),
             Op::Div(a, b) | Op::Slope(a, b) => Some(('/', a, Some(b))),
             Op::RSub(a, b) => Some(('-', b, Some(a))),
             Op::RDiv(a, b) => Some(('/', b, Some(a))),
@@ -972,8 +975,8 @@ fn symbolic_pair(
     }
 }
 
-/// A segment's or a polygon's midpoint, and a segment's length, over
-/// coordinates where one is a symbolic number, as math, in the place of
+/// A segment's or a polygon's midpoint, and the length of a segment, of a
+/// vector or of a circle's radius to a point of it, over coordinates where one is a symbolic number, as math, in the place of
 /// NaN (ADR 0139): `(a + 3)/2`, `sqrt((3 - a)^2 + 4)`. A slope stays the
 /// blank (lineSegment.slope).
 #[cold]
@@ -1016,12 +1019,13 @@ fn symbolic_measures(
             }
         }
         _ => {
-            if out[1].is_nan() && !is_missing(out[1]) {
+            let k = if op == VecOp::CircleCenterPoint { 2 } else { 1 };
+            if out[k].is_nan() && !is_missing(out[k]) {
                 let sum = Expr::Add(vec![
                     pow2(minus(&xs[2], &xs[0])),
                     pow2(minus(&xs[3], &xs[1])),
                 ]);
-                out[1] = engine.coordinate_value(&crate::sym::engine::apply("sqrt", sum));
+                out[k] = engine.coordinate_value(&crate::sym::engine::apply("sqrt", sum));
             }
         }
     }
@@ -1101,22 +1105,35 @@ fn symbolic_polar(
     }
 }
 
-/// `a - b` of two coordinates where either is a symbolic number, as math
-/// (ADR 0139); `nan`, the number computed, where neither is or one is no
-/// coordinate.
+/// `a - b` of two coordinates, or the product of a length and a number,
+/// where either is a symbolic number, as math (ADR 0139); `nan`, the number
+/// computed, where neither is or one is no coordinate.
 #[cold]
 #[inline(never)]
-fn symbolic_difference(engine: &mut Engine, a: f64, b: f64, nan: f64) -> f64 {
+fn symbolic_arithmetic(engine: &mut Engine, op: Op, [a, b]: [f64; 2], nan: f64) -> f64 {
+    use crate::sym::engine::number;
+    use math_expressions::{Expr, MathConst};
     if symbolic_handle(a).is_none() && symbolic_handle(b).is_none() {
         return nan;
     }
-    match (engine.coordinate_expr(a), engine.coordinate_expr(b)) {
-        (Some(a), Some(b)) => engine.coordinate_value(&math_expressions::Expr::Add(vec![
-            a,
-            math_expressions::Expr::Neg(Box::new(b)),
-        ])),
-        _ => nan,
-    }
+    let (Some(x), Some(y)) = (engine.coordinate_expr(a), engine.coordinate_expr(b)) else {
+        return nan;
+    };
+    let e = match op {
+        // A circle's `2 pi r` and `pi r^2`, by the name of pi.
+        Op::MulCoord(..) => {
+            let pi = || Expr::Const(MathConst::Pi);
+            if b == std::f64::consts::PI {
+                Expr::Mul(vec![pi(), x])
+            } else if b == std::f64::consts::TAU {
+                Expr::Mul(vec![number(2.0), pi(), x])
+            } else {
+                Expr::Mul(vec![y, x])
+            }
+        }
+        _ => Expr::Add(vec![x, Expr::Neg(Box::new(y))]),
+    };
+    engine.coordinate_value(&e)
 }
 
 /// The entry a cell of value `x` gives a tuple or a list, `math` where the

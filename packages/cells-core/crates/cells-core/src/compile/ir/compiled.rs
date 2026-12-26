@@ -545,8 +545,13 @@ impl Plans {
                 | OpSpec::ZeroTo
                 | OpSpec::NumberOrMath
                 | OpSpec::SubCoord
+                | OpSpec::MulCoord
+                | OpSpec::Length
                 | OpSpec::Vec(
-                    VecOp::Pair { .. } | VecOp::Centroid { .. } | VecOp::SegmentMeasures,
+                    VecOp::Pair { .. }
+                    | VecOp::Centroid { .. }
+                    | VecOp::SegmentMeasures
+                    | VecOp::CircleCenterPoint,
                 ) => args.to_vec(),
                 // The point constrained, which it leaves where it is no
                 // number; the constraint's own after.

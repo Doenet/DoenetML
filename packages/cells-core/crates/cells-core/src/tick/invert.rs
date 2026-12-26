@@ -991,7 +991,7 @@ impl RequestEngine<'_> {
             Op::Copy(..) | Op::Shown(..) | Op::NumberOrMath(..) => d.0,
             Op::Add(_, b) => engine.exact_arith('-', d, num(b)),
             Op::Sub(_, b) => engine.exact_arith('+', d, num(b)),
-            Op::Mul(_, b) => engine.exact_arith('/', d, num(b)),
+            Op::Mul(_, b) | Op::MulCoord(_, b) => engine.exact_arith('/', d, num(b)),
             Op::Div(_, b) | Op::Slope(_, b) => engine.exact_arith('*', d, num(b)),
             Op::RSub(_, b) => engine.exact_arith('-', num(b), d),
             Op::RDiv(_, b) => engine.exact_arith('/', num(b), d),

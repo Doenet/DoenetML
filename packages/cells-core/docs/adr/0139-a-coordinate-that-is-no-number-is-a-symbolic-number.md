@@ -64,8 +64,12 @@ every document.
    (`VecOp::Pair`: a vector's head, its tail plus its displacement), and
    a difference of coordinates (`Op::SubCoord`: a vector's or a ray's
    displacement from its two ends), a mean of points (`VecOp::Centroid`:
-   a segment's midpoint, a polygon's center), and a segment's length
-   (`VecOp::SegmentMeasures`, `sqrt((x2 - x1)^2 + (y2 - y1)^2)`), where an
+   a segment's midpoint, a polygon's center), a length
+   (`sqrt((x2 - x1)^2 + (y2 - y1)^2)`: a segment's, by
+   `VecOp::SegmentMeasures`; a vector's magnitude in the plane and a
+   circle's radius from its center to a point, by
+   `VecOp::CircleCenterPoint`), and a circle's diameter, circumference and
+   area (`Op::MulCoord`), where an
    input is a symbolic number are made by the engine,
    `math_expressions::simplify`d as the current core's `.simplify()`,
    and stored, a new symbolic number of a new expression, never an
