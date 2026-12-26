@@ -248,9 +248,11 @@ impl Document {
         // math that is no number is refused whole, never half applied
         // (INTERACTION-1.1, ACTIONS-1.4). Which one it is, each inverted
         // alone tells.
-        // Nor does a `<number>` or an `<integer>` take what a reader emptied.
+        // Nor does a `<number>` or an `<integer>` take what a reader emptied,
+        // by a request or in an edit an input enters, whose base it resets.
+        let entry = checked || requests.iter().any(|r| r.value == super::NO_EDIT);
         let refuses = |doc: &Self, inv: &crate::tick::invert::Inversion| {
-            doc.writes_math_to_number(inv) || checked && doc.empties_a_number(inv)
+            doc.writes_math_to_number(inv) || entry && doc.empties_a_number(inv)
         };
         if refuses(self, &inv) {
             accepted.retain(|&r| {
