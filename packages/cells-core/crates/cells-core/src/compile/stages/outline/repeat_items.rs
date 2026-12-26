@@ -305,11 +305,14 @@ impl Outlining<'_> {
             let content = whole && {
                 let el = &self.outlined(rt).elems[re.index()];
                 if is_plain_group(el) {
+                    let mut items = Vec::new();
                     self.group_of_one_repeat(rt, re).is_none()
                         && !matches!(
                             self.group_shape(rt, re),
                             GroupShape::Empty | GroupShape::One
                         )
+                        && !(self.group_item_kinds(rt, re, &mut items)
+                            && value_kind(&items).is_some())
                 } else {
                     matches!(el.body, Body::Plain)
                         && ty.def().list.is_none()

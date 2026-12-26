@@ -262,34 +262,35 @@ impl Planning<'_> {
     fn live_span(&mut self, t: TemplateId, p: RefId) -> Option<LiveSpan> {
         let at = |of, items| Some(LiveSpan { p: of, items });
         let plan = &self.ar.refs[p.index()];
-        if plan.prop.is_none() && plan.entries.is_empty() {
-            if let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) {
-                let row = self.rd.referent_row(rt, re);
-                let ty = row.component_type;
-                if is_plain_group(row)
-                    && let Some(x) = self.group_of_one_repeat(rt, re)
-                {
-                    let mut inner = self.ar.refs[p.index()].clone();
-                    inner.steps.pop();
-                    inner.steps.push(Step::Elem(x));
-                    let inner = self.ar.push_ref(inner);
-                    return self.live_span(t, inner);
-                }
-                if let Body::Collect { component_type } = row.body {
-                    return at(p, LiveItems::Gathered(ty, component_type));
-                }
-                if let Some((bt, x)) = self.rd.one_per_iteration(rt, re) {
-                    let item = self.rd.referent_row(bt, x).component_type;
-                    return at(p, LiveItems::Iterations(ty, x, item));
-                }
-                if ty.count_prop().is_some()
-                    && self.static_entries(t, p).is_none()
-                    && let Some((_, [one])) = self.rd.body_rows(rt, re)
-                    && one_value_kind(one.component_type).is_some()
-                {
-                    let item = one.component_type;
-                    return at(p, LiveItems::Iterations(ty, ElemId::new(0), item));
-                }
+        if plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+        {
+            let row = self.rd.referent_row(rt, re);
+            let ty = row.component_type;
+            if is_plain_group(row)
+                && let Some(x) = self.group_of_one_repeat(rt, re)
+            {
+                let mut inner = self.ar.refs[p.index()].clone();
+                inner.steps.pop();
+                inner.steps.push(Step::Elem(x));
+                let inner = self.ar.push_ref(inner);
+                return self.live_span(t, inner);
+            }
+            if let Body::Collect { component_type } = row.body {
+                return at(p, LiveItems::Gathered(ty, component_type));
+            }
+            if let Some((bt, x)) = self.rd.one_per_iteration(rt, re) {
+                let item = self.rd.referent_row(bt, x).component_type;
+                return at(p, LiveItems::Iterations(ty, x, item));
+            }
+            if ty.count_prop().is_some()
+                && self.static_entries(t, p).is_none()
+                && let Some((_, [one])) = self.rd.body_rows(rt, re)
+                && one_value_kind(one.component_type).is_some()
+            {
+                let item = one.component_type;
+                return at(p, LiveItems::Iterations(ty, ElemId::new(0), item));
             }
         }
         if self.rd.names_list_input(&self.ar, t, p) {

@@ -81,12 +81,6 @@ fn a_collection_beside_others_is_its_items() {
             "$i 4",
             "[5], [3], [4]",
         ),
-        // A group of several is one item, of values too.
-        (
-            r#"<group name="g"><text>a</text><text>b</text></group>"#,
-            "$g",
-            "[ab]",
-        ),
     ] {
         let doc = load(&format!(
             r#"<setup>{given}</setup><p name="p"><repeat for="{of}" valueName="v">[$v]</repeat></p>"#
