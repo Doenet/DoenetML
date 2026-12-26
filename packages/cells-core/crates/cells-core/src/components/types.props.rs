@@ -1035,6 +1035,7 @@ impl ComponentType {
             BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
             TextInput => &[
                 ("value", Is(Text)),
+                ("prefill", Is(Text)),
                 ("immediateValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),

@@ -662,3 +662,18 @@ fn a_fixed_buttons_disabled_holds() {
     doc.act(b, "updateValue", &[]);
     assert_eq!(doc.value("n", "value"), Some(2.0));
 }
+
+/// An input in a graph that may not be dragged still takes an entry: its
+/// `draggable` holds where it is, not its value.
+#[test]
+fn an_input_that_may_not_be_dragged_takes_an_entry() {
+    let doc = load(
+        r#"<graph decorative><mathInput name="mi" draggable="false"/><textInput name="ti" draggable="false"/></graph>"#,
+    )
+    .unwrap();
+    for name in ["mi", "ti"] {
+        let c = doc.resolve_path(name).unwrap();
+        assert!(doc.is_drag_refused(c, "anchor", false, true), "{name}");
+        assert!(!doc.is_drag_refused(c, "value", false, true), "{name}");
+    }
+}
