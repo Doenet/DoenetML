@@ -22,7 +22,9 @@ and when `pattern` isn't written. Without `parameters`, each blank `()` of the p
 placeholder, matching any math, each on its own; the rest of the pattern must appear as it is
 written. A placeholder matches a whole operand: `()x+()` matches `ax+x+x`, its second blank `x+x`,
 but not `x+y`, where nothing is written before the `x` (`allowImplicitIdentities` allows that,
-matchesPattern.options). It follows its content and its pattern as they change.
+matchesPattern.options). An inequality matches one written the other way round: `()<()` matches
+`x>y`, the same relation, its matches `y` and `x`. It follows its content and its pattern as they
+change.
 
 ```yaml case
 name: true when the math has the form of the pattern, as the math changes
@@ -57,6 +59,16 @@ expect:
         - { name: p1, shows: "true e, x + 2" }
         - { name: p2, shows: "true e, x + 2" }
         - { name: p3, shows: "false" }
+```
+
+```yaml case
+name: an inequality matches one written the other way round
+doenetML: |
+    <mathInput name="e" prefill="x>y"/>
+    <p name="p"><matchesPattern name="m" pattern="()<()">$e</matchesPattern> $m.patternMatches</p>
+expect: { showsOf: [{ name: p, shows: "true y, x" }] }
+steps:
+    - { do: typeMath, name: e, value: "q/r < st", expect: { showsOf: [{ name: p, shows: "true \\frac{q}{r}, s t" }] } }
 ```
 
 ```yaml case
@@ -135,6 +147,7 @@ steps:
     - { do: typeMath, name: e, value: "ax+b", expect: { showsOf: [{ name: p, shows: "true|true|true|false|true|true" }] } }
     - { do: typeMath, name: e, value: "ax+x", expect: { showsOf: [{ name: p, shows: "true|true|true|false|true|false" }] } }
     - { do: typeMath, name: e, value: "\\pi x+\\sqrt{3}", expect: { showsOf: [{ name: p, shows: "true|true|true|true|false|false" }] } }
+    - { do: typeMath, name: e, value: "x*2+y", expect: { showsOf: [{ name: p, shows: "true|false|true|false|false|false" }] } }
 ```
 
 ```yaml case
@@ -151,6 +164,18 @@ steps:
 ```
 
 ```yaml case
+name: with parameters, implicit identities and the order of terms
+doenetML: |
+    <mathInput name="e" prefill="x+1"/>
+    <p name="p"><matchesPattern name="i" pattern="ax+a" parameters="a" allowImplicitIdentities>$e</matchesPattern> $i.patternMatches|<matchesPattern name="j" pattern="ax+b" parameters="a b" allowImplicitIdentities>$e</matchesPattern> $j.patternMatches|<matchesPattern pattern="ax+a" parameters="a" allowPermutations="false">$e</matchesPattern></p>
+expect: { showsOf: [{ name: p, shows: "true 1|true 1, 1|false" }] }
+steps:
+    - { do: typeMath, name: e, value: "3x", expect: { showsOf: [{ name: p, shows: "false |true 3, 0|false" }] } }
+    - { do: typeMath, name: e, value: "3+3x", expect: { showsOf: [{ name: p, shows: "true 3|true 3, 3|false" }] } }
+    - { do: typeMath, name: e, value: "3x+3", expect: { showsOf: [{ name: p, shows: "true 3|true 3, 3|true" }] } }
+```
+
+```yaml case
 principle: ATTRIBUTES-1.2
 name: an attribute that says what matches follows a reference
 doenetML: |
@@ -161,7 +186,7 @@ steps:
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false|true" }] } }
 expectedFailures:
     cells:
-        ref: "#NEW-mp-option-ref-cells"
+        ref: "#4903"
         reason: "an attribute that says what matches, written as a reference, is an error at load, and the matchesPattern isn't made"
         fails:
             - "after the load: p shows"
@@ -256,7 +281,7 @@ expect:
         - { level: warning, marks: parameters="f'" }
 expectedFailures:
     cells:
-        ref: "#NEW-mp-param-warnings-cells"
+        ref: "#4904"
         reason: "a parameter the pattern lacks gets no warning; one that isn't a variable is an error with a box, and a blank listed is taken as a parameter"
         fails:
             - "after the load: p2 shows"
@@ -320,7 +345,8 @@ steps:
   JavaScript core, `true` on the cells core.
 - **An equation with the pattern's sides swapped**: not stated. The reference page says a pattern
   `y = () + () + ()` matches with the `y` on either side, but both cores match only the side it is
-  written on: `x^2+3x+1=y` doesn't match it.
+  written on: `x^2+3x+1=y` doesn't match it, though an inequality written the other way round
+  does (matchesPattern.value).
 - **The entry names `patternMatch1`, `patternMatch2`, …**: PROPERTIES-1.5's, as deprecated names
   for `patternMatches[1]`, …; the JavaScript core reads them with no warning (#3446), the cells core
   not at all. The reference page's example uses `$mp.patternMatch1`.

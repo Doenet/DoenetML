@@ -1,0 +1,247 @@
+# `<fractionInput>`
+
+What a `<fractionInput>` does: what it holds, how it splits a value it is bound to into its two
+boxes, what its properties are, and what it gives an answer. This is a tag spec
+([README](README.md)): each statement has an id from what it says, `fractionInput.value`, and under
+it the cases that check it, run on the JavaScript core and the cells core. What every input shares
+is stated by the principles; a statement here names the principle:
+
+- an input shows the value it is bound to, by a reference child, a math child or `bindValueTo`,
+  and what the reader enters asks that value to change (INTERACTION-1.1); a change travels back to
+  what the author or reader set (INTERACTION-1.2);
+- what is typed is its `immediateValue`, and becomes its `value` when the reader enters it;
+  `valueChanged` and `immediateValueChanged` say whether the reader entered or typed
+  (INTERACTION-1.8); an edit not entered is entered at a reload (SAVING-2.4);
+- a bare reference to it is its value, and `<fractionInput extend="$fi"/>` is the input again
+  (REFERENCES-1.3);
+- `disabled` and `fixed` take nothing the reader enters (INHERITANCE-1.4); its label is its
+  `<label>` child (INHERITANCE-1.9); each box is named on its own (`shortDescription.boxes`);
+- an `<updateValue>` sets it as an input would (ACTIONS-1.2); a reload keeps what was entered
+  (SAVING-2.1);
+- in an answer, it makes a math answer (ANSWERS-1.3).
+
+No step of a case types into a fraction input's box yet (the format feature
+`a step for <fractionInput>`), so the cases set its boxes by `prefillNumerator` and
+`prefillDenominator`, by what it is bound to, and by an `<updateValue>` of `$fi.numerator` or
+`$fi.denominator`. A result reads as the principle cases do: `shows` is what the document shows,
+where a fraction input draws nothing `shows` reads (`[]`), and its value is shown as a fraction,
+`\frac{2}{3}`.
+
+## The value
+
+### fractionInput.value: two boxes, a numerator over a denominator, whose value is the one divided by the other
+
+**Statement.** A `<fractionInput>` is two boxes, a numerator over a denominator, each holding a
+math as a math input's box does. `$fi.numerator` and `$fi.denominator` are what the two boxes
+hold, each a blank while it is empty. Its value is the numerator divided by the denominator, as
+written, not simplified: a blank while both boxes are empty, and a fraction with a blank in it
+while one is (`\frac{2}{＿}`). Bound to nothing, the boxes start from `prefillNumerator` and
+`prefillDenominator`, read as a `<math>` reads text, or as LaTeX with `format="latex"`. A reload
+keeps what the boxes hold (SAVING-2.1).
+
+```yaml case
+name: the boxes start empty or from their prefills, and the value is one over the other
+doenetML: |
+    <fractionInput name="fi"/><fractionInput name="fp" prefillNumerator="5" prefillDenominator="x"/>
+    <fractionInput name="fa" prefillNumerator="2"/>
+    <fractionInput name="fl" format="latex" prefillNumerator="\frac{a}{b}" prefillDenominator="c"/>
+    <p name="p">$fi.value|$fi.numerator|$fi.denominator</p>
+    <p name="q">$fp.value|$fp.numerator|$fp.denominator|$fa.value|$fa.denominator</p>
+expect:
+    showsOf:
+        - { name: p, shows: "＿|＿|＿" }
+        - { name: q, shows: "\\frac{5}{x}|5|x|\\frac{2}{＿}|＿" }
+    references:
+        - { ref: $fp.value, value: "5/x" }
+        - { ref: $fl.numerator, value: "a/b" }
+        - { ref: $fl.value, value: "(a/b)/c" }
+steps:
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "＿|＿|＿" }
+              - { name: q, shows: "\\frac{5}{x}|5|x|\\frac{2}{＿}|＿" }
+```
+
+### fractionInput.bound: bound to a math, a fraction goes into its two boxes, and anything else over a denominator of 1
+
+**Statement.** A fraction input bound to a math (INTERACTION-1.1) shows a fraction's numerator in
+its numerator box and its denominator in its denominator box, with a minus sign in the numerator
+(`-4/5` is `-4` over `5`). A math that isn't a fraction goes into the numerator, over a
+denominator of `1`. It follows the math as it changes. A change to `$fi.numerator` or
+`$fi.denominator`, as a reader's entry in that box is, changes the fraction and goes back to the
+math it is bound to (PROPERTIES-1.2, INTERACTION-1.2).
+
+```yaml case
+name: a bound fraction is split into the boxes, a sign kept in the numerator and anything else over 1
+doenetML: |
+    <mathInput name="mi" prefill="2/3"/>
+    <fractionInput name="a" bindValueTo="$mi"/><fractionInput name="b">$mi</fractionInput>
+    <fractionInput name="c"><math>-4/5</math></fractionInput>
+    <p name="p">$a.numerator $a.denominator|$b.numerator $b.denominator|$c.numerator $c.denominator</p>
+expect: { showsOf: [{ name: p, shows: "2 3|2 3|-4 5" }] }
+steps:
+    - { do: typeMath, name: mi, value: "-7/x", expect: { showsOf: [{ name: p, shows: "-7 x|-7 x|-4 5" }] } }
+    - do: typeMath
+      name: mi
+      value: "y"
+      expect:
+          showsOf: [{ name: p, shows: "y 1|y 1|-4 5" }]
+          references:
+              - { ref: $a.value, value: "y/1" }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "y 1|y 1|-4 5" }] } }
+```
+
+```yaml case
+name: a change to a box goes back to the math the fraction input is bound to
+principle: [PROPERTIES-1.2, INTERACTION-1.2]
+doenetML: |
+    <mathInput name="mi" prefill="2/3"/><fractionInput name="fi" bindValueTo="$mi"/>
+    <updateValue name="u" target="$fi.denominator" newValue="5"/>
+    <p name="p">$fi.value|$mi</p>
+expect: { showsOf: [{ name: p, shows: "\\frac{2}{3}|\\frac{2}{3}" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "\\frac{2}{5}|\\frac{2}{5}" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "\\frac{2}{5}|\\frac{2}{5}" }] } }
+```
+
+## Properties
+
+### fractionInput.properties: `numerator`, `denominator`, `value`, `immediateValue` and `text`, and the prefills as written
+
+**Statement.** `$fi.numerator`, `$fi.denominator` and `$fi.value` are maths (fractionInput.value).
+`$fi.immediateValue` is the value while nothing is being typed (INTERACTION-1.8). `$fi.text` is
+the value as text (`5/x`, `＿` while it is blank). `$fi.prefillNumerator` and
+`$fi.prefillDenominator` are what those attributes say (PROPERTIES-2.1). `valueChanged` and
+`immediateValueChanged` are `false` until the reader enters or types in a box, and a change
+written to a box from elsewhere, by an input bound to it or an `<updateValue>`, marks neither
+(INTERACTION-1.8).
+
+```yaml case
+name: the properties of a fraction input, and a change from elsewhere marks nothing
+principle: [INTERACTION-1.8]
+doenetML: |
+    <fractionInput name="fi"/><fractionInput name="fp" prefillNumerator="5" prefillDenominator="x"><label>F</label></fractionInput>
+    <mathInput name="mi" bindValueTo="$fp.numerator"/>
+    <p name="p">$fi.text|$fp.text|$fp.immediateValue|$fp.prefillNumerator|$fp.prefillDenominator|$fp.label</p>
+    <p name="q">$fp.valueChanged $fp.immediateValueChanged</p>
+expect:
+    showsOf:
+        - { name: p, shows: "＿|5/x|\\frac{5}{x}|5|x|F" }
+        - { name: q, shows: "false false" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "7"
+      expect:
+          showsOf:
+              - { name: p, shows: "＿|7/x|\\frac{7}{x}|5|x|F" }
+              - { name: q, shows: "false false" }
+expectedFailures:
+    js:
+        ref: "#3631"
+        reason: "a fraction input a bound input writes to is marked changed"
+        fails:
+            - "after step 1 (typeMath): q shows"
+```
+
+## In an answer
+
+### fractionInput.answer: an answer compares its value, the fraction as written
+
+**Statement.** A fraction input in an `<answer>` gives the answer its value, the fraction
+(ANSWERS-1.3), compared at the submission as any math response is (ANSWERS-1.1): `4/6` equals
+`2/3`, and with `symbolicEquality` only the same fraction does.
+
+```yaml case
+name: an answer compares the fraction, numerically or symbolically
+doenetML: |
+    <answer name="a1"><fractionInput name="f1" prefillNumerator="2" prefillDenominator="3"/><award><math>2/3</math></award></answer>
+    <answer name="a2" symbolicEquality><fractionInput name="f2" prefillNumerator="2" prefillDenominator="10"/><award>1/5</award></answer>
+    <updateValue name="u" target="$f1.denominator" newValue="5"/>
+    <updateValue name="v" target="$f1.numerator" newValue="4"/>
+    <updateValue name="w" target="$f1.denominator" newValue="6"/>
+    <p name="p">$a1.creditAchieved $a2.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: submit, name: a1, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+    - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+    - { do: submit, name: a1, expect: { showsOf: [{ name: p, shows: "0 0" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "0 0" }] } }
+    - { do: click, name: w, expect: { showsOf: [{ name: p, shows: "0 0" }] } }
+    - { do: submit, name: a1, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+```
+
+## References to it
+
+### fractionInput.references: `$fi` is its value; an extend is the input again, a copy a new one
+
+**Statement.** A bare reference to a fraction input is its value (REFERENCES-1.3).
+`<fractionInput extend="$fi"/>` is the same input again, with the same boxes (REFERENCES-1.3); a
+`copy` is a new one made from the same DoenetML, unlinked (COPIES-1.1); a `copyWithState` starts
+from what it holds when the copy is made (COPIES-1.2). An `<updateValue>` whose target is `$fi`
+sets the fraction (ACTIONS-1.2). A fraction input made from a math, `$fi.value` among them, is an
+error at the tag: an input isn't its value (REFERENCES-2.2).
+
+```yaml case
+name: a bare reference is the value, an extend the same input, a copy a new one
+doenetML: |
+    <fractionInput name="fr" prefillNumerator="2" prefillDenominator="3"/>
+    <updateValue name="u" target="$fr.numerator" newValue="4"/>
+    <updateValue name="v" target="$fr" newValue="1/3"/>
+    <fractionInput name="e" extend="$fr"/><fractionInput name="c" copy="$fr"/><fractionInput name="w" copyWithState="$fr"/>
+    <p name="p">$fr|$e.value|$c.value|$w.value</p>
+expect: { showsOf: [{ name: p, shows: "\\frac{2}{3}|\\frac{2}{3}|\\frac{2}{3}|\\frac{2}{3}" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "\\frac{4}{3}|\\frac{4}{3}|\\frac{2}{3}|\\frac{2}{3}" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "\\frac{1}{3}|\\frac{1}{3}|\\frac{2}{3}|\\frac{2}{3}" }] } }
+expectedFailures:
+    cells:
+        ref: "#4905"
+        reason: "a bare reference to a fraction input, an extend or a copy of one is an error, and an updateValue of it changes nothing"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
+            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
+            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
+            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
+            - 'after the load: unexpected error cells-banned at "$fr"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
+            - 'after step 1 (click): unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
+            - 'after step 1 (click): unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
+            - 'after step 1 (click): unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
+            - 'after step 1 (click): unexpected error cells-banned at "$fr"'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
+            - 'after step 2 (click): unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
+            - 'after step 2 (click): unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
+            - 'after step 2 (click): unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
+            - 'after step 2 (click): unexpected error cells-banned at "$fr"'
+```
+
+```yaml case
+principle: REFERENCES-2.2
+name: a fraction input made from a math is an error
+doenetML: |
+    <fractionInput name="fr"/><math name="m">1/2</math>
+    <p name="p">a|<fractionInput extend="$m"/>|<fractionInput extend="$fr.value"/></p>
+expect:
+    showsOf: [{ name: p, shows: "a|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <fractionInput extend="$m"/> }
+        - { level: error, marks: <fractionInput extend="$fr.value"/> }
+```
+
+## Open items
+
+- **Typing into a box**, its `immediateValue` before the entry and `valueChanged` after it: not
+  checked; no step types into a fraction input's box (`a step for <fractionInput>`).
+- **A change to a box of a fraction input bound to a math that isn't a fraction**: not stated.
+  With `<math name="five">5</math><fractionInput name="g">$five</fractionInput>`, setting
+  `$g.numerator` to `6` makes `five` `6/1` on the JavaScript core; the cells core takes no change,
+  with an info that the `<updateValue>` changes nothing.
+- **The boxes' colors with `colorInputsSeparately`**: not checked; `renders` doesn't describe a
+  box's correctness (`a renders field`).
+- **`minComponentWidth`**: not stated.

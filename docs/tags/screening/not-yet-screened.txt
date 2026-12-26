@@ -101,7 +101,6 @@ tagSpecific/angle.test.ts
 tagSpecific/bestfitline.test.ts
 tagSpecific/cardSort.test.ts
 tagSpecific/clickTarget.test.ts
-tagSpecific/codeEditor.test.ts
 tagSpecific/compositesInTypedContainers.test.ts
 tagSpecific/containerWordsLocale.test.ts
 tagSpecific/contentWordsLocale.test.ts
@@ -117,7 +116,6 @@ tagSpecific/editKeepsDimension.test.ts
 tagSpecific/endpoint.test.ts
 tagSpecific/expressionAttributes.test.ts
 tagSpecific/fixedFalseDrags.test.ts
-tagSpecific/fractioninput.test.ts
 tagSpecific/functionAndListLeftovers.test.ts
 tagSpecific/functionTag.test.ts
 tagSpecific/intersection.test.ts
@@ -126,7 +124,6 @@ tagSpecific/latex.test.ts
 tagSpecific/listOfObjects.test.ts
 tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/lorem.test.ts
-tagSpecific/matchespattern.test.ts
 tagSpecific/matching.test.ts
 tagSpecific/matrix.test.ts
 tagSpecific/matrixinput.test.ts
