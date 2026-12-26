@@ -540,6 +540,8 @@ The features of the case format a row may name, as `open: needs a format feature
   by dragging it or with its controls, and its **Reset**.
 - `a step for <cardSort>`: moving a card of a `<cardSort>` onto a pile, onto another card, into a
   new pile or back to the pool, and its **Reset**.
+- `a step for <parsons>`: moving a block of a `<parsons>` into its solution column or back, to a
+  row, at an indentation, by dragging it or with the keyboard, and its **Reset**.
 - `an element's id in the page's markup`: the id a component's element is given in the page, which
   for an unnamed premise, response or card of a `<matching>` or a `<cardSort>`, and what is inside
   it, is a random one, so that the markup doesn't tell the order the items were written in; no

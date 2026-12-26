@@ -122,7 +122,6 @@ tagSpecific/matrixinput.test.ts
 tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
 tagSpecific/parabola.test.ts
-tagSpecific/parsons.test.ts
 tagSpecific/pegboard.test.ts
 tagSpecific/periodicset.test.ts
 tagSpecific/piecewisefunction.test.ts

@@ -1,0 +1,332 @@
+# `<parsons>`
+
+What a `<parsons>` does, with its parts `<block>` and `<anyOrder>`: which blocks it holds, how they
+start, what the reader does, when the solution is correct and what partial credit it gives, what
+is saved, its properties and its warnings. This is a tag spec ([README](README.md)): each statement
+has an id from what it says, `parsons.blocks`, and under it the cases that check it, run on the
+JavaScript core and the cells core. A `<block>` and an `<anyOrder>` are part of a Parsons problem,
+and are stated here.
+
+A Parsons problem is an input the reader answers by arranging blocks, graded by an `<answer>` that
+reads it (`$p.correct`, `$p.partialCredit`). What the principles state of an input and an answer
+holds of it:
+
+- the answer's credit is the credit of its last submission, not a live grade (ANSWERS-1.1), so it
+  follows the arrangement only when the answer is submitted;
+- the order the blocks start in is a selection, made once from the variant (CHOICES-1.1), the same
+  in the same variant (CHOICES-1.6);
+- a reload restores the reader's arrangement (SAVING-2.1), keyed by what is written (SAVING-2.3);
+- blocks a `<repeat>` or a `<group>` makes inside it are its blocks, as if written there
+  (PLACEMENT-1.1).
+
+No step of a case arranges blocks yet (the format feature `a step for <parsons>`), so the cases
+check what holds before the reader places anything: the properties, an answer submitted with an
+empty solution, and the warnings. A result reads from a paragraph showing the problem's properties:
+`shows` doesn't read the problem itself alike on the two cores.
+
+## The blocks
+
+### parsons.blocks: the blocks are written in a correct order, and a `distractor` belongs in no solution
+
+**Statement.** A `<parsons>` holds `<block>`s, the pieces the reader arranges, written in a correct
+order. A block's content is any inline content; `$b.text` is it as text. A block with `distractor`
+belongs in no solution. Blocks inside an `<anyOrder>` must be placed together, in any order among
+themselves; a distractor in an `<anyOrder>` is an ordinary distractor. A block's `indent` is its
+correct indentation level, an integer from 0, `0` unless written. `$p.numBlocks` counts the blocks,
+distractors included, and `$p.numBlocksNeeded` the blocks that aren't distractors. A problem holds
+any number of blocks.
+
+```yaml case
+name: a block's text, indent and distractor
+doenetML: |
+    <parsons shuffle="false">
+        <shortDescription>Blocks</shortDescription>
+        <block name="b1" indent="1">x = <number>3</number></block>
+        <block name="b2" distractor>y</block>
+        <block>z</block>
+    </parsons>
+    <p name="q">$b1.text|$b1.indent $b1.distractor|$b2.indent $b2.distractor</p>
+expect: { showsOf: [{ name: q, shows: "x = 3|1 false|0 true" }] }
+```
+
+```yaml case
+name: blocks a repeat makes are blocks of the problem
+doenetML: |
+    <parsons name="p" shuffle="false">
+        <shortDescription>Count</shortDescription>
+        <repeatForSequence from="1" to="3" valueName="v"><block>$v</block></repeatForSequence>
+    </parsons>
+    <p name="q">$p.numBlocks $p.numBlocksNeeded</p>
+expect: { showsOf: [{ name: q, shows: "3 3" }] }
+expectedFailures:
+    cells:
+        ref: "#4925"
+        reason: "blocks a repeat makes are not blocks of the problem"
+        fails:
+            - "after the load: q shows"
+            - "after the load: unexpected warning doenet-w0255"
+```
+
+```yaml case
+name: a problem of eleven blocks
+doenetML: |
+    <parsons name="p">
+        <shortDescription>Eleven</shortDescription>
+        <block>b1</block><block>b2</block><block>b3</block><block>b4</block><block>b5</block><block>b6</block>
+        <block>b7</block><block>b8</block><block>b9</block><block>b10</block><block>b11</block>
+    </parsons>
+    <p name="q">$p.numBlocks $p.numBlocksNeeded</p>
+expect: { showsOf: [{ name: q, shows: "11 11" }] }
+expectedFailures:
+    cells:
+        ref: "#4926"
+        reason: "a problem of more than ten blocks is refused"
+        fails:
+            - "after the load: q shows"
+            - "after the load: unexpected error cells-unsupported"
+```
+
+## The order
+
+### parsons.order: the blocks start shuffled per variant, unless `shuffle` is false
+
+**Statement.** The blocks start in a column of their own, in an order drawn from the variant
+(CHOICES-1.1): the same in the same variant and at a reload (CHOICES-1.6, SAVING-2.1). With
+`shuffle="false"` they start in the order written.
+
+No case checks this yet: the order is what the problem draws, which no `renders` field describes
+(`a renders field`), and no property shows it on both cores.
+
+## What the reader does
+
+### parsons.reader: the reader moves blocks into a solution column, places them in rows, and indents them
+
+**Statement.** The reader moves a block into the solution column, or back, by dragging it or with
+the keyboard. In the solution column, each block is in a row, and rows may be left empty between
+them; empty rows below the last block aren't kept. In a vertical layout the reader indents a block
+from 0 to `maxIndent`. **Reset** returns every block to the starting column. A `disabled` problem
+takes no change. `$p.solutionOrder` is the blocks in the solution column, top to bottom, each by
+its place in the order written, from 1, without the empty rows, and `$p.solutionIndents` their
+indentation; before the reader places a block, both are empty. `$p.numBlocksInSolution` counts the
+blocks in the solution column.
+
+```yaml case
+name: before the reader places a block, the solution column is empty
+doenetML: |
+    <parsons name="p" shuffle="false">
+        <shortDescription>Steps</shortDescription>
+        <block indent="0">a</block><block indent="1">b</block><block>c</block>
+    </parsons>
+    <p name="q">$p.numBlocksInSolution|$p.solutionOrder|$p.solutionIndents</p>
+expect: { showsOf: [{ name: q, shows: "0||" }] }
+expectedFailures:
+    cells:
+        ref: "#4927"
+        reason: "solutionOrder and solutionIndents hold a blank for each block"
+        fails:
+            - "after the load: q shows"
+```
+
+Beyond the empty solution column, no case checks this yet (`a step for <parsons>`).
+
+## Grading
+
+### parsons.correct: correct when the solution column holds exactly the needed blocks, in a correct order and indentation
+
+**Statement.** `$p.correct` is true when the solution column holds exactly the blocks that aren't
+distractors, in the order written, the blocks of each `<anyOrder>` together in any order among
+themselves, each at its `indent` when indentation is graded. Empty rows are ignored. A distractor in
+the solution column makes it not correct. Indentation is graded when some block writes `indent` and
+the layout is vertical; `$p.indentationGraded` says whether it is. A problem with no block that
+belongs in the solution is never correct. `$p.solutionTooShort` and `$p.solutionTooLong` say whether
+the solution column holds fewer or more blocks than `numBlocksNeeded`.
+
+An `<answer>` awarding credit when `$p.correct` is true grades the problem; its credit is that of
+its last submission (ANSWERS-1.1), and a reload keeps it (SAVING-2.1).
+
+```yaml case
+name: an answer submitted with an empty solution earns no credit, and keeps it at a reload
+doenetML: |
+    <parsons name="p" shuffle="false">
+        <shortDescription>Steps</shortDescription>
+        <block>a</block><block>b</block>
+    </parsons>
+    <answer name="a"><award><when>$p.correct</when></award></answer>
+    <answer name="c"><award credit="$p.partialCredit"><when>true</when></award></answer>
+    <p name="q">$p.correct $p.partialCredit|$a.creditAchieved $a.numSubmissions|$c.creditAchieved $c.numSubmissions</p>
+expect: { showsOf: [{ name: q, shows: "false 0|0 0|0 0" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: q, shows: "false 0|0 1|0 0" }] } }
+    - { do: submit, name: c, expect: { showsOf: [{ name: q, shows: "false 0|0 1|0 1" }] } }
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "false 0|0 1|0 1" }] } }
+```
+
+```yaml case
+name: a problem with no needed block isn't correct, even with its solution column empty
+doenetML: |
+    <parsons name="p"><shortDescription>None</shortDescription><block distractor>a</block></parsons>
+    <p name="q">$p.numBlocksNeeded $p.numBlocksInSolution|$p.correct|$p.solutionTooShort $p.solutionTooLong</p>
+expect:
+    showsOf: [{ name: q, shows: "0 0|false|false false" }]
+    diagnostics:
+        - level: warning
+          marks: '<parsons name="p"><shortDescription>None</shortDescription><block distractor>a</block></parsons>'
+          code: doenet-w0255
+```
+
+Beyond an empty solution, no case checks this yet (`a step for <parsons>`).
+
+### parsons.partial-credit: the longest run of blocks in a right order, over the blocks needed
+
+**Statement.** `$p.partialCredit` is a number from 0 to 1: the length of the longest run of blocks
+in the solution column that are in a right order relative to each other, others between them
+allowed, divided by `numBlocksNeeded`. A block at the wrong indent counts half when indentation is
+graded, the blocks of an `<anyOrder>` count together in any order among themselves, and each
+distractor in the solution column takes off one block, never below 0. It is 0 for an empty
+solution, and 1 exactly when `correct` is true. An `<award>` with `credit="$p.partialCredit"` gives
+it as partial credit.
+
+Beyond an empty solution (`parsons.correct`), no case checks this yet (`a step for <parsons>`).
+
+## What is saved
+
+### parsons.saving: the arrangement is saved, empty rows included, by the order the blocks are written in
+
+**Statement.** A reload restores the reader's arrangement, each block in its row with its
+indentation, the empty rows between blocks included (SAVING-2.1). It is saved by the place each
+block is written at, so it is restored to the same blocks whatever order they start in
+(SAVING-2.3).
+
+No case checks this yet beyond an answer's submission (`parsons.correct`): no step arranges blocks
+(`a step for <parsons>`).
+
+## Properties
+
+### parsons.properties: the counts, the grade, and the attributes as written or their defaults
+
+**Statement.** Beside the properties stated above, a problem has `shuffle`, `true` unless written;
+`layout`, `vertical` or `horizontal`, `vertical` unless written; `horizontalAlign`, how each block's
+content is aligned, `left`, `center` or `right`, `left` unless written; and `maxIndent`, the deepest
+indentation the reader can give a block, one more than the largest `indent` written unless written
+itself. `layout` and `horizontalAlign` are read in any letter case and are lowercase. `label` is its
+`<label>`.
+
+```yaml case
+name: the properties of a problem, written and by default
+doenetML: |
+    <parsons name="p" shuffle="false">
+        <label>Order</label>
+        <block indent="0">a</block>
+        <block indent="1">b</block>
+        <anyOrder><block>c</block><block>d</block></anyOrder>
+        <block distractor>e</block>
+    </parsons>
+    <parsons name="h" layout="HORIZONTAL" horizontalAlign="Right" maxIndent="4">
+        <shortDescription>Pieces</shortDescription>
+        <block>a</block><block>b</block>
+    </parsons>
+    <parsons name="t">
+        <shortDescription>Tea</shortDescription>
+        <block>a</block><block>b</block>
+    </parsons>
+    <p name="q">$p.numBlocks $p.numBlocksNeeded $p.numBlocksInSolution|$p.correct $p.partialCredit|$p.solutionTooShort $p.solutionTooLong|$p.indentationGraded $p.maxIndent|$p.shuffle $p.layout $p.horizontalAlign|$p.label</p>
+    <p name="r">$h.shuffle $h.layout $h.horizontalAlign $h.indentationGraded $h.maxIndent|$t.indentationGraded $t.maxIndent</p>
+expect:
+    showsOf:
+        - { name: q, shows: "5 4 0|false 0|true false|true 2|false vertical left|Order" }
+        - { name: r, shows: "true horizontal right false 4|false 1" }
+```
+
+## Warnings
+
+### parsons.diagnostics: a problem the reader can't solve or can't tell apart, and a misplaced part, are warnings
+
+**Statement.** Each of these is a warning (DIAGNOSTICS-2.1):
+
+- a problem with no block that belongs in the solution, or only one, at the problem: it can't be
+  solved, or there is nothing to order;
+- a horizontal problem with a block that writes `indent`, at the problem: the indentation is
+  ignored;
+- a `<block>` outside a `<parsons>`, or outside an `<anyOrder>` in one, at the block;
+- a child a `<parsons>` doesn't take (a `<p>`), at the problem (DIAGNOSTICS-2.1);
+- a block whose `indent` is past `maxIndent`, which no reader can give it;
+- an empty block;
+- two blocks with the same content, which a reader can't tell apart. Two such blocks side by side
+  in one `<anyOrder>` are no warning: they are interchangeable;
+- a block of more than 40 characters in a horizontal problem;
+- an `<anyOrder>` with fewer than two blocks that belong in the solution, and an `<anyOrder>`
+  inside another;
+- a distractor in an `<anyOrder>`.
+
+Where the last six are marked is an open item.
+
+```yaml case
+name: no needed block, one, indents in a horizontal problem, and a block outside a problem are warnings
+doenetML: |
+    <parsons><shortDescription>a</shortDescription><block distractor>a</block></parsons>
+    <parsons><shortDescription>b</shortDescription><block>a</block><block distractor>b</block></parsons>
+    <parsons layout="horizontal"><shortDescription>c</shortDescription><block>a</block><block indent="1">b</block></parsons>
+    <p><block>a</block></p>
+    <parsons><shortDescription>d</shortDescription><block>a</block><anyOrder><block>i++</block><block>i++</block></anyOrder></parsons>
+expect:
+    diagnostics:
+        - level: warning
+          marks: "<parsons><shortDescription>a</shortDescription><block distractor>a</block></parsons>"
+          code: doenet-w0255
+        - level: warning
+          marks: "<parsons><shortDescription>b</shortDescription><block>a</block><block distractor>b</block></parsons>"
+          code: doenet-w0263
+        - level: warning
+          marks: '<parsons layout="horizontal"><shortDescription>c</shortDescription><block>a</block><block indent="1">b</block></parsons>'
+          code: doenet-w0260
+        - { level: warning, marks: "<block>a</block>", code: doenet-w0259 }
+```
+
+```yaml case
+name: a child a problem doesn't take is a warning at the problem
+doenetML: |
+    <parsons><shortDescription>a</shortDescription><block>a</block><p>x</p><block>b</block></parsons>
+expect:
+    diagnostics:
+        - level: warning
+          marks: "<parsons><shortDescription>a</shortDescription><block>a</block><p>x</p><block>b</block></parsons>"
+          code: doenet-w0107
+expectedFailures:
+    cells:
+        ref: "#4928"
+        reason: "no warning for a child a parsons doesn't take"
+        fails:
+            - "after the load: no warning at"
+```
+
+## Open items
+
+- **Where the warnings about one block or one `<anyOrder>` are marked**: not stated. The JavaScript
+  core marks the whole problem for each. The cells core marks an empty block at the block, a nested
+  `<anyOrder>` at the problem (the JavaScript core at the outer `<anyOrder>`), and gives no warning
+  for an `indent` past `maxIndent`, for two blocks with the same content, or for a long block in a
+  horizontal problem (`#4928`). A distractor in an `<anyOrder>` and an
+  `<anyOrder>` of one block are marked at the problem on both. No case checks these six.
+- **A problem with no short description and no label**: not stated. DIAGNOSTICS-1.3 doesn't list a
+  `<parsons>`. The JavaScript core reports one (`doenet-a0003`, at `<parsons`), the cells core
+  doesn't.
+- **A `maxIndent` that isn't a whole number of at least 1**: not stated. Both cores read
+  `maxIndent="0"` as 1, with no diagnostic; `maxIndent="2.5"` is 3 on the JavaScript core and 1 on
+  the cells core.
+- **The order the blocks start in, as a property**: not stated. The cells core has
+  `$p.initialOrder`, the JavaScript core no such property (an error).
+- **A bare reference to a problem, `$p`, or to a block, `$b`**: not stated. The JavaScript core
+  shows a problem's blocks, and a block of `x = <number>3</number>` as `3`; the cells core shows an
+  error for both.
+- **What `shows` reads of the problem itself**: not stated. The JavaScript core reads its blocks in
+  the order written, whatever order they start in; the cells core reads nothing.
+- **A credit of its own**: not stated. A problem is graded by an answer; `$p.creditAchieved` is no
+  property on the JavaScript core (an error) and blank on the cells core.
+- **An answer's `submittedResponses` for a problem**: not stated. The JavaScript core records the
+  solution column at a submission, which shows as nothing when it is empty; the cells core shows a
+  blank.
+- **What a host receives as the reader arranges** (the arrangement, with the answer it is in): not
+  checked; no case reads the events a host receives.
+- **An arrangement no renderer sends** (a block twice, a place out of range, rows and indents of
+  different lengths, too many rows): ignored on both cores, but what an action takes is between a
+  core and its renderer, and stated nowhere.
