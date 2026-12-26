@@ -436,10 +436,8 @@ impl Boxes<'_> {
     ) {
         let by = self.stage;
         let el = &templates[t.index()].elems[e.index()];
-        let row = Box::new(Elem {
-            children: el.children.clone(),
-            ..el.as_box()
-        });
+        let mut row = Box::new(el.as_box());
+        row.children = el.children.clone();
         self.mark(
             &mut tables[t.index()].boxes,
             e,

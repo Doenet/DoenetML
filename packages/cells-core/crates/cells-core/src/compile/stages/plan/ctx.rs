@@ -902,7 +902,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // reference reads it here. What a reference shows again (`$g`, and
         // what the group holds) is written where its original is.
         if row.node == NodeId::NONE
-            && row.source == NodeId::NONE
+            && row.source() == NodeId::NONE
             && row.extend.is_none()
             && !row.cloned
         {
@@ -1975,7 +1975,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whether the element is written where its parent reads a value (ADR
     /// 0113): a `<math>` reading an `<m>` written in it, say.
     pub(crate) fn written_as_value(&self) -> bool {
-        self.elem().value
+        self.elem().is_value()
     }
 
     /// The runs of a choice input's `<choice>` children written in a

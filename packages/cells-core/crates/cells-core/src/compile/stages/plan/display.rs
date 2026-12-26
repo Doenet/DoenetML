@@ -285,7 +285,7 @@ impl Planning<'_> {
         // A collect made again in a copied container reads its source's
         // attributes, as its `hide` does (#3868).
         let node = if node == NodeId::NONE && component_type.gathers_components() {
-            self.rd.own_row(t, e).source
+            self.rd.own_row(t, e).source()
         } else {
             node
         };
@@ -1483,7 +1483,7 @@ impl Planning<'_> {
             let el = self.rd.outlined_elem(rt, re)?;
             // One made again in a copied container reads its source's.
             let node = match el.node {
-                NodeId::NONE => el.source,
+                NodeId::NONE => el.source(),
                 node => node,
             };
             let written = |node: NodeId| {

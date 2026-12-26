@@ -176,7 +176,7 @@ impl<'a> Planning<'a> {
         }
         // One rebuilt in a copied container reads its source's (#3839).
         let node = match node {
-            NodeId::NONE => self.rd.own_row(t, e).source,
+            NodeId::NONE => self.rd.own_row(t, e).source(),
             node => node,
         };
         let hide = self.hide_of_choice(t, e, node, scope)?;
@@ -187,7 +187,7 @@ impl<'a> Planning<'a> {
             // A select made again from another (#3893) that writes no
             // count of its own picks as many as outlining settled from its
             // referent.
-            let made_again = self.rd.own_row(t, e).source != NodeId::NONE
+            let made_again = self.rd.own_row(t, e).source() != NodeId::NONE
                 && d.attr_peek(node, "numToSelect").is_none();
             let (settled, taken) = {
                 let def = self.rd.choice(cid);

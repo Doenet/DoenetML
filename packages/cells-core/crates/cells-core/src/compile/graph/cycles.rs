@@ -790,7 +790,7 @@ fn loop_references(
         // conditional) is marked where its original is written: the
         // references there are the ones on the loop (#3015, #4346).
         let node = match row.node {
-            NodeId::NONE if row.source != NodeId::NONE => row.source,
+            NodeId::NONE if row.source() != NodeId::NONE => row.source(),
             NodeId::NONE => continue,
             node => {
                 if Some(node) != named {
