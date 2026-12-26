@@ -2742,6 +2742,243 @@ steps:
           diagnostics: *warnings
 ```
 
+```yaml case
+name: 'a point''s content whose value has one coordinate is overridden by x, an info while it is, and gives y when it has two'
+doenetML: |
+    <setup><list name="ml" type="math">5 (4,5)</list></setup>
+    <mathInput name="i" prefill="1"/>
+    <graph><point name="P" x="3">$ml[$i]</point><point name="Z" x="3" z="7">$ml[$i]</point></graph>
+    <p name="p">[$P] [$Z]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[3] [(3, 0, 7)]" }
+    diagnostics:
+        - { level: info, marks: '<point name="P" x="3">$ml[$i]</point>' }
+        - { level: info, marks: '<point name="Z" x="3" z="7">$ml[$i]</point>' }
+steps:
+    - do: typeMath
+      name: i
+      value: "2"
+      expect:
+          showsOf:
+              - { name: p, shows: "[(3, 5)] [(3, 5, 7)]" }
+    - do: typeMath
+      name: i
+      value: "1"
+      expect:
+          showsOf:
+              - { name: p, shows: "[3] [(3, 0, 7)]" }
+          diagnostics:
+              - { level: info, marks: '<point name="P" x="3">$ml[$i]</point>' }
+              - { level: info, marks: '<point name="Z" x="3" z="7">$ml[$i]</point>' }
+expectedFailures:
+    cells:
+        ref: "#4608, #4853, #4642"
+        reason: "no info at the tag; y is blank, not 0; an info at `$ml[$i]` that it names nothing for some values"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "<point name=\"P\" x=\"3\">$ml[$i]</point>"'
+            - 'after the load: no info at "<point name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</point>"'
+            - "after the load: unexpected info doenet-i0054 at \"$ml[$i]\": '$ml[$i]' names nothing for some values of '$i', which a reader enters: it shows a blank then"
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$ml[$i]\": '$ml[$i]' names nothing for some values of '$i', which a reader enters: it shows a blank then"
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): no info at "<point name=\"P\" x=\"3\">$ml[$i]</point>"'
+            - 'after step 2 (typeMath): no info at "<point name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</point>"'
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$ml[$i]\": '$ml[$i]' names nothing for some values of '$i', which a reader enters: it shows a blank then"
+```
+
+```yaml case
+name: 'a point''s content from an input, of one coordinate, is overridden by x, an info while it is; of two, it gives y'
+doenetML: |
+    <mathInput name="m" prefill="5"/>
+    <graph><point name="P" x="3">$m</point><point name="Z" x="3" z="7">$m</point></graph>
+    <p name="p">[$P] [$Z]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[3] [(3, 0, 7)]" }
+    diagnostics:
+        - { level: info, marks: '<point name="P" x="3">$m</point>' }
+        - { level: info, marks: '<point name="Z" x="3" z="7">$m</point>' }
+steps:
+    - do: typeMath
+      name: m
+      value: "(4,5)"
+      expect:
+          showsOf:
+              - { name: p, shows: "[(3, 5)] [(3, 5, 7)]" }
+    - do: typeMath
+      name: m
+      value: "6"
+      expect:
+          showsOf:
+              - { name: p, shows: "[3] [(3, 0, 7)]" }
+          diagnostics:
+              - { level: info, marks: '<point name="P" x="3">$m</point>' }
+              - { level: info, marks: '<point name="Z" x="3" z="7">$m</point>' }
+expectedFailures:
+    cells:
+        ref: "#4608, #4853"
+        reason: "no info at the tag; y is blank, not 0"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "<point name=\"P\" x=\"3\">$m</point>"'
+            - 'after the load: no info at "<point name=\"Z\" x=\"3\" z=\"7\">$m</point>"'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): no info at "<point name=\"P\" x=\"3\">$m</point>"'
+            - 'after step 2 (typeMath): no info at "<point name=\"Z\" x=\"3\" z=\"7\">$m</point>"'
+```
+
+```yaml case
+name: 'a vector''s content whose value has one coordinate is overridden by x, an info while it is, and gives y when it has two'
+doenetML: |
+    <setup><list name="ml" type="math">5 (4,5)</list></setup>
+    <mathInput name="i" prefill="1"/>
+    <graph><vector name="P" x="3">$ml[$i]</vector><vector name="Z" x="3" z="7">$ml[$i]</vector></graph>
+    <p name="p">[$P] [$Z]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[3] [(3, 0, 7)]" }
+    diagnostics:
+        - { level: info, marks: '<vector name="P" x="3">$ml[$i]</vector>' }
+        - { level: info, marks: '<vector name="Z" x="3" z="7">$ml[$i]</vector>' }
+steps:
+    - do: typeMath
+      name: i
+      value: "2"
+      expect:
+          showsOf:
+              - { name: p, shows: "[(3, 5)] [(3, 5, 7)]" }
+    - do: typeMath
+      name: i
+      value: "1"
+      expect:
+          showsOf:
+              - { name: p, shows: "[3] [(3, 0, 7)]" }
+          diagnostics:
+              - { level: info, marks: '<vector name="P" x="3">$ml[$i]</vector>' }
+              - { level: info, marks: '<vector name="Z" x="3" z="7">$ml[$i]</vector>' }
+expectedFailures:
+    cells:
+        ref: "#4608, #4853, #4642"
+        reason: "no info at the tag; y is blank, not 0; an info at `$ml[$i]` that it names nothing for some values"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "<vector name=\"P\" x=\"3\">$ml[$i]</vector>"'
+            - 'after the load: no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</vector>"'
+            - "after the load: unexpected info doenet-i0054 at \"$ml[$i]\": '$ml[$i]' names nothing for some values of '$i', which a reader enters: it shows a blank then"
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$ml[$i]\": '$ml[$i]' names nothing for some values of '$i', which a reader enters: it shows a blank then"
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): no info at "<vector name=\"P\" x=\"3\">$ml[$i]</vector>"'
+            - 'after step 2 (typeMath): no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</vector>"'
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$ml[$i]\": '$ml[$i]' names nothing for some values of '$i', which a reader enters: it shows a blank then"
+```
+
+```yaml case
+name: 'a vector''s content from an input, of one coordinate, is overridden by x, an info while it is; of two, it gives y'
+doenetML: |
+    <mathInput name="m" prefill="5"/>
+    <graph><vector name="P" x="3">$m</vector><vector name="Z" x="3" z="7">$m</vector></graph>
+    <p name="p">[$P] [$Z]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[3] [(3, 0, 7)]" }
+    diagnostics:
+        - { level: info, marks: '<vector name="P" x="3">$m</vector>' }
+        - { level: info, marks: '<vector name="Z" x="3" z="7">$m</vector>' }
+steps:
+    - do: typeMath
+      name: m
+      value: "(4,5)"
+      expect:
+          showsOf:
+              - { name: p, shows: "[(3, 5)] [(3, 5, 7)]" }
+    - do: typeMath
+      name: m
+      value: "6"
+      expect:
+          showsOf:
+              - { name: p, shows: "[3] [(3, 0, 7)]" }
+          diagnostics:
+              - { level: info, marks: '<vector name="P" x="3">$m</vector>' }
+              - { level: info, marks: '<vector name="Z" x="3" z="7">$m</vector>' }
+expectedFailures:
+    cells:
+        ref: "#4608, #4853"
+        reason: "no info at the tag; y is blank, not 0"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
+            - 'after the load: no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$m</vector>"'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
+            - 'after step 2 (typeMath): no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$m</vector>"'
+```
+
+```yaml case
+name: content of a point or a vector its attributes give every coordinate of is a warning naming them, whatever its form; content that gives another is used
+doenetML: |
+    <graph>
+      <point name="a1" x="3">5</point>
+      <point name="a2" x="3"><math>5</math></point>
+      <point name="a3" x="3">⟨5⟩</point>
+      <point name="a4" x="3"><math>(4,5)</math></point>
+      <point name="a5" x="1" y="2">⟨5,6⟩</point>
+      <point name="a6" x="1">⟨5,6⟩</point>
+      <point name="a7" x="3" z="7">5</point>
+      <vector name="a8" x="3">5</vector>
+      <vector name="a9" x="3"><math>5</math></vector>
+      <vector name="a10" x="3">⟨5⟩</vector>
+      <vector name="a11" x="3"><math>(4,5)</math></vector>
+      <vector name="a12" x="1" y="2">⟨5,6⟩</vector>
+      <vector name="a13" x="1">⟨5,6⟩</vector>
+      <vector name="a14" x="3" z="7">5</vector>
+    </graph>
+    <p name="p">$a1 | $a2 | $a3 | $a4 | $a5 | $a6 | $a7 | $a8 | $a9 | $a10 | $a11 | $a12 | $a13 | $a14</p>
+expect:
+    showsOf:
+        - { name: p, shows: "3 | 3 | 3 | (3, 5) | (1, 2) | (1, 6) | (3, 0, 7) | 3 | 3 | 3 | (3, 5) | (1, 2) | (1, 6) | (3, 0, 7)" }
+    diagnostics:
+        - { level: warning, marks: '<point name="a1" x="3">5</point>', quotes: ["`x`"] }
+        - { level: warning, marks: '<point name="a2" x="3"><math>5</math></point>', quotes: ["`x`"] }
+        - { level: warning, marks: '<point name="a3" x="3">⟨5⟩</point>', quotes: ["`x`"] }
+        - { level: warning, marks: '<point name="a5" x="1" y="2">⟨5,6⟩</point>', quotes: ["`x`", "`y`"] }
+        - { level: warning, marks: '<point name="a7" x="3" z="7">5</point>', quotes: ["`x`", "`z`"] }
+        - { level: warning, marks: '<vector name="a8" x="3">5</vector>', quotes: ["`x`"] }
+        - { level: warning, marks: '<vector name="a9" x="3"><math>5</math></vector>', quotes: ["`x`"] }
+        - { level: warning, marks: '<vector name="a10" x="3">⟨5⟩</vector>', quotes: ["`x`"] }
+        - { level: warning, marks: '<vector name="a12" x="1" y="2">⟨5,6⟩</vector>', quotes: ["`x`", "`y`"] }
+        - { level: warning, marks: '<vector name="a14" x="3" z="7">5</vector>', quotes: ["`x`", "`z`"] }
+steps:
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "3 | 3 | 3 | (3, 5) | (1, 2) | (1, 6) | (3, 0, 7) | 3 | 3 | 3 | (3, 5) | (1, 2) | (1, 6) | (3, 0, 7)" }
+          diagnostics:
+              - { level: warning, marks: '<point name="a1" x="3">5</point>', quotes: ["`x`"] }
+              - { level: warning, marks: '<point name="a2" x="3"><math>5</math></point>', quotes: ["`x`"] }
+              - { level: warning, marks: '<point name="a3" x="3">⟨5⟩</point>', quotes: ["`x`"] }
+              - { level: warning, marks: '<point name="a5" x="1" y="2">⟨5,6⟩</point>', quotes: ["`x`", "`y`"] }
+              - { level: warning, marks: '<point name="a7" x="3" z="7">5</point>', quotes: ["`x`", "`z`"] }
+              - { level: warning, marks: '<vector name="a8" x="3">5</vector>', quotes: ["`x`"] }
+              - { level: warning, marks: '<vector name="a9" x="3"><math>5</math></vector>', quotes: ["`x`"] }
+              - { level: warning, marks: '<vector name="a10" x="3">⟨5⟩</vector>', quotes: ["`x`"] }
+              - { level: warning, marks: '<vector name="a12" x="1" y="2">⟨5,6⟩</vector>', quotes: ["`x`", "`y`"] }
+              - { level: warning, marks: '<vector name="a14" x="3" z="7">5</vector>', quotes: ["`x`", "`z`"] }
+expectedFailures:
+    cells:
+        ref: "#4853"
+        reason: "the warning names only x where x and z give the coordinates"
+        fails:
+            - 'after the load: no warning at "<point name=\"a7\" x=\"3\" z=\"7\">5</point>" quoting ["`x`","`z`"]'
+            - 'after the load: no warning at "<vector name=\"a14\" x=\"3\" z=\"7\">5</vector>" quoting ["`x`","`z`"]'
+            - "after the load: unexpected warning doenet-w0202 at \"<point name=\\\"a7\\\" x=\\\"3\\\" z=\\\"7\\\">5</point>\": Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
+            - "after the load: unexpected warning doenet-w0202 at \"<vector name=\\\"a14\\\" x=\\\"3\\\" z=\\\"7\\\">5</vector>\": Every coordinate the content of this `<vector>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
+            - 'after step 1 (reload): no warning at "<point name=\"a7\" x=\"3\" z=\"7\">5</point>" quoting ["`x`","`z`"]'
+            - 'after step 1 (reload): no warning at "<vector name=\"a14\" x=\"3\" z=\"7\">5</vector>" quoting ["`x`","`z`"]'
+            - "after step 1 (reload): unexpected warning doenet-w0202 at \"<point name=\\\"a7\\\" x=\\\"3\\\" z=\\\"7\\\">5</point>\": Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
+            - "after step 1 (reload): unexpected warning doenet-w0202 at \"<vector name=\\\"a14\\\" x=\\\"3\\\" z=\\\"7\\\">5</vector>\": Every coordinate the content of this `<vector>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
+```
+
 ## Values of different types
 
 ### VALUES-1.4: booleans, numbers and texts don't turn into each other where a value is read
