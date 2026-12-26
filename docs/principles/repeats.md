@@ -1046,7 +1046,7 @@ expect: { shows: "[abc] [c], [x] abc" }
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a group in for is iterated child by child ([a], [b], [c]), and a name after an item of several references is not read yet (cells-unsupported at $d.R)"
+        reason: "a group of several values in for is iterated child by child ([a], [b], [c]; parked on #4057)"
         fails:
             - "after the load: shows"
 ```
@@ -1111,7 +1111,7 @@ expect: { shows: "[1: (1,2)3] [125]" }
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a group whose children are of two types in for is cells-unsupported, and a group holding a group is iterated child by child ([1], [2], [5])"
+        reason: "a group holding a group, of values, is iterated child by child ([1], [2], [5]; parked on #4057)"
         fails:
             - "after the load: shows"
 ```
