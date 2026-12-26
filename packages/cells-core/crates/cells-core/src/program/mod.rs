@@ -35,7 +35,7 @@ pub use scalar::{
     EQ_TOL, Inverse, MISSING, Op, OpSpec, WHOLE, is_blank_number, is_missing, is_whole, js_round,
     symbolic, symbolic_handle, symbolic_with_blank, unsymbolic,
 };
-pub(crate) use scalar::{ln, log10, modulo};
+pub(crate) use scalar::{ln, log10, modulo, nan_max, nan_min};
 pub(crate) use scalar::{round_to_decimals, snap_to_integer};
 pub use texts::{TextFind, TextMatch, Texts, Typed};
 pub use vector::Statistic;
@@ -1458,14 +1458,15 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let found = crate::sym::extrema::search(engine, &vals[1..], vals[0], max, of);
             out[0] = engine.extrema_value(&found).to_value();
         }
-        SymKind::Interpolate { n } => {
-            use crate::sym::interpolate::{Given, given_by};
+        SymKind::Interpolate { n, .. } => {
+            use crate::sym::interpolate::{Given, given_by, no_point};
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             let given: Vec<Given> = vals[3..]
                 .as_chunks::<INTERPOLATE_POINT_CELLS>()
                 .0
                 .iter()
                 .take(n as usize)
+                .filter(|p| !no_point(p[0]))
                 .map(|p| {
                     let (kind, has_x, has_y, has_slope) = given_by(p[0]);
                     let at = |v: f64, has: bool| has.then_some(v);

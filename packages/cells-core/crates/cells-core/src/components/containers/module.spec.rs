@@ -356,6 +356,34 @@ spec! {
         diagnostics ["cells-unsupported-attribute"]
     }
 
+    // The attribute's content is the label's children (#4207), but for one
+    // whose default holds a component by a name, which it would lose.
+    case "a label among them takes the attribute as its children" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><label name="lab">Def</label></moduleAttributes>
+                    <text name="t">[$lab]</text>
+                  </module>
+                  <number name="k">4</number>
+                  <module name="c" copy="$m" lab="k is $k" />
+                  <module name="d" copy="$c" />
+                  <module name="e" extend="$c" />
+                  <module name="f" copy="$e" lab="F" />"#;
+        expect {
+            "m.t.value" = "[Def]", "c.t.value" = "[k is 4]", "d.t.value" = "[k is 4]",
+            "e.t.value" = "[k is 4]", "f.t.value" = "[F]",
+        }
+    }
+
+    case "a label whose default holds a component by a name takes no attribute" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><label name="lab"><math name="mm">x</math></label></moduleAttributes>
+                    <text name="t">$mm</text>
+                  </module>
+                  <module name="c" copy="$m" lab="One" />"#;
+        expect { "c.t.value" = "x" }
+        diagnostics ["cells-unsupported-attribute"]
+    }
+
     // A copy in an iteration of a module outside it: its clones' originals
     // are in the outer template (COPIES-1.12, #3801).
     case "a copy in an iteration sets its attribute from the iteration's value" {

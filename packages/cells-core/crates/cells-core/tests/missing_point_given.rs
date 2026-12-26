@@ -33,17 +33,3 @@ fn it_has_a_value_once_the_point_is_there() {
     doc.request(&[Request { cell, value: 1.0 }]);
     assert_eq!(common::text(&doc, "p"), "1|1|0|y = 2");
 }
-
-/// The points of a collect were read as one that is missing, so the
-/// function was 0 everywhere.
-#[test]
-fn a_function_through_a_collect_is_refused() {
-    let doc = load(&document("$c")).unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.message.contains("through the points of a <collect>")),
-        "{:?}",
-        doc.diagnostics()
-    );
-}

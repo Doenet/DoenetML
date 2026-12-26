@@ -30,17 +30,14 @@ pub(super) struct Remap<'a> {
 impl<'a> Remap<'a> {
     /// Through `steps`, the nearest the original first; a step's map is
     /// applied unless `use_map` is false and the copy is linked (a linked
-    /// copy's `$ref` child names what its original names).
-    pub(super) fn new(rd: SourceReader<'a>, steps: Vec<CopyMap>, use_map: bool) -> Self {
-        let steps = steps
-            .into_iter()
-            .map(|mut m| {
-                if !use_map && !m.unlinked {
-                    m.elems.clear();
-                }
-                m
-            })
-            .collect();
+    /// copy's `$ref` child names what its original names) with no unlinked
+    /// one after it, whose map is of the linked one's clones.
+    pub(super) fn new(rd: SourceReader<'a>, mut steps: Vec<CopyMap>, use_map: bool) -> Self {
+        if !use_map {
+            for m in steps.iter_mut().rev().take_while(|m| !m.unlinked) {
+                m.elems.clear();
+            }
+        }
         Remap {
             rd,
             steps,
@@ -257,6 +254,10 @@ impl<'a> Remap<'a> {
             SymText::Leaf(p) => {
                 let q = self.reference(ar, p);
                 (q != p).then_some(SymText::Leaf(q))
+            }
+            SymText::Piece(p) => {
+                let q = self.reference(ar, p);
+                (q != p).then_some(SymText::Piece(q))
             }
             SymText::Spelled(text) => self.spelled(ar, &text).map(SymText::Spelled),
             SymText::SpelledAs(text, opts) => self

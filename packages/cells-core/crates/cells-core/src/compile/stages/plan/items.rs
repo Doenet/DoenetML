@@ -175,7 +175,7 @@ impl Planning<'_> {
         for (i, el) in body.iter().enumerate() {
             // An expression index's hidden `<number>` is planned as one
             // written is.
-            if el.node != NodeId::NONE || el.source != NodeId::NONE {
+            if el.node != NodeId::NONE || el.source() != NodeId::NONE {
                 continue;
             }
             let ty = el.component_type;
@@ -267,7 +267,7 @@ impl Planning<'_> {
         let (mut t, mut e, mut hops) = (sub, x, 0);
         loop {
             let row = self.rd.own_row(t, e);
-            if row.node != NodeId::NONE || row.source != NodeId::NONE || row.extend.is_some() {
+            if row.node != NodeId::NONE || row.source() != NodeId::NONE || row.extend.is_some() {
                 break;
             }
             let Some((up, maker)) = self.rd.outlined_parent(t) else {
@@ -298,7 +298,7 @@ impl Planning<'_> {
     fn maker_of(&self, t: TemplateId, e: ElemId) -> (Vec<NodeId>, Option<(RefId, u32)>) {
         let made = |t: TemplateId, e: ElemId| {
             let row = self.rd.own_row(t, e);
-            row.node == NodeId::NONE && row.source == NodeId::NONE && row.extend.is_none()
+            row.node == NodeId::NONE && row.source() == NodeId::NONE && row.extend.is_none()
         };
         let (mut t, mut e, mut depth) = (t, e, 1);
         while made(t, e) {
@@ -333,7 +333,7 @@ impl Planning<'_> {
         let el = self.rd.own_row(t, e);
         let def = el.component_type.def();
         // A repeat outlining made (a matrix input's row) names nothing.
-        ((el.node != NodeId::NONE || el.source != NodeId::NONE)
+        ((el.node != NodeId::NONE || el.source() != NodeId::NONE)
             && self
                 .rd
                 .attr_name_str(el.attr_node(self.rd.dast, "valueName"), "valueName")

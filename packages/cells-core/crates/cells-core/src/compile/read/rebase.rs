@@ -341,6 +341,7 @@ impl<'a> SourceReader<'a> {
                         .collect(),
                 },
                 SymText::Leaf(p) => SymText::Leaf(self.rebase_ref(ar, path, down, p)),
+                SymText::Piece(p) => SymText::Piece(self.rebase_ref(ar, path, down, p)),
                 SymText::Spelled(s) => SymText::Spelled(self.rebase_spelled(ar, path, down, &s)),
                 SymText::SpelledAs(s, opts) => {
                     SymText::SpelledAs(self.rebase_spelled(ar, path, down, &s), opts)

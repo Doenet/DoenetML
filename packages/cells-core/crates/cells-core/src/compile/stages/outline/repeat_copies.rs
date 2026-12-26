@@ -490,7 +490,7 @@ impl Outlining<'_> {
         let ty = el.component_type;
         // Written, or rebuilt from what is written (a repeat in a copy
         // that is copied again, #3868).
-        (el.node != NodeId::NONE || el.source != NodeId::NONE)
+        (el.node != NodeId::NONE || el.source() != NodeId::NONE)
             && !el.cloned
             && rebuilt_on_copy(ty)
             && !self.tables[t.index()].is_box(e)
@@ -513,8 +513,8 @@ impl Outlining<'_> {
     /// source when it is rebuilt, else its own.
     pub(super) fn source_node(&self, t: TemplateId, e: ElemId) -> NodeId {
         let el = &self.outlined(t).elems[e.index()];
-        if el.source != NodeId::NONE {
-            el.source
+        if el.source() != NodeId::NONE {
+            el.source()
         } else {
             el.node
         }
@@ -696,13 +696,11 @@ impl Outlining<'_> {
             let copy = Some(row.node)
                 .filter(|&n| n != NodeId::NONE && n != source && d.kind(n) == NodeKind::Element);
             let further = row.between().iter().copied();
-            let all: Vec<NodeId> = copy.into_iter().chain(further).collect();
-            (!all.is_empty()).then(|| Box::new(crate::compile::ir::CopiedThrough(all)))
+            copy.into_iter().chain(further).collect()
         };
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
-            el.source = source;
-            el.copied_through = between;
+            el.set_source_through(source, between);
         }
         // One whose own attributes change what it goes over is typed by them.
         let ty = match ty.repeats_sequence() {
@@ -759,7 +757,7 @@ impl Outlining<'_> {
             };
             if let Some(vn) = name_of(self, "valueName") {
                 let x = self.add_synthetic(sub, value_type, vn);
-                self.outlined_mut(sub).elems[x.index()].iteration_value = true;
+                self.outlined_mut(sub).elems[x.index()].mark_iteration_value();
                 if !own_names(self, "valueName") {
                     from_source.push(x);
                 }
