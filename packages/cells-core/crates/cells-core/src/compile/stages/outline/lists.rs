@@ -1744,7 +1744,7 @@ impl Outlining<'_> {
     }
 
     /// Whether an attribute of an element written in list `e` of template
-    /// `t` names the list.
+    /// `t` names the list, not a component written in it (`$l.r`).
     fn counts_by_itself(&self, t: TemplateId, e: ElemId) -> bool {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
@@ -1756,7 +1756,13 @@ impl Outlining<'_> {
             .filter(|&&n| d.kind(n) == NodeKind::Element)
             .flat_map(|&n| d.attrs(n))
             .flat_map(|a| d.attr_children(a))
-            .any(|&m| d.macro_path(m).first() == Some(&el.name))
+            .any(|&m| {
+                let path = d.macro_path(m);
+                path.first() == Some(&el.name)
+                    && !path.get(1).is_some_and(|&name| {
+                        (self.outlined(t).elems.iter()).any(|x| x.name_scope == e && x.name == name)
+                    })
+            })
     }
 
     /// Whether text other than blanks is written in element `node`.

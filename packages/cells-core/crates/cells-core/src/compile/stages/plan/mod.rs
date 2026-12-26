@@ -1571,6 +1571,61 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// The cycle that reference `p` of element `e` closes when it names a
+    /// list `e` is written in, or an entry or a property of it, or a list
+    /// whose own lists are made from one: how many items the list has is
+    /// then read from itself (NAMES-1.7). Marked at `mark`.
+    fn reads_its_list(&self, t: TemplateId, e: ElemId, p: RefId, mark: NodeId) -> Option<Error> {
+        let mut around = Vec::new();
+        let mut at = self.rd.own_row(t, e).name_scope;
+        while at != ROOT_SCOPE {
+            around.push(at);
+            at = self.rd.own_row(t, at).name_scope;
+        }
+        around.retain(|&x| self.is_list(t, x));
+        let mut named = Vec::from_iter(self.list_named(t, p).filter(|_| !around.is_empty()));
+        let mut seen = 0;
+        while let Some(&list) = named.get(seen) {
+            if around.contains(&list) {
+                return Some(Error::CycleAt {
+                    label: self.ar.ref_display(self.rd.dast, p),
+                    marks: vec![mark],
+                    boxes: Vec::new(),
+                });
+            }
+            seen += 1;
+            let row = self.rd.own_row(t, list);
+            let within = self.rd.elem_children(t, list);
+            let made = (within.iter().filter_map(|&x| self.rd.own_row(t, x).extend))
+                .chain(row.extend)
+                .filter_map(|q| self.list_named(t, q));
+            for x in made {
+                if !named.contains(&x) {
+                    named.push(x);
+                }
+            }
+        }
+        None
+    }
+
+    /// The list of template `t` that reference `p` names, whole or by an
+    /// entry or a property of it, not by a component written in it.
+    fn list_named(&self, t: TemplateId, p: RefId) -> Option<ElemId> {
+        let plan = &self.ar.refs[p.index()];
+        let mut elems = plan.steps.iter().filter_map(|s| match s {
+            Step::Elem(x) => Some(*x),
+            _ => None,
+        });
+        let x = elems.next().filter(|_| plan.hops == 0)?;
+        (elems.next().is_none() && self.is_list(t, x)).then_some(x)
+    }
+
+    /// Whether element `e` is a list, of values or of components.
+    fn is_list(&self, t: TemplateId, e: ElemId) -> bool {
+        let ty = self.rd.own_row(t, e).component_type;
+        ty.lists_entries() || ty.plays(Role::ItemList)
+    }
+
     fn plan_elem_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).planned_as;
         // A document has one root, the `<document>` around everything;
@@ -1588,6 +1643,15 @@ impl<'a> Planning<'a> {
         self.refuse_maker_of_a_choice(t, e)?;
         self.refuse_extend_attributes(t, e)?;
         self.refuse_extend_children(t, e)?;
+        // A list made from the list it is an item of would hold itself.
+        let row = self.rd.own_row(t, e);
+        if component_type.lists_entries()
+            && row.node != NodeId::NONE
+            && let Some(p) = row.extend
+            && let Some(cycle) = self.reads_its_list(t, e, p, row.node)
+        {
+            return Err(cycle);
+        }
         // A shape over a repeat's points reads its source whether it is
         // written, an extend or a clone (ADR 0075).
         if component_type.def().machinery == Some(Machinery::OverIterations) {

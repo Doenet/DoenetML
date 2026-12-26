@@ -1380,8 +1380,8 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "$nums[2]"'
     cells:
-        ref: "#3906"
-        reason: "no info at an index past this variant's count"
+        ref: "#3906; ADR 0013"
+        reason: "no info at an index past this variant's count, which the diagnostics of the DoenetML alone don't know"
         fails:
             - 'after the load (variant 1): no info at "$nums[2]"'
 ```

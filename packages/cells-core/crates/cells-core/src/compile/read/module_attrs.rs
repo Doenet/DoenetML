@@ -96,7 +96,7 @@ impl Reader<'_> {
         if el.name == StrId::NONE
             || made
             || !def.flags.container
-            || def.reads_as != Some(ComponentType::Text)
+            || def.reads_as != Some(Role::TextValue.ty())
             || !self.declares_module_attr(ar, t, e)
         {
             return None;
@@ -229,7 +229,7 @@ impl Reader<'_> {
             let bare = d.attr_children(a).is_empty();
             let has_one = matches!(tag, "text" | "list")
                 || (ComponentType::from_tag(tag))
-                    .is_some_and(|ty| ty.reads_as() == Some(ComponentType::Text))
+                    .is_some_and(|ty| ty.reads_as() == Some(Role::TextValue.ty()))
                 || tag.ends_with("List")
                 || tag == "boolean" && bare;
             return (!has_one).then_some(Rejected::Blank);
