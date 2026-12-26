@@ -41,7 +41,7 @@ pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 use lists::Splice;
 pub(in crate::compile) use lists::is_value_list;
-pub(crate) use lists::{ListEntry, LiveCount, Setting, ShownBy};
+pub(crate) use lists::{ListEntry, LiveCount, Setting, ShownBy, WrittenText};
 pub(crate) use planner::Planner;
 pub(in crate::compile) use repeat_literal::{
     item_type, literal_for, one_value_kind, refs_for, refs_of_for,
@@ -1246,7 +1246,7 @@ impl<'a> Planning<'a> {
             // A planner's own props are its to plan; the attributes it
             // reads are read as numbers where they are parsed
             // (`plan_scalar`).
-            if !matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. }) {
+            if !matches!(def.from, PropFrom::Attribute) {
                 continue;
             }
             if !component_type

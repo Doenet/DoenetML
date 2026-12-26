@@ -153,7 +153,9 @@ fn census() {
     // A `<repeatForSequence>` with no `to` has none of its own, but the one
     // its other parameters give: `repeats.doenet`'s four no longer count
     // it here.
-    assert_eq!(golden.0, 615, "the golden set as Context counted it");
+    // Nor does it count a `from`, a `step` or a `maxNumber` it doesn't write,
+    // now that it is a structural sequence (#3793): 6 fewer.
+    assert_eq!(golden.0, 609, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
     // legend labels count two each here. A label's `<m>` is its LaTeX, a

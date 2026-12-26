@@ -161,6 +161,14 @@ impl<'c> Stamp<'c> {
                 let (EntryOf::HiddenWith(p) | EntryOf::Piece(p) | EntryOf::Operand(p)) = x else {
                     continue;
                 };
+                // What stands for a conditional written there, which hides it.
+                let named = &plans.refs[p.index()];
+                if let (EntryOf::Operand(_), Some(Step::Iface(cid, _))) = (x, named.steps.last())
+                    && !self.c.dast.is_macro(named.node)
+                {
+                    let (t, e) = plans.choices[cid.index()].at;
+                    givers.push(Comp::Elem(t, e));
+                }
                 match self.resolve(p, t).0 {
                     At::Comp(of) => givers.push(of),
                     At::Iter(of) => {
@@ -187,6 +195,12 @@ impl<'c> Stamp<'c> {
                     self.g.view_reads.push(hide);
                 }
             }
+            // Whether a case is shown, so what it holds gives the entry.
+            if let Some(pi) = self.component_type(c).gate_prop()
+                && self.has_port(c, pi)
+            {
+                self.g.view_reads.push(self.slot(c, pi));
+            }
             // How many items an input's list gives (`Document::input_items`).
             let ty = self.component_type(c);
             if ty.tag() == "mathInput"
@@ -198,6 +212,15 @@ impl<'c> Stamp<'c> {
             givers.extend(self.children(c));
             if let Comp::Elem(t, e) = c {
                 givers.extend(self.extends.get(&(t, e)).copied());
+            }
+        }
+        // A collect's hide is its copies' too.
+        for (t, e) in self.collects.clone() {
+            let c = Comp::Elem(t, e);
+            if self.children(c).iter().any(|k| seen.contains(k))
+                && let Some(pi) = self.component_type(c).prop_index("hide")
+            {
+                self.g.view_reads.push(self.slot(c, pi));
             }
         }
     }

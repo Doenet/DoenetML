@@ -427,10 +427,8 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                             ComponentType::Sequence
                                 | ComponentType::StructuralSequence
                                 | ComponentType::RepeatFor
-                                | ComponentType::RepeatForSequence
-                                | ComponentType::RepeatForTypedSequence
-                                | ComponentType::RepeatForStructuralSequence
-                        ) || ty.gathers()
+                        ) || ty.repeats_sequence()
+                            || ty.gathers()
                     })
                 })
                 .unwrap_or(p),

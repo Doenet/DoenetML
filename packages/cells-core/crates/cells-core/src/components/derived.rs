@@ -2018,6 +2018,22 @@ pub(crate) fn drawn_as_written(ty: ComponentType, name: &str) -> bool {
         && !echoes_of(ty).any(|(_, d)| same_attr(d.name, name))
 }
 
+/// Whether `name` is a number display setting that type `ty` neither has nor
+/// echoes: it shows nothing by it. A `<list>`, a `<sort>` and a `<shuffle>`
+/// show their entries by it; `<controlVectors>` takes it, as in the current
+/// core.
+pub(crate) fn ignores_setting(ty: ComponentType, name: &str) -> bool {
+    use ComponentType as T;
+    let takes = matches!(
+        ty,
+        T::UntypedList | T::Sort | T::Shuffle | T::ControlVectors
+    );
+    (crate::document::DISPLAY_SETTINGS.iter())
+        .filter(|_| !takes)
+        .find(|s| crate::dast::same_attr(s, name))
+        .is_some_and(|s| ty.prop_index(s).is_none() && !echoes_of(ty).any(|(_, d)| d.name == *s))
+}
+
 /// The rows that are echoes of `ty`, with their places.
 /// Planned for every element, so looked up once per type.
 pub(crate) fn echoes_of(ty: ComponentType) -> impl Iterator<Item = (u8, &'static Derived)> {

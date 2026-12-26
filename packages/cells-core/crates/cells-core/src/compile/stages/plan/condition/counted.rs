@@ -394,11 +394,25 @@ fn piece_leaf(k: usize) -> RefId {
     RefId::from_index(LAST_LEAF - k)
 }
 
-/// The highest a [`piece_leaf`] is.
-const LAST_LEAF: usize = u32::MAX as usize - 1;
+/// The highest a [`piece_leaf`] is: the one below [`RefId::NONE`].
+const LAST_LEAF: usize = u32::MAX as usize - 2;
 
 /// Which of the `n` pieces of logic `p` stands for, if it does.
 fn piece_of(p: RefId, n: usize) -> Option<usize> {
     let k = LAST_LEAF.checked_sub(p.index())?;
     (k < n).then_some(k)
+}
+
+#[cfg(test)]
+mod piece_leaf_tests {
+    use super::*;
+
+    /// A piece's leaf is no reference's, and not the sentinel for none.
+    #[test]
+    fn a_piece_leaf_is_not_none() {
+        assert_ne!(piece_leaf(0), RefId::NONE);
+        assert_eq!(piece_of(RefId::NONE, 3), None);
+        assert_eq!(piece_of(piece_leaf(2), 3), Some(2));
+        assert_eq!(piece_of(piece_leaf(3), 3), None);
+    }
 }

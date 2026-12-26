@@ -49,15 +49,19 @@ pub(in crate::compile) fn resolve(
     ar: &mut Arenas,
 ) -> (HashMap<Node, Resolved>, Vec<Diagnostic>) {
     let mut starts = Vec::new();
+    // Which places of a type want another's, a question of the type alone:
+    // asked once for each type, as a document has many elements of few.
+    let mut wanting: Vec<Option<Vec<Place>>> = vec![None; ComponentType::ALL.len()];
     for (ti, tpl) in rd.settled().templates.iter().enumerate() {
         let t = TemplateId::from_index(ti);
         for e in ElemId::below(tpl.elems.len()) {
             let ty = tpl.elems[e.index()].component_type;
-            for place in ty.places() {
-                if matches!(ty.wants(place), Some(Want::SameAs(_))) {
-                    starts.push((t, e, place));
-                }
-            }
+            let places = wanting[ty as usize].get_or_insert_with(|| {
+                let mut places = ty.places();
+                places.retain(|&place| matches!(ty.wants(place), Some(Want::SameAs(_))));
+                places
+            });
+            starts.extend(places.iter().map(|&place| (t, e, place)));
         }
     }
     let (out, cycles) = order(starts, |n| edge(rd, ar, n));

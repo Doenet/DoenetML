@@ -258,7 +258,11 @@ fn unread_attributes(
         if ty.is_some_and(ComponentType::is_graphical) && crate::dast::same_attr("label", name) {
             return false;
         }
-        crate::components::PRESENTATION_ATTRS
+        // How a number shows, on what shows none: a container doesn't pass
+        // it down yet (INHERITANCE-1.8, #3214).
+        let ignored = ty.is_some_and(|ty| crate::components::derived::ignores_setting(ty, name));
+        let of_all = crate::components::PRESENTATION_ATTRS;
+        (if ignored { &[] } else { of_all })
             .iter()
             .chain(of_compare)
             .chain(of_type)
