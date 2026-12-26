@@ -892,12 +892,6 @@ expectedFailures:
         reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it"
         fails:
             - 'after step 1 (click): Error: "Ps[2].P" does not resolve'
-    cells:
-        ref: "#3817"
-        reason: "a click of the point doesn't count for $Ps[2]: 1 0 0"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case
@@ -920,11 +914,6 @@ expectedFailures:
     js:
         ref: "#3876"
         reason: "with a label the repeat is built as components, and a click of the point doesn't count for $Ps[2]: 1 0"
-        fails:
-            - "after step 1 (click): shows"
-    cells:
-        ref: "#3817"
-        reason: "a click of the point doesn't count for $Ps[2]: 1 0"
         fails:
             - "after step 1 (click): shows"
 ```
