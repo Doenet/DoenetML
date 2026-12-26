@@ -183,7 +183,11 @@ impl<'c> Stamp<'c> {
                         }
                         return At::Comp(Comp::Elem(b, x));
                     }
-                    At::Comp(Comp::Made(self.iface[&(*cid, u)]))
+                    // Nor is a choice in error stamped.
+                    match self.iface.get(&(*cid, u)) {
+                        Some(&w) => At::Comp(Comp::Made(w)),
+                        None => At::Missing,
+                    }
                 }
                 _ => At::Missing,
             },

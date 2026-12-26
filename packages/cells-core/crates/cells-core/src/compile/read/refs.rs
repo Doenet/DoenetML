@@ -9954,11 +9954,23 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         x: ElemId,
     ) -> Option<ComponentType> {
+        self.collection_item_within(t, x, 16)
+    }
+
+    /// [`Self::collection_item`], through at most `depth` others: one that
+    /// names itself is a collection of nothing.
+    fn collection_item_within(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        depth: u32,
+    ) -> Option<ComponentType> {
+        let depth = depth.checked_sub(1)?;
         // A group holding one `$ref` to an element (`<group>$ml</group>`),
         // or the copy made for it: the collection it names.
         let named = |(rt, r)| {
-            self.collection_item(rt, r)
-                .or_else(|| self.shown_item(rt, r))
+            self.collection_item_within(rt, r, depth)
+                .or_else(|| self.shown_item(rt, r, depth))
         };
         if let Some(at) = self.lone_ref_elem(t, x) {
             return named(at);
@@ -9978,7 +9990,7 @@ impl<'a> SourceReader<'a> {
                 .iter()
                 .map(|c| match *c {
                     Child::Elem(k) => self
-                        .collection_item(t, k)
+                        .collection_item_within(t, k, depth)
                         .or_else(|| Some(self.outlined(t).elems[k.index()].component_type)),
                     _ => None,
                 })
@@ -10017,9 +10029,9 @@ impl<'a> SourceReader<'a> {
     /// The item type of the collections choice `x` of template `t` shows one
     /// of: a conditional, or a select of one pick, each of whose branches
     /// holds one, joined. A group of a reference to it holds that one.
-    fn shown_item(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+    fn shown_item(&self, t: TemplateId, x: ElemId, depth: u32) -> Option<ComponentType> {
         let types: Vec<ComponentType> = (self.one_shown_each(t, x)?.into_iter())
-            .map(|(b, y)| self.collection_item(b, y))
+            .map(|(b, y)| self.collection_item_within(b, y, depth))
             .collect::<Option<_>>()?;
         crate::components::types::join(&types)
     }
