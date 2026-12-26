@@ -70,10 +70,9 @@ fn figure(
     piece: &ListPiece,
 ) -> Result<std::result::Result<(Figure, Vec<Source>), String>> {
     let r = match piece {
-        ListPiece::Reference(r) => *r,
+        ListPiece::Reference(r) | ListPiece::Element(r) => *r,
         ListPiece::Text(t) => return Ok(Err(format!("`{t}`"))),
         ListPiece::Math(_) => return Ok(Err("math text".to_string())),
-        ListPiece::Element(_) => return Ok(Err("an element child".to_string())),
     };
     let props = |ctx: &mut PlanCtx<'_, '_>, names: &[&'static str]| -> Result<Vec<Source>> {
         names
@@ -117,7 +116,7 @@ fn figure(
         Some(ComponentType::Triangle) => (Some(3), true),
         Some(ComponentType::Rectangle) => (Some(4), true),
         Some(t) => return Ok(Err(format!("<{}>", t.tag()))),
-        None => return Ok(Err("what a reference names".to_string())),
+        None => return Ok(Err("what it holds".to_string())),
     };
     let vertices = ctx.with_prop(r, "vertices")?;
     let points: Vec<GivenPoint> = match fixed {
