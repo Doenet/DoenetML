@@ -3069,14 +3069,6 @@ doenetML: |
 expect: { shows: "[x]\nx x\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3 | x, 3\n[x]\nx x x x x\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3" }
 steps:
     - { do: typeMath, name: me, value: "y", expect: { shows: "[y]\ny y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3 | y, 3\n[y]\ny y y y y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3" } }
-expectedFailures:
-    cells:
-        ref: "#4437"
-        reason: "a name inside a list in a conditional's or a select's case is an unknown property (#4437: read through a case, not yet); an extend of a select now shows its picks (ADR 0140)"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error doenet-e0106"
-            - "after step 1 (typeMath)"
 ```
 
 ```yaml case
