@@ -1572,6 +1572,8 @@ impl<'a> Planning<'a> {
             || self.rd.pieces_count(&self.ar, q).is_some()
             // A point's coordinates, as many as it has (`$P.xs`, #2989).
             || self.rd.names_live_coordinates(&self.ar, t, q)
+            // A list input's entries, as many as were entered.
+            || self.rd.names_list_input(&self.ar, t, q)
         {
             return true;
         }
@@ -1968,6 +1970,9 @@ impl<'a> Planning<'a> {
                                 {
                                     k
                                 }
+                                // A group that holds nothing is no item
+                                // (LISTS-2.4).
+                                Splice::Value if self.empty_group(t, *q) => 0,
                                 Splice::Value => one(*q, visiting),
                                 Splice::Nothing => 1,
                                 Splice::Entries(k) => k,

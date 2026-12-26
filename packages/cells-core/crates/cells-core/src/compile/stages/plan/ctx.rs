@@ -2014,6 +2014,30 @@ impl<'a> PlanCtx<'_, 'a> {
         runs
     }
 
+    /// The error of a choice input with a `<module>` or a `<group>` still among its choices,
+    /// alone or in a `<shuffle>` or a `<sort>`. A group that is only what it
+    /// holds, the load has written in its place.
+    pub(crate) fn grouped_choices(&self) -> Option<Error> {
+        let d = self.p.rd.dast;
+        let is =
+            |k: NodeId, tags: &[&str]| d.kind(k) == NodeKind::Element && tags.contains(&d.str(k));
+        let nodes = self.p.choice_input_nodes(self.t, self.e);
+        nodes
+            .iter()
+            .flat_map(|&n| d.children(n))
+            .any(|&k| {
+                is(k, &["group", "module"])
+                    || is(k, &["shuffle", "sort"])
+                        && d.children(k).iter().any(|&c| is(c, &["group", "module"]))
+            })
+            .then(|| {
+                Error::Unsupported(
+                    "a <module> among the choices of a <choiceInput>, or a <group> in a <shuffle> or a <sort> of them, or with attributes or a name that is read"
+                        .into(),
+                )
+            })
+    }
+
     /// Each `<conditionalContent>` among a choice input's `<choice>`s
     /// (#4447): where its choices start among them, from 0, and its cases.
     /// The outline makes their choices the input's own. An error for one
@@ -6516,6 +6540,16 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.node();
         let args = args.to_vec();
         self.p.ar.warn_with(node, code, message, args)
+    }
+
+    /// Whether math text `id`, one [`Self::math_read_with`] recorded, is
+    /// math that parses.
+    pub(crate) fn math_parses(&self, id: ExprId) -> bool {
+        self.p.ar.sym_text.get(&id).is_none_or(|sym| {
+            let engine = &mut crate::sym::Engine::new();
+            let d = self.p.rd.dast;
+            sym.parse_tree::<RefId>(d, engine).is_ok() || sym.parse_constant(d, engine).is_ok()
+        })
     }
 
     /// [`Self::warn_with`], about the element's attribute `attr`: a
