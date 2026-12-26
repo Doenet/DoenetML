@@ -21,8 +21,8 @@
 //! rows hidden, and `categories` the distinct values themselves.
 
 use super::sort::{
-    Mode, Operand, live_count, live_operands, mode_of, none_past_cap, one_type, operand_ports,
-    operands_of, pieces_of, real_number,
+    Mode, Operand, converting, live_count, live_operands, mode_of, none_past_cap, one_type,
+    operand_ports, operands_of, pieces_of, real_number,
 };
 use crate::compile::api::LiveCount;
 use crate::compile::api::*;
@@ -97,9 +97,9 @@ fn one_each(record: &Record, n: usize) -> Option<usize> {
 /// What a piece of text written among maths is compared by: its number,
 /// else the math as the engine prints it, as the tick compares it; None
 /// for text that is no math, or a blank.
-fn math_key(text: &str) -> Option<Written> {
+fn math_key(text: &str, opts: Option<&crate::sym::ParseOpts>) -> Option<Written> {
     let mut engine = crate::sym::Engine::new();
-    let h = engine.parse(text.trim()).ok()?;
+    let h = engine.parse_as(text.trim(), opts).ok()?;
     if engine.is_blank(h) {
         return None;
     }
@@ -168,10 +168,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // of text alone: what the compile can compare with the
     // categories (`doenet-i0050`), and whether its text is as written (a
     // number's is its value's).
-    let literal: Option<Vec<(bool, String)>> = entries
+    let literal: Option<Vec<WrittenText>> = entries
         .iter()
         .map(|e| match e {
-            ListEntry::Text(_, text) => Some((true, text.trim().to_string())),
+            ListEntry::Text(_, text) => Some(WrittenText {
+                kind: ValueKind::Text,
+                text: text.trim().to_string(),
+                opts: None,
+            }),
             ListEntry::Ref(p) => ctx.child_written_text(*p),
             ListEntry::Math(_) => None,
         })
@@ -182,7 +186,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if attrs.r#type.is_none() {
         one_type(ty, &mut ops, &empty, false)?;
     }
-    let mode = mode_of(ty, &ops)?;
+    // A written `type` converts them (TYPES-2.6): maths of `type="text"`
+    // are the texts they show.
+    let mode = match attrs.r#type.as_deref().and_then(|t| converting(t, &ops)) {
+        Some(mode) => mode,
+        None => mode_of(ty, &ops)?,
+    };
     if mode == Mode::Point {
         return Err(Error::Unsupported(
             "a <tally> of points or vectors: only numbers, texts, math and booleans are counted"
@@ -226,7 +235,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         parsed,
                     ));
                     keys.push(m);
-                    written.push(math_key(&text));
+                    written.push(math_key(&text, None));
                     shown.push(Wire::own(s));
                     continue;
                 }
@@ -248,15 +257,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 shown.push(Wire::own(s));
             }
             ListEntry::Ref(p) => {
-                let s = wiring.hidden(Source::reference(p));
+                // A math as the items are: the math itself, not its number,
+                // or its text (#4180).
+                let kind = ctx.entry_kind(&c);
+                let s = match (mode, kind) {
+                    (Mode::Math | Mode::Text, Some(kind @ ValueKind::Math)) => {
+                        let math = Operand {
+                            entry: ListEntry::Ref(p),
+                            kind,
+                            blank: false,
+                        };
+                        operand_ports(ctx, &mut wiring, &[math], mode, true)?[0]
+                    }
+                    _ => wiring.hidden(Source::reference(p)),
+                };
                 keys.push(s);
                 written.push(None);
                 named.extend(ctx.child_written_text(p).map(|w| (j, w)));
                 // Beside one written, which is a text, it is listed as its
                 // text: its entries are read as of one kind.
-                let kind = ctx.entry_kind(&c).filter(|_| any_text);
                 let text = kind
-                    .filter(|&k| k != ValueKind::Text)
+                    .filter(|&k| any_text && k != ValueKind::Text)
                     .and_then(|k| crate::components::values::text::shown(ctx, &mut wiring, p, k));
                 let s = text.map_or(s, |text| wiring.hidden(text));
                 shown.push(Wire::own(s));
@@ -285,21 +306,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // What each is compared by, a number with no value `NaN` (#4342);
         // None inside for a blank, which equals nothing, and None where it
         // can't be told.
-        let key = |as_written: bool, text: &str| match mode {
-            Mode::Number | Mode::Math if text.is_empty() => Some(None),
-            Mode::Number => Some(Some(
+        let key = |w: &WrittenText| match (mode, w.text.as_str()) {
+            (Mode::Number | Mode::Math, "") => Some(None),
+            (Mode::Number, text) => Some(Some(
                 real_number(text).map_or_else(|| Written::Text("NaN".into()), Written::Number),
             )),
-            Mode::Math => math_key(text).map(Some),
-            Mode::Text if as_written => Some(Some(Written::Text(text.to_string()))),
+            (Mode::Math, text) => math_key(text, w.opts.as_ref()).map(Some),
+            (Mode::Text, text) => match w.kind {
+                ValueKind::Text => Some(Some(Written::Text(text.to_string()))),
+                // A math's text is as it is shown; a number's isn't told.
+                ValueKind::Math => math_key(text, w.opts.as_ref())
+                    .filter(|k| matches!(k, Written::Text(_)))
+                    .map(Some),
+                _ => None,
+            },
             _ => None,
         };
         let mut cats: Vec<Option<Option<Written>>> =
             written.into_iter().map(|w| w.map(Some)).collect();
-        for (j, (as_written, text)) in named {
-            cats[j] = key(as_written, &text);
+        for (j, w) in named {
+            cats[j] = key(&w);
         }
-        let items: Option<Vec<Option<Written>>> = items.iter().map(|(w, t)| key(*w, t)).collect();
+        let items: Option<Vec<Option<Written>>> = items.iter().map(key).collect();
         if cats.iter().all(Option::is_some)
             && items.is_some_and(|items| {
                 items
