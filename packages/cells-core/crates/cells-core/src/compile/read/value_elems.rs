@@ -472,7 +472,7 @@ impl SourceReader<'_> {
         self.outlined(t)
             .elems
             .iter()
-            .position(|el| el.node == n && !el.cloned && el.value)
+            .position(|el| el.node == n && !el.cloned && el.is_value())
             .map(ElemId::from_index)
     }
 
@@ -909,7 +909,7 @@ impl SourceReader<'_> {
                     NodeKind::Element
                         if self
                             .value_elem(t, n)
-                            .is_some_and(|x| self.outlined(t).elems[x.index()].value) =>
+                            .is_some_and(|x| self.outlined(t).elems[x.index()].is_value()) =>
                     {
                         return Err(Error::Unsupported(
                             "a copy of an award whose <when> holds an element other than a plain <math>"
@@ -946,7 +946,7 @@ impl SourceReader<'_> {
                     }
                     NodeKind::Element => {
                         if let Some(x) = self.value_elem(t, n)
-                            && self.outlined(t).elems[x.index()].value
+                            && self.outlined(t).elems[x.index()].is_value()
                         {
                             stack.push((n, x));
                         }

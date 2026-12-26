@@ -1666,7 +1666,7 @@ impl<'c> Builder<'c> {
             // An element written where its parent reads a value (ADR 0113)
             // is a component of it, never among the children it draws.
             if let Child::Elem(x) = *ch
-                && self.compiled.plans.templates[t.index()].row(x).value
+                && self.compiled.plans.templates[t.index()].row(x).is_value()
             {
                 let k = self.scope_comps[scope.index()][x.index()];
                 if k != CompIdx::NONE {

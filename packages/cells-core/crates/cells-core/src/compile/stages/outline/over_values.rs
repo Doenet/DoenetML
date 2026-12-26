@@ -209,7 +209,7 @@ impl Outlining<'_> {
                     continue;
                 };
                 let was = self.outlined(t).elems[e.index()].clone();
-                self.outlined_mut(t).elems[e.index()].source = source;
+                self.outlined_mut(t).elems[e.index()].set_source(source);
                 if self.settle_over_value(t, e) {
                     let el = &mut self.outlined_mut(t).elems[e.index()];
                     el.cloned = false;
@@ -239,8 +239,8 @@ impl Outlining<'_> {
             let t = TemplateId::from_index(ti);
             for e in ElemId::below(self.outlined(t).elems.len()) {
                 let el = &self.outlined(t).elems[e.index()];
-                let node = if el.source != NodeId::NONE {
-                    el.source
+                let node = if el.source() != NodeId::NONE {
+                    el.source()
                 } else {
                     el.node
                 };

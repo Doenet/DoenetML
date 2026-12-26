@@ -1175,7 +1175,7 @@ impl<'c> Stamp<'c> {
                     let tpl = &self.c.plans.templates[t.index()];
                     for k in &tpl.row(e).children {
                         if let Child::Elem(x) = *k
-                            && tpl.row(x).value
+                            && tpl.row(x).is_value()
                         {
                             parent.insert(Comp::Elem(t, x), at[&c]);
                         }
@@ -2478,7 +2478,7 @@ impl<'c> Stamp<'c> {
                     let drawn: Vec<Child> = row
                         .children
                         .iter()
-                        .filter(|k| !matches!(**k, Child::Elem(x) if tpl.row(x).value))
+                        .filter(|k| !matches!(**k, Child::Elem(x) if tpl.row(x).is_value()))
                         .cloned()
                         .collect();
                     self.child_comps(t, &drawn)
