@@ -1,30 +1,29 @@
 # Exit status: where `claude/cells-exit` stands against the exit criteria
 
-Measured 2026-12-25 against [exit-criteria.md](exit-criteria.md), at 20:40 to 22:20 UTC on `9cebb1b9a`
+Measured 2026-12-26 against [exit-criteria.md](exit-criteria.md), at 04:00 to 05:00 UTC on `60ac294a4`
 unless a line names another commit. The runs are local, on cloud containers. CI's "Cells core" workflow
-has begun to finish on the branch, with failures; its "CI" workflow is still cancelled by each new push.
-The integrator (stream 14) replaces this file at each six-hourly re-check. Streams S and W measured
-what is marked with their letter. Reds on the tip are
-in [known-tip-reds.md](known-tip-reds.md).
+finishes on the branch, so far always with a failure; its "CI" workflow is still cancelled by each new
+push. The integrator (stream 14) replaces this file at each six-hourly re-check. Streams S and W measured
+what is marked with their letter. Reds on the tip are in [known-tip-reds.md](known-tip-reds.md).
 
 | Criterion                           | Status | In one line                                                                                              |
 | ----------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| 1. The specification holds          | fail   | 5,478 cases; 499 carry a `cells` marker: 353 to do, 146 accepted divergences |
-| 2. Nothing silently missing         | gap    | 158 schema gaps; 42 docs examples known to fail |
+| 1. The specification holds | fail | 5,485 cases; 411 carry a `cells` marker: 255 to do, 156 accepted divergences |
+| 2. Nothing silently missing | gap | 152 schema gaps; 26 docs examples known to fail |
 | 3. Every consumer on the core API | gap | #2930 open; 10 of 245 parity rows open (S) |
-| 4. Students' work is safe           | fail   | 29 marked cases fail at a reload, none of them only there |
+| 4. Students' work is safe | fail | 21 marked cases fail at a reload, none of them only there |
 | 5. No known crash from author input | fail   | The nightly fuzzer on `main` failed its last 4 runs                                                      |
 | 6. Not worse for students           | pass   | Faster or equal wherever comparable (W)                                                                  |
-| The wasm's size | pass | On `9c2382dd4`: 9,057.9 kB raw (98.7% of the ceiling), 2,557.0 kB brotli (99.7%) |
-| Long-session memory | pass | 113 of 138 pages; no core leaves a byte behind |
-| Load time against `main` | pass | CI's gate on `9c2382dd4`: 1.12 times at most (limit 1.2) |
-| Exact counts of the core's work | gap | Not recorded yet, so CI's gate fails on them; bytes used in a load grew for each element, see below |
+| The wasm's size | pass | 9,080.4 kB raw (99.0% of the ceiling), 2,405.6 kB brotli (93.8%) |
+| Long-session memory | pass | 113 of 138 pages on `9c2382dd4`; no core leaves a byte behind |
+| Load time against `main` | pass | CI's gate on `eaeddf0b5`: 1.09 times at most (limit 1.2) |
+| Exact counts of the core's work | pass | Recorded in `c54be4cf9`; CI hasn't confirmed them yet |
 
 ## 1. The specification holds: fail
 
-- **Cases:** one unmarked failure among the 5,478, a blank in a point's label, fixed in
-  `c96f81de2`. The JavaScript core has 1,232 markers.
-- **Markers:** 499, from 605 at 16:30, 709 at 10:30 and 788 at 05:45 on the same day, and 1,404 on 12-23.
+- **Cases:** no unmarked failure, and for the first time no marker out of date. The JavaScript core has 1,231
+  markers.
+- **Markers:** 411, from 499 at 22:20 and 605 at 16:30 on 12-25, and 1,404 on 12-23.
 - **Tag coverage:** 142 of the 272 schema tags have neither a page in `docs/tags` nor an entry in
   [removed-in-0.8.md](removed-in-0.8.md). [tags-without-a-page.md](tags-without-a-page.md) lists
   them with what each needs.
@@ -32,8 +31,8 @@ in [known-tip-reds.md](known-tip-reds.md).
 
 ## 2. Nothing an author can write is silently missing: gap
 
-- **Properties and attributes:** `schema-gaps.txt` has 158 entries.
-- **Docs examples:** 42 known failures, and no other fails (4,966 checks).
+- **Properties and attributes:** `schema-gaps.txt` has 152 entries.
+- **Docs examples:** 26 known failures, and no other fails.
 - **Compared with JavaScript** (stream 19, on `e8e7183bd`, 5,538 documents, pruned): 4,097 the same, 130
   refused loudly, and 133 different in silence (114 in what shows, 11 in a component's kind, 8 in
   credit). None of the 8 is a fault of the cells core; the 114 aren't all judged. The other 1,178 are set
@@ -58,8 +57,8 @@ in [known-tip-reds.md](known-tip-reds.md).
 ## 4. Students' work is safe: fail
 
 - **What a host receives** (29 documents, compared with the JavaScript core's): every `submitted` event
-  is the same. On `9cebb1b9a` no event of any kind differs.
-- **Reloads:** 29 marked cases name a failure at a reload. None fails only there: each fails before the
+  is the same. On `60ac294a4` no event of any kind differs.
+- **Reloads:** 21 marked cases name a failure at a reload. None fails only there: each fails before the
   reload too. Five of the six cases named here on 12-23 pass now (S).
 - **Saving** (stream 7, on `858d81688` with the fixes of #4420 and #4515): the unmarked cells cases with
   steps, about 2,090, run again with a save and reload after the load and after each step. No value is
@@ -75,11 +74,9 @@ in [known-tip-reds.md](known-tip-reds.md).
 - **Open issues,** each checked on `f1b4322fe`: #3746, #3913, #4213, #4230, #4348, #4579, #4591 and #4595
   no longer stop the core. #3775 and #3776 are not confirmed: three of the fuzzer's inputs are only in
   run artifacts, which stream 14 can't download.
-- **Panics:** none in a debug load of 7,563 cases and docs examples, and none in the cases on a wasm with
-  debug asserts and overflow checks. 107,272 random everyday documents found one: a `<collect>` from an
-  answer beside it, in a section that another extends, in a `<select>`. It isn't in
-  checkpoint C, and that document loads on `75c29d1c4`. One more is known on `0cda39d77`, in the schema export (`4be94c0e2`); whether an author
-  can reach it isn't known.
+- **Panics** (on `9c2382dd4`): none in a debug load of 7,567 cases and docs examples, and none in 101,919
+  random everyday documents. On a wasm with overflow checks one case stopped, at a sum that is harmless in
+  the shipped wasm; `d96e75414` mends it by its message.
 - **Renderer** (W, on `de670421`): every case, docs example and tag alone, and about 36,000 fuzzed
   documents, with only environment findings left.
 
@@ -97,10 +94,9 @@ W's evidence is in
 
 ## Speed of a load
 
-- **Against `main`** (`7f1a486ff`, on `9c2382dd4`): CI's timings are within every limit, 1.12 times at most;
-  a local run gave 1.14. The gate allows 1.2. Before `f58e07eda` CI gave 1.24 for breadth.
-- **Against checkpoint B** (`511379c74`, local, `9cebb1b9a`): up to 1.11 times, within every limit.
-- **The largest cause is fixed:** `10ee12bf5` resolved each reference four times; `f58e07eda` ends it.
-- **Exact counts** (CI, `9c2382dd4`, against the recorded ones): nothing grows for each element in
-  allocations, in kept bytes or in a tick. In a load the bytes asked for grow by 17 to 95 for each element
-  and the peak by 8 to 27, by shape. Only 21 bytes for a point are accepted.
+- **Against `main`** (`7f1a486ff`, CI, `eaeddf0b5`): 1.04 to 1.09 times, and 0.98 to 1.03 for symbolic
+  documents. The gate allows 1.2. The evening before it was 1.24 for breadth, from `10ee12bf5`, which
+  `f58e07eda` mended.
+- **Exact counts** (stream 6, `c54be4cf9`): a load asks for 430 to 1,760 bytes less for each element than
+  recorded on 12-25, with 3 to 9 fewer allocations; in a repeat of maths, 490 bytes less. Nothing grows
+  for each element.

@@ -4,6 +4,7 @@
 use super::Outlining;
 use crate::compile::*;
 use crate::components::types::ExtendAs;
+use crate::components::values::typed_sequence::SeqKind;
 use crate::order::InOrder;
 
 /// Outlining, extends and container copies: every `extend`'s reference, and
@@ -3304,6 +3305,123 @@ impl Outlining<'_> {
                 break;
             }
         }
+    }
+
+    /// Each `<sequence>` written to extend or copy another, the two of one
+    /// `type`: where either's count follows a value (`<sequence copy="$s"
+    /// step="2"/>`), both are counted when the document is built, so the
+    /// parameters one takes from the other are read as they are there.
+    pub(super) fn type_copies_of_sequences(&mut self) {
+        let d = self.dast;
+        let mut copies = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                if el.component_type.is_sequence()
+                    && el.node != NodeId::NONE
+                    && d.kind(el.node) == NodeKind::Element
+                    && let Some(a) = d.attr_peek(el.node, "extend")
+                    && let Some(m) = self.rd().single_macro(a)
+                {
+                    let (t, e) = (TemplateId::from_index(ti), ElemId::from_index(ei));
+                    copies.push(((t, e), el.name_scope, m));
+                }
+            }
+        }
+        let mut pairs = Vec::new();
+        for (copy, scope, m) in copies {
+            if let Some(of) = self.whole_target(copy.0, scope, m)
+                && self.elem_type(of).is_sequence()
+            {
+                pairs.push([copy, of]);
+            }
+        }
+        // Until nothing changes: one a copy counts so is copied by others.
+        // Each round settles one more, so there are no more rounds than
+        // pairs.
+        for _ in 0..pairs.len() {
+            let mut changed = false;
+            for &[copy, of] in &pairs {
+                let live = [copy, of].map(|x| self.elem_type(x).counts_sequence_when_built());
+                if !live[0] && !live[1] {
+                    continue;
+                }
+                let Some(kind) = self.kind_of_sequence(of, &pairs) else {
+                    continue;
+                };
+                if self.written_kind(copy).is_some_and(|own| own != kind) {
+                    continue;
+                }
+                let ty = ComponentType::sequence_counted_when_built(kind);
+                // One of maths with a `to` or no `length` is not counted so.
+                if kind == SeqKind::Math && !live[1] && !self.has_length_alone(of) {
+                    continue;
+                }
+                changed |= self.count_when_built(of, ty) | self.count_when_built(copy, ty);
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+
+    fn elem_type(&self, (t, e): (TemplateId, ElemId)) -> ComponentType {
+        self.outlined(t).elems[e.index()].component_type
+    }
+
+    /// The `type` written on sequence `(t, e)`.
+    fn written_kind(&self, (t, e): (TemplateId, ElemId)) -> Option<SeqKind> {
+        let node = self.outlined(t).elems[e.index()].node;
+        let written = (node != NodeId::NONE)
+            .then(|| self.dast.attr_peek(node, "type"))
+            .flatten()?;
+        Some(SeqKind::of(self.rd().attr_text(written).as_deref()))
+    }
+
+    /// What sequence `x` is of: its `type`, or that of the one it copies,
+    /// among `pairs`. None in a circle of copies.
+    fn kind_of_sequence(
+        &self,
+        mut x: (TemplateId, ElemId),
+        pairs: &[[(TemplateId, ElemId); 2]],
+    ) -> Option<SeqKind> {
+        for _ in 0..=pairs.len() {
+            if let Some(kind) = self.written_kind(x) {
+                return Some(kind);
+            }
+            match pairs.iter().find(|[copy, _]| *copy == x) {
+                Some(&[_, of]) => x = of,
+                None => return Some(SeqKind::Number),
+            }
+        }
+        None
+    }
+
+    fn has_length_alone(&self, (t, e): (TemplateId, ElemId)) -> bool {
+        let node = self.outlined(t).elems[e.index()].node;
+        node != NodeId::NONE
+            && self.dast.attr_peek(node, "length").is_some()
+            && self.dast.attr_peek(node, "to").is_none()
+    }
+
+    /// Makes sequence `(t, e)` one of type `ty`, counted when the document
+    /// is built; whether it was not.
+    fn count_when_built(&mut self, (t, e): (TemplateId, ElemId), ty: ComponentType) -> bool {
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        if el.component_type == ty {
+            return false;
+        }
+        el.component_type = ty;
+        el.planned_as = ty;
+        let Body::Repeat { template } = el.body else {
+            self.clone_item_body(t, e)
+                .expect("a sequence's item is one component");
+            return true;
+        };
+        let item = ty.def().item.expect("a sequence has items").ty;
+        let it = &mut self.outlined_mut(template).elems[0];
+        it.component_type = item;
+        it.planned_as = item;
+        true
     }
 
     /// The element reference `m`, read from `scope` of template `t`, names
