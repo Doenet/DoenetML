@@ -337,3 +337,23 @@ fn one_tuple_in_a_list_input_is_one_item() {
         assert_eq!(p(&doc), shows);
     }
 }
+
+/// An entry into a list of numbers lands whatever they are: none is taken
+/// for the handle of a math, a list among them, whose place it equals.
+#[test]
+fn an_entry_lands_whatever_number_it_replaces() {
+    for doenet in [
+        r#"<graph><circle name="c" radius="N"/></graph><mathInput list name="i" bindValueTo="$c.radius"/>"#,
+        r#"<mathInput name="k" prefill="1"/><repeatForSequence name="r" length="$k"><number>N</number></repeatForSequence><mathInput list name="i" bindValueTo="$r"/>"#,
+        r#"<number name="n">N</number><list name="w">$n</list><mathInput list name="i" bindValueTo="$w"/>"#,
+    ] {
+        for n in 0..12 {
+            let mut doc = load(&doenet.replace('N', &n.to_string())).unwrap();
+            let i = doc.resolve_path("i").unwrap();
+            let typed = doc.parse_math_for(i, "90").unwrap();
+            doc.act(i, "updateImmediateValue", &[typed]);
+            doc.act(i, "updateValue", &[]);
+            assert_eq!(doc.rendered_text(i), "90", "{n}: {doenet}");
+        }
+    }
+}
