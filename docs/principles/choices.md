@@ -5688,9 +5688,9 @@ doenetML: |
     <mathInput name="n" prefill="1"/>
     <conditionalContent name="cc"><case condition="$n = 1"><group name="g"><text name="x">one</text> <text name="y">only one</text></group></case><else><group name="g"><text name="x">other</text></group></else></conditionalContent>
     <p name="q"><text copy="$cc.y"/></p>
-expect: &e { showsOf: [{ name: q, shows: "＿ ⟦⟧" }], diagnostics: [{ level: error, marks: $cc.y, code: doenet-e0093 }] }
+expect: { showsOf: [{ name: q, shows: "＿ ⟦⟧" }], references: [{ ref: $cc.x, value: one }], diagnostics: &d [{ level: error, marks: $cc.y, code: doenet-e0093 }] }
 steps:
-    - { do: typeMath, name: n, value: "2", expect: *e }
+    - { do: typeMath, name: n, value: "2", expect: &e { showsOf: [{ name: q, shows: "＿ ⟦⟧" }], references: [{ ref: $cc.x, value: other }], diagnostics: *d } }
     - { do: reload, expect: *e }
 expectedFailures:
     js:

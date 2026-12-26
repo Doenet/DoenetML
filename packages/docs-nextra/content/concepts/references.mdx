@@ -347,9 +347,10 @@ literal `b`, whereas `$ab` would look for a component named `ab`.
 
 ### Writing a literal `$`
 
-A `$` followed by a letter or an underscore starts a reference, and so does a
-`$` followed by a name or a whole number in parentheses, as in `$(a)` or
-`$(35)`. The same is true of `$$`, as in `$$f(2)`, which evaluates a function.
+A `$` followed by a letter or an underscore starts a reference. So does a `$`
+followed by parentheses that hold only a name, a property or an entry of one,
+or a number, as in `$(a)`, `$(a.b)`, `$(a[1])`, `$(35)` or `$(3.50)`. The same is
+true of `$$`, as in `$$f(2)`, which evaluates a function.
 To show a dollar sign there instead, write it as `&dollar;` or `&#36;`. This
 works in text and in attribute values alike. A `$` followed by anything else,
 such as a space or a digit, is already plain text.
