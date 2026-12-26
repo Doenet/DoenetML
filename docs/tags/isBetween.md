@@ -5,7 +5,6 @@ tag spec ([README](README.md)): each statement has an id from what it says, and 
 that check it, run on the JavaScript core and the cells core. A blank value isn't between any
 limits, since a boolean is never blank (VALUES-1.3).
 
-
 ## The value
 
 ### isBetween.value: between the two limits, in either order, the limits included unless `strict`
@@ -91,4 +90,3 @@ expectedFailures:
         fails:
             - "after the load: p1 shows"
 ```
-

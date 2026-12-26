@@ -85,4 +85,3 @@ expectedFailures:
             - 'after step 1 (setBoolean): no error at "<implies>$b1 $b2 $b3</implies>"'
             - 'after step 1 (setBoolean): no error at "<implies>$b1 $b2 false true</implies>"'
 ```
-

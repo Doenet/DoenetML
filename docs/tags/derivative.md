@@ -235,7 +235,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2998"
-        reason: "a derivative has one variable, the first, so an evaluation with more arguments is a blank; one of subscripted variables has no formula"
+        reason: "a derivative has one variable, the first, so an evaluation with more arguments is a blank, and a derivative of a function of several subscripted variables has no formula"
         fails:
             - "after the load: p shows"
             - "after the load: $d1.variables is"
