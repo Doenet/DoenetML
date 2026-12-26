@@ -5951,7 +5951,15 @@ impl<'a> SourceReader<'a> {
                     }
                 }
             }
-            for expr in d.part_indices(part) {
+            // From inside a pick, the index that picked it is behind.
+            let picked = match &ar.index_given {
+                Some((at, _)) if i == 0 && from.is_some() => d
+                    .part_indices(part)
+                    .position(|expr| expr.first() == Some(at))
+                    .unwrap_or(0),
+                _ => 0,
+            };
+            for expr in d.part_indices(part).skip(picked) {
                 // One component stands for the iteration, and a select's one
                 // option, the same in every pick, for the select: the index
                 // reads into what it holds, through any number of them and
@@ -6230,6 +6238,25 @@ impl<'a> SourceReader<'a> {
                             self.after_branches_of_several(ar, cid, first + i, Some(k), true, m)
                     {
                         return Err(e);
+                    }
+                    // Into unlike options: what the element made in each
+                    // for it reads (#3894).
+                    if let At::SelectPick(cid) = at
+                        && let Some(rest) = self.names_after(m, first + i)
+                        && let index = self.plan_index(ar, t, scope, expr, display)?
+                        && let Some(id) =
+                            self.branch_item(ar, cid, &[], &index, &rest, hops, &steps)
+                    {
+                        steps.push(Step::Iface(cid, Box::new([id])));
+                        return Ok(ar.push_ref(RefPlan {
+                            then: None,
+                            hops,
+                            steps,
+                            prop: None,
+                            entries: Vec::new(),
+                            display: RefDisplay::Written,
+                            node: m,
+                        }));
                     }
                     if matches!(at, At::SelectPick(_)) {
                         return Err(Error::Banned(format!(
@@ -11018,6 +11045,17 @@ impl<'a> SourceReader<'a> {
             steps.push(Step::Iface(cid, Box::new([])));
         }
         Some(cid)
+    }
+
+    /// Whether select `cid` picks several, of options that hold one
+    /// component each, of types that join in none.
+    pub(in crate::compile) fn unlike_options(&self, cid: ChoiceId) -> bool {
+        let def = self.choice(cid);
+        !def.reactive
+            && def.num_to_select != Some(1)
+            && !def.branches.is_empty()
+            && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+            && self.branches_type(&def.branches).is_none()
     }
 
     /// The error of reference `m`, which names a pick of select `cid` by

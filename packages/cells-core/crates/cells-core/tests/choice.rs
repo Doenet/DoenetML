@@ -4078,3 +4078,15 @@ fn a_pick_of_a_text_or_a_math_is_an_error_where_it_is_read() {
     .unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
 }
+
+/// An index into a pick whose options hold a math and a point reads what
+/// the option picked has there, and what is typed goes to it (#3894).
+#[test]
+fn an_index_into_a_pick_of_a_math_or_a_point_is_its_entry() {
+    let doc = load(
+        r#"<select name="s" numToSelect="2"><option><math>(1,2,3)</math></option><option><point>(7,8)</point></option></select><p name="p"><number>$s[1][1]+$s[2][1]</number>; <number>$s[1][2]+$s[2][2]</number></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "8; 10");
+}

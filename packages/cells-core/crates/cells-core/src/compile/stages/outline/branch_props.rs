@@ -806,7 +806,8 @@ impl Outlining<'_> {
             }
             for (i, (part, &name)) in d.macro_parts(m).zip(d.macro_path(m)).enumerate() {
                 let mut indices = d.part_indices(part);
-                let (Some(expr), None) = (indices.next(), indices.next()) else {
+                let (Some(expr), second, None) = (indices.next(), indices.next(), indices.next())
+                else {
                     continue;
                 };
                 let (Some(id), Some(rest)) = (
@@ -819,10 +820,24 @@ impl Outlining<'_> {
                     let cid = ChoiceId::from_index(c);
                     let at = self.settled.choices[c].at;
                     let el = &self.outlined(at.0).elems[at.1.index()];
-                    if !self.settled.choices[c].reactive || self.tables[at.0.index()].is_box(at.1) {
+                    if self.tables[at.0.index()].is_box(at.1) {
                         continue;
                     }
                     let scope = el.name_scope;
+                    // An index into a pick (`$s[1][2]`), whose options hold
+                    // unlike components (#3894).
+                    if let Some(expr) = second {
+                        if el.name != StrId::NONE
+                            && self.settled.names.id_of(d, el.name) == Some(id)
+                            && self.rd().unlike_options(cid)
+                        {
+                            self.make_branch_item(cid, Box::new([]), scope, m, i, expr, &rest);
+                        }
+                        continue;
+                    }
+                    if !self.settled.choices[c].reactive {
+                        continue;
+                    }
                     let own = el.name != StrId::NONE
                         && self.settled.names.id_of(d, el.name) == Some(id)
                         || groups

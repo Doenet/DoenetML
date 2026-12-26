@@ -4171,12 +4171,6 @@ expectedFailures:
             - 'after step 9 (load): unexpected warning doenet-w0100 at "$s[1].n"'
             - 'after step 9 (load): unexpected warning doenet-w0100 at "$r[1][2].n"'
             - 'after step 9 (load): unexpected warning doenet-w0100 at "$r2[1][2].n"'
-    cells:
-        ref: "#3894, #4713"
-        reason: "an index into a pick of several, of options of different types, is refused (cells-banned), and an extend of an iteration holding a setup is cells-ambiguous-iteration"
-        fails:
-            - "after step 2 (load): p shows"
-            - 'after step 2 (load): unexpected error cells-banned at "<number>$s[1][1]+$s[2][1]</number>"'
 ```
 
 ```yaml case
