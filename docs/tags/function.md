@@ -791,12 +791,11 @@ expect:
 
 **Statement.** A function with no formula, written with `through`, `minima` or `maxima`, each a
 list of points, is not the function 0 (function.formula) but a function of its variable that
-passes through each point written, with a local
-minimum at each point of `minima` and a local maximum at each point of `maxima`. With one point of
-`minima` alone it is the parabola with its vertex there, `minima="(3,4)"` taking the values of
-`(x-3)^2+4`, and with one point of `maxima` alone the parabola opening down, `maxima="(-1,2)"`
-those of `-(x+1)^2+2`. What it
-is between the points otherwise is not stated.
+passes through each point written, with a local minimum at each point of `minima` and a local
+maximum at each point of `maxima`. With one point of `minima` alone it is the parabola with its
+vertex there, `minima="(3,4)"` taking the values of `(x-3)^2+4`, and with one point of `maxima`
+alone the parabola opening down, `maxima="(-1,2)"` those of `-(x+1)^2+2`. What it is between the
+points otherwise is not stated.
 
 ```yaml case
 name: a parabola through one extremum, and a function through points and extrema

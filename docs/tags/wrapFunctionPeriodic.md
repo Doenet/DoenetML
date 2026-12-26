@@ -6,9 +6,9 @@ from what it says, and under it the cases that check it, run on the JavaScript c
 core.
 
 A wrapFunctionPeriodic is a function, so what the [`<function>`](function.md) spec states of
-evaluating and drawing a function holds of it: an evaluation `$$w(2)` (function.evaluate), a curve in a graph
-(function.graph). The cases read it as the function spec's do: an evaluation written in a
-paragraph, a wrapFunctionPeriodic in a `<setup>` or a graph.
+evaluating and drawing a function holds of it: an evaluation `$$w(2)` (function.evaluate), a curve
+in a graph (function.graph). The cases read it as the function spec's do: an evaluation written in
+a paragraph, a wrapFunctionPeriodic in a `<setup>` or a graph.
 
 ## The value
 
@@ -27,11 +27,15 @@ doenetML: |
       <function name="f">x^3</function>
       <wrapFunctionPeriodic name="w1">$f</wrapFunctionPeriodic>
       <wrapFunctionPeriodic name="w2" lowerValue="-2" upperValue="3">$f</wrapFunctionPeriodic>
+      <function name="g" variable="t">t^3</function>
+      <wrapFunctionPeriodic name="w3">$g</wrapFunctionPeriodic>
     </setup>
-    <p name="p">$$w1(-1.2) $$w1(0.5) $$w1(1.2)|$$w2(-2) $$w2(1.2) $$w2(2)</p>
+    <p name="p">$$w1(-1.2) $$w1(0.5) $$w1(1.2)|$$w2(-2) $$w2(1.2) $$w2(2)|$$w3(1.2)</p>
 expect:
     showsOf:
-        - { name: p, shows: "0.272 0.125 0.728|2 1.73 -2" }
+        - { name: p, shows: "0.272 0.125 0.728|2 1.73 -2|0.728" }
+    references:
+        - { ref: $w3.variables, value: [t] }
 ```
 
 ```yaml case

@@ -5,9 +5,9 @@ bounds. This is a tag spec ([README](README.md)): each statement has an id from 
 under it the cases that check it, run on the JavaScript core and the cells core.
 
 A clampFunction is a function, so what the [`<function>`](function.md) spec states of evaluating
-and drawing a function holds of it: an evaluation `$$c(2)` (function.evaluate), a curve in a graph (function.graph). The
-cases read it as the function spec's do: an evaluation written in a paragraph, a clampFunction in a
-`<setup>` or a graph.
+and drawing a function holds of it: an evaluation `$$c(2)` (function.evaluate), a curve in a graph
+(function.graph). The cases read it as the function spec's do: an evaluation written in a
+paragraph, a clampFunction in a `<setup>` or a graph.
 
 ## The value
 
@@ -27,11 +27,15 @@ doenetML: |
       <function name="f">x^3</function>
       <clampFunction name="c1">$f</clampFunction>
       <clampFunction name="c2" lowerValue="-3" upperValue="5">$f</clampFunction>
+      <function name="g" variable="t">t^3</function>
+      <clampFunction name="c3">$g</clampFunction>
     </setup>
-    <p name="p">$$c1(-2) $$c1(0.5) $$c1(2)|$$c2(-2) $$c2(1.2) $$c2(2)</p>
+    <p name="p">$$c1(-2) $$c1(0.5) $$c1(2)|$$c2(-2) $$c2(1.2) $$c2(2)|$$c3(0.5)</p>
 expect:
     showsOf:
-        - { name: p, shows: "0 0.125 1|-3 1.73 5" }
+        - { name: p, shows: "0 0.125 1|-3 1.73 5|0.125" }
+    references:
+        - { ref: $c3.variables, value: [t] }
 ```
 
 ```yaml case

@@ -19,10 +19,11 @@ cores show the same text.
 **Statement.** A derivative is the derivative of its content, a function, a math, a formula written
 as text, or a reference to one of them. Of a function, it is with respect to the function's first
 variable (function.variables), and of a math or a text with respect to `x`, unless `variable` names
-another (derivative.variables). `$d.formula` is its formula, and it is computed again when its content changes
-(VALUES-1.1). A derivative of a derivative is the second derivative. A `<label>` child labels it
-(INHERITANCE-1.9). A derivative whose content is a reference that names nothing is made without it
-(DIAGNOSTICS-2.7); what a derivative with nothing to differentiate is, is not stated (#4825).
+another (derivative.variables). `$d.formula` is its formula, and it is computed again when its
+content changes (VALUES-1.1). A derivative of a derivative is the second derivative. A `<label>`
+child labels it (INHERITANCE-1.9). A derivative whose content is a reference that names nothing is
+made without it (DIAGNOSTICS-2.7); what a derivative with nothing to differentiate is, is not stated
+(#4825).
 
 ```yaml case
 name: of a function, a math, a reference to a math and a text
@@ -200,7 +201,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2998"
-        reason: "a derivVariable that is a subscript gives no formula"
+        reason: "a derivative of a function of several subscripted variables has no formula"
         fails:
             - "after the load: $d5.formula is"
 ```
@@ -234,7 +235,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2998"
-        reason: "a derivative has one variable, the first, so an evaluation with more arguments is a blank"
+        reason: "a derivative has one variable, the first, so an evaluation with more arguments is a blank; one of subscripted variables has no formula"
         fails:
             - "after the load: p shows"
             - "after the load: $d1.variables is"
