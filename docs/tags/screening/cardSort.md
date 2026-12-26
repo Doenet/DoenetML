@@ -1,0 +1,61 @@
+# Screening: the cardSort tests
+
+Where each of the JavaScript core's tests of `<cardSort>` went, by the line it starts on, sorted
+into the categories of the [README](../README.md#the-categories): a case in a tag spec or under a
+principle; a principle or a tag statement with no case yet; the JavaScript core's internals; a
+duplicate of another test; or open, with why. A test that checks several things is sorted by the
+part least covered, and the cases that check the rest are named beside it.
+`src/test/principles/screening.test.ts` checks the record against the tests and the spec files.
+
+**Covers:**
+
+- [`cardSort.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/cardSort.test.ts)
+
+The last column is the tags each test carries: `internal` for a test that reads private state
+([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"), here mostly the key
+(`correctMatches`) or what the renderer is sent. Tags written on a `describe` aren't read. The suite
+is frozen, so a test's tags don't follow its category here. A test tagged `internal` that also
+checks something public (the credit, the piles, a warning) is sorted by that.
+
+The tests are screened against the [`<cardSort>`](../cardSort.md) spec. Most move cards, which no
+step does yet (`a step for <cardSort>`): the cases check what holds before the reader moves
+anything, and those rows name the statement that states the rest. The key a card sort is written
+with shows only in the credit, so the rows that read it wait on the step too. The card marks of
+`showItemFeedback` wait on `a renders field` as well, and the random ids of the cards in the page's
+markup on `an element's id in the page's markup`.
+
+Not covered: [`utils/cardSort.test.ts`](../../../packages/doenetml-worker-javascript/src/test/utils/cardSort.test.ts),
+the tests of the function that grades a card sort, stays on the
+[allowlist](not-yet-screened.txt): two of its tests are made in a loop and named `row.name`, which
+a record can't list.
+
+## [`cardSort.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/cardSort.test.ts)
+
+| Line | Test | Sorted as | Where | Why | Tagged with |
+| ---- | ---- | --------- | ----- | --- | ----------- |
+| 120 | is drawn by <matching>'s renderer | JavaScript internals |  | A card sort's class names the matching's renderer: which renderer draws it is the JavaScript core's. |  |
+| 128 | keeps one positive whole pile number per card, else the pool | JavaScript internals |  | The function that reads a saved state back, called on lists made by hand: entries that aren't one positive whole number go to the pool, and a state of another length puts every card there. No reader saves such a state; a state saved before an edit of the document is #4528's (SAVING's Tier 3 note), and the viewer discards it today. |  |
+| 147 | structure: <pile> and <card> unwrap through <match> and <premise>; the key | open: needs a format feature | `a step for <cardSort>`, `cardSort.key`, `cardSort.properties: the properties of a card sort, written and by default` | The defaults (`matchPartial` false, `Cards`, `Piles`), every card in the pool, no pile made and no warning: the case. The key (`correctMatches`, the number of key piles) and what the renderer isn't told are read from state that isn't public; the key shows only in the credit, which needs a step. | internal |
+| 218 | cards a composite makes inside a <pile> belong to that pile | open: needs a format feature | `a step for <cardSort>`, `cardSort.key` | Cards a `<repeat>`, a `<group>`, a `<conditionalContent>` or a reference makes inside a pile belong to it, and sorting them so earns 1. The key shows only in the credit, which needs a step. The test also expects a warning for a pile inside a pile, which the cells core doesn't give and the spec leaves unstated. | internal |
+| 304 | a card copied out of a <pile> is a pile of its own | open: needs a format feature | `a step for <cardSort>`, `cardSort.key` | A card written outside every pile, extending one in a pile, belongs alone. The key shows only in the credit, which needs a step. | internal |
+| 328 | setMatch in open mode: new piles take the smallest free number, nothing renumbers | open: needs a format feature | `a step for <cardSort>`, `cardSort.reader` | Moves into new and existing piles, back to the pool, and the numbers: a pile with no card is gone, the rest keep theirs, and a new pile takes the smallest free one. Moves the core ignores (a pile no card is in, a card named by its place in the order written) are between the core and its renderer. Every part moves cards. | internal |
+| 427 | "new" on a card already alone in its pile changes nothing | open: needs a format feature | `a step for <cardSort>`, `cardSort.reader` | A card alone in its pile, moved to a new pile, stays in its pile, though a smaller number is free. |  |
+| 450 | setMatchWith: join the card's pile, or make a new pile of both | open: needs a format feature | `a step for <cardSort>`, `cardSort.reader` | A card dropped onto a card in a pile joins it, and onto a card in the pool makes a new pile of the two. |  |
+| 504 | Reset puts every card in the pool | open: needs a format feature | `a step for <cardSort>`, `cardSort.reader` | Reset puts every card in the pool, and the next new pile is 1. | internal |
+| 528 | disabled and fixed: no action changes the piles | open: needs a format feature | `a step for <cardSort>`, `cardSort.reader` | A card sort made `disabled` or `fixed` by an input takes no move, not even Reset. |  |
+| 564 | submit records each card's pile number; all-or-nothing by default | open: needs a format feature | `a step for <cardSort>`, `cardSort.credit: every card in the pool earns no credit, with matchPartial too, and the record holds the pool's 0` | A submission records each card's pile, `0` for the pool, and earns 1 only when the piles are the key's, whatever their numbers. The case checks a submission with every card in the pool; the rest moves cards. |  |
+| 610 | the record pairs each pile number with the card's text | open: needs a format feature | `a step for <cardSort>`, `the "submitted" event` | The record a host receives at a submission gives each card's pile and text. A case can't read it, and the piles need a step. | internal |
+| 641 | poolLabel and pilesLabel set the two column headings | tag spec case | `cardSort.properties: the properties of a card sort, written and by default` | `poolLabel` and `pilesLabel` as written. The test also reads `premisesLabel` and `responsesLabel`, which a card sort shares with a matching for its renderer. |  |
+| 653 | matchPartial: the share of cards that would not have to move | open: needs a format feature | `a step for <cardSort>`, `cardSort.credit` | With `matchPartial`, the share of cards in place: a loose card in the pool or in a pile of three costs its share, and two cards that belong together, each alone, earn nothing. |  |
+| 687 | showNumPiles tells the renderer the number of piles in the key | open: needs a format feature | `a renders field`, `cardSort.feedback` | With `showNumPiles` the renderer is sent the number of piles in the key, which it tells the reader; no `renders` field describes a card sort. | internal |
+| 701 | hidden cards take no part; a pile with only hidden cards keeps its number | open: needs a format feature | `a step for <cardSort>`, `cardSort.key` | A card hidden by an input is out of its pile, the key and the credit, can't be moved, and is back in its pile when shown. Every part moves cards. | internal |
+| 771 | diagnostics | open: pending a decision | #3949, `cardSort.diagnostics: no card, no pile of two cards, and look-alike cards in different piles are warnings at the card sort`, `cardSort.diagnostics: a pile with no card is a warning at the pile`, `DIAGNOSTICS-1.3: a matching and a card sort with no short description and no label are reported; a short description or a label names them` | No card, no pile of two cards, look-alike cards in different piles (white space collapsed; not within one pile), an empty pile and a card sort with no label: the cases. A pile whose second card is hidden, and every card hidden, are warnings on the JavaScript core; whether a warning may follow a value such as `hide` waits on #3949. Content in a pile that isn't a card, a pile inside a pile and a `<response>` in a pile are warnings the cells core doesn't give, which the spec leaves unstated. | internal |
+| 903 | variants: the cards are shuffled per variant, and the saved piles survive another shuffle | open: needs a format feature | `a step for <cardSort>`, `cardSort.order: the order is drawn from the variant, the same at a reload`, `cardSort.saving` | The cards are shown in an order drawn from the variant, the case; piles saved in one variant are restored to the same cards in another, which needs a step. | internal |
+| 980 | restore rules: bad entries go to the pool; another number of cards puts all in the pool | open: pending a decision | #4528 | A saved state edited by hand, which no reader makes, and one restored into a document with another number of cards. Whether saved state survives an edit of the document is a decision not yet made (#4528, SAVING's Tier 3 note). |  |
+| 1065 | the markup and the slot values do not depend on the order the cards were written in | open: needs a format feature | `a step for <cardSort>`, `an element's id in the page's markup`, `a renders field` | The same key written in two orders draws the same at each place and gets random ids in the markup, after the same moves. The ids and what each place draws are read by no check, and the moves need a step. | internal |
+| 1128 | a stray list child does not move the cards out of their slots | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.reader` | With a list written among the cards, each place draws the card the core has there, and a move by place moves the card drawn there. What each place draws is sent to the renderer, which no `renders` field describes for a card sort, and the move needs a step. | internal |
+| 1178 | extend and copy keep the key, and it works inside select and repeat | open: needs a format feature | `a step for <cardSort>`, `cardSort.key` | An extend, a copy, a card sort in a select's option and one in each iteration of a repeat load with no error and have the key; an extend shares its source's piles, and each iteration has its own. The key and the piles need a step. | internal |
+| 1275 | marks the placed cards that would have to move, by display slot; any move clears them | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.feedback` | With `showItemFeedback`, a submission marks the cards in piles that would have to move, not one in the pool; any move clears the marks. The marks are sent to the renderer, which no `renders` field describes, after moves, which need a step. | internal |
+| 1316 | marks are in display slots under a shuffle | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.feedback` | A mark names the place the card is shown at under a shuffle. As at 1275. | internal |
+| 1341 | no marks unless showItemFeedback, showCorrectness and not handGraded | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.feedback` | No marks without `showItemFeedback`, with `showCorrectness="false"` or with `handGraded`. As at 1275. | internal |
+| 1364 | comes from the submitted piles, and a card hidden at submission is not marked | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.feedback` | A card hidden at the submission is recorded in pile 0 and not marked, and showing it again clears the marks. As at 1275. | internal |

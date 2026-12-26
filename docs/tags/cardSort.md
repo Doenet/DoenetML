@@ -1,0 +1,262 @@
+# `<cardSort>`
+
+What a `<cardSort>` does, with its parts `<pile>` and `<card>`: what the answer key is, how the
+cards are ordered, what the reader does, how a submission is graded, what is saved, its properties
+and its warnings. This is a tag spec ([README](README.md)): each statement has an id from what it
+says, `cardSort.key`, and under it the cases that check it, run on the JavaScript core and the
+cells core. A `<pile>` and a `<card>` are part of a card sort, and are stated here.
+
+A card sort is an open sort: the reader makes their own piles. In a closed sort the groups are
+given, which is a [`<matching>`](matching.md). What the principles state of something a reader
+answers holds of a card sort, graded as one answer, as it does of a matching:
+
+- its credit is the credit of its last submission, not a live grade (ANSWERS-1.1), and a submission
+  with every card in the pool earns none (ANSWERS-1.9); in a container with section-wide check work
+  it is one of the answers its button submits, weighted by its `weight`;
+- `maxNumAttempts` and `disableAfterCorrect` stop submission as they do an answer's (ANSWERS-1.4);
+- the order the cards are shown in is a selection, made once from the variant (CHOICES-1.1), the
+  same in the same variant (CHOICES-1.6);
+- a reload restores the reader's piles and the last submission (SAVING-2.1), keyed by what is
+  written (SAVING-2.3);
+- it is named for a screen reader by its `<label>` or `<shortDescription>`, and one with neither is
+  reported (DIAGNOSTICS-1.3).
+
+No step of a case moves a card yet (the format feature `a step for <cardSort>`), so the cases check
+what holds before the reader moves anything: the properties, the order, a submission with every
+card in the pool, and the warnings. A result reads from a paragraph showing the card sort's
+properties: `shows` doesn't read the card sort itself alike on the two cores.
+
+## The answer key
+
+### cardSort.key: each `<pile>` holds cards that belong together, and a card outside every pile belongs alone
+
+**Statement.** A `<cardSort>` holds `<card>`s, which the reader sorts. Its answer key, which the
+reader never sees, is its `<pile>`s: the cards in a pile belong together, and a card written outside
+every pile belongs in a pile by itself. A card belongs to the pile it is written in, however it got
+there: written directly, or made by a `<repeat>`, a `<group>`, a `<conditionalContent>` or a
+reference inside it. A card written outside every pile, an extend of one inside a pile among them,
+belongs alone. The key has exactly one correct sorting. Two cards with the same text are still two
+cards, graded apart. A hidden card takes no part: it isn't shown, can't be moved, and is left out
+of the key and the credit; it keeps its pile, and is back in it when it is shown again.
+
+No case checks the key yet beyond its warnings (cardSort.diagnostics): no step moves a card
+(`a step for <cardSort>`).
+
+## The order
+
+### cardSort.order: the cards are shuffled per variant, unless `shuffleOrder` is false
+
+**Statement.** The cards are shown in one pool, in an order drawn from the variant (CHOICES-1.1):
+the same in the same variant and at a reload (CHOICES-1.6, SAVING-2.1). With
+`shuffleOrder="false"` they are shown in the order written, which shows the answer.
+`$c.premiseOrder` is the order shown, each card by its place in the order written, from 1.
+
+```yaml case
+name: the order is drawn from the variant, the same at a reload
+doenetML: |
+    <cardSort name="c">
+        <label>Sort</label>
+        <pile><card>a1</card><card>a2</card></pile>
+        <pile><card>b1</card><card>b2</card></pile>
+        <card>c</card>
+    </cardSort>
+    <p name="p">$c.premiseOrder</p>
+expect: { showsOf: [{ name: p, shows: "«o»" }] }
+steps:
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "«o»" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠o»" }] } }
+expectedFailures:
+    cells:
+        ref: "#4907"
+        reason: "the cards are shown in the same order in every variant, and premiseOrder holds one entry"
+        fails:
+            - "after step 2 (load): p shows"
+```
+
+## What the reader does
+
+### cardSort.reader: the reader puts cards in piles of their own making, numbered from 1
+
+**Statement.** The cards not in a pile are in the pool. The reader moves a card onto one of their
+piles, onto another card (into that card's pile, or, if that card is in the pool, into a new pile
+of the two), into a new pile, or back to the pool. A pile with no cards is gone; the others keep
+their numbers, and a new pile takes the smallest number not in use. **Reset** puts every card back
+in the pool. A `disabled` or `fixed` card sort takes no move. `$c.currentResponses` is, for each card
+in the order written, the number of the pile it is in now, `0` for a card in the pool or a hidden
+one, and `$c.numPilesMade` is how many piles the reader has made.
+
+No case checks a move yet (`a step for <cardSort>`); the properties case checks the pool at the
+start.
+
+## Grading
+
+### cardSort.credit: all or nothing by default; with `matchPartial`, the share of cards that would not have to move
+
+**Statement.** A submission is graded against the key. The reader's piles are paired with the key's
+in the way that leaves the most cards in place, whatever the piles' numbers or order. A card earns
+credit when it is in a pile paired with its own, except that a card alone in a pile earns credit
+only when the key says it belongs alone; a card in the pool earns none. By default the credit is 1
+when the piles are exactly the key's, and 0 otherwise. With `matchPartial`, it is the share of the
+shown cards that earn credit (one card in the wrong pile among twelve earns 11/12). The credit is
+that of the last submission (ANSWERS-1.1), a submission with every card in the pool earns none
+(ANSWERS-1.9), and a reload keeps it (SAVING-2.1). `$c.submittedResponses` is, for each card in the
+order written, the number of its pile at the last submission, `0` for one in the pool or hidden. In
+a container with section-wide check work, the card sort is one of the answers its button submits,
+weighted by its `weight`.
+
+```yaml case
+name: every card in the pool earns no credit, with matchPartial too, and the record holds the pool's 0
+doenetML: |
+    <section name="s" sectionWideCheckWork>
+        <cardSort name="c" matchPartial>
+            <label>Sort</label>
+            <pile><card>a1</card><card>a2</card></pile>
+            <card>c</card>
+        </cardSort>
+        <answer name="a"><mathInput prefill="1"/><award>1</award></answer>
+    </section>
+    <p name="p">$c.creditAchieved $c.numSubmissions|$c.submittedResponses|$s.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0||0" }] }
+steps:
+    - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "0 1|0, 0, 0|0.5" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "0 1|0, 0, 0|0.5" }] } }
+expectedFailures:
+    cells:
+        ref: "#4908"
+        reason: "submittedResponses holds one entry"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (submit): p shows"
+            - "after step 2 (reload): p shows"
+```
+
+### cardSort.feedback: with `showItemFeedback`, a card in a pile that would have to move is marked after a check
+
+**Statement.** With `showItemFeedback`, after a submission each card in a pile that would have to
+move is marked "Check this card", without saying where it goes. A card in the pool is never marked.
+Any move clears every mark. Marks show only while `showCorrectness` is true and `handGraded` is
+false. With `showNumPiles`, the reader is told how many piles the key has.
+
+No case checks this yet: no step moves a card (`a step for <cardSort>`), and the marks and the
+number of piles are drawn in nothing `renders` describes (`a renders field`).
+
+## What is saved
+
+### cardSort.saving: the piles and the last submission are saved by the order written, and survive the shuffle
+
+**Statement.** A reload restores the reader's piles, with their numbers, and the last submission
+(SAVING-2.1). They are saved by the order the cards are written in, so each card is back in its
+pile in any variant, whatever order the cards are shown in there (SAVING-2.3).
+
+No case checks this yet beyond a submission with every card in the pool (`cardSort.credit`): no
+step moves a card (`a step for <cardSort>`).
+
+## Properties
+
+### cardSort.properties: the piles made, each card's pile, the credit, and the attributes as written or their defaults
+
+**Statement.** Beside `premiseOrder` (cardSort.order), `currentResponses` and `numPilesMade`
+(cardSort.reader), and `submittedResponses` (cardSort.credit), a card sort has `creditAchieved`,
+`numSubmissions` and `responseHasBeenSubmitted`, as an answer does. Before the reader moves a card,
+every card is in the pool: `currentResponses` is `0` for each card, and `numPilesMade` is `0`.
+`poolLabel` and `pilesLabel` are the headings of the pool and of the piles, `Cards` and `Piles`
+unless written. `matchPartial`, `showNumPiles` and `showItemFeedback` are `false` unless written.
+`label` is its `<label>`.
+
+```yaml case
+name: the properties of a card sort, written and by default
+doenetML: |
+    <cardSort name="c" shuffleOrder="false">
+        <label>Sort</label>
+        <pile><card>a1</card><card>a2</card></pile>
+        <card>c</card>
+    </cardSort>
+    <cardSort name="w" shuffleOrder="false" poolLabel="Deck" pilesLabel="Groups" matchPartial showNumPiles showItemFeedback>
+        <shortDescription>Sort</shortDescription>
+        <pile><card>a1</card><card>a2</card></pile>
+    </cardSort>
+    <p name="p">$c.premiseOrder|$c.currentResponses|$c.numPilesMade|$c.poolLabel $c.pilesLabel|$c.matchPartial $c.showNumPiles $c.showItemFeedback|$c.creditAchieved $c.numSubmissions|$c.label</p>
+    <p name="q">$w.poolLabel $w.pilesLabel|$w.matchPartial $w.showNumPiles $w.showItemFeedback</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1, 2, 3|0, 0, 0|0|Cards Piles|false false false|0 0|Sort" }
+        - { name: q, shows: "Deck Groups|true true true" }
+steps:
+    - do: reload
+      expect: { showsOf: [{ name: p, shows: "1, 2, 3|0, 0, 0|0|Cards Piles|false false false|0 0|Sort" }] }
+expectedFailures:
+    cells:
+        ref: "#4908"
+        reason: "premiseOrder and currentResponses hold one entry"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (reload): p shows"
+```
+
+## Warnings
+
+### cardSort.diagnostics: a card sort with nothing to sort, a key with no pile of two, look-alike cards, and an empty pile are warnings
+
+**Statement.** Each of these is a warning (DIAGNOSTICS-2.1), at the tag where it is written
+(DIAGNOSTICS-2.4):
+
+- a card sort with no card, at the card sort;
+- a card sort no pile of which has more than one shown card, at the card sort: the only correct
+  sorting puts every card alone;
+- two cards with the same text, read with white space collapsed, in different piles, at the card
+  sort: a reader can't tell them apart. Two such cards in one pile are no warning;
+- a pile with no card, at the pile: it adds nothing to the key.
+
+```yaml case
+name: no card, no pile of two cards, and look-alike cards in different piles are warnings at the card sort
+doenetML: |
+    <cardSort><label>a</label></cardSort>
+    <cardSort><label>b</label><pile><card>p</card></pile><card>r</card></cardSort>
+    <cardSort><label>c</label><pile><card>s  t</card><card>u</card></pile><pile><card>s
+        t</card><card>v</card></pile></cardSort>
+    <cardSort><label>d</label><pile><card>w</card><card>w</card></pile><card>x</card></cardSort>
+expect:
+    diagnostics:
+        - { level: warning, marks: "<cardSort><label>a</label></cardSort>", code: doenet-w0243 }
+        - { level: warning, marks: "<cardSort><label>b</label><pile><card>p</card></pile><card>r</card></cardSort>", code: doenet-w0244 }
+        - level: warning
+          marks: "<cardSort><label>c</label><pile><card>s  t</card><card>u</card></pile><pile><card>s\n    t</card><card>v</card></pile></cardSort>"
+          code: doenet-w0248
+```
+
+```yaml case
+name: a pile with no card is a warning at the pile
+doenetML: |
+    <cardSort><label>a</label><pile><card>p</card><card>q</card></pile><pile></pile></cardSort>
+expect:
+    diagnostics:
+        - { level: warning, marks: "<pile></pile>", code: doenet-w0245 }
+expectedFailures:
+    cells:
+        ref: "#4909"
+        reason: "no warning for an empty pile"
+        fails:
+            - 'after the load: no warning at "<pile></pile>"'
+```
+
+## Not stated yet
+
+- **A `<pile>` inside a `<pile>`**: both cores make the inner one a pile of its own in the key;
+  the JavaScript core warns (`w0247`), the cells core doesn't.
+- **Content in a pile that isn't a card** (a `<p>`): the JavaScript core warns twice, at the pile
+  (`w0246`) and at the card sort (`w0107`); the cells core doesn't, and takes a `<response>` there
+  as no tag at all (an error), where the JavaScript core warns (`w0250`, `w0107`, and an info).
+- **Every card hidden**: the JavaScript core warns that every card is hidden (`w0241`), the cells
+  core that no pile has two cards (`w0244`). Whether a warning may follow a value (`hide` may be
+  one) is #3949's.
+- **`numPremises`** of a card sort, the number of cards: both cores have it, and count a hidden
+  card; the reference page doesn't name it.
+- **A bare reference to a card sort, `$c`**: the JavaScript core shows its label and cards, the cells
+  core an error.
+- **`numSubmittedResponses`**: the JavaScript core has it, the cells core doesn't.
+- **What `shows` reads of the card sort itself**: the JavaScript core reads its label and its cards,
+  the cells core its cards without the label.
+- **The record a host receives at a submission**, each card's pile and text:
+  `the "submitted" event`.
+- **What the page's markup names the cards by** (their displayed place, and a random id for an
+  unnamed card): no case reads the markup.
