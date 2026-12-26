@@ -615,6 +615,24 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a coordinate of the entry of a collect an input picks is a blank while the input is empty, in a group and in its extend
+doenetML: |
+    <mathInput name="n"/>
+    <graph name="g1"><point name="A">(1,2)</point><point name="B">(3,4)</point></graph>
+    <setup><collect name="col" componentType="point" from="$g1"/></setup>
+    <p name="p"><group name="x"><math extend="$col[$n].x"/></group>|<group extend="$x"/></p>
+expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$col[$n].x"/>' }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "3|3" }] } }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays"
+        fails:
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$col[$n].x\"/>"'
+```
+
+```yaml case
 name: two indices from inputs, into a collect and into the coordinates of the point picked, are followed by a tag in a group and by the group's extend
 doenetML: |
     <mathInput name="m" prefill="1"/><mathInput name="n" prefill="1"/>
@@ -637,6 +655,33 @@ expectedFailures:
         reason: "an index past a point's coordinates has no info"
         fails:
             - 'after step 7 (typeMath): no info at "<math extend=\"$col[$m].xs[$n]\"/>"'
+    cells:
+        ref: "#4901"
+        reason: "a tag made from a coordinate, by an input, of the entry of a collect an input picks is refused, and the document with it in an extended group doesn't load"
+        fails:
+            - 'does not load: Error: ''$col.xs'' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed'
+```
+
+```yaml case
+name: two indices from inputs, into a collect and into a point's coordinates, are a blank until both inputs hold an index, and follow both again after one was past the end
+doenetML: |
+    <mathInput name="m"/><mathInput name="n"/>
+    <graph name="g1"><point name="A">(1,2)</point><point name="B">(3,4)</point></graph>
+    <setup><collect name="col" componentType="point" from="$g1"/></setup>
+    <p name="p"><group name="x"><math extend="$col[$m].xs[$n]"/></group>|<group extend="$x"/></p>
+expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$col[$m].xs[$n]"/>' }] }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$col[$m].xs[$n]"/>' }] } }
+    - { do: drag, name: A, to: [9, -5], expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$col[$m].xs[$n]"/>' }] } }
+    - { do: typeMath, name: m, value: "1", expect: { showsOf: [{ name: p, shows: "9|9" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$col[$m].xs[$n]"/>' }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "9|9" }] } }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past a point's coordinates has no info"
+        fails:
+            - 'after step 4 (typeMath): no info at "<math extend=\"$col[$m].xs[$n]\"/>"'
     cells:
         ref: "#4901"
         reason: "a tag made from a coordinate, by an input, of the entry of a collect an input picks is refused, and the document with it in an extended group doesn't load"

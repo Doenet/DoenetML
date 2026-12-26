@@ -3161,6 +3161,15 @@ expect:
 ```
 
 ```yaml case
+name: a name that starts with an underscore and that the component doesn't have is an error
+principle: NAMES-1.3
+doenetML: <point name="P">(2,3)</point><p name="p">$P._x|$P.x</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|2" }]
+    diagnostics: [{ level: error, marks: $P._x }]
+```
+
+```yaml case
 name: a name one branch lacks is an error
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>
 expect:

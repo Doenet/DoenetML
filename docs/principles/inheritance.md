@@ -6074,6 +6074,14 @@ expect:
     renders: { A: { label: A }, B: { label: A }, C: { label: C }, D: { label: C }, E: { label: x }, F: { label: x }, G: { label: G }, H: { label: G }, K: { label: k }, L: { label: L }, M: { label: L }, N: { label: n }, O: { label: O } }
 ```
 
+```yaml case
+name: along a chain of extends, a label written at a link takes the place of the one before it, and the links after it show it
+principle: [REFERENCES-1.5, REFERENCES-1.7]
+doenetML: |
+    <graph><point name="A"><label>a</label>(1,2)</point><point name="B" extend="$A"/><point name="C" extend="$B"/><point name="D" extend="$C"><label>d</label></point><point name="E" extend="$D"><label>e</label></point><point name="F" extend="$E"/></graph>
+expect: { renders: { A: { label: a }, B: { label: a }, C: { label: a }, D: { label: d }, E: { label: e }, F: { label: e } } }
+```
+
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it
 
 **Rule.** An answer that stops taking submissions (with `disableAfterCorrect`, after one with full

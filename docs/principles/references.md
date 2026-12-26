@@ -924,6 +924,7 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p1, shows: "a, b" }, { name: p2, shows: "a, b" }, { name: p3, shows: "a, b" }, { name: p4, shows: "a, b" }, { name: p5, shows: "a, b" }] } }
     - { do: typeMath, name: n, value: "5", expect: { showsOf: [{ name: p1, shows: "a, b, c, d, e" }, { name: p2, shows: "a, b, c, d, e" }, { name: p3, shows: "a, b, c, d, e" }, { name: p4, shows: "a, b, c, d, e" }, { name: p5, shows: "a, b, c, d, e" }] } }
     - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p1, shows: "a" }, { name: p2, shows: "a" }, { name: p3, shows: "a" }, { name: p4, shows: "a" }, { name: p5, shows: "a" }] } }
+    - { do: typeMath, name: n, value: "6", expect: { showsOf: [{ name: p1, shows: "a, b, c, d, e, f" }, { name: p2, shows: "a, b, c, d, e, f" }, { name: p3, shows: "a, b, c, d, e, f" }, { name: p4, shows: "a, b, c, d, e, f" }, { name: p5, shows: "a, b, c, d, e, f" }] } }
 ```
 
 ```yaml case
@@ -1827,13 +1828,14 @@ doenetML: |
     <graph><vector name="v" tail="(1,2)" head="(3,5)"/></graph>
     <graph><vector name="d1" extend="$v.displacement"/></graph>
     <graph><vector name="d2" extend="$d1"/></graph>
-expect: { renders: { d1: { tail: [0, 0], head: [2, 3] }, d2: { tail: [0, 0], head: [2, 3] } } }
+expect: { renders: { v: { tail: [1, 2], head: [3, 5] }, d1: { tail: [0, 0], head: [2, 3] }, d2: { tail: [0, 0], head: [2, 3] } } }
 steps:
     - { do: drag, name: v, part: whole, to: [[-4, 6], [-2, 9]], expect: { renders: { v: { tail: [-4, 6], head: [-2, 9] }, d1: { tail: [0, 0], head: [2, 3] }, d2: { tail: [0, 0], head: [2, 3] } } } }
     - { do: drag, name: v, part: head, to: [1, 5], expect: { renders: { d1: { tail: [0, 0], head: [5, -1] }, d2: { tail: [0, 0], head: [5, -1] } } } }
     - { do: drag, name: d1, part: whole, to: [[5, 0], [10, -1]], expect: { renders: { v: { tail: [-4, 6], head: [1, 5] }, d1: { tail: [5, 0], head: [10, -1] }, d2: { tail: [5, 0], head: [10, -1] } } } }
     - { do: drag, name: d2, part: head, to: [1, 6], expect: { renders: { v: { tail: [-4, 6], head: [-8, 12] }, d1: { tail: [5, 0], head: [1, 6] }, d2: { tail: [5, 0], head: [1, 6] } } } }
     - { do: drag, name: d2, part: whole, to: [[-5, -2], [-9, 4]], expect: { renders: { v: { tail: [-4, 6], head: [-8, 12] }, d1: { tail: [-5, -2], head: [-9, 4] }, d2: { tail: [-5, -2], head: [-9, 4] } } } }
+    - { do: drag, name: v, part: head, to: [1, 6], expect: { renders: { v: { tail: [-4, 6], head: [1, 6] }, d1: { tail: [-5, -2], head: [0, -2] }, d2: { tail: [-5, -2], head: [0, -2] } } } }
 ```
 
 ```yaml case
@@ -3570,8 +3572,8 @@ doenetML: |
     <div name="bare">$p2</div>
     <section extend="$s" name="s1a"/>
     <div name="bares">$s</div>
-    <p name="q">$p1.n1 $p1.grp.n2 $p2.n2 $p2.n3 $s.p2.n1 $p2a.grp.n1 $s1a.p2.n2 $s1a.p2.n3</p>
-expect: { showsOf: [{ name: q, shows: "1 2 2 3 1 1 2 3" }, { name: s1a, shows: "values: 1 2 3" }, { name: bare, shows: "values: 1 2 3" }, { name: bares, shows: "values: 1 2 3" }] }
+    <p name="q">$p1.n1 $p1.grp.n2 $p1.n3|$p2.n1 $p2.n2 $p2.n3|$s.p2.n1 $s.p2.grp.n2 $s.p2.n3|$p2a.grp.n1 $p2a.n2 $p2a.n3|$s1a.p2.n1 $s1a.p2.n2 $s1a.p2.n3</p>
+expect: { showsOf: [{ name: q, shows: "1 2 3|1 2 3|1 2 3|1 2 3|1 2 3" }, { name: p1, shows: "values: 1 2 3" }, { name: s, shows: "values: 1 2 3" }, { name: p2a, shows: "values: 1 2 3" }, { name: s1a, shows: "values: 1 2 3" }, { name: bare, shows: "values: 1 2 3" }, { name: bares, shows: "values: 1 2 3" }] }
 ```
 
 ```yaml case
@@ -3615,6 +3617,63 @@ expectedFailures:
 ```
 
 ```yaml case
+name: names inside an iteration's group, in a paragraph, its extends and an extend of the section holding one, are each iteration's own
+principle: NAMES-1.3
+doenetML: |
+    <repeatForSequence name="r" length="2" valueName="v"><group name="g"><p name="p1">values: <group name="h"><number name="n1">3$v-2</number> <number name="n2">3$v-1</number></group> <number name="n3">3$v</number></p><section name="s"><p extend="$p1" name="p2"/></section><p extend="$p2" name="p2a"/><section extend="$s" name="s1a"/></group></repeatForSequence>
+    <p name="a">$r[1].g.n1 $r[1].g.p2.n2 $r[1].g.p2a.n3 $r[1].g.s.p2.n1 $r[1].g.s1a.p2.n2|$r[2].g.n1 $r[2].g.p2.n2 $r[2].g.p2a.n3 $r[2].g.s.p2.n1 $r[2].g.s1a.p2.n2</p>
+expect: { showsOf: [{ name: a, shows: "1 2 3 1 2|4 5 6 4 5" }, { name: "r[1].g.p1", shows: "values: 1 2 3" }, { name: "r[2].g.p2a", shows: "values: 4 5 6" }, { name: "r[2].g.s1a", shows: "values: 4 5 6" }] }
+```
+
+```yaml case
+name: an extend of the iteration an input picks shows its paragraphs, their extends and an extend of a section in it, whose names follow the input
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <repeatForSequence name="r" length="2" valueName="v"><group name="g"><p name="p1">values: <group name="h"><number name="n1">3$v-2</number> <number name="n2">3$v-1</number></group> <number name="n3">3$v</number></p><section name="s"><p extend="$p1" name="p2"/></section><p extend="$p2" name="p2a"/><section extend="$s" name="s1a"/></group></repeatForSequence>
+    <div name="d"><group extend="$r[$n]" name="t"/></div>
+    <p name="a">$t.g.n2|$t.g.n3|$t.g.p2a.n3|$t.g.s1a.p2.n1</p>
+expect: { showsOf: [{ name: d, shows: "values: 1 2 3 values: 1 2 3 values: 1 2 3 values: 1 2 3" }, { name: a, shows: "2|3|3|1" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: d, shows: "values: 4 5 6 values: 4 5 6 values: 4 5 6 values: 4 5 6" }, { name: a, shows: "5|6|6|4" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: d, shows: "" }, { name: a, shows: "＿|＿|＿|＿" }], diagnostics: [{ level: info, marks: '<group extend="$r[$n]" name="t"/>' }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: d, shows: "values: 1 2 3 values: 1 2 3 values: 1 2 3 values: 1 2 3" }, { name: a, shows: "2|3|3|1" }] } }
+expectedFailures:
+    cells:
+        ref: "#3811"
+        reason: "an extend of the iteration an input picks isn't made"
+        fails:
+            - 'after the load: d shows'
+            - 'after the load: a shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.g.n2"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.g.n3"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
+            - 'after step 1 (typeMath): d shows'
+            - 'after step 1 (typeMath): a shows'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.n2"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.n3"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
+            - 'after step 2 (typeMath): d shows'
+            - 'after step 2 (typeMath): a shows'
+            - 'after step 2 (typeMath): no info at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.n2"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.n3"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
+            - 'after step 3 (typeMath): d shows'
+            - 'after step 3 (typeMath): a shows'
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.n2"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.n3"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
+```
+
+```yaml case
 name: names in nested groups, one with no name, are reached through extends of the groups and extends of those
 doenetML: |
     <setup><group name="a"><number name="n1">1</number><group name="b"><number name="n2">2</number><group><number name="n3">3</number></group></group></group>
@@ -3631,13 +3690,15 @@ doenetML: |
     <graph name="g3"><point name="Pa" extend="$g1.P"/></graph><graph name="g4"><point name="Pa" extend="$g2.P"/></graph>
     <graph name="g5" extend="$g1"/><graph name="g6" extend="$g2"/><graph name="g7" extend="$g3"/><graph name="g8" extend="$g4"/>
     <graph name="g9" extend="$g5"/><graph name="g10" extend="$g6"/><graph name="g11" extend="$g7"/><graph name="g12" extend="$g8"/>
-    <p name="a">$g1.P.x $g3.Pa.x $g5.P.x $g7.Pa.x $g9.P.x $g11.Pa.x</p><p name="b">$g2.P.x $g4.Pa.x $g6.P.x $g8.Pa.x $g10.P.x $g12.Pa.x</p>
-expect: { showsOf: [{ name: a, shows: "1 1 1 1 1 1" }, { name: b, shows: "3 3 3 3 3 3" }] }
+    <p name="a">$g1.P.coords|$g3.Pa.coords|$g5.P.coords|$g7.Pa.coords|$g9.P.coords|$g11.Pa.coords</p><p name="b">$g2.P.coords|$g4.Pa.coords|$g6.P.coords|$g8.Pa.coords|$g10.P.coords|$g12.Pa.coords</p>
+expect: { showsOf: [{ name: a, shows: "(1, 2)|(1, 2)|(1, 2)|(1, 2)|(1, 2)|(1, 2)" }, { name: b, shows: "(3, 4)|(3, 4)|(3, 4)|(3, 4)|(3, 4)|(3, 4)" }] }
 steps:
-    - { do: drag, name: g1.P, to: [-1, 0], expect: { showsOf: [{ name: a, shows: "-1 -1 -1 -1 -1 -1" }, { name: b, shows: "3 3 3 3 3 3" }] } }
-    - { do: drag, name: g12.Pa, to: [8, 7], expect: { showsOf: [{ name: a, shows: "-1 -1 -1 -1 -1 -1" }, { name: b, shows: "8 8 8 8 8 8" }] } }
-    - { do: drag, name: g9.P, to: [5, 6], expect: { showsOf: [{ name: a, shows: "5 5 5 5 5 5" }, { name: b, shows: "8 8 8 8 8 8" }] } }
-    - { do: drag, name: g8.Pa, to: [2, 9], expect: { showsOf: [{ name: a, shows: "5 5 5 5 5 5" }, { name: b, shows: "2 2 2 2 2 2" }] } }
+    - { do: drag, name: g1.P, to: [-1, 0], expect: { showsOf: [{ name: a, shows: "(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)" }, { name: b, shows: "(3, 4)|(3, 4)|(3, 4)|(3, 4)|(3, 4)|(3, 4)" }] } }
+    - { do: drag, name: g12.Pa, to: [8, 7], expect: { showsOf: [{ name: a, shows: "(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)" }, { name: b, shows: "(8, 7)|(8, 7)|(8, 7)|(8, 7)|(8, 7)|(8, 7)" }] } }
+    - { do: drag, name: g9.P, to: [5, 6], expect: { showsOf: [{ name: a, shows: "(5, 6)|(5, 6)|(5, 6)|(5, 6)|(5, 6)|(5, 6)" }, { name: b, shows: "(8, 7)|(8, 7)|(8, 7)|(8, 7)|(8, 7)|(8, 7)" }] } }
+    - { do: drag, name: g8.Pa, to: [2, 9], expect: { showsOf: [{ name: a, shows: "(5, 6)|(5, 6)|(5, 6)|(5, 6)|(5, 6)|(5, 6)" }, { name: b, shows: "(2, 9)|(2, 9)|(2, 9)|(2, 9)|(2, 9)|(2, 9)" }] } }
+    - { do: drag, name: g3.Pa, to: [2, 0], expect: { showsOf: [{ name: a, shows: "(2, 0)|(2, 0)|(2, 0)|(2, 0)|(2, 0)|(2, 0)" }, { name: b, shows: "(2, 9)|(2, 9)|(2, 9)|(2, 9)|(2, 9)|(2, 9)" }] } }
+    - { do: drag, name: g6.P, to: [4, 1], expect: { showsOf: [{ name: a, shows: "(2, 0)|(2, 0)|(2, 0)|(2, 0)|(2, 0)|(2, 0)" }, { name: b, shows: "(4, 1)|(4, 1)|(4, 1)|(4, 1)|(4, 1)|(4, 1)" }] } }
 ```
 
 ```yaml case
