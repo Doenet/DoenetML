@@ -1439,6 +1439,11 @@ fn given_points(
         match &toks[i] {
             Token::Cell(p) => {
                 let p = *p;
+                if ctx.names_points_collect(p) {
+                    return Err(crate::error::Error::Unsupported(
+                        "a <function> through the points of a <collect>".into(),
+                    ));
+                }
                 let x = wiring.hidden(Source::coord(p, 0));
                 let y = wiring.hidden(Source::coord(p, 1));
                 points.push([Some(x), Some(y)]);

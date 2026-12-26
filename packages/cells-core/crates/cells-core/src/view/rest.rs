@@ -151,8 +151,13 @@ fn chart_drawing(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             out.insert(tag.into(), text.into());
         }
     }
+    // Its title, none where its last `<title>` is hidden on its own
+    // account, as the current core's (`hiddenIgnoreParent`).
+    let hidden_title = held_of_type(r.doc, c, "title")
+        .last()
+        .is_some_and(|&k| super::read::hidden_by_hide(r, k));
     let title = r.text(c, "title");
-    if !title.is_empty() {
+    if !title.is_empty() && !hidden_title {
         out.insert("title".into(), title.into());
     }
 }

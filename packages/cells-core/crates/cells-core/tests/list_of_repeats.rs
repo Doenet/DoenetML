@@ -70,3 +70,90 @@ fn a_typed_list_of_several_repeats() {
         }
     }
 }
+
+/// So does a list of points: repeats written in it and named, points among
+/// them, and a shape over it.
+#[test]
+fn a_list_of_points_of_several_repeats() {
+    let repeat = |to: &str, y: &str| {
+        format!(
+            r#"<repeatForSequence to="{to}" valueName="v"><point x="$v" y="{y}"/></repeatForSequence>"#
+        )
+    };
+    let named = repeat("$n", "5").replace("Sequence to", r#"Sequence name="g" to"#);
+    let (a, b) = (repeat("$n", "1"), repeat("$m", "2"));
+    for (inner, shown) in [
+        (
+            a.clone(),
+            [
+                "(1, 1), (2, 1)|2|＿",
+                "|0|＿",
+                "(1, 1), (2, 1), (3, 1)|3|＿",
+            ],
+        ),
+        (
+            format!("{a}{b}"),
+            [
+                "(1, 1), (2, 1), (1, 2)|3|＿",
+                "(1, 2)|1|＿",
+                "(1, 1), (2, 1), (3, 1), (1, 2)|4|(1, 2)",
+            ],
+        ),
+        (
+            format!("(9,9) {b} (8,8) $g (7,7)"),
+            [
+                "(9, 9), (1, 2), (8, 8), (1, 5), (2, 5), (7, 7)|6|(1, 5)",
+                "(9, 9), (1, 2), (8, 8), (7, 7)|4|(7, 7)",
+                "(9, 9), (1, 2), (8, 8), (1, 5), (2, 5), (3, 5), (7, 7)|7|(1, 5)",
+            ],
+        ),
+        (
+            format!("$g {}", repeat("2", "3")),
+            [
+                "(1, 5), (2, 5), (1, 3), (2, 3)|4|(2, 3)",
+                "(1, 3), (2, 3)|2|＿",
+                "(1, 5), (2, 5), (3, 5), (1, 3), (2, 3)|5|(1, 3)",
+            ],
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<setup>{named}</setup><mathInput name="n" prefill="2"><label>n</label></mathInput><mathInput name="m" prefill="1"><label>m</label></mathInput>
+            <p name="p"><list name="l" type="point">{inner}</list>|$l.numItems|$l[4]</p>
+            <graph decorative><polyline name="s" vertices="$l"/></graph>"#,
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        for (n, shown) in [2.0, 0.0, 3.0].into_iter().zip(shown) {
+            common::set(&mut doc, "n", "value", n);
+            assert_eq!(text(&doc, "p"), shown, "{inner} {n}");
+            assert_eq!(cells_core::testing::reference::check(&doc), None);
+        }
+        for m in [40.0, 100.0] {
+            common::set(&mut doc, "n", "value", m);
+            common::set(&mut doc, "m", "value", m);
+            let shown = text(&doc, "p");
+            assert!(shown.contains(&format!("({m}, ")), "{inner} {m}: {shown}");
+            assert_eq!(cells_core::testing::reference::check(&doc), None);
+        }
+    }
+}
+
+/// A drag of an entry moves the point of the repeat it is an item of,
+/// whichever that is as the counts change.
+#[test]
+fn an_entry_of_a_list_of_repeats_of_points_is_dragged() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"><label>n</label></mathInput>
+        <graph name="G" decorative><repeatForSequence name="a" to="$n" valueName="v"><point x="$v+0" y="1"/></repeatForSequence><repeatForSequence name="b" to="3" valueName="v"><point>(1,2)</point></repeatForSequence></graph>
+        <setup><list name="l" type="point">$a $b (8,8)</list><point name="D">$l[3]</point></setup>
+        <p name="p">$l</p><p name="q">$b</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    common::move_point(&mut doc, "D", 4.0, 7.0);
+    assert_eq!(text(&doc, "q"), "(4, 7), (1, 2), (1, 2)");
+    common::set(&mut doc, "n", "value", 0.0);
+    common::move_point(&mut doc, "D", 5.0, 6.0);
+    assert_eq!(text(&doc, "p"), "(4, 7), (1, 2), (5, 6), (8, 8)");
+    assert_eq!(cells_core::testing::reference::check(&doc), None);
+}
