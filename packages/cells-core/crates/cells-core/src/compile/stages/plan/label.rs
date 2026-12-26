@@ -220,8 +220,12 @@ impl Planning<'_> {
     /// in no cycle of extends. None otherwise: it has no label from it.
     fn label_referent(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
         let p = self.rd.own_row(t, e).extend?;
-        let r = self.rd.plan_elem_target(&self.ar, t, p)?;
-        let ty = self.rd.own_row(t, r).component_type;
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || self.names_a_made_point(t, p) {
+            return None;
+        }
+        // One a repeat or a collect holds too, by whatever index.
+        let ty = self.rd.ref_target(&self.ar, t, p).ok()?.0?;
         let has_label = ty
             .prop_index("label")
             .is_some_and(|i| ty.prop_defs()[i].from == PropFrom::Display);

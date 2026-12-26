@@ -104,7 +104,7 @@ impl<'d> Reader<'d> {
     /// (a cascade's `boxAll`), and those of its parts and theirs (a
     /// table's column's).
     pub(crate) fn follow_settings(&mut self, c: CompIdx) {
-        if self.doc.loaded.given_settings.is_empty() {
+        if self.doc.loaded.given_settings.is_empty() && self.doc.components.chosen.is_empty() {
             return;
         }
         let mut read = vec![c];
@@ -465,7 +465,7 @@ fn whole_list(ty: crate::components::ComponentType) -> bool {
 /// with whether by its index. None for any other.
 fn joined_row(doc: &Document, c: CompIdx) -> Option<(CompIdx, bool)> {
     // An entry named by its index (`$w[3]`) is the item it names.
-    let named = doc.components.referent(c).filter(|&of| {
+    let named = doc.referent(c).filter(|&of| {
         doc.component_type(of) == doc.component_type(c)
             && doc
                 .parent(of)
@@ -482,7 +482,6 @@ fn joined_row(doc: &Document, c: CompIdx) -> Option<(CompIdx, bool)> {
             return Some((at, by_index));
         }
         let of = doc
-            .components
             .referent(list)
             .or_else(|| doc.components.settings_from.get(&list).copied())
             .filter(|&of| doc.component_type(of) == doc.component_type(list))?;
@@ -607,7 +606,6 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     if own.is_none_or(|(_, v)| v.is_nan())
         && whole_list(doc.component_type(c))
         && let Some(of) = doc
-            .components
             .referent(c)
             .or_else(|| doc.components.settings_from.get(&c).copied())
         && whole_list(doc.component_type(of))
@@ -683,7 +681,7 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     if doc.components.shown_as_value.contains(&c) {
         return false;
     }
-    let mut x = doc.components.referent(c);
+    let mut x = doc.referent(c);
     let mut seen = 0;
     while let Some(at) = x {
         if let Some(hidden) = entry_own_hidden(r, at, 0) {
@@ -693,7 +691,7 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         if seen > doc.n_components() {
             break;
         }
-        x = doc.components.referent(at);
+        x = doc.referent(at);
     }
     if doc.shows_a_vertex(c) {
         return false;
@@ -719,7 +717,7 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         // Made from its referent's value or a prop of it (`$mi` of an
         // input), not an extend of it: shown wherever it is
         // (INHERITANCE-1.5), as the core's `hidden_value` has it.
-        let referent = doc.components.referent(at);
+        let referent = doc.referent(at);
         // A label's text is drawn as the label is (INHERITANCE-1.9).
         if referent.is_some_and(|rf| {
             doc.component_type(rf) != doc.component_type(at) && !is_tag(doc, rf, "label")

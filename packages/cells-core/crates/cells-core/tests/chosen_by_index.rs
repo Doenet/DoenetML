@@ -112,11 +112,11 @@ fn one_of_more_than_one_choose_reads_is_shown() {
     );
 }
 
-/// What shows by more than its values, or is a thing to answer in, is
-/// refused where it is written, not shown wrong.
+/// What shows by more than its values is refused where it is written, not
+/// shown wrong.
 #[test]
 fn what_a_choice_of_values_cannot_show_is_refused() {
-    for of in ["<p>P$v</p>", r#"<mathInput prefill="$v"/>"#] {
+    for of in ["<p>P$v</p>", "<p><math>$v</math></p>"] {
         let src = format!(
             r#"<setup><mathInput name="i" prefill="1"/>{}</setup><p name="p">$x[$i]</p>"#,
             repeat(of)

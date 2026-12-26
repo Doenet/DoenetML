@@ -25,10 +25,14 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `tests/schema.rs`, `the_export_says_what_the_core_accepts`: `unreachable!` in `plan/choice.rs:82` | 4be94c0e2, checked against its parent | its author's stream | _routed_ | 2026-12-25 22:57, 0cda39d77 |
-| CI's performance gate: breadth loads 1.22 to 1.24 times `main`'s, limit 1.2 | 10ee12bf5 is the largest cause, checked against its parent | stream 3 | _routed_ | 2026-12-25 22:41, a3e1c630b |
-| values.md, "a label and a text hold a missing math…": a blank typeset in a point's label | 85ec9a32b, by its change to the value | stream 11b | fixed in `c96f81de2` | 2026-12-25 20:51, 9cebb1b9a |
-| Everyday sweep: index out of bounds for a `<collect>` from an answer in an extended section of a `<select>` | after f1b4322fe | none | gone on 75c29d1c4, to be confirmed by a sweep | 2026-12-25 22:35, 9cebb1b9a |
+| `tests/schema.rs`, `the_export_says_what_the_core_accepts`: `unreachable!` in `plan/choice.rs:82` | 4be94c0e2, checked against its parent | stream 7 | _owned_ | 2026-12-25 23:27, 0cda39d77 |
+| prototype `cells-prerender.test.tsx`, the vocabulary lacks `_caseCondition` | 4be94c0e2 | stream 7 | _owned_ | 2026-12-25 23:48, 0cda39d77 |
+| types.md, "a tag made from an answer whose responses aren't typed…": the error is at `$a`, not at the tag | 1983e04d8, checked against its parent | stream 2b | _fixing_ | 2026-12-25 23:06, 0cda39d77 |
+| `screening.test.ts`: `cells/currentActions.test.ts` has no record | 4900b4ab9 | stream 7 | _owned_ | 2026-12-25 23:35, 0cda39d77 |
+| doenetml-core `bridgeAsView.test.ts`, an angle's 1.570796327: 1.57 is right | f3d49c293, by its message | stream 4 | fixed in `3c00d528a` | 2026-12-25 23:48, 0cda39d77 |
+| `tests/text_input.rs`, `an_extend_writing_settings_shares_the_text` | 910fa356a | stream 19 | _owned_ | not seen by a pass yet |
+| `tests/chosen_by_index.rs`, `what_a_choice_of_values_cannot_show_is_refused` | 3cbfaa417 | stream 18b | _fixing_ | not seen by a pass yet |
+| CI's performance gate: breadth loads 1.22 to 1.24 times `main`'s, limit 1.2 | 10ee12bf5 is the largest cause, checked against its parent | stream 3 | fixed in `f58e07eda` | 2026-12-25 22:41, a3e1c630b |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
 
@@ -36,7 +40,7 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 ## Pass 35 (9cebb1b9a)
 
-The last two reds above. Clippy, fmt, determinism, inventory, doc and doc:public clean; 3,145 native tests; cells cases 5478, one unmarked failure; docs examples 4966/4966; PreTeXt 1838/1838; `src/test/principles` 8863; every other package suite but the JavaScript worker's, not run; the wasm 8,824.3 kB raw and 2,557.7 brotli; memory 113 of 138 pages; debug loads of 7,563 documents, no panic; parity lock 62 documents, 0 new differences; the docs site builds; no event differs from the JavaScript core's; every timing against 511379c74 within its limit.
+Two reds: values.md's blank in a point's label (85ec9a32b, fixed in c96f81de2), and an index out of bounds in the everyday sweep, for a `<collect>` from an answer in an extended section of a `<select>` (gone on 75c29d1c4). Clippy, fmt, determinism, inventory, doc and doc:public clean; 3,145 native tests; cells cases 5478, one unmarked failure; docs examples 4966/4966; PreTeXt 1838/1838; `src/test/principles` 8863; every other package suite but the JavaScript worker's, not run; the wasm 8,824.3 kB raw and 2,557.7 brotli; memory 113 of 138 pages; debug loads of 7,563 documents, no panic; parity lock 62 documents, 0 new differences; the docs site builds; no event differs from the JavaScript core's; every timing against 511379c74 within its limit.
 
 ## Pass 34 (62e34c946)
 

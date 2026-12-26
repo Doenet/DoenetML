@@ -10,7 +10,7 @@ component! {
     /// this beside the conditional, by the case's name, where something reads
     /// it. Planned as the conditional's own conditions are.
     tags: ["_caseCondition"],
-    flags: [not_extendable],
+    flags: [internal, not_extendable],
     renders: Never,
     roles: [CaseCondition],
     props {

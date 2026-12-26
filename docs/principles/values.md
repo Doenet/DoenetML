@@ -1426,12 +1426,6 @@ principle: REPEATS-1.1
 doenetML: |
     <setup><list name="l" type="point">(1,2) (3,4)</list></setup><repeatForSequence name="r" from="2" to="3" valueName="v"><setup><function name="f" through="(1,1) $l[$v] (5,1)"/><bestFitLine name="b" data="(0,1) $l[$v] (5,7)"/></setup><p name="p">$$f(1)|$$f(3)|$b.slope</p></repeatForSequence>
 expect: { showsOf: [{ name: "r[1].p", shows: "1|4|1.18" }, { name: "r[2].p", shows: "＿|＿|＿" }] }
-expectedFailures:
-    cells:
-        ref: "#4470"
-        reason: "a function or a line of best fit leaves out a point the list doesn't have, where it is a blank"
-        fails:
-            - "after the load: r[2].p shows"
 ```
 
 ```yaml case
