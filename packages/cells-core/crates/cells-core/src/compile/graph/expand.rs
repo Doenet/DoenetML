@@ -1263,13 +1263,23 @@ impl<'c> Stamp<'c> {
                 }
             }
             (_, Some(p)) => {
-                let (at, _, _) = self.resolve(p, t);
-                // One among several by an index from a value is refused.
-                if matches!(at, At::Chosen { .. }) {
-                    self.stand_at(t, e);
-                }
+                let (at, _, label) = self.resolve(p, t);
                 let referent = match at {
                     At::Missing => None,
+                    at @ At::Chosen { .. } => {
+                        if let Some(w) = self.extended_component(at, p, t, &label) {
+                            let (shape, n) = (self.shape(w), self.n_public(w));
+                            for k in 1..=shape.list_len(n) {
+                                let at = |j| shape.list_slot(n, k, j).map(|pi| self.slot(w, pi));
+                                let xy = [at(0), at(1)];
+                                let ty = Role::ListPoint.ty();
+                                let pt = self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias);
+                                self.made_point(pt, &xy, &label);
+                                kids.push(Comp::Made(pt));
+                            }
+                        }
+                        None
+                    }
                     at => self.single_component(at),
                 };
                 if let Some(referent) = referent {
