@@ -332,8 +332,9 @@ expect:
 
 ### chart.legend: a legend is drawn when a series has a label, unless `legend` is false; `showLegend` says whether it is
 
-**Statement.** A chart draws a legend when it has a type and at least one of its series has a
-`<label>` and a value, unless `legend` is false. `$c.showLegend` says whether a legend is drawn.
+**Statement.** A chart draws a legend when it has a type and at least one of its series, holding
+values, has a `<label>`, unless `legend` is false. `$c.showLegend` says whether a legend is drawn.
+A labeled series with no values is an open item.
 
 ```yaml case
 name: showLegend is true for a labeled series, false for unlabeled ones, legend false, or no type
@@ -497,6 +498,9 @@ expect:
   core doesn't; both read its `values`.
 - **`numValues`**: not stated. The cells core has it (the number of values), the JavaScript core
   doesn't (error `e0106`), and the schema doesn't list it.
+- **A labeled series with no values**: not stated. The reference page says the legend appears as
+  soon as a series has a label; the JavaScript core draws none for a chart whose only labeled series
+  is empty (`showLegend` false), and the cells core has no `showLegend` (#4982).
 - **`legendPosition` read back**: not stated. Written `outsideBottom`, the JavaScript core gives
   `outsidebottom`, the cells core `outsideBottom`.
 - **`yMin`, `yMax`, `xMin`, `xMax` and `barWidth`**: not stated. They are the axis and the bar width

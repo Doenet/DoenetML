@@ -83,26 +83,6 @@ expect:
         - { ref: $vt.a, value: 0.5 }
 ```
 
-### parabola.no-parabola: points that no parabola passes through give none
-
-**Statement.** Two points of `through` with the same `x` and different `y`, or a vertex and a point
-of `through` with the same `x` and a different `y`, lie on no parabola `y = a x² + b x + c`: then `a`, `b` and `c` are
-`NaN` (VALUES-2.3: a computation on present values that has no value).
-
-```yaml case
-name: two points above each other, and a point above the vertex
-doenetML: |
-    <graph>
-      <parabola name="p" through="(1,2) (1,3)"/>
-      <parabola name="s" through="(5,1) (5,2) (5,3)"/>
-      <parabola name="q" vertex="(1,2)" through="(1,4)"/>
-    </graph>
-    <p name="o">$p.a $p.b $p.c|$s.a|$q.a $q.b $q.c</p>
-expect:
-    showsOf:
-        - { name: o, shows: "NaN NaN NaN|NaN|NaN NaN NaN" }
-```
-
 ### parabola.blank: a parabola made from a blank point is a blank
 
 **Statement.** A parabola whose vertex or a point of whose `through` is a blank is a blank, and so
@@ -174,14 +154,18 @@ expect:
 ```
 
 ```yaml case
+# No step types an index that names a point: whether the info then goes is #3949's, unstated here.
 principle: [LISTS-1.2, DIAGNOSTICS-2.2]
 name: an index selects a through point, and one from an input that names none is a blank
 doenetML: |
     <graph><parabola through="(2,-3) (3,4) (-3,4)" name="p"/></graph>
+    <number name="k">1</number>
     <p><mathInput name="n"/></p>
+    <p name="i">$p.throughPoints[$k]|$p.throughPoints[2][$k]</p>
     <p name="o">$p.throughPoints[2]|$p.throughPoints[$n]|$p.throughPoints[2][$n]|$p.vertex[2]</p>
 expect:
     showsOf:
+        - { name: i, shows: "( 2, -3 )|3" }
         - { name: o, shows: "( 3, 4 )|＿|＿|-8.6" }
     references:
         - { ref: "$p.throughPoints[2]", value: "(3,4)" }
@@ -190,15 +174,6 @@ expect:
         - { level: info, marks: "$p.throughPoints[$n]" }
         - { level: info, marks: "$p.throughPoints[2][$n]" }
 steps:
-    - do: typeMath
-      name: n
-      value: "1"
-      expect:
-          showsOf:
-              - { name: o, shows: "( 3, 4 )|( 2, -3 )|3|-8.6" }
-          diagnostics:
-              - { level: info, marks: "$p.throughPoints[$n]" }
-              - { level: info, marks: "$p.throughPoints[2][$n]" }
     - do: typeMath
       name: n
       value: "4"
@@ -632,10 +607,17 @@ steps:
   the whole tag (`doenet-w0050`, `doenet-w0049`). For `<circle>` and `<line>` the maintainer decided
   that what can't be used is ignored, with a warning at `through` (#4167, #4071); the same here
   would be the first three points, or the vertex and the first point.
-- **The vertex and the equation of no parabola**: not stated. Where there is no parabola
-  (parabola.no-parabola, too many points) or `a` is 0 (three points on a line), the JavaScript core
-  gives the vertex `(＿, ＿)`, the cells core `(NaN, NaN)`; both give the equation
-  `y = NaN x^{2} + NaN x + NaN`, and from a blank point the cells core `y = ＿ x^{2} + ＿ x + ＿`.
+- **Points that no parabola passes through**: not stated. Two points of `through` with the same
+  `x` and different `y` (`through="(1,2) (1,3)"`), or a vertex and a point of `through` with the
+  same `x` and a different `y`, lie on no parabola. Both cores give `a`, `b` and `c` as `NaN`, with
+  no diagnostic. For `<line>` and `<circle>` the maintainer decided that points that can't make the
+  shape give a blank, with a warning at `through` when the points are written and an info when they
+  can change (line.degenerate, circle.degenerate, #4168); the same here would make `a`, `b` and `c`
+  blank, with a warning at `through` (where it goes for a vertex and a point isn't decided).
+- **The vertex and the equation of no parabola**: not stated. Where there is no parabola (the item
+  above, too many points) or `a` is 0 (three points on a line), the JavaScript core gives the vertex
+  `(＿, ＿)`, the cells core `(NaN, NaN)`; both give the equation `y = NaN x^{2} + NaN x + NaN`, and
+  from a blank point the cells core `y = ＿ x^{2} + ＿ x + ＿`.
 - **What a graph lists it as**: not stated. In `shows`, the JavaScript core lists a parabola among
   a graph's kinds as `parabola`, the cells core as `curve`.
 - **A point that isn't a point**: not stated. `through="3"` or `vertex="3"` is an error at the

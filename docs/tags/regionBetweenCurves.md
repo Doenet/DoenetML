@@ -18,14 +18,14 @@ it. A region has no `renders` description yet: how it is shaded isn't checked.
 
 ### regionBetweenCurves.region: the region between two functions' graphs over an interval
 
-**Statement.** A `<regionBetweenCurves>` is the region between the graphs of the first two functions
+**Statement.** A `<regionBetweenCurves>` is the region between the graphs of the two functions
 written as its children (references to functions, or functions written there) over the interval
-its `boundaryValues` give, two numbers, `0 1` unless written, in either order. A third function
-and more are not used. With `flipFunctions`, the functions are functions of `y`, the curves are
-`x = f(y)`, and the interval is of `y`. `boundaryValues` and `flipFunctions` are properties, the
-attributes' values (PROPERTIES-2.1), and an attribute written on an extend replaces the source's
-(REFERENCES-1.5). Its style is described as a `region` (INHERITANCE-1.14). In a graph it is listed
-among the kinds as `regionBetweenCurves`.
+its `boundaryValues` give, two numbers, `0 1` unless written, in either order. With
+`flipFunctions`, the functions are functions of `y`, the curves are `x = f(y)`, and the interval is
+of `y`. `boundaryValues` and `flipFunctions` are properties, the attributes' values
+(PROPERTIES-2.1), and an attribute written on an extend replaces the source's (REFERENCES-1.5). Its
+style is described as a `region` (INHERITANCE-1.14). In a graph it is listed among the kinds as
+`regionBetweenCurves`.
 
 ```yaml case
 name: the default interval, one written, flipFunctions, and an extend
@@ -156,13 +156,12 @@ expect:
 ```
 
 ```yaml case
-name: the first two functions are used, and functions written inside
+name: functions by reference, and functions written inside
 doenetML: |
     <graph>
       <function name="f1">x</function>
       <function name="f2">0</function>
-      <function name="f3">5</function>
-      <regionBetweenCurves name="r" boundaryValues="0 4">$f1 $f2 $f3</regionBetweenCurves>
+      <regionBetweenCurves name="r" boundaryValues="0 4">$f1 $f2</regionBetweenCurves>
       <point name="P">(2,9)<constrainTo>$r</constrainTo></point>
       <regionBetweenCurves name="s" boundaryValues="4 0"><function>x</function><function>2x</function></regionBetweenCurves>
       <point name="Q">(2,9)<constrainTo>$s</constrainTo></point>
@@ -229,6 +228,11 @@ expectedFailures:
 - **Fewer than two functions**: not stated. With one function or none, both cores make no region
   and leave a point constrained to it where it is, with no diagnostic; whether that is an error at
   the region, as a constraint with no object it can use is (point.constraints), is undecided.
+- **More than two functions**: not stated. Both cores use the first two and ignore the rest, with
+  no diagnostic. A function that does nothing is a warning by DIAGNOSTICS-2.1, and for `<circle>`
+  and `<line>` the maintainer decided that points past those used are ignored with a warning at
+  `through` (#4167, #4071); where the warning goes here (the region, or each function past the
+  second) isn't decided.
 - **`boundaryValues` not two numbers**: not stated. With one value, three, or one that isn't a
   number (`boundaryValues="3"`, `"1 2 3"`, `"a 2"`), the JavaScript core keeps what is written
   (`3`, `1, 2, 3`, `NaN, 2`), with no diagnostic; the cells core gives an error at the region or at
