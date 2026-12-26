@@ -76,7 +76,9 @@ impl<'c> Stamp<'c> {
     fn math_ref(&mut self, p: RefId, t: TemplateId, math: &mut bool) -> (GraphNode, Label) {
         let (target, label) = self.one_ref(p, t);
         *math = !self.c.plans.coord_maths.is_empty()
-            && (self.value_type(target) == PortType::Text || self.math_target(target).is_some());
+            && (self.value_type(target) == PortType::Text
+                || self.math_target(target).is_some()
+                || self.holds_symbol(target, 16));
         if self.value_type(target) == PortType::Text {
             // A text read as LaTeX, or by the math's settings (VALUES-2.7,
             // #4336, #4049): the number the math
@@ -106,6 +108,80 @@ impl<'c> Stamp<'c> {
             return (number, Label::new());
         }
         (target, label)
+    }
+
+    /// Whether the number `target` may hold a symbolic number, as a build
+    /// asks it (`Builder::holds_symbol`).
+    fn holds_symbol(&mut self, target: GraphNode, depth: u32) -> bool {
+        let Some((c, pi)) = self.comp_of(target) else {
+            return false;
+        };
+        if depth == 0 {
+            return false;
+        }
+        let (t, e) = match c {
+            Comp::Elem(t, e) => (t, e),
+            Comp::Made(w) => {
+                let MadeKind::StandIn { members } = self.g.made[w as usize].kind.clone() else {
+                    return false;
+                };
+                return members.iter().any(|&m| {
+                    pi < self.component_type(m).prop_defs().len() && {
+                        let of = self.slot(m, pi);
+                        self.holds_symbol(of, depth - 1)
+                    }
+                });
+            }
+        };
+        let plan = self.c.plans.templates[t.index()].plan(e);
+        let Some(source) = plan.props.get(pi) else {
+            return false;
+        };
+        match self.c.plans.symbol_from(source) {
+            None => true,
+            Some(args) => args.into_iter().any(|arg| {
+                let of = match arg {
+                    Arg::Own(port) => self.slot(c, port.index()),
+                    Arg::Elem(el, port) => self.slot(Comp::Elem(t, el), port.index()),
+                    Arg::Ref(p, Sel::Whole) => self.one_ref(p, t).0,
+                    // A copy's port, its referent's.
+                    Arg::Ref(p, Sel::Port(k)) => {
+                        let (node, _) = self.over_items_one(t, &|this| {
+                            let (at, _, label) = this.resolve(p, t);
+                            let node = match at {
+                                walk::At::Missing => None,
+                                at => this
+                                    .single_component(at)
+                                    .filter(|&c| this.has_port(c, usize::from(k)))
+                                    .map(|c| this.slot(c, usize::from(k))),
+                            };
+                            (node, label)
+                        });
+                        match node {
+                            Some(of) => of,
+                            None => return false,
+                        }
+                    }
+                    Arg::Ref(p, Sel::Coord(j)) => {
+                        let (targets, _) = self.resolve_ref(p, t, Some(2));
+                        if let [Some(one)] = targets[..]
+                            && (self.value_type(one) == PortType::Text
+                                || self.math_target(one).is_some())
+                        {
+                            return true;
+                        }
+                        match targets.get(usize::from(j)).copied().flatten() {
+                            Some(of) => of,
+                            None => return false,
+                        }
+                    }
+                    _ => return false,
+                };
+                matches!(self.value_type(of), PortType::Math | PortType::Text)
+                    || self.math_target(of).is_some()
+                    || self.holds_symbol(of, depth - 1)
+            }),
+        }
     }
 
     /// The node a reference inside math names, and the reference's label:

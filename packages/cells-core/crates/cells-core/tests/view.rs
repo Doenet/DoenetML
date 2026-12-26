@@ -7334,6 +7334,29 @@ fn an_orbital_diagram_referred_to_by_prop_is_drawn_as_one() {
     assert_eq!(drawn(&doc)[2], *written);
 }
 
+/// Each point of a list that extends another and adds to it is drawn, the
+/// added one too, and a point a reference puts there is dragged as it may
+/// be itself.
+#[test]
+fn the_points_of_a_list_that_adds_to_its_source_are_drawn() {
+    let doc = load(
+        r#"<setup><list name="l"><point draggable="false">(1,2)</point> (3,0)</list></setup>
+           <graph><list extend="$l">(8,8)</list></graph>"#,
+    )
+    .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let mut drawn = Vec::new();
+    for id in 0..100 {
+        if let Some(FlatDastElement::Element { name, data, .. }) = root.elements.get(&id)
+            && name == "point"
+        {
+            // Left out where it may be.
+            drawn.push(data.props.get("draggable") != Some(&Value::Bool(false)));
+        }
+    }
+    assert_eq!(drawn, [false, true, true]);
+}
+
 /// An `<integer>` is shown rounded by its display settings, as a
 /// `<number>` is (#3507).
 #[test]

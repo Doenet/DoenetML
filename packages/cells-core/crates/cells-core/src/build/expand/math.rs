@@ -643,7 +643,9 @@ impl<'c> Builder<'c> {
     fn math_ref(&mut self, plan: RefId, scope: ScopeId, math: &mut bool) -> Result<SlotId> {
         let slot = self.one_ref(plan, scope)?;
         *math = !self.compiled.plans.coord_maths.is_empty()
-            && (self.value_type(slot) == ValueType::Text || self.math_target(slot).is_some());
+            && (self.value_type(slot) == ValueType::Text
+                || self.math_target(slot).is_some()
+                || self.holds_symbol(slot, 16));
         if self.value_type(slot) == ValueType::Text {
             // A text read as LaTeX, or by the math's settings (VALUES-2.7,
             // #4336, #4049): the number the math
@@ -668,6 +670,78 @@ impl<'c> Builder<'c> {
             return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[slot], scope));
         }
         Ok(slot)
+    }
+
+    /// Whether the number cell `slot` may hold a symbolic number, a
+    /// coordinate that is math and no number (`Plans::symbol_from`): told from
+    /// how it was planned, since what it reads may not be built yet.
+    fn holds_symbol(&mut self, slot: SlotId, depth: u32) -> bool {
+        let comp = self.slot_comp[slot.index()];
+        if comp == CompIdx::NONE || depth == 0 {
+            return false;
+        }
+        let pi = self.slots().port_of(comp, slot);
+        let i = self.comp_instance[comp.index()];
+        if i.is_none() {
+            // What a conditional shows holds one where a case's does.
+            let members = self.stand_ins.get(&comp).cloned().unwrap_or_default();
+            return members.into_iter().any(|m| {
+                pi < self.slots().n_public(m) && {
+                    let slot = self.slot(m, pi);
+                    self.holds_symbol(slot, depth - 1)
+                }
+            });
+        }
+        let inst = self.instances[i.index()];
+        let plan = self.compiled.plans.templates[inst.template.index()].plan(inst.elem);
+        let Some(source) = plan.props.get(pi) else {
+            return false;
+        };
+        match self.compiled.plans.symbol_from(source) {
+            None => true,
+            Some(args) => args.into_iter().any(|arg| {
+                let of = match arg {
+                    Arg::Own(port) => self.slot(comp, port.index()),
+                    Arg::Elem(el, port) => {
+                        let other = self.scope_comps[inst.scope.index()][el.index()];
+                        self.slot(other, port.index())
+                    }
+                    Arg::Ref(p, Sel::Whole) => match self.one_ref(p, inst.scope) {
+                        Ok(of) => of,
+                        Err(_) => return false,
+                    },
+                    // A copy's port, its referent's.
+                    Arg::Ref(p, Sel::Port(k)) => {
+                        let of = self
+                            .resolve(p, inst.scope)
+                            .and_then(|(target, _)| self.single_component(target, p));
+                        match of {
+                            Ok(of) if usize::from(k) < self.slots().n_public(of) => {
+                                self.slot(of, usize::from(k))
+                            }
+                            _ => return false,
+                        }
+                    }
+                    Arg::Ref(p, Sel::Coord(j)) => {
+                        let targets = self.resolve_ref(p, inst.scope, Some(2)).unwrap_or_default();
+                        if let [one] = *targets
+                            && (self.value_type(one) == ValueType::Text
+                                || self.math_target(one).is_some())
+                        {
+                            return true;
+                        }
+                        match targets.get(usize::from(j)) {
+                            Some(&of) => of,
+                            None => return false,
+                        }
+                    }
+                    _ => return false,
+                };
+                matches!(self.value_type(of), ValueType::Math | ValueType::Text)
+                    || self.math_target(of).is_some()
+                    || self.holds_symbol(of, depth - 1)
+            }),
+        }
     }
 
     /// The slot a `$ref` inside math names: one cell.
