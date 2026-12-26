@@ -277,12 +277,31 @@ fn collection_items(
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
 pub const EXPR: usize = Props::AT.expr;
 
+/// [`plan_input`], and the `prefill` of one that does not start as it,
+/// where a document reads it.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let mut wiring = plan_input(ctx)?;
+    if !crate::compile::name_read("prefill") {
+        return Ok(wiring);
+    }
+    let attrs = Attrs::of(ctx.record());
+    let bound = attrs.bindValueTo.is_some() || !matches!(attrs.children.value, ChildValue::Blank);
+    if let Some(prefill) = attrs.prefill.as_ref().filter(|_| bound) {
+        let id = ctx.math_read_with(&prefill.nodes, reading(&attrs, latex_format(&attrs)))?;
+        wiring.set_planned([(
+            Props::PORTS.prefill,
+            Source::sym_expr(id, Post::None).into(),
+        )]);
+    }
+    Ok(wiring)
+}
+
 /// A mathInput bound to a cell (a reference child or `bindValueTo`)
 /// stays a numeric input. Unbound, its `expr` is an essential math cell
 /// holding the prefill (or its children's text) and `value` evaluates it.
 /// A `prefill="$n"` is not a binding: the expression starts as `$n`'s
 /// value when the input is first built.
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(error) = ctx.input_as_content() {
         return Err(error);
     }
@@ -555,10 +574,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
-    let latex_format = attrs
-        .format
-        .as_deref()
-        .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
+    let latex_format = latex_format(&attrs);
     let opts = reading(&attrs, latex_format);
     let entry = Entry {
         remove: words(&attrs.removeStrings),
@@ -1023,6 +1039,11 @@ fn read_nodes_at_load(
     }
     let port = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
     Some(Wire::seeded(given, Arg::Own(port)))
+}
+
+/// Whether the input is written in LaTeX (`format="latex"`).
+fn latex_format(attrs: &Attrs) -> bool {
+    (attrs.format.as_deref()).is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"))
 }
 
 /// How the input reads text (#2996): its literal `functionSymbols` and

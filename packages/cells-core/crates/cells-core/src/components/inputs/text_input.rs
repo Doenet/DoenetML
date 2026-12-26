@@ -264,6 +264,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             wiring.replace(port, source);
         }
     }
+    // The prefill of one that does not start as it, where a document reads
+    // it.
+    let bound = attrs.bindValueTo.is_some() || !matches!(attrs.children.value, ChildValue::Blank);
+    if attrs.prefill.is_none() && crate::compile::name_read("prefill") {
+        let none = Source::Leaf(Leaf::GivenText(Some(empty)));
+        wiring.set_planned([(at.prefill, Wire::from(none))]);
+    } else if let Some(prefill) = attrs.prefill.as_ref().filter(|_| bound)
+        && crate::compile::name_read("prefill")
+    {
+        let text_of = crate::components::values::text::text_of;
+        let shown = match &prefill.value {
+            ChildValue::Text { text, .. } => {
+                Some(Source::Leaf(Leaf::GivenText(Some(ctx.intern(text)))))
+            }
+            ChildValue::Reference(p) => Some(text_of(ctx, &mut wiring, *p)),
+            _ => ctx.content_joined(prefill, &mut wiring, text_of)?,
+        };
+        if let Some(shown) = shown {
+            wiring.set_planned([(at.prefill, Wire::from(shown))]);
+        }
+    }
     Ok(wiring)
 }
 

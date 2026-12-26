@@ -7257,6 +7257,7 @@ fn what_an_input_is_bound_to_wins_over_its_prefill_latex() {
         r#"prefillLatex="y" prefill="$m"/>"#,
         r#"prefillLatex="$l" prefill="$m"/>"#,
         r#"prefillLatex="y">$m</mathInput>"#,
+        r#"prefillLatex="y"><math>x^2</math></mathInput>"#,
     ] {
         let doc = load(&format!(
             r#"<setup><math name="m">x^2</math><m name="l">y</m></setup><mathInput name="mi" {attrs}<p name="p">$mi|$mi.rawRendererValue</p>"#
