@@ -8352,10 +8352,9 @@ expectedFailures:
             - "unexpected info doenet-i0013"
             - "unexpected info doenet-i0064"
     cells:
-        ref: "#3796, #3798"
-        reason: "a repeat inside a math is refused: an error box; and a sequence's parameter invalid for now gives no info"
+        ref: "#3798"
+        reason: "a sequence's parameter invalid for now gives no info"
         fails:
-            - "shows"
             - "no info at"
 ```
 
@@ -9837,14 +9836,14 @@ expectedFailures:
             - 'after step 2 (click): no info at "$pl[3]"'
     cells:
         ref: "#4697"
-        reason: "a list holding a repeatForSequence of points is refused (cells-no-default-prop), so it draws nothing"
+        reason: "a legend's label for an entry of a list whose length can change is refused: an error box, and no entry"
         fails:
             - 'after the load: no info at "$pl[3]"'
             - 'after step 1 (click): renders lg: entries has 0 entries'
             - 'after step 2 (click): no info at "$pl[3]"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"pl\" type=\"point\"><repeatForSequence length=\"$k\" valueName=\"v\"><point>'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<list name=\"pl\" type=\"point\"><repeatForSequence length=\"$k\" valueName=\"v\"><point>'
-            - 'after step 2 (click): unexpected error cells-arity-mismatch at "<list name=\"pl\" type=\"point\"><repeatForSequence length=\"$k\" valueName=\"v\"><point>'
+            - 'after the load: unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
+            - 'after step 2 (click): unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
 ```
 
 ### LISTS-1.5: a hidden entry is not drawn but still counts; a list's own attributes act on its entries
