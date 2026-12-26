@@ -1384,6 +1384,11 @@ impl<'a> SourceReader<'a> {
                 Some((rt, x)) if ar.refs[q.index()].prop.is_none() => {
                     self.points_held(ar, rt, x, depth + 1)
                 }
+                // A shape's points, all of them.
+                Some((rt, x)) if ar.refs[q.index()].entries.is_empty() => {
+                    let prop = ar.refs[q.index()].prop.as_ref();
+                    Ok(prop.and_then(|prop| self.points_in_prop(ar, rt, x, prop).ok().flatten()))
+                }
                 _ => Ok(None),
             },
         };

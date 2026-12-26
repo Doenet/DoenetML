@@ -82,6 +82,11 @@ const NOT_PLACED = new Set([
     // Retired (`<group displayWithCommas>` in its place): a document that
     // writes one is refused at it, so the core never places one.
     "asList",
+    // What `$c.conditionSatisfied` of a named `<case>` reads, made beside
+    // its conditional by the outliner where something reads it: flagged
+    // internal in the core (case_condition.rs), as `_error` is, so no tag
+    // in a source makes one.
+    "_caseCondition",
 ]);
 
 /** The elements no prototype renderer draws, by name and constraint, from

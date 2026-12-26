@@ -1839,6 +1839,15 @@ impl SymKind {
         }
     }
 
+    /// Whether it reads only its input's shape, how many entries it has or
+    /// whether it is the blank, which no write goes through.
+    pub fn shape_only(self) -> bool {
+        matches!(
+            self,
+            SymKind::Count | SymKind::CoordCount | SymKind::ListCount | SymKind::IsBlank
+        )
+    }
+
     /// Whether it reads its inputs after the first only as a fallback for
     /// a blank first: a math's entries as a list read its number only
     /// where it was lowered to one (#2987), so a write to the math reaches

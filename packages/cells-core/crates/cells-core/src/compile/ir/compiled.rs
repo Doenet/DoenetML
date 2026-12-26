@@ -508,3 +508,52 @@ impl Plans {
         found
     }
 }
+
+impl Plans {
+    /// What makes the cell planned as `source` hold a symbolic number, a
+    /// coordinate that is math and no number (ADR 0139): one of these does,
+    /// or is math, which it passes on or computes with; None where it may
+    /// of its own, written `a` or read from a math.
+    pub(crate) fn symbol_from(&self, source: &Source) -> Option<Vec<Arg>> {
+        use crate::program::VecOp;
+        let Source::Flow(flow) = source else {
+            return Some(Vec::new());
+        };
+        Some(match flow {
+            Flow::Symbol(_) => return None,
+            Flow::Math(id) if self.coord_maths.contains(id) => {
+                // With a symbol of its own, `a+$n`.
+                if !self.arena.is_numeric(*id) {
+                    return None;
+                }
+                let leaves = std::cell::RefCell::new(Vec::new());
+                self.arena.any_cell(*id, &|leaf| {
+                    if let expr::Expr::Cell(p) = self.arena.get(leaf) {
+                        leaves.borrow_mut().push(Arg::Ref(*p, Sel::Whole));
+                    }
+                    false
+                });
+                leaves.into_inner()
+            }
+            Flow::Alias(arg) => vec![*arg],
+            Flow::VecOut(head, _) => vec![Arg::Own(*head)],
+            Flow::Op(op, args) => match **op {
+                OpSpec::Sym(SymKind::Coordinate) => return None,
+                OpSpec::Copy
+                | OpSpec::Shown
+                | OpSpec::BlankTo
+                | OpSpec::ZeroTo
+                | OpSpec::NumberOrMath
+                | OpSpec::SubCoord
+                | OpSpec::Vec(
+                    VecOp::Pair { .. } | VecOp::Centroid { .. } | VecOp::SegmentMeasures,
+                ) => args.to_vec(),
+                // The point constrained, which it leaves where it is no
+                // number; the constraint's own after.
+                OpSpec::Vec(VecOp::Constrain { .. }) => args[..args.len().min(2)].to_vec(),
+                _ => Vec::new(),
+            },
+            _ => Vec::new(),
+        })
+    }
+}

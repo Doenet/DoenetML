@@ -42,14 +42,19 @@ pub(in crate::compile) fn check(
     };
     let defined = crate::trace::span("define").run(|| graph::define(&mut g, compiled))?;
     // What no tick changes, and every load-time choice over it (ADR 0037).
-    let (constant, picks) = crate::trace::span("constants").run(|| {
+    let (constant, picks, ignored) = crate::trace::span("constants").run(|| {
         let mut constants = graph::Constants::new(&g, &defined, compiled);
         let picks = graph::check_choices(&g, &mut constants, compiled)?;
         graph::check_sizes(&mut constants, compiled)?;
-        Ok::<_, Failure>((constants.constants(), picks))
+        Ok::<_, Failure>((
+            constants.constants(),
+            picks,
+            std::mem::take(&mut constants.warnings),
+        ))
     })?;
     let attrs = defined.attrs(&g, compiled, &constant);
     let mut warnings = cycles.warnings;
+    warnings.extend(ignored);
     warnings.extend(graph::refuse_warnings(&g, &defined, compiled)?);
     // A spreadsheet's cell a later one at its place displaces is never
     // shown (spreadsheet.cell-placement).

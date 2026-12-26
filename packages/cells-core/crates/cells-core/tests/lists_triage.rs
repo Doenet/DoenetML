@@ -314,3 +314,26 @@ fn a_list_input_bound_to_one_value_is_a_list_of_it() {
         );
     }
 }
+
+/// One tuple entered in a list input is one item (LISTS-1.2), wherever its
+/// items are read, and one a write through `$mi[1]` replaces whole.
+#[test]
+fn one_tuple_in_a_list_input_is_one_item() {
+    let mut doc = load(
+        r#"<number name="k" hide>2</number><mathInput list name="mi" prefill="(3,4)"/><mathInput name="e" bindValueTo="$mi[1]"/>
+<p name="p">$mi[1]|$mi[2]|$mi[$k]|$mi[1][2]|<list>1 $mi</list>|<sort>$mi</sort>|<repeat for="$mi" valueName="v">[$v]</repeat></p>"#,
+    )
+    .unwrap();
+    let p = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(p(&doc), "(3, 4)|＿|＿|4|1, (3, 4)|(3, 4)|[(3, 4)]");
+    let e = doc.resolve_path("e").unwrap();
+    for (typed, shows) in [
+        ("(8,9)", "(8, 9)|＿|＿|9|1, (8, 9)|(8, 9)|[(8, 9)]"),
+        ("7", "7|＿|＿|＿|1, 7|7|[7]"),
+    ] {
+        let typed = doc.parse_math_for(e, typed).unwrap();
+        doc.act(e, "updateImmediateValue", &[typed]);
+        doc.act(e, "updateValue", &[]);
+        assert_eq!(p(&doc), shows);
+    }
+}
