@@ -1818,16 +1818,18 @@ impl SourceReader<'_> {
         Some(
             (1..=k)
                 .map(|i| {
+                    let mut steps = vec![
+                        Step::Elem(x),
+                        Step::Item(
+                            crate::components::Collection::Picks,
+                            IndexPlan::constant(i64::from(i)),
+                        ),
+                    ];
+                    self.join_pick(t, &mut steps);
                     ar.push_ref(RefPlan {
                         then: None,
                         hops: 0,
-                        steps: vec![
-                            Step::Elem(x),
-                            Step::Item(
-                                crate::components::Collection::Picks,
-                                IndexPlan::constant(i64::from(i)),
-                            ),
-                        ],
+                        steps,
                         prop: None,
                         entries: Vec::new(),
                         display: RefDisplay::Spelled("<select>".into()),
@@ -1983,6 +1985,7 @@ impl SourceReader<'_> {
         if self.option_types(cid).iter().any(Option::is_none) {
             return None;
         }
+        let at = self.ref_target(ar, t, p).ok()?.1?.0;
         let base = ar.refs[p.index()].clone();
         Some(
             (1..=n)
@@ -1992,6 +1995,7 @@ impl SourceReader<'_> {
                         crate::components::Collection::Picks,
                         IndexPlan::constant(i64::from(k)),
                     ));
+                    self.join_pick(at, &mut q.steps);
                     ar.push_ref(q)
                 })
                 .collect(),
