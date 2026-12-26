@@ -2388,68 +2388,6 @@ steps:
               - { name: a, shows: "4 [4]" }
               - { name: p, shows: "(9,8) | (9,8) | (9,8) | (9,8) | (9,8)" }
               - { name: q, shows: "[(9,8)] [(9,8)] [(9,8)] [(9,8)]" }
-expectedFailures:
-    cells:
-        ref: "#3480, #2989"
-        reason: "the math refuses a tuple of another size; a point whose coords is a math of three coordinates is blank"
-        fails:
-            - 'after step 1 (typeMath): a shows'
-            - 'after step 2 (typeMath): a shows'
-            - 'after step 3 (typeMath): a shows'
-            - 'after step 4 (typeMath): a shows'
-            - 'after step 5 (typeMath): a shows'
-            - 'after step 6 (typeMath): a shows'
-            - 'after step 7 (typeMath): a shows'
-            - 'after step 8 (typeMath): a shows'
-            - 'after step 9 (typeMath): a shows'
-            - 'after step 10 (load): p shows'
-            - 'after step 10 (load): q shows'
-            - "after step 10 (load): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 11 (typeMath): a shows'
-            - 'after step 11 (typeMath): p shows'
-            - 'after step 11 (typeMath): q shows'
-            - "after step 11 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 12 (typeMath): a shows'
-            - 'after step 12 (typeMath): p shows'
-            - 'after step 12 (typeMath): q shows'
-            - "after step 12 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 13 (typeMath): a shows'
-            - 'after step 13 (typeMath): p shows'
-            - 'after step 13 (typeMath): q shows'
-            - "after step 13 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 14 (typeMath): a shows'
-            - 'after step 14 (typeMath): p shows'
-            - 'after step 14 (typeMath): q shows'
-            - "after step 14 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 15 (typeMath): a shows'
-            - 'after step 15 (typeMath): p shows'
-            - 'after step 15 (typeMath): q shows'
-            - "after step 15 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 16 (typeMath): a shows'
-            - 'after step 16 (typeMath): p shows'
-            - 'after step 16 (typeMath): q shows'
-            - "after step 16 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 17 (typeMath): a shows'
-            - 'after step 17 (typeMath): p shows'
-            - 'after step 17 (typeMath): q shows'
-            - "after step 17 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 18 (typeMath): a shows'
-            - 'after step 18 (typeMath): p shows'
-            - 'after step 18 (typeMath): q shows'
-            - "after step 18 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 19 (typeMath): a shows'
-            - 'after step 19 (typeMath): p shows'
-            - 'after step 19 (typeMath): q shows'
-            - "after step 19 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 21 (typeMath): a shows'
-            - 'after step 22 (typeMath): a shows'
-            - 'after step 23 (typeMath): a shows'
-            - 'after step 24 (typeMath): a shows'
-            - 'after step 25 (typeMath): a shows'
-            - 'after step 26 (typeMath): a shows'
-            - 'after step 27 (typeMath): a shows'
-            - 'after step 28 (typeMath): a shows'
-            - 'after step 29 (typeMath): a shows'
 ```
 
 ```yaml case
@@ -2490,16 +2428,9 @@ expectedFailures:
         ref: "#3480, #3444"
         reason: "the math refuses a tuple of another size; a point whose content is a <math> holding a reference to a tuple is an error"
         fails:
-            - 'after the load: p shows'
-            - "after the load: unexpected error cells-bad-math at \"<point name=\\\"Pc\\\"><math>$m</math></point>\": cannot parse math '': expected a tuple like (x, y)"
             - 'after step 1 (typeMath): p shows'
-            - "after step 1 (typeMath): unexpected error cells-bad-math at \"<point name=\\\"Pc\\\"><math>$m</math></point>\": cannot parse math '': expected a tuple like (x, y)"
             - 'after step 2 (typeMath): p shows'
-            - "after step 2 (typeMath): unexpected error cells-bad-math at \"<point name=\\\"Pc\\\"><math>$m</math></point>\": cannot parse math '': expected a tuple like (x, y)"
             - 'after step 3 (typeMath): p shows'
-            - "after step 3 (typeMath): unexpected error cells-bad-math at \"<point name=\\\"Pc\\\"><math>$m</math></point>\": cannot parse math '': expected a tuple like (x, y)"
-            - 'after step 4 (typeMath): p shows'
-            - "after step 4 (typeMath): unexpected error cells-bad-math at \"<point name=\\\"Pc\\\"><math>$m</math></point>\": cannot parse math '': expected a tuple like (x, y)"
 ```
 
 ```yaml case
@@ -2795,30 +2726,20 @@ expectedFailures:
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uPOne\" target=\"$P\" newValue=\"4\"/>"'
             - 'after the load: no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
             - 'after the load: no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): p shows'
             - 'after step 1 (click): b shows'
             - 'after step 1 (click): no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uPOne\" target=\"$P\" newValue=\"4\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"ut\\\" target=\\\"$t\\\" newValue=\\\"(4,5,6)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - 'after step 2 (click): p shows'
             - 'after step 2 (click): b shows'
             - 'after step 2 (click): no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uPOne\" target=\"$P\" newValue=\"4\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"ut\\\" target=\\\"$t\\\" newValue=\\\"(4,5,6)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - 'after step 3 (click): p shows'
             - 'after step 3 (click): b shows'
             - 'after step 3 (click): no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"uPOne\" target=\"$P\" newValue=\"4\"/>"'
             - 'after step 3 (click): no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
             - 'after step 3 (click): no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"ut\\\" target=\\\"$t\\\" newValue=\\\"(4,5,6)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
 ```
 
 ```yaml case
@@ -3148,129 +3069,23 @@ expectedFailures:
         ref: "#4098, #4857, #4850, #2989"
         reason: "a reference to a point or a vector in a newValue is an error; arithmetic typed or in a newValue is refused, or left as written in a list; an input bound to an entry of the list, or to a point of one coordinate, takes nothing"
         fails:
-            - "after the load: unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after the load: unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after the load: unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after the load: unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after the load: unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 1 (click): p shows'
-            - "after step 1 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 1 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 1 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 1 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 1 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 1 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 2 (click): p shows'
-            - "after step 2 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 2 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 2 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 2 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 2 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 2 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 3 (click): p shows'
-            - "after step 3 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 3 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 3 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 3 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 3 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 3 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 4 (click): p shows'
-            - 'after step 4 (click): q shows'
-            - "after step 4 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 4 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 4 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 4 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 4 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 4 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 5 (click): p shows'
-            - 'after step 5 (click): q shows'
-            - "after step 5 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 5 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 5 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 5 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 5 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 5 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 6 (typeMath): p shows'
-            - 'after step 6 (typeMath): q shows'
-            - "after step 6 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 6 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 6 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 6 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 6 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 6 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 7 (typeMath): p shows'
-            - 'after step 7 (typeMath): q shows'
-            - "after step 7 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 7 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 7 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 7 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 7 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 7 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 8 (typeMath): p shows'
-            - 'after step 8 (typeMath): q shows'
-            - "after step 8 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 8 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 8 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 8 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 8 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 8 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 9 (typeMath): p shows'
             - 'after step 9 (typeMath): q shows'
-            - "after step 9 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 9 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 9 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 9 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 9 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 9 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 10 (typeMath): p shows'
             - 'after step 10 (typeMath): q shows'
-            - "after step 10 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 10 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 10 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 10 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 10 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 10 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 11 (click): p shows'
             - 'after step 11 (click): q shows'
-            - "after step 11 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 11 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 11 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 11 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 11 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 11 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 12 (typeMath): p shows'
             - 'after step 12 (typeMath): q shows'
-            - "after step 12 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 12 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 12 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 12 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 12 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 12 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 13 (typeMath): p shows'
             - 'after step 13 (typeMath): q shows'
-            - "after step 13 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 13 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 13 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 13 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 13 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 13 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 14 (typeMath): p shows'
             - 'after step 14 (typeMath): q shows'
-            - "after step 14 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 14 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 14 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 14 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 14 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 14 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 15 (typeMath): p shows'
             - 'after step 15 (typeMath): q shows'
-            - "after step 15 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uP\\\" target=\\\"$P\\\" newValue=\\\"$P+(1,1)\\\"/>\": cannot parse math 'P': a reference inside math must name one cell"
-            - "after step 15 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uV\\\" target=\\\"$V\\\" newValue=\\\"2$V\\\"/>\": cannot parse math 'V': a reference inside math must name one cell"
-            - "after step 15 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uHead\\\" target=\\\"$V.head\\\" newValue=\\\"$V.head+(1,1)\\\"/>\": cannot parse math 'V.head': a reference inside math must name one cell"
-            - "after step 15 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPoly\\\" target=\\\"$poly.vertices[2]\\\" newValue=\\\"$poly.vertices[2]+(1,1)\\\"/>\": cannot parse math 'poly.vertices': a reference inside math must name one cell"
-            - "after step 15 (typeMath): unexpected error cells-bad-math at \"<updateValue name=\\\"uPl\\\" target=\\\"$pl[1]\\\" newValue=\\\"$pl[1]+(1,1)\\\"/>\": cannot parse math 'pl': a reference inside math must name one cell"
-            - "after step 15 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iPl\\\">$pl[2]</mathInput>\": a request on 'iPl.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
 ```
 
 ```yaml case
@@ -3447,44 +3262,24 @@ expectedFailures:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$l[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 1 (typeMath): p shows'
             - 'after step 1 (typeMath): b shows'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - "after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$l[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 2 (typeMath): p shows'
             - 'after step 2 (typeMath): b shows'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$l[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 3 (typeMath): p shows'
             - 'after step 3 (typeMath): b shows'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$l[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 4 (typeMath): p shows'
             - 'after step 4 (typeMath): b shows'
             - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
             - 'after step 4 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - "after step 4 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 4 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$l[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 5 (click): p shows'
             - 'after step 5 (click): b shows'
             - 'after step 5 (click): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
             - 'after step 5 (click): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - "after step 5 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 5 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$l[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 6 (drag): p shows'
             - 'after step 6 (drag): b shows'
             - 'after step 6 (drag): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
             - 'after step 6 (drag): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - "after step 6 (drag): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 6 (drag): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$l[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'P.x', reaches it along more than one path, so the request could not land where it asks"
 ```
 
 ```yaml case
@@ -3685,18 +3480,6 @@ steps:
           showsOf:
               - { name: p, shows: "(7, 8), (3, 4, 5)" }
               - { name: i1, shows: "[(7,8)]" }
-expectedFailures:
-    cells:
-        ref: "#4850"
-        reason: "the input has a warning at load and takes nothing"
-        fails:
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$pl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): i1 shows'
-            - "after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$pl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 2 (typeMath): i1 shows'
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$pl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'pl.expr', reaches it along more than one path, so the request could not land where it asks"
 ```
 
 ```yaml case
@@ -3819,42 +3602,24 @@ expectedFailures:
         ref: "#4120, #2989"
         reason: "no error at load at the action; an entry of three components from a math is blank, with an info"
         fails:
-            - 'after the load: p shows'
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after the load: unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 1 (typeMath): p shows'
             - 'after step 1 (typeMath): b shows'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 1 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 2 (typeMath): p shows'
             - 'after step 2 (typeMath): b shows'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 2 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 3 (typeMath): p shows'
             - 'after step 3 (typeMath): b shows'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 3 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 4 (click): p shows'
             - 'after step 4 (click): b shows'
             - 'after step 4 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 4 (click): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 5 (typeMath): p shows'
             - 'after step 5 (typeMath): b shows'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 5 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 6 (reload): p shows'
             - 'after step 6 (reload): b shows'
             - 'after step 6 (reload): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 6 (reload): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 7 (typeMath): p shows'
             - 'after step 7 (typeMath): b shows'
             - 'after step 7 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 7 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
-            - 'after step 8 (typeMath): p shows'
             - 'after step 8 (typeMath): b shows'
             - 'after step 8 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 8 (typeMath): unexpected info doenet-i0053 at \"$m\": `$m` holds 3 entries, not a pair: it gives no point's coordinates"
 ```
 
 ```yaml case
@@ -3985,50 +3750,22 @@ expectedFailures:
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$vl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$vl[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): i1 shows'
             - 'after step 1 (typeMath): b shows'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$vl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$vl[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 2 (typeMath): i1 shows'
             - 'after step 2 (typeMath): b shows'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$vl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$vl[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 3 (typeMath): i1 shows'
             - 'after step 3 (typeMath): b shows'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$vl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$vl[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 4 (typeMath): i1 shows'
             - 'after step 4 (typeMath): b shows'
             - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 4 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$vl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 4 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$vl[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 5 (click): b shows'
             - 'after step 5 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 5 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$vl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 5 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$vl[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 6 (drag): b shows'
             - 'after step 6 (drag): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 6 (drag): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$vl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 6 (drag): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$vl[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 7 (reload): b shows'
             - 'after step 7 (reload): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 7 (reload): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$vl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 7 (reload): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$vl[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 8 (typeMath): p shows'
-            - 'after step 8 (typeMath): i1 shows'
             - 'after step 8 (typeMath): b shows'
             - 'after step 8 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - "after step 8 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$vl[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 8 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$vl[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
 ```
 
 ```yaml case
@@ -4089,20 +3826,6 @@ steps:
               - { name: p, shows: "(1, 2, 3), (3, 4, 5)" }
           diagnostics:
               - { level: info, marks: '<updateValue name="u1Two" target="$l[1]" newValue="$nv"/>' }
-expectedFailures:
-    cells:
-        ref: "#4850"
-        reason: "the input bound to an entry has a warning at load"
-        fails:
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 1 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 4 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 5 (reload): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 6 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 7 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 8 (click): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"i1\">$l[1]</mathInput>"'
 ```
 
 ```yaml case
@@ -4163,20 +3886,6 @@ steps:
               - { name: p, shows: "(1, 2, 3), (3, 4, 5)" }
           diagnostics:
               - { level: info, marks: '<updateValue name="u1Two" target="$l[1]" newValue="$nv"/>' }
-expectedFailures:
-    cells:
-        ref: "#4850"
-        reason: "the input bound to an entry has a warning at load"
-        fails:
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 1 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 4 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 5 (reload): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 6 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 7 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 8 (click): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"i1\">$l[1]</mathInput>"'
 ```
 
 ```yaml case
@@ -5022,30 +4731,16 @@ expectedFailures:
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 1 (typeMath): b shows'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 2 (typeMath): b shows'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 3 (typeMath): b shows'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 4 (typeMath): v shows'
-            - 'after step 4 (typeMath): S shows'
             - 'after step 4 (typeMath): b shows'
             - 'after step 4 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after step 4 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 4 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 5 (click): b shows'
             - 'after step 5 (click): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after step 5 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 5 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
 ```
 
 ```yaml case
@@ -5137,30 +4832,16 @@ expectedFailures:
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 1 (typeMath): b shows'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 2 (typeMath): b shows'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 3 (typeMath): b shows'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 4 (typeMath): v shows'
-            - 'after step 4 (typeMath): S shows'
             - 'after step 4 (typeMath): b shows'
             - 'after step 4 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after step 4 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 4 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 5 (click): b shows'
             - 'after step 5 (click): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - "after step 5 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iS\\\">$S</mathInput>\": a request on 'iS.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 5 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iSd\\\">$S.displacement</mathInput>\": a request on 'iSd.value' is refused: the value it would write, 'V.x', reaches it along more than one path, so the request could not land where it asks"
 ```
 
 ```yaml case
@@ -5322,64 +5003,42 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
             - 'after the load: no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after the load: no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iA\\\">$A</mathInput>\": a request on 'iA.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iB\\\">$B</mathInput>\": a request on 'iB.value' is refused: the value it would write, 'wl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 1 (click): b shows'
             - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - "after step 1 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iA\\\">$A</mathInput>\": a request on 'iA.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 1 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iB\\\">$B</mathInput>\": a request on 'iB.value' is refused: the value it would write, 'wl.expr', reaches it along more than one path, so the request could not land where it asks"
             - 'after step 2 (typeMath): b shows'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iA\\\">$A</mathInput>\": a request on 'iA.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iB\\\">$B</mathInput>\": a request on 'iB.value' is refused: the value it would write, 'wl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 3 (typeMath): v shows'
-            - 'after step 3 (typeMath): p shows'
             - 'after step 3 (typeMath): b shows'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iA\\\">$A</mathInput>\": a request on 'iA.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iB\\\">$B</mathInput>\": a request on 'iB.value' is refused: the value it would write, 'wl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 4 (click): v shows'
-            - 'after step 4 (click): p shows'
             - 'after step 4 (click): b shows'
             - 'after step 4 (click): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 4 (click): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
             - 'after step 4 (click): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
             - 'after step 4 (click): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 4 (click): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - "after step 4 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iA\\\">$A</mathInput>\": a request on 'iA.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 4 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iB\\\">$B</mathInput>\": a request on 'iB.value' is refused: the value it would write, 'wl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 5 (typeMath): v shows'
-            - 'after step 5 (typeMath): p shows'
             - 'after step 5 (typeMath): b shows'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - "after step 5 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iA\\\">$A</mathInput>\": a request on 'iA.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 5 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iB\\\">$B</mathInput>\": a request on 'iB.value' is refused: the value it would write, 'wl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 6 (typeMath): v shows'
-            - 'after step 6 (typeMath): p shows'
             - 'after step 6 (typeMath): b shows'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - "after step 6 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iA\\\">$A</mathInput>\": a request on 'iA.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 6 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"iB\\\">$B</mathInput>\": a request on 'iB.value' is refused: the value it would write, 'wl.expr', reaches it along more than one path, so the request could not land where it asks"
 ```
 
 ```yaml case
@@ -5701,38 +5360,18 @@ expectedFailures:
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$c[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$c[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 1 (typeMath): v shows'
             - 'after step 1 (typeMath): b shows'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - "after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$c[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$c[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 2 (typeMath): v shows'
             - 'after step 2 (typeMath): b shows'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$c[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 2 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$c[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 3 (typeMath): v shows'
             - 'after step 3 (typeMath): b shows'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$c[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 3 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$c[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 4 (typeMath): v shows'
             - 'after step 4 (typeMath): b shows'
             - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - "after step 4 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$c[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 4 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$c[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 5 (typeMath): v shows'
             - 'after step 5 (typeMath): b shows'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - "after step 5 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$c[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 5 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$c[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 6 (click): v shows'
             - 'after step 6 (click): b shows'
             - 'after step 6 (click): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - "after step 6 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$c[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
-            - "after step 6 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i2\\\">$c[2]</mathInput>\": a request on 'i2.value' is refused: the value it would write, 'vl.expr', reaches it along more than one path, so the request could not land where it asks"
 ```
 
 ```yaml case
@@ -5878,18 +5517,14 @@ expectedFailures:
         reason: "no error at load at the actions; the constraint to the list is refused"
         fails:
             - 'after the load: b shows'
-            - 'after the load: k shows'
             - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$l</constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
             - 'after step 1 (drag): b shows'
             - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$l</constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
             - 'after step 2 (click): b shows'
             - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<constrainTo>$l</constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
 ```
 
 ```yaml case
@@ -6015,20 +5650,16 @@ expectedFailures:
         reason: "no error at load at the actions; the constraint to the list is refused; the drag does nothing"
         fails:
             - 'after the load: b shows'
-            - 'after the load: k shows'
             - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$l</constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
             - 'after step 1 (drag): p shows'
             - 'after step 1 (drag): b shows'
             - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$l</constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
             - 'after step 2 (click): p shows'
             - 'after step 2 (click): b shows'
             - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<constrainTo>$l</constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
 ```
 
 ```yaml case
@@ -7583,10 +7214,6 @@ expectedFailures:
         ref: "#4847"
         reason: "fixed=\"false\" is ignored: the value or index takes no change"
         fails:
-            - 'after step 1 (drag): p shows'
-            - 'after step 1 (drag): renders r1[1].P: coords is'
-            - 'after step 1 (drag): renders r1[2].P: coords is'
-            - 'after step 1 (drag): renders r1[3].P: coords is'
             - 'after step 2 (drag): p shows'
             - 'after step 2 (drag): renders r2[1].P: coords is'
             - 'after step 2 (drag): renders r2[2].P: coords is'
@@ -8207,13 +7834,6 @@ steps:
               - { name: p, shows: "3, 2" }
           renders:
               P: { coords: [3, 3] }
-expectedFailures:
-    cells:
-        ref: "#3328"
-        reason: "in a repeat over a list the last write wins"
-        fails:
-            - 'after step 5 (drag): p shows'
-            - 'after step 5 (drag): renders r[1].P: coords is'
 ```
 
 ```yaml case
@@ -8598,24 +8218,6 @@ steps:
           showsOf:
               - { name: p, shows: "3 3 c 3" }
               - { name: q, shows: "[3, 3 + 1] [3, 4] [c, c] [( 3, 3 + 1 )]" }
-expectedFailures:
-    cells:
-        ref: "#3328, #4865"
-        reason: "the last write wins in the lists of maths and of texts; the input bound to the math has a warning at load and takes no entry"
-        fails:
-            - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"mi\\\" bindValueTo=\\\"$n\\\"/>\": a request on 'mi.value' is refused: the value it would write, 'w.value', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 1 (click): p shows'
-            - 'after step 1 (click): q shows'
-            - "after step 1 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"mi\\\" bindValueTo=\\\"$n\\\"/>\": a request on 'mi.value' is refused: the value it would write, 'w.value', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 2 (click): p shows'
-            - 'after step 2 (click): q shows'
-            - "after step 2 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"mi\\\" bindValueTo=\\\"$n\\\"/>\": a request on 'mi.value' is refused: the value it would write, 'w.value', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 3 (click): p shows'
-            - 'after step 3 (click): q shows'
-            - "after step 3 (click): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"mi\\\" bindValueTo=\\\"$n\\\"/>\": a request on 'mi.value' is refused: the value it would write, 'w.value', reaches it along more than one path, so the request could not land where it asks"
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 4 (typeMath): q shows'
-            - "after step 4 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"mi\\\" bindValueTo=\\\"$n\\\"/>\": a request on 'mi.value' is refused: the value it would write, 'w.value', reaches it along more than one path, so the request could not land where it asks"
 ```
 
 ### INTERACTION-1.4: dragging a whole object moves it rigidly, or not at all
@@ -10001,19 +9603,6 @@ steps:
       expect:
           renders:
               pg: { vertices: [[4, -1], [4.166666666666667, -0.5], [1, 1], [2, -2]] }
-expectedFailures:
-    cells:
-        ref: "#4142"
-        reason: "the vertices snap apart: the polygon is deformed"
-        fails:
-            - 'after step 1 (drag): renders pg: vertices is'
-            - 'after step 2 (drag): renders pg: vertices is'
-            - 'after step 3 (drag): renders pg: vertices is'
-            - 'after step 4 (drag): renders pg: vertices is'
-            - 'after step 6 (drag): renders pg: vertices is'
-            - 'after step 7 (drag): renders pg: vertices is'
-            - 'after step 8 (drag): renders pg: vertices is'
-            - 'after step 9 (drag): renders pg: vertices is'
 ```
 
 ```yaml case
@@ -10072,16 +9661,6 @@ steps:
       expect:
           renders:
               pg: { vertices: [[1, 1], [1.1666666666666667, 1.5], [-2, 3], [-1, 0]] }
-expectedFailures:
-    cells:
-        ref: "#4142"
-        reason: "the vertices snap apart: the polygon is deformed"
-        fails:
-            - 'after step 1 (drag): renders pg: vertices is'
-            - 'after step 2 (drag): renders pg: vertices is'
-            - 'after step 4 (drag): renders pg: vertices is'
-            - 'after step 5 (drag): renders pg: vertices is'
-            - 'after step 6 (drag): renders pg: vertices is'
 ```
 
 ```yaml case
@@ -10119,14 +9698,6 @@ steps:
       expect:
           renders:
               q: { vertices: [[0, 0], [3, 0], [2, 2]] }
-expectedFailures:
-    cells:
-        ref: "#4142"
-        reason: "the vertices snap apart: the polygon is deformed"
-        fails:
-            - 'after step 1 (drag): renders pg: vertices is'
-            - 'after step 2 (drag): renders pg: vertices is'
-            - 'after step 3 (drag): renders q: vertices is'
 ```
 
 ```yaml case
@@ -10193,13 +9764,6 @@ steps:
       expect:
           renders:
               free: { vertices: [[1, -0.3333333333333333], [2, 0.6666666666666666], [0, 0.6666666666666666]] }
-expectedFailures:
-    cells:
-        ref: "#4142"
-        reason: "the polygon is turned over"
-        fails:
-            - 'after step 1 (drag): renders pg: vertices is'
-            - 'after step 3 (drag): renders pg: vertices is'
 ```
 
 ```yaml case

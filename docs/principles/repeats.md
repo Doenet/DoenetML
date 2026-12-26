@@ -852,7 +852,6 @@ expectedFailures:
         ref: "#4847"
         reason: "fixed=\"false\" is ignored: the value or index takes no change"
         fails:
-            - 'after step 1 (drag): p shows'
             - 'after step 2 (drag): p shows'
             - 'after step 3 (drag): p shows'
             - 'after step 4 (drag): p shows'
