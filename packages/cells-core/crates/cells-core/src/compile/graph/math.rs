@@ -613,7 +613,7 @@ impl<'c> Stamp<'c> {
         inputs.extend(entries.into_iter().map(|e| self.or_missing(e)));
         inputs.extend(flag.map(|f| self.or_missing(f)));
         let spec = OpSpec::Sym(SymKind::LiveList {
-            n: crate::limits::byte(n),
+            n: crate::limits::two_bytes(n),
             width,
             bracket,
             kinds: 0,

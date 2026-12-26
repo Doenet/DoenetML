@@ -326,6 +326,7 @@ impl<'a> Planning<'a> {
             }
             self.refuse_stateful_extends(&to_plan);
             self.warn_style_zero();
+            self.warn_weight_unused();
             self.own_navigation(&to_plan);
             self.settle_dimensions(&to_plan);
             self.settle_scored_flags(&to_plan);
@@ -422,8 +423,14 @@ impl<'a> Planning<'a> {
             Some(e) => self.rd.child_scope(pt, e),
             None => ROOT_SCOPE,
         };
-        let p = self.rd.plan_ref(&mut self.ar, pt, scope, node)?;
-        let p = self.rd.read_chosen_value(&mut self.ar, pt, p);
+        // A clone's is read where its original stands by its copies' maps
+        // alone, not by where a copy found what it writes as well.
+        let written = (origin.as_ref()).and_then(|_| self.ar.written_at.remove(&node));
+        let planned = self.rd.plan_ref(&mut self.ar, pt, scope, node);
+        if let Some(at) = written {
+            self.ar.written_at.insert(node, at);
+        }
+        let p = self.rd.read_chosen_value(&mut self.ar, pt, planned?);
         Ok(match origin {
             Some((.., mut remap)) => remap.reference(&mut self.ar, p),
             None => p,
@@ -523,7 +530,44 @@ impl<'a> Planning<'a> {
                 }
             }
             if !changed {
-                return;
+                break;
+            }
+        }
+        // One whose referent is chosen as the document runs (a case's, a
+        // pick's) is of its type: where every one of that type has the same
+        // constant, so has it.
+        let flag_of = |ty: ComponentType| match ty.scored() {
+            Some(Scored::Aggregates { when, .. }) => Some(when),
+            Some(Scored::Item { hand_graded, .. }) => Some(hand_graded),
+            _ => None,
+        };
+        let mut aliases = Vec::new();
+        let mut same: Vec<(ComponentType, Option<f64>)> = Vec::new();
+        for &(t, e) in planned {
+            let ty = self.rd.own_row(t, e).component_type;
+            let Some(flag) = flag_of(ty) else {
+                continue;
+            };
+            let value = match self.tables[t.index()].plans[e.index()].props.get(flag) {
+                Some(&Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Port(k)))))
+                    if k as usize == flag && self.ar.refs[p.index()].prop.is_none() =>
+                {
+                    aliases.push((t, e, ty, flag));
+                    continue;
+                }
+                Some(&Source::Leaf(Leaf::Const(v))) => Some(v),
+                Some(_) => None,
+                None => continue,
+            };
+            match same.iter_mut().find(|(of, _)| *of == ty) {
+                Some((_, v)) if *v == value => {}
+                Some((_, v)) => *v = None,
+                None => same.push((ty, value)),
+            }
+        }
+        for (t, e, ty, flag) in aliases {
+            if let Some(&(_, Some(v))) = same.iter().find(|(of, _)| *of == ty) {
+                self.tables[t.index()].plans[e.index()].props[flag] = Source::constant(v);
             }
         }
     }
@@ -1652,6 +1696,10 @@ impl<'a> Planning<'a> {
             {
                 self.plan_with_extend(t, e, extend, plan)
             }
+            ElemShape::ByType(Some(_)) if let Some(r) = self.copied_clone(t, e) => {
+                self.plan_copy_of_clone(t, e, r);
+                Ok(())
+            }
             ElemShape::ByType(Some(_)) if let Some(p) = self.copied_value(t, e) => {
                 self.plan_extend_prop(t, e, p)?;
                 self.extended_on_blank(t, e, p)?;
@@ -2153,8 +2201,11 @@ impl<'a> Planning<'a> {
                 return Ok(ElemShape::ByType(None));
             }
             // A case of text in a math, a math of its own read as the math
-            // it is written in (CORE-REQUESTS row 14).
-            if row.source != NodeId::NONE && row.extend.is_none() && matches!(row.body, Body::Plain)
+            // it is written in (CORE-REQUESTS row 14); or a list over a
+            // value settled again in a copied container (`settle_clones`).
+            if row.source != NodeId::NONE
+                && row.extend.is_none()
+                && (matches!(row.body, Body::Plain) || row.list_whole_again())
             {
                 return Ok(ElemShape::ByType(None));
             }

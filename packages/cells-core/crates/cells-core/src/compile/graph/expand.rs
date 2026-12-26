@@ -127,8 +127,26 @@ impl<'c> Stamp<'c> {
         else {
             return false;
         };
-        let (at, _, _) = self.resolve(p, t);
-        matches!(at, At::Comp(Comp::Elem(rt, re)) if self.waiting.contains(&(rt, re)))
+        let echo = self.c.plans.names_echo(p);
+        if self.waiting.is_empty() && !echo {
+            return false;
+        }
+        let (mut at, _, _) = self.resolve(p, t);
+        for _ in 0..64 {
+            let At::Comp(Comp::Elem(rt, re)) = at else {
+                return false;
+            };
+            if self.waiting.contains(&(rt, re)) {
+                return true;
+            }
+            // An echo read through an extend of what a collect gathers.
+            match self.c.plans.templates[rt.index()].row(re).extend {
+                Some(q) if echo && self.c.plans.names_gathered(q) => return true,
+                Some(q) if echo => at = self.resolve(q, rt).0,
+                _ => return false,
+            }
+        }
+        false
     }
 
     /// Place `$ref` child `id` of template `t` ([`Self::place_one`]); where
@@ -242,6 +260,22 @@ impl<'c> Stamp<'c> {
         let m = self.ref_children[&(t, id)];
         self.context = self.c.plans.refs[p.index()].node;
         let (at, prop, label) = self.resolve(p, t);
+        // A tag made from another type can lack ports its own type has: it
+        // is refused here, before they are read.
+        if let At::Comp(Comp::Elem(rt, re)) = at {
+            let row = self.c.plans.templates[rt.index()].row(re);
+            let ports = self.g.n_ports[rt.index()][re.index()] as usize;
+            if self.n_public(Comp::Elem(rt, re)) > ports
+                && let Some(q) = self.c.plans.templates[rt.index()].plan(re).extend
+            {
+                let context = std::mem::replace(&mut self.context, row.node);
+                let made = self.extend_referent(q, rt, re);
+                self.context = context;
+                if made.is_none() && self.failure.is_some() {
+                    return;
+                }
+            }
+        }
         let through_iteration = match &at {
             At::Iter(_) => true,
             At::Chosen { items, .. } => items.iter().any(|i| matches!(i, At::Iter(_))),
@@ -266,7 +300,7 @@ impl<'c> Stamp<'c> {
                         rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
                     }) =>
             {
-                match self.chosen_component(at, &label, t, Comp::Made(m)) {
+                match self.chosen_component(at, &label, t, Some(Comp::Made(m))) {
                     at @ At::Chosen { .. } => (at, label),
                     at => (at, Label::new()),
                 }

@@ -929,8 +929,8 @@ pub enum SymKind {
     /// missing value, one that entry, more a list. A live length that is
     /// no whole number from 0 is none. One-way.
     LiveList {
-        /// How many entries it holds.
-        n: u8,
+        /// How many entries it holds: a sampler's may be a thousand.
+        n: u16,
         /// Cells per entry.
         width: u8,
         /// Where the list sits among brackets (LISTS-2.9): what they make
@@ -1218,12 +1218,12 @@ pub enum SymKind {
     /// `$t.characters` or `$t.list` whole, as the current core's list of
     /// texts shows.
     SplitJoined,
-    /// The text of input 0, a number and then a noun, its last word made the
-    /// text of input 1, its plural, where the number is not 1: input 2 when
-    /// `given`, else the one the words before the noun spell
-    /// ([`noun_by_number`](crate::program::text_ops::noun_by_number)): a
-    /// `<pluralize>`'s. Reads and makes strings.
-    NounByNumber {
+    /// The text of input 0 with the nouns beside its numbers made plural
+    /// ([`pluralized`](crate::program::plural::pluralized)), as it is where
+    /// they can't be told: a `<pluralize>`'s. Input 1 is the plural's text,
+    /// when written; input 2, when `given`, the number that decides. Reads
+    /// and makes strings.
+    Pluralized {
         /// Whether input 2 is the number that decides.
         given: bool,
     },
@@ -1534,6 +1534,13 @@ pub enum Post {
     /// ([`Engine::as_fraction`](crate::sym::Engine::as_fraction)): a
     /// `<fractionInput>`'s fraction, as the current core's.
     Fraction,
+    /// Simplified when the flag says; the blank where it is a tuple or
+    /// another value of entries, which is no measure: an `<angle>`'s made
+    /// from a value (REFERENCES-2.2).
+    Measure {
+        /// Simplified first.
+        simplify: bool,
+    },
 }
 
 impl Post {
@@ -1550,6 +1557,7 @@ impl Post {
                 | Post::SimplifyExpand
                 | Post::Shapes { .. }
                 | Post::Level { .. }
+                | Post::Measure { .. }
         )
     }
 
@@ -1564,6 +1572,7 @@ impl Post {
                     expand: false,
                     ..
                 }
+                | Post::Measure { simplify: false }
         )
     }
 
@@ -1728,6 +1737,10 @@ impl Post {
                 Post::normalized(simplify, expand).apply(engine, h)
             }
             Post::Fraction => engine.as_fraction(h),
+            Post::Measure { simplify } => {
+                let h = if simplify { engine.simplify(h) } else { h };
+                engine.as_measure(h)
+            }
             Post::Reduce {
                 op,
                 population,
@@ -1996,7 +2009,7 @@ impl SymKind {
                 | SymKind::SplitPiece
                 | SymKind::GroupedText
                 | SymKind::SplitJoined
-                | SymKind::NounByNumber { .. }
+                | SymKind::Pluralized { .. }
                 | SymKind::TextListJoin { .. }
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
@@ -2089,7 +2102,7 @@ impl SymKind {
                 | SymKind::SplitPiece
                 | SymKind::GroupedText
                 | SymKind::SplitJoined
-                | SymKind::NounByNumber { .. }
+                | SymKind::Pluralized { .. }
                 | SymKind::TextListJoin { .. }
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
@@ -2134,7 +2147,7 @@ impl SymKind {
     /// `angled` (#3428).
     pub(crate) fn live_coords(n: usize, angled: bool) -> SymKind {
         SymKind::LiveList {
-            n: crate::limits::byte(n),
+            n: crate::limits::two_bytes(n),
             width: 1,
             bracket: match angled {
                 true => Bracketed::Angled,
@@ -2500,7 +2513,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SplitPiece) => 3,
             OpSpec::Sym(SymKind::GroupedText) => 1,
             OpSpec::Sym(SymKind::SplitJoined) => 2,
-            OpSpec::Sym(SymKind::NounByNumber { .. }) => 3,
+            OpSpec::Sym(SymKind::Pluralized { .. }) => 3,
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
                 ODE_FIXED + 3 * *n as usize
             }
@@ -2590,7 +2603,7 @@ impl OpSpec {
         let park = |operands: &mut Operands, leaves: &[CellIdx]| {
             let start = OperandIdx::new(operands.cells.len() as u32);
             operands.cells.extend_from_slice(leaves);
-            (start, leaves.len() as u8)
+            (start, crate::limits::two_bytes(leaves.len()))
         };
         match *self {
             OpSpec::Sym(kind) => {
@@ -2603,6 +2616,7 @@ impl OpSpec {
             }
             OpSpec::Vec(v) => {
                 let (start, n) = park(operands, inputs);
+                let n = crate::limits::byte(n.into());
                 Op::Vec(n, v.n_out() as u8, operands.intern(v), start)
             }
             _ => self.bind_scalar(inputs),
@@ -2959,7 +2973,7 @@ mod arity {
             OpSpec::Sym(SymKind::SplitPiece),
             OpSpec::Sym(SymKind::GroupedText),
             OpSpec::Sym(SymKind::SplitJoined),
-            OpSpec::Sym(SymKind::NounByNumber { given: true }),
+            OpSpec::Sym(SymKind::Pluralized { given: true }),
             OpSpec::Sym(SymKind::MathText {
                 latex: false,
                 number: false,
@@ -3187,7 +3201,7 @@ mod arity {
                     SymKind::LineMath { .. } => 159,
                     SymKind::GroupedText => 128,
                     SymKind::SplitJoined => 129,
-                    SymKind::NounByNumber { .. } => 163,
+                    SymKind::Pluralized { .. } => 163,
                     SymKind::DelimitedLatex => 130,
                     SymKind::ShownTextAsMath => 132,
                     SymKind::TextListAsMath => 149,

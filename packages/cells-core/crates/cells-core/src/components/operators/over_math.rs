@@ -325,12 +325,15 @@ pub(crate) fn operand_exprs(
 /// `<math>`s and the operators of this kind written in it, as the
 /// current core's maths fall back to their parent's
 /// (`fallBackToParentStateVariable`). A `<math>` gives them to the maths
-/// written in it too, but not its `format` (INHERITANCE-1.8, #3473).
+/// written in it too, but not its `format` (INHERITANCE-1.8, #3473), and
+/// a list of maths to those it holds (#2986).
 pub(crate) fn gives_math_read(ty: crate::components::ComponentType) -> bool {
     use crate::components::ComponentType as T;
     matches!(
         ty,
         T::Math
+            | T::UntypedList
+            | T::MathList
             | T::Abs
             | T::Sign
             | T::Floor
@@ -367,8 +370,6 @@ pub(crate) fn gives_function_refs(ty: crate::components::ComponentType) -> bool 
                 | T::ExtractMath
                 | T::ArgMin
                 | T::ArgMax
-                | T::UntypedList
-                | T::MathList
                 | T::Evaluate
                 | T::PeriodicSet
                 | T::Matrix
@@ -547,10 +548,15 @@ fn one_input(
             ctx.component_type().tag()
         )));
     }
-    if matches!(children.value, ChildValue::Blank) {
+    // Nothing is the blank, kept in the operator's math (`|＿|`,
+    // VALUES-2.3); no value where the operator is over numbers alone.
+    if matches!(children.value, ChildValue::Blank) && post.is_none() {
         return Ok((Wire::absent(), Wire::absent(), None, (false, false)));
     }
-    let read = reading(ctx, &children.nodes);
+    let read = match children.value {
+        ChildValue::Blank => Some(crate::sym::ParseOpts::default()),
+        _ => reading(ctx, &children.nodes),
+    };
     // One value, as a `<math>`'s own text: a list outside brackets is the
     // blank, with a warning (LISTS-1.7).
     let source = ctx.reading_one_value(|ctx| -> Result<Source> {
@@ -560,7 +566,9 @@ fn one_input(
             // `parseScientificNotation` and `referencesAreFunctionSymbols`
             // (the current core's operators are maths). Text that does not
             // parse so is read as it is unwritten, which says why.
-            ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
+            ChildValue::Text { .. } | ChildValue::Math | ChildValue::Blank
+                if children.element.is_none() =>
+            {
                 match read.map(|opts| ctx.math_read_with(&children.nodes, opts)) {
                     Some(Ok(id)) => Source::math(id),
                     _ => ctx.value_of(children)?,

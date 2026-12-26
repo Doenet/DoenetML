@@ -760,16 +760,21 @@ impl Emit<'_> {
             .into_iter()
             .map(|(c, list, base, s)| (c, (list, base, slot_to_cell[s.index()])))
             .collect();
-        self.x.components.settings_by_cell = std::mem::take(&mut self.x.settings_slots)
-            .into_iter()
-            .map(|(c, base, cells, of)| {
-                let index = cells
+        let settings = std::mem::take(&mut self.x.settings_slots);
+        let chosen = std::mem::take(&mut self.x.chosen_slots);
+        [self.x.components.settings_by_cell, self.x.components.chosen] =
+            [settings, chosen].map(|slots| {
+                slots
                     .into_iter()
-                    .map(|(s, neg)| (slot_to_cell[s.index()], neg))
-                    .collect();
-                (c, crate::document::ChosenSettings { base, index, of })
-            })
-            .collect();
+                    .map(|(c, base, cells, of)| {
+                        let index = cells
+                            .into_iter()
+                            .map(|(s, neg)| (slot_to_cell[s.index()], neg))
+                            .collect();
+                        (c, crate::document::ChosenSettings { base, index, of })
+                    })
+                    .collect()
+            });
         // The style overrides written as a reference, which the document
         // reads by component (#3010).
         let overrides = &self.x.compiled.plans.style_overrides;

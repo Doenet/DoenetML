@@ -123,6 +123,8 @@ pub(crate) struct Elem {
     /// it, read as a reference to it is, and never among the children it
     /// draws.
     pub(crate) value: bool,
+    /// The value of a repeat's iteration, which `valueName` names.
+    pub(crate) iteration_value: bool,
     /// For a repeat rebuilt from another's DoenetML (COPIES-1.10: a copy of
     /// a repeat, `copy="$r"` or a bare `$r`), that repeat's node: its body
     /// is outlined from that node's children, and an attribute the element
@@ -133,12 +135,14 @@ pub(crate) struct Elem {
 
 impl Elem {
     /// Whether it is the index outlining made in an iteration, the only
-    /// component of that role it makes: not a clone of one an author wrote,
-    /// which has no node either.
+    /// component of that role it makes besides the iteration's value, a
+    /// sequence's entry (#4470): not a clone of one an author wrote, which
+    /// has no node either.
     pub(crate) fn is_iteration_index(&self) -> bool {
         self.component_type.plays(crate::components::Role::Index)
             && self.written() == NodeId::NONE
             && !self.cloned
+            && !self.iteration_value
             && self.extend.is_none()
     }
 
@@ -167,6 +171,15 @@ impl Elem {
         }
     }
 
+    /// Whether the element is a list over a value settled again in a copied
+    /// container (`Outlining::settle_clones`), from its source's DoenetML.
+    pub(crate) fn list_whole_again(&self) -> bool {
+        self.node == NodeId::NONE
+            && self.source != NodeId::NONE
+            && self.extend.is_none()
+            && super::record::is_list_whole(self.component_type)
+    }
+
     /// This element as its box: an `_error` element
     /// with its node and name, and no props, children, body or extend.
     pub(crate) fn as_box(&self) -> Elem {
@@ -184,6 +197,7 @@ impl Elem {
             body: Body::Plain,
             clones_pending: false,
             value: self.value,
+            iteration_value: self.iteration_value,
         }
     }
 }
@@ -323,12 +337,18 @@ impl ElemPlan {
     /// Whether a point list's children are made from what it extends: the
     /// points of the list prop it extends (`from`), or copies of the
     /// children of the point list it copies; else its entries are its
-    /// own, each a row (ADR 0041, decision 4). A copy, `copy` the kind the
-    /// element is, holds the points it was planned with as its own: what
-    /// changes one doesn't reach its source (COPIES-1.1).
+    /// own, each a row (ADR 0041, decision 4), as those of one that
+    /// holds clones are. A copy, `copy` the kind the element is, holds the
+    /// points it was planned with as its own: what changes one doesn't
+    /// reach its source (COPIES-1.1, #4438).
     pub(crate) fn points_from_elsewhere(&self, copy: crate::dast::CopyKind) -> bool {
-        let holds = copy.unlinked() && self.list.count().is_some();
+        let holds = copy.unlinked() && self.list.count().is_some() || self.own_rows();
         self.from.is_some() || self.extend.is_some() && !holds
+    }
+
+    /// Whether its entries are components of its own template, each a row.
+    fn own_rows(&self) -> bool {
+        (self.entry_elems.iter()).any(|(_, x)| matches!(x, EntryOf::Elem(_)))
     }
 
     /// The plan of a box, and of an element not planned: nothing.

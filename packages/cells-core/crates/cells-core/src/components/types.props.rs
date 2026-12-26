@@ -1407,6 +1407,8 @@ impl ComponentType {
                 ("from", Is(Number)),
                 ("to", Is(Number)),
                 ("step", Is(Number)),
+                ("nineSteps", Is(Number)),
+                ("tenth", Is(Number)),
                 ("maxNumber", Is(Integer)),
                 ("span", Is(Number)),
                 ("spanSteps", Is(Number)),

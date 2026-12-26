@@ -97,7 +97,7 @@ pub(in crate::build) enum BuiltSource {
     Alias(SlotId),
     /// Operator over `op_inputs[start..start + n]`; for a vector operator,
     /// the head (output 0).
-    Op(Box<PlannedOp>, OpInputIdx, u8),
+    Op(Box<PlannedOp>, OpInputIdx, u16),
     /// Output `k` of the vector instruction headed at `head`.
     VecOut(SlotId, u8),
 }
@@ -174,6 +174,11 @@ pub(in crate::build) struct Builder<'c> {
     /// names (`ComponentTable::settings_by_cell`).
     #[allow(clippy::type_complexity)]
     pub(in crate::build) settings_slots:
+        Vec<(CompIdx, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
+    /// The same of each stand-in an `extend` is made from
+    /// (`ComponentTable::chosen`).
+    #[allow(clippy::type_complexity)]
+    pub(in crate::build) chosen_slots:
         Vec<(CompIdx, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
     /// The slots of given numbers written as exact ones, `1/2`, each with
     /// the text its math is read from (ADR 0141).
@@ -270,6 +275,14 @@ pub(in crate::build) struct Builder<'c> {
     /// Each stand-in for whichever item an index from a value names, and
     /// that index.
     pub(in crate::build) index_stand_ins: Vec<(CompIdx, SlotId)>,
+    /// By an `extend` that names a component by an index from a value, the
+    /// stand-in for whichever it is, None where it names none.
+    pub(in crate::build) extend_stand_ins: HashMap<(RefId, ScopeId), Option<CompIdx>>,
+    /// The index each of these goes by.
+    pub(in crate::build) stand_in_index: HashMap<CompIdx, SlotId>,
+    /// Whether the stand-ins have their sources: one made since takes its
+    /// own at once.
+    pub(in crate::build) stand_ins_done: bool,
     /// By a reactive choice standing for the one component each case
     /// shows (CHOICES-1.5), the stand-in made for it.
     pub(in crate::build) shown_stand_ins: HashMap<CompIdx, CompIdx>,
@@ -372,6 +385,11 @@ pub(in crate::build) struct Expanded<'c> {
     /// names (`ComponentTable::settings_by_cell`).
     #[allow(clippy::type_complexity)]
     pub(in crate::build) settings_slots:
+        Vec<(CompIdx, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
+    /// The same of each stand-in an `extend` is made from
+    /// (`ComponentTable::chosen`).
+    #[allow(clippy::type_complexity)]
+    pub(in crate::build) chosen_slots:
         Vec<(CompIdx, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
     /// The slots of given numbers written as exact ones, `1/2`, each with
     /// the text its math is read from (ADR 0141).
@@ -595,6 +613,7 @@ impl<'c> Builder<'c> {
             typed_slots,
             entry_slots,
             settings_slots,
+            chosen_slots,
             exact_texts,
             decimal_slots,
             simplified_slots,
@@ -637,6 +656,7 @@ impl<'c> Builder<'c> {
             typed_slots,
             entry_slots,
             settings_slots,
+            chosen_slots,
             exact_texts,
             decimal_slots,
             simplified_slots,
@@ -892,6 +912,7 @@ impl<'c> Builder<'c> {
             typed_slots: Vec::new(),
             entry_slots: Vec::new(),
             settings_slots: Vec::new(),
+            chosen_slots: Vec::new(),
             exact_texts: Vec::new(),
             decimal_slots: Vec::new(),
             simplified_slots: Vec::new(),
@@ -920,6 +941,7 @@ impl<'c> Builder<'c> {
                 row_of_entry: Default::default(),
                 entry_by_cell: Default::default(),
                 settings_by_cell: Default::default(),
+                chosen: Default::default(),
                 shown_as_value: Default::default(),
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
@@ -964,6 +986,9 @@ impl<'c> Builder<'c> {
             stand_ins: HashMap::default(),
             unsized_stand_ins: HashMap::default(),
             index_stand_ins: Vec::new(),
+            extend_stand_ins: HashMap::default(),
+            stand_in_index: HashMap::default(),
+            stand_ins_done: false,
             shown_stand_ins: HashMap::default(),
             shown: HashMap::default(),
             pick_ordinal: HashMap::default(),
@@ -1730,7 +1755,7 @@ impl<'c> Builder<'c> {
         let pending = std::mem::take(&mut self.pending);
         let mut waiting_refs = Vec::new();
         for &(idx, plan, scope, _) in pending.iter().filter(|p| !p.3) {
-            if !self.waiting.is_empty() && self.waits_for_collects(plan, scope) {
+            if self.waits_for_collects(plan, scope) {
                 waiting_refs.push((idx, plan, scope));
                 continue;
             }
@@ -2067,6 +2092,20 @@ impl<'c> Builder<'c> {
         if prop.is_some_and(|rp| rp.of.prop_is_integer(&rp.name())) {
             return;
         }
+        if let Some((base, cells, of)) = self.chosen_among(p, items, scope) {
+            self.settings_slots.push((c, base, cells, of));
+        }
+    }
+
+    /// The one index of reference `p`'s path that cells give
+    /// ([`Self::index_cells`]), and what it names of `items`.
+    #[allow(clippy::type_complexity)]
+    pub(super) fn chosen_among(
+        &mut self,
+        p: RefId,
+        items: &[Resolved],
+        scope: ScopeId,
+    ) -> Option<(i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)> {
         let of: Vec<Option<CompIdx>> = items
             .iter()
             .map(|item| match item {
@@ -2078,16 +2117,18 @@ impl<'c> Builder<'c> {
                 _ => None,
             })
             .collect();
-        let Some((base, cells)) = self.index_cells(p, scope) else {
-            return;
-        };
-        self.settings_slots.push((c, base, cells, of));
+        let (base, cells) = self.index_cells(p, scope)?;
+        Some((base, cells, of))
     }
 
     /// The one index of reference `p`'s path that cells give (`$r[$i+1]`):
     /// what is added to them, and the slot of each (with `true`,
     /// subtracted). None where there are several such indices.
-    fn index_cells(&mut self, p: RefId, scope: ScopeId) -> Option<(i64, Vec<(SlotId, bool)>)> {
+    pub(super) fn index_cells(
+        &mut self,
+        p: RefId,
+        scope: ScopeId,
+    ) -> Option<(i64, Vec<(SlotId, bool)>)> {
         use crate::compile::ir::Step;
         let mut dynamic = self.compiled.plans.refs[p.index()]
             .steps
@@ -3173,10 +3214,34 @@ impl<'c> Builder<'c> {
     /// for the collects: it is placed after that copy is. An error is left
     /// for its placing.
     fn waits_for_collects(&mut self, plan: RefId, scope: ScopeId) -> bool {
-        let Ok((Resolved::Comp(c), _)) = self.resolve(plan, scope) else {
+        let echo = self.compiled.plans.names_echo(plan);
+        if self.waiting.is_empty() && !echo {
             return false;
-        };
-        self.waiting.iter().any(|w| w.comp == c)
+        }
+        let mut at = self.resolve(plan, scope);
+        for _ in 0..64 {
+            let Ok((Resolved::Comp(c), _)) = at else {
+                return false;
+            };
+            if self.waiting.iter().any(|w| w.comp == c) {
+                return true;
+            }
+            let i = self.comp_instance[c.index()];
+            if !echo || i.is_none() {
+                return false;
+            }
+            // An echo read through an extend of what a collect gathers.
+            let inst = self.instances[i.index()];
+            match self.compiled.plans.templates[inst.template.index()]
+                .row(inst.elem)
+                .extend
+            {
+                Some(q) if self.compiled.plans.names_gathered(q) => return true,
+                Some(q) => at = self.resolve(q, inst.scope),
+                None => return false,
+            }
+        }
+        false
     }
 
     /// Place `$ref` child `c` now, where its turn is still to come and
@@ -3204,9 +3269,8 @@ impl<'c> Builder<'c> {
         component_type: ComponentType,
     ) -> Result<Option<CompIdx>> {
         let (target, _) = self.resolve(p, scope)?;
-        let referent = match target {
-            Resolved::Missing => return Ok(None),
-            target => self.single_component(target, p)?,
+        let Some(referent) = self.extended_component(target, p, scope)? else {
+            return Ok(None);
         };
         // An iteration holding one `$ref` (`<repeat>$m</repeat>`): that
         // component, placed now if its turn is still to come, so it has
@@ -3791,7 +3855,8 @@ impl<'c> Builder<'c> {
         })
     }
 
-    /// An operator source over `inputs` (at most 255).
+    /// An operator source over `inputs`: as many as a list of a sampler's
+    /// values reads.
     pub(in crate::build) fn op_source(&mut self, spec: OpSpec, inputs: &[SlotId]) -> BuiltSource {
         self.planned_source(PlannedOp::Spec(spec), inputs)
     }
@@ -3803,7 +3868,7 @@ impl<'c> Builder<'c> {
     ) -> BuiltSource {
         let start = OpInputIdx::from_index(self.op_inputs.len());
         self.op_inputs.extend_from_slice(inputs);
-        BuiltSource::Op(Box::new(op), start, byte(inputs.len()))
+        BuiltSource::Op(Box::new(op), start, crate::limits::two_bytes(inputs.len()))
     }
 
     pub(in crate::build) fn op_slot(

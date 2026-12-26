@@ -110,13 +110,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
             Kind::Numeric => None,
             _ => Some(over_math::operand_exprs(ctx, &pieces)?),
         };
+        let maths = exprs.is_some()
+            && (pieces.iter()).any(|p| ctx.entry_kind(p) != Some(ValueKind::Number));
         let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;
         // The numbers, in consecutive hidden ports: the scan's head, then
         // each output after it.
         let scan_head = Source::vector(op, args);
         let head = wiring.hidden(scan_head);
         let numbers = wiring.outputs(head, n);
-        let entries = (0..n)
+        let mut entries: Vec<Wire> = (0..n)
             .map(|k| match &exprs {
                 None => Wire::own(numbers[k]),
                 Some(exprs) => {
@@ -141,7 +143,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
                 }
             })
             .collect();
-        wiring.set_entries(entries);
         if !counts.is_empty() {
             let cap = ctx.live_cap();
             let mut live = live_count(&mut wiring, cap, n_pieces - cap, &counts);
@@ -152,9 +153,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
                 let less = wiring.hidden(Source::computed(OpSpec::Sub, vec![live, one]));
                 live = wiring.hidden(Source::computed(OpSpec::Max, vec![zero, less]));
             }
+            // Past them nothing, not a sum of maths with a blank in it: a
+            // sum of numbers is blank there already.
+            let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+            entries = (entries.into_iter().enumerate())
+                .map(|(k, entry)| {
+                    if !maths || k < n_pieces - cap {
+                        return entry;
+                    }
+                    let none = Source::computed_k(OpSpec::Lt, live, (k + 1) as f64);
+                    let none = wiring.hidden(none);
+                    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, none, 1.0));
+                    let entry = wiring.hidden_wire(entry);
+                    let vec = OpSpec::Vec(VecOp::Choose { n: 2 });
+                    Source::computed(vec, vec![pick, entry, missing]).into()
+                })
+                .collect();
             wiring.set_live(live);
             live_len = Wire::own(live);
         }
+        wiring.set_entries(entries);
     }
     wiring.set_planned(Planned {
         numComponents: live_len,

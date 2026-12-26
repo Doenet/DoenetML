@@ -11,7 +11,7 @@ use crate::program::ValueType;
 use super::elements::{Contract, Props, atom_prop_name, props};
 use super::graph::insert_text_style;
 use super::read::{BLANK, Reader, prop_cell};
-use super::values::{embedded_input, format_number_decimals, md_rows, number_latex};
+use super::values::{embedded_input, md_rows, number_latex};
 
 /// Whether the cell of `c`'s prop `name` holds text (the bridge's
 /// `cell_holds(cell) === "text"`).
@@ -57,7 +57,7 @@ fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
         return false;
     };
     let mut root = c;
-    while let Some(r) = doc.components.referent(root) {
+    while let Some(r) = doc.referent(root) {
         root = r;
     }
     if doc.written_tag(root) == Some("number") {
@@ -462,18 +462,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "integer",
             with(|r, c| {
-                let decimals = r.doc.attr_through(c, "displayDecimals");
-                let text = match prop_cell(r.doc, c, "value") {
-                    None => format_number_decimals(f64::NAN, decimals),
-                    Some(cell) => {
-                        if r.missing_cell(cell) {
-                            BLANK.into()
-                        } else {
-                            format_number_decimals(r.cell(cell), decimals)
-                        }
-                    }
-                };
-                let mut out = props([("text", text.into())]);
+                let mut out = props([("text", number_text(r, c).into())]);
                 insert_text_style(r, c, &mut out);
                 out
             }),

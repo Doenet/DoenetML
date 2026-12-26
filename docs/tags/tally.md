@@ -265,12 +265,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "categories=\"\""'
             - 'after the load: unexpected info doenet-i0050 at "<tally categories=\"\">1 2 1</tally>"'
-    cells:
-        ref: "#4216"
-        reason: "the counts are right, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "categories=\"\""'
 ```
 
 ```yaml case

@@ -488,8 +488,11 @@ impl<'c> Builder<'c> {
         if !def.for_variants.is_empty()
             && let Some(name) = self.variant_name(scope, t, e)
         {
+            // One that names it twice is picked twice (#3902).
             let mut options: Vec<usize> = (0..n)
-                .filter(|&b| def.for_variants[b].contains(&name))
+                .flat_map(|b| def.for_variants[b].iter().map(move |v| (b, v)))
+                .filter(|&(_, v)| *v == name)
+                .map(|(b, _)| b)
                 .collect();
             if !options.is_empty() {
                 if num_to_select > 1 {
@@ -564,6 +567,13 @@ impl<'c> Builder<'c> {
                 self.stand_in_sources(ic, &members, choice, None);
             }
         }
+        self.stand_ins_done = true;
+        self.index_stand_in_sources();
+    }
+
+    /// Sources of the stand-ins made since the last call for whichever item
+    /// an index from a value names.
+    fn index_stand_in_sources(&mut self) {
         for (w, index) in std::mem::take(&mut self.index_stand_ins) {
             let members = self.stand_ins[&w].clone();
             let scope = self.components.scope[w.index()];
@@ -573,6 +583,39 @@ impl<'c> Builder<'c> {
             let none = self.op_slot(OpSpec::Not, &[some], scope);
             self.stand_in_sources(w, &members, index, Some(none));
         }
+    }
+
+    /// The component `target`, which the `extend` planned as `p` names from
+    /// `scope`, is; by an index from a value, a stand-in for whichever item
+    /// it is, one for all that read it. None where it names nothing.
+    pub(super) fn extended_component(
+        &mut self,
+        target: Resolved,
+        p: RefId,
+        scope: ScopeId,
+    ) -> Result<Option<CompIdx>> {
+        let (index, items) = match target {
+            Resolved::Missing => return Ok(None),
+            Resolved::Chosen { index, items } => (index, items),
+            target => return self.single_component(target, p).map(Some),
+        };
+        if let Some(&w) = self.extend_stand_ins.get(&(p, scope)) {
+            return Ok(w);
+        }
+        // What a renderer reads through it goes by one index alone.
+        let target = match self.index_cells(p, scope) {
+            Some(_) => self.chosen_component(index, items, p, self.root, scope)?,
+            None => Resolved::Chosen { index, items },
+        };
+        let w = match target {
+            Resolved::Missing => None,
+            target => Some(self.single_component(target, p)?),
+        };
+        self.extend_stand_ins.insert((p, scope), w);
+        if self.stand_ins_done {
+            self.index_stand_in_sources();
+        }
+        Ok(w)
     }
 
     /// The stand-in for whichever of `items` the cell `index` names, whole
@@ -606,7 +649,8 @@ impl<'c> Builder<'c> {
             return Ok(Resolved::Missing);
         };
         let ty = self.components.component_type[first.index()];
-        if !crate::components::types::chosen_by_index(ty)
+        // An `extend`'s holds what it shows itself.
+        if parent != self.root && !crate::components::types::chosen_by_index(ty)
             || members
                 .iter()
                 .any(|&m| self.components.component_type[m.index()] != ty)
@@ -645,6 +689,10 @@ impl<'c> Builder<'c> {
         };
         self.stand_ins.insert(w, members);
         self.index_stand_ins.push((w, index));
+        self.stand_in_index.insert(w, index);
+        if let Some((base, cells, of)) = self.chosen_among(plan, &items, scope) {
+            self.chosen_slots.push((w, base, cells, of));
+        }
         Ok(Resolved::Comp(w))
     }
 

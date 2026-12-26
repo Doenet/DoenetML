@@ -7,7 +7,7 @@
 mod common;
 
 use cells_core::Document;
-use cells_core::testing::test_utils::{load, load_error};
+use cells_core::testing::test_utils::load;
 use common::{close, set, type_into};
 
 /// Type into `input` and submit `answer`.
@@ -95,13 +95,26 @@ fn a_proof_has_no_composed_title() {
     assert_eq!(doc.section_title(doc.resolve_path("pf").unwrap()), None);
 }
 
+/// The flag given by an input is followed (#3010), and what sets the
+/// section's weight leaves the input as it is.
 #[test]
-fn section_flags_must_be_literals() {
-    let (code, m) = load_error(r#"<booleanInput name="b"/><section aggregateScores="$b"/>"#);
-    assert!(
-        code == "cells-unsupported" && m.contains("aggregateScores"),
-        "{code} {m}"
-    );
+fn a_section_flag_by_a_reference_is_followed_and_not_written_through() {
+    let mut doc = load(
+        r#"<booleanInput name="b" prefill="true"/><section name="s" aggregateScores="$b"><answer>1</answer></section>
+        <updateValue name="u" target="$s.weight" newValue="7" type="number"/>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.value("s", "aggregateScores"), Some(1.0));
+    let u = doc.resolve_path("u").unwrap();
+    doc.act(u, "updateValue", &[]);
+    assert_eq!(doc.value("b", "value"), Some(1.0));
+    assert_eq!(doc.value("s", "weight"), Some(7.0));
+    let b = doc.resolve_path("b").unwrap();
+    let at = doc.component_type(b).prop_index("value").unwrap();
+    let cell = doc.comp_cells(b)[at];
+    doc.request(&[cells_core::tick::Request { cell, value: 0.0 }]);
+    assert_eq!(doc.value("s", "aggregateScores"), Some(0.0));
+    assert_eq!(doc.value("s", "weight"), Some(0.0));
 }
 
 /// A section with nothing to score has full credit but no progress, so

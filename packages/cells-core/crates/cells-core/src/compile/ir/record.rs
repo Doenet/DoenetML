@@ -649,10 +649,15 @@ impl Record {
             }
         }
         if rw.same_template() {
-            // The components written in a list that is copied are the
-            // copy's clones of them (#4438).
-            if let Content::List(pieces) = &mut self.children.content {
-                rebase_pieces(pieces, rw);
+            // Its text's nodes are read where they are written; a sole
+            // reference and a list's items name the copy's own (#4438).
+            match &mut self.children.content {
+                Content::List(pieces) => rebase_pieces(pieces, rw),
+                Content::Value(ValueChildren {
+                    value: ChildValue::Reference(p),
+                    ..
+                }) => rw.reference(p),
+                _ => {}
             }
             return Lost::default();
         }
@@ -862,8 +867,10 @@ impl Reader<'_> {
             });
         }
         // A repeat rebuilt in a copy of a container that counts its own:
-        // its source's DoenetML, read where it sits (#4645).
-        if self.rebuilt_counts_its_own(t, e) {
+        // its source's DoenetML, read where it sits (#4645). So is a list
+        // over a value settled again in one.
+        if self.rebuilt_counts_its_own(t, e) || self.outlined(t).elems[e.index()].list_whole_again()
+        {
             let n_warnings = ar.warnings.len();
             let record = self.parse_node_record(ar, t, scope, source, planned_as);
             ar.warnings.truncate(n_warnings);
@@ -2180,18 +2187,7 @@ impl Reader<'_> {
                             && decl.name == "credit" =>
                     {
                         let tag = d.str(node).to_string();
-                        let mut warning = crate::diagnostics::Diagnostic::warning(
-                            "doenet-w0271",
-                            Some(node),
-                            format!(
-                                "The `credit` `{text}` is not a number, so this `<{tag}>` gives no credit. Write a number from 0 to 1."
-                            ),
-                        );
-                        warning.attribute = Some("credit".to_string());
-                        warning.args = crate::diagnostics::texts(vec![
-                            ("value", text),
-                            ("componentType", tag),
-                        ]);
+                        let warning = crate::diagnostics::credit_not_a_number(node, tag, text);
                         // The record is read again where its element is
                         // planned: one warning.
                         if !ar
@@ -2222,6 +2218,9 @@ impl Reader<'_> {
                     r if decl.name == "target" => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
                     r => {
                         let v = blank_on_bad_math(ar, r)?;
+                        if decl.name == "credit" {
+                            self.warn_credit_of_blank(ar, t, node, &v);
+                        }
                         AttrValue::Scalar(self.number_of_text_ref(ar, t, v))
                     }
                 }
@@ -2754,6 +2753,13 @@ pub(in crate::compile) fn made_by_reference(d: &crate::dast::Dast, node: NodeId)
         let name = d.attr_name(a);
         name.eq_ignore_ascii_case("extend") || name.eq_ignore_ascii_case("copyWithState")
     })
+}
+
+/// Whether type `ty` is a list over a value: maths', texts' or booleans'.
+pub(in crate::compile) fn is_list_whole(ty: ComponentType) -> bool {
+    crate::components::values::over_value::is_over_value(ty)
+        || ty.plays(Role::WrittenTexts)
+        || ty.plays(Role::WrittenBooleans)
 }
 
 #[cfg(test)]

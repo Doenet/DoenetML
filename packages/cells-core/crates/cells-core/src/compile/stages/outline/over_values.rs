@@ -126,11 +126,13 @@ impl Outlining<'_> {
             self.restep_extended_entries();
         }
         self.hold_clones_of_lists(&mut settled);
+        self.settle_clones(&mut settled);
         // A container copy holding a clone of one (`<section
         // extend="$s"/>`) is refused, as one holding a repeat is: a
         // repeat-like element no clone stands for (ADR 0041, step 4), its
         // count keyed by a node a clone has none of. The clones are made
-        // before the settling, so the copy is boxed here.
+        // before the settling, so the copy is boxed here. One settled
+        // just above is a list of its own.
         for t in 0..self.settled.templates.len() {
             let t = TemplateId::from_index(t);
             for e in ElemId::below(self.outlined(t).elems.len()) {
@@ -172,6 +174,54 @@ impl Outlining<'_> {
                         "{tag} over a math value inside a copied container"
                     )),
                 );
+            }
+        }
+    }
+
+    /// Settle again each clone a container copy holds of a list in
+    /// `settled` whose content is a reference: read from the DoenetML of
+    /// the list it is a clone of, by what the reference names where the
+    /// clone stands, as a cloned collect is (#3868). Each settled joins
+    /// `settled`, as a clone of it can be next.
+    fn settle_clones(&mut self, settled: &mut HashSet<(TemplateId, ElemId)>) {
+        loop {
+            let mut clones = Vec::new();
+            for t in (0..self.settled.templates.len()).map(TemplateId::from_index) {
+                for (ei, el) in self.outlined(t).elems.iter().enumerate() {
+                    let e = ElemId::from_index(ei);
+                    let Some(ep) = el.extend.filter(|_| el.cloned) else {
+                        continue;
+                    };
+                    let plan = &self.ar.refs[ep.index()];
+                    if let ([Step::Elem(c)], 0, None) = (&plan.steps[..], plan.hops, plan.prop)
+                        && settled.contains(&(t, *c))
+                        && !settled.contains(&(t, e))
+                    {
+                        clones.push((t, e, *c));
+                    }
+                }
+            }
+            let before = settled.len();
+            for (t, e, c) in clones {
+                let source = self.source_node(t, c);
+                let root = self.work.clones.of.get(&(t, e)).map(|&(_, root)| root);
+                let Some(root) = root.filter(|_| source != NodeId::NONE) else {
+                    continue;
+                };
+                let was = self.outlined(t).elems[e.index()].clone();
+                self.outlined_mut(t).elems[e.index()].source = source;
+                if self.settle_over_value(t, e) {
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.cloned = false;
+                    self.work.clones.of.remove(&(t, e));
+                    self.work.clones.rebuilt.insert((t, e), root);
+                    settled.insert((t, e));
+                } else {
+                    self.outlined_mut(t).elems[e.index()] = was;
+                }
+            }
+            if settled.len() == before {
+                break;
             }
         }
     }
@@ -223,6 +273,15 @@ impl Outlining<'_> {
                 let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
                     continue;
                 };
+                // The values a choice input of several has chosen, by their
+                // name or its own (#3984).
+                if self.rd().live_sequence(&self.ar, t, p).is_some() {
+                    crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.component_type = positions;
+                    el.planned_as = positions;
+                    continue;
+                }
                 let plan = &self.ar.refs[p.index()];
                 if plan.prop.is_some()
                     || !plan.entries.is_empty()
@@ -584,6 +643,31 @@ impl Outlining<'_> {
     /// value of its own, the list of its pieces, an essential math cell,
     /// so a write may change its count. Returns the lists made so.
     fn settle_written_lists(&mut self) -> HashSet<(TemplateId, ElemId)> {
+        let mut made = HashSet::default();
+        for (t, x) in self.lists_written_whole() {
+            if made.contains(&(t, x)) {
+                continue;
+            }
+            let el = &self.outlined(t).elems[x.index()];
+            let Some(over) = whole_type(el.component_type) else {
+                continue;
+            };
+            let Some(copied) = self.whole_pieces(t, x) else {
+                continue;
+            };
+            if let Some(node) = copied {
+                self.outlined_mut(t).elems[x.index()].extend = None;
+                self.settled.copied_lists.insert((t, x), node);
+            }
+            self.make_over_value(t, x, over);
+            made.insert((t, x));
+        }
+        made
+    }
+
+    /// The lists a write to a whole list lands on
+    /// ([`Self::settle_written_lists`]), a list as often as it is written.
+    pub(super) fn lists_written_whole(&mut self) -> Vec<(TemplateId, ElemId)> {
         let d = self.dast;
         let mut writers: Vec<(TemplateId, ElemId, NodeId)> = Vec::new();
         for (ti, tpl) in self.settled.templates.iter().enumerate() {
@@ -613,7 +697,7 @@ impl Outlining<'_> {
                 }
             }
         }
-        let mut made = HashSet::default();
+        let mut lists = Vec::new();
         for (t, e, m) in writers {
             let scope = self.outlined(t).elems[e.index()].name_scope;
             let rd = Reader::new(self.dast, &self.settled);
@@ -642,28 +726,9 @@ impl Outlining<'_> {
             // extends (#4106): that list is the one written, and the
             // extend is settled over the same value.
             // A wrapper of one written is its component (LISTS-2.4).
-            let mut lists = Vec::new();
             self.lists_written(t, x, 0, &mut lists);
-            for (t, x) in lists {
-                if made.contains(&(t, x)) {
-                    continue;
-                }
-                let el = &self.outlined(t).elems[x.index()];
-                let Some(over) = whole_type(el.component_type) else {
-                    continue;
-                };
-                let Some(copied) = self.whole_pieces(t, x) else {
-                    continue;
-                };
-                if let Some(node) = copied {
-                    self.outlined_mut(t).elems[x.index()].extend = None;
-                    self.settled.copied_lists.insert((t, x), node);
-                }
-                self.make_over_value(t, x, over);
-                made.insert((t, x));
-            }
         }
-        made
+        lists
     }
 
     /// Whether list `x` of template `t` can be one over a value of its own:
@@ -1057,8 +1122,9 @@ impl Outlining<'_> {
         if self.tables[t.index()].is_box(e) {
             return false;
         }
+        let node = self.source_node(t, e);
         let el = &self.outlined(t).elems[e.index()];
-        let (node, name_scope, ty) = (el.node, el.name_scope, el.component_type);
+        let (name_scope, ty) = (el.name_scope, el.component_type);
         let Some(over) = whole_type(ty) else {
             return false;
         };

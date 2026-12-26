@@ -4024,13 +4024,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "convertBoolean=\"\""'
             - 'after the load: unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#4615"
-        reason: 'convertBoolean="" is read as true, with no warning'
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "convertBoolean=\"\""'
-            - 'after the load: no warning at "$b"'
 ```
 
 ```yaml case

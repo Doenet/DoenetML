@@ -39,6 +39,16 @@ spec! {
         expect { "r.count" = 1, "r[1].m.value" = 3 }
     }
 
+    // Without a `from` they count back from `to`, by `step` or by 1.
+    case "to and length with no from count back from to" {
+        doenet r#"<numberInput name="n" value="3"/>
+                  <repeatForSequence name="r" to="10" length="$n" valueName="v"><number name="m">$v</number></repeatForSequence>
+                  <repeatForSequence name="s" to="10" step="2" length="$n" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
+        expect { "r.count" = 3, "r[1].m.value" = 8, "r[3].m.value" = 10, "s[1].m.value" = 6, "s[3].m.value" = 10 }
+        request { "n.value" = 2 }
+        expect { "r.count" = 2, "r[1].m.value" = 9, "r[2].m.value" = 10, "s[1].m.value" = 8 }
+    }
+
     case "an extend takes the length it is given" {
         doenet r#"<numberInput name="n" value="3"/>
                   <repeatForSequence name="r" from="2" length="$n" valueName="v"><number name="m">$v</number></repeatForSequence>
@@ -50,9 +60,13 @@ spec! {
         expect { "e.count" = 1, "e[1].m.value" = 2 }
     }
 
-    case "no to and no length: no iterations" {
-        doenet r#"<repeatForSequence name="r"><number name="m">1</number></repeatForSequence>"#;
-        expect { "r.count" = 0 }
+    case "no to and no length: ten iterations, as a sequence has ten values" {
+        doenet r#"<numberInput name="n" value="2"/>
+                  <repeatForSequence name="r"><number name="m">1</number></repeatForSequence>
+                  <repeatForSequence name="s" from="$n" step="3" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
+        expect { "r.count" = 10, "s.count" = 10, "s[10].m.value" = 29 }
+        request { "n.value" = 5 }
+        expect { "s.count" = 10, "s[1].m.value" = 5 }
     }
 
     // As a `<sequence>` counts it, and as the current core does: what

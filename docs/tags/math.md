@@ -369,11 +369,6 @@ expectedFailures:
         reason: "an extend's referencesAreFunctionSymbols naming a math is ignored: h x"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2986"
-        reason: "an extend writing referencesAreFunctionSymbols keeps its referent's reading of the content: h x and h(x) as they were"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

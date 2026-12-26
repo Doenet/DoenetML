@@ -734,6 +734,7 @@ impl Outlining<'_> {
             };
             if let Some(vn) = name_of(self, "valueName") {
                 let x = self.add_synthetic(sub, value_type, vn);
+                self.outlined_mut(sub).elems[x.index()].iteration_value = true;
                 if !own_names(self, "valueName") {
                     from_source.push(x);
                 }
