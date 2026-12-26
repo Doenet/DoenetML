@@ -731,23 +731,23 @@ steps:
 expectedFailures:
     cells:
         ref: "#3767"
-        reason: "a shuffle of components is not extended where one of them is made by an extend, and one of its components is not shown by an index"
+        reason: "one of the components a shuffle orders is not shown by an index"
         fails:
-            - 'after the load: unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after the load: unexpected error cells-unsupported at "$sh2['
             - 'after the load: unexpected error cells-unsupported at "$sh['
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$sh2['
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "$sh['
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 2 (submit): unexpected error cells-unsupported at "$sh2['
             - 'after step 2 (submit): unexpected error cells-unsupported at "$sh['
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$sh2['
             - 'after step 3 (typeMath): unexpected error cells-unsupported at "$sh['
-            - 'after step 4 (submit): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "$sh2['
             - 'after step 4 (submit): unexpected error cells-unsupported at "$sh['
-            - 'after step 5 (typeMath): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$sh2['
             - 'after step 5 (typeMath): unexpected error cells-unsupported at "$sh['
             - "after step 6 (submit): shows"
-            - 'after step 6 (submit): unexpected error cells-banned at "<shuffle name=\"sh2\"'
+            - 'after step 6 (submit): unexpected error cells-unsupported at "$sh2['
             - 'after step 6 (submit): unexpected error cells-unsupported at "$sh['
 ```
 

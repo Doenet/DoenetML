@@ -360,12 +360,6 @@ expect:
     shows: "(1, 2) (1, 2) (1, 6) (1, 2) (1, 2) (1, 2) (1, 2) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4)"
     diagnostics:
         - { level: warning, marks: "<point name=\"E\" xs=\"1 2\" displayDigits=\"1\">(5,6)</point>", code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#4459"
-        reason: "a vector default written with `displacement` keeps it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
