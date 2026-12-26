@@ -4116,7 +4116,7 @@ award made by `copy`, on one reached through an `extend` of what holds it, and t
 **Status.** Known violations: #4383 (the JavaScript core: a component the awards read twice, or
 `<considerAsResponses>` names twice, is two responses), #4454 (and in a repeat's first iteration it
 counts one response, not two), #4338 (the cells core doesn't record a reference to a whole
-`<group>`, or one a component in a `<when>` extends, as a response).
+`<group>` as a response).
 
 **Cases.**
 

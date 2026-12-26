@@ -350,21 +350,16 @@ impl Document {
             // What a reader empties (the plain NaN) is the blank, in a
             // number or a text whatever it held (a circle's radius, a
             // vertex's coordinate), as in the current core; what an action
-            // computes with no value (`0/0`) is `NaN`, but where the cell
-            // starts as the blank, as a reload restores it (#4604).
+            // computes with no value (`0/0`) is `NaN`, which a saved state
+            // tells from the blank.
             let types = &self.built.value_types;
-            let defaults = &self.built.structure.essential_defaults;
             if value.is_nan()
                 && crate::program::symbolic_handle(value).is_none()
                 && matches!(
                     types.get(cell.index()),
                     Some(crate::program::ValueType::Number | crate::program::ValueType::Text)
                 )
-                && (checked
-                    || (cell.index().checked_sub(essentials.start))
-                        .filter(|_| essentials.contains(&cell.index()))
-                        .and_then(|k| defaults.get(k))
-                        .is_some_and(|&d| crate::program::is_missing(d)))
+                && checked
             {
                 value = crate::program::MISSING;
             }
