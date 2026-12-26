@@ -2069,7 +2069,7 @@ expect:
 ```yaml case
 name: a copyWithState of a shuffled choice input takes a label and descriptions, and keeps its order
 doenetML: |
-    <choiceInput name="x" shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
+    <choiceInput name="x" shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice><choice>e</choice><choice>f</choice><choice>g</choice><choice>h</choice></choiceInput>
     <choiceInput name="w" copyWithState="$x"><label>Pick one</label><description><p>Some choices</p></description><shortDescription>choices</shortDescription></choiceInput>
     <p name="p">$x.choiceTexts</p><p name="q">$w.choiceTexts</p><p name="r">$w.label</p>
 expect:
