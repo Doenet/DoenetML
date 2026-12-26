@@ -6,9 +6,9 @@
 //! The current core's `<intComma>` is a text: it groups the decimal number
 //! its text begins with and keeps the rest as written, so `1000.50` shows
 //! `1,000.50` and `not a number` itself. Here it is the same: its
-//! children's text, as a `<text>`'s, grouped (`SymKind::GroupedText`). The
-//! separator is English's comma; the current core takes the document's
-//! language's (#3005).
+//! children's text, as a `<text>`'s, grouped (`SymKind::GroupedText`) as
+//! the document's language groups digits, which the host shows by samples
+//! among its words (`number-samples`, #3005), else as English does.
 
 use crate::components::ComponentDef;
 
@@ -62,11 +62,12 @@ mod int_comma {
     use crate::components::define::*;
     use crate::error::Result;
     use crate::program::SymKind;
+    use crate::program::text_ops::ENGLISH_NUMBERS;
 
     component! {
         /// `<intComma>`: its children's text, as a `<text>`'s, with the
-        /// decimal number it begins with grouped in threes by commas and
-        /// the rest as written (`SymKind::GroupedText`).
+        /// decimal number it begins with grouped as the document's language
+        /// does and the rest as written (`SymKind::GroupedText`).
         tags: ["intComma"],
         flags: [copyable],
         value: Text,
@@ -105,7 +106,11 @@ mod int_comma {
             None,
         )?;
         let text = wiring.hidden_wire(text);
-        let value = Wire::computed(OpSpec::Sym(SymKind::GroupedText), vec![text]);
+        // How the document's language writes a number, which the host says.
+        let samples = ctx.host_word("number-samples");
+        let samples = ctx.intern(samples.as_deref().unwrap_or(ENGLISH_NUMBERS));
+        let samples = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(samples))));
+        let value = Wire::computed(OpSpec::Sym(SymKind::GroupedText), vec![text, samples]);
         let (math, number) = crate::components::values::text::math_of_text(
             ctx,
             &mut wiring,
