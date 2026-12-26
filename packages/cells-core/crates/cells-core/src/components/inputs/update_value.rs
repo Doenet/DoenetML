@@ -406,18 +406,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ));
             }
             Some(ValueKind::Point) => {
-                // A list of points is no point (LISTS-1.7, #4120).
+                // A list is no point, whatever its count (LISTS-1.7,
+                // #4120).
                 if let ChildValue::Reference(q) = &v.value
-                    && let Some(n) = ctx.static_points(*q).filter(|&n| n != 1)
+                    && !ctx.ref_list_parts(*q)
+                    && let Some(message) = ctx.list_as_one_value(*q)
                 {
                     let (written, target) = (ctx.ref_written(*q), ctx.ref_written(*p));
-                    if let Some(message) = ctx.list_as_one_value(*q) {
-                        ctx.type_mix(Some(*q), &message);
-                    }
+                    ctx.type_mix(Some(*q), &message);
                     return Err(cannot_act(
-                        "newValuePoints",
+                        "newValueList",
                         &format!(
-                            "its newValue `{written}` is a list of {n} points, and its target `{target}` is one point. Write one of them, as `{written}[1]`."
+                            "its newValue `{written}` is a list, and its target `{target}` is one point. Write one of them, as `{written}[1]`."
                         ),
                         vec![("value", written), ("target", target)],
                     ));

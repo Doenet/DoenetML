@@ -4168,7 +4168,7 @@ action-can-never-act =
         [newValueBoolean] This `<{ $componentType }>` can never act: its `newValue` is true or false, and its target holds a number or math. Write a `newValue` of the target's type.
         [targetBoolean] This `<{ $componentType }>` can never act: its target holds true or false, and its `newValue` is a number, math or text. Write a `newValue` of the target's type.
         [newValuePoint] This `<{ $componentType }>` can never act: its `newValue` is a point, and its target holds a number. Write a `newValue` of the target's type.
-        [newValuePoints] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is a list of points, and its target, `{ $target }`, is one point. Write one of them, as in `{ $value }[1]`.
+        [newValueList] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is a list, and its target, `{ $target }`, is one point. Write one of them, as in `{ $value }[1]`.
         [dimension] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
             [one] { $found } coordinate
            *[other] { $found } coordinates

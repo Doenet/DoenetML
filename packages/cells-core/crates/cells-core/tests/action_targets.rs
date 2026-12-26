@@ -91,6 +91,17 @@ fn a_list_of_points_is_no_point_but_one_of_it_is() {
     };
     let codes: Vec<String> = told(&source("$l")).into_iter().map(|(c, _)| c).collect();
     assert_eq!(codes, ["doenet-w0203", "cells-action-never-acts"]);
+    for points in ["(1,2)", "(1,2,3)", "(1,2,3) (4,5,6)"] {
+        let told = told(&format!(
+            r#"<point name="P">(1,2)</point><list name="l" type="point">{points}</list><updateValue name="u" target="$P" newValue="$l"/>"#
+        ));
+        let codes: Vec<String> = told.into_iter().map(|(c, _)| c).collect();
+        assert_eq!(
+            codes,
+            ["doenet-w0203", "cells-action-never-acts"],
+            "{points}"
+        );
+    }
     for (value, shown) in [("$l[2]", "(4, 5)"), ("$l[3]", "(8, 9)"), ("$Q", "(8, 9)")] {
         let mut doc = load(&source(value)).unwrap();
         assert_eq!(told(&source(value)), [], "{value}");
@@ -98,4 +109,26 @@ fn a_list_of_points_is_no_point_but_one_of_it_is() {
         doc.act(u, "updateValue", &[]);
         assert_eq!(text(&doc, "p"), shown, "{value}");
     }
+}
+
+/// A point a value holds in place refuses the whole write, and once it
+/// doesn't, every point takes its own.
+#[test]
+fn a_list_with_a_held_point_takes_all_of_a_write_or_none() {
+    let mut doc = load(
+        r#"<booleanInput name="bi" prefill="true"/><point name="Q" fixLocation="$bi">(1,2)</point>
+        <list name="l" type="point">(3,4) $Q</list><updateValue name="u" target="$l" newValue="(5,6) (7,8)"/>
+        <updateValue name="odd" target="$l" newValue="(5,6) (1,2,3)"/><p name="p">$l</p>"#,
+    )
+    .unwrap();
+    let u = doc.resolve_path("u").unwrap();
+    let out = doc.act(u, "updateValue", &[]);
+    assert_eq!(text(&doc, "p"), "(3, 4), (1, 2)");
+    assert_eq!(out.warnings.len(), 1);
+    doc.request(&[req(&doc, "bi", "value", 0.0)]);
+    let odd = doc.resolve_path("odd").unwrap();
+    doc.act(odd, "updateValue", &[]);
+    assert_eq!(text(&doc, "p"), "(3, 4), (1, 2)");
+    doc.act(u, "updateValue", &[]);
+    assert_eq!(text(&doc, "p"), "(5, 6), (7, 8)");
 }
