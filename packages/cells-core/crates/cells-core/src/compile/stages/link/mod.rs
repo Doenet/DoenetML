@@ -209,7 +209,18 @@ impl Linking<'_, '_> {
             // or its `value`, which it says nowhere.
             let own_text =
                 || math_text(self.rd, self.ar, self.tables, &planned.given, (rt, re), &s);
-            if let Some((held_by, port)) = held.map(|&port| (None, port)).or_else(own_text) {
+            // A bare extend holds no leaf of its own: each port of it is its
+            // source's, so a copy with state of one starts from that port.
+            let through = || {
+                let same = self.rd.elem(rt, re).planned_as == self.rd.elem(s.t, s.e).planned_as;
+                let port = self.tables[rt.index()].plans[re.index()]
+                    .props
+                    .get(s.port.index());
+                (s.seed && same && matches!(port, Some(Source::Flow(Flow::Alias(_)))))
+                    .then_some((None, s.port))
+            };
+            let held = held.map(|&port| (None, port)).or_else(own_text);
+            if let Some((held_by, port)) = held.or_else(through) {
                 let arg = match (held_by, s.referent) {
                     (Some(r), _) | (None, Referent::Here(r)) => Arg::Elem(r, port),
                     (None, Referent::Path(p, ..)) => Arg::Ref(p, Sel::Port(port.index() as u16)),
@@ -259,13 +270,16 @@ fn math_text(
         if let Some(&port) = given.get(&(t, e)).and_then(|m| m.get(&s.id)) {
             return (t == s.t).then_some((Some(e), port));
         }
-        if let Source::Flow(Flow::MathValue(_)) = source {
+        // Its own, or its source's, which it shares already.
+        if let Source::Flow(Flow::MathValue(_) | Flow::Alias(Arg::Elem(..))) = source {
             if s.port == value {
                 return Some((None, value));
             }
             let own = matches!(
                 plan.props.get(expr.index()),
-                Some(Source::Flow(Flow::MathHandle(..)))
+                Some(Source::Flow(
+                    Flow::MathHandle(..) | Flow::Alias(Arg::Elem(..))
+                ))
             );
             return own.then_some((None, expr));
         }

@@ -61,10 +61,12 @@ component! {
         samples: by_planner { rendered, sampled: curve },
         // A polyline's, as the current core's (`CobwebPolyline` extends
         // `Polyline`): a drag moves no vertex but the one dragged, so
-        // these are its defaults, its vertices as draggable as it is.
+        // these are its defaults. Its vertices are as draggable as it is,
+        // unless `verticesDraggable` says otherwise: false stops every drag,
+        // as no drag moves the whole.
         preserveSimilarity: by_planner { boolean },
         allowDilation: by_planner { boolean },
-        verticesDraggable: by_planner { boolean },
+        verticesDraggable: by_planner { rendered, boolean },
         // Its length, the sum over its edges, and its center, the mean of
         // its vertices, each made only where read (ADR 0127).
         length: by_planner { derived },
@@ -118,6 +120,7 @@ component! {
         defaultPoint: Point,
         numIterationsRequired: Scalar,
         draggable: Flag(true),
+        verticesDraggable: OptFlag,
         hide: Flag(false),
         variable: Math,
     }
@@ -579,10 +582,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     let [variable, curve, xmin, xmax, samples] = function_curve;
     let [length, cx, cy] = measures(ctx, &mut wiring, &attrs, &items);
-    let draggable = wiring.hidden_wire(Wire::scalar(
+    let [draggable, vertices_draggable] = super::drag::flags(
         ctx.draggable(attrs.draggable)?,
-        GivenId::Attr(attr::draggable, 0),
-    ));
+        attr::draggable,
+        attrs.verticesDraggable,
+        attr::verticesDraggable,
+        Props::PORTS.draggable,
+    );
     wiring.set_planned(Planned {
         numPoints: Wire::own(live),
         attractThreshold: Wire::own(threshold),
@@ -596,10 +602,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         numGradedVerticesAdjusted: Wire::own(adjusted),
         fractionCorrectVerticesAdjusted: fraction_adjusted,
         numIterateValues: n_iterates,
-        draggable: Wire::own(draggable),
+        draggable,
         preserveSimilarity: Wire::constant(0.0),
         allowDilation: Wire::constant(1.0),
-        verticesDraggable: Wire::own(draggable),
+        verticesDraggable: vertices_draggable,
         length,
         cx,
         cy,

@@ -325,12 +325,15 @@ pub(crate) fn operand_exprs(
 /// `<math>`s and the operators of this kind written in it, as the
 /// current core's maths fall back to their parent's
 /// (`fallBackToParentStateVariable`). A `<math>` gives them to the maths
-/// written in it too, but not its `format` (INHERITANCE-1.8, #3473).
+/// written in it too, but not its `format` (INHERITANCE-1.8, #3473), and
+/// a list of maths to those it holds (#2986).
 pub(crate) fn gives_math_read(ty: crate::components::ComponentType) -> bool {
     use crate::components::ComponentType as T;
     matches!(
         ty,
         T::Math
+            | T::UntypedList
+            | T::MathList
             | T::Abs
             | T::Sign
             | T::Floor
@@ -367,8 +370,6 @@ pub(crate) fn gives_function_refs(ty: crate::components::ComponentType) -> bool 
                 | T::ExtractMath
                 | T::ArgMin
                 | T::ArgMax
-                | T::UntypedList
-                | T::MathList
                 | T::Evaluate
                 | T::PeriodicSet
                 | T::Matrix

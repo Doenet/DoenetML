@@ -872,7 +872,7 @@ impl Engine {
         self.push(e)
     }
 
-    fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
+    pub(super) fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
         }

@@ -1798,25 +1798,41 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "$s[3].d.h"'
             - 'after step 4 (typeMath): no info at "$s[3].dd.h"'
     cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index that may pass a repeat's end says so while it does not"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index past the iterations an input decides, decided at compile and kept"
         fails:
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$r[3].d.h"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$r[3].d.h"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[3].d.h"'
-            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - 'after step 6 (reload): unexpected info doenet-i0054 at "$r[3].d.h"'
-            - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 6 (reload): unexpected info doenet-i0054 at "$r[3].dd.h"'
+            - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].dd.h"'
+```
+
+```yaml case
+principle: COPIES-1.1
+name: a value typed into a name inside a copy in an iteration, from outside the repeat, stays with that copy, through a reload
+doenetML: |
+    <list name="l" type="math"><number name="h">5</number> 2</list>
+    <list name="c" copy="$l"/>
+    <repeatForSequence name="r" length="2"><list name="d" copy="$c"/><list name="dd" copy="$d"/></repeatForSequence>
+    <mathInput name="i" bindValueTo="$r[2].d.h"/><mathInput name="k" bindValueTo="$r[1].dd.h"/>
+    <p>$l | $c | $r[1].d.h $r[1].dd.h $r[2].d.h $r[2].dd.h</p>
+expect: { shows: "5, 2 5, 2 5, 25, 2, 5, 25, 2 [5][5] 5, 2 | 5, 2 | 5 5 5 5" }
+steps:
+    - { do: typeMath, name: i, value: "9", expect: { shows: "5, 2 5, 2 5, 25, 2, 9, 25, 2 [9][5] 5, 2 | 5, 2 | 5 5 9 5" } }
+    - { do: typeMath, name: k, value: "8", expect: { shows: "5, 2 5, 2 5, 28, 2, 9, 25, 2 [9][8] 5, 2 | 5, 2 | 5 8 9 5" } }
+    - { do: reload, expect: { shows: "5, 2 5, 2 5, 28, 2, 9, 25, 2 [9][8] 5, 2 | 5, 2 | 5 8 9 5" } }
 ```
 
 ```yaml case

@@ -156,6 +156,20 @@ impl Engine {
         self.push(e)
     }
 
+    /// Whether `text` is one math read with `a` or with `b`.
+    pub fn reads_alike(
+        &mut self,
+        text: &str,
+        a: Option<&ParseOpts>,
+        b: Option<&ParseOpts>,
+    ) -> bool {
+        let mut read = |opts: Option<&ParseOpts>| match opts {
+            None => self.convert_text(text).ok(),
+            Some(o) => o.convert_blank(text).ok(),
+        };
+        a == b || read(a).is_some_and(|x| read(b) == Some(x))
+    }
+
     /// [`Engine::parse_tree`], the text read with `opts`.
     pub fn parse_tree_as<L: Leaf>(
         &mut self,
