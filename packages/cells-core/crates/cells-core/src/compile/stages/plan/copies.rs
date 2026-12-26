@@ -2039,13 +2039,9 @@ impl<'a> Planning<'a> {
         let mt = self.rd.own_math_text(nodes, read)?;
         // Text that names something is read by what it names.
         let text = mt.src().text(self.rd.dast);
-        let tree = |opts: Option<&crate::sym::ParseOpts>| {
-            (crate::sym::Engine::new().parse_tree_as::<u32>(text.trim(), opts)).ok()
-        };
         let ours = mt.read.as_ref().and_then(|r| r.opts.as_ref());
         let alike = mt.macros.is_empty()
-            && (ours == theirs.as_ref()
-                || tree(ours).is_some_and(|ours| Some(ours) == tree(theirs.as_ref())));
+            && crate::sym::Engine::new().reads_alike(text.trim(), ours, theirs.as_ref());
         let (scope, as_written) = (row.name_scope, (row.component_type, row.node));
         let math = (self.rd).parse_math(&mut self.ar, rt, scope, as_written, &mt)?;
         Ok(Some((math, alike)))
