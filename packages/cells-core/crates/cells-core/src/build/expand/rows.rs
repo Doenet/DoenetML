@@ -20,7 +20,7 @@ impl<'c> Builder<'c> {
             // iteration, no rows; each finds the piece it comes from.
             let ty = self.components.component_type[comp.index()];
             if ty.is_over_value()
-                || ty == ComponentType::PointListOverIterations
+                || ty.lists_iterations_points()
                 || ty.plays(Role::WrittenTexts)
                 || ty.plays(Role::WrittenBooleans)
             {

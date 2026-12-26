@@ -377,7 +377,7 @@ impl Document {
             let ty = self.component_type(p);
             if ty.plays(Role::ItemList)
                 || is_over_value(ty)
-                || ty == crate::components::ComponentType::PointListOverIterations
+                || ty.lists_iterations_points()
                 || (ty.lists_items() && self.has_display_settings(p))
             {
                 lists.push(p);

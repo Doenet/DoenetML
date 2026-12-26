@@ -100,7 +100,7 @@ impl Planning<'_> {
         plan.props = props;
         // A list shows its points by their own settings after its own
         // (LISTS-1.5).
-        if own_ty == ComponentType::PointListOverIterations {
+        if own_ty.lists_iterations_points() {
             plan.entry_elems = vec![(0, EntryOf::Piece(source))];
         }
         // The item: the point of this iteration of the source, `$r[i]`'s

@@ -1232,7 +1232,8 @@ impl Document {
                 Child::Component(k) if self.never_rendered(k) => continue,
                 // A hidden item is skipped (LISTS-1.1, ADR 0071).
                 Child::Component(k)
-                    if self.hidden_value(k) || crate::view::read::hides(self, k) =>
+                    if self.hidden_value(k)
+                        || ty.lists_iterations_points() && crate::view::read::hides(self, k) =>
                 {
                     continue;
                 }
