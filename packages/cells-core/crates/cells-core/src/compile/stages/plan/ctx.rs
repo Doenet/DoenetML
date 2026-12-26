@@ -3587,22 +3587,8 @@ impl<'a> PlanCtx<'_, 'a> {
         } else {
             nodes
         };
-        let Some(a) = d.attr(node, "referencesAreFunctionSymbols") else {
-            return Vec::new();
-        };
-        let listed: Vec<String> = d
-            .attr_children(a)
-            .iter()
-            .filter(|&&n| d.kind(n) == NodeKind::Macro)
-            .map(|&n| spell_math(d, &[n]))
-            .collect();
-        spliced(d, nodes)
-            .iter()
-            .filter(|&&n| d.kind(n) == NodeKind::Macro)
-            .enumerate()
-            .filter(|&(_, &n)| listed.contains(&spell_math(d, &[n])))
-            .map(|(i, _)| i as u32)
-            .collect()
+        d.attr(node, "referencesAreFunctionSymbols")
+            .map_or_else(Vec::new, |a| self.p.rd.references_listed(a, nodes))
     }
 
     /// The text attribute `name` holds as it reads the element's math
@@ -4299,9 +4285,9 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether reference `p` names a `<group>` holding several components,
-    /// kept whole where components are listed (LISTS-2.5, LISTS-2.11).
-    pub(crate) fn names_group_of_several(&self, p: RefId) -> bool {
-        self.p.names_group_of_several(self.t, p)
+    /// or one a value can't be read of, kept whole where components are listed (LISTS-2.5, LISTS-2.11).
+    pub(crate) fn names_group_kept(&self, p: RefId) -> bool {
+        self.p.names_group_kept(self.t, p)
     }
 
     /// How many components the `<group>` of several reference `p` names,
@@ -6776,6 +6762,10 @@ impl<'a> PlanCtx<'_, 'a> {
                     plans, opts: None, ..
                 } if plans.is_empty() => Some(text.spell(self.p.rd.dast)),
                 SymText::Spelled(text) => Some(text.clone()),
+                // Read with settings, a number is one still: `3` with
+                // `splitSymbols="false"`, not `2E3` read as 2000.
+                text if text.plans().is_empty() => Some(text.spell(self.p.rd.dast))
+                    .filter(|t| crate::compile::ir::expr::number_as_math(t.trim()).is_some()),
                 _ => None,
             },
             _ => None,
@@ -7330,9 +7320,14 @@ impl<'a> PlanCtx<'_, 'a> {
                 let scope = self.p.rd.child_scope(t, e);
                 let node = self.p.rd.ref_children(t)[id.index()].node;
                 let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
-                if self.p.ar.refs[p.index()].prop.is_some()
-                    || !self.reference_type(p)?.is_some_and(holds_math)
-                {
+                let plan = &self.p.ar.refs[p.index()];
+                // A property or an entry that is one math (`$P.x`, `$l[1]`)
+                // too, a selection of one, and a point, its coordinates.
+                let whole = plan.prop.is_none() && plan.entries.is_empty();
+                let one = whole && self.reference_type(p)?.is_some_and(holds_math)
+                    || matches!(self.ref_kind(p), Some(ValueKind::Math | ValueKind::Number))
+                        && self.list_as_one_value(p).is_none();
+                if !one && self.ref_kind(p) != Some(ValueKind::Point) {
                     return Ok(None);
                 }
                 p

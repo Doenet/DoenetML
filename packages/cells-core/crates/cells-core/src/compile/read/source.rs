@@ -325,7 +325,6 @@ impl SourceReader<'_> {
         t: TemplateId,
         e: ElemId,
     ) -> Option<PropSel> {
-        use crate::components::types::TypeKind;
         let el = self.outlined(t).elems[e.index()].clone();
         let order = el.component_type.resolve_prop("componentOrder")?;
         let d = self.dast;
@@ -338,26 +337,34 @@ impl SourceReader<'_> {
                 _ => false,
             });
         let kids = self.elem_children(t, e);
-        let all = !el.children.is_empty()
-            && kids.iter().all(|&k| {
-                let ty = self.outlined(t).elems[k.index()].component_type;
-                // A group of several is kept whole, and a conditional (a
-                // `<feedback>`) with what it shows.
-                if ty.plays(Role::Group) {
-                    return self.elem_children(t, k).len() > 1;
-                }
-                if ty.plays(Role::ItemList) || ty.choice_prop().is_some() {
-                    return true;
-                }
-                ty.response().is_none()
-                    && ty.list_entry().is_none()
-                    && crate::components::PropType::Is(ty).value_kind().is_none()
-                    && ty.resolve_prop("displacement").is_none()
-                    && ty
-                        .typing()
-                        .is_some_and(|x| matches!(x.kind, TypeKind::Object | TypeKind::Content))
-            });
+        let all = !el.children.is_empty() && kids.iter().all(|&k| self.kept_whole(t, k));
         (all && !written_text).then_some(order)
+    }
+
+    /// Whether element `k` of template `t` is, in a list of components, one
+    /// kept whole: one no value can be read of, a conditional (a
+    /// `<feedback>`) with what it shows, or a group of several or of one
+    /// such (LISTS-2.5).
+    pub(in crate::compile) fn kept_whole(&self, t: TemplateId, k: ElemId) -> bool {
+        use crate::components::types::TypeKind;
+        let ty = self.outlined(t).elems[k.index()].component_type;
+        if ty.plays(Role::Group) {
+            return match self.elem_children(t, k)[..] {
+                [] => false,
+                [one] => self.kept_whole(t, one),
+                _ => true,
+            };
+        }
+        if ty.plays(Role::ItemList) || ty.choice_prop().is_some() {
+            return true;
+        }
+        ty.response().is_none()
+            && ty.list_entry().is_none()
+            && crate::components::PropType::Is(ty).value_kind().is_none()
+            && ty.resolve_prop("displacement").is_none()
+            && ty
+                .typing()
+                .is_some_and(|x| matches!(x.kind, TypeKind::Object | TypeKind::Content))
     }
 
     /// The type of the items of list of components `e` of template `t`,

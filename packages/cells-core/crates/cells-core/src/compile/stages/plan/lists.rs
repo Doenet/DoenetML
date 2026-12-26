@@ -2536,8 +2536,8 @@ impl<'a> Planning<'a> {
     }
 
     /// Whether reference `p`, planned from template `t`, names a `<group>`
-    /// holding several components (no list).
-    pub(super) fn names_group_of_several(&self, t: TemplateId, p: RefId) -> bool {
+    /// holding several components (no list), or one with no value.
+    pub(super) fn names_group_kept(&self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some()
             || !plan.entries.is_empty()
@@ -2549,10 +2549,11 @@ impl<'a> Planning<'a> {
             return false;
         };
         let rt = self.rd.template_up(t, plan.hops);
-        matches!(
-            self.group_holds(rt, self.rd.referent_row(rt, x)),
-            Some(GroupItem::Several { collection: false })
-        )
+        match self.group_holds(rt, self.rd.referent_row(rt, x)) {
+            Some(GroupItem::Several { collection }) => !collection,
+            Some(GroupItem::One(_)) => self.rd.kept_whole(rt, x),
+            None => false,
+        }
     }
 
     /// How many components the `<group>` of several that reference `p`
@@ -4194,7 +4195,7 @@ fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
 
 /// The tag element `row` is written as: a rebuilt copy's, its source's;
 /// None for one the compiler made.
-fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
+pub(super) fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
     let node = if row.source != NodeId::NONE {
         row.source
     } else {

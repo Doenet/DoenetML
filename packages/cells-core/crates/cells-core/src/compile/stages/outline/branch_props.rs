@@ -213,7 +213,8 @@ impl Outlining<'_> {
 
     /// Make what each path of names read through a choice in a branch of
     /// another names (`$cc.dd.w`, `$cc.w` or `$w` of a `w` inside `dd`,
-    /// CHOICES-1.5), for the choices from `from` on: in each branch an
+    /// CHOICES-1.5), or in a list a branch's list extends (`$cc.Q.h`,
+    /// #4437), for the choices from `from` on: in each branch an
     /// element extending the component, where the inner choice is no
     /// stand-in for it.
     pub(super) fn make_inner_names(&mut self, from: usize) {
@@ -226,10 +227,9 @@ impl Outlining<'_> {
                 let def = &self.settled.choices[cid.index()];
                 !self.tables[def.at.0.index()].is_box(def.at.1)
                     && def.branches.iter().any(|&b| {
-                        self.outlined(b)
-                            .elems
-                            .iter()
-                            .any(|el| matches!(el.body, Body::Choice(_)))
+                        self.outlined(b).elems.iter().any(|el| {
+                            matches!(el.body, Body::Choice(_)) || self.extends_a_value(el)
+                        })
                     })
             })
             .collect();
@@ -271,6 +271,13 @@ impl Outlining<'_> {
                             .iter()
                             .any(|&b| self.rd().through_inner_choice(b, &path))
                             && self.make_inner_name(cid, &path, m, i)
+                        {
+                            break;
+                        }
+                        if self
+                            .rd()
+                            .names_in_what_is_extended(&self.ar, cid, &path, names[j])
+                            && self.make_inner_parts(cid, &path, m, i)
                         {
                             break;
                         }
@@ -716,6 +723,15 @@ impl Outlining<'_> {
                 }
             }
         }
+    }
+
+    /// Whether `el` is named and extends another, holding no components of
+    /// its own: a name after its own is of one in what it extends.
+    fn extends_a_value(&self, el: &Elem) -> bool {
+        el.name != StrId::NONE
+            && el.children.is_empty()
+            && (el.extend.is_some()
+                || (el.node != NodeId::NONE && self.dast.attr_peek(el.node, "extend").is_some()))
     }
 
     /// Make the element for interface path `path` of choice `cid`, written

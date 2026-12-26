@@ -157,3 +157,64 @@ fn an_entry_of_a_list_of_repeats_of_points_is_dragged() {
     assert_eq!(text(&doc, "p"), "(4, 7), (1, 2), (5, 6), (8, 8)");
     assert_eq!(cells_core::testing::reference::check(&doc), None);
 }
+
+/// An item of a list over a repeat is extended as the repeat's is: the
+/// load failed at any past the first.
+#[test]
+fn an_item_of_a_list_over_a_repeat_is_extended() {
+    for list in ["type=\"point\">$b", "type=\"point\" extend=\"$b\">"] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="n" prefill="2"><label>n</label></mathInput>
+            <graph name="G" decorative><repeatForSequence name="b" to="$n"><point>(1,2)</point></repeatForSequence><point name="D" extend="$l[2]"/></graph>
+            <list name="l" {list}</list><p name="p">$b|$D</p>"#,
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        common::move_point(&mut doc, "D", 4.0, 7.0);
+        assert_eq!(text(&doc, "p"), "(1, 2), (4, 7)|(4, 7)");
+        common::set(&mut doc, "n", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "(1, 2)|＿");
+        common::set(&mut doc, "n", "value", 3.0);
+        assert_eq!(text(&doc, "p"), "(1, 2), (4, 7), (1, 2)|(4, 7)");
+        assert_eq!(cells_core::testing::reference::check(&doc), None);
+    }
+}
+
+/// The entries of a list the author writes are not fixed when only the run
+/// knows how many it has (INHERITANCE-2.3): one extended takes a drag, and
+/// one a tag generates holds itself.
+#[test]
+fn an_extended_entry_of_a_list_of_a_live_length_is_dragged() {
+    let lists = [
+        (r#"type="point">$b (8,8)</list>"#, "(1, 2), (4, 7)"),
+        (r#"type="number" maxNumber="$n">1 2 3</list>"#, "1, 4"),
+        (r#"extend="$w"/>"#, "1, 4"),
+        (r#"type="number">$w 9</list>"#, "1, 4, 9"),
+        (r#"type="number">$s 9</list>"#, "5, 6, 9"),
+        (r#"extend="$s"/>"#, "5, 6"),
+    ];
+    for (list, after) in lists {
+        let point = list.starts_with("type=\"point\"");
+        let d = if point {
+            r#"<point name="D" extend="$l[2]"/>"#
+        } else {
+            r#"<point name="D">($N, 0)</point>"#
+        };
+        let n = if point {
+            ""
+        } else {
+            r#"<setup><number name="N" extend="$l[2]"/></setup>"#
+        };
+        let mut doc = load(&format!(
+            r#"<setup><mathInput name="n" prefill="2"/><mathInput name="one" prefill="1"/><list name="w" type="number" maxNumber="$n">1 2 3</list><sequence name="s" from="5" length="$n"/></setup>
+            <graph name="G" decorative><repeatForSequence name="b" to="$one"><point>(1,2)</point></repeatForSequence>{d}</graph>{n}<p name="p"><list name="l" {list}</p>"#,
+        ))
+        .unwrap();
+        let mut asked = vec![common::req(&doc, "D", "x", 4.0)];
+        if point {
+            asked.push(common::req(&doc, "D", "y", 7.0));
+        }
+        doc.request(&asked);
+        assert_eq!(text(&doc, "p"), after, "{list}");
+    }
+}
