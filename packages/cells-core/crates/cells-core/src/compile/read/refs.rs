@@ -11080,9 +11080,12 @@ impl<'a> SourceReader<'a> {
                 a.tag(),
                 b.tag()
             ),
+            args: Box::new(vec![
+                ("item", written.clone()),
+                ("kind", "reference".to_string()),
+            ]),
             written,
             mark: m,
-            args: Box::default(),
         })
     }
 

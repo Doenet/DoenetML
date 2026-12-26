@@ -4007,6 +4007,7 @@ attribute-does-nothing =
         [set] The `{ $attribute }` attribute is ignored, because a set's elements have no positions.
         [ordered] The `{ $attribute }` attribute is ignored: without `matchPartial`, nothing compared here is unordered.
         [alreadyChosen] The `{ $attribute }` attribute is ignored, because another choice already starts chosen.
+        [overspecified] The `{ $attribute }` attribute is ignored, because the `from`, `to` and `step` written already say which values the sequence has.
        *[tabular] The `{ $attribute }` attribute is ignored: a `<tabular>` is built row by row, in the order written.
     }
 

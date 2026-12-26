@@ -350,6 +350,7 @@ pub(crate) fn rejected_value(
                     "`{attr}` is ignored: the `from`, `to` and `step` written say which values it has"
                 ),
             );
+            w.args = texts(crate::diagnostics::ignored(&attr, "overspecified"));
             w.attribute = Some(attr);
             return w;
         }
