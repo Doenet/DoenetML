@@ -4195,6 +4195,88 @@ expectedFailures:
 ```
 
 ```yaml case
+name: once a list of points written in it is set to points of three coordinates, an action giving an entry two is refused, with an info
+doenetML: |
+    <p name="p"><list name="l" type="point">(1,2) (3,4)</list></p>
+    <updateValue name="u3" target="$l" newValue="(1,2,3) (4,5,6)"/>
+    <updateValue name="u" target="$l[1]" newValue="(5,5)"/>
+expect:
+    showsOf:
+        - { name: p, shows: "(1, 2), (3, 4)" }
+steps:
+    - do: click
+      name: u
+      expect:
+          showsOf:
+              - { name: p, shows: "(5, 5), (3, 4)" }
+    - do: click
+      name: u3
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 2, 3), (4, 5, 6)" }
+    - do: click
+      name: u
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 2, 3), (4, 5, 6)" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u" target="$l[1]" newValue="(5,5)"/>' }
+expectedFailures:
+    js:
+        ref: "#4867"
+        reason: "a warning, not an info"
+        fails:
+            - 'after step 3 (click): no info at "<updateValue name=\"u\" target=\"$l[1]\" newValue=\"(5,5)\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$l[1]\" newValue=\"(5,5)\"/>"'
+```
+
+```yaml case
+name: once a list of vectors written in it is set as a whole, the tail of an entry still takes a change, from an action or an input
+doenetML: |
+    <p name="p"><list name="l" type="vector">(1,2) (3,4)</list> | $l[1].tail</p>
+    <mathInput name="mi">$l[1].tail</mathInput>
+    <updateValue name="t" target="$l[1].tail" newValue="(1,1)"/>
+    <updateValue name="u" target="$l" newValue="(5,6) (7,8)"/>
+expect:
+    showsOf:
+        - { name: p, shows: "(1, 2), (3, 4) | (0, 0)" }
+steps:
+    - do: click
+      name: u
+      expect:
+          showsOf:
+              - { name: p, shows: "(5, 6), (7, 8) | (0, 0)" }
+    - do: click
+      name: t
+      expect:
+          showsOf:
+              - { name: p, shows: "(5, 6), (7, 8) | (1, 1)" }
+    - do: typeMath
+      name: mi
+      value: "(2,2)"
+      expect:
+          showsOf:
+              - { name: p, shows: "(5, 6), (7, 8) | (2, 2)" }
+expectedFailures:
+    js:
+        ref: "#4866"
+        reason: "the tail takes nothing once the list is set"
+        fails:
+            - 'after step 2 (click): p shows'
+            - 'after step 3 (typeMath): p shows'
+    cells:
+        ref: "#4850"
+        reason: "the tail of an entry never takes a change"
+        fails:
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
+            - 'after step 2 (click): p shows'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
+```
+
+```yaml case
 name: 'a list whose points come from elsewhere, set to an entry of another dimension, keeps every one: an error at load, or an info when clicked where an input gives the point''s coordinates'
 doenetML: |
     <point name="P">(1,2)</point><point name="Q">(3,4)</point>

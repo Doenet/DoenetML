@@ -2153,7 +2153,7 @@ steps:
               - { level: warning, marks: '<vector name="D" x="1" y="2">[5,6]</vector>' }
 expectedFailures:
     cells:
-        ref: "#3327, #4853"
+        ref: "#3327, #4853, #4869"
         reason: "an array from an input is read as coordinates, with no info; beside x and y there is a second warning, that they override the content, naming only x"
         fails:
             - 'after the load: p shows'
@@ -2253,7 +2253,7 @@ steps:
               - { level: warning, marks: 'endpoint="[3, 4]"', quotes: ["[3, 4]", "(3, 4)"] }
 expectedFailures:
     cells:
-        ref: "#3327, #3445"
+        ref: "#3327, #4868"
         reason: "an array is read as a point, with no warning; it is an error in a list of points, and an info in a list of vectors"
         fails:
             - 'after the load: p shows'
