@@ -1884,6 +1884,12 @@ impl RequestEngine<'_> {
                     let refused = !inputs.iter().all(|&c| self.entry_lands(c));
                     let d = desired[0].expect("the first output is asked: checked above");
                     let engine = &mut *self.sym.engine;
+                    let kinds = engine.kinds(kinds, inputs.len());
+                    // Only one that holds math can be a list: a number is no
+                    // handle.
+                    let lists = (0..inputs.len().min(64))
+                        .filter(|&k| kinds.at(k) == crate::program::texts::KIND_MATH)
+                        .fold(0, |m, k| m | lists & 1 << k);
                     // Where each input's items stand, and how many it holds.
                     let widths: Vec<usize> = inputs
                         .iter()
@@ -1918,7 +1924,6 @@ impl RequestEngine<'_> {
                         })
                     });
                     let engine = &mut *self.sym.engine;
-                    let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         None => false,
                         Some(want) => {

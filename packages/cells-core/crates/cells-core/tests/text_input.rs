@@ -329,3 +329,24 @@ fn a_prefill_naming_a_value_that_is_no_text_is_what_it_shows() {
     common::type_into(&mut doc, "n", "3");
     assert_eq!(common::text(&doc, "p"), "mine|3");
 }
+
+/// `$i.prefill` is what is written, the input bound or not, a reference to a
+/// math or a formula too; a blank one where none is written.
+#[test]
+fn its_prefill_is_read_bound_or_not() {
+    for (attrs, math, text) in [
+        ("prefill='x+1'", "x + 1", "x+1"),
+        ("prefill='x+1' bindValueTo='$b'", "x + 1", "x+1"),
+        ("prefill='$c' bindValueTo='$b'", "z", "z"),
+        ("prefill='$c+1'", "z + 1", "z+1"),
+        ("prefill='$c+1' bindValueTo='$b'", "z + 1", "z+1"),
+        ("bindValueTo='$b'", "＿", ""),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><math name="b">y</math><math name="c">z</math></setup><mathInput name="i" {attrs}/><textInput name="j" {attrs}/><p name="p">$i.prefill|$j.prefill</p>"#
+        ))
+        .unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), format!("{math}|{text}"), "{attrs}");
+    }
+}

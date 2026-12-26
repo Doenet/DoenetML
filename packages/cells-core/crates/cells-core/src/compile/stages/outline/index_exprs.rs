@@ -93,7 +93,7 @@ impl Outlining<'_> {
                         continue;
                     };
                     // Reported at the reference.
-                    self.outlined_mut(t).elems[x.index()].source = n;
+                    self.outlined_mut(t).elems[x.index()].set_source(n);
                     self.settled.index_exprs.insert((t, first), x);
                     self.settled.index_expr_nodes.insert((t, x), index.into());
                     // A component in it is a value the number reads; an

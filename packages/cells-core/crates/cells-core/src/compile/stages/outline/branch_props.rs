@@ -360,7 +360,7 @@ impl Outlining<'_> {
             let node_of = |cid: usize| {
                 let (t, e) = self.settled.choices[cid].at;
                 let el = &self.outlined(t).elems[e.index()];
-                match el.source {
+                match el.source() {
                     NodeId::NONE => el.node,
                     of => of,
                 }
@@ -387,7 +387,7 @@ impl Outlining<'_> {
         for whole in wholes {
             let mut choices = Vec::new();
             for tpl in &self.settled.templates {
-                let made_of = |el: &&Elem| [el.node, el.source].contains(&whole.choice);
+                let made_of = |el: &&Elem| [el.node, el.source()].contains(&whole.choice);
                 for el in tpl.elems.iter().filter(made_of) {
                     if let Body::Choice(cid) = el.body
                         && cid.index() >= from
