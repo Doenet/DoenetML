@@ -1120,6 +1120,7 @@ impl Compiler {
             arena,
             sym_text,
             coord_maths,
+            symbols: false,
             entry_words,
             sym_trees: HashMap::default(),
             leaf_shapes,
@@ -1141,6 +1142,7 @@ impl Compiler {
             for_answers: for_answers.into(),
             style_zero,
         };
+        plans.symbols = plans.finds_symbols();
         // Equal computations share one cell (ADR 0033), once every port's
         // type is known.
         if share {

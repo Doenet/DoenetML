@@ -344,6 +344,9 @@ pub(in crate::build) struct Builder<'c> {
     /// math, or a text, where a coordinate may read one
     /// (`Plans::coord_maths`).
     pub(in crate::build) math_leaves: crate::compile::ir::expr::ExprSet,
+    /// Whether each slot asked holds a symbolic number, or may
+    /// (`Builder::holds_symbol`).
+    pub(in crate::build) known_symbols: HashMap<SlotId, bool>,
     /// Each node of the build's arena lowered, to its slot.
     pub(in crate::build) lowered: HashMap<ExprId, SlotId>,
     /// The node of the element whose expansion or resolution failed; none
@@ -1013,6 +1016,7 @@ impl<'c> Builder<'c> {
             share_math: false,
             instantiated: HashMap::default(),
             math_leaves: Default::default(),
+            known_symbols: HashMap::default(),
             lowered: HashMap::default(),
             failed_node: None,
             iterations: 0,

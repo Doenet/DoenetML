@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::compile::ir::expr::{Bracketed, Func, Lowered};
+use crate::compile::ir::symbols::{SymbolOf, reaches_symbol};
 use crate::components::values::math::{MAX_FORMS, WrittenForm, form_ports, written_form};
 
 /// Stamping, math: an expression instantiated per template, numeric math
@@ -78,7 +79,7 @@ impl<'c> Stamp<'c> {
         *math = !self.c.plans.coord_maths.is_empty()
             && (self.value_type(target) == PortType::Text
                 || self.math_target(target).is_some()
-                || self.holds_symbol(target, 16));
+                || self.holds_symbol(target));
         if self.value_type(target) == PortType::Text {
             // A text read as LaTeX, or by the math's settings (VALUES-2.7,
             // #4336, #4049): the number the math
@@ -112,75 +113,85 @@ impl<'c> Stamp<'c> {
 
     /// Whether the number `target` may hold a symbolic number, as a build
     /// asks it (`Builder::holds_symbol`).
-    fn holds_symbol(&mut self, target: GraphNode, depth: u32) -> bool {
-        let Some((c, pi)) = self.comp_of(target) else {
-            return false;
-        };
-        if depth == 0 {
+    fn holds_symbol(&mut self, target: GraphNode) -> bool {
+        if !self.c.plans.symbols {
             return false;
         }
+        let mut known = std::mem::take(&mut self.known_symbols);
+        let found = reaches_symbol(target, &mut known, &mut |node, reads| {
+            self.symbol_reads(node, reads)
+        });
+        self.known_symbols = known;
+        found
+    }
+
+    /// What `target` itself says of it, `reads` given the nodes it reads.
+    fn symbol_reads(&mut self, target: GraphNode, reads: &mut Vec<GraphNode>) -> SymbolOf {
+        if matches!(self.value_type(target), PortType::Math | PortType::Text)
+            || self.math_target(target).is_some()
+        {
+            return SymbolOf::Symbol;
+        }
+        let Some((c, pi)) = self.comp_of(target) else {
+            return SymbolOf::AsThose;
+        };
         let (t, e) = match c {
             Comp::Elem(t, e) => (t, e),
             Comp::Made(w) => {
-                let MadeKind::StandIn { members } = self.g.made[w as usize].kind.clone() else {
-                    return false;
-                };
-                return members.iter().any(|&m| {
-                    pi < self.component_type(m).prop_defs().len() && {
-                        let of = self.slot(m, pi);
-                        self.holds_symbol(of, depth - 1)
+                if let MadeKind::StandIn { members } = self.g.made[w as usize].kind.clone() {
+                    for &m in members.iter() {
+                        if pi < self.component_type(m).prop_defs().len() {
+                            reads.push(self.slot(m, pi));
+                        }
                     }
-                });
+                }
+                return SymbolOf::AsThose;
             }
         };
-        let plan = self.c.plans.templates[t.index()].plan(e);
+        let c_plans = &self.c.plans;
+        let plan = c_plans.templates[t.index()].plan(e);
         let Some(source) = plan.props.get(pi) else {
-            return false;
+            return SymbolOf::AsThose;
         };
-        match self.c.plans.symbol_from(source) {
-            None => true,
-            Some(args) => args.into_iter().any(|arg| {
-                let of = match arg {
-                    Arg::Own(port) => self.slot(c, port.index()),
-                    Arg::Elem(el, port) => self.slot(Comp::Elem(t, el), port.index()),
-                    Arg::Ref(p, Sel::Whole) => self.one_ref(p, t).0,
-                    // A copy's port, its referent's.
-                    Arg::Ref(p, Sel::Port(k)) => {
-                        let (node, _) = self.over_items_one(t, &|this| {
-                            let (at, _, label) = this.resolve(p, t);
-                            let node = match at {
-                                walk::At::Missing => None,
-                                at => this
-                                    .single_component(at)
-                                    .filter(|&c| this.has_port(c, usize::from(k)))
-                                    .map(|c| this.slot(c, usize::from(k))),
-                            };
-                            (node, label)
-                        });
-                        match node {
-                            Some(of) => of,
-                            None => return false,
-                        }
+        let mut symbol = false;
+        let own = c_plans.symbol_from(source, &mut |arg| {
+            let of = match arg {
+                Arg::Own(port) => Some(self.slot(c, port.index())),
+                Arg::Elem(el, port) => Some(self.slot(Comp::Elem(t, el), port.index())),
+                Arg::Ref(p, Sel::Whole) => Some(self.one_ref(p, t).0),
+                // A copy's port, its referent's.
+                Arg::Ref(p, Sel::Port(k)) => {
+                    let (node, _) = self.over_items_one(t, &|this| {
+                        let (at, _, label) = this.resolve(p, t);
+                        let node = match at {
+                            walk::At::Missing => None,
+                            at => this
+                                .single_component(at)
+                                .filter(|&c| this.has_port(c, usize::from(k)))
+                                .map(|c| this.slot(c, usize::from(k))),
+                        };
+                        (node, label)
+                    });
+                    node
+                }
+                Arg::Ref(p, Sel::Coord(j)) => {
+                    let (targets, _) = self.resolve_ref(p, t, Some(2));
+                    if let [Some(one)] = targets[..]
+                        && (self.value_type(one) == PortType::Text
+                            || self.math_target(one).is_some())
+                    {
+                        symbol = true;
                     }
-                    Arg::Ref(p, Sel::Coord(j)) => {
-                        let (targets, _) = self.resolve_ref(p, t, Some(2));
-                        if let [Some(one)] = targets[..]
-                            && (self.value_type(one) == PortType::Text
-                                || self.math_target(one).is_some())
-                        {
-                            return true;
-                        }
-                        match targets.get(usize::from(j)).copied().flatten() {
-                            Some(of) => of,
-                            None => return false,
-                        }
-                    }
-                    _ => return false,
-                };
-                matches!(self.value_type(of), PortType::Math | PortType::Text)
-                    || self.math_target(of).is_some()
-                    || self.holds_symbol(of, depth - 1)
-            }),
+                    targets.get(usize::from(j)).copied().flatten()
+                }
+                _ => None,
+            };
+            reads.extend(of);
+        });
+        if own || symbol {
+            SymbolOf::Symbol
+        } else {
+            SymbolOf::AsThose
         }
     }
 

@@ -66,6 +66,40 @@ fn the_length_of_a_vector_or_a_radius_to_a_point_that_is_no_number_is_math() {
     );
 }
 
+/// A chain of 40 points, each one right of the one before, from one whose x
+/// is a symbol, one holding a symbol a reader enters, or one a conditional
+/// shows: the last is math too, however far it is and in whichever order
+/// they are written.
+#[test]
+fn a_coordinate_far_along_a_chain_from_a_symbol_is_math() {
+    for (first, n, shown) in [
+        (r#"<point name="P0">(a,0)</point>"#, 40, "a + 40"),
+        (r#"<point name="P0">($i,0)</point>"#, 40, "a + 40"),
+        (r#"<point name="P0">(2,0)</point>"#, 40, "42"),
+        (
+            r#"<conditionalContent name="c"><case condition="true"><point name="q">(a,0)</point></case><else><point name="q">(1,0)</point></else></conditionalContent><point name="P0">($c.q.x,0)</point>"#,
+            40,
+            "a + 40",
+        ),
+    ] {
+        let rest: Vec<String> = (1..=n)
+            .map(|k| format!(r#"<point name="P{k}">($P{}.x+1,0)</point>"#, k - 1))
+            .collect();
+        for backward in [false, true] {
+            let mut points = vec![first.to_string()];
+            points.extend(rest.iter().cloned());
+            if backward {
+                points.reverse();
+            }
+            let source = format!(
+                r#"<mathInput name="i" prefill="a"/><graph>{}</graph><p name="t">$P{n}.x</p>"#,
+                points.concat()
+            );
+            assert_eq!(shows(&source), shown, "{first} {backward}");
+        }
+    }
+}
+
 #[test]
 fn a_whole_drag_of_a_segment_with_an_end_that_is_no_number_moves_nothing() {
     // INTERACTION-1.4 (#4062): a point that can't take a number keeps the

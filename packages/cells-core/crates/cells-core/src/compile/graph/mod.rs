@@ -701,6 +701,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         x: Arena::default(),
         instantiated: FxMap::default(),
         math_leaves: Default::default(),
+        known_symbols: Default::default(),
         lowered: Vec::new(),
         share_math: false,
         origin: None,
@@ -821,6 +822,9 @@ pub(super) struct Stamp<'c> {
     /// The cell leaves of `x` that read a value that is math, or a text,
     /// where a coordinate may read one (`Plans::coord_maths`).
     pub(super) math_leaves: crate::compile::ir::expr::ExprSet,
+    /// Whether each node asked holds a symbolic number, or may
+    /// (`holds_symbol`).
+    pub(super) known_symbols: crate::fx::HashMap<GraphNode, bool>,
     /// Each node of `x` lowered, to its node; NONE before it is.
     pub(super) lowered: Vec<GraphNode>,
     /// Whether the element whose ports are being stamped shares its math.

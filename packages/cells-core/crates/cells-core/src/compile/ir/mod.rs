@@ -13,6 +13,7 @@
 //! - [`settled`]: what outlining hands the stages after it;
 //! - [`planned`]: what planning hands linking, sealing and sharing;
 //! - [`compiled`]: the compile's output, which every build stamps;
+//! - [`symbols`]: which of its cells may hold a coordinate that is math;
 //! - [`record`]: an element's record, which its planner reads;
 //! - [`expr`]: the parse arena, math as expressions over plan ids;
 //! - [`names`]: the name table;
@@ -31,6 +32,7 @@ pub(crate) mod record;
 mod refs;
 mod settled;
 mod source;
+pub(crate) mod symbols;
 mod template;
 mod wiring;
 
