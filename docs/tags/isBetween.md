@@ -5,9 +5,6 @@ tag spec ([README](README.md)): each statement has an id from what it says, and 
 that check it, run on the JavaScript core and the cells core. A blank value isn't between any
 limits, since a boolean is never blank (VALUES-1.3).
 
-Not stated yet: a limit written with a letter in the DoenetML (`limits="-1 y"`). The JavaScript
-core makes the isBetween `false`; the cells core refuses the attribute, an error at load
-(`cells-bad-attribute-value`).
 
 ## The value
 
@@ -19,7 +16,7 @@ aren't included, so equal limits hold no value. It is `false` when its value has
 (`0/0`), or a math with a letter in it, read as written as isNumber reads it (VALUES-2.9), so `x-x`
 and `0y` aren't between `-1` and `5` though they would cancel to `0`; and it is `false` when a
 limit given by reference has no number, a blank or a letter.
-It follows its value, its limits and `strict` as they change.
+With no `limits` it is `false`. It follows its value, its limits and `strict` as they change.
 
 ```yaml case
 name: between limits in either order, included or strict, as the value, the limits and strict change
@@ -59,3 +56,35 @@ steps:
     - { do: typeMath, name: x, value: "y+1", expect: { showsOf: [{ name: p, shows: "false|false" }] } }
     - { do: typeMath, name: x, value: "0y", expect: { showsOf: [{ name: p, shows: "false|false" }] } }
 ```
+
+## Limits that can't work
+
+### isBetween.letter-limit: a limit written with a letter is an error
+
+**Statement.** A limit written with a letter in the DoenetML (`limits="-1 y"`) is invalid, an
+error at load at `limits`: the isBetween is made as if `limits` weren't written, so it is `false`,
+and an error box follows it (DIAGNOSTICS-2.8). A limit with a letter given by reference isn't an
+error: the isBetween is `false` (isBetween.value).
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a limit written with a letter is an error at limits, and the isBetween is made without them
+doenetML: <p>a|<isBetween limits="-1 y">0</isBetween>|<isBetween>0</isBetween></p>
+expect:
+    shows: "a|false ⟦⟧|false"
+    diagnostics:
+        - { level: error, marks: limits="-1 y" }
+expectedFailures:
+    js:
+        ref: "#4840"
+        reason: "false, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "limits=\"-1 y\""'
+    cells:
+        ref: "#4841"
+        reason: "the error box takes the isBetween's place"
+        fails:
+            - "after the load: shows"
+```
+
