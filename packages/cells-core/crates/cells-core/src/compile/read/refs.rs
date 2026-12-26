@@ -5628,16 +5628,20 @@ impl<'a> SourceReader<'a> {
                             if let Some(one) = sel.filter(|&s| in_handle(s))
                                 && d.part_indices(part).next().is_some()
                             {
-                                // `$eig.eigenvectors[1].x`: a coordinate of
-                                // an entry by its name, where the type names
-                                // them (the current core's `indexAliases`).
+                                // `$eig.eigenvectors[1].x`, `$f.minima[1].x`:
+                                // a coordinate of an entry by its name, where
+                                // the entries are vectors or points (the
+                                // current core's `indexAliases`).
+                                let named_coords = component_type.entries_name_coords(name)
+                                    || crate::components::types::POINTS_AS_MATH
+                                        .contains(&component_type.canonical_prop(name));
                                 let coord = match parts.get(i + 1) {
                                     None => None,
                                     Some(&next)
                                         if i + 2 == parts.len()
                                             && d.part_indices(part).count() == 1
                                             && d.part_indices(next).next().is_none()
-                                            && component_type.entries_name_coords(name) =>
+                                            && named_coords =>
                                     {
                                         match d.strings.get(names[i + 1]).trim() {
                                             "x" => Some(1),
@@ -5694,9 +5698,7 @@ impl<'a> SourceReader<'a> {
                                 // text's pieces' or feedbacks' one.
                                 let depth = if component_type.def().flags.matrix
                                     && component_type.handle_sel() == Some(one)
-                                    || component_type.entries_name_coords(name)
-                                    || crate::components::types::POINTS_AS_MATH
-                                        .contains(&component_type.canonical_prop(name))
+                                    || named_coords
                                 {
                                     Some(2)
                                 } else if pieces {
