@@ -484,6 +484,10 @@ fn an_entry_equal_to_the_value_saves_the_same_after_a_reload() {
             enter(&mut doc, name);
         }
     }
+    for name in ["i", "t", "c"] {
+        let base = doc.value(name, "immediateBase");
+        assert_eq!(base, Some(-9007199254740991.0), "{name}");
+    }
     let saved = doc.save_state();
     let mut fresh = load(src).unwrap();
     fresh.restore_state(&saved).unwrap();
