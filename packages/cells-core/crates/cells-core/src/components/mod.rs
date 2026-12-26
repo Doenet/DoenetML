@@ -2212,12 +2212,14 @@ impl ComponentType {
 
     /// The props a row takes from the component of its type its reference
     /// names: its style, and a point's settings.
-    pub(crate) fn row_settings(self) -> impl Iterator<Item = usize> {
-        let of_point = POINT_ROW_SETTINGS
-            .iter()
-            .filter(move |_| self.is_point_row());
-        let settings = of_point.filter_map(move |(name, _)| self.prop_index(name));
-        self.style_prop().into_iter().chain(settings)
+    pub(crate) fn row_settings(self) -> Vec<usize> {
+        let mut settings = Vec::from_iter(self.style_prop());
+        if self.is_point_row() {
+            for (name, _) in POINT_ROW_SETTINGS {
+                settings.extend(self.prop_index(name));
+            }
+        }
+        settings
     }
 
     /// Whether the style number every type has is the type's
