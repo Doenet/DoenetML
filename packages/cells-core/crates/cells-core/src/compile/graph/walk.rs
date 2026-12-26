@@ -510,7 +510,8 @@ impl<'c> Stamp<'c> {
         if let Some(&w) = self.extend_stand_ins.get(&(p, t)) {
             return w;
         }
-        let w = match self.chosen_component(at, label, t, None) {
+        let own = self.c.plans.extended_as(p);
+        let w = match self.chosen_component(at, label, t, None, own) {
             At::Missing => None,
             at => self.single_component(at),
         };
@@ -530,6 +531,7 @@ impl<'c> Stamp<'c> {
         label: &Label,
         t: TemplateId,
         owner: Option<Comp>,
+        own: Option<ComponentType>,
     ) -> At {
         let At::Chosen {
             index,
@@ -568,7 +570,9 @@ impl<'c> Stamp<'c> {
             .collect();
         let shape = self.shape(members[0]);
         let same = members.iter().all(|&m| self.shape(m) == shape);
-        let w = match shape.any_length().filter(|_| same) {
+        let one_len = same && lens.iter().all(|&n| n == lens[0]);
+        let any = shape.any_length().filter(|_| same);
+        let w = match any.filter(|_| !(one_len && own == Some(ty))) {
             // A list, as long as whichever it is.
             Some(ty) => {
                 let longest = lens.iter().copied().max().unwrap_or(0);
@@ -577,9 +581,7 @@ impl<'c> Stamp<'c> {
                 self.g.made[w as usize].owner = owner;
                 w
             }
-            None if same && lens.iter().all(|&n| n == lens[0]) => {
-                self.stand_in(ty, t, members, owner)
-            }
+            None if one_len => self.stand_in(ty, t, members, owner),
             None => {
                 return At::Chosen {
                     index,
