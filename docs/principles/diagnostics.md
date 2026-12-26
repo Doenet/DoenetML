@@ -2116,6 +2116,55 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n</boolean>"'
 ```
 
+```yaml case
+name: 'an array isn''t coordinates of a point or a vector: one warning, or an info while a value gives it'
+doenetML: |
+    <mathInput name="mi" prefill="[5,6]"/>
+    <graph>
+      <point name="A">[5,6]</point>
+      <point name="B" x="1" y="2">[5,6]</point>
+      <vector name="C">[5,6]</vector>
+      <vector name="D" x="1" y="2">[5,6]</vector>
+      <point name="E">$mi</point>
+      <vector name="F">$mi</vector>
+    </graph>
+    <p name="p">$A | $B | $C | $D | $E | $F</p>
+expect:
+    showsOf:
+        - { name: p, shows: "＿ | (1, 2) | ＿ | (1, 2) | ＿ | ＿" }
+    diagnostics:
+        - { level: warning, marks: '<point name="A">[5,6]</point>' }
+        - { level: warning, marks: '<point name="B" x="1" y="2">[5,6]</point>' }
+        - { level: warning, marks: '<vector name="C">[5,6]</vector>' }
+        - { level: warning, marks: '<vector name="D" x="1" y="2">[5,6]</vector>' }
+        - { level: info, marks: '<point name="E">$mi</point>' }
+        - { level: info, marks: '<vector name="F">$mi</vector>' }
+steps:
+    - do: typeMath
+      name: mi
+      value: "(5,6)"
+      expect:
+          showsOf:
+              - { name: p, shows: "＿ | (1, 2) | ＿ | (1, 2) | (5, 6) | (5, 6)" }
+          diagnostics:
+              - { level: warning, marks: '<point name="A">[5,6]</point>' }
+              - { level: warning, marks: '<point name="B" x="1" y="2">[5,6]</point>' }
+              - { level: warning, marks: '<vector name="C">[5,6]</vector>' }
+              - { level: warning, marks: '<vector name="D" x="1" y="2">[5,6]</vector>' }
+expectedFailures:
+    cells:
+        ref: "#3327, #4853, #4869"
+        reason: "an array from an input is read as coordinates, with no info; beside x and y there is a second warning, that they override the content, naming only x"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "<point name=\"E\">$mi</point>"'
+            - 'after the load: no info at "<vector name=\"F\">$mi</vector>"'
+            - "after the load: unexpected warning doenet-w0202 at \"<point name=\\\"B\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</point>\": Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
+            - "after the load: unexpected warning doenet-w0202 at \"<vector name=\\\"D\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</vector>\": Every coordinate the content of this `<vector>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
+            - "after step 1 (typeMath): unexpected warning doenet-w0202 at \"<point name=\\\"B\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</point>\": Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
+            - "after step 1 (typeMath): unexpected warning doenet-w0202 at \"<vector name=\\\"D\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</vector>\": Every coordinate the content of this `<vector>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
+```
+
 ---
 
 ## What a diagnostic says, and where
@@ -2163,6 +2212,68 @@ expect:
           marks: $$f(2)
           quotes: [$$f(2)]
           code: doenet-e0104
+```
+
+```yaml case
+name: 'an array among a shape''s points, in a list or as an attribute, is a warning at what is written, naming the array and the tuple'
+doenetML: |
+    <graph>
+      <lineSegment name="l" endpoints="[3, 4] (1,2)"/>
+      <polygon name="g" vertices="(1,2) [5, 6] (7,8)"/>
+      <list name="pl" type="point">[3, 4] (1,2)</list>
+      <list name="vl" type="vector">[3, 4] (1,2)</list>
+      <point name="P">[3, 4]</point>
+      <ray name="r" endpoint="[3, 4]" through="(1,2)"/>
+      <circle name="c" center="[3, 4]"/>
+    </graph>
+    <p name="p">$pl | $vl | $l.endpoints[1].x $l.endpoints[2]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "＿, (1, 2) | ＿, (1, 2) | ＿ (1, 2)" }
+    diagnostics:
+        - { level: warning, marks: 'endpoints="[3, 4] (1,2)"', quotes: ["[3, 4]", "(3, 4)"] }
+        - { level: warning, marks: 'vertices="(1,2) [5, 6] (7,8)"', quotes: ["[5, 6]", "(5, 6)"] }
+        - { level: warning, marks: '<list name="pl" type="point">[3, 4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
+        - { level: warning, marks: '<list name="vl" type="vector">[3, 4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
+        - { level: warning, marks: '<point name="P">[3, 4]</point>', quotes: ["[3, 4]", "(3, 4)"] }
+        - { level: warning, marks: 'center="[3, 4]"', quotes: ["[3, 4]", "(3, 4)"] }
+        - { level: warning, marks: 'endpoint="[3, 4]"', quotes: ["[3, 4]", "(3, 4)"] }
+steps:
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "＿, (1, 2) | ＿, (1, 2) | ＿ (1, 2)" }
+          diagnostics:
+              - { level: warning, marks: 'endpoints="[3, 4] (1,2)"', quotes: ["[3, 4]", "(3, 4)"] }
+              - { level: warning, marks: 'vertices="(1,2) [5, 6] (7,8)"', quotes: ["[5, 6]", "(5, 6)"] }
+              - { level: warning, marks: '<list name="pl" type="point">[3, 4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
+              - { level: warning, marks: '<list name="vl" type="vector">[3, 4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
+              - { level: warning, marks: '<point name="P">[3, 4]</point>', quotes: ["[3, 4]", "(3, 4)"] }
+              - { level: warning, marks: 'center="[3, 4]"', quotes: ["[3, 4]", "(3, 4)"] }
+              - { level: warning, marks: 'endpoint="[3, 4]"', quotes: ["[3, 4]", "(3, 4)"] }
+expectedFailures:
+    cells:
+        ref: "#3327, #4868"
+        reason: "an array is read as a point, with no warning; it is an error in a list of points, and an info in a list of vectors"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "endpoints=\"[3, 4] (1,2)\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after the load: no warning at "vertices=\"(1,2) [5, 6] (7,8)\"" quoting ["[5, 6]","(5, 6)"]'
+            - 'after the load: no warning at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
+            - 'after the load: no warning at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
+            - 'after the load: no warning at "center=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after the load: no warning at "endpoint=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>"'
+            - 'after the load: unexpected info doenet-i0053 at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>"'
+            - 'after step 1 (reload): p shows'
+            - 'after step 1 (reload): no warning at "endpoints=\"[3, 4] (1,2)\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after step 1 (reload): no warning at "vertices=\"(1,2) [5, 6] (7,8)\"" quoting ["[5, 6]","(5, 6)"]'
+            - 'after step 1 (reload): no warning at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
+            - 'after step 1 (reload): no warning at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
+            - 'after step 1 (reload): no warning at "center=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after step 1 (reload): no warning at "endpoint=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after step 1 (reload): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>"'
+            - 'after step 1 (reload): unexpected info doenet-i0053 at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>"'
 ```
 
 ### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote its cause, once
@@ -2603,6 +2714,86 @@ expectedFailures:
         reason: "the reference in error boxes the graph (CHOICES-1.5) before its settings are read, so the grid isn't reported"
         fails:
             - 'after the load: no error at "grid=\"$P\""'
+```
+
+```yaml case
+name: 'a copy of a point doesn''t report again what the point''s content gives'
+doenetML: |
+    <math name="m">5</math>
+    <graph>
+      <point name="P" x="3">$m</point>
+      <point name="A">[5,6]</point>
+      <point copy="$P" name="P2"/>
+      <point copy="$A" name="A2"/>
+    </graph>
+    <p name="p">$P2 | $A2</p>
+expect:
+    showsOf:
+        - { name: p, shows: "3 | ＿" }
+    diagnostics:
+        - { level: info, marks: '<point name="P" x="3">$m</point>' }
+        - { level: warning, marks: '<point name="A">[5,6]</point>' }
+steps:
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "3 | ＿" }
+          diagnostics:
+              - { level: info, marks: '<point name="P" x="3">$m</point>' }
+              - { level: warning, marks: '<point name="A">[5,6]</point>' }
+expectedFailures:
+    cells:
+        ref: "#4855, #3444, #2989"
+        reason: "the copy repeats the warning; content of one coordinate from a math is an arity error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "<point name=\"P\" x=\"3\">$m</point>"'
+            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"P\\\" x=\\\"3\\\">$m</point>\": prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
+            - "after the load: unexpected warning doenet-i0053 at \"<point copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<point>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
+            - 'after step 1 (reload): p shows'
+            - 'after step 1 (reload): no info at "<point name=\"P\" x=\"3\">$m</point>"'
+            - "after step 1 (reload): unexpected error cells-arity-mismatch at \"<point name=\\\"P\\\" x=\\\"3\\\">$m</point>\": prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
+            - "after step 1 (reload): unexpected warning doenet-i0053 at \"<point copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<point>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
+```
+
+```yaml case
+name: 'a copy of a vector doesn''t report again what the vector''s content gives'
+doenetML: |
+    <math name="m">5</math>
+    <graph>
+      <vector name="P" x="3">$m</vector>
+      <vector name="A">[5,6]</vector>
+      <vector copy="$P" name="P2"/>
+      <vector copy="$A" name="A2"/>
+    </graph>
+    <p name="p">$P2 | $A2</p>
+expect:
+    showsOf:
+        - { name: p, shows: "3 | ＿" }
+    diagnostics:
+        - { level: info, marks: '<vector name="P" x="3">$m</vector>' }
+        - { level: warning, marks: '<vector name="A">[5,6]</vector>' }
+steps:
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "3 | ＿" }
+          diagnostics:
+              - { level: info, marks: '<vector name="P" x="3">$m</vector>' }
+              - { level: warning, marks: '<vector name="A">[5,6]</vector>' }
+expectedFailures:
+    cells:
+        ref: "#4855, #3444, #2989"
+        reason: "the copy repeats the warning; content of one coordinate from a math is an arity error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
+            - "after the load: unexpected error cells-arity-mismatch at \"<vector name=\\\"P\\\" x=\\\"3\\\">$m</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
+            - "after the load: unexpected warning doenet-i0053 at \"<vector copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<vector>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
+            - 'after step 1 (reload): p shows'
+            - 'after step 1 (reload): no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
+            - "after step 1 (reload): unexpected error cells-arity-mismatch at \"<vector name=\\\"P\\\" x=\\\"3\\\">$m</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
+            - "after step 1 (reload): unexpected warning doenet-i0053 at \"<vector copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<vector>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document

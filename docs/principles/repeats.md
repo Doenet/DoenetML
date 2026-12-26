@@ -800,6 +800,74 @@ steps:
       expect: { shows: "[3] |«a», |«b», |«c»" }
 ```
 
+```yaml case
+name: a value or index an iteration was dragged to comes back with the iteration, through a reload
+doenetML: |
+    <mathInput name="b" prefill="3"/>
+    <graph>
+      <repeatForSequence name="r1" from="1" to="$b" valueName="v" fixed="false"><point name="P">($v,1)</point></repeatForSequence>
+      <repeatForSequence name="r2" from="1" to="$b" indexName="i" fixed="false"><point name="P">($i,1)</point></repeatForSequence>
+      <group fixed="false"><repeatForSequence name="r3" from="1" to="$b" valueName="v"><point name="P">($v,1)</point></repeatForSequence></group>
+      <group fixed="false"><repeatForSequence name="r4" from="1" to="$b" indexName="i"><point name="P">($i,1)</point></repeatForSequence></group>
+    </graph>
+    <setup><collect from="$r1" componentType="point"/><collect from="$r2" componentType="point"/><collect from="$r3" componentType="point"/><collect from="$r4" componentType="point"/></setup>
+    <p name="p">$r1 | $r2 | $r3 | $r4</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(1, 1), (2, 1), (3, 1) | (1, 1), (2, 1), (3, 1) | (1, 1), (2, 1), (3, 1) | (1, 1), (2, 1), (3, 1)" }
+steps:
+    - do: drag
+      name: r1[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 1), (7, 8), (3, 1) | (1, 1), (2, 1), (3, 1) | (1, 1), (2, 1), (3, 1) | (1, 1), (2, 1), (3, 1)" }
+    - do: drag
+      name: r2[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1) | (1, 1), (2, 1), (3, 1) | (1, 1), (2, 1), (3, 1)" }
+    - do: drag
+      name: r3[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1) | (1, 1), (2, 1), (3, 1)" }
+    - do: drag
+      name: r4[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1)" }
+    - do: typeMath
+      name: b
+      value: "1"
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 1) | (1, 1) | (1, 1) | (1, 1)" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 1) | (1, 1) | (1, 1) | (1, 1)" }
+    - do: typeMath
+      name: b
+      value: "3"
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1)" }
+expectedFailures:
+    cells:
+        ref: "#4847"
+        reason: "fixed=\"false\" is ignored: the value or index takes no change"
+        fails:
+            - 'after step 1 (drag): p shows'
+            - 'after step 2 (drag): p shows'
+            - 'after step 3 (drag): p shows'
+            - 'after step 4 (drag): p shows'
+            - 'after step 7 (typeMath): p shows'
+```
+
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load
 
 **Rule.** The items of a `for` are found as a `<sort>`'s are (LISTS-2.5): literal text is cut into
