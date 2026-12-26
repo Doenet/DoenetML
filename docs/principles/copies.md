@@ -1525,10 +1525,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#4418"
-        reason: "a copy of a math made from a property follows what the source reads"
+        reason: "a copy of a math made from a property follows the source's rounding"
         fails:
             - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -1739,19 +1738,6 @@ principle: VALUES-2.6
 doenetML: |
     <graph><point name="S" x="1" y="2"/><point name="Q" xs="1 2"/><point name="R" coords="(1,2)"/><vector name="V" x="1" y="2"/><vector name="W" xs="1 2"/><vector name="D" displacement="(1,2)"/><point name="A" copy="$S">(3,4)</point><point name="B" copy="$Q">(3,4)</point><point name="C" copy="$R">(3,4)</point><vector name="E" copy="$V">(3,4)</vector><vector name="F" copy="$W"><point>(3,4)</point></vector><vector name="G" copy="$D">(3,4)</vector><point name="H" copy="$S" x="9">(3,4)</point><vector name="I" copy="$V" y="9">(3,4)</vector></graph><p name="p">$A|$B|$C|$E|$F|$G|$H|$I</p>
 expect: { showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)|(3,4)|(3,4)|(9,4)|(3,9)" }] }
-expectedFailures:
-    cells:
-        ref: "#4479"
-        reason: "the x, y, xs, coords or displacement of the source is kept, with a warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"A\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"B\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"H\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"E\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"F\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"G\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"I\"'
 ```
 
 ```yaml case

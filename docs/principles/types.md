@@ -296,13 +296,6 @@ doenetML: |
 expect: { showsOf: [{ name: p2, shows: "⟦⟧" }], diagnostics: &d [{ level: info, marks: '<point extend="$ci"/>' }, { level: error, marks: '<point extend="$ci2"/>' }] }
 steps:
     - { do: choose, name: ci2, index: 2, expect: { showsOf: [{ name: p3, shows: dog }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#4480"
-        reason: "a point made from a choice input with nothing chosen is missing with no info"
-        fails:
-            - 'after the load: no info at "<point extend=\"$ci\"/>"'
-            - 'after step 1 (choose): no info at "<point extend=\"$ci\"/>"'
 ```
 
 ```yaml case
