@@ -847,5 +847,8 @@ expect:
 - **Dragging a function's curve**: not stated.
 - **A function interpolated through two points with the same `x`** (`through="(3,4) (3,5)"`):
   not stated. The JavaScript core gives `NaN`, with a warning; the cells core a blank, with none.
+- **A function made from an interpolated function with another variable** (`<function
+  variable="y">$f</function>` of `<function name="f" minima="(3,4)"/>`): not stated. The JavaScript
+  core makes it the same function of `y`; the cells core a blank.
 - **Several inputs or outputs, and `<piecewiseFunction>` itself**: later specs. Derivatives and
   the function operators have their own specs.

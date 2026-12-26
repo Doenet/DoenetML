@@ -41,10 +41,11 @@ doenetML: |
     <graph>
       <function name="f" symbolic="false">x^3</function>
       <clampFunction name="c">$f<label>clamp 1</label></clampFunction>
+      <clampFunction name="c2" lowerValue="-3" upperValue="5">$f</clampFunction>
     </graph>
-    <p name="p">$$c(-2) $$c(0.5) $$c(2)</p>
+    <p name="p">$$c(-2) $$c(0.5) $$c(2)|$$c2(-2) $$c2(1.2) $$c2(2)</p>
 expect:
-    shows: "[graph: curve, curve] 0 0.125 1"
+    shows: "[graph: curve, curve, curve] 0 0.125 1|-3 1.73 5"
     renders:
         c: { kind: curve, label: clamp 1 }
 ```

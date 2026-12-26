@@ -33,8 +33,11 @@ doenetML: |
       <derivative name="d1">$f</derivative>
       <derivative name="d2"><math>x^2</math></derivative>
       <derivative name="d3">$m</derivative>
-      <derivative name="d4" variable="z">x^2 sin(z)</derivative>
+      <derivative name="d4" variable="z">x^2 sin(z)<label>d4</label></derivative>
       <derivative name="d5"><derivative>$m</derivative></derivative>
+      <derivative name="d6"><function>x^2 sin(z)</function></derivative>
+      <math name="v">z</math><number name="n">2</number>
+      <derivative name="d7" variable="$v">x^$n sin($v)</derivative>
     </setup>
     <p name="p">$$d1(0) $$d2(3) $$d3(2) $$d5(2)</p>
 expect:
@@ -44,7 +47,10 @@ expect:
         - { ref: $d1.formula, value: "cos(x)" }
         - { ref: $d2.formula, value: "2x" }
         - { ref: $d4.formula, value: "x^2 cos(z)" }
+        - { ref: $d4.label, value: d4 }
         - { ref: $d5.formula, value: "6x" }
+        - { ref: $d6.formula, value: "2x sin(z)" }
+        - { ref: $d7.formula, value: "x^2 cos(z)" }
 ```
 
 ```yaml case
@@ -54,6 +60,7 @@ doenetML: |
       <derivative name="d1">sin(x)^2</derivative>
       <derivative name="d2">sin^2(x)</derivative>
       <derivative name="d3">tan^3(x)</derivative>
+      <derivative name="d3a">tan(x)^3</derivative>
       <derivative name="d4">arcsin(x)</derivative>
       <derivative name="d5">atan(x)</derivative>
       <derivative name="d6">arcsec(x)</derivative>
@@ -63,6 +70,7 @@ expect:
         - { ref: $d1.formula, value: "2 sin(x) cos(x)" }
         - { ref: $d2.formula, value: "2 sin(x) cos(x)" }
         - { ref: $d3.formula, value: "3 tan^2(x) sec^2(x)" }
+        - { ref: $d3a.formula, value: "3 tan^2(x) sec^2(x)" }
         - { ref: $d4.formula, value: "1/sqrt(1-x^2)" }
         - { ref: $d5.formula, value: "1/(1+x^2)" }
         - { ref: $d6.formula, value: "1/(|x| sqrt(x^2-1))" }
@@ -107,6 +115,8 @@ steps:
               - { name: p, shows: "12" }
           renders:
               d: { passesThrough: [[1, 4], [2, 8]] }
+          references:
+              - { ref: $P, value: "(3,12)" }
     - do: typeMath
       name: v
       value: q
@@ -205,11 +215,14 @@ doenetML: |
       <derivative name="d2">$f2</derivative>
       <derivative name="d3" derivVariables="x x y">$f</derivative>
       <derivative name="d4">$d2</derivative>
+      <function name="g" variables="x_1 x_2 x_3">sin(x_1+x_2^2)x_3</function>
+      <function name="g2" variables="x_3 x_2 x_1">$g</function>
+      <derivative name="d5">$g2</derivative>
     </setup>
-    <p name="p">$$d1(0,0,2) $$d2(1,0,0) $$d2(1,0,3)</p>
+    <p name="p">$$d1(0,0,2) $$d2(1,0,0) $$d2(1,0,3)|$$d5(0,0,1)</p>
 expect:
     showsOf:
-        - { name: p, shows: "2 0 \\sin(3)" }
+        - { name: p, shows: "2 0 \\sin(3)|\\sin(1)" }
     references:
         - { ref: $d1.variables, value: [x, y, z] }
         - { ref: $d1.numInputs, value: 3 }
@@ -217,6 +230,7 @@ expect:
         - { ref: $d2.formula, value: "sin(x+y^2)" }
         - { ref: $d3.derivVariables, value: [x, x, y] }
         - { ref: $d4.formula, value: "0" }
+        - { ref: $d5.formula, value: "sin(x_1+x_2^2)" }
 expectedFailures:
     cells:
         ref: "#2998"
@@ -227,6 +241,7 @@ expectedFailures:
             - "after the load: $d1.numInputs is"
             - "after the load: $d2.variables is"
             - "after the load: $d3.derivVariables is"
+            - "after the load: $d5.formula is"
 ```
 
 ```yaml case
@@ -330,17 +345,19 @@ doenetML: |
       <function name="g" variable="y" minima="(3,-9)" maxima="(-3,9)"/>
       <derivative name="dg">$g</derivative>
       <derivative name="dgx" derivVariable="x">$g</derivative>
-      <function name="h" variable="x_1">$g</function>
+      <function name="k" variable="y" minima="(3,4)"/>
+      <derivative name="dk">$k</derivative>
+      <function name="h" variable="x_1" minima="(3,4)"/>
       <derivative name="dh">$h</derivative>
     </setup>
-    <p name="p">$$d1(1) $$d2(1) $$d3(1)|$$dg(3) $$dg(-3) $$dgx(1) $$dh(3)</p>
+    <p name="p">$$d1(1) $$d2(1) $$d3(1)|$$dg(3) $$dg(-3) $$dgx(1) $$dk(1)|$$dh(1)</p>
 expect:
     showsOf:
-        - { name: p, shows: "-4 2 0|0 0 0 0" }
+        - { name: p, shows: "-4 2 0|0 0 0 -4|-4" }
 expectedFailures:
     cells:
         ref: "#4861"
-        reason: "an interpolated function whose variable is a subscript is a blank, its derivative NaN"
+        reason: "the derivative of an interpolated function whose variable is a subscript is a blank"
         fails:
             - "after the load: p shows"
 ```
@@ -364,22 +381,29 @@ principle: function.extrema
 name: the extrema of a derivative follow its function, also through an extend
 doenetML: |
     <mathInput name="c" prefill="3"/>
+    <mathInput name="v" prefill="x"/>
     <setup>
-      <function name="f">x^4/4 - $c x^2/2</function>
+      <function name="f" variable="$v">$v^4/4 - $c $v^2/2</function>
       <derivative name="d">$f</derivative>
       <derivative name="d2" extend="$d"/>
     </setup>
-    <p name="p">$d.numMinima $d.minima|$d.numMaxima $d.maxima|$d2.numMinima</p>
+    <p name="p">$d.numMinima $d.minima|$d.numMaxima $d.maxima|$d2.numMinima $d2.minima $d2.maxima</p>
 expect:
     showsOf:
-        - { name: p, shows: "1 ( 1, -2 )|1 ( -1, 2 )|1" }
+        - { name: p, shows: "1 ( 1, -2 )|1 ( -1, 2 )|1 ( 1, -2 ) ( -1, 2 )" }
 steps:
     - do: typeMath
       name: c
       value: "12"
       expect:
           showsOf:
-              - { name: p, shows: "1 ( 2, -16 )|1 ( -2, 16 )|1" }
+              - { name: p, shows: "1 ( 2, -16 )|1 ( -2, 16 )|1 ( 2, -16 ) ( -2, 16 )" }
+    - do: typeMath
+      name: v
+      value: y
+      expect:
+          showsOf:
+              - { name: p, shows: "1 ( 2, -16 )|1 ( -2, 16 )|1 ( 2, -16 ) ( -2, 16 )" }
 ```
 
 ## Open items
@@ -395,4 +419,8 @@ steps:
   is not stated by the function spec yet.
 - **The derivative of an interpolated "function" through two points with the same `x`**: not
   stated.
+- **A function made from an interpolated function with another variable** (`<function name="m"
+  variable="y">$f</function>` of `<function name="f" minima="(3,4)"/>`), and its derivative: not
+  stated. The JavaScript core makes it the same function of `y` (`$$m(1)` is 8, its derivative
+  -4); the cells core a blank, its derivative 0.
 - **The form a derivative's formula is shown in**: not stated (see the intro).

@@ -41,10 +41,11 @@ doenetML: |
     <graph>
       <function name="f" symbolic="false">x^3</function>
       <wrapFunctionPeriodic name="w">$f</wrapFunctionPeriodic>
+      <wrapFunctionPeriodic name="w2" lowerValue="-2" upperValue="3">$f</wrapFunctionPeriodic>
     </graph>
-    <p name="p">$$w(-1.2) $$w(0.5) $$w(1.2)</p>
+    <p name="p">$$w(-1.2) $$w(0.5) $$w(1.2)|$$w2(-2) $$w2(1.2) $$w2(2)</p>
 expect:
-    shows: "[graph: curve, curve] 0.272 0.125 0.728"
+    shows: "[graph: curve, curve, curve] 0.272 0.125 0.728|2 1.73 -2"
     renders:
         w: { kind: curve }
 ```

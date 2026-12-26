@@ -49,6 +49,16 @@ expect:
         - { level: error, marks: <implies>true true true</implies> }
         - { level: error, marks: <implies>$b1 $b2 $b3</implies> }
         - { level: error, marks: <implies>$b1 $b2 false true</implies> }
+steps:
+    - do: setBoolean
+      name: b1
+      value: true
+      expect:
+          showsOf: [{ name: p, shows: "a|⟦⟧|⟦⟧|⟦⟧" }]
+          diagnostics:
+              - { level: error, marks: <implies>true true true</implies> }
+              - { level: error, marks: <implies>$b1 $b2 $b3</implies> }
+              - { level: error, marks: <implies>$b1 $b2 false true</implies> }
 expectedFailures:
     js:
         ref: "#4838"
@@ -58,6 +68,10 @@ expectedFailures:
             - 'after the load: no error at "<implies>true true true</implies>"'
             - 'after the load: no error at "<implies>$b1 $b2 $b3</implies>"'
             - 'after the load: no error at "<implies>$b1 $b2 false true</implies>"'
+            - 'after step 1 (setBoolean): p shows "a|false|false|false", expected "a|⟦⟧|⟦⟧|⟦⟧"'
+            - 'after step 1 (setBoolean): no error at "<implies>true true true</implies>"'
+            - 'after step 1 (setBoolean): no error at "<implies>$b1 $b2 $b3</implies>"'
+            - 'after step 1 (setBoolean): no error at "<implies>$b1 $b2 false true</implies>"'
     cells:
         ref: "#4839"
         reason: "false, with no error"
@@ -66,5 +80,9 @@ expectedFailures:
             - 'after the load: no error at "<implies>true true true</implies>"'
             - 'after the load: no error at "<implies>$b1 $b2 $b3</implies>"'
             - 'after the load: no error at "<implies>$b1 $b2 false true</implies>"'
+            - 'after step 1 (setBoolean): p shows "a|false|false|false", expected "a|⟦⟧|⟦⟧|⟦⟧"'
+            - 'after step 1 (setBoolean): no error at "<implies>true true true</implies>"'
+            - 'after step 1 (setBoolean): no error at "<implies>$b1 $b2 $b3</implies>"'
+            - 'after step 1 (setBoolean): no error at "<implies>$b1 $b2 false true</implies>"'
 ```
 
