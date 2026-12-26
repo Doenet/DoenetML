@@ -82,7 +82,6 @@ prefigure/chart-pie.test.ts
 prefigure/chart-point.test.ts
 prefigure/chart-prefigure-live-validation.test.ts
 prefigure/chart-scale.test.ts
-prefigure/chart.test.ts
 prefigure/formula-utils.test.ts
 prefigure/graph-prefigure-core.test.ts
 prefigure/graph-prefigure-field.test.ts
