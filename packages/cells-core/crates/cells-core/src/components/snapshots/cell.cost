@@ -6,5 +6,5 @@ its content as text, and whether its row is a header: cells 9 · essential 0 · 
 its one element child's value as math and as a number: cells 10 · essential 0 · constant 10 · instrs 0 · components 6
 its text read as math: cells 10 · essential 0 · constant 10 · instrs 0 · components 5
 an empty cell reads its prefill: cells 52 · essential 17 · constant 29 · instrs 6 · components 27
-a change to its math or its text reaches what it holds: cells 61 · essential 26 · constant 20 · instrs 15 · components 17
-a cell's math is the exact math it holds, and takes a change: cells 39 · essential 14 · constant 14 · instrs 11 · components 13
+a change to its math or its text reaches what it holds: cells 62 · essential 26 · constant 20 · instrs 16 · components 17
+a cell's math is the exact math it holds, and takes a change: cells 40 · essential 14 · constant 14 · instrs 12 · components 13

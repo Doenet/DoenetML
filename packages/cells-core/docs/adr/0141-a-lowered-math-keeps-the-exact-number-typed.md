@@ -72,6 +72,10 @@ point at `($a, 0)` is drawn at 2.5).
    point's coordinate and a `<number>` read the second. An entry that runs
    back through a formula lands simplified, as in (2). What is saved is the
    math typed; its number is made again on load.
+   A point's own coordinate keeps the exact number entered in it, simplified
+   (`2/4` is `1/2`). The coordinates of the shapes that write theirs elsewhere
+   (a segment's endpoints, a vector's displacement, a curve's points) still
+   land as decimals.
 
 ## Consequences
 
