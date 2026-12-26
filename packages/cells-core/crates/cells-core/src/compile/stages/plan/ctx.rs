@@ -902,7 +902,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // reference reads it here. What a reference shows again (`$g`, and
         // what the group holds) is written where its original is.
         if row.node == NodeId::NONE
-            && row.source == NodeId::NONE
+            && row.source() == NodeId::NONE
             && row.extend.is_none()
             && !row.cloned
         {
@@ -1975,7 +1975,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whether the element is written where its parent reads a value (ADR
     /// 0113): a `<math>` reading an `<m>` written in it, say.
     pub(crate) fn written_as_value(&self) -> bool {
-        self.elem().value
+        self.elem().is_value()
     }
 
     /// The runs of a choice input's `<choice>` children written in a
@@ -4588,15 +4588,21 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The plain text element `p` names writes as its content
     /// (`<number>1</number>` in a `<tally>`, or `$n` of one elsewhere),
     /// trimmed, empty for one that holds nothing, for a tag that writes
-    /// nothing else but a name: None for other content. Beside it, whether
-    /// it is a `<text>`, whose text is as written.
-    pub(crate) fn child_written_text(&self, p: RefId) -> Option<(bool, String)> {
+    /// nothing else but a name, and for a `<math>` how its text is read:
+    /// None for other content.
+    pub(crate) fn child_written_text(&self, p: RefId) -> Option<super::WrittenText> {
         let row = self.ref_written_row(p)?;
         let d = self.p.rd.dast;
         let node = row.node;
         if node == NodeId::NONE
             || !matches!(d.str(node), "number" | "math" | "text")
-            || d.attrs(node).any(|a| d.attr_name(a) != "name")
+            || d.attrs(node).any(|a| match d.attr_name(a) {
+                "name" => false,
+                "splitSymbols" | "functionSymbols" | "parseScientificNotation" => {
+                    d.str(node) != "math" || self.p.rd.attr_text(a).is_none()
+                }
+                _ => true,
+            })
         {
             return None;
         }
@@ -4604,7 +4610,15 @@ impl<'a> PlanCtx<'_, 'a> {
         kids.iter()
             .all(|&k| d.kind(k) == NodeKind::Text)
             .then(|| kids.iter().map(|&k| d.str(k)).collect::<String>())
-            .map(|text| (d.str(node) == "text", text.trim().to_string()))
+            .map(|text| super::WrittenText {
+                kind: match d.str(node) {
+                    "text" => ValueKind::Text,
+                    "math" => ValueKind::Math,
+                    _ => ValueKind::Number,
+                },
+                text: text.trim().to_string(),
+                opts: self.p.rd.list_read_opts(node, NodeId::NONE),
+            })
     }
 
     /// Whether the element reference `p` names by a path of names alone
@@ -5623,7 +5637,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         // A math input holding a list, whose entries are its value's.
         if self.names_list_input(p) {
-            let count = LiveCount::of(self.ref_prop(p, "numListItems")?);
+            let count = LiveCount::of(self.ref_prop(p, "numItems")?);
             return Some((count, self.entries_in_handle(p, cap)));
         }
         let ty = self.ref_elem_type(p)?;
@@ -5641,7 +5655,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 let mut one = self.p.ar.refs[p.index()].clone();
                 one.entries.push(EntryIndex {
                     index: IndexPlan::constant(k as i64),
-                    width: EntryIndex::IN_HANDLE,
+                    width: EntryIndex::ITEM,
                 });
                 self.p.ar.push_ref(one)
             })
@@ -5681,6 +5695,48 @@ impl<'a> PlanCtx<'_, 'a> {
         let count = self.p.ar.push_ref(count);
         let items = self.entries_in_handle(p, cap);
         Some((LiveCount::of(count), items))
+    }
+
+    /// The points of the list, repeat or collect of points `p` names whole,
+    /// a shape's (`$pg.vertices`) among them, each as a point: with a count
+    /// where only the run knows how many it has, the first `cap` of them.
+    /// None where `p` names one point.
+    pub(crate) fn listed_points(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Result<Option<(Option<LiveCount>, Vec<GivenPoint>)>> {
+        let live = if let Some(repeated) = self.repeated_points(p, cap) {
+            Some(repeated)
+        } else if self.names_live_points(p) {
+            self.capped_items(p, cap)
+        } else {
+            // A collect's, where its source doesn't count them (#3847).
+            let reader = self.node();
+            match (self.p.rd).collect_points(&mut self.p.ar, self.t, p, reader) {
+                crate::compile::read::CollectPoints::Live => {
+                    let count = self.items_count(p);
+                    let items = (1..=cap).map(|k| self.item_ref(p, k)).collect();
+                    count.map(LiveCount::of).zip(items)
+                }
+                _ => None,
+            }
+        };
+        if let Some((count, items)) = live {
+            let points = items.into_iter().map(GivenPoint::Ref).collect();
+            return Ok(Some((Some(count), points)));
+        }
+        let points = self.point_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+        Ok(match points[..] {
+            [GivenPoint::Ref(q)] if q == p => None,
+            _ => Some((None, points)),
+        })
+    }
+
+    /// Whether `p` names whole one math that is a list of points
+    /// (`$f.extrema`).
+    pub(crate) fn names_points_as_math(&self, p: RefId) -> bool {
+        self.p.rd.names_points_as_math(&self.p.ar, self.t, p)
     }
 
     /// Whether `p` names whole, by a path of names alone, a collect of
@@ -6374,6 +6430,79 @@ impl<'a> PlanCtx<'_, 'a> {
         let p = self.elem().extend?;
         let node = self.p.ar.refs[p.index()].node;
         (node != NodeId::NONE && nodes == [node]).then_some(p)
+    }
+
+    /// The component whose value the element is made from, by its name
+    /// (`extend="$mi"`): the reference, as it is written, and the type.
+    pub(crate) fn extended_value(&self) -> Option<(RefId, String, ComponentType)> {
+        let p = self.elem().extend?;
+        let (rd, plan) = (&self.p.rd, &self.p.ar.refs[p.index()]);
+        let own = plan.entries.is_empty()
+            && (plan.prop).is_none_or(|rp| rp.of.default_sel() == Some(rp.sel));
+        let (t, e) = rd.static_target(&self.p.ar, self.t, p).filter(|_| own)?;
+        let (d, node) = (rd.dast, plan.node);
+        (node != NodeId::NONE && d.is_macro(node)).then(|| {
+            let ty = rd.referent_row(t, e).component_type;
+            (p, format!("${}", d.macro_written(node)), ty)
+        })
+    }
+
+    /// The node of the element `p` names, where it is written with content
+    /// of its own and takes nothing of another's.
+    fn node_of_its_own(&self, p: RefId) -> Option<NodeId> {
+        let rd = &self.p.rd;
+        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let row = rd.referent_row(t, e);
+        let own = row.node != NodeId::NONE
+            && row.extend.is_none()
+            && rd.dast.attr_peek(row.node, "bindValueTo").is_none();
+        own.then_some(row.node)
+    }
+
+    /// The text of the math that `p` names starts as, where it is written
+    /// in the element there and nothing else gives it: empty for none.
+    pub(crate) fn starts_as(&self, p: RefId) -> Option<String> {
+        let node = self.node_of_its_own(p)?;
+        let d = self.p.rd.dast;
+        let blank = d.attr_peek(node, "prefill").is_none()
+            && d.attr_peek(node, "prefillLatex").is_none()
+            && d.children(node).is_empty();
+        match blank {
+            true => Some(String::new()),
+            false => self.text_written_at(p),
+        }
+    }
+
+    /// Whether the choice input `p` names, and no property of it, starts
+    /// with nothing chosen.
+    pub(crate) fn nothing_chosen(&self, p: RefId) -> bool {
+        let whole = self.p.names_a_component(p);
+        let Some(node) = self.node_of_its_own(p).filter(|_| whole) else {
+            return false;
+        };
+        let d = self.p.rd.dast;
+        let mut inside = d.children(node).to_vec();
+        while let Some(n) = inside.pop() {
+            if d.kind(n) == NodeKind::Element {
+                if d.attr_peek(n, "preSelect").is_some() {
+                    return false;
+                }
+                inside.extend(d.children(n));
+            }
+        }
+        ["preselectChoice", "prefill"]
+            .iter()
+            .all(|name| d.attr_peek(node, name).is_none())
+    }
+
+    /// Whether `p` names an entry of a list by an index, one that is a math.
+    pub(crate) fn names_entry_math(&self, p: RefId) -> bool {
+        !self.p.ar.refs[p.index()].entries.is_empty() && self.ref_kind(p) == Some(ValueKind::Math)
+    }
+
+    /// [`Planning::first_of_tuple`] of the value `p` names.
+    pub(crate) fn first_of_tuple(&mut self, p: RefId) -> Option<Source> {
+        self.p.first_of_tuple(self.t, p)
     }
 
     /// The text that reference `p` of [`Self::made_from`] names a component

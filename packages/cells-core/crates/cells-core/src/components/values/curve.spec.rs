@@ -284,6 +284,14 @@ spec! {
     }
 
     // A derivative's one derivative and the variable it is by.
+    case "a coordinate of one of its extrema, by its name" {
+        doenet r#"<function name="f">x^2-2x</function><mathInput name="k" prefill="1"><label>k</label></mathInput>
+                  <text name="p">$f.minima[1].x, $f.extrema[$k].y, $f.minima[2].x</text>
+                  <math name="m">$f.minima[1].y+1</math><point name="P" x="$f.minima[1].x" y="4"/>"#;
+        diagnostics["doenet-i0054"]
+        expect { "p.value" = "1, -1, ＿", "P.x" = 1 }
+    }
+
     case "a list of its extrema is a list of points, as the current core's (CORE-REQUESTS row 192)" {
         doenet r#"<function name="f">x^3-3x</function>
                   <graph decorative><list name="l" extend="$f.extrema" styleNumber="2"/></graph>

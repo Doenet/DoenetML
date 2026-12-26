@@ -2363,6 +2363,41 @@ fn a_legend_takes_the_labels_a_repeat_makes() {
     assert_eq!(labels, ["curve 1", "curve 2"]);
 }
 
+/// It took the style of the first object no other label had, as one that
+/// names none does.
+#[test]
+fn a_legend_label_for_an_iteration_is_for_the_object_it_makes() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/><graph>
+<repeatForSequence name="r" length="$n" valueName="v"><point styleNumber="$v">($v,1)</point></repeatForSequence>
+<legend name="lg"><label forObject="$r[3]">third</label></legend>
+</graph>"#,
+    )
+    .unwrap();
+    let entries = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let lg = props(element(&root, &view, doc, "lg"));
+        let entries = lg["legendElements"].as_array().unwrap();
+        (entries.iter())
+            .map(|e| e["markerColor"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(entries(&doc), [Value::Null; 0]);
+    let third = {
+        let doc = load(
+            r#"<graph><point styleNumber="3">(1,1)</point><legend name="lg"><label>third</label></legend></graph>"#,
+        )
+        .unwrap();
+        entries(&doc)
+    };
+    assert_eq!(third.len(), 1);
+    for (n, drawn) in [(3.0, third), (2.0, Vec::new())] {
+        let cell = doc.cell("n", "value").unwrap();
+        doc.request(&[Request { cell, value: n }]);
+        assert_eq!(entries(&doc), drawn, "{n}");
+    }
+}
+
 #[test]
 fn a_label_that_labels_nothing_shows_its_text_where_it_is_written() {
     let text_at_top = |source: &str| {
@@ -4044,6 +4079,53 @@ fn a_point_in_a_label_is_sent_as_its_coordinates_latex() {
         Value::String("\\(\\left( 0.5, 0.5 \\right)\\)".into())
     );
     assert_eq!(p["labelHasLatex"], Value::Bool(true));
+}
+
+/// It was refused for a list a repeat gives entries to, whether or not its
+/// length can change, and drew nothing, without a word, for an entry whose
+/// index a value gives (#4697).
+#[test]
+fn a_legend_label_for_an_entry_of_a_list_is_for_the_point_drawn_there() {
+    let live =
+        r#"<repeatForSequence length="$n" valueName="v"><point>($v,1)</point></repeatForSequence>"#;
+    let fixed = r#"<repeat for="1 2" valueName="v"><point>($v,1)</point></repeat>"#;
+    let source = |list: &str, index: &str| {
+        format!(
+            r#"<mathInput name="n" prefill="2"/><graph><list name="l" type="point">{list}</list>
+<list name="c" extend="$l"/><legend name="lg"><label forObject="${index}">it</label></legend></graph>"#
+        )
+    };
+    let entries = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let lg = props(element(&root, &view, doc, "lg"));
+        lg["legendElements"].as_array().unwrap().len()
+    };
+    let refused = |doc: &Document| {
+        (doc.diagnostics().iter()).any(|d| d.kind == cells_core::DiagnosticKind::Error)
+    };
+    let point = "<point>(9,9)</point>";
+    for (list, index, at) in [
+        (live.to_string(), "l[3]", [0, 1, 0]),
+        (live.to_string(), "c[3]", [0, 1, 0]),
+        (live.to_string(), "l[2]", [1, 1, 1]),
+        (format!("{point}{live}"), "l[4]", [0, 1, 0]),
+        (format!("{live}{live}"), "l[5]", [0, 1, 0]),
+        (fixed.to_string(), "l[2]", [1, 1, 1]),
+    ] {
+        let mut doc = load(&source(&list, index)).unwrap();
+        assert!(!refused(&doc), "{list} {index}");
+        let drawn = [2.0, 3.0, 2.0].map(|value| {
+            let cell = doc.cell("n", "value").unwrap();
+            doc.request(&[Request { cell, value }]);
+            entries(&doc)
+        });
+        assert_eq!(drawn, at, "{list} {index}");
+    }
+    for list in [live, point] {
+        let doc = load(&source(list, "l[$n]")).unwrap();
+        assert!(refused(&doc), "{list}");
+        assert_eq!(entries(&doc), 0, "{list}");
+    }
 }
 
 /// A `<label forObject>` in a legend labels the object's entry there, not
@@ -6143,6 +6225,36 @@ fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
     assert_eq!(found, ["b, c", "e, f", "f(a, b)", "red, green"]);
 }
 
+/// So it is at a reference that shows a list of a `<setup>` or a choice
+/// input's `choiceTexts`, naming no tag, and at a list made from one; none
+/// in a list shown without commas (LISTS-1.8, #4653).
+#[test]
+fn a_text_entry_holding_a_comma_is_an_info_where_a_reference_shows_its_list() {
+    let doc = load(
+        r#"<setup><list name="l" type="text"><text>a, b</text> c</list></setup>
+        <p>$l[1].text</p><p>$l</p>
+        <choiceInput name="ci"><choice>d, e</choice><choice>c</choice></choiceInput>
+        <p>$ci.choiceTexts</p><p><list extend="$ci.choiceTexts"/></p>
+        <p><list type="text" name="w">f <text>g, h</text></list></p><p>$w</p>
+        <p><list type="text" displayWithCommas="false"><text>i, j</text></list></p>
+        <p><list name="u" extend="$u"/></p>"#,
+    )
+    .unwrap();
+    let found: Vec<String> = (doc.diagnostics().iter())
+        .filter(|d| d.code == "doenet-i0065")
+        .map(|d| d.message.split(" holds").next().unwrap_or("").to_string())
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "The entry `a, b` of this list",
+            "The entry `d, e` of this list",
+            "The entry `d, e` of this `<list>`",
+            "The entry `g, h` of this `<list>`",
+        ]
+    );
+}
+
 /// A repeat whose `for` names a component in error (a collect with no
 /// componentType) makes no iterations: the error is the collect's alone,
 /// reported once at its cause (DIAGNOSTICS-2.5), not refused again at the
@@ -7222,6 +7334,29 @@ fn an_orbital_diagram_referred_to_by_prop_is_drawn_as_one() {
     assert_eq!(drawn(&doc)[2], *written);
 }
 
+/// Each point of a list that extends another and adds to it is drawn, the
+/// added one too, and a point a reference puts there is dragged as it may
+/// be itself.
+#[test]
+fn the_points_of_a_list_that_adds_to_its_source_are_drawn() {
+    let doc = load(
+        r#"<setup><list name="l"><point draggable="false">(1,2)</point> (3,0)</list></setup>
+           <graph><list extend="$l">(8,8)</list></graph>"#,
+    )
+    .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let mut drawn = Vec::new();
+    for id in 0..100 {
+        if let Some(FlatDastElement::Element { name, data, .. }) = root.elements.get(&id)
+            && name == "point"
+        {
+            // Left out where it may be.
+            drawn.push(data.props.get("draggable") != Some(&Value::Bool(false)));
+        }
+    }
+    assert_eq!(drawn, [false, true, true]);
+}
+
 /// An `<integer>` is shown rounded by its display settings, as a
 /// `<number>` is (#3507).
 #[test]
@@ -7257,6 +7392,7 @@ fn what_an_input_is_bound_to_wins_over_its_prefill_latex() {
         r#"prefillLatex="y" prefill="$m"/>"#,
         r#"prefillLatex="$l" prefill="$m"/>"#,
         r#"prefillLatex="y">$m</mathInput>"#,
+        r#"prefillLatex="y"><math>x^2</math></mathInput>"#,
     ] {
         let doc = load(&format!(
             r#"<setup><math name="m">x^2</math><m name="l">y</m></setup><mathInput name="mi" {attrs}<p name="p">$mi|$mi.rawRendererValue</p>"#
@@ -7271,5 +7407,21 @@ fn what_an_input_is_bound_to_wins_over_its_prefill_latex() {
             "x^{2}",
             "{attrs}"
         );
+    }
+}
+
+/// With `hideNaN="false"` a number that is NaN shows as `NaN`; a blank is
+/// still an empty box.
+#[test]
+fn a_blank_shows_an_empty_box_whatever_hide_nan_is() {
+    for (content, want) in [("", ""), ("<math/>", ""), ("<number/>", "NaN")] {
+        let doc = load(&format!(
+            r#"<mathInput name="i" hideNaN="false">{content}</mathInput>"#
+        ))
+        .unwrap();
+        let (mut v, _) = view(&doc, DisplayFlags::default());
+        let root = v.flat_dast(&doc);
+        let shown = &props(element(&root, &v, &doc, "i"))["rawRendererValue"];
+        assert_eq!(shown, want, "{content}");
     }
 }

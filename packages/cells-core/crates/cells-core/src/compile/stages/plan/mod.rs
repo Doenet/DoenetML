@@ -41,7 +41,7 @@ pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 use lists::Splice;
 pub(in crate::compile) use lists::is_value_list;
-pub(crate) use lists::{ListEntry, LiveCount, Setting, ShownBy};
+pub(crate) use lists::{ListEntry, LiveCount, Setting, ShownBy, WrittenText};
 pub(crate) use planner::Planner;
 pub(in crate::compile) use repeat_literal::{
     item_type, literal_for, one_value_kind, refs_for, refs_of_for,
@@ -137,6 +137,9 @@ struct Planning<'a> {
     /// The points and vectors with coordinates that are one reference to a
     /// point or a vector, whose dimension they take (`followed_dimensions`).
     follow_dims: Vec<FollowDims>,
+    /// The points and vectors copied from one made from a value, which
+    /// hold the dimension they take, and the reference they take it by.
+    held_dims: Vec<((TemplateId, ElemId), RefId)>,
 }
 
 /// A point or a vector whose coordinates are those of one it references
@@ -285,6 +288,7 @@ impl<'a> Planning<'a> {
             host: Default::default(),
             place_texts: Default::default(),
             follow_dims: Vec::new(),
+            held_dims: Vec::new(),
         }
     }
 
@@ -589,6 +593,9 @@ impl<'a> Planning<'a> {
                 while let Some(&f) = self.follow_dims.get(i) {
                     if self.dims_settled(&f, copies_follow) {
                         self.follow(&f);
+                        if self.held_dims.contains(&(f.at, f.p)) {
+                            self.seed_what_reads(f.at.0, f.at.1, f.p);
+                        }
                         self.follow_dims.remove(i);
                         changed = true;
                     } else {
@@ -865,7 +872,7 @@ impl<'a> Planning<'a> {
                 let macro_child = row.node != NodeId::NONE
                     && self.rd.dast.kind(row.node) == crate::dast::NodeKind::Macro;
                 if let Body::Choice(cid) = row.body
-                    && row.source != NodeId::NONE
+                    && row.source() != NodeId::NONE
                     && (row.copy != CopyKind::Copy && !row.copy.unlinked())
                     && !self.tables[t.index()].is_box(e)
                 {
@@ -880,7 +887,7 @@ impl<'a> Planning<'a> {
                     && self.rd.dast.kind(row.node) == crate::dast::NodeKind::Macro;
                 ((row.copy == CopyKind::Extend || bare)
                     && row.extend.is_some()
-                    && row.source != NodeId::NONE
+                    && row.source() != NodeId::NONE
                     && row.component_type.def().flags.rebuilt_on_copy
                     && !self.tables[t.index()].is_box(e))
                 .then_some((t, e, vec![template], bare))
@@ -912,7 +919,7 @@ impl<'a> Planning<'a> {
                         // its own (#3868).
                         let item = x.index() == 0
                             && row.node == NodeId::NONE
-                            && row.source == NodeId::NONE
+                            && row.source() == NodeId::NONE
                             && self.rd.template_parent(b).is_some_and(|(pt, pe)| {
                                 let owner = self.rd.own_row(pt, pe);
                                 matches!(owner.body, Body::Repeat { template } if template == b)
@@ -972,7 +979,7 @@ impl<'a> Planning<'a> {
             && row.copy.unlinked()
             && self.rd.module_attr(&self.ar, t, e).is_none()
             && !(row.copy == CopyKind::Copy && self.given_content_copied(t, e).is_some())
-            && !(row.copy == CopyKind::Copy && self.counts_its_own(t, e))
+            && !self.counts_its_own(t, e)
             && let Some((w, maps)) = self.clones.origin(t, e)
         {
             use crate::components::containers::spreadsheet::placement::is_grid;
@@ -1143,6 +1150,8 @@ impl<'a> Planning<'a> {
     /// plan has the original's count, so `e` is planned from its own
     /// record ([`Self::plan_own_record`]): a copy chooses again
     /// (COPIES-1.1).
+    /// A choice in a copy of a choice input chooses as the copy does, one
+    /// or several (`selectMultiple` written on the copy).
     fn counts_its_own(&self, t: TemplateId, e: ElemId) -> bool {
         let ty = self.rd.own_row(t, e).planned_as;
         if !matches!(Self::planner(ty), Planner::Plan(_)) {
@@ -1151,6 +1160,19 @@ impl<'a> Planning<'a> {
         let Some(((wt, w), _)) = self.clones.origin(t, e) else {
             return false;
         };
+        if ty.plays(crate::components::Role::Choice) {
+            let several = |t: TemplateId, e: ElemId| {
+                let (at, input, _) = self.rd.enclosing_row(t, e)?;
+                let record = self.choice_input_record(at, input)?;
+                Some(crate::components::inputs::choice_input::selects_multiple(
+                    &record,
+                ))
+            };
+            return several(t, e) != several(wt, w);
+        }
+        if self.rd.own_row(t, e).copy != CopyKind::Copy {
+            return false;
+        }
         let (Some(mine), Some(theirs)) =
             (self.parsed.record_ref(t, e), self.parsed.record_ref(wt, w))
         else {
@@ -1223,7 +1245,10 @@ impl<'a> Planning<'a> {
         }
         let capped = wiring.capped().to_vec();
         let (props, list) = wiring.finish();
+        let adds_or_cuts =
+            self.rd.own_row(t, e).component_type.lists_points() && self.adds_or_cuts_entries(t, e);
         let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.adds_or_cuts = adds_or_cuts;
         plan.set_capped(capped);
         plan.props = props;
         plan.list = list;
@@ -1590,6 +1615,61 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// The cycle that reference `p` of element `e` closes when it names a
+    /// list `e` is written in, or an entry or a property of it, or a list
+    /// whose own lists are made from one: how many items the list has is
+    /// then read from itself (NAMES-1.7). Marked at `mark`.
+    fn reads_its_list(&self, t: TemplateId, e: ElemId, p: RefId, mark: NodeId) -> Option<Error> {
+        let mut around = Vec::new();
+        let mut at = self.rd.own_row(t, e).name_scope;
+        while at != ROOT_SCOPE {
+            around.push(at);
+            at = self.rd.own_row(t, at).name_scope;
+        }
+        around.retain(|&x| self.is_list(t, x));
+        let mut named = Vec::from_iter(self.list_named(t, p).filter(|_| !around.is_empty()));
+        let mut seen = 0;
+        while let Some(&list) = named.get(seen) {
+            if around.contains(&list) {
+                return Some(Error::CycleAt {
+                    label: self.ar.ref_display(self.rd.dast, p),
+                    marks: vec![mark],
+                    boxes: Vec::new(),
+                });
+            }
+            seen += 1;
+            let row = self.rd.own_row(t, list);
+            let within = self.rd.elem_children(t, list);
+            let made = (within.iter().filter_map(|&x| self.rd.own_row(t, x).extend))
+                .chain(row.extend)
+                .filter_map(|q| self.list_named(t, q));
+            for x in made {
+                if !named.contains(&x) {
+                    named.push(x);
+                }
+            }
+        }
+        None
+    }
+
+    /// The list of template `t` that reference `p` names, whole or by an
+    /// entry or a property of it, not by a component written in it.
+    fn list_named(&self, t: TemplateId, p: RefId) -> Option<ElemId> {
+        let plan = &self.ar.refs[p.index()];
+        let mut elems = plan.steps.iter().filter_map(|s| match s {
+            Step::Elem(x) => Some(*x),
+            _ => None,
+        });
+        let x = elems.next().filter(|_| plan.hops == 0)?;
+        (elems.next().is_none() && self.is_list(t, x)).then_some(x)
+    }
+
+    /// Whether element `e` is a list, of values or of components.
+    fn is_list(&self, t: TemplateId, e: ElemId) -> bool {
+        let ty = self.rd.own_row(t, e).component_type;
+        ty.lists_entries() || ty.plays(Role::ItemList)
+    }
+
     fn plan_elem_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).planned_as;
         // A document has one root, the `<document>` around everything;
@@ -1607,6 +1687,15 @@ impl<'a> Planning<'a> {
         self.refuse_maker_of_a_choice(t, e)?;
         self.refuse_extend_attributes(t, e)?;
         self.refuse_extend_children(t, e)?;
+        // A list made from the list it is an item of would hold itself.
+        let row = self.rd.own_row(t, e);
+        if component_type.lists_entries()
+            && row.node != NodeId::NONE
+            && let Some(p) = row.extend
+            && let Some(cycle) = self.reads_its_list(t, e, p, row.node)
+        {
+            return Err(cycle);
+        }
         // A shape over a repeat's points reads its source whether it is
         // written, an extend or a clone (ADR 0075).
         if component_type.def().machinery == Some(Machinery::OverIterations) {
@@ -1623,12 +1712,13 @@ impl<'a> Planning<'a> {
         }
         // A clone of a copy counting what its original does not is
         // planned from its own record (COPIES-1.1).
-        if row.cloned && row.copy == CopyKind::Copy && self.counts_its_own(t, e) {
+        if row.cloned && row.copy.unlinked() && self.counts_its_own(t, e) {
             return self.plan_own_record(t, e);
         }
         // A module's attribute is the content of the component of its name
         // (ADR 0117), read as the record a type's planner plans from.
-        let module_given = self.rd.module_attr(&self.ar, t, e).is_some();
+        let module_given =
+            self.rd.module_attr(&self.ar, t, e).is_some() || self.rd.child_scope(t, e) != e;
         match self.elem_shape(t, e)? {
             // A clone a module's attribute gives the content of: a copy of
             // its original with that content (ADR 0117).
@@ -1909,7 +1999,7 @@ impl<'a> Planning<'a> {
         } = *self.rd.own_row(t, e);
         // One made again in a copied container reads its source's (#3868).
         let node = match node {
-            NodeId::NONE => self.rd.own_row(t, e).source,
+            NodeId::NONE => self.rd.own_row(t, e).source(),
             node => node,
         };
         // What it gathers from.
@@ -1995,7 +2085,7 @@ impl<'a> Planning<'a> {
     fn collect_hide(&mut self, t: TemplateId, e: ElemId) -> Source {
         let row = self.rd.own_row(t, e);
         let el = match row.node {
-            NodeId::NONE => row.source,
+            NodeId::NONE => row.source(),
             node => node,
         };
         if self.rd.dast.attr_peek(el, "hide").is_none() {
@@ -2214,7 +2304,7 @@ impl<'a> Planning<'a> {
             }
             // A conditional rebuilt in a copied container (#3839) is its
             // own, planned from its DoenetML where it stands.
-            if row.source != NodeId::NONE
+            if row.source() != NodeId::NONE
                 && matches!(row.body, Body::Choice(_) | Body::Collect { .. })
             {
                 return Ok(ElemShape::ByType(None));
@@ -2222,7 +2312,7 @@ impl<'a> Planning<'a> {
             // A case of text in a math, a math of its own read as the math
             // it is written in (CORE-REQUESTS row 14); or a list over a
             // value settled again in a copied container (`settle_clones`).
-            if row.source != NodeId::NONE
+            if row.source() != NodeId::NONE
                 && row.extend.is_none()
                 && (matches!(row.body, Body::Plain) || row.list_whole_again())
             {
@@ -2230,7 +2320,7 @@ impl<'a> Planning<'a> {
             }
             // The text a feedback extending a prop shows (`<feedback
             // extend="$aw.feedback"/>`, #3767): an extend of that prop.
-            if row.source != NodeId::NONE
+            if row.source() != NodeId::NONE
                 && let Some(p) = row.extend
                 && self.ar.refs[p.index()].prop.is_some()
                 && !matches!(row.body, Body::Choice(_))
@@ -2243,7 +2333,7 @@ impl<'a> Planning<'a> {
             if self.rd.rebuilt_counts_its_own(t, e) {
                 return Ok(ElemShape::ByType(None));
             }
-            if row.source != NodeId::NONE && row.extend.is_some() {
+            if row.source() != NodeId::NONE && row.extend.is_some() {
                 // A `<repeat for>` plans its item by its machinery, as a
                 // written extend of one does; any other aliases the
                 // repeat's table, its iteration names planned beside.
@@ -2269,7 +2359,7 @@ impl<'a> Planning<'a> {
         // referent's DoenetML (#3767): a choice of its own, planned by type.
         {
             let row = self.rd.own_row(t, e);
-            if row.source != NodeId::NONE && matches!(row.body, Body::Choice(_)) {
+            if row.source() != NodeId::NONE && matches!(row.body, Body::Choice(_)) {
                 // Its referent, a choice of its type, is what it extends:
                 // what withholds that (a feedback under exam flags)
                 // withholds it too (#3307). Not one extending a prop.

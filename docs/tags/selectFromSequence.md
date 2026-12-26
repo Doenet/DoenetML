@@ -183,11 +183,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no info at "$s[2]"'
             - 'after the load: no error at "$s[3]"'
-    cells:
-        ref: "#3012"
-        reason: "an index past this iteration's count, and not past every count, has no info"
-        fails:
-            - 'after the load: no info at "$s[2]"'
 ```
 
 ```yaml case
@@ -220,8 +215,8 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "$s[2]"'
     cells:
-        ref: "#3222, #3906"
-        reason: "no info that variants may repeat, and none at an index past this variant's count"
+        ref: "#3222, #3906; ADR 0013"
+        reason: "no info that variants may repeat, and none at an index past this variant's count, which the diagnostics of the DoenetML alone don't know"
         fails:
             - 'after the load (variant 1): no info at "$s[2]"'
             - 'after the load (variant 1): unexpected info doenet-i0023 at "<selectFromSequence name=\"s\" from=\"5\" to=\"5\" withReplacement numToSelect=\"$n\"/>"'
@@ -481,12 +476,6 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error doenet-e0042 at "<selectFromSequence name=\"a\"'
             - 'after the load (variant 2): unexpected error doenet-e0041 at "<selectFromSequence name=\"b\"'
             - 'after the load (variant 2): unexpected error doenet-e0042 at "<selectFromSequence name=\"c\"'
-    cells:
-        ref: "#3012"
-        reason: "with a computed numToSelect, coprime is decided at the check, which gives no warning"
-        fails:
-            - 'after the load (variant 1): no warning at "coprime"'
-            - 'after the load (variant 2): no warning at "coprime"'
 ```
 
 ```yaml case

@@ -6,11 +6,33 @@
 //! that type, the piece the iteration's position names.
 
 use super::iterates::{repeat_products, repeat_values};
+use super::repeat_group::is_plain_group;
 use super::{ListEntry, LiveCount, Planning, is_value_list};
 use crate::compile::ir::record::ListPiece;
 use crate::compile::read::SourceReader;
 use crate::compile::*;
 use crate::components::EntryKind;
+
+/// How the items of a collection only the run counts are read.
+enum LiveItems {
+    /// One component each iteration of a repeat of the first type holds,
+    /// this element of its body, of this type.
+    Iterations(ComponentType, ElemId, ComponentType),
+    /// What a collect of the first type gathers, of the second.
+    Gathered(ComponentType, ComponentType),
+    /// The entries of a value (a list input's, a text's words): how many it
+    /// has, how wide a step to one is, and what they are.
+    Counted(RefProp, u8, EntryKind),
+    /// The entries of a list of this type, named by an index or not.
+    Listed(ComponentType, bool),
+}
+
+/// A collection among the items of a `for` whose own items only the run
+/// counts: the reference to it, and how they are read.
+struct LiveSpan {
+    p: RefId,
+    items: LiveItems,
+}
 
 /// The most values written in a `for`: each iteration chooses its own among
 /// them with one operator.
@@ -184,6 +206,15 @@ impl Planning<'_> {
                     if self.ar.refs[p.index()].names_nothing() {
                         continue;
                     }
+                    // A collection whose items only the run counts (`$s` of
+                    // a `<sequence length="$n">`): its items, as many as it
+                    // has now, in its place.
+                    if let Some(span) = self.live_span(t, p) {
+                        crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
+                        spans.push((pieces.len(), span));
+                        pieces.push(Source::absent());
+                        continue;
+                    }
                     // A group is its items, in its place (REPEATS-2.1).
                     if let Some(refs) = self.group_items_of(t, e, p)? {
                         for q in refs {
@@ -191,14 +222,12 @@ impl Planning<'_> {
                         }
                         continue;
                     }
-                    // A list whose length follows a value (`$s` of a
-                    // `<sequence length="$n">`): its entries, as many as
-                    // it has now, in its place.
-                    if self.live_len(t, p, false).is_some() {
-                        crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
-                        spans.push((pieces.len(), p));
-                        pieces.push(Source::absent());
-                        continue;
+                    // One whose iterations hold what isn't read one by one.
+                    if self.counted_collection(t, p) && self.static_entries(t, p).is_none() {
+                        return Err(Error::Unsupported(
+                            "<repeat for> of a repeat whose iterations hold text or several components, beside other items"
+                                .into(),
+                        ));
                     }
                     let spliced =
                         self.list_entries(t, e, vec![ListPiece::Reference(p)], f64::INFINITY)?;
@@ -224,34 +253,58 @@ impl Planning<'_> {
         self.plan_repeat_over_pieces(t, e, kind, pieces, true)
     }
 
-    /// When bare reference `p`, planned from template `t`, names a
-    /// sequence whose length follows a value (`<sequence length="$n">`):
-    /// its type, and the type of the one value each of its iterations
-    /// holds.
-    fn live_sequence(
-        &self,
-        t: TemplateId,
-        p: RefId,
-    ) -> Option<(
-        crate::components::ComponentType,
-        crate::components::ComponentType,
-    )> {
-        let base = &self.ar.refs[p.index()];
-        if base.prop.is_some() || !base.entries.is_empty() {
-            return None;
+    /// What bare reference `p`, planned from template `t`, names when it
+    /// is a collection whose items only the run counts (`$s` of a
+    /// `<sequence length="$n">`, a repeat of its own content, a collect, a
+    /// list of a live length): a reference to the collection, and how its
+    /// items are read. A group that holds one repeat stands for it
+    /// (LISTS-2.4).
+    fn live_span(&mut self, t: TemplateId, p: RefId) -> Option<LiveSpan> {
+        let at = |of, items| Some(LiveSpan { p: of, items });
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+        {
+            let row = self.rd.referent_row(rt, re);
+            let ty = row.component_type;
+            if is_plain_group(row)
+                && let Some(x) = self.group_of_one_repeat(rt, re)
+            {
+                let mut inner = self.ar.refs[p.index()].clone();
+                inner.steps.pop();
+                inner.steps.push(Step::Elem(x));
+                let inner = self.ar.push_ref(inner);
+                return self.live_span(t, inner);
+            }
+            if let Body::Collect { component_type } = row.body {
+                return at(p, LiveItems::Gathered(ty, component_type));
+            }
+            if let Some((bt, x)) = self.rd.one_per_iteration(rt, re) {
+                let item = self.rd.referent_row(bt, x).component_type;
+                return at(p, LiveItems::Iterations(ty, x, item));
+            }
+            if ty.count_prop().is_some()
+                && self.static_entries(t, p).is_none()
+                && let Some((_, [one])) = self.rd.body_rows(rt, re)
+                && one_value_kind(one.component_type).is_some()
+            {
+                let item = one.component_type;
+                return at(p, LiveItems::Iterations(ty, ElemId::new(0), item));
+            }
         }
-        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
-        let ty = self.rd.referent_row(rt, re).component_type;
-        ty.count_prop()?;
-        if self.static_entries(t, p).is_some() {
-            return None;
+        if self.rd.names_list_input(&self.ar, t, p) {
+            let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+            let ty = self.rd.referent_row(rt, re).component_type;
+            let count = RefProp::of(ty, ty.resolve_prop("numListItems")?);
+            let width = EntryIndex::IN_HANDLE;
+            return at(p, LiveItems::Counted(count, width, EntryKind::Math));
         }
-        let (_, body) = self.rd.body_rows(rt, re)?;
-        let [one] = body else {
-            return None;
-        };
-        one_value_kind(one.component_type)?;
-        Some((ty, one.component_type))
+        if let Some((count, width, kind)) = self.rd.counted_entries(&self.ar, t, p) {
+            return at(p, LiveItems::Counted(count, width, kind));
+        }
+        let (ty, by_index) = self.live_list(t, p)?;
+        at(p, LiveItems::Listed(ty, by_index))
     }
 
     /// When bare reference `p`, planned from template `t`, names a list
@@ -273,28 +326,87 @@ impl Planning<'_> {
         .then_some((ty, by_index))
     }
 
-    /// The count of the sequence ([`Self::live_sequence`]) or of the list
-    /// ([`Self::live_list`]) bare reference `p`, planned from template
-    /// `t`, names, read from there or, `inside`, from the body of a repeat
-    /// there.
-    fn live_len(&mut self, t: TemplateId, p: RefId, inside: bool) -> Option<LiveCount> {
-        let (ty, count, by_index) = match self.live_sequence(t, p) {
-            Some((ty, _)) => (ty, ty.count_prop()?, false),
-            None => {
-                let (ty, by_index) = self.live_list(t, p)?;
-                (ty, ty.live_len()?, by_index)
+    /// How many items `span` has, read from where the repeat over it sits
+    /// or, `inside`, from its body.
+    fn live_len(&mut self, span: &LiveSpan, inside: bool) -> Option<LiveCount> {
+        let gathered = crate::components::Collection::Gathered;
+        let at = |k| PropSel::At(PropAt::Position(k));
+        let (ty, count, by_index) = match span.items {
+            LiveItems::Iterations(ty, ..) => (ty, at(ty.count_prop()?), false),
+            LiveItems::Gathered(ty, _) => {
+                let count = ty.aggregate_prop(crate::components::AggOp::Count, gathered)?;
+                (ty, at(count), false)
             }
+            LiveItems::Counted(count, ..) => (count.of, count.sel, false),
+            LiveItems::Listed(ty, by_index) => (ty, at(ty.live_len()?), by_index),
         };
-        let mut counted = self.ar.refs[p.index()].clone();
+        let mut counted = self.ar.refs[span.p.index()].clone();
         if inside {
             counted = self.ar.one_down(&counted);
             counted.node = NodeId::NONE;
         }
-        counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(count))));
+        counted.prop = Some(RefProp::of(ty, count));
         Some(LiveCount {
             of: self.ar.push_ref(counted),
             by_index,
         })
+    }
+
+    /// The item of `span` that `index` counts to, a value read as `kind`
+    /// from the body of the repeat over it.
+    fn live_item(&mut self, span: &LiveSpan, index: IndexPlan, kind: EntryKind) -> Result<Source> {
+        let base = self.ar.refs[span.p.index()].clone();
+        let spelled = display_of(self.rd.dast, &base);
+        let mut plan = self.ar.one_down(&base);
+        let unfit = |ty: ComponentType| {
+            Error::Unsupported(format!(
+                "a <repeat for> of a collection of <{}>s beside other items, read as another type",
+                ty.tag()
+            ))
+        };
+        let item = match span.items {
+            LiveItems::Iterations(_, x, item) => {
+                plan.steps.push(Step::Iter(index));
+                plan.steps.push(Step::Elem(x));
+                Some(item)
+            }
+            LiveItems::Gathered(_, item) => {
+                let gathered = crate::components::Collection::Gathered;
+                plan.steps.push(Step::Item(gathered, index));
+                Some(item)
+            }
+            LiveItems::Counted(_, width, of) => {
+                if kind != EntryKind::Math && of != kind {
+                    return Err(unfit(item_type(of)));
+                }
+                plan.entries.push(EntryIndex { index, width });
+                None
+            }
+            LiveItems::Listed(ty, _) => {
+                if kind != EntryKind::Math && ty.list_entry() != Some(kind) {
+                    return Err(unfit(ty));
+                }
+                plan.entries.push(EntryIndex { index, width: 1 });
+                plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
+                None
+            }
+        };
+        if let Some(item) = item {
+            // A value alone is read so, and of the kind of the others or
+            // as the math it is or writes.
+            if kind != EntryKind::Math && one_value_kind(item) != Some(kind) {
+                return Err(unfit(item));
+            }
+            // One that holds a list or several is no one value.
+            let sel = (item.default_sel())
+                .filter(|_| !is_value_list(item, false) && item.structure_kind().is_none())
+                .ok_or_else(|| unfit(item))?;
+            plan.prop = Some(RefProp::of(item, sel));
+        }
+        plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
+        plan.node = NodeId::NONE;
+        let q = self.ar.push_ref(plan);
+        Ok(self.piece_ref(kind, q))
     }
 
     /// A repeat over `pieces` of `kind`, among them lists whose lengths
@@ -308,7 +420,7 @@ impl Planning<'_> {
         e: ElemId,
         kind: EntryKind,
         pieces: Vec<Source>,
-        spans: &[(usize, RefId)],
+        spans: &[(usize, LiveSpan)],
     ) -> Result<()> {
         let own_type = self.rd.own_row(t, e).component_type;
         let n = pieces.len();
@@ -322,14 +434,14 @@ impl Planning<'_> {
         if let [before @ .., _] = spans
             && before
                 .iter()
-                .any(|&(_, p)| self.live_list(t, p).is_some_and(|(_, by_index)| by_index))
+                .any(|(_, span)| matches!(span.items, LiveItems::Listed(_, true)))
         {
             return Err(Error::Unsupported(
                 "<repeat for> of a list by an index that a value gives, before another list whose length changes: write it last"
                     .into(),
             ));
         }
-        let span_at = |k: usize| spans.iter().position(|&(at, _)| at == k);
+        let span_at = |k: usize| spans.iter().position(|(at, _)| *at == k);
         let mut wiring = ElemWiring::of(own_type);
         let pieces = self.fit_pieces(t, e, kind, pieces, &mut wiring)?;
         let ports: Vec<Option<Port>> = pieces
@@ -339,9 +451,9 @@ impl Planning<'_> {
             .collect();
         // As many iterations as the other pieces and each list's entries.
         let mut count = wiring.hidden(Source::constant((n - spans.len()) as f64));
-        for &(_, p) in spans {
+        for (_, span) in spans {
             let len = self
-                .live_len(t, p, false)
+                .live_len(span, false)
                 .expect("a list of live length")
                 .port(&mut wiring);
             count = wiring.hidden(Source::op(
@@ -401,8 +513,8 @@ impl Planning<'_> {
                     ones_before += 1;
                 }
                 None => {
-                    let p = spans[span_at(k).expect("a span")].1;
-                    let len = self.live_len(t, p, true).expect("a list of live length");
+                    let span = &spans[span_at(k).expect("a span")].1;
+                    let len = self.live_len(span, true).expect("a list of live length");
                     let index = self
                         .iteration_index(body)
                         .expect("an index beside the item");
@@ -411,29 +523,7 @@ impl Planning<'_> {
                         IndexTerm::Const(-ones_before),
                     ];
                     terms.extend(lens_before.iter().map(|&l| IndexTerm::Cell(l, true)));
-                    let base = self.ar.refs[p.index()].clone();
-                    let spelled = display_of(self.rd.dast, &base);
-                    let mut plan = self.ar.one_down(&base);
-                    let index = IndexPlan { terms };
-                    match self.live_sequence(t, p) {
-                        Some((_, vty)) => {
-                            plan.steps.push(Step::Iter(index));
-                            plan.steps.push(Step::Elem(ElemId::new(0)));
-                            plan.prop = Some(RefProp::of(
-                                vty,
-                                vty.default_sel().expect("a value has a default prop"),
-                            ));
-                        }
-                        None => {
-                            let (ty, _) = self.live_list(t, p).expect("a list of live length");
-                            plan.entries.push(EntryIndex { index, width: 1 });
-                            plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
-                        }
-                    }
-                    plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
-                    plan.node = NodeId::NONE;
-                    let q = self.ar.push_ref(plan);
-                    let value = self.piece_ref(kind, q);
+                    let value = self.live_item(span, IndexPlan { terms }, kind)?;
                     values.push(push(&mut hidden, value));
                     let mut at = push(&mut hidden, Source::reference(len.of));
                     if len.by_index {
@@ -702,7 +792,7 @@ impl Planning<'_> {
         let p = match source {
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => *p,
             Source::Flow(Flow::SymExpr(id, Post::None)) => match self.ar.sym_text.get(id)? {
-                SymText::Leaf(p) => *p,
+                SymText::Piece(p) => *p,
                 _ => return None,
             },
             _ => return None,
@@ -767,7 +857,7 @@ impl Planning<'_> {
             return Source::reference(p);
         }
         let id = self.ar.arena.push(Expr::Cell(p));
-        self.ar.sym_text.insert(id, SymText::Leaf(p));
+        self.ar.sym_text.insert(id, SymText::Piece(p));
         Source::sym_expr(id, Post::None)
     }
 

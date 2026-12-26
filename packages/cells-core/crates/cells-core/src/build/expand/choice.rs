@@ -585,6 +585,29 @@ impl<'c> Builder<'c> {
         }
     }
 
+    /// A stand-in of type `ty` for `m`, which the `extend` planned as `p`
+    /// names from `scope`, of a type that is a `ty`.
+    pub(super) fn shown_as(
+        &mut self,
+        m: CompIdx,
+        ty: ComponentType,
+        p: RefId,
+        scope: ScopeId,
+    ) -> CompIdx {
+        if let Some(&Some(w)) = self.extend_stand_ins.get(&(p, scope)) {
+            return w;
+        }
+        let w = self.stand_in(ty, &[m], self.components.parent[m.index()], scope);
+        self.stand_ins.insert(w, vec![m]);
+        self.extend_stand_ins.insert((p, scope), Some(w));
+        let first = self.const_slot(1.0);
+        self.index_stand_ins.push((w, first));
+        if self.stand_ins_done {
+            self.index_stand_in_sources();
+        }
+        w
+    }
+
     /// The component `target`, which the `extend` planned as `p` names from
     /// `scope`, is; by an index from a value, a stand-in for whichever item
     /// it is, one for all that read it. None where it names nothing.
@@ -865,7 +888,7 @@ impl<'c> Builder<'c> {
             // A case is a copy of its element, not outlined again, but in
             // an extend of the conditional.
             Some(def)
-                if def.follows.is_some() && (def.follow_held || row.source == NodeId::NONE) =>
+                if def.follows.is_some() && (def.follow_held || row.source() == NodeId::NONE) =>
             {
                 None
             }
@@ -873,7 +896,7 @@ impl<'c> Builder<'c> {
                 let bare = row.node != NodeId::NONE
                     && self.compiled.dast.kind(row.node) == crate::dast::NodeKind::Macro;
                 row.extend.filter(|_| {
-                    row.source != NodeId::NONE
+                    row.source() != NodeId::NONE
                         && !row.cloned
                         && (row.copy != crate::dast::CopyKind::Copy || bare)
                 })

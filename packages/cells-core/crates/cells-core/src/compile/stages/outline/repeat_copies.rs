@@ -490,7 +490,7 @@ impl Outlining<'_> {
         let ty = el.component_type;
         // Written, or rebuilt from what is written (a repeat in a copy
         // that is copied again, #3868).
-        (el.node != NodeId::NONE || el.source != NodeId::NONE)
+        (el.node != NodeId::NONE || el.source() != NodeId::NONE)
             && !el.cloned
             && rebuilt_on_copy(ty)
             && !self.tables[t.index()].is_box(e)
@@ -513,8 +513,8 @@ impl Outlining<'_> {
     /// source when it is rebuilt, else its own.
     pub(super) fn source_node(&self, t: TemplateId, e: ElemId) -> NodeId {
         let el = &self.outlined(t).elems[e.index()];
-        if el.source != NodeId::NONE {
-            el.source
+        if el.source() != NodeId::NONE {
+            el.source()
         } else {
             el.node
         }
@@ -696,13 +696,11 @@ impl Outlining<'_> {
             let copy = Some(row.node)
                 .filter(|&n| n != NodeId::NONE && n != source && d.kind(n) == NodeKind::Element);
             let further = row.between().iter().copied();
-            let all: Vec<NodeId> = copy.into_iter().chain(further).collect();
-            (!all.is_empty()).then(|| Box::new(crate::compile::ir::CopiedThrough(all)))
+            copy.into_iter().chain(further).collect()
         };
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
-            el.source = source;
-            el.copied_through = between;
+            el.set_source_through(source, between);
         }
         // One whose own attributes change what it goes over is typed by them.
         let ty = match ty.repeats_sequence() {
@@ -719,10 +717,6 @@ impl Outlining<'_> {
             el.planned_as = ty;
         }
         self.outlined_again(t, e, (rt, re));
-        let name_of = |this: &Self, attr: &str| {
-            let node = this.outlined(t).elems[e.index()].attr_node(d, attr);
-            this.rd().attr_name_str(node, attr)
-        };
         let sub = self.push_template(Some((t, e)));
         // From an iteration, or from such a copy.
         let copied_from_one = matches!(self.outlined(rt).elems[re.index()].body,
@@ -751,62 +745,51 @@ impl Outlining<'_> {
             self.outlined_mut(sub).children = vec![Child::Elem(it)];
             self.add_item_body(sub, it);
         } else {
-            // The iteration names the source gives, which children written
-            // in the copy don't see (NAMES-1.4).
-            let mut from_source = Vec::new();
-            let own_names = |this: &Self, attr: &str| {
-                own != NodeId::NONE && this.rd().attr_name_str(own, attr).is_some()
-            };
-            if let Some(vn) = name_of(self, "valueName") {
+            // What it is written in: the source, then each copy on the way
+            // to it, the nearest the source first (COPIES-1.10), then the
+            // copy's own children, added as if written at the end of the
+            // template.
+            let mut written = vec![source];
+            written.extend(self.outlined(t).elems[e.index()].between().iter().rev());
+            let has_own = own != NodeId::NONE && d.kind(own) == NodeKind::Element;
+            if has_own {
+                written.push(own);
+            }
+            // What each names the value and the index. An index of the
+            // value's name is not named (REPEATS-1.1).
+            let named: Vec<[Option<StrId>; 2]> = (written.iter())
+                .map(|&n| {
+                    let [value, index] =
+                        ["valueName", "indexName"].map(|attr| self.rd().attr_name_str(n, attr));
+                    [value, index.filter(|_| index != value)]
+                })
+                .collect();
+            // Each item goes by the name the nearest gives it; what is
+            // written in the others sees it by theirs.
+            let nearest = |k: usize| named.iter().rev().find_map(|names| names[k]);
+            let (value, index) = (nearest(0), nearest(1));
+            let mut items = [None; 2];
+            if let Some(vn) = value {
                 let x = self.add_synthetic(sub, value_type, vn);
-                self.outlined_mut(sub).elems[x.index()].iteration_value = true;
-                if !own_names(self, "valueName") {
-                    from_source.push(x);
-                }
+                self.outlined_mut(sub).elems[x.index()].mark_iteration_value();
+                items[0] = Some(x);
                 if ty.def().machinery == Some(Machinery::RepeatFor) {
                     self.repeat_items.push((t, e));
                 }
             }
-            // An index of the value's name is not named (REPEATS-1.1).
-            if let Some(iname) = name_of(self, "indexName")
-                && name_of(self, "valueName") != Some(iname)
-            {
-                let x = self.add_synthetic(sub, Role::Index.ty(), iname);
-                if !own_names(self, "indexName") {
-                    from_source.push(x);
-                }
+            if let Some(iname) = index {
+                let iname = if index == value { StrId::NONE } else { iname };
+                items[1] = Some(self.add_synthetic(sub, Role::Index.ty(), iname));
+            }
+            // Where all name them alike, the name table says it.
+            if items != [None; 2] && named.iter().any(|names| *names != named[0]) {
+                let names = self.copy_names(sub, &written, &named, items, has_own);
+                self.settled.copy_names.insert(sub, names);
             }
             let keep = self.keeps_blank(source);
-            let mut kids = self.add_children(sub, None, ROOT_SCOPE, d.children(source), keep);
-            // A copy of a copy: the children written inside each copy on
-            // the way, the nearest the source first (COPIES-1.10).
-            let between = self.outlined(t).elems[e.index()].between().to_vec();
-            for &n in between.iter().rev() {
+            let mut kids = Vec::new();
+            for &n in &written {
                 kids.extend(self.add_children(sub, None, ROOT_SCOPE, d.children(n), keep));
-            }
-            // The children written inside the copy, added to every
-            // iteration, as if written at the end of the template.
-            if own != NodeId::NONE && d.kind(own) == NodeKind::Element {
-                kids.extend(self.add_children(sub, None, ROOT_SCOPE, d.children(own), keep));
-                if !from_source.is_empty() {
-                    let mut macros = crate::fx::HashSet::default();
-                    let mut stack: Vec<NodeId> = d.children(own).to_vec();
-                    while let Some(n) = stack.pop() {
-                        if d.kind(n) == NodeKind::Macro {
-                            macros.insert(n);
-                        }
-                        stack.extend_from_slice(d.children(n));
-                        for a in d.attrs(n) {
-                            stack.extend_from_slice(d.attr_children(a));
-                        }
-                        for part in d.macro_parts(n) {
-                            for index in d.part_indices(part) {
-                                stack.extend_from_slice(index);
-                            }
-                        }
-                    }
-                    self.settled.copy_written.insert(sub, (macros, from_source));
-                }
             }
             let blank =
                 |k: &Child| matches!(k, Child::Text(s) if d.strings.get(*s).trim().is_empty());
@@ -820,6 +803,53 @@ impl Outlining<'_> {
         self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
         self.link_rebuilt_iterations(t, e, p, sub, rt, re);
         Ok(())
+    }
+
+    /// The iteration names in the body `sub` of a copy of a repeat, whose
+    /// value and index are `items`, for the content of each of `written`,
+    /// which gives them the names `named`.
+    fn copy_names(
+        &mut self,
+        sub: TemplateId,
+        written: &[NodeId],
+        named: &[[Option<StrId>; 2]],
+        items: [Option<ElemId>; 2],
+        own: bool,
+    ) -> CopyNames {
+        let d = self.dast;
+        let mut out = CopyNames {
+            items,
+            own,
+            ..CopyNames::default()
+        };
+        for (level, (&holder, names)) in written.iter().zip(named).enumerate() {
+            let ids = names.map(|n| n.map(|n| self.settled.names.intern(d, n)));
+            // From outside, where no nearer copy gives the name to another.
+            for (id, item) in ids.iter().zip(items) {
+                if let (Some(id), Some(x)) = (*id, item) {
+                    (self.settled.names.by_scope)
+                        .entry((sub, ROOT_SCOPE, id))
+                        .or_insert(x);
+                }
+            }
+            out.levels.push(ids);
+            let mut stack: Vec<NodeId> = d.children(holder).to_vec();
+            while let Some(n) = stack.pop() {
+                if d.kind(n) == NodeKind::Macro {
+                    out.level_of.insert(n, level as u32);
+                }
+                stack.extend_from_slice(d.children(n));
+                for a in d.attrs(n) {
+                    stack.extend_from_slice(d.attr_children(a));
+                }
+                for part in d.macro_parts(n) {
+                    for index in d.part_indices(part) {
+                        stack.extend_from_slice(index);
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// The element reference `p` of template `t` names through iterations

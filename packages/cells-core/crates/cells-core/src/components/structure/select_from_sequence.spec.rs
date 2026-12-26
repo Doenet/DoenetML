@@ -194,6 +194,29 @@ spec! {
         diagnostics["cells-coprime-one"]
     }
 
+    // So is one beside a computed count that is always one (#3012).
+    case "coprime beside a computed count of one does nothing, a warning at it" {
+        doenet r#"<selectFromSequence name="n" from="1" to="1"/><selectFromSequence name="s" from="4" to="8" step="4" numToSelect="$n" coprime/>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["cells-coprime-one", "doenet-i0023"]
+    }
+
+    // An index past the first iterations' count is an info (#3012).
+    case "an index past the count of some iterations is an info" {
+        doenet r#"<repeatForSequence name="r" length="2" indexName="i"><p><selectFromSequence name="s" from="5" to="5" numToSelect="$i" withReplacement/> [$s[2]]</p></repeatForSequence>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0023", "doenet-i0054"]
+    }
+
+    // From a value to the same one, the sequence is that one (#3012).
+    case "a sequence from an index to itself is never empty" {
+        doenet r#"<repeatForSequence name="r" from="1" to="3" indexName="i"><selectFromSequence name="s" from="$i" to="$i"/></repeatForSequence>
+                  <number name="b">$r[3].s</number>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0027"]
+        expect { "b.value" = 3 }
+    }
+
     // A capped list read whole is its live entries (ADR 0041 decision 2):
     // one entry is that entry.
     case "a computed numToSelect of one read whole in math is its one value" {

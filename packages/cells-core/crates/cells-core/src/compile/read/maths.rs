@@ -730,8 +730,9 @@ impl SourceReader<'_> {
     }
 
     /// The group reference `p`, planned from `t`, names, when it is a
-    /// group of several written with text and elements alone, whose
-    /// content is read where it is read (PLACEMENT-1.1).
+    /// group of several, one element with text beside it included, written
+    /// with text and elements alone, whose content is read where it is read
+    /// (PLACEMENT-1.1).
     pub(in crate::compile) fn group_of_several(
         &self,
         ar: &Arenas,
@@ -748,13 +749,15 @@ impl SourceReader<'_> {
         if !el.component_type.plays(Role::Group) {
             return None;
         }
-        let elems = el
-            .children
-            .iter()
-            .filter(|c| matches!(c, Child::Elem(_)))
-            .count();
-        (elems >= 2 && !el.children.iter().any(|c| matches!(c, Child::Macro(_))))
-            .then_some((gt, ge))
+        let (mut elems, mut text) = (0, false);
+        for c in &el.children {
+            match c {
+                Child::Elem(_) => elems += 1,
+                Child::Text(s) => text |= !self.dast.strings.get(*s).trim().is_empty(),
+                Child::Macro(_) => return None,
+            }
+        }
+        (elems >= 2 || elems == 1 && text).then_some((gt, ge))
     }
 
     /// The group reference `p`, planned from `t`, names, when it holds
@@ -1523,7 +1526,9 @@ impl SourceReader<'_> {
             [Token::Cell(p)]
                 if self.names_a_list_anywhere(ar, t, *p)
                     || self.names_a_collect(ar, t, *p)
-                    || self.names_live_list(ar, t, *p) =>
+                    || self.names_live_list(ar, t, *p)
+                    // Points: a list of them, a shape's.
+                    || matches!(self.array_items_of_plan(ar, t, *p), Ok(Some(_))) =>
             {
                 Some(*p)
             }
@@ -1815,16 +1820,18 @@ impl SourceReader<'_> {
         Some(
             (1..=k)
                 .map(|i| {
+                    let mut steps = vec![
+                        Step::Elem(x),
+                        Step::Item(
+                            crate::components::Collection::Picks,
+                            IndexPlan::constant(i64::from(i)),
+                        ),
+                    ];
+                    self.join_pick(t, &mut steps);
                     ar.push_ref(RefPlan {
                         then: None,
                         hops: 0,
-                        steps: vec![
-                            Step::Elem(x),
-                            Step::Item(
-                                crate::components::Collection::Picks,
-                                IndexPlan::constant(i64::from(i)),
-                            ),
-                        ],
+                        steps,
                         prop: None,
                         entries: Vec::new(),
                         display: RefDisplay::Spelled("<select>".into()),
@@ -1980,6 +1987,7 @@ impl SourceReader<'_> {
         if self.option_types(cid).iter().any(Option::is_none) {
             return None;
         }
+        let at = self.ref_target(ar, t, p).ok()?.1?.0;
         let base = ar.refs[p.index()].clone();
         Some(
             (1..=n)
@@ -1989,6 +1997,7 @@ impl SourceReader<'_> {
                         crate::components::Collection::Picks,
                         IndexPlan::constant(i64::from(k)),
                     ));
+                    self.join_pick(at, &mut q.steps);
                     ar.push_ref(q)
                 })
                 .collect(),

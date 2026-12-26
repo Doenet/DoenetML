@@ -85,6 +85,15 @@ cells, and a planner type reads attributes and children, never a port.
 What this changes in the step language of ADR 0032: nothing. A path still
 ends at a port; what changed is how an element reads a port it extends.
 
+5. **A list adds to what it extends (amended).** Entries written in a list
+   that extends a prop come after the prop's, as they do in an extend of a
+   list (REFERENCES-1.6, REFERENCES-1.9), and as in the current core; a
+   `maxNumber` cuts them all. An extend of that list has both. A list of
+   points extending a shape's points (`extend="$g.vertices"`) is planned so
+   too where the source counts them, so it holds them as its own list does,
+   wherever it is read. Where only a value counts them, it is over them
+   (ADR 0091), and entries added are refused.
+
 ## Not done, and the decisions they need
 
 - **An entry of a point list extended as a point list**

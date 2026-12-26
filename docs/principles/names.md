@@ -2648,8 +2648,8 @@ steps:
               - { level: info, marks: '<mathInput name="mi" prefill="$l[1]"/>', code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3780, #3630"
-        reason: "a comma entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013), #3630"
+        reason: "a comma entry is the blank, as on the JavaScript core, but with no info, which what is typed decides (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"$l[1]\"/>"'
 ```
@@ -2716,13 +2716,21 @@ expect:
         - { level: error, marks: "$a[1]", code: doenet-e0005 }
         - { level: error, marks: "$b[3]", code: doenet-e0005 }
         - { level: error, marks: $c, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4533"
-        reason: "the cycle through a repeat is another error"
-        fails:
-            - 'after the load: no error at "$c"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"v\"><math>$v</'
+```
+
+```yaml case
+name: a list made from the list it is an item of, or from one made from that, is a cycle, and one item of a list may read another
+doenetML: |
+    <list name="a">1 <list extend="$a"/></list>
+    <list name="b">1 <list extend="$c"/></list>
+    <list name="c">2 <list extend="$b"/></list>
+    <p name="end"><list name="d">1 <repeat name="r" for="1 2" valueName="v"><math>$v+1</math></repeat> <repeat for="$d.r" valueName="w"><math>$w</math></repeat></list></p>
+expect:
+    showsOf: [{ name: end, shows: "1, 1 + 1, 2 + 1, 1 + 1, 2 + 1" }]
+    diagnostics:
+        - { level: error, marks: '<list extend="$a"/>', code: doenet-e0005 }
+        - { level: error, marks: '<list extend="$c"/>', code: doenet-e0005 }
+        - { level: error, marks: '<list extend="$b"/>', code: doenet-e0005 }
 ```
 
 ```yaml case

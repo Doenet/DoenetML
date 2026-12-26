@@ -25,20 +25,20 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| lists.md, "a list's reading settings act on its pieces…": an info doenet-i0062 for `splitSymbols="false"` | after 0cda39d77, not bisected | stream 13 | fixed in `589ee2c58` | 2026-12-26 00:55, 9c2382dd4 |
-| types.md, "a tag made from an answer whose responses aren't typed…": the error is at `$a`, not at the tag | 1983e04d8, checked against its parent | stream 2b | _fixing_ | 2026-12-26 00:55, 9c2382dd4 |
-| prototype `cells-prerender.test.tsx`, the vocabulary lacks `_caseCondition` | 4be94c0e2 | stream 7 | _owned_ | 2026-12-26 01:41, 9c2382dd4 |
-| doenetml-core `bridgeAsView.test.ts`, an `<ol>`'s `listDepth`: the test was out of date | 2862bc114, by its diff | MX | fixed in `b209c379c` | 2026-12-26 01:41, 9c2382dd4 |
-| `cargo fmt` in `tests/cobweb_polyline.rs` | adb0be32e | stream 19 | _owned_ | 2026-12-26 00:53, 9c2382dd4 |
-| Overflow checks: `dast/case_lists.rs:178` stops a choices.md case; the shipped wasm isn't affected | d667b0a32, by blame | its author's stream | _routed_ | 2026-12-26 00:23, 0cda39d77 |
+| `tests/list_in_math.rs`, `a_number_of_a_relation_is_no_number` | not bisected | stream 19 | fixed in `d4bf490e3`, in the test | 2026-12-26 04:36, 60ac294a4 |
+| `order_kinds`, two tests, by the orchestrator's word | | stream 20 | _owned_ | not seen by a pass |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
 
 **Checks added since pass 26,** each in every pass: a load of every case and docs example in a debug build; the cases on a wasm with debug asserts and overflow checks; `wasm-memory.mjs --session --check`; the everyday sweep (`tests/everyday.rs`); the events a host receives, compared with the JavaScript core's. Since pass 30 also `npm run doc` and `doc:public`, `check:test-inventory`, `check:size`, typecheck, every package suite and the wasm32 determinism test, as CI runs them.
 
-## Pass 37 (9c2382dd4), late checks still running
+## Pass 38 (60ac294a4), late checks still running
 
-The first five reds above. 3,277 native tests, clippy, determinism, inventory, doc and doc:public clean; cells cases 5,480, one unmarked failure; PreTeXt, docs examples and `src/test/principles` clean; the wasm 9,057.9 kB raw (98.7%) and 2,557.0 brotli (99.7%); memory 113 of 138 pages; no event differs. Against `main` (7f1a486ff) every timing is within its limit, breadth-1000 1.14 and the rest at most 1.13.
+One red, above. 3,367 other native tests, clippy, fmt, determinism, inventory, doc and doc:public clean; all 5,483 cells cases as marked, with no drift; PreTeXt, docs examples and `src/test/principles` clean; the wasm 9,080.4 kB raw (99.0%) and 2,405.6 brotli (93.8%); no event differs.
+
+## Pass 37 (9c2382dd4)
+
+Six reds: lists.md's info for `splitSymbols="false"` (fixed in 589ee2c58), types.md's error at `$a` (1983e04d8), the prototype's vocabulary (4be94c0e2), `listDepth` in `bridgeAsView.test.ts` (b209c379c), `cargo fmt` in `cobweb_polyline.rs`, and the overflow in `case_lists.rs` (d96e75414, by its message). 3,277 native tests and the JavaScript worker's four groups (14,796 tests) pass; the everyday sweep loads 101,919 documents with no failure; debug loads of 7,567 documents, no panic; parity lock, 0 new differences; the docs site builds; the wasm 9,057.9 kB raw and 2,557.0 brotli; every timing within its limit against 511379c74 and against `main`.
 
 ## Pass 36 (0cda39d77)
 

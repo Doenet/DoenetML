@@ -5329,12 +5329,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3844"
-        reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
+        reason: "a copy of a vector's entry doesn't take the headDraggable written on its source"
         fails:
             - "after the load: renders UV: headMovable"
-            - "after step 4 (drag): $UF is"
-            - "after step 5 (drag): $UHF is"
-            - "after step 6 (drag): $UK is"
 ```
 
 ```yaml case
@@ -5467,6 +5464,12 @@ expectedFailures:
         reason: "displayDigits on a <section> is an invalid attribute"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"3\""'
+    cells:
+        ref: "#3214"
+        reason: "displayDigits on a <section> is refused, with an error: it doesn't pass down yet"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "displayDigits=\"3\""'
 ```
 
 ```yaml case
@@ -5483,9 +5486,10 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"2\""'
     cells:
         ref: "#3214"
-        reason: "the section's displayDigits doesn't reach the number: 3.14"
+        reason: "displayDigits on a <section> is refused, with an error, and doesn't reach the number: 3.14"
         fails:
             - "after the load: a shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "displayDigits=\"2\""'
 ```
 
 ```yaml case

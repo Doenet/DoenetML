@@ -64,6 +64,15 @@ pub(crate) enum ListEntry {
     Ref(RefId),
 }
 
+/// What a component writes as its content, plain text.
+pub(crate) struct WrittenText {
+    /// What it reads it as: a `<text>`'s is its value as written.
+    pub kind: ValueKind,
+    pub text: String,
+    /// How a `<math>`'s is read, where not as usual.
+    pub opts: Option<crate::sym::ParseOpts>,
+}
+
 /// How many items a collection an operator, a list or a text reads has,
 /// known only to the run.
 #[derive(Debug, Clone, Copy)]
@@ -1631,7 +1640,7 @@ impl<'a> Planning<'a> {
 
     /// Whether reference `q` of template `t` names a repeat or a collect
     /// whole ([`Self::live_collection`], not a capped list).
-    fn counted_collection(&self, t: TemplateId, q: RefId) -> bool {
+    pub(super) fn counted_collection(&self, t: TemplateId, q: RefId) -> bool {
         let plan = &self.ar.refs[q.index()];
         let Some(&Step::Elem(x)) = plan.steps.last() else {
             return false;
@@ -1935,11 +1944,24 @@ impl<'a> Planning<'a> {
             // A copy with no children of its own has its referent's.
             ([], Some(q)) => match self.splice_within(t, q, visiting, points) {
                 Splice::Entries(n) => Some(n),
+                // A shape's points (`extend="$pg.vertices"`), as many as
+                // its source counts.
+                Splice::Value if points && el.component_type.lists_points() => {
+                    self.rd.array_items_of_plan(&self.ar, t, q).ok()?
+                }
                 _ => None,
             },
             _ => {
+                // What a list extends of a property comes before its own.
+                let of_prop = (el.extend)
+                    .filter(|q| {
+                        self.ar.refs[q.index()].prop.is_some()
+                            && el.component_type.lists_entries()
+                            && self.rd.module_attr(&self.ar, t, x).is_none()
+                    })
+                    .map(ListPiece::Reference);
                 let mut n = 0;
-                for piece in pieces {
+                for piece in of_prop.iter().chain(pieces) {
                     n += match piece {
                         ListPiece::Text(_) | ListPiece::Math(_) => 1,
                         ListPiece::Reference(q) | ListPiece::Element(q) => {
@@ -1982,8 +2004,9 @@ impl<'a> Planning<'a> {
                 }
                 let less = el.component_type.list_from_children().unwrap_or(0);
                 // An extend of a list has its referent's entries before its
-                // own (REFERENCES-1.6); one of a prop has its own alone, and
-                // so does one a module's attribute gives (ADR 0117, #4206).
+                // own (REFERENCES-1.6), a property's counted above; one a
+                // module's attribute gives has its own alone (ADR 0117,
+                // #4206).
                 match el.extend {
                     Some(q)
                         if self.ar.refs[q.index()].prop.is_none()
@@ -2822,7 +2845,6 @@ impl<'a> Planning<'a> {
         // (a sort): where each entry comes from is found by its pieces.
         let points = row.entry_ports().len() == 2;
         if capped
-            && !points
             && pieces.iter().any(|piece| {
                 matches!(piece, ListPiece::Reference(q) | ListPiece::Element(q)
                 if self.live_piece(t, *q, &mut Vec::new(), points, wide)
@@ -2882,6 +2904,21 @@ impl<'a> Planning<'a> {
                                         rows.push((j, EntryOf::HiddenWith(*q)));
                                     }
                                 }
+                            }
+                            m
+                        }
+                        // The points of a repeat, a collect or a shape's
+                        // list, each its own entry.
+                        Splice::Value
+                            if points
+                                && !capped
+                                && let Some(m) = self.points_given(t, e, *q) =>
+                        {
+                            if self.ar.refs[q.index()].prop.is_none() {
+                                rows.extend(
+                                    (k..(k + m).min(n))
+                                        .map(|j| (j as u32, EntryOf::HiddenWith(*q))),
+                                );
                             }
                             m
                         }
@@ -3398,6 +3435,23 @@ impl<'a> Planning<'a> {
             out.push(self.ar.push_ref(q));
         }
         Some(out)
+    }
+
+    /// How many points reference `p` in list `e` of template `t` gives,
+    /// where it names whole several that are no list's entries, as
+    /// [`Self::point_entries`] reads them.
+    fn points_given(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Option<usize> {
+        if let Ok(Some(n)) = self.rd.array_items_of_plan(&self.ar, t, p) {
+            return Some(n);
+        }
+        if let Some(points) = self.repeat_point_refs(t, p) {
+            return Some(points.len());
+        }
+        let reader = self.rd.own_row(t, e).node;
+        match self.rd.collect_points(&mut self.ar, t, p, reader) {
+            CollectPoints::Each(points) => Some(points.len()),
+            _ => None,
+        }
     }
 
     /// The points `pieces`, the children of point list `e` of template
@@ -4218,8 +4272,8 @@ fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
 /// The tag element `row` is written as: a rebuilt copy's, its source's;
 /// None for one the compiler made.
 pub(super) fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
-    let node = if row.source != NodeId::NONE {
-        row.source
+    let node = if row.source() != NodeId::NONE {
+        row.source()
     } else {
         row.node
     };

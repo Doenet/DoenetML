@@ -300,7 +300,7 @@ impl SourceReader<'_> {
     /// moved by it. `None` for any other element.
     pub(in crate::compile) fn counts_from(&self, t: TemplateId, e: ElemId) -> Option<i64> {
         let d = self.dast;
-        if !self.outlined(t).elems[e.index()].iteration_value {
+        if !self.outlined(t).elems[e.index()].is_iteration_value() {
             return None;
         }
         let (pt, pe) = self.outlined(t).parent?;

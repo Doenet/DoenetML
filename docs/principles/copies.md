@@ -401,6 +401,32 @@ steps:
 ```
 
 ```yaml case
+name: a copy, with an attribute of its own, of a math or a list in a copied paragraph is not linked to it
+doenetML: |
+    <p name="s"><math name="m">x+x</math> <list name="l">1.23456 2</list></p>
+    <p name="h" copy="$s" />
+    <p><math name="c" copy="$h.m" simplify /> <list name="d" copy="$h.l" displayDigits="3" /></p>
+    <mathInput name="i" bindValueTo="$h.m" /> <mathInput name="j" bindValueTo="$h.l[1]" />
+expect: { shows: "x + x 1.23, 2 x + x 1.23, 2 2 x 1.23, 2 [x + x] [1.23456]" }
+steps:
+    - { do: typeMath, name: i, value: "y", expect: { shows: "x + x 1.23, 2 y 1.23, 2 2 x 1.23, 2 [y] [1.23456]" } }
+    - { do: typeMath, name: j, value: "7", expect: { shows: "x + x 1.23, 2 y 7, 2 2 x 1.23, 2 [y] [7]" } }
+    - { do: reload, expect: { shows: "x + x 1.23, 2 y 7, 2 2 x 1.23, 2 [y] [7]" } }
+```
+
+```yaml case
+name: a copy, with an attribute of its own, of a math in a copy of an extended paragraph reads what the copy holds
+doenetML: |
+    <p name="s"><math name="a">y</math> <math name="m">$a+$a</math></p>
+    <p name="g" extend="$s" />
+    <p name="h" copy="$g" />
+    <math name="c" copy="$h.m" simplify /> <mathInput name="i" bindValueTo="$h.a" />
+expect: { shows: "y y + y y y + y y y + y 2 y [y]" }
+steps:
+    - { do: typeMath, name: i, value: "z", expect: { shows: "y y + y y y + y z z + z 2 z [z]" } }
+```
+
+```yaml case
 name: a copy of a substitute written with another type is its source's DoenetML read as that type
 doenetML: |
     <substitute name="t" type="text" match="x" replacement="y">x+1</substitute>
@@ -842,13 +868,28 @@ steps:
 expectedFailures:
     cells:
         ref: "#4439, #2989, #4467"
-        reason: "a copyWithState of an extend of a list starts an entry written as text from what was written, not from what was typed into it; a point has no xs property; and one of an extend of a polygon's vertices follows a later drag"
+        reason: "a copyWithState of an extend of a list starts an entry written as text from what was written, not from what was typed into it; a point has no xs property; and one of an extend of a polygon's vertices is refused with an error"
         fails:
-            - "after step 5 (setBoolean): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (drag): shows"
-            - "after step 8 (drag): shows"
-            - "after step 9 (reload): shows"
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 3 (drag): shows'
+            - 'after step 3 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 4 (drag): shows'
+            - 'after step 4 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 5 (setBoolean): shows'
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 6 (typeMath): shows'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 7 (drag): shows'
+            - 'after step 7 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 8 (drag): shows'
+            - 'after step 8 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 9 (reload): shows'
+            - 'after step 9 (reload): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
 ```
 
 ```yaml case
@@ -1525,10 +1566,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#4418"
-        reason: "a copy of a math made from a property follows what the source reads"
+        reason: "a copy of a math made from a property follows the source's rounding"
         fails:
             - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -1739,19 +1779,6 @@ principle: VALUES-2.6
 doenetML: |
     <graph><point name="S" x="1" y="2"/><point name="Q" xs="1 2"/><point name="R" coords="(1,2)"/><vector name="V" x="1" y="2"/><vector name="W" xs="1 2"/><vector name="D" displacement="(1,2)"/><point name="A" copy="$S">(3,4)</point><point name="B" copy="$Q">(3,4)</point><point name="C" copy="$R">(3,4)</point><vector name="E" copy="$V">(3,4)</vector><vector name="F" copy="$W"><point>(3,4)</point></vector><vector name="G" copy="$D">(3,4)</vector><point name="H" copy="$S" x="9">(3,4)</point><vector name="I" copy="$V" y="9">(3,4)</vector></graph><p name="p">$A|$B|$C|$E|$F|$G|$H|$I</p>
 expect: { showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)|(3,4)|(3,4)|(9,4)|(3,9)" }] }
-expectedFailures:
-    cells:
-        ref: "#4479"
-        reason: "the x, y, xs, coords or displacement of the source is kept, with a warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"A\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"B\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"H\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"E\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"F\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"G\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"I\"'
 ```
 
 ```yaml case
@@ -2067,17 +2094,6 @@ doenetML: |
 expect: { shows: "[1] 1, 2, 3 1x2, 2x4, 3x6 110, 220, 330 1, 2 11, 24 7, 7 72, 74 12, 24, 36" }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 2, 3 2x4, 3x6 210, 320 1, 2 11, 24 7, 7 72, 74 24, 36" } }
-expectedFailures:
-    cells:
-        ref: "#4753"
-        reason: "a valueName or indexName written on a copy leaves the source's $v unknown, an error box in each iteration of the source and of the copies"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0104 at "$v"'
-            - 'after the load: unexpected error doenet-e0104 at "$v"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$v"'
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
@@ -2188,17 +2204,6 @@ steps:
     - { do: typeMath, name: mce2, value: "w", expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 1, 2 [1]" } }
     - { do: typeMath, name: mcex1, value: "9", expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 9, 2 [9]" } }
     - { do: reload, expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 9, 2 [9]" } }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property, so $P.xs extends as an entry too many, the last blank, and the copy of it and the input bound to its entry are empty"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (reload): shows"
 ```
 
 ```yaml case

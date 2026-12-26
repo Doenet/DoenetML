@@ -79,6 +79,28 @@ impl crate::components::ComponentType {
         }
     }
 
+    /// The type of a `<sequence>` of `kind` counted when the document is
+    /// built.
+    pub(crate) fn sequence_counted_when_built(kind: SeqKind) -> Self {
+        crate::components::ComponentType::StructuralSequence.typed(kind)
+    }
+
+    /// Whether this is a `<sequence>` counted when the document is built,
+    /// whatever its values.
+    pub(crate) fn counts_sequence_when_built(self) -> bool {
+        use crate::components::ComponentType as T;
+        matches!(
+            self,
+            T::StructuralSequence | T::StructuralLetterSequence | T::StructuralMathSequence
+        )
+    }
+
+    /// Whether this is a `<sequence>`'s type, whatever its values and
+    /// however they are counted.
+    pub(crate) fn is_sequence(self) -> bool {
+        self == crate::components::ComponentType::Sequence || self.counts_sequence_when_built()
+    }
+
     /// Whether this is a `<repeatForSequence>`'s type, whatever its values.
     pub(crate) fn repeats_sequence(self) -> bool {
         use crate::components::ComponentType as T;
@@ -92,10 +114,13 @@ impl crate::components::ComponentType {
     }
 
     /// Whether a copy of one of type `self` may be one of type `other`:
-    /// the same, or both a `<repeatForSequence>`, which the attributes a
-    /// copy writes lay out another way. Its planner gives every port.
+    /// the same, both a `<repeatForSequence>`, which the attributes a
+    /// copy writes lay out another way, or both a choice input, which the
+    /// choices a copy adds make one of texts (#4426). Its planner gives
+    /// every port.
     pub(crate) fn same_tag_as(self, other: Self) -> bool {
-        self == other || self.repeats_sequence() && other.repeats_sequence()
+        crate::components::one_tag(self, other)
+            || self.repeats_sequence() && other.repeats_sequence()
     }
 
     /// Whether this is the `<repeatForSequence>` whose values are counted

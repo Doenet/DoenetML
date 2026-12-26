@@ -38,7 +38,12 @@ impl Document {
             .and_then(|flag| self.prop_cells(comp, flag))
         {
             Some(cells) => cells.iter().any(|c| self.cells[c.index()] == 0.0),
-            None => self.anchored_draggable(comp) == Some(false),
+            // What it holds is no drag: an entry in an input that may not
+            // be moved is still written.
+            None => {
+                matches!(prop, "anchor" | "positionFromAnchor")
+                    && self.anchored_draggable(comp) == Some(false)
+            }
         }
     }
 
@@ -94,7 +99,7 @@ impl Document {
                         return (v, reads);
                     }
                 }
-                k = self.referent(r);
+                k = self.style_referent(r);
             }
             at = self.parent(p);
         }
@@ -113,11 +118,26 @@ impl Document {
                 if self.attr_text(r, "styleNumber").is_some() || self.references_style(r) {
                     return true;
                 }
-                k = self.referent(r);
+                k = self.style_referent(r);
             }
             at = self.parent(p);
         }
         false
+    }
+
+    /// What `c` takes its style from: its referent, or, for a row of a list,
+    /// the component of its type its reference names (`<list>$B</list>`),
+    /// whose style, where it is a constant, no cell of a row holds.
+    fn style_referent(&self, c: CompIdx) -> Option<CompIdx> {
+        let named = || {
+            let of = *self.components.settings_from.get(&c)?;
+            let made = self.components.dast_node[c.index()] == crate::dast::NodeId::NONE;
+            let row = made
+                && (self.parent(c))
+                    .is_some_and(|list| self.component_type(list).entry_row().is_some());
+            (row && self.component_type(of) == self.component_type(c)).then_some(of)
+        };
+        self.referent(c).or_else(named)
     }
 
     /// Whether `c`'s node writes a `styleNumber` that is no literal.

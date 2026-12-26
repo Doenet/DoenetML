@@ -559,6 +559,20 @@ impl Record {
         self
     }
 
+    /// Whether it gives attribute `i`, its position among the type's.
+    pub(in crate::compile) fn gives(&self, i: usize) -> bool {
+        (self.values.get(i)).is_some_and(|v| !matches!(v, AttrValue::Absent))
+    }
+
+    /// Whether it has content that is its value.
+    pub(in crate::compile) fn has_content(&self) -> bool {
+        match &self.children.content {
+            Content::Absent => false,
+            Content::Math(nodes) => !nodes.is_empty(),
+            _ => true,
+        }
+    }
+
     /// The record with attribute `i` (its position among the type's
     /// declarations) given `value` where the element wrote none: an extend
     /// of a prop read as that attribute (ADR 0073).
@@ -615,6 +629,14 @@ impl Record {
         if matches!(self.children.content, Content::Absent) {
             self.children.content = Content::List(pieces);
         }
+        self
+    }
+
+    /// The record with `pieces` before the entries it holds, read as a
+    /// list's (REFERENCES-1.6).
+    pub(crate) fn with_entries_first(mut self, mut pieces: Vec<ListPiece>) -> Record {
+        pieces.extend_from_slice(self.list_pieces());
+        self.children.content = Content::List(pieces);
         self
     }
 
@@ -802,35 +824,8 @@ impl Reader<'_> {
         // A module's attribute naming it is its content instead (ADR 0117),
         // read where the module's attributes are: from its parent.
         let given = self.module_attr(ar, t, e);
-        // A module's attribute written in another case than the name it
-        // declares is applied, with a warning at it, for one release
-        // (NAMES-2.2, #4462).
         if let Some((module, a)) = given {
-            let d = self.dast;
-            let written = d.attr_name(a).to_string();
-            let declared = d.strings.get(self.outlined(t).elems[e.index()].name).trim();
-            let at = self.outlined(t).elems[module.index()].node;
-            if written != declared
-                && !ar
-                    .warnings
-                    .iter()
-                    .any(|w| w.node == Some(at) && w.attribute.as_deref() == Some(written.as_str()))
-            {
-                let mut warning = crate::diagnostics::Diagnostic::warning(
-                    "doenet-w0197",
-                    Some(at),
-                    format!(
-                        "Attribute names are case-sensitive: write `{declared}`, not `{written}`, on a `<module>`. It is applied for now, but will be an error in a later release."
-                    ),
-                );
-                warning.attribute = Some(written.clone());
-                warning.args = crate::diagnostics::texts(vec![
-                    ("attribute", written),
-                    ("suggestion", declared.to_string()),
-                    ("componentType", "module".to_string()),
-                ]);
-                ar.warnings.push(warning);
-            }
+            self.warn_module_case(ar, t, e, module, a);
         }
         // A boolean written bare is true, as any boolean attribute is
         // (PLACEMENT-1.3).
@@ -845,7 +840,7 @@ impl Reader<'_> {
         // An option of text alone, named whole, is a `<text>` of its own
         // (`text_options_named_whole`): a type reading its children as a
         // value, which reads the option's.
-        let source = self.outlined(t).elems[e.index()].source;
+        let source = self.outlined(t).elems[e.index()].source();
         if node == NodeId::NONE
             && planned_as.def().children.kind == ChildrenKind::Value
             && source != NodeId::NONE
@@ -957,15 +952,15 @@ impl Reader<'_> {
         let el = &self.outlined(t).elems[e.index()];
         let d = self.dast;
         el.node == NodeId::NONE
-            && el.source != NodeId::NONE
+            && el.source() != NodeId::NONE
             && !el.cloned
             && el.copy == CopyKind::Copy
             && el.extend.is_some()
             && matches!(el.body, Body::Repeat { .. })
             && el.planned_as.def().machinery.is_none()
-            && d.kind(el.source) == NodeKind::Element
-            && d.extend_attr_count(el.source) == 0
-            && d.attrs(el.source).any(|a| self.attr_text(a).is_none())
+            && d.kind(el.source()) == NodeKind::Element
+            && d.extend_attr_count(el.source()) == 0
+            && d.attrs(el.source()).any(|a| self.attr_text(a).is_none())
     }
 
     /// The source node clone `e` is made from: its original's, followed
@@ -1116,6 +1111,44 @@ impl Reader<'_> {
         (node != NodeId::NONE)
             .then(|| self.element_text(node))
             .flatten()
+    }
+
+    /// A module's attribute written in another case than the name it
+    /// declares is applied, with a warning at it, for one release
+    /// (NAMES-2.2, #4462).
+    pub(in crate::compile) fn warn_module_case(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        module: ElemId,
+        a: AttrId,
+    ) {
+        let d = self.dast;
+        let written = d.attr_name(a).to_string();
+        let declared = d.strings.get(self.outlined(t).elems[e.index()].name).trim();
+        let at = self.outlined(t).elems[module.index()].node;
+        if written != declared
+            && !ar
+                .warnings
+                .iter()
+                .any(|w| w.node == Some(at) && w.attribute.as_deref() == Some(written.as_str()))
+        {
+            let mut warning = crate::diagnostics::Diagnostic::warning(
+                "doenet-w0197",
+                Some(at),
+                format!(
+                    "Attribute names are case-sensitive: write `{declared}`, not `{written}`, on a `<module>`. It is applied for now, but will be an error in a later release."
+                ),
+            );
+            warning.attribute = Some(written.clone());
+            warning.args = crate::diagnostics::texts(vec![
+                ("attribute", written),
+                ("suggestion", declared.to_string()),
+                ("componentType", "module".to_string()),
+            ]);
+            ar.warnings.push(warning);
+        }
     }
 
     /// What a `copyWithState` of a module passes that clone `e`'s
@@ -2044,7 +2077,7 @@ impl Reader<'_> {
                         && matches!(decl.name, "from" | "to" | "step") =>
                     {
                         (self.outlined(t).elems.iter())
-                            .find(|x| x.node == node && x.source != NodeId::NONE)
+                            .find(|x| x.node == node && x.source() != NodeId::NONE)
                             .and_then(|x| d.attr_peek(x.attr_node(d, "type"), "type"))
                     }
                     written => written,
@@ -2433,7 +2466,26 @@ impl Reader<'_> {
             AttrKind::Link => match self.single_macro(a) {
                 Some(m) => {
                     let p = self.plan_ref(ar, t, scope, m)?;
-                    if ar.refs[p.index()].prop.is_some() {
+                    // An entry of a list of points is the point the list
+                    // draws there (`$pl[3]`, #4697).
+                    let plan = &ar.refs[p.index()];
+                    let row = matches!(&plan.entries[..], [e] if !e.index.is_dynamic())
+                        && plan.prop.is_some_and(|p| {
+                            p.of.lists_points() && p.sel == PropSel::At(PropAt::List)
+                        });
+                    // Which object the run decides is followed by no label.
+                    if decl.name == "forObject"
+                        && plan.steps.iter().any(
+                            |s| matches!(s, Step::Iter(i) | Step::Item(_, i) if i.is_dynamic()),
+                        )
+                    {
+                        return Err(Error::Unsupported(format!(
+                            "{}=\"${}\": a label follows no index a value gives",
+                            decl.name,
+                            d.macro_written(m)
+                        )));
+                    }
+                    if plan.prop.is_some() && !row {
                         return Err(Error::UnsupportedFor {
                             reason: "property",
                             message: format!(

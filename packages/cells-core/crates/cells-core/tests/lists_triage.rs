@@ -284,3 +284,56 @@ fn an_update_value_setting_empty_brackets_sets_a_blank() {
         assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), after);
     }
 }
+
+/// A list input bound to one value that is no list is a list of it: a
+/// circle's radius, a number, which an entry sets, and a point.
+#[test]
+fn a_list_input_bound_to_one_value_is_a_list_of_it() {
+    for (bound, before, after) in [
+        ("$c.radius", "2|1|2", "5|1|5"),
+        ("$P.x", "1|1|1", "5|1|5"),
+        ("$P", "(1, 2)|1|(1, 2)", "(1, 2)|1|(1, 2)"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<graph><circle name="c" radius="2"/><point name="P">(1,2)</point></graph><mathInput name="i" list bindValueTo="{bound}"/><p name="p">$i|$i.numItems|{bound}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            before,
+            "{bound}"
+        );
+        let i = doc.resolve_path("i").unwrap();
+        let five = doc.parse_math_for(i, "5").unwrap();
+        doc.act(i, "updateImmediateValue", &[five]);
+        doc.act(i, "updateValue", &[]);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            after,
+            "{bound}"
+        );
+    }
+}
+
+/// One tuple entered in a list input is one item (LISTS-1.2), wherever its
+/// items are read, and one a write through `$mi[1]` replaces whole.
+#[test]
+fn one_tuple_in_a_list_input_is_one_item() {
+    let mut doc = load(
+        r#"<number name="k" hide>2</number><mathInput list name="mi" prefill="(3,4)"/><mathInput name="e" bindValueTo="$mi[1]"/>
+<p name="p">$mi[1]|$mi[2]|$mi[$k]|$mi[1][2]|<list>1 $mi</list>|<sort>$mi</sort>|<repeat for="$mi" valueName="v">[$v]</repeat></p>"#,
+    )
+    .unwrap();
+    let p = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(p(&doc), "(3, 4)|＿|＿|4|1, (3, 4)|(3, 4)|[(3, 4)]");
+    let e = doc.resolve_path("e").unwrap();
+    for (typed, shows) in [
+        ("(8,9)", "(8, 9)|＿|＿|9|1, (8, 9)|(8, 9)|[(8, 9)]"),
+        ("7", "7|＿|＿|＿|1, 7|7|[7]"),
+    ] {
+        let typed = doc.parse_math_for(e, typed).unwrap();
+        doc.act(e, "updateImmediateValue", &[typed]);
+        doc.act(e, "updateValue", &[]);
+        assert_eq!(p(&doc), shows);
+    }
+}

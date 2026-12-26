@@ -89,6 +89,17 @@ impl SentIfGiven {
     }
 }
 
+/// What a point a list of points gives takes, beside its style, from the
+/// point its reference names (`<list>$B</list>`), with what it is where the
+/// entry is written as coordinates; none for one left the missing value.
+pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 5] = [
+    ("draggable", Some(1.0)),
+    ("fixed", Some(0.0)),
+    ("fixLocation", Some(0.0)),
+    ("label", None),
+    ("labelPosition", None),
+];
+
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
 /// planner, or the element is refused.
@@ -219,6 +230,18 @@ pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
 /// `<choice>`s make, `Role::ImplicitChoiceInput`) or of maths (#3731).
 pub(crate) fn is_choice_input(ty: ComponentType) -> bool {
     ty.plays(Role::ImplicitChoiceInput) || ty == ComponentType::MathChoiceInput
+}
+
+/// Whether one of type `a` and one of type `b` are of one tag, so one is
+/// made from the other: of one type, or both choice inputs (#4426).
+pub(crate) fn one_tag(a: ComponentType, b: ComponentType) -> bool {
+    a == b || is_choice_input(a) && is_choice_input(b)
+}
+
+/// What one of a type `a` made from one of another type `b` of its tag is:
+/// a choice input of texts, with choices of maths and of texts (TYPES-2.1).
+pub(crate) fn of_both(a: ComponentType, b: ComponentType) -> Option<ComponentType> {
+    (a != b && one_tag(a, b)).then_some(ComponentType::ChoiceInput)
 }
 
 /// Whether a type's display settings have defaults of its own, not a
@@ -2197,6 +2220,32 @@ impl ComponentType {
         self.hold_prop(0).map(|pi| pi - 1)
     }
 
+    /// Whether it is a list of points' row: a point, whose draws and drags
+    /// follow the settings of [`POINT_ROW_SETTINGS`].
+    fn is_point_row(self) -> bool {
+        self.entry_ports().len() == 2 && self.prop_index("headX").is_none()
+    }
+
+    /// What a row made for a point written as coordinates has for prop
+    /// `pi`, a setting; none for any other prop or type.
+    pub(crate) fn point_row_default(self, pi: usize) -> Option<f64> {
+        let name = self.prop_defs()[pi].name;
+        let of = POINT_ROW_SETTINGS.iter().find(|(n, _)| *n == name);
+        of.filter(|_| self.is_point_row())?.1
+    }
+
+    /// The props a row takes from the component of its type its reference
+    /// names: its style, and a point's settings.
+    pub(crate) fn row_settings(self) -> Vec<usize> {
+        let mut settings = Vec::from_iter(self.style_prop());
+        if self.is_point_row() {
+            for (name, _) in POINT_ROW_SETTINGS {
+                settings.extend(self.prop_index(name));
+            }
+        }
+        settings
+    }
+
     /// Whether the style number every type has is the type's
     /// `styleNumber`: it declares none of its own (a `<series>` does).
     pub fn style_is_trailing(self) -> bool {
@@ -2584,6 +2633,12 @@ impl ComponentType {
     /// `Choice` machinery plans it, and no prop picks what it holds.
     pub fn chooses_at_load(self) -> bool {
         self.def().machinery == Some(Machinery::Choice) && self.choice_prop().is_none()
+    }
+
+    /// Whether the type is a list of the points of a repeat's iterations
+    /// (ADR 0091), its items the points the repeat's stand for.
+    pub(crate) fn lists_iterations_points(self) -> bool {
+        self == ComponentType::PointListOverIterations
     }
 
     /// Whether an index into an element of the type is one of the points
@@ -3473,7 +3528,10 @@ mod tests {
         // `made_from`, `made_from_text`: an angle made from a value (#4515).
         // `never_shows`: a conditional whose conditions are written false
         // gives a function no input (#4581).
-        const PLAN_CTX_METHODS: usize = 296;
+        // `extended_value`, `first_of_tuple`, `starts_as`, `nothing_chosen`,
+        // `names_entry_math`: a point or a vector made from a value is
+        // missing, with an info, while that is no tuple (#4480).
+        const PLAN_CTX_METHODS: usize = 303;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

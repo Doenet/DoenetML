@@ -200,13 +200,17 @@ impl<'a> Planning<'a> {
                 component_type.text_kind(),
                 Some(crate::components::TextKind::Coords(..))
             )
-            && plan.entries.is_empty()
             && plan.node != NodeId::NONE
-            && (plan
-                .prop
-                .is_some_and(|rp| Some(rp.sel) == rp.of.resolve_prop("expr"))
-                // Or a value that is a math (a math input's).
-                || self.rd.names_live_math(&self.ar, t, p))
+            && (plan.entries.is_empty()
+                && (plan
+                    .prop
+                    .is_some_and(|rp| Some(rp.sel) == rp.of.resolve_prop("expr"))
+                    // Or a value that is a math (a math input's).
+                    || self.rd.names_live_math(&self.ar, t, p))
+                // Or any math, for a type with no way of its own to take
+                // one.
+                || matches!(component_type.def().extend_value, Some(ExtendValue::Attr(_)))
+                    && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math))
         {
             self.plan_extend_prop_as_children(t, e, p)?;
             if self.rd.own_row(t, e).copy.unlinked() {
@@ -313,35 +317,8 @@ impl<'a> Planning<'a> {
                     .is_some_and(|rp| rp.sel.is_list_parts())
                 && self.ar.refs[p.index()].entries.is_empty()
             {
-                let made = self.plan_prop_as_children(t, e, p)?;
-                // An entry reads its coordinate as it is (a number's) or
-                // as a math of it (a math list's).
-                let arena = &self.ar.arena;
-                for s in &mut self.tables[t.index()].plans[e.index()].props {
-                    let q = match s {
-                        Source::Flow(Flow::Alias(Arg::Ref(q, Sel::Whole))) => Some(*q),
-                        Source::Flow(Flow::SymExpr(id, _)) => match arena.get(*id) {
-                            Expr::Cell(q) => Some(*q),
-                            _ => None,
-                        },
-                        // A number as math (a coordinate in a math list).
-                        Source::Flow(Flow::Op(spec, args))
-                            if matches!(
-                                **spec,
-                                OpSpec::Sym(crate::program::SymKind::NumberAsMath { .. })
-                            ) =>
-                        {
-                            match args[..] {
-                                [Arg::Ref(q, Sel::Whole)] => Some(q),
-                                _ => None,
-                            }
-                        }
-                        _ => None,
-                    };
-                    if let Some(q) = q.filter(|q| made.contains(q)) {
-                        *s = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Whole))));
-                    }
-                }
+                self.plan_prop_as_children(t, e, p)?;
+                self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node]);
                 return Ok(());
             }
             // A math of a math (`<math copy="$m.value"/>`, `$l[2]` of a list
@@ -350,6 +327,7 @@ impl<'a> Planning<'a> {
             // A copy of a whole component of another type (`copy="$t"` of a
             // text) is of its DoenetML, whose references stay live
             // (COPIES-1.6): still refused, not held.
+            let of_value = self.made_from_a_value(t, p);
             if scalar.is_none()
                 && matches!(
                     component_type.def().extend_value,
@@ -357,7 +335,8 @@ impl<'a> Planning<'a> {
                 )
                 && (self.rd.own_row(t, e).copy == crate::dast::CopyKind::CopyWithState
                     || !self.names_a_component(p)
-                    || self.names_collected(p))
+                    || self.names_collected(p)
+                    || of_value)
                 && let Some(expr) = component_type.prop_index("expr")
                 && let Some(value) = component_type.prop_index("value")
             {
@@ -463,11 +442,7 @@ impl<'a> Planning<'a> {
                 return Ok(());
             }
             let Some(value) = scalar else {
-                return Err(Error::Unsupported(format!(
-                    "a copy of '${}', a prop that is not one value, as a <{}>",
-                    self.ar.ref_display(self.rd.dast, p),
-                    component_type.tag()
-                )));
+                return Err(self.copies_no_value(p, component_type));
             };
             // A seed is the value as it is held: a number's seed from a text
             // would be the text's string id read as the number, so that copy
@@ -576,9 +551,33 @@ impl<'a> Planning<'a> {
                     self.follow_dims
                         .push(super::FollowDims { at: (t, e), p, how });
                 }
-                let mut props = wire(Source::coord(p, 0), Source::coord(p, 1));
+                let first = self.first_of_tuple(t, p);
+                let of_math = first.is_some();
+                let mut props = wire(first.unwrap_or(Source::coord(p, 0)), Source::coord(p, 1));
+                // Of a math: its third, and as many as it has, while it has
+                // more than one.
+                if of_math
+                    && let Some(n) = component_type.prop_index("numDimensions")
+                    && let Some(z) = component_type.prop_index("z")
+                {
+                    props[z] = Source::coord(p, 2);
+                    props.push(Source::dims(p));
+                    let held = Port::table(props.len() - 1);
+                    props.push(Source::op(
+                        OpSpec::Lt,
+                        vec![Arg::Const(1.0), Arg::Own(held)],
+                    ));
+                    let shown = Port::table(props.len() - 1);
+                    props.push(Source::computed_k(
+                        OpSpec::ZeroTo,
+                        shown,
+                        crate::program::MISSING,
+                    ));
+                    let gate = Port::table(props.len() - 1);
+                    props[n] = Source::computed(OpSpec::Mul, vec![held, gate]);
+                }
                 // None while what it names has none.
-                if self.rd.may_have_no_coords(&mut self.ar, t, p)
+                else if self.rd.may_have_no_coords(&mut self.ar, t, p)
                     && let Some(n) = component_type.prop_index("numDimensions")
                     && let (Some(x), Some(y)) = (
                         component_type.prop_index("x"),
@@ -593,6 +592,17 @@ impl<'a> Planning<'a> {
                 props
             }
             Some(ExtendValue::Expr(_)) => self.extended_expr(t, e, p)?,
+            // The points of a list the source counts, as those of one
+            // written with the reference: every reader finds them there. So
+            // are those of one with entries or a `maxNumber` of its own,
+            // refused where only a value says how many the source has.
+            Some(ExtendValue::List)
+                if matches!(self.rd.array_items_of_plan(&self.ar, t, p), Ok(Some(_)))
+                    || self.adds_or_cuts_entries(t, e) =>
+            {
+                self.count_known(t, p)?;
+                return self.plan_extend_prop_as_children(t, e, p);
+            }
             // Its points are the list's, synthesized when built; its own
             // props are none.
             Some(ExtendValue::List) => {
@@ -704,7 +714,7 @@ impl<'a> Planning<'a> {
     /// Whether reference `p`, which reads a prop, is written as the name of
     /// a component, whose value the prop is (`$t`, `$g.t`), not as a prop
     /// or an entry (`$t.value`, `$l[2]`).
-    fn names_a_component(&self, p: RefId) -> bool {
+    pub(super) fn names_a_component(&self, p: RefId) -> bool {
         let d = self.rd.dast;
         let plan = &self.ar.refs[p.index()];
         let Some(rp) = plan.prop else { return true };
@@ -809,15 +819,56 @@ impl<'a> Planning<'a> {
         self.plan_record(t, e, component_type, record, None)
     }
 
+    /// The first coordinate of the value `p` names, all that the element is
+    /// made from (`<point extend="$mi"/>`), as `$mi.x` reads it: a value
+    /// that is no tuple has none, and the element is missing until it is
+    /// one (REFERENCES-2.2, #4480), where one with that value as its
+    /// content has the value as its one coordinate.
+    pub(super) fn first_of_tuple(&mut self, t: TemplateId, p: RefId) -> Option<Source> {
+        if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Math) {
+            return None;
+        }
+        // Inside its expression, where it is a value that has one.
+        let plan = &self.ar.refs[p.index()];
+        let own = plan.entries.is_empty()
+            && (plan.prop).is_none_or(|rp| Some(rp.sel) == rp.of.default_sel());
+        let ty = self.rd.ref_target_type(&self.ar, t, p).ok()?;
+        let handle = ty.filter(|ty| own && ty.handle_sel().is_some());
+        let q = match handle {
+            Some(ty) => self.rd.plan_entry_inside(&mut self.ar, (p, ty), &[1])?,
+            None => {
+                let mut plan = self.ar.refs[p.index()].clone();
+                plan.entries.push(EntryIndex {
+                    index: IndexPlan::constant(1),
+                    width: EntryIndex::INSIDE,
+                });
+                self.ar.push_ref(plan)
+            }
+        };
+        self.ar.ref_mut(q).entries.last_mut()?.width = EntryIndex::COORDINATE;
+        let arg = Arg::Ref(q, Sel::Whole);
+        Some(Source::op(OpSpec::Sym(SymKind::Coordinate), vec![arg, arg]))
+    }
+
     /// Each port of planned element `e` that reads reference `p`, a seed of
-    /// what it reads: a copy holds what it is made with (COPIES-1.5).
-    fn seed_what_reads(&mut self, t: TemplateId, e: ElemId, p: RefId) {
+    /// what it reads: a copy holds what it is made with (COPIES-1.5). Not
+    /// how it is held or shown, which follows as written (LISTS-1.4).
+    pub(super) fn seed_what_reads(&mut self, t: TemplateId, e: ElemId, p: RefId) {
         let node = self.ar.refs[p.index()].node;
         let names = |q: RefId| q == p || self.ar.refs[q.index()].node == node;
         let of = |a: &Arg| matches!(*a, Arg::Ref(q, _) if names(q));
+        let defs = self.rd.own_row(t, e).component_type.prop_defs();
         let props = &mut self.tables[t.index()].plans[e.index()].props;
         let n = props.len();
         for k in 0..n {
+            if defs.get(k).is_some_and(|def| {
+                matches!(
+                    def.from,
+                    PropFrom::Display | PropFrom::Hold | PropFrom::Style
+                )
+            }) {
+                continue;
+            }
             let reads = match &props[k] {
                 Source::Flow(Flow::Alias(a)) => of(a),
                 Source::Flow(Flow::Op(_, args)) => args.iter().any(of),
@@ -835,6 +886,49 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The error of a copy of prop `p` as a `ty` that can't hold it.
+    fn copies_no_value(&self, p: RefId, ty: ComponentType) -> Error {
+        Error::Unsupported(format!(
+            "a copy of '${}', a prop that is not one value, as a <{}>",
+            self.ar.ref_display(self.rd.dast, p),
+            ty.tag()
+        ))
+    }
+
+    /// Each entry of planned list `e` that reads a reference one of `nodes`
+    /// writes, a seed of its value: a copy holds what it is made with
+    /// (COPIES-1.5).
+    fn hold_what_reads(&mut self, t: TemplateId, e: ElemId, nodes: &[NodeId]) {
+        // An entry reads its coordinate as it is (a number's) or
+        // as a math of it (a math list's).
+        let (arena, refs) = (&self.ar.arena, &self.ar.refs);
+        for s in &mut self.tables[t.index()].plans[e.index()].props {
+            let q = match s {
+                Source::Flow(Flow::Alias(Arg::Ref(q, Sel::Whole))) => Some(*q),
+                Source::Flow(Flow::SymExpr(id, _)) => match arena.get(*id) {
+                    Expr::Cell(q) => Some(*q),
+                    _ => None,
+                },
+                // A number as math (a coordinate in a math list).
+                Source::Flow(Flow::Op(spec, args))
+                    if matches!(
+                        **spec,
+                        OpSpec::Sym(crate::program::SymKind::NumberAsMath { .. })
+                    ) =>
+                {
+                    match args[..] {
+                        [Arg::Ref(q, Sel::Whole)] => Some(q),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            if let Some(q) = q.filter(|q| nodes.contains(&refs[q.index()].node)) {
+                *s = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Whole))));
+            }
+        }
+    }
+
     /// `extend="$x.prop"` on a type that reads the value as its children
     /// (`ExtendValue::Children`): its record with the reference as its one
     /// child, where the element wrote none, planned by its planner.
@@ -842,12 +936,44 @@ impl<'a> Planning<'a> {
         self.plan_prop_as_children(t, e, p).map(|_| ())
     }
 
-    /// [`Self::plan_extend_prop_as_children`], giving the references to
-    /// the parts of a combined prop it made its entries (none for one
-    /// reference child).
-    fn plan_prop_as_children(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Vec<RefId>> {
-        let component_type = self.rd.own_row(t, e).component_type;
-        let kind = component_type.def().children.kind;
+    /// An error where prop `p` of template `t`, which a list of points that
+    /// adds entries or cuts them stands on, is points only a value counts.
+    fn count_known(&self, t: TemplateId, p: RefId) -> Result<()> {
+        match self.rd.array_items_of_plan(&self.ar, t, p) {
+            Ok(Some(_)) => Ok(()),
+            _ => Err(self.adds_to_live(p)),
+        }
+    }
+
+    /// The error of [`Self::count_known`].
+    pub(super) fn adds_to_live(&self, p: RefId) -> Error {
+        Error::Unsupported(format!(
+            "entries or a `maxNumber` on a list extending '${}', whose length a value gives",
+            self.ar.ref_display(self.rd.dast, p)
+        ))
+    }
+
+    /// Whether list `e` of template `t` writes entries or a `maxNumber`.
+    pub(super) fn adds_or_cuts_entries(&self, t: TemplateId, e: ElemId) -> bool {
+        let node = self.rd.own_row(t, e).node;
+        node != NodeId::NONE
+            && (self.rd.dast.attr_peek(node, "maxNumber").is_some() || self.writes_content(node))
+    }
+
+    /// `record`, element `e`'s of template `t`, with what prop `p`, which it
+    /// extends, gives as its children, of kind `kind`: before the entries it
+    /// writes, where it is a list (REFERENCES-1.6, REFERENCES-1.9), else
+    /// where it writes none. With the references to the parts of a combined
+    /// prop made its entries (none for one reference child).
+    fn with_extended_prop(
+        &mut self,
+        (t, e): (TemplateId, ElemId),
+        p: RefId,
+        kind: ChildrenKind,
+        record: record::Record,
+    ) -> Result<(record::Record, Vec<RefId>)> {
+        let adds = self.rd.own_row(t, e).component_type.lists_entries()
+            && self.rd.module_attr(&self.ar, t, e).is_none();
         // A combined prop of a list (`$A.matrixSize`, `$v.displacement`)
         // is a fixed sequence of cells: an entry each, each a reference to
         // its part.
@@ -862,27 +988,46 @@ impl<'a> Planning<'a> {
         {
             parts.truncate(n);
         }
+        if parts.is_empty() {
+            let node = self.ar.refs[p.index()].node;
+            let record = match kind {
+                ChildrenKind::List if adds => {
+                    record.with_entries_first(vec![record::ListPiece::Reference(p)])
+                }
+                _ => record
+                    .given_child_reference(p, node, kind)
+                    .ok_or_else(|| Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p)))?,
+            };
+            return Ok((record, Vec::new()));
+        }
+        let mut made = Vec::new();
+        let pieces = parts
+            .into_iter()
+            .map(|pi| {
+                let mut part = self.ar.refs[p.index()].clone();
+                let rp = part.prop.expect("a combined prop");
+                part.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(pi.into()))));
+                let q = self.ar.push_ref(part);
+                made.push(q);
+                record::ListPiece::Reference(q)
+            })
+            .collect();
+        let record = match adds {
+            true => record.with_entries_first(pieces),
+            false => record.given_children(pieces),
+        };
+        Ok((record, made))
+    }
+
+    /// [`Self::plan_extend_prop_as_children`], giving the references to
+    /// the parts of a combined prop it made its entries (none for one
+    /// reference child).
+    fn plan_prop_as_children(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Vec<RefId>> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let kind = component_type.def().children.kind;
         let record = self.parsed.record(t, e)?;
         let writes = record.child_math().is_some();
-        let mut made = Vec::new();
-        let record = if parts.is_empty() {
-            record.given_child_reference(p, self.ar.refs[p.index()].node, kind)
-        } else {
-            let pieces = parts
-                .into_iter()
-                .map(|pi| {
-                    let mut part = self.ar.refs[p.index()].clone();
-                    let rp = part.prop.expect("a combined prop");
-                    part.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(pi.into()))));
-                    let q = self.ar.push_ref(part);
-                    made.push(q);
-                    record::ListPiece::Reference(q)
-                })
-                .collect();
-            Some(record.given_children(pieces))
-        };
-        let mut record =
-            record.ok_or_else(|| Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p)))?;
+        let (mut record, made) = self.with_extended_prop((t, e), p, kind, record)?;
         // The symbol its source is written in is its own, where it writes
         // none: an extend of an input in `t` is in `t`.
         if let Some(q) = self.symbol_of_extended(p)
@@ -1349,7 +1494,7 @@ impl<'a> Planning<'a> {
         // its own.
         let d = self.rd.dast;
         let written = |n: NodeId| n != NodeId::NONE && d.attr_peek(n, "hide").is_some();
-        if !written(row.node) && !written(row.source) && row.extend.is_none() {
+        if !written(row.node) && !written(row.source()) && row.extend.is_none() {
             return None;
         }
         let ty = row.component_type;
@@ -1387,6 +1532,18 @@ impl<'a> Planning<'a> {
             && self.rd.referent_row(rt, re).node != NodeId::NONE
             && (rt != t || true))
             .then_some(Referent::Path(p, rt, re))
+    }
+
+    /// [`Self::extend_referent`] of an element made as `copy` says: for an
+    /// unlinked copy, a clone in a copied container too (`$h.m`, `h` a
+    /// copied paragraph), which is read through to what it was cloned from,
+    /// so the copy holds a value of its own (COPIES-1.1, #4438).
+    fn copied_referent(&mut self, t: TemplateId, copy: CopyKind, p: RefId) -> Option<Referent> {
+        self.extend_referent(t, p).or_else(|| {
+            let r = (self.rd.plan_elem_target(&self.ar, t, p)).filter(|_| copy.unlinked())?;
+            let ((wt, w), _) = self.clones.origin(t, r)?;
+            (self.rd.own_row(wt, w).node != NodeId::NONE).then_some(Referent::Here(r))
+        })
     }
 
     /// What copy `e` copies, where that is a clone in this template
@@ -1459,6 +1616,33 @@ impl<'a> Planning<'a> {
         false
     }
 
+    /// Whether what `extend` `p` of an element of template `t` names is
+    /// itself made, through any number of extends, from a value and from
+    /// no component of its own type (`<point name="P" extend="$mi"/>`,
+    /// `<math extend="$P.x"/>`): a copy of it holds that value, as one of
+    /// the value itself does (COPIES-1.5, COPIES-2.1).
+    fn made_from_a_value(&mut self, t: TemplateId, p: RefId) -> bool {
+        let (mut t, mut p) = (t, p);
+        for depth in 0..16 {
+            let (rt, re) = match self.extend_referent(t, p) {
+                Some(Referent::Here(re)) => (t, re),
+                Some(Referent::Path(_, rt, re)) => (rt, re),
+                None => return depth > 0 && !self.ar.refs[p.index()].names_nothing(),
+            };
+            let row = self.rd.referent_row(rt, re);
+            let (node, extend) = (row.node, row.extend);
+            // Its own content is its value.
+            if node != NodeId::NONE && self.writes_content(node) {
+                return false;
+            }
+            let Some(next) = extend else {
+                return false;
+            };
+            (t, p) = (rt, next);
+        }
+        false
+    }
+
     /// What element `e` copies, when that is one value and no element
     /// written in the source: an iteration's `valueName`, a sequence's
     /// entry. Such a copy holds the value it has when the copy is made, as
@@ -1486,7 +1670,7 @@ impl<'a> Planning<'a> {
         if self.ar.refs[p.index()].names_nothing()
             || !d.attrs(node).all(|a| shown_or_held(d.attr_name(a)))
             || !d.children(node).iter().all(|&n| self.rd.is_not_content(n))
-            || self.extend_referent(t, p).is_some() && !self.made_from_a_case(t, p)
+            || self.extend_referent(t, p).is_some() && !self.made_from_a_value(t, p)
         {
             return None;
         }
@@ -1499,7 +1683,9 @@ impl<'a> Planning<'a> {
             Some(ExtendValue::Expr(_)) => {
                 let kind = self.rd.ref_value_kind(&self.ar, t, p);
                 kind == Some(ValueKind::Number)
-                    || (kind == Some(ValueKind::Math) && self.names_collected(p))
+                    || (kind == Some(ValueKind::Math)
+                        && (self.names_collected(p)
+                            || self.made_from_a_value(t, p) && !self.made_from_a_case(t, p)))
             }
             _ => false,
         };
@@ -1557,7 +1743,8 @@ impl<'a> Planning<'a> {
         // iteration's `valueName`) holds no state of its own: it reads it
         // as a bare extend does; so does a copy of a reference that names
         // nothing, whose error is at the reference (DIAGNOSTICS-2.7).
-        let bare = !copy.unlinked() || extend.is_some_and(|p| self.extend_referent(t, p).is_none());
+        let bare =
+            !copy.unlinked() || extend.is_some_and(|p| self.copied_referent(t, copy, p).is_none());
         // Its value is written at no one place, and it is not one that
         // `copied_value` seeds: a record of it would hold the defaults. A
         // math's is read from its expression.
@@ -1728,9 +1915,10 @@ impl<'a> Planning<'a> {
         if !starts.is_empty() {
             record = record.without(ty, starts);
         }
+        let mut holds = None;
         let (record, referent, inherited) = match extend {
             Some(p) => {
-                let r = self.extend_referent(t, p).ok_or_else(|| {
+                let r = self.copied_referent(t, copy, p).ok_or_else(|| {
                     Error::Unsupported(format!(
                         "attributes or children on an extend of '${}', which names no element; a bare extend of it works",
                         self.ar.ref_display(self.rd.dast, p)
@@ -1745,6 +1933,14 @@ impl<'a> Planning<'a> {
                     if !own_attrs.iter().any(|o| o.eq_ignore_ascii_case(name)) {
                         record = record.without(ty, &[name]);
                     }
+                }
+                // One of a point or a vector made from a value has the value
+                // as the attribute that says it whole, which a copy holds.
+                if self.made_from_a_value(t, p)
+                    && let Some((i, value)) = whole_value(ty, &record, p)
+                {
+                    record = record.given_attr(i, value);
+                    holds = copy.unlinked().then_some(p);
                 }
                 (record, Some(r), inherited)
             }
@@ -1914,6 +2110,11 @@ impl<'a> Planning<'a> {
             }
         }
         self.store_wiring(t, e, wiring);
+        self.hold_what_reads(t, e, &inherited.held);
+        if let Some(p) = holds {
+            self.seed_what_reads(t, e, p);
+            self.held_dims.push(((t, e), p));
+        }
         // A copy with state of a math in another template, made when it is
         // shown: its text starts as the reader left it there (COPIES-1.2).
         if copy == CopyKind::CopyWithState
@@ -2172,6 +2373,8 @@ impl<'a> Planning<'a> {
         let mut extends = vec![self.rd.own_row(t, e).node];
         let mut from = (t, e);
         let mut seen = HashSet::from_iter([(t, e)]);
+        // Whether a link so far is a copy.
+        let mut copied = false;
         let (mut link_t, mut link) = (t, first);
         loop {
             links.push(CopyLink::of(from, link));
@@ -2189,6 +2392,27 @@ impl<'a> Planning<'a> {
             // A referent whose record did not parse is boxed by its
             // own error; the copy is boxed as its reader (ADR 0027).
             let mut theirs = self.parsed.record(rt, re).map_err(|_| boxed(self))?;
+            // A list made from a property holds its entries, then its own.
+            let row = self.rd.own_row(rt, re);
+            copied |= row.copy.unlinked();
+            if row.component_type.lists_entries()
+                && row.component_type.def().children.kind == ChildrenKind::List
+                && let Some(q) = row
+                    .extend
+                    .filter(|q| self.ar.refs[q.index()].prop.is_some())
+            {
+                if copy.unlinked() || copied {
+                    // The copy's own values, its source's left alone; what
+                    // follows such a copy, an extend, can't share them.
+                    if copied && copy != CopyKind::Copy || row.component_type.lists_points() {
+                        return Err(self.copies_no_value(q, ty));
+                    }
+                    out.held.push(self.ar.refs[q.index()].node);
+                } else if row.component_type.lists_points() {
+                    self.count_known(rt, q)?;
+                }
+                (theirs, _) = self.with_extended_prop((rt, re), q, ChildrenKind::List, theirs)?;
+            }
             for (k, &l) in links.iter().enumerate().rev() {
                 let lost;
                 (theirs, lost) = match (self.link_map(&links, k), l.path) {
@@ -2200,6 +2424,17 @@ impl<'a> Planning<'a> {
                 };
                 out.lost.content |= lost.content;
                 out.lost.members |= lost.members;
+            }
+            // Content of its own replaces its coordinates, however they
+            // are written (COPIES-1.5).
+            if record.has_content() {
+                theirs = match ty.def().extend_value {
+                    // A vector's displacement, whole or by coordinate.
+                    Some(ExtendValue::Attr(name)) => {
+                        theirs.without(ty, &[name, "xs", "x", "y", "z"])
+                    }
+                    _ => theirs.without(ty, ty.def().value_attributes),
+                };
             }
             // A module's attribute gives the whole value (ADR 0117): a
             // list's entries replace the default's, not follow them
@@ -2213,7 +2448,10 @@ impl<'a> Planning<'a> {
             };
             let row = self.rd.referent_row(rt, re);
             if paths.is_empty() {
-                out.bases.push(re);
+                // A clone has no node of its own.
+                if row.node != NodeId::NONE {
+                    out.bases.push(re);
+                }
             } else if row.node != NodeId::NONE {
                 let at = WrittenAt {
                     t: rt,
@@ -2239,7 +2477,7 @@ impl<'a> Planning<'a> {
                         || ((!row.component_type.container() || copy.unlinked())
                             && self.ar.refs[np.index()].prop.is_none())
                 })
-                .and_then(|np| self.extend_referent(rt, np))
+                .and_then(|np| self.copied_referent(rt, copy, np))
                 .filter(|&r| {
                     let (nt, ne) = match r {
                         Referent::Here(x) => (rt, x),
@@ -2322,10 +2560,36 @@ impl<'a> Planning<'a> {
 
     /// Whether element node `el` writes content of its own: a child that
     /// is neither presentation nor a comment.
-    fn writes_content(&self, el: NodeId) -> bool {
+    pub(super) fn writes_content(&self, el: NodeId) -> bool {
         let d = self.rd.dast;
         !d.children(el).iter().all(|&n| self.rd.is_not_content(n))
     }
+}
+
+/// The attribute of a type of coordinates that says its value whole, and
+/// reference `p` as it, where `record` gives none of the value otherwise.
+fn whole_value(
+    ty: ComponentType,
+    record: &record::Record,
+    p: RefId,
+) -> Option<(usize, record::AttrValue)> {
+    let (name, others): (_, &[&str]) = match ty.def().extend_value {
+        Some(ExtendValue::Point(_)) => ("coords", &["xs"]),
+        Some(ExtendValue::Attr(name)) => (name, &[]),
+        _ => return None,
+    };
+    let decls = ty.def().attributes;
+    let at = |name: &str| decls.iter().position(|d| d.name == name);
+    let i = at(name).filter(|&i| matches!(decls[i].kind, AttrKind::Point))?;
+    if record.has_content()
+        || others
+            .iter()
+            .any(|o| at(o).is_some_and(|k| record.gives(k)))
+    {
+        return None;
+    }
+    let value = record::AttrValue::Point(record::PointAttr::Point(GivenPoint::Ref(p)));
+    Some((i, value))
 }
 
 /// Where a table-planned element's attributes and children are read
@@ -2382,7 +2646,7 @@ impl Planning<'_> {
         // A repeat a copy of its container rebuilt with a count of its own
         // reads its source's attributes where it sits (#4645).
         let node = match self.rd.rebuilt_counts_its_own(t, e) {
-            true => row.source,
+            true => row.source(),
             false => row.node,
         };
         AttrSite {
@@ -2398,13 +2662,15 @@ impl Planning<'_> {
     /// The map of the unlinked copy that made `(t, e)`, itself one or in
     /// one: what is written on its source and names what was copied with
     /// it names the copy's (COPIES-1.4).
-    fn copy_map(&self, (t, e): (TemplateId, ElemId)) -> Option<CopyMap> {
+    fn copy_map(&self, at: (TemplateId, ElemId)) -> Option<CopyMap> {
+        self.map_around(at).filter(|m| m.unlinked).cloned()
+    }
+
+    /// The map of the copy or extend that is `at`, or that `at` is a clone
+    /// in.
+    fn map_around(&self, (t, e): (TemplateId, ElemId)) -> Option<&CopyMap> {
         let root = self.clones.of.get(&(t, e)).map_or(e, |&(_, root)| root);
-        self.clones
-            .maps
-            .get(&(t, root))
-            .filter(|m| m.unlinked)
-            .cloned()
+        self.clones.maps.get(&(t, root))
     }
 
     /// The map of step `k` of `links`, from a copy up to what it reads: an
@@ -2413,7 +2679,7 @@ impl Planning<'_> {
     fn link_map(&self, links: &[CopyLink], k: usize) -> Option<CopyMap> {
         let at = links[k].at;
         self.copy_map(at).or_else(|| {
-            let map = self.clones.maps.get(&at)?;
+            let map = self.map_around(at)?;
             (links[..k].iter())
                 .any(|l| self.copy_map(l.at).is_some())
                 .then(|| map.clone())
@@ -2441,9 +2707,9 @@ impl Planning<'_> {
         e: ElemId,
         p: RefId,
     ) -> Option<Vec<AttrSite>> {
-        let ty = self.rd.own_row(t, e).planned_as;
+        let (ty, copy) = (self.rd.own_row(t, e).planned_as, self.rd.own_row(t, e).copy);
         let mut sites = vec![self.own_site(t, e)];
-        let first = self.extend_referent(t, p)?;
+        let first = self.copied_referent(t, copy, p)?;
         let mut paths: Vec<RefId> = Vec::new();
         let mut links = Vec::new();
         let mut from = (t, e);
@@ -2463,18 +2729,21 @@ impl Planning<'_> {
                 break;
             }
             let row = self.rd.referent_row(rt, re);
-            sites.push(AttrSite {
-                t: rt,
-                e: re,
-                node: row.node,
-                scope: row.name_scope,
-                paths: paths.clone(),
-                links: links.clone(),
-            });
+            // A clone writes nothing: what it was cloned from does.
+            if row.node != NodeId::NONE {
+                sites.push(AttrSite {
+                    t: rt,
+                    e: re,
+                    node: row.node,
+                    scope: row.name_scope,
+                    paths: paths.clone(),
+                    links: links.clone(),
+                });
+            }
             let next = row
                 .extend
                 .filter(|&np| self.ar.refs[np.index()].prop.is_none())
-                .and_then(|np| self.extend_referent(rt, np))
+                .and_then(|np| self.copied_referent(rt, copy, np))
                 .filter(|&r| {
                     let (nt, ne) = match r {
                         Referent::Here(x) => (rt, x),
@@ -2536,6 +2805,9 @@ pub(super) struct Inherited {
     /// What the links in other templates hold that can't be read from the
     /// extend's ([`record::Record::rebase`]).
     lost: record::Lost,
+    /// The references whose values a copy holds, of properties the lists it
+    /// copies extend.
+    held: Vec<NodeId>,
 }
 
 /// The attributes that say what an input starts from.
