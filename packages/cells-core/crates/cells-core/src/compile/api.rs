@@ -17,5 +17,5 @@ pub(crate) use super::stages::plan::{
     ColumnSetting, Follow, Inner, ItemCtx, Numbers, PlanCtx, Planner, Reached, Setting, ShownBy,
     Written,
 };
-pub(crate) use super::stages::plan::{ListEntry, LiveCount};
+pub(crate) use super::stages::plan::{ListEntry, LiveCount, WrittenText};
 pub(crate) use crate::components::ConstrainTarget;
