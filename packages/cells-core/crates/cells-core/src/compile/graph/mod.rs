@@ -2323,7 +2323,7 @@ impl<'c> Stamp<'c> {
             self.component_type(referent),
             self.c.plans.templates[t.index()].row(e).component_type,
         );
-        if rk != own {
+        if !rk.same_tag_as(own) {
             // What a copied container holds is boxed at the container.
             if self.context.is_none()
                 && let Some(n) = cycles::written_around(self.c, &self.g, Comp::Elem(t, e))

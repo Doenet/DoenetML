@@ -94,7 +94,9 @@ impl SourceReader<'_> {
                 break;
             }
             match self.static_target(ar, t, p) {
-                Some((rt, r)) if self.elem(rt, r).planned_as == el.planned_as => (t, e) = (rt, r),
+                Some((rt, r)) if self.elem(rt, r).planned_as.same_tag_as(el.planned_as) => {
+                    (t, e) = (rt, r)
+                }
                 _ => break,
             }
         }
@@ -234,6 +236,21 @@ impl SourceReader<'_> {
             },
             has: crate::error::Holds::Entries(n),
         })
+    }
+
+    /// The type a `<repeatForSequence>` is, by its attributes, each found
+    /// by `attr`: which values it goes over, and where they are counted.
+    pub(in crate::compile) fn repeat_for_sequence_type(
+        &self,
+        attr: &dyn Fn(&str) -> Option<crate::dast::AttrId>,
+    ) -> ComponentType {
+        use crate::components::values::typed_sequence::SeqKind;
+        let text = |name: &str| attr(name).map(|a| self.attr_text(a));
+        let literal = ["from", "to", "step", "length", "exclude"]
+            .iter()
+            .all(|name| text(name).is_none_or(|t| t.is_some()));
+        let kind = SeqKind::of(text("type").flatten().as_deref());
+        ComponentType::repeat_for_sequence(kind, literal, attr("exclude").is_some())
     }
 
     /// The count of sequence `row` (a `<sequence>`, a

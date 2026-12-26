@@ -286,6 +286,17 @@ pub(crate) fn rejected_value(
             text,
             allowed: "true, false".into(),
         },
+        Rejected::Overspecified => {
+            let mut w = Diagnostic::warning(
+                crate::diagnostics::IGNORED,
+                Some(n),
+                format!(
+                    "`{attr}` is ignored: the `from`, `to` and `step` written say which values it has"
+                ),
+            );
+            w.attribute = Some(attr);
+            return w;
+        }
     };
     Diagnostic::error(Some(n), &error)
 }

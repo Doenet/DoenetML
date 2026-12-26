@@ -95,32 +95,19 @@ pub(in crate::compile) fn one_value_kind(ty: ComponentType) -> Option<EntryKind>
     }
 }
 
-/// The kind of value a `<repeatForSequence type="letters">` or
-/// `type="math"` iterates over (ADR 0074): a text or a math; None for
-/// any other element.
+/// The kind of value a `<repeatForSequence>` whose values are counted when
+/// compiled iterates over (ADR 0074); None for any other element.
 fn typed_sequence(rd: &SourceReader<'_>, row: &Elem) -> Option<EntryKind> {
     use crate::components::values::typed_sequence::SeqKind;
-    let d = rd.dast;
-    // A rebuilt copy is of its source's tag (a bare `$r` is no element).
-    let tag_node = if row.source != NodeId::NONE {
-        row.source
-    } else {
-        row.node
-    };
-    if d.kind(tag_node) != NodeKind::Element || d.str(tag_node) != "repeatForSequence" {
+    if !row.component_type.counts_sequence_when_compiled() {
         return None;
     }
+    let d = rd.dast;
     let written = d
         .attr_peek(row.attr_node(d, "type"), "type")
         .and_then(|a| rd.attr_text(a));
-    match SeqKind::of(written.as_deref()) {
-        // Numbers counted when compiled when it excludes some (#3003).
-        SeqKind::Number => d
-            .attr_peek(row.attr_node(d, "exclude"), "exclude")
-            .is_some_and(|a| rd.attr_text(a).is_some())
-            .then_some(EntryKind::Number),
-        kind => Some(kind.entry()),
-    }
+    // Numbers when it excludes some (#3003).
+    Some(SeqKind::of(written.as_deref()).entry())
 }
 
 /// The number an element piece's text is, when it is a plain one.
