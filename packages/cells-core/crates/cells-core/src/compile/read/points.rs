@@ -1271,7 +1271,8 @@ impl<'a> SourceReader<'a> {
 
     /// The one component each iteration of repeat-like element `e` of
     /// template `t` holds, its element in the repeat's body: None when
-    /// an iteration holds text or more than one.
+    /// an iteration holds text or more than one. A bare reference to the
+    /// iteration's own value (`<repeat …>$v</repeat>`) is that value.
     pub(in crate::compile) fn one_per_iteration(
         &self,
         t: TemplateId,
@@ -1295,6 +1296,23 @@ impl<'a> SourceReader<'a> {
                     if body.elems[x.index()].node == NodeId::NONE
                         || body.elems[x.index()].component_type.tag() == "setup" => {}
                 Child::Elem(x) if found.is_none() => found = Some(x),
+                Child::Macro(id) if found.is_none() => {
+                    let m = body.ref_children[id.index()].node;
+                    let ([name], None) = (
+                        self.dast.macro_path(m),
+                        self.dast
+                            .macro_parts(m)
+                            .find(|&p| self.dast.part_indices(p).next().is_some()),
+                    ) else {
+                        return None;
+                    };
+                    match self.lookup_in_doc(template, ROOT_SCOPE, *name, 0, m) {
+                        Ok(Some((0, x))) if body.elems[x.index()].is_iteration_value() => {
+                            found = Some(x);
+                        }
+                        _ => return None,
+                    }
+                }
                 Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
                 _ => return None,
             }
@@ -1383,6 +1401,11 @@ impl<'a> SourceReader<'a> {
             Some(q) => match self.static_target(ar, t, q) {
                 Some((rt, x)) if ar.refs[q.index()].prop.is_none() => {
                     self.points_held(ar, rt, x, depth + 1)
+                }
+                // A shape's points, all of them.
+                Some((rt, x)) if ar.refs[q.index()].entries.is_empty() => {
+                    let prop = ar.refs[q.index()].prop.as_ref();
+                    Ok(prop.and_then(|prop| self.points_in_prop(ar, rt, x, prop).ok().flatten()))
                 }
                 _ => Ok(None),
             },

@@ -2648,8 +2648,8 @@ steps:
               - { level: info, marks: '<mathInput name="mi" prefill="$l[1]"/>', code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3780 (decided 2026-12-21; ADR 0013)"
-        reason: "a comma entry is the blank, but with no info: diagnostics are of the compile stage only (decided 2026-12-21; ADR 0013)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a comma entry is the blank, as on the JavaScript core, but with no info, which what is typed decides (#3780)"
         fails:
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"$l[1]\"/>"'
 ```

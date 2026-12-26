@@ -4436,13 +4436,18 @@ fn with_decimals(e: &Expr) -> Expr {
 /// How the numbers of `e` that are no integers are written, decimals or
 /// fractions, in order: 0 where it has none.
 fn spelling(e: &Expr) -> u64 {
+    let next = |all: u64, k: &Expr| all.wrapping_mul(0x0100_0000_01b3).wrapping_add(spelling(k));
     match e {
         Expr::Num(Number::Rat(_, _, me::num::Spelling::Decimal)) => 0x9e37_79b9_7f4a_7c15,
         Expr::Num(Number::Rat(..)) => 0xc2b2_ae3d_27d4_eb4f,
         Expr::Num(_) | Expr::Sym(_) => 0,
-        _ => (e.children().into_iter()).fold(0, |all: u64, k| {
-            all.wrapping_mul(0x0100_0000_01b3).wrapping_add(spelling(k))
-        }),
+        // Asked of every expression stored: the usual ones are walked in
+        // place, with no list of their children made.
+        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) => xs.iter().fold(0, next),
+        Expr::Div(a, b) | Expr::Pow(a, b) => next(next(0, a), b),
+        Expr::Neg(x) => next(0, x),
+        Expr::Apply(f, xs) => xs.iter().fold(next(0, f), next),
+        _ => e.children().into_iter().fold(0, next),
     }
 }
 

@@ -1401,7 +1401,9 @@ impl<'a> Planning<'a> {
             .handle_sel()
             .filter(|&sel| base.entries.is_empty() && base.prop.is_none_or(|p| p.sel == sel))
         {
-            let count = ty.prop_index("numDimensions")?;
+            // A list input's value: its items, one tuple one of them.
+            let list = self.rd.input_holds_a_list(&self.ar, rt, re) == Some(true);
+            let count = ty.prop_index(if list { "numItems" } else { "numDimensions" })?;
             let mut counted = base.clone();
             counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(count))));
             let count = Source::reference(self.ar.push_ref(counted));
@@ -1416,7 +1418,11 @@ impl<'a> Planning<'a> {
                     index: IndexPlan {
                         terms: vec![IndexTerm::Cell(index, false)],
                     },
-                    width: EntryIndex::IN_HANDLE,
+                    width: if list {
+                        EntryIndex::ITEM
+                    } else {
+                        EntryIndex::IN_HANDLE
+                    },
                 });
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 plan.node = NodeId::NONE;
@@ -1641,10 +1647,9 @@ impl<'a> Planning<'a> {
         // item is that component of iteration `i` (REPEATS-2.1).
         if let Some(count) = ty.count_prop()
             && matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
-            && self
-                .rd
-                .body_rows(rt, re)
-                .is_some_and(|(_, rows)| rows.iter().any(|x| x.node != NodeId::NONE))
+            && (self.rd.one_per_iteration(rt, re).is_some()
+                || (self.rd.body_rows(rt, re))
+                    .is_some_and(|(_, rows)| rows.iter().any(|x| x.node != NodeId::NONE)))
             && base.prop.is_none()
             && base.entries.is_empty()
         {
