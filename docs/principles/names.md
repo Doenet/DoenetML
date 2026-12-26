@@ -386,6 +386,8 @@ A reference ends where what follows can't go on its path, a name after a dot or 
 brackets, and what follows is text: `$P.` is P then a period, and `$P.1` is P then `.1`.
 Parentheses mark where a reference ends: `$(P.x)` is `$P.x`, and `$(P).x` is P then `.x`. They
 hold a path alone: `$(P.)` isn't one, and is text as written, and `$(P.1)` names nothing, an error.
+A tag in brackets right after `$(…)` is text too, with a warning that says to write the index inside
+the parentheses.
 
 A scalar has no entries. An index is read as the document runs and rounded to an integer, so
 `$l[$i]` follows `i`. An index may be any expression that is a number (`$l[2*$k]`,
@@ -1020,6 +1022,37 @@ doenetML: |
     <setup><integer name="i">7</integer><list name="l" type="number">10 20 30</list></setup><graph><point name="P">(1,2)</point></graph>
     <p name="p"><integer extend="$i"/> $l[2] <number extend="$P.xs[2]"/></p>
 expect: { showsOf: [{ name: p, shows: "7 20 2" }] }
+```
+
+```yaml case
+name: a tag in brackets after a reference in parentheses is text, with a warning
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p>$(l)[<number>2</number>]</p>
+expect:
+    shows: "100, 300, 200, 50[2]"
+    diagnostics: [{ level: warning, marks: "$(l)[" }]
+```
+
+```yaml case
+name: a tag in brackets after a reference in parentheses, inside an index, is a warning, and the name that is nothing an error
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p>$l[$(x)[<number>1</number>]]</p><p name="q">after</p>
+expect:
+    showsOf: [{ name: q, shows: after }]
+    diagnostics: [{ level: error, marks: $(x), code: doenet-e0104 }, { level: warning, marks: "$(x)[" }]
+expectedFailures:
+    js:
+        ref: "#2857"
+        reason: "the outer reference, whose index is in error, has an info of its own for the same mistake"
+        fails:
+            - 'after the load: unexpected info doenet-w0104 at "$l[$(x)[<number>1</number>]]"'
+    cells:
+        ref: "#4919"
+        reason: "brackets after a reference in parentheses, inside an index, stop the document from loading"
+        fails:
+            - 'does not load'
 ```
 
 ```yaml case
