@@ -9836,7 +9836,7 @@ expectedFailures:
             - 'after step 2 (click): no info at "$pl[3]"'
     cells:
         ref: "#4697"
-        reason: "a legend's label for an entry of a list whose length can change is refused: an error box, and no entry"
+        reason: "a label's forObject naming an entry of a list by an index is refused, so the legend draws nothing"
         fails:
             - 'after the load: no info at "$pl[3]"'
             - 'after step 1 (click): renders lg: entries has 0 entries'

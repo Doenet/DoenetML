@@ -636,6 +636,7 @@ impl Outlining<'_> {
             }
             return Err(not_a_repeat());
         };
+        self.refuse_draws_by_index(p, &self.outlined(rt).elems[re.index()].body)?;
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
         // An extend is the same repeat again (REFERENCES-1.9): what would
         // make other iterations, an attribute that decides them or
@@ -836,12 +837,7 @@ impl Outlining<'_> {
         for step in &plan.steps {
             match step {
                 Step::Elem(x) => last = Some(*x),
-                Step::Iter(ip)
-                    if ip
-                        .terms
-                        .iter()
-                        .all(|term| matches!(term, IndexTerm::Const(_) | IndexTerm::Iter(_))) =>
-                {
+                Step::Iter(_) => {
                     let Body::Repeat { template } =
                         self.outlined(at).elems[last.take()?.index()].body
                     else {
@@ -928,13 +924,8 @@ impl Outlining<'_> {
             return;
         };
         let base = self.ar.refs[p.index()].clone();
-        if super::choice::dynamic_path(&base) {
-            return;
-        }
         // From an iteration, the source's iteration of the same position.
-        let mut at = base.clone();
-        at.hops += 1;
-        at.steps = base.steps.iter().map(|s| s.shifted(1)).collect();
+        let mut at = self.ar.one_down(&base);
         at.steps.push(Step::Iter(IndexPlan {
             terms: vec![IndexTerm::Iter(0)],
         }));

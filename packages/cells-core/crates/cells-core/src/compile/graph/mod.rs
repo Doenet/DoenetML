@@ -2298,6 +2298,16 @@ impl<'c> Stamp<'c> {
         self.context = context;
     }
 
+    /// An error of element `e` of template `t` is at the node being walked,
+    /// or, for what a copied container holds, at the container.
+    pub(super) fn stand_at(&mut self, t: TemplateId, e: ElemId) {
+        if self.context.is_none()
+            && let Some(n) = cycles::written_around(self.c, &self.g, Comp::Elem(t, e))
+        {
+            self.context = n;
+        }
+    }
+
     /// The component an `extend` plan `p` of element `e` of template `t`
     /// names, of the element's own type: None for an index past the count,
     /// and for what fails, as the build's check of it fails.
@@ -2323,6 +2333,7 @@ impl<'c> Stamp<'c> {
             self.c.plans.templates[t.index()].row(e).component_type,
         );
         if !rk.same_tag_as(own) {
+            self.stand_at(t, e);
             self.fail(Error::ExtendTypeMismatch {
                 referent: self.c.ref_written(p),
                 referent_type: rk.tag().into(),

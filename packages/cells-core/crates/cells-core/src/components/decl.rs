@@ -1648,6 +1648,10 @@ pub struct Flags {
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
+    /// What a reader opens to see the answer (`<solution>`,
+    /// `<givenAnswer>`): the host's `solutionDisplayMode` may open every
+    /// one, or none (solution.display-mode).
+    pub solution: bool,
     /// Its press presses its children in turn, each a tick of its own that
     /// sees what the one before it did (ACTIONS-2.1): a `<triggerSet>`.
     pub presses_in_turn: bool,

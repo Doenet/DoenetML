@@ -1689,6 +1689,10 @@ const OTHER_SPELLINGS: u64 = {
 
 /// The rename attribute name `name` is either spelling of, if any.
 pub fn renamed(name: &str) -> Option<&'static (&'static str, &'static str)> {
+    // Few names have another spelling, and their lengths say which can.
+    if OTHER_SPELLINGS >> name.len().min(63) & 1 == 0 {
+        return None;
+    }
     RENAMED_ATTRS
         .iter()
         .find(|(new, old)| name.eq_ignore_ascii_case(new) || name.eq_ignore_ascii_case(old))

@@ -915,12 +915,8 @@ impl SourceReader<'_> {
                 boolean: None,
                 when_beside: true,
             }),
-            // A `<text>` or `<math>` written with nothing in it is the
-            // empty text or the blank (#4488); an award with neither holds
-            // nothing to compare.
-            (None, true) if math_child.is_none() => {
-                Err(Error::Unsupported("an empty <award>".into()))
-            }
+            // One with nothing in it, as a `<text>` or `<math>` in it with
+            // nothing (#4488), is compared with the empty text or the blank.
             _ => Ok(AwardForm {
                 superseded,
                 e: a,

@@ -572,6 +572,7 @@ pub(super) const fn definition(
             read_by_view: false,
             drawn_by_parent: false,
             warns_when_dropped: false,
+            solution: false,
             presses_in_turn: false,
             navigation: false,
             warns_at_dangling_operator: false,
@@ -1033,6 +1034,12 @@ impl ComponentDef {
     /// A press whose write is dropped warns ([`super::Flags::warns_when_dropped`]).
     pub(super) const fn warns_when_dropped(mut self) -> Self {
         self.flags.warns_when_dropped = true;
+        self
+    }
+
+    /// It is a solution: [`super::Flags::solution`].
+    pub(super) const fn solution(mut self) -> Self {
+        self.flags.solution = true;
         self
     }
     /// Its press presses its children in turn
