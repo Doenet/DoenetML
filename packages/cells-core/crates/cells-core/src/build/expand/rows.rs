@@ -152,7 +152,16 @@ impl<'c> Builder<'c> {
                     self.components.operand_around.insert(at, around);
                 }
                 match self.single_component(named, p) {
-                    Ok(of) => (of, None),
+                    Ok(of) => {
+                        // What stands for a conditional written there is
+                        // hidden with it, or with what its case holds.
+                        let choice = self.components.parent[of.index()];
+                        if self.comp_choice.contains_key(&choice) && !self.is_reference(p) {
+                            let at = (comp, k as u32);
+                            self.components.operand_around.insert(at, choice);
+                        }
+                        (of, None)
+                    }
                     Err(_) => return,
                 }
             }
@@ -170,6 +179,14 @@ impl<'c> Builder<'c> {
             operands.resize(k + 1, None);
         }
         operands[k] = Some(of);
+    }
+
+    /// Whether reference `p` is written as one (`$cc`), not planned for an
+    /// element.
+    fn is_reference(&self, p: RefId) -> bool {
+        self.compiled
+            .dast
+            .is_macro(self.compiled.plans.refs[p.index()].node)
     }
 
     /// Whether an index written in reference `p` names one item alone

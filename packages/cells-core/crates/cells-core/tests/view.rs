@@ -5354,7 +5354,7 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
     // typed list holding a component is not read as false.
     assert_eq!(
         text(r#"<list name="l"><math hide>1</math><math>2</math></list>|$l[1].hide|$l[2].hide"#),
-        ("1, 2|true|false".into(), vec![])
+        ("2|true|false".into(), vec![])
     );
     // A reference written before an element adds entries before it: an
     // index is no place among the elements (#2982).

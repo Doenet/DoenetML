@@ -92,6 +92,18 @@ impl SlotCells {
             });
             stack.extend(hide.map(|s| self.cell_of(s)));
             let ty = x.components.component_type[c.index()];
+            // A collect's hide is its copies' too.
+            let p = x.components.parent[c.index()];
+            if !p.is_none()
+                && let ty = x.components.component_type[p.index()]
+                && ty.def().machinery == Some(crate::components::Machinery::Collect)
+                && let Some(pi) = ty.prop_index("hide")
+            {
+                stack.push(self.cell_of(x.slots().slot(p, pi)));
+            }
+            // Whether a case is shown, so what it holds gives the entry.
+            let active = ty.gate_prop().map(|pi| x.slots().slot(c, pi));
+            stack.extend(active.map(|s| self.cell_of(s)));
             // An extend of one is one too (#4680).
             let list_input = ty.tag() == "mathInput"
                 && std::iter::successors(Some(c), |&r| x.components.referent(r)).any(|r| {

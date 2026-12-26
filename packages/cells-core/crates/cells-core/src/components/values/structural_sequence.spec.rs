@@ -80,10 +80,12 @@ spec! {
         expect { "s.numComponents" = 5 }
     }
 
-    case "all four given is refused" {
-        doenet r#"<number name="n">4</number>
-                  <sequence name="s" from="1" to="$n" step="1" length="4"/>"#;
-        diagnostics["cells-unsupported"]
+    // #3802.
+    case "with all four given, length is ignored, with a warning" {
+        doenet r#"<numberInput name="n" value="5"/>
+                  <sequence name="s" from="1" to="$n" step="2" length="4"/>"#;
+        diagnostics["cells-attribute-ignored"]
+        expect { "s.numComponents" = 3, "s[3].value" = 5 }
     }
 
     case "letters whose excludes follow a text (ADR 0074)" {

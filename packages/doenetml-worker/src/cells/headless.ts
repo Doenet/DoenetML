@@ -601,12 +601,9 @@ function runAction(
         doc.request(changes.map((change) => ({ component: c, ...change })));
     /** The edit typed into input `c` entered: a request for `value` of
      * its `immediateValue`, when they differ (an edit made stale by a
-     * change of `value` is `value` again). A math input bound to a number
-     * has no edit (its `immediateValue` reads null): Enter with nothing
-     * typed leaves its value as it is, as the JavaScript core does. A
-     * keystroke not entered before a reload is lost there, where the
-     * JavaScript core enters it: the cells core keeps no edit for such
-     * an input (#3460). */
+     * change of `value` is `value` again). With nothing typed into it, the
+     * `immediateValue` of a math input bound to a number reads null
+     * (#3460): Enter leaves its value as it is. */
     const enter = () => {
         const { value, immediateValue } = doc.readProperties(c, [
             "value",
@@ -733,8 +730,7 @@ function runAction(
                 "value",
                 "immediateValue",
             ]);
-            // Stale: the value changed since the LaTeX was typed (one bound
-            // to a number, which has no edit, shows it only so); the edit
+            // Stale: the value changed since the LaTeX was typed; the edit
             // did (replaced by an entry elsewhere); or the keystrokes
             // entered the edit already (content made as the reader types,
             // #4436), which Enter leaves as it is. An edit equal to a value
@@ -753,9 +749,7 @@ function runAction(
         // A keystroke in the editor: the LaTeX it now holds, the input's
         // edit and not its value until it is entered (#3277), read with
         // the input's options; LaTeX that does not parse is the blank
-        // (#3597), as the cells bridge reads it. An input bound to a
-        // number has no edit, and the API leaves it as it is: its LaTeX
-        // waits for Enter, as the bridge keeps it.
+        // (#3597), as the cells bridge reads it.
         case "mathInput.updateRawValue": {
             const latex = String(args.rawRendererValue ?? "");
             const start =

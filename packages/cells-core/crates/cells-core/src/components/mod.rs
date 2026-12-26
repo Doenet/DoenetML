@@ -277,7 +277,7 @@ component_types! {
     Slider => inputs::slider::DEFINITION,
     ItemSlider => inputs::item_slider::DEFINITION,
     TextSlider => inputs::item_slider::text::DEFINITION,
-    RepeatForSequence => structure::repeat_for_sequence::DEFINITION,
+    RepeatForSequence => values::structural_sequence::REPEAT_FOR,
     Collect => structure::collect::DEFINITION,
     BooleanInput => inputs::boolean_input::DEFINITION,
     Math => values::math::TAGS["math"],
@@ -571,9 +571,12 @@ component_types! {
     /// A `<repeatForSequence>` of letters or math, its values counted
     /// when compiled (ADR 0074).
     RepeatForTypedSequence => structure::repeat_for_typed_sequence::DEFINITION,
-    /// A `<repeatForSequence>` of numbers whose `exclude` follows a value,
-    /// its count a structural cell (#3003).
-    RepeatForStructuralSequence => values::structural_sequence::REPEAT_FOR,
+    /// A `<repeatForSequence>` of letters whose parameters follow a value,
+    /// its count a structural cell (#3793).
+    RepeatForLetterSequence => values::structural_sequence::REPEAT_FOR_LETTERS,
+    /// A `<repeatForSequence>` of maths whose parameters follow a value,
+    /// its count a structural cell (#3793).
+    RepeatForMathSequence => values::structural_sequence::REPEAT_FOR_MATHS,
     /// `<men>`: a displayed equation, numbered (ADR 0044, amended).
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
@@ -2272,7 +2275,10 @@ impl ComponentType {
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
             Section => VariantDecl::Section,
-            RepeatFor | RepeatForTypedSequence | RepeatForStructuralSequence => VariantDecl::Repeat,
+            RepeatFor
+            | RepeatForTypedSequence
+            | RepeatForLetterSequence
+            | RepeatForMathSequence => VariantDecl::Repeat,
             Shuffle => VariantDecl::Shuffle,
             SelectRandomNumbers => VariantDecl::Uncounted(UncountedStops::DiscreteNumToSelect),
             SampleRandomNumbers => VariantDecl::Sampler,
@@ -2785,14 +2791,7 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         .iter()
         .find(|d| d.attr_name().eq_ignore_ascii_case(attr))
     {
-        Some(def)
-            if matches!(
-                def.from,
-                PropFrom::Attribute | PropFrom::AttributeOr { .. } | PropFrom::ByPlanner
-            ) =>
-        {
-            def.name
-        }
+        Some(def) if matches!(def.from, PropFrom::Attribute | PropFrom::ByPlanner) => def.name,
         Some(_) => return false,
         None => match ty.combined_names().find(|n| n.eq_ignore_ascii_case(attr)) {
             Some(n) => n,

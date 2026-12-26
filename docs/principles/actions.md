@@ -1859,13 +1859,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
-    cells:
-        ref: "#4120"
-        reason: "a list of points as a point's newValue is no warning at the reference nor an error at load"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$Qs"'
-            - 'after the load: no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
 ```
 
 ```yaml case
@@ -2378,12 +2371,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uv\"'
-    cells:
-        ref: "#4108"
-        reason: "no error at load: the click changes nothing, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -2564,15 +2551,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uf\"'
             - 'after the load: no error at "<updateValue name=\"uls\"'
             - 'after the load: no error at "<updateValue name=\"uo\"'
-    cells:
-        ref: "#4108"
-        reason: "the sequence and the collect warn at load, with no error box"
-        fails:
-            - "after the load: b shows"
-            - 'after the load: no error at "<updateValue name=\"us\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
-            - "after the load: no error at \"<updateValue name=\\\"uc\\\" target=\\\"$c\\\" newValue=\\\"7 8\\\"/>\""
-            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uc\\\" target=\\\"$c\\\" newValue=\\\"7 8\\\"/>\""
 ```
 
 ```yaml case
@@ -2683,31 +2661,6 @@ expectedFailures:
             - 'after step 3 (click): no error at "<updateValue name=\"us\"'
             - 'after step 3 (click): no error at "<updateValue name=\"ulit\"'
             - 'after step 3 (click): no error at "<updateValue name=\"upl\"'
-    cells:
-        ref: "#4106"
-        reason: "warnings at load, not errors, none quoting the target, so nothing is written, and a list of points as a target is an arity error"
-        fails:
-            - "after the load: btn shows"
-            - 'after the load: no error at "<updateValue name=\"ub\"'
-            - 'after the load: no error at "<updateValue name=\"us\"'
-            - 'after the load: no error at "<updateValue name=\"ulit\"'
-            - 'after the load: no error at "<updateValue name=\"upl\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"ub\"'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"us\"'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"ulit\"'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"upl\"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
-            - 'after step 2 (click): no error at "<updateValue name=\"ub\"'
-            - 'after step 2 (click): no error at "<updateValue name=\"us\"'
-            - 'after step 2 (click): no error at "<updateValue name=\"ulit\"'
-            - 'after step 2 (click): no error at "<updateValue name=\"upl\"'
-            - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
-            - 'after step 3 (click): no error at "<updateValue name=\"ub\"'
-            - 'after step 3 (click): no error at "<updateValue name=\"us\"'
-            - 'after step 3 (click): no error at "<updateValue name=\"ulit\"'
-            - 'after step 3 (click): no error at "<updateValue name=\"upl\"'
-            - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
 ```
 
 ```yaml case

@@ -64,6 +64,15 @@ pub(crate) enum ListEntry {
     Ref(RefId),
 }
 
+/// What a component writes as its content, plain text.
+pub(crate) struct WrittenText {
+    /// What it reads it as: a `<text>`'s is its value as written.
+    pub kind: ValueKind,
+    pub text: String,
+    /// How a `<math>`'s is read, where not as usual.
+    pub opts: Option<crate::sym::ParseOpts>,
+}
+
 /// How many items a collection an operator, a list or a text reads has,
 /// known only to the run.
 #[derive(Debug, Clone, Copy)]
@@ -1740,7 +1749,7 @@ impl<'a> Planning<'a> {
     /// repeat or a collect whose count is a cell, or (`lists`) a capped
     /// list with no count of its own (a selection of a known count has
     /// one, and splices as its entries).
-    fn live_piece(
+    pub(super) fn live_piece(
         &self,
         t: TemplateId,
         q: RefId,
@@ -2803,6 +2812,16 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether `p` names a conditional whole, one value or none, whose row
+    /// is hidden with it or with what its case holds.
+    pub(super) fn is_conditional(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && (self.rd.ref_target_type(&self.ar, t, p))
+                .is_ok_and(|ty| ty.is_some_and(|ty| ty.choice_prop().is_some()))
+    }
+
     /// The entries of value list `e` of template `t` that are its element
     /// children as they stand (ADR 0041, decision 4), recorded on its plan
     /// for a build to make them the entries' rows: a child of the type the
@@ -2830,6 +2849,7 @@ impl<'a> Planning<'a> {
             && pieces.iter().any(|piece| {
                 matches!(piece, ListPiece::Reference(q) | ListPiece::Element(q)
                 if self.live_piece(t, *q, &mut Vec::new(), points, wide)
+                    || self.is_conditional(t, *q)
                     || self.written_items(t, *q, &mut Vec::new(), points).is_some()
                     || matches!(
                         self.splice_within(t, *q, &mut Vec::new(), points),
@@ -3230,6 +3250,14 @@ impl<'a> Planning<'a> {
                 ListPiece::Reference(q) => (*q, false),
             };
             if let Splice::Entries(n) = self.splice_within(t, q, &mut Vec::new(), false) {
+                if left <= n {
+                    return Some((q, Some(left), written));
+                }
+                left -= n;
+                continue;
+            }
+            // A repeat whose count the DoenetML fixes: its items.
+            if let Some(n) = self.written_items(t, q, &mut Vec::new(), false) {
                 if left <= n {
                     return Some((q, Some(left), written));
                 }

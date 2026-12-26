@@ -689,18 +689,39 @@ impl Outlining<'_> {
             up = pt;
         }
         let ty = self.outlined(rt).elems[re.index()].component_type;
+        // What it copies, when that is a copy itself, and what that is one
+        // of in turn.
+        let between = {
+            let row = &self.outlined(rt).elems[re.index()];
+            let copy = Some(row.node)
+                .filter(|&n| n != NodeId::NONE && n != source && d.kind(n) == NodeKind::Element);
+            let further = row.between().iter().copied();
+            let all: Vec<NodeId> = copy.into_iter().chain(further).collect();
+            (!all.is_empty()).then(|| Box::new(crate::compile::ir::CopiedThrough(all)))
+        };
+        {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.source = source;
+            el.copied_through = between;
+        }
+        // One whose own attributes change what it goes over is typed by them.
+        let ty = match ty.repeats_sequence() {
+            true => {
+                let row = self.outlined(t).elems[e.index()].clone();
+                self.rd()
+                    .repeat_for_sequence_type(&|attr| d.attr_peek(row.attr_node(d, attr), attr))
+            }
+            false => ty,
+        };
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
             el.component_type = ty;
             el.planned_as = ty;
-            el.source = source;
         }
         self.outlined_again(t, e, (rt, re));
         let name_of = |this: &Self, attr: &str| {
-            (own != NodeId::NONE)
-                .then(|| this.rd().attr_name_str(own, attr))
-                .flatten()
-                .or_else(|| this.rd().attr_name_str(source, attr))
+            let node = this.outlined(t).elems[e.index()].attr_node(d, attr);
+            this.rd().attr_name_str(node, attr)
         };
         let sub = self.push_template(Some((t, e)));
         // From an iteration, or from such a copy.
@@ -714,11 +735,14 @@ impl Outlining<'_> {
         {
             self.settled.bodies_from_iterations.insert(sub, p);
             let scope = self.outlined(t).elems[e.index()].name_scope;
-            self.settled
-                .attrs_from_iterations
-                .entry((t, scope, source))
-                .and_modify(|q| *q = q.filter(|&q| q == p))
-                .or_insert(Some(p));
+            let between = self.outlined(t).elems[e.index()].between().to_vec();
+            for owner in between.into_iter().chain([source]) {
+                self.settled
+                    .attrs_from_iterations
+                    .entry((t, scope, owner))
+                    .and_modify(|q| *q = q.filter(|&q| q == p))
+                    .or_insert(Some(p));
+            }
         }
         let declared = ty.def().item.map(|item| item.ty);
         let value_type = declared.unwrap_or_else(|| Role::Item.ty());
@@ -756,24 +780,9 @@ impl Outlining<'_> {
             let mut kids = self.add_children(sub, None, ROOT_SCOPE, d.children(source), keep);
             // A copy of a copy: the children written inside each copy on
             // the way, the nearest the source first (COPIES-1.10).
-            let mut between = Vec::new();
-            let (mut at_t, mut at_e) = (rt, re);
-            for _ in 0..16 {
-                let row = &self.outlined(at_t).elems[at_e.index()];
-                if row.source == NodeId::NONE || row.node == NodeId::NONE || row.node == source {
-                    break;
-                }
-                between.push(row.node);
-                let Some(q) = row.extend else { break };
-                match self.rd().static_target(&self.ar, at_t, q) {
-                    Some(next) => (at_t, at_e) = next,
-                    None => break,
-                }
-            }
+            let between = self.outlined(t).elems[e.index()].between().to_vec();
             for &n in between.iter().rev() {
-                if d.kind(n) == NodeKind::Element {
-                    kids.extend(self.add_children(sub, None, ROOT_SCOPE, d.children(n), keep));
-                }
+                kids.extend(self.add_children(sub, None, ROOT_SCOPE, d.children(n), keep));
             }
             // The children written inside the copy, added to every
             // iteration, as if written at the end of the template.

@@ -578,8 +578,8 @@ describe("property requests", () => {
     });
 
     // An input bound to a math that is constant (a formula with nothing to
-    // change it) takes what is typed as its edit, as any math input does;
-    // only one bound to a number has none (#3627).
+    // change it) takes what is typed as its edit, as any math input does
+    // (#3627), and so does one bound to a number (#3460).
     it("takes a typed edit into an input bound to a constant formula", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
@@ -602,7 +602,11 @@ describe("property requests", () => {
                     value: { latex: "5" },
                 },
             ]).stateChanged,
-        ).toBe(false);
+        ).toBe(true);
+        expect(doc.readProperties(mn, ["value", "immediateValue"])).toEqual({
+            value: 1,
+            immediateValue: 5,
+        });
         doc.dispose();
     });
 
@@ -649,12 +653,12 @@ describe("property requests", () => {
         // Text keeps its meaning: read as text.
         doc.request([{ component: mi, prop: "value", value: "sqrt(4)" }]);
         expect(read(mi).value).toBe("sqrt(4)");
-        // Bound to a number: no edit, and the number typed.
+        // Bound to a number: the edit, and the number typed.
         const typed = doc.request([
             { component: mn, prop: "immediateValue", value: { latex: "5" } },
         ]);
         expect(typed.refusedChanges).toEqual([]);
-        expect(typed.stateChanged).toBe(false);
+        expect(typed.stateChanged).toBe(true);
         expect(doc.readProperties(idOf(doc, "n"), ["value"])).toEqual({
             value: 1,
         });

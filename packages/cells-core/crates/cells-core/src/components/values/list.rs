@@ -295,6 +295,14 @@ pub(crate) fn entry_ports(
                 let text = wiring.hidden(Source::reference(*q));
                 Source::computed(OpSpec::Sym(ctx.read_text_as_written(*q)), vec![text])
             }
+            // A point, two cells: the tuple of them (ADR 0089), which a write
+            // writes coordinate by coordinate.
+            ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Point) => {
+                match ctx.operand_expr(&Source::reference(*q)) {
+                    Some(id) => Source::Flow(Flow::MathHandle(id, crate::program::Post::None)),
+                    None => return Err(Error::Unsupported("an entry that is no value".into())),
+                }
+            }
             // A boolean is no number (VALUES-1.4).
             ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Boolean) => {
                 let message = ctx.boolean_as_number(*q);

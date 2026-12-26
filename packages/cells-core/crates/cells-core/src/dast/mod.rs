@@ -85,6 +85,8 @@ pub(crate) enum Rejected {
     Type,
     /// No boolean, where it takes one.
     Boolean,
+    /// Said by the attributes written beside it.
+    Overspecified,
 }
 
 /// What an element is made from its referent as (ADR 0056).
@@ -1677,6 +1679,8 @@ const OTHER_SPELLINGS: u64 = {
     let mut lengths = 1 << "extend".len();
     let mut i = 0;
     while i < RENAMED_ATTRS.len() {
+        // [`same_attr`] tells them apart by it.
+        assert!(RENAMED_ATTRS[i].0.len() != RENAMED_ATTRS[i].1.len());
         lengths |= 1 << RENAMED_ATTRS[i].0.len() | 1 << RENAMED_ATTRS[i].1.len();
         i += 1;
     }
@@ -1696,6 +1700,11 @@ pub fn renamed(name: &str) -> Option<&'static (&'static str, &'static str)> {
 
 /// Whether attribute names `a` and `b` name the same attribute: equal,
 /// ignoring case, or the two spellings of a rename.
+#[inline]
 pub fn same_attr(a: &str, b: &str) -> bool {
-    a.eq_ignore_ascii_case(b) || renamed(a).is_some_and(|r| renamed(b) == Some(r))
+    // Two spellings of one differ in length, and few lengths are of one.
+    if a.len() == b.len() {
+        return a.eq_ignore_ascii_case(b);
+    }
+    OTHER_SPELLINGS >> a.len().min(63) & 1 != 0 && renamed(a).is_some_and(|r| renamed(b) == Some(r))
 }
