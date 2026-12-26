@@ -868,13 +868,28 @@ steps:
 expectedFailures:
     cells:
         ref: "#4439, #2989, #4467"
-        reason: "a copyWithState of an extend of a list starts an entry written as text from what was written, not from what was typed into it; a point has no xs property; and one of an extend of a polygon's vertices follows a later drag"
+        reason: "a copyWithState of an extend of a list starts an entry written as text from what was written, not from what was typed into it; a point has no xs property; and one of an extend of a polygon's vertices is refused with an error"
         fails:
-            - "after step 5 (setBoolean): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (drag): shows"
-            - "after step 8 (drag): shows"
-            - "after step 9 (reload): shows"
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 3 (drag): shows'
+            - 'after step 3 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 4 (drag): shows'
+            - 'after step 4 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 5 (setBoolean): shows'
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 6 (typeMath): shows'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 7 (drag): shows'
+            - 'after step 7 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 8 (drag): shows'
+            - 'after step 8 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 9 (reload): shows'
+            - 'after step 9 (reload): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
 ```
 
 ```yaml case
@@ -2189,17 +2204,6 @@ steps:
     - { do: typeMath, name: mce2, value: "w", expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 1, 2 [1]" } }
     - { do: typeMath, name: mcex1, value: "9", expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 9, 2 [9]" } }
     - { do: reload, expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 9, 2 [9]" } }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property, so $P.xs extends as an entry too many, the last blank, and the copy of it and the input bound to its entry are empty"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (reload): shows"
 ```
 
 ```yaml case

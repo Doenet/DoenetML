@@ -5987,8 +5987,8 @@ steps:
       expect: { shows: "[[1, 2)] [1, 2)" }
 expectedFailures:
     cells:
-        ref: "#3780, #3630"
-        reason: "the entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013), #3630"
+        reason: "the entry is the blank, as on the JavaScript core, but with no info, which what is typed decides (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
 ```
@@ -6012,8 +6012,8 @@ steps:
               - { level: info, marks: '<mathInput name="bound" bindValueTo="$m"/>', code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3780, #3630"
-        reason: "the entry is the blank, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013), #3630"
+        reason: "the entry is the blank, but with no info, which what is typed decides (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"bound\" bindValueTo=\"$m\"/>"'
@@ -6052,8 +6052,8 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
     cells:
-        ref: "#3780"
-        reason: "a typed entry with a comma is the blank, but with no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a typed entry with a comma is the blank, but with no info, which what is typed decides (#3780)"
         fails:
             - 'after step 2 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"1, 2\"/>"'
 ```
@@ -6563,12 +6563,11 @@ expectedFailures:
             - 'no info at "$mi"'
             - 'no warning at "<sum>$mi</sum>"'
     cells:
-        ref: "#4458, #4315"
-        reason: "a list input in a math outside brackets is its items with no warning, and in brackets it shows no brackets"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "whether a list input is empty is a runtime fact; diagnostics are the compile's, so there is no info and no warning"
         fails:
             - 'no info at "$mi"'
             - 'no warning at "<sum>$mi</sum>"'
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -6649,7 +6648,7 @@ steps:
               - { level: info, marks: <mathInput list="false" name="plain"/>, code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#4773, #3780"
+        ref: "#4773, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "the input is made, with the error's ⟦⟧ beside it, as every attribute error shows (DIAGNOSTICS-2.8), where the case's shows has the ⟦⟧ alone; no info at a list entered in a plain input"
         fails:
             - "after the load: shows"
@@ -6739,7 +6738,7 @@ so authors had no tag for a list of components.
 **Related.** LISTS-1.3, LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-2.1.
 
 **Status.** Known violations: #4653 (the cells core gives no info for a text entry holding a
-comma), #4659 (the JavaScript core gives no info for a list hidden with `hide` until it is shown),
+comma in a module copy's list, or one only the run knows), #4659 (the JavaScript core gives no info for a list hidden with `hide` until it is shown),
 #4622 (the JavaScript core's info names a `<textList>` `<list>`).
 
 **Cases.**
@@ -6858,13 +6857,6 @@ expect:
     diagnostics:
         - { level: info, marks: "$ci.choiceTexts", quotes: ["a, b"], code: doenet-i0065 }
         - { level: info, marks: '<list extend="$ci.choiceTexts"/>', quotes: ["a, b", "<list>"], code: doenet-i0065 }
-expectedFailures:
-    cells:
-        ref: "#4653"
-        reason: "the info is decided at load from the entries the DoenetML writes: none for a list a property makes"
-        fails:
-            - 'after the load: no info at "$ci.choiceTexts"'
-            - 'after the load: no info at "<list extend=\"$ci.choiceTexts\"/>"'
 ```
 
 ```yaml case
@@ -6917,10 +6909,9 @@ steps:
               - { level: info, marks: '<list><list type="text"><text>e, f</text></list> g</list>', quotes: ["e, f", "<list>"], code: doenet-i0065 }
 expectedFailures:
     cells:
-        ref: "#4653"
-        reason: "the info is decided at load from the entries the DoenetML writes: none where a setup's list is shown by reference or a module copy, nor for an entry only the run knows"
+        ref: "#4653, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at load from the entries the DoenetML writes: none for a setup's list in a module copy (#4653), nor for an entry only the run knows"
         fails:
-            - 'after the load: no info at "$l"'
             - 'after the load: no info at "<list type=\"text\"><text>d, e</text></list>"'
             - 'after step 1 (load): no info at "<list><list type=\"text\">$ti c</list></list>"'
 ```
@@ -6958,7 +6949,7 @@ expectedFailures:
             - 'after the load: no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
             - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
     cells:
-        ref: "#4653"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at load from the entries the DoenetML writes: none for an entry only the run knows (a text input's)"
         fails:
             - 'after the load: no info at "<list type=\"text\" hide>$ti d</list>"'
@@ -9836,14 +9827,10 @@ expectedFailures:
             - 'after step 2 (click): no info at "$pl[3]"'
     cells:
         ref: "#4697"
-        reason: "a label for an entry of a list whose length can change is refused (cells-unsupported)"
+        reason: "no info: an index past an end that can change is silent"
         fails:
             - 'after the load: no info at "$pl[3]"'
-            - 'after step 1 (click): renders lg: entries has 0 entries'
             - 'after step 2 (click): no info at "$pl[3]"'
-            - 'after the load: unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
 ```
 
 ### LISTS-1.5: a hidden entry is not drawn but still counts; a list's own attributes act on its entries

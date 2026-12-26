@@ -176,4 +176,51 @@ spec! {
                   <text name="t">$q; $q[1].x; $q[1].y; $r; $r[1].x</text>"#;
         expect { "t.value" = "(a, 1/2), (1, 2, 3); a; 1/2; (a, 1/2), (1, 2, 3); a" }
     }
+
+    // It is its source's entries, then its own (REFERENCES-1.6, REFERENCES-1.9).
+    case "a list made from a shape's points holds them wherever it is read, and adds to them" {
+        doenet r#"<graph><polygon name="g" vertices="(1,2) (3,0) (4,4)"/></graph>
+                  <list name="v" extend="$g.vertices"/><list name="u" extend="$v" maxNumber="1"/>
+                  <list name="y" extend="$v">(8,8)</list><list name="z" extend="$g.vertices">(7,7)</list>
+                  <text name="t">$u; $y; $z; $y[4].x; $u.numItems, $y.numItems</text>
+                  <math name="m">($u, 4)</math><list name="l" type="point">(1,2) (3,0)</list><math name="b">($l, x)</math>
+                  <text name="k">$b; $b[2]; $b[3]</text><list name="w">$v (5,6)</list>
+                  <polygon name="h" vertices="$v (0,0)"/>"#;
+        expect {
+            "t.value" = "(1, 2); (1, 2), (3, 0), (4, 4), (8, 8); (1, 2), (3, 0), (4, 4), (7, 7); 8; 1, 4",
+            "m.expr" = "((1, 2), 4)", "k.value" = "((1, 2), (3, 0), x); (3, 0); x", "w.numPoints" = 4, "w[4].coords" = (5, 6), "h.vertex4" = (0, 0)
+        }
+        request { "y[1].x" = 6 }
+        expect { "g.vertex1" = (6, 2), "h.vertex1" = (6, 2), "z[1].x" = 6 }
+    }
+
+    case "an extend of a list of points that adds one makes a point of each" {
+        doenet r#"<graph><list name="l"><point styleNumber="2" draggable="false">(1,2)</point> (3,0)</list>
+                  <list name="y" extend="$l">(8,8)</list><list name="c" extend="$y"/></graph>"#;
+        expect {
+            "y[3].coords" = (8, 8), "c[3].coords" = (8, 8), "y[1].draggable" = 0, "y[3].draggable" = 1,
+            "y[1].styleNumber" = 2
+        }
+    }
+
+    case "entries added to points whose count a value gives are refused" {
+        doenet r#"<number name="n">3</number><graph><regularPolygon name="g" numSides="$n"/></graph>
+                  <list name="v" extend="$g.vertices"/><list name="y" extend="$v">(8,8)</list>"#;
+        diagnostics["cells-unsupported"]
+        expect { "v.numPoints" = 3 }
+    }
+
+    case "a point a reference puts in a list of points is dragged and fixed as that point" {
+        doenet r#"<point name="B" draggable="false" fixed="true">(1,1)</point><list name="l">$B (4,4)</list>"#;
+        expect {
+            "l[1].draggable" = 0, "l[1].fixed" = 1, "l[2].draggable" = 1, "l[2].fixed" = 0
+        }
+    }
+
+    // Pruned, no cell holds a constant style: the row's is what it names.
+    case "a point a reference puts in a list is drawn in its style, and so is an extend's" {
+        doenet r#"<graph><point name="B" styleNumber="2">(1,2)</point><list name="l">$B (3,0)</list></graph>
+                  <graph><list name="m" extend="$l"/></graph>"#;
+        expect { "l[1].styleNumber" = 2, "m[1].styleNumber" = 2 }
+    }
 }
