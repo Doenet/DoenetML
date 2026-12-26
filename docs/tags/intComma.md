@@ -11,8 +11,9 @@ under it the cases that check it, run on the JavaScript core and the cells core.
 **Statement.** In a document in English, an intComma shows its number with a comma between each
 group of three digits of its whole part, counted from the point: `1234567` is `1,234,567`. The digits after the point are kept
 as written, and a minus sign stays in front (`-1234.5` is `-1,234.5`). A number below a thousand is
-unchanged, and a blank stays a blank. Around another tag or a reference, it groups the number that
-gives, as that tag rounds it (`<intComma><round>1234.567</round></intComma>` is `1,235`).
+unchanged, a blank stays a blank, and one with no content shows nothing. Around another tag or a
+reference, it groups the number that gives, as that tag rounds it
+(`<intComma><round>1234.567</round></intComma>` is `1,235`).
 
 ```yaml case
 name: the whole part's digits grouped in threes
@@ -24,6 +25,12 @@ expect: { shows: "1,234,567 12,345,678,901 999 0" }
 name: the digits after the point are kept, and a minus sign stays in front
 doenetML: <p><intComma>1234.5678</intComma> <intComma>-1000</intComma> <intComma>-1234.5</intComma> <intComma><math/></intComma></p>
 expect: { shows: "1,234.5678 -1,000 -1,234.5 ＿" }
+```
+
+```yaml case
+name: an intComma with no content shows nothing, where one around a blank is a blank
+doenetML: <p>[<intComma/>] [<intComma> </intComma>] [<intComma><math/></intComma>]</p>
+expect: { shows: "[] [] [＿]", diagnostics: [] }
 ```
 
 ```yaml case

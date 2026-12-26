@@ -1080,7 +1080,7 @@ steps:
       expect: { showsOf: [{ name: a, shows: "20" }, { name: b, shows: "20" }] }
 expectedFailures:
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013), #4923"
         reason: "the info at an index an input can move stays, and there is none at an index that is an entry of a property"
         fails:
             - 'after the load: no info at "$l[$ci.selectedIndices[1]]"'
