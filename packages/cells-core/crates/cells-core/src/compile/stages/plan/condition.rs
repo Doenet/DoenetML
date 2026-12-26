@@ -1419,6 +1419,9 @@ impl<'a> Planning<'a> {
             if node == NodeId::NONE {
                 return Some(false);
             }
+            if row.component_type.def().flags.compares_unordered {
+                return Some(true);
+            }
             if let Some(a) = d.attr(node, "unordered") {
                 return self
                     .rd

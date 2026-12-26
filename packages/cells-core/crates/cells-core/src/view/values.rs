@@ -102,81 +102,6 @@ pub(crate) fn number_latex(v: f64) -> String {
     }
 }
 
-/// How a number shows as text, as the bridge's `formatNumber` with no
-/// `displayDecimals`: an integer as itself, else ten significant digits.
-pub(crate) fn format_number(v: f64) -> String {
-    if v.is_nan() {
-        return "NaN".into();
-    }
-    if v.fract() == 0.0 || v.is_infinite() {
-        return js_number(v);
-    }
-    let rounded: f64 = format!("{v:.9e}").parse().unwrap_or(v);
-    js_number(rounded)
-}
-
-/// How a number shows as text, as the bridge's `formatNumber`: with
-/// `decimals` digits after the point when the author gave a whole number
-/// of them (`toFixed`), else as [`format_number`].
-pub(crate) fn format_number_decimals(v: f64, decimals: Option<String>) -> String {
-    if v.is_nan() {
-        return "NaN".into();
-    }
-    if let Some(d) = decimals {
-        // `Number(d)`: the blank is 0.
-        let t = d.trim();
-        let d: f64 = if t.is_empty() {
-            0.0
-        } else {
-            t.parse().unwrap_or(f64::NAN)
-        };
-        if d.fract() == 0.0 && (0.0..=100.0).contains(&d) {
-            // `toFixed` writes as `String` does from 1e21 on.
-            if v.abs() >= 1e21 || v.is_infinite() {
-                return js_number(v);
-            }
-            return to_fixed(v, d as usize);
-        }
-    }
-    format_number(v)
-}
-
-/// `v.toFixed(d)` for a finite `v` below 1e21: `d` digits after the
-/// point, a tie rounded away from zero (Rust's own formatting rounds it to
-/// even: `2.5` is "2" to Rust, "3" to JavaScript). `(-0.001).toFixed(2)`
-/// is "-0.00", but `(-0).toFixed(2)` is "0.00".
-fn to_fixed(v: f64, d: usize) -> String {
-    let sign = if v < 0.0 { "-" } else { "" };
-    // Exact digits well past the `d`th: a value that is no tie differs
-    // from one by an ulp, which shows within them.
-    let long = format!("{:.*}", d + 25, v.abs());
-    let cut = long.len() - 25;
-    let rest = &long[cut..];
-    let tie = rest.starts_with('5') && rest[1..].bytes().all(|b| b == b'0');
-    if !tie {
-        return format!("{sign}{:.*}", d, v.abs());
-    }
-    // Round the kept digits up by one in the last place.
-    let mut digits: Vec<u8> = long[..cut].trim_end_matches('.').bytes().collect();
-    let mut i = digits.len();
-    loop {
-        if i == 0 {
-            digits.insert(0, b'1');
-            break;
-        }
-        i -= 1;
-        match digits[i] {
-            b'.' => continue,
-            b'9' => digits[i] = b'0',
-            b => {
-                digits[i] = b + 1;
-                break;
-            }
-        }
-    }
-    format!("{sign}{}", String::from_utf8(digits).unwrap_or_default())
-}
-
 /// The types whose value is a number, written by their number-display
 /// settings (the bridge's `NUMBER_TYPES`).
 const NUMBER_TYPES: &[&str] = &[
@@ -717,18 +642,5 @@ mod tests {
         ] {
             assert_eq!(js_number(v), s, "{v}");
         }
-        assert_eq!(format_number(2.0 / 3.0), "0.6666666667");
-        let fixed = |v, d: &str| format_number_decimals(v, Some(d.to_string()));
-        assert_eq!(fixed(7.0, "1"), "7.0");
-        assert_eq!(fixed(2.0 / 3.0, "3"), "0.667");
-        assert_eq!(fixed(-0.0, "2"), "0.00");
-        assert_eq!(fixed(1e21, "2"), "1e+21");
-        assert_eq!(fixed(2.5, ""), "3");
-        assert_eq!(fixed(-2.5, "0"), "-3");
-        assert_eq!(fixed(9.95, "1"), "9.9", "9.95 is a little below the tie");
-        assert_eq!(fixed(0.125, "2"), "0.13");
-        assert_eq!(fixed(99.5, "0"), "100");
-        assert_eq!(fixed(-0.001, "2"), "-0.00");
-        assert_eq!(fixed(2.0 / 3.0, "x"), "0.6666666667");
     }
 }

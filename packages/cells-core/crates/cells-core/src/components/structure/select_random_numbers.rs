@@ -4,6 +4,7 @@
 use super::distributions::{self, MoreParams, Reported};
 use crate::compile::api::*;
 use crate::components::define::*;
+use crate::components::operators::sort::MAX_LIVE_ITEMS;
 use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{Avoid, Dist, Order, VecOp};
@@ -147,8 +148,8 @@ pub(crate) const MAX_PICKS: usize = 32;
 /// How many a selection draws from its count attribute `n`, a literal
 /// or a reference to a document constant (`Literal`): its count; or, for
 /// a reference the record refuses (to a selection, say), [`MAX_PICKS`]
-/// (for a sampler, whose count may change after the load, as many as the
-/// document has had to read of a list, [`PlanCtx::live_cap`])
+/// (for a sampler, whose count may change after the load, as many as it has
+/// been asked for, up to `most`)
 /// and the attribute read as a value, the live length of a capped list,
 /// which the check makes sure is a constant of its scope (ADR 0129).
 pub(super) fn picks(
@@ -161,7 +162,10 @@ pub(super) fn picks(
     match n {
         Err(error @ (Error::Banned(_) | Error::BannedFor { .. })) => {
             match ctx.written_attr_nodes(attr) {
-                Some(nodes) if sampler => Ok((ctx.live_cap(), Some(ctx.scalar_of(&nodes)?))),
+                Some(nodes) if sampler => {
+                    let held = ctx.live_cap_up_to(MAX_LIVE_ITEMS, most);
+                    Ok((held, Some(ctx.scalar_of(&nodes)?)))
+                }
                 Some(nodes) => Ok((MAX_PICKS, Some(ctx.scalar_of(&nodes)?))),
                 None => Err(error),
             }
@@ -171,8 +175,7 @@ pub(super) fn picks(
 }
 
 /// How many values a sampler draws, from its literal count attribute
-/// `attr`, up to `most`, what the list can hold: one a reference gives is rounded
-/// as one written is (`Dast::round_counts`).
+/// `attr`, up to `most`: one a reference gives is rounded as one written is (`Dast::round_counts`).
 pub(super) fn draw_count(attr: &str, n: Result<f64>, most: usize) -> Result<usize> {
     let n = crate::program::js_round(n?).max(0.0);
     if n.is_nan() {
@@ -182,7 +185,7 @@ pub(super) fn draw_count(attr: &str, n: Result<f64>, most: usize) -> Result<usiz
         });
     }
     if n > most as f64 {
-        return Err(Error::Unsupported(format!("`{attr}` of more than {most}")));
+        return Err(Error::Unsupported(format!("a `{attr}` of more than {most}")).at_attr(attr));
     }
     Ok(n as usize)
 }
@@ -190,9 +193,8 @@ pub(super) fn draw_count(attr: &str, n: Result<f64>, most: usize) -> Result<usiz
 /// The most values one operator draws.
 pub(super) const DRAWS_AT_ONCE: usize = u8::MAX as usize;
 
-/// The most values a `<sampleRandomNumbers>` draws, its count a literal:
-/// as many as its ports hold beside what else it plans
-/// ([`crate::limits::MAX_PORTS`]).
+/// The most values a sampler draws, whether its count is written or a value
+/// gives it (docs/size-limits.md).
 pub(super) const MAX_SAMPLES: usize = 1000;
 
 /// The parameters of a sampler that some of its distributions read, each
@@ -629,19 +631,12 @@ pub(super) fn plan_draws_avoiding(
         // More samples than it holds, and it is compiled to hold them, or
         // the change that asked for them is refused.
         if on.resample.is_some() {
-            wiring.caps(live, n, crate::components::operators::sort::MAX_READ_ITEMS);
+            wiring.caps(live, n, MAX_SAMPLES);
         }
     }
     if let Some(draw) = draw {
         let mut inputs = inputs.clone();
         inputs.extend(avoided);
-        inputs.extend(live);
-        let op = |n: usize| VecOp::Draws {
-            dist,
-            n: byte(n),
-            n_exclude,
-            counted: live.is_some(),
-        };
         // A sampler's draw drawn again as many times as it was resampled
         // (#3011).
         let mut draw = match on.resample {
@@ -660,16 +655,35 @@ pub(super) fn plan_draws_avoiding(
             }
         }
         // As many at a time as one operator draws, each further lot from a
-        // seed of its own. (One of a live count reads at most a lot.)
+        // seed of its own.
         let mut entries = Vec::with_capacity(n);
-        for (lot, from) in (0..n).step_by(DRAWS_AT_ONCE).enumerate() {
-            let seed = match lot {
+        for first in (0..n).step_by(DRAWS_AT_ONCE) {
+            let here = DRAWS_AT_ONCE.min(n - first);
+            let mut args = vec![match first {
                 0 => draw,
-                _ => wiring.hidden(Source::computed_k(OpSpec::Remix, draw, lot as f64)),
-            };
-            let mut args = vec![seed];
+                _ => {
+                    let k = first as f64;
+                    wiring.hidden(Source::computed_k(OpSpec::Remix, draw, k))
+                }
+            }];
             args.extend(&inputs);
-            let (head, op) = (wiring.entry(from), op((n - from).min(DRAWS_AT_ONCE)));
+            // How many of the lot are drawn.
+            args.extend(live.map(|live| {
+                if n <= DRAWS_AT_ONCE {
+                    return live;
+                }
+                let left = Source::computed_k(OpSpec::Sub, live, first as f64);
+                let left = wiring.hidden(left);
+                let some = wiring.hidden(Source::computed_k(OpSpec::Max, left, 0.0));
+                wiring.hidden(Source::computed_k(OpSpec::Min, some, here as f64))
+            }));
+            let op = VecOp::Draws {
+                dist,
+                n: byte(here),
+                n_exclude,
+                counted: live.is_some(),
+            };
+            let head = wiring.entry(first);
             entries.extend(ElemWiring::vector_from(head, op, args, &[]));
         }
         wiring.set_entries(entries);

@@ -4,9 +4,9 @@
 
 use super::Planning;
 use super::copies::AttrSite;
+use crate::compile::ir::record::is_list_whole;
 use crate::compile::*;
 use crate::components::Collection;
-use crate::components::values::over_value::is_over_value;
 use crate::fmath;
 
 /// Planning, display settings: each setting the element writes itself onto
@@ -1479,11 +1479,6 @@ enum WrittenHide {
 fn holds_values(ty: ComponentType) -> bool {
     use crate::components::values::list::{is_list, is_typed_list};
     is_list(ty) || is_typed_list(ty)
-}
-
-/// Whether type `ty` is a list over a value: maths', texts' or booleans'.
-fn is_list_whole(ty: ComponentType) -> bool {
-    is_over_value(ty) || ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
 }
 
 /// Whether a component of type `ty` shows one number or math.

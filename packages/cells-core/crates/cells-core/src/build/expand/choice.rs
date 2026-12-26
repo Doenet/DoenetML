@@ -488,8 +488,11 @@ impl<'c> Builder<'c> {
         if !def.for_variants.is_empty()
             && let Some(name) = self.variant_name(scope, t, e)
         {
+            // One that names it twice is picked twice (#3902).
             let mut options: Vec<usize> = (0..n)
-                .filter(|&b| def.for_variants[b].contains(&name))
+                .flat_map(|b| def.for_variants[b].iter().map(move |v| (b, v)))
+                .filter(|&(_, v)| *v == name)
+                .map(|(b, _)| b)
                 .collect();
             if !options.is_empty() {
                 if num_to_select > 1 {

@@ -5932,13 +5932,6 @@ expect:
         - { level: warning, marks: "$$f($none, 4)", code: doenet-w0249 }
         - { level: warning, marks: "<evaluate function=\"$f\" input=\"$none 4\"/>", code: doenet-w0249 }
         - { level: warning, marks: "$$h($gr)", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "no warning at a function given a conditionalContent whose literal condition never holds"
-        fails:
-            - 'after the load: no warning at "$$f($none, 4)"'
-            - 'after the load: no warning at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
 ```
 
 ```yaml case

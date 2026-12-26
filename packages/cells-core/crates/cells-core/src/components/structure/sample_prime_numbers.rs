@@ -1,7 +1,7 @@
 //! `<samplePrimeNumbers>`: its definition and its planner.
 
 use super::select_prime_numbers::plan_primes;
-use super::select_random_numbers::draw_count;
+use super::select_random_numbers::{MAX_SAMPLES, draw_count, picks};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
@@ -66,13 +66,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     // A count read from a value is a capped list's live length (ADR 0129).
     let n = std::mem::replace(&mut attrs.numSamples, Ok(1.0));
-    let (n, live) = super::select_random_numbers::picks(
-        ctx,
-        "numSamples",
-        n,
-        true,
-        super::select_random_numbers::DRAWS_AT_ONCE,
-    )?;
+    let (n, live) = picks(ctx, "numSamples", n, true, MAX_SAMPLES)?;
     let range = (attrs.from, attrs.to, attrs.exclude);
     let on = DrawOn {
         attrs: &[attr::from, attr::to, attr::exclude, attr::numSamples],
@@ -93,10 +87,5 @@ mod spec;
 /// How many numbers its record draws (`numSamples`): a reference to it among
 /// a list's children contributes as many (ADR 0041).
 fn count(record: &Record) -> Option<usize> {
-    draw_count(
-        "numSamples",
-        Attrs::of(record).numSamples,
-        super::select_random_numbers::DRAWS_AT_ONCE,
-    )
-    .ok()
+    draw_count("numSamples", Attrs::of(record).numSamples, MAX_SAMPLES).ok()
 }
