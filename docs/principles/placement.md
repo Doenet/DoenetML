@@ -137,17 +137,6 @@ steps:
     - { do: submit, name: a3, expect: { shows: "[answer] [answer] [answer] [answer] 1 1 1 0" } }
     - { do: typeMath, name: a4, value: "1", expect: {} }
     - { do: submit, name: a4, expect: { shows: "[answer] [answer] [answer] [answer] 1 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3709"
-        reason: "an award in a select, a repeat or a case in an answer is not the answer's: the select's is a warning (w0203), and the other two answers are cells-unsupported and boxed (one in a group is the answer's)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected warning doenet-w0203 at "<select numToSelect=\"1\"><option><award>'
-            - 'unexpected error cells-unsupported at "<answer name=\"a3\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
-            - "(submit): shows"
-            - "after step 5 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case

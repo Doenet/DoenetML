@@ -246,6 +246,13 @@ impl<'a> Planning<'a> {
             if node == NodeId::NONE || self.rd.is_presentation_child(node) {
                 continue;
             }
+            // Else it would earn nothing, and say nothing (#3709).
+            if self.rd.dast.unread_award_in(node) {
+                return Err(Error::Unsupported(format!(
+                    "an <award> in this <{}> in an <answer>",
+                    self.rd.dast.str(node)
+                )));
+            }
             match self.rd.owned_row(t, e, k).component_type {
                 ty if ty.response().is_some() => inputs.push(k),
                 // An award made with `extend` or `copyWithState` is an
@@ -3768,6 +3775,20 @@ impl<'a> Planning<'a> {
                     ],
                 ))
             }
+        };
+        // One held in a case or an option is there while that is (#3709).
+        let own = self.rd.own_row(t, form.e).node;
+        let holds = match self
+            .rd
+            .dast
+            .attr_peek(own, crate::dast::held_awards::SHOWN_WHEN)
+        {
+            Some(when) => {
+                let when = self.rd.dast.attr_children(when);
+                let there = self.plan_condition(t, form.e, &mut wiring, when)?;
+                wiring.hidden(Source::computed(OpSpec::Mul, vec![there, holds]))
+            }
+            None => holds,
         };
         self.check_references_are_responses(t, answer_e, form)?;
         let feedback = self.award_feedback(t, form.e, &form.attr_els(), &mut wiring);
