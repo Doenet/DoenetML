@@ -1,0 +1,330 @@
+# `<matchesPattern>`
+
+What a `<matchesPattern>` makes: `true` when a math has the form of a pattern, else `false`, and
+what each placeholder of the pattern matched. This is a tag spec ([README](README.md)): each
+statement has an id from what it says, `matchesPattern.value`, and under it the cases that check
+it, run on the JavaScript core and the cells core.
+
+A matchesPattern is a boolean, so what the principles state of a boolean holds of it: a bare
+reference is its value (REFERENCES-1.3), it is never blank, and a matchesPattern of a blank is
+`false` (VALUES-1.3). It holds nothing a reader enters, so a reload shows what its math and its
+pattern give then. The cases type the math into a `<mathInput>` the matchesPattern reads, as an
+author checks what a student writes.
+
+## The value
+
+### matchesPattern.value: `true` when its math has the form of the pattern, each blank of the pattern standing for any math
+
+**Statement.** A `<matchesPattern>`'s content is one math: a reference (`$mi`), a math written as
+text, or text and maths together, read as one math as a `<math>` reads its content. It is `true`
+when that math has the form of `pattern`, and `false` when it doesn't, when its content is blank,
+and when `pattern` isn't written. Without `parameters`, each blank `()` of the pattern is a
+placeholder, matching any math, each on its own; the rest of the pattern must appear as it is
+written. A placeholder matches a whole operand: `()x+()` matches `ax+x+x`, its second blank `x+x`,
+but not `x+y`, where nothing is written before the `x` (`allowImplicitIdentities` allows that,
+matchesPattern.options). It follows its content and its pattern as they change.
+
+```yaml case
+name: true when the math has the form of the pattern, as the math changes
+doenetML: |
+    <mathInput name="e"/>
+    <p name="p"><matchesPattern name="m" pattern="()x+()">$e</matchesPattern>|$m.patternMatches</p>
+expect:
+    showsOf: [{ name: p, shows: "false|" }]
+    references:
+        - { ref: $m, value: false }
+steps:
+    - do: typeMath
+      name: e
+      value: "2x+y"
+      expect:
+          showsOf: [{ name: p, shows: "true|2, y" }]
+          references:
+              - { ref: $m, value: true }
+    - { do: typeMath, name: e, value: "x+y", expect: { showsOf: [{ name: p, shows: "false|" }] } }
+    - { do: typeMath, name: e, value: "ax+x+x", expect: { showsOf: [{ name: p, shows: "true|a, x + x" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "true|a, x + x" }] } }
+```
+
+```yaml case
+name: the content may be text, or text and maths together; with no pattern it is false
+doenetML: |
+    <p name="p1"><matchesPattern name="s" pattern="()^()">e^(x+2)</matchesPattern> $s.patternMatches</p>
+    <p name="p2"><matchesPattern name="c" pattern="()^()">e^(<math>x</math>+<math>2</math>)</matchesPattern> $c.patternMatches</p>
+    <p name="p3"><matchesPattern name="n">hello</matchesPattern></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "true e, x + 2" }
+        - { name: p2, shows: "true e, x + 2" }
+        - { name: p3, shows: "false" }
+```
+
+```yaml case
+name: a pattern read from an input is followed as it changes
+doenetML: |
+    <mathInput name="pat" prefill="ax+a"/><mathInput name="e" prefill="3x+3"/>
+    <p name="p"><matchesPattern name="m" pattern="$pat" parameters="a">$e</matchesPattern> $m.patternMatches</p>
+expect: { showsOf: [{ name: p, shows: "true 3" }] }
+steps:
+    - { do: typeMath, name: pat, value: "ax^2+a", expect: { showsOf: [{ name: p, shows: "false " }] } }
+    - { do: typeMath, name: e, value: "3x^2+3", expect: { showsOf: [{ name: p, shows: "true 3" }] } }
+```
+
+### matchesPattern.matches: `patternMatches` is what each placeholder matched, in order, and `numMatches` how many
+
+**Statement.** `$m.patternMatches` is a list of maths, one for each placeholder: in the order the
+blanks are written in the pattern, or, with `parameters`, the order the parameters are named
+(matchesPattern.parameters). Its entries are read by index, `$m.patternMatches[2]`
+(PROPERTIES-1.5). `$m.numMatches` is how many entries it has. While the math doesn't match, the
+list is empty and `numMatches` is `0`, and an index into it gives a blank.
+
+```yaml case
+name: the matches are listed in order, and are empty while there is no match
+doenetML: |
+    <mathInput name="e" prefill="2x+y"/>
+    <p name="p"><matchesPattern name="m" pattern="()x+()">$e</matchesPattern>|$m.patternMatches[2]|$m.numMatches</p>
+expect:
+    showsOf: [{ name: p, shows: "true|y|2" }]
+    references:
+        - { ref: "$m.patternMatches[1]", value: 2 }
+steps:
+    - do: typeMath
+      name: e
+      value: "x+y"
+      expect: { showsOf: [{ name: p, shows: "false|＿|0" }] }
+```
+
+## What a placeholder matches
+
+### matchesPattern.options: `allowPermutations`, `allowImplicitIdentities`, `requireNumericMatches`, `requireVariableMatches` and `excludeMatches` say what matches
+
+**Statement.** The attributes below say what counts as a match, each `false` unless written but
+`allowPermutations`:
+
+- `allowPermutations` (`true` unless written `false`): the terms of a sum and the factors of a
+  product match in any order, so `()x+()` matches `y+2x`; with `false`, only in the pattern's
+  order.
+- `allowImplicitIdentities`: a placeholder may match an identity that isn't written, `1` for a
+  factor and `0` for a term, so `()x+()` matches `x` with the matches `1` and `0`.
+- `requireNumericMatches`: each placeholder matches only a number, a math with no variable in it
+  (`3`, `\sqrt{3}`, `1+2`), where `π` and `e` count as numbers and `i` doesn't.
+- `requireVariableMatches`: each placeholder matches only one variable, `π`, `e` and `i` among
+  them.
+- `excludeMatches`: a list of variables; a match that has one of them in it isn't a match.
+
+They hold with `parameters` too.
+
+```yaml case
+name: the attributes that say what matches
+doenetML: |
+    <mathInput name="e" prefill="y+2x"/>
+    <p name="p"><matchesPattern name="m" pattern="()x+()">$e</matchesPattern>|<matchesPattern name="a" pattern="()x+()" allowPermutations="false">$e</matchesPattern>|<matchesPattern name="b" pattern="()x+()" allowImplicitIdentities>$e</matchesPattern>|<matchesPattern name="c" pattern="()x+()" requireNumericMatches>$e</matchesPattern>|<matchesPattern name="d" pattern="()x+()" requireVariableMatches>$e</matchesPattern>|<matchesPattern name="f" pattern="()x+()" requireVariableMatches excludeMatches="x">$e</matchesPattern></p>
+    <p name="q">$b.patternMatches</p>
+expect:
+    showsOf:
+        - { name: p, shows: "true|false|true|false|false|false" }
+        - { name: q, shows: "2, y" }
+steps:
+    - do: typeMath
+      name: e
+      value: "x"
+      expect:
+          showsOf:
+              - { name: p, shows: "false|false|true|false|false|false" }
+              - { name: q, shows: "1, 0" }
+    - { do: typeMath, name: e, value: "ax+b", expect: { showsOf: [{ name: p, shows: "true|true|true|false|true|true" }] } }
+    - { do: typeMath, name: e, value: "ax+x", expect: { showsOf: [{ name: p, shows: "true|true|true|false|true|false" }] } }
+    - { do: typeMath, name: e, value: "\\pi x+\\sqrt{3}", expect: { showsOf: [{ name: p, shows: "true|true|true|true|false|false" }] } }
+```
+
+```yaml case
+name: pi and e are numbers, i isn't, and all three are variables
+doenetML: |
+    <mathInput name="e"/>
+    <p name="p"><matchesPattern pattern="cx+c" parameters="c" requireNumericMatches>$e</matchesPattern>|<matchesPattern pattern="cx+c" parameters="c" requireVariableMatches>$e</matchesPattern>|<matchesPattern pattern="cx+c" parameters="c" excludeMatches="q">$e</matchesPattern></p>
+expect: { showsOf: [{ name: p, shows: "false|false|false" }] }
+steps:
+    - { do: typeMath, name: e, value: "\\pi x+\\pi", expect: { showsOf: [{ name: p, shows: "true|true|true" }] } }
+    - { do: typeMath, name: e, value: "ix+i", expect: { showsOf: [{ name: p, shows: "false|true|true" }] } }
+    - { do: typeMath, name: e, value: "3x+3", expect: { showsOf: [{ name: p, shows: "true|false|true" }] } }
+    - { do: typeMath, name: e, value: "qx+q", expect: { showsOf: [{ name: p, shows: "false|true|false" }] } }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.2
+name: an attribute that says what matches follows a reference
+doenetML: |
+    <mathInput name="e" prefill="y+2x"/><booleanInput name="b" prefill="true"/>
+    <p name="p"><matchesPattern pattern="()x+()" allowPermutations="$b">$e</matchesPattern>|<matchesPattern pattern="()x+()" requireNumericMatches="$b">$e</matchesPattern></p>
+expect: { showsOf: [{ name: p, shows: "true|false" }] }
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false|true" }] } }
+expectedFailures:
+    cells:
+        ref: "#NEW-mp-option-ref-cells"
+        reason: "an attribute that says what matches, written as a reference, is an error at load, and the matchesPattern isn't made"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0090 at "allowPermutations=\"$b\""'
+            - 'after the load: unexpected error doenet-e0090 at "requireNumericMatches=\"$b\""'
+            - "after step 1 (setBoolean): p shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "allowPermutations=\"$b\""'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "requireNumericMatches=\"$b\""'
+```
+
+### matchesPattern.parameters: `parameters` names the placeholders, each matching the same math wherever it stands
+
+**Statement.** `parameters` is a list of variable names, separated by spaces or by commas
+(LISTS-1.6). With it, each name listed is a placeholder wherever it stands in the pattern, and
+nothing else is: every other symbol, and a blank `()`, must appear as written. A parameter that
+stands in more than one place must match the same math in each, so `sin(a)^2+cos(a)^2` with
+`parameters="a"` matches `\sin(3t)^2+\cos(3t)^2` but not `\sin(x)^2+\cos(y)^2`. A name of a
+function can be a parameter (`f(x)+f(y)` matches `\sin(x)+\sin(y)`), and so can a subscripted
+variable (`x_1`), apart from its base. `patternMatches` lists what each parameter matched, in the
+order the parameters are named; a name listed twice is one parameter, at its first place. A
+pattern or parameters read from a reference are followed as they change.
+
+```yaml case
+name: a parameter matches the same math wherever it stands, and others are literal
+doenetML: |
+    <mathInput name="e"/>
+    <p name="p"><matchesPattern name="m" pattern="sin(a)^2+cos(a)^2" parameters="a">$e</matchesPattern> $m.patternMatches|<matchesPattern name="k" pattern="sin(xz)+exp(xa)+y" parameters="x y">$e</matchesPattern> $k.patternMatches|<matchesPattern name="f" pattern="f(x)+f(y)" parameters="f">$e</matchesPattern> $f.patternMatches</p>
+expect: { showsOf: [{ name: p, shows: "false |false |false " }] }
+steps:
+    - { do: typeMath, name: e, value: "\\cos(3t)^2+\\sin(3t)^2", expect: { showsOf: [{ name: p, shows: "true 3 t|false |false " }] } }
+    - { do: typeMath, name: e, value: "\\sin(x)^2+\\cos(y)^2", expect: { showsOf: [{ name: p, shows: "false |false |false " }] } }
+    - { do: typeMath, name: e, value: "\\sin(qz)+\\exp(qa)+9", expect: { showsOf: [{ name: p, shows: "false |true q, 9|false " }] } }
+    - { do: typeMath, name: e, value: "\\sin(qz)+\\exp(ra)+9", expect: { showsOf: [{ name: p, shows: "false |false |false " }] } }
+    - { do: typeMath, name: e, value: "\\sin(z)+\\exp(a)+9", expect: { showsOf: [{ name: p, shows: "false |false |false " }] } }
+    - { do: typeMath, name: e, value: "\\sin(x)+\\sin(y)", expect: { showsOf: [{ name: p, shows: "false |false |true \\sin" }] } }
+    - { do: typeMath, name: e, value: "\\sin(x)+\\cos(y)", expect: { showsOf: [{ name: p, shows: "false |false |false " }] } }
+```
+
+```yaml case
+name: parameters in the order named, separated by spaces or commas, a name listed twice once, and subscripted names apart
+doenetML: |
+    <math functionSymbols="P" name="pat">P(a|b)</math>
+    <math functionSymbols="P" name="e">P(x|y)</math>
+    <p name="p1"><matchesPattern name="m1" pattern="$pat" parameters="b,a">$e</matchesPattern> $m1.patternMatches|<matchesPattern name="m2" pattern="$pat" parameters="a b">$e</matchesPattern> $m2.patternMatches</p>
+    <p name="p2"><matchesPattern name="c" pattern="ax+b" parameters="a b a">3x+5</matchesPattern> $c.patternMatches|$c.numMatches</p>
+    <p name="p3"><matchesPattern name="s" pattern="x+x_1 x" parameters="x x_1">q+rq</matchesPattern> $s.patternMatches|<matchesPattern pattern="x+x_1 x" parameters="x x_1">q+rs</matchesPattern></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "true y, x|true x, y" }
+        - { name: p2, shows: "true 3, 5|2" }
+        - { name: p3, shows: "true q, r|false" }
+```
+
+```yaml case
+name: with parameters, a blank in the pattern is matched as written
+doenetML: |
+    <mathInput name="e"/>
+    <p name="p"><matchesPattern name="m" pattern="ax+()" parameters="a">$e</matchesPattern> $m.patternMatches|<matchesPattern name="n" pattern="ax+()" parameters="a" matchExpressionWithBlanks>$e</matchesPattern> $n.patternMatches</p>
+expect: { showsOf: [{ name: p, shows: "false |false " }] }
+steps:
+    - { do: typeMath, name: e, value: "3x+5", expect: { showsOf: [{ name: p, shows: "false |false " }] } }
+    - { do: typeMath, name: e, value: "3x+", expect: { showsOf: [{ name: p, shows: "false |true 3" }] } }
+```
+
+### matchesPattern.parameter-warnings: a parameter the pattern lacks, or one that isn't a variable, is a warning at `parameters`
+
+**Statement.** A parameter written in `parameters` that the pattern doesn't have keeps its place
+in `patternMatches`, where it matches a blank, and is a warning at `parameters`. An entry of
+`parameters` that isn't a variable name (a number, an expression such as `x^2`, a blank `()`, a
+primed name such as `f'`) is ignored, with a warning at `parameters` for each, as an ignored value
+is (DIAGNOSTICS-2.8): the pattern is matched as if it weren't written, so a blank in the pattern
+stays one to match as written. Where `parameters` or `pattern` come from a reference, so that a
+parameter is missing only while it lasts, the level is DIAGNOSTICS-2.2's, and isn't stated here.
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a parameter the pattern lacks matches a blank, and one that isn't a variable is ignored, each with a warning
+doenetML: |
+    <p name="p1"><matchesPattern name="a" pattern="ax" parameters="a b">3x</matchesPattern> $a.patternMatches|$a.numMatches</p>
+    <p name="p2"><matchesPattern name="b" pattern="yx" parameters="2 x^2 y">3x</matchesPattern> $b.patternMatches|$b.numMatches</p>
+    <p name="p3"><matchesPattern name="d" pattern="()x" parameters="()">3x</matchesPattern>|$d.numMatches|<matchesPattern name="f" pattern="f'(x)+f'(y)" parameters="f'">g(x)+g(y)</matchesPattern>|$f.numMatches</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "true 3, ＿|2" }
+        - { name: p2, shows: "true 3|1" }
+        - { name: p3, shows: "false|0|false|0" }
+    diagnostics:
+        - { level: warning, marks: parameters="a b" }
+        - { level: warning, marks: parameters="2 x^2 y" }
+        - { level: warning, marks: parameters="2 x^2 y" }
+        - { level: warning, marks: parameters="()" }
+        - { level: warning, marks: parameters="f'" }
+expectedFailures:
+    cells:
+        ref: "#NEW-mp-param-warnings-cells"
+        reason: "a parameter the pattern lacks gets no warning; one that isn't a variable is an error with a box, and a blank listed is taken as a parameter"
+        fails:
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+            - 'after the load: no warning at "parameters=\"a b\""'
+            - 'after the load: no warning at "parameters=\"2 x^2 y\""'
+            - 'after the load: no warning at "parameters=\"()\""'
+            - 'after the load: no warning at "parameters=\"f''\""'
+            - 'after the load: unexpected error cells-bad-variable at "parameters=\"2 x^2 y\""'
+            - 'after the load: unexpected error cells-bad-variable at "parameters=\"()\""'
+            - 'after the load: unexpected error cells-bad-variable at "parameters=\"f''\""'
+```
+
+### matchesPattern.blanks: a math with a blank in it matches only with `matchExpressionWithBlanks`
+
+**Statement.** A math with a blank in it, such as an entry not finished (`^2`), doesn't match,
+even a pattern whose placeholder would take the blank. With `matchExpressionWithBlanks` it can: a
+placeholder matches the blank, and its match is a blank. A math with no blank matches as it would
+without the attribute.
+
+```yaml case
+name: a math with a blank matches only with matchExpressionWithBlanks
+doenetML: |
+    <mathInput name="e"/>
+    <p name="p"><matchesPattern name="m" pattern="()^2">$e</matchesPattern> $m.patternMatches|<matchesPattern name="b" pattern="()^2" matchExpressionWithBlanks>$e</matchesPattern> $b.patternMatches</p>
+expect: { showsOf: [{ name: p, shows: "false |false " }] }
+steps:
+    - { do: typeMath, name: e, value: "^2", expect: { showsOf: [{ name: p, shows: "false |true ＿" }] } }
+    - { do: typeMath, name: e, value: "(x+1)^2", expect: { showsOf: [{ name: p, shows: "true x + 1|true x + 1" }] } }
+```
+
+## In an answer
+
+### matchesPattern.answer: in an award's `<when>`, it credits what the student wrote by its form
+
+**Statement.** A matchesPattern in an `<award>`'s `<when>` reading an input of the answer is a
+condition on the form of the entry: the award is earned when the entry, at the submission, matches
+(ANSWERS-1.1).
+
+```yaml case
+name: an award earned by the form of the entry
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><award><when><matchesPattern pattern="y = m x + b" parameters="m b" requireNumericMatches>$mi</matchesPattern></when></award></answer>
+    <p name="p">$ans.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: typeMath, name: mi, value: "y=3x+0", expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: typeMath, name: mi, value: "y=3x", expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: typeMath, name: mi, value: "y=ax+2", expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "0" }] } }
+```
+
+## Open items
+
+- **`parameters=""`, an empty list**: not stated. The JavaScript core reads it as parameters named
+  with none in them, so the pattern has no placeholders and its blanks are matched as written; the
+  cells core reads it as `parameters` not written, so its blanks are placeholders.
+  `<matchesPattern pattern="3x+()" parameters="">3x+5</matchesPattern>` is `false` on the
+  JavaScript core, `true` on the cells core.
+- **An equation with the pattern's sides swapped**: not stated. The reference page says a pattern
+  `y = () + () + ()` matches with the `y` on either side, but both cores match only the side it is
+  written on: `x^2+3x+1=y` doesn't match it.
+- **The entry names `patternMatch1`, `patternMatch2`, …**: PROPERTIES-1.5's, as deprecated names
+  for `patternMatches[1]`, …; the JavaScript core reads them with no warning (#3446), the cells core
+  not at all. The reference page's example uses `$mp.patternMatch1`.
+- **The compare attributes a matchesPattern takes** (`symbolicEquality`, `allowedErrorInNumbers`,
+  `caseInsensitiveMatch`, …): what each does, if anything, is not stated.
+- **The level of a missing parameter while it comes from a reference** (an info, DIAGNOSTICS-2.2,
+  on the JavaScript core; none on the cells core): not stated (#3949).
