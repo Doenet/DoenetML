@@ -339,6 +339,38 @@ impl<'a> SourceReader<'a> {
         (t, e)
     }
 
+    /// Warns at the `credit` of `node` when it is `v`, a reference to a
+    /// math whose text holds a blank, never a number (#3701).
+    pub(in crate::compile) fn warn_credit_of_blank(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        node: NodeId,
+        v: &Source,
+    ) {
+        let d = self.dast;
+        let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = *v else {
+            return;
+        };
+        let Some(a) = d.attr_peek(node, "credit") else {
+            return;
+        };
+        let Some((it, x)) = self.static_target(ar, t, p) else {
+            return;
+        };
+        if !ar.blank_maths.contains(&(it, x)) || !d.names_alone(a, self.elem(it, x).node) {
+            return;
+        }
+        let value = d.reference_written(d.attr_children(a)[0]);
+        let tag = d.str(node).to_string();
+        let warning = crate::diagnostics::credit_not_a_number(node, tag, value);
+        let told =
+            |w: &crate::diagnostics::Diagnostic| w.code == warning.code && w.node == warning.node;
+        if !ar.warnings.iter().any(told) {
+            ar.warnings.push(warning);
+        }
+    }
+
     /// The element a plan names, wherever it is up the template nesting,
     /// when the path is names only (no index, no interface), with its
     /// template. The plan may name a prop of it.
@@ -948,13 +980,31 @@ impl<'a> SourceReader<'a> {
     /// it holds exactly one and that is an element (a `$ref` child's type
     /// is known only when it resolves).
     fn single_child_type(&self, t: TemplateId) -> Option<ComponentType> {
+        let e = self.single_child(t)?;
+        Some(self.outlined(t).elems[e.index()].component_type)
+    }
+
+    /// The one element an iteration of repeat `e` of template `t` holds,
+    /// with its template.
+    pub(in crate::compile) fn iterations_child(
+        &self,
+        (t, e): (TemplateId, ElemId),
+    ) -> Option<(TemplateId, ElemId)> {
+        let Body::Repeat { template } = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        Some((template, self.single_child(template)?))
+    }
+
+    /// The one component template `t` holds at its top, an element.
+    fn single_child(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self
             .outlined(t)
             .children
             .iter()
             .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
         match (comps.next(), comps.next()) {
-            (Some(Child::Elem(e)), None) => Some(self.outlined(t).elems[e.index()].component_type),
+            (Some(&Child::Elem(e)), None) => Some(e),
             _ => None,
         }
     }
@@ -7548,6 +7598,10 @@ impl<'a> SourceReader<'a> {
         }
         // One a path of names reaches (`$g.s`), as any reference is read.
         if names.len() > 1 {
+            let last = d.strings.get(names[names.len() - 1]);
+            if !self.settled.select_names.contains(last) {
+                return None;
+            }
             let n = ar.refs.len();
             let was = std::mem::replace(&mut ar.whole_select, true);
             let p = self.plan_ref_naming(ar, t, scope, m);
@@ -11619,7 +11673,11 @@ impl SourceReader<'_> {
         };
         let xt = self.template_up(t, hops);
         for &name in rest {
-            x = self.child_named(xt, x, name)?.ok_or_else(none)?;
+            // A name in a conditional's cases is no one element's.
+            let Some(inside) = self.child_named(xt, x, name)? else {
+                return by_path().map_or_else(|| Err(none()), prop_of);
+            };
+            x = inside;
         }
         let key = (hops, x);
         if let Some(&(_, r)) = made.iter().find(|(k, _)| *k == key) {

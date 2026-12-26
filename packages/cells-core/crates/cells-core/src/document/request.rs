@@ -350,21 +350,16 @@ impl Document {
             // What a reader empties (the plain NaN) is the blank, in a
             // number or a text whatever it held (a circle's radius, a
             // vertex's coordinate), as in the current core; what an action
-            // computes with no value (`0/0`) is `NaN`, but where the cell
-            // starts as the blank, as a reload restores it (#4604).
+            // computes with no value (`0/0`) is `NaN`, which a saved state
+            // tells from the blank.
             let types = &self.built.value_types;
-            let defaults = &self.built.structure.essential_defaults;
             if value.is_nan()
                 && crate::program::symbolic_handle(value).is_none()
                 && matches!(
                     types.get(cell.index()),
                     Some(crate::program::ValueType::Number | crate::program::ValueType::Text)
                 )
-                && (checked
-                    || (cell.index().checked_sub(essentials.start))
-                        .filter(|_| essentials.contains(&cell.index()))
-                        .and_then(|k| defaults.get(k))
-                        .is_some_and(|&d| crate::program::is_missing(d)))
+                && checked
             {
                 value = crate::program::MISSING;
             }
@@ -625,7 +620,7 @@ impl Document {
             {
                 return (self.setting_text(comp, name)).or_else(|| self.setting_text(at, name));
             }
-            k = self.components.referent(at);
+            k = self.referent(at);
         }
         None
     }
@@ -733,8 +728,12 @@ impl Document {
             .filter_map(|name| Some(self.setting_cell(comp, name)?.0))
             .filter(|&cell| self.keeps(cell))
             .collect();
-        let mut k = (!self.loaded.given_settings.is_empty()).then_some(comp);
+        let chosen = &self.components.chosen;
+        let any = !self.loaded.given_settings.is_empty() || !chosen.is_empty();
+        let mut k = any.then_some(comp);
         while let Some(at) = k {
+            let index = chosen.get(&at).into_iter().flat_map(|c| &c.index);
+            cells.extend(index.map(|&(cell, _)| cell));
             cells.extend(
                 self.settings_given(at)
                     .chain(self.settings_written_to().filter(|_| at != comp))
@@ -744,7 +743,7 @@ impl Document {
                     })
                     .filter(|&cell| self.keeps(cell)),
             );
-            k = self.components.referent(at);
+            k = self.referent(at);
         }
         cells
     }

@@ -186,6 +186,22 @@ pub(crate) struct Seq<N> {
 /// components and slots, or the template graph's components and nodes.
 /// The required methods are what differs between the two; the provided
 /// ones are the walks.
+/// Whether a container aggregates the scores of what it holds: decided by
+/// the document, or while node `N`, a 0/1, is 1 (#3010).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Aggregates<N> {
+    Never,
+    Always,
+    While(N),
+}
+
+impl<N> Aggregates<N> {
+    /// Whether it may aggregate.
+    pub(crate) fn ever(&self) -> bool {
+        !matches!(self, Aggregates::Never)
+    }
+}
+
 pub(crate) trait AggregateTree {
     /// A component of the tree.
     type C: Copy + Eq + Hash;
@@ -290,13 +306,33 @@ pub(crate) trait AggregateTree {
         Some(self.gate_by(gate, active, k))
     }
 
-    /// Whether `section` aggregates the credit of what it holds: its flag
-    /// ([`Scored::Aggregates`]) is a constant, not zero.
-    fn aggregates_scores(&self, section: Self::C) -> bool {
+    /// Whether `section` aggregates the credit of what it holds, by its flag
+    /// ([`Scored::Aggregates`]).
+    fn aggregates_scores(&self, section: Self::C) -> Aggregates<Self::N> {
         let Some(Scored::Aggregates { when, .. }) = self.type_of(section).scored() else {
-            return false;
+            return Aggregates::Never;
         };
-        self.flag_on(section, when)
+        match self.const_of(section, when) {
+            Some(on) if on != 0.0 => Aggregates::Always,
+            Some(_) => Aggregates::Never,
+            None => Aggregates::While(self.port(section, when)),
+        }
+    }
+
+    /// `gate`, times 1 while `aggregates` is off: the gate of what a
+    /// section that aggregates while a value is on holds, counted on its
+    /// own while it is off. None for one that always aggregates.
+    fn gate_off(
+        &mut self,
+        gate: Option<Self::N>,
+        aggregates: Aggregates<Self::N>,
+        k: Self::C,
+    ) -> Option<Self::N> {
+        let Aggregates::While(on) = aggregates else {
+            return None;
+        };
+        let off = self.op_at(k, OpSpec::Not, vec![on]);
+        Some(self.gate_by(gate, off, k))
     }
 
     /// The nodes of `c`'s credit and its percentage: the props its type
@@ -550,6 +586,7 @@ pub(crate) trait AggregateTree {
         out: &mut Vec<ScoredItem<Self::N>>,
     ) {
         for k in self.children_of(c) {
+            let aggregates = self.aggregates_scores(k);
             // A repeat's item, never drawn, is no component of the current
             // core's: what `$v` shows of it is scored, not it (#4346).
             if self.is_iteration_item(k) {
@@ -589,7 +626,8 @@ pub(crate) trait AggregateTree {
                         .unwrap_or(credit);
                     (self.port(k, weight), credit, progress)
                 }
-                Some(Scored::Aggregates { weight, .. }) if self.aggregates_scores(k) => {
+                // Its weight is 0 while it doesn't aggregate.
+                Some(Scored::Aggregates { weight, .. }) if aggregates.ever() => {
                     let credit = self.credit_slots(k).0;
                     let progress = self.progress_slot(k).unwrap_or(credit);
                     (self.port(k, weight), credit, progress)
@@ -606,6 +644,9 @@ pub(crate) trait AggregateTree {
                 credit,
                 progress,
             });
+            if let Some(g) = self.gate_off(gate, aggregates, k) {
+                self.scored_items(k, Some(g), out);
+            }
         }
     }
 
@@ -676,10 +717,11 @@ pub(crate) trait AggregateTree {
                 continue;
             }
             let ty = self.type_of(k);
+            let aggregates = self.aggregates_scores(k);
             let just = match ty.scored() {
                 Some(Scored::Skip) => continue,
                 Some(Scored::Item { just_submitted, .. }) => Some(self.port(k, just_submitted)),
-                Some(Scored::Aggregates { .. }) if self.aggregates_scores(k) => ty
+                Some(Scored::Aggregates { .. }) if aggregates.ever() => ty
                     .aggregate_prop(AggOp::JustSubmitted, Collection::ScoredItems)
                     .map(|p| self.port(k, p)),
                 _ => {
@@ -689,7 +731,14 @@ pub(crate) trait AggregateTree {
                 }
             };
             if let Some(just) = just {
+                let gate = match aggregates {
+                    Aggregates::While(on) => Some(self.gate_by(gate, on, k)),
+                    _ => gate,
+                };
                 out.push((gate, just));
+            }
+            if let Some(g) = self.gate_off(gate, aggregates, k) {
+                self.submitted_items(k, Some(g), out);
             }
         }
     }
@@ -733,11 +782,15 @@ pub(crate) trait AggregateTree {
         suppress: usize,
     ) -> Fill<Self::N> {
         let missing = crate::program::MISSING;
-        if c != root && !self.aggregates_scores(c) {
+        let own = match c == root {
+            true => Aggregates::Always,
+            false => self.aggregates_scores(c),
+        };
+        if !own.ever() {
             return Fill::Const(missing);
         }
         let mut items = Vec::new();
-        let mut aggregating = false;
+        let mut aggregating = Aggregates::Never;
         self.check_work_items(c, None, &mut items, &mut aggregating);
         if items.iter().any(|&(_, _, cr)| self.deeper(c, cr)) {
             self.mark_counted(s);
@@ -762,11 +815,19 @@ pub(crate) trait AggregateTree {
             vec![pick, by_one, by_weight],
         );
         let suppress = self.port(c, suppress);
-        let needs = if aggregating {
-            suppress
-        } else {
-            let weightless = self.op_at(c, OpSpec::Not, vec![weighs]);
-            self.op_at(c, OpSpec::Min, vec![suppress, weightless])
+        let needs = match aggregating {
+            Aggregates::Always => suppress,
+            _ => {
+                let mut wanted = self.op_at(c, OpSpec::Not, vec![weighs]);
+                if let Aggregates::While(on) = aggregating {
+                    wanted = self.op_at(c, OpSpec::Max, vec![wanted, on]);
+                }
+                self.op_at(c, OpSpec::Min, vec![suppress, wanted])
+            }
+        };
+        let needs = match own {
+            Aggregates::While(on) => self.op_at(c, OpSpec::Min, vec![needs, on]),
+            _ => needs,
         };
         let pick = self.op_at(c, OpSpec::Add, vec![needs, one]);
         let none = self.constant_node(missing);
@@ -776,16 +837,17 @@ pub(crate) trait AggregateTree {
     /// Each scored item under `c`, as [`Self::scored_items`] finds them,
     /// as its gate, its gated weight and its check work's credit: an
     /// answer's credit, an aggregating container's own check work credit
-    /// when it has one, else its credit. `aggregating` is set when one is
+    /// when it has one, else its credit. `aggregating` is whether one is
     /// such a container.
     fn check_work_items(
         &mut self,
         c: Self::C,
         gate: Option<Self::N>,
         out: &mut Vec<CheckWorkItem<Self::N>>,
-        aggregating: &mut bool,
+        aggregating: &mut Aggregates<Self::N>,
     ) {
         for k in self.children_of(c) {
+            let aggregates = self.aggregates_scores(k);
             // A repeat's item, never drawn: not it (#4346).
             if self.is_iteration_item(k) {
                 continue;
@@ -811,8 +873,14 @@ pub(crate) trait AggregateTree {
                     let credit = self.item_credit(k, credit);
                     (self.port(k, weight), credit)
                 }
-                Some(Scored::Aggregates { weight, .. }) if self.aggregates_scores(k) => {
-                    *aggregating = true;
+                Some(Scored::Aggregates { weight, .. }) if aggregates.ever() => {
+                    *aggregating = match (*aggregating, aggregates) {
+                        (Aggregates::While(a), Aggregates::While(b)) => {
+                            Aggregates::While(self.op_at(c, OpSpec::Max, vec![a, b]))
+                        }
+                        (Aggregates::Never, a) => a,
+                        (a @ Aggregates::Always, _) | (_, a) => a,
+                    };
                     let credit = self.credit_slots(k).0;
                     let credit = match self.check_work_credit_port(k) {
                         Some((pi, _)) => {
@@ -830,7 +898,14 @@ pub(crate) trait AggregateTree {
                 }
             };
             let weight = self.gate_by(gate, weight, k);
-            out.push((gate, weight, credit));
+            let shown = match aggregates {
+                Aggregates::While(on) => Some(self.gate_by(gate, on, k)),
+                _ => gate,
+            };
+            out.push((shown, weight, credit));
+            if let Some(g) = self.gate_off(gate, aggregates, k) {
+                self.check_work_items(k, Some(g), out, aggregating);
+            }
         }
     }
 
@@ -962,7 +1037,9 @@ pub(crate) trait AggregateTree {
         if items.is_empty() {
             return None;
         }
-        if matches!(ty.scored(), Some(Scored::Aggregates { .. })) && self.aggregates_scores(k) {
+        if matches!(ty.scored(), Some(Scored::Aggregates { .. }))
+            && matches!(self.aggregates_scores(k), Aggregates::Always)
+        {
             return self.progress_slot(k);
         }
         if ty.step_gate().is_some() {

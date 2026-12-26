@@ -1534,6 +1534,13 @@ pub enum Post {
     /// ([`Engine::as_fraction`](crate::sym::Engine::as_fraction)): a
     /// `<fractionInput>`'s fraction, as the current core's.
     Fraction,
+    /// Simplified when the flag says; the blank where it is a tuple or
+    /// another value of entries, which is no measure: an `<angle>`'s made
+    /// from a value (REFERENCES-2.2).
+    Measure {
+        /// Simplified first.
+        simplify: bool,
+    },
 }
 
 impl Post {
@@ -1550,6 +1557,7 @@ impl Post {
                 | Post::SimplifyExpand
                 | Post::Shapes { .. }
                 | Post::Level { .. }
+                | Post::Measure { .. }
         )
     }
 
@@ -1564,6 +1572,7 @@ impl Post {
                     expand: false,
                     ..
                 }
+                | Post::Measure { simplify: false }
         )
     }
 
@@ -1728,6 +1737,10 @@ impl Post {
                 Post::normalized(simplify, expand).apply(engine, h)
             }
             Post::Fraction => engine.as_fraction(h),
+            Post::Measure { simplify } => {
+                let h = if simplify { engine.simplify(h) } else { h };
+                engine.as_measure(h)
+            }
             Post::Reduce {
                 op,
                 population,

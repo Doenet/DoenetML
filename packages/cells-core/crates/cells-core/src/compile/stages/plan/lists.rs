@@ -3487,6 +3487,24 @@ impl<'a> Planning<'a> {
                         }
                         None => match self.repeat_point_refs(t, p) {
                             Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
+                            // As many points as only the run knows: a list
+                            // of a live length in the next compile.
+                            None if self.rd.names_repeat_of_points(&self.ar, t, p) => {
+                                let otherwise = crate::compile::read::live_points();
+                                let row = self.rd.own_row(t, e);
+                                return Err(
+                                    if row.component_type == Role::PointValues.ty()
+                                        && row.node != NodeId::NONE
+                                    {
+                                        Error::NeedLiveLists {
+                                            cap: vec![row.node],
+                                            otherwise: Box::new(otherwise),
+                                        }
+                                    } else {
+                                        otherwise
+                                    },
+                                );
+                            }
                             // A collect's points, where its source counts
                             // them (#3847); else refused, not read as one
                             // point.
@@ -3597,7 +3615,7 @@ impl<'a> Planning<'a> {
     /// repeat is a sequence of points whose count is written literally
     /// (`<repeatForSequence from="1" to="24">` of a `<point>`); None
     /// otherwise. A count that follows a value is no count to splice.
-    fn repeat_point_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+    pub(super) fn repeat_point_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
         let plan = self.ar.refs[p.index()].clone();
         if plan.prop.is_some() {
             return None;

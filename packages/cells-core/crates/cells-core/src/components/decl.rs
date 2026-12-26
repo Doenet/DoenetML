@@ -1057,8 +1057,9 @@ pub enum Event {
     Click,
     /// The component taking focus, which changes nothing of it.
     Focus,
-    /// An edit typed into an input and not yet entered, which nothing waits
-    /// on: an input acts when a value is entered (ACTIONS-2.1).
+    /// What nothing waits on: an edit typed into an input and not yet
+    /// entered, as an input acts when a value is entered (ACTIONS-2.1), and
+    /// what a video's player reports besides a segment watched.
     Edit,
 }
 

@@ -614,7 +614,19 @@ pub(crate) fn refuse_warnings(
         // with no inverse this core knows (a line's equation, #4102) is
         // the warning its press gives.
         if by_action {
-            if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. }) && !own_hold {
+            // A slot no target fills is a blank constant, and one an index
+            // chooses among such (`<updateValue extend="$r[$i].u"/>`) none.
+            let blank = |n: GraphNode| {
+                cells.producer(n).is_none() && cells.constant(n).is_some_and(f64::is_nan)
+            };
+            let unfilled = cells.producer(cell).is_some_and(|p| {
+                matches!(&g.defs[p.index()], Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))))
+                    && cells.inputs(p).skip(1).all(blank)
+            });
+            if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. })
+                && !own_hold
+                && !unfilled
+            {
                 let node = comp.elem.and_then(|(t, e)| {
                     Some(c.plans.templates[t.index()].row(e).node).filter(|n| !n.is_none())
                 });
