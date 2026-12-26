@@ -2179,7 +2179,6 @@ expectedFailures:
             - 'after the load: no warning at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
             - 'after the load: no warning at "center=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
             - 'after the load: no warning at "endpoint=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>"'
             - 'after the load: unexpected info doenet-i0053 at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>"'
             - 'after step 1 (reload): p shows'
             - 'after step 1 (reload): no warning at "endpoints=\"[3, 4] (1,2)\"" quoting ["[3, 4]","(3, 4)"]'
@@ -2188,7 +2187,6 @@ expectedFailures:
             - 'after step 1 (reload): no warning at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
             - 'after step 1 (reload): no warning at "center=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
             - 'after step 1 (reload): no warning at "endpoint=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'after step 1 (reload): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>"'
             - 'after step 1 (reload): unexpected info doenet-i0053 at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>"'
 ```
 

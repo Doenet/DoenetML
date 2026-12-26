@@ -471,8 +471,6 @@ expectedFailures:
         ref: "#4843"
         reason: "the domain is ignored in a formula"
         fails:
-            - "after the load: p2 shows"
-            - "after the load: p3 shows"
             - "after the load: p4 shows"
             - "after the load: p5 shows"
 ```
