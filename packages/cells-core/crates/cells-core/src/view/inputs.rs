@@ -272,9 +272,11 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     // A literal prefill holding a string `removeStrings` takes out shows
     // as written too, its value that LaTeX read as an entry (#2996).
+    let own_latex = !r.doc.overrules_latex(source);
     let prefill_latex = match r.doc.attr_text(source, "prefillLatex") {
-        Some(text) => Some(text),
-        None => named_latex(r)
+        Some(text) if own_latex => Some(text),
+        _ => named_latex(r)
+            .filter(|_| own_latex)
             .or_else(|| r.doc.prefill_shown_latex(source))
             .or_else(|| followed_latex(r)),
     }
