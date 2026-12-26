@@ -9032,19 +9032,29 @@ steps:
 ```
 
 ```yaml case
-name: 'writes that differ by rounding alone, to a tuple read whole and by its x or to a math written in LaTeX, agree: the shape moves rigidly'
+name: 'writes that differ by rounding alone, to a tuple read whole and by its x, agree: the shape moves rigidly, rigid or not'
 doenetML: |
-    <p name="p"><math name="P">(0.2,1)</math> <math name="x" format="latex">\frac{1}{5}</math></p>
+    <p name="p"><math name="Ppl">(0.2,1)</math> <math name="Ppg">(0.2,1)</math> <math name="Prl">(0.2,1)</math> <math name="Prpg">(0.2,1)</math></p>
     <graph>
-      <point name="A">(5,5)<constrainToGrid dx="0.1" dy="0.1"/></point>
-      <polygon name="pg" vertices="$P ($P.x+0.1,3) $A"/>
-      <point name="B">(5,5)<constrainToGrid dx="0.1" dy="0.1"/></point>
-      <polyline name="rl" rigid vertices="($x,1) ($x+0.1,3) $B"/>
+      <point name="Apl">(5,5)<constrainToGrid dx="0.1" dy="0.1"/></point>
+      <polyline name="pl" vertices="$Ppl ($Ppl.x+0.1,3) $Apl"/>
+      <point name="Apg">(5,5)<constrainToGrid dx="0.1" dy="0.1"/></point>
+      <polygon name="pg" vertices="$Ppg ($Ppg.x+0.1,3) $Apg"/>
+      <point name="Arl">(5,5)<constrainToGrid dx="0.1" dy="0.1"/></point>
+      <polyline name="rl" rigid vertices="$Prl ($Prl.x+0.1,3) $Arl"/>
+      <point name="Arpg">(5,5)<constrainToGrid dx="0.1" dy="0.1"/></point>
+      <polygon name="rpg" rigid vertices="$Prpg ($Prpg.x+0.1,3) $Arpg"/>
     </graph>
 expect:
     showsOf:
-        - { name: p, shows: "( 0.2, 1 ) \\frac{1}{5}" }
+        - { name: p, shows: "( 0.2, 1 ) ( 0.2, 1 ) ( 0.2, 1 ) ( 0.2, 1 )" }
 steps:
+    - do: drag
+      name: pl
+      to: [[-0.00999999999999998, 1], [0.09, 3], [4.79, 5]]
+      expect:
+          renders:
+              pl: { vertices: [[0, 1], [0.1, 3], [4.8, 5]] }
     - do: drag
       name: pg
       to: [[-0.00999999999999998, 1], [0.09, 3], [4.79, 5]]
@@ -9057,44 +9067,153 @@ steps:
       expect:
           renders:
               rl: { vertices: [[0, 1], [0.1, 3], [4.8, 5]] }
-expectedFailures:
-    cells:
-        ref: "#4844"
-        reason: "the shape reading a math written as a fraction, beside a vertex on a grid, doesn't move"
-        fails:
-            - 'after step 2 (drag): renders rl: vertices is'
+    - do: drag
+      name: rpg
+      to: [[-0.00999999999999998, 1], [0.09, 3], [4.79, 5]]
+      expect:
+          renders:
+              rpg: { vertices: [[0, 1], [0.1, 3], [4.8, 5]] }
 ```
 
 ```yaml case
-name: a shape reading a tuple whole and by its x moves rigidly by where its attracted or constrained vertex lands
+name: 'writes that differ by rounding alone, to a math written in LaTeX, agree: the shape moves rigidly, rigid or not'
 doenetML: |
-    <p name="p"><math name="Ppg">(0,1)</math> <math name="Prpg" format="latex">\left(0,1\right)</math> <math name="b">1</math> <math name="Ppl">(0,$b)</math> <math name="Prl">(0,1)</math></p>
+    <p name="p"><math name="xpl" format="latex">\frac{1}{5}</math> <math name="xpg" format="latex">\frac{1}{5}</math> <math name="xrl" format="latex">\frac{1}{5}</math> <math name="xrpg" format="latex">\frac{1}{5}</math></p>
     <graph>
-      <point name="Apg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
-      <polygon name="pg" vertices="$Ppg ($Ppg.x+0.1,3) $Apg"/>
-      <point name="Arpg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
-      <polygon name="rpg" rigid vertices="$Prpg ($Prpg.x+0.1,3) $Arpg"/>
-      <point name="Apl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
-      <polyline name="pl" vertices="$Ppl ($Ppl.x+0.1,3) $Apl"/>
-      <point name="Arl">(5,5)<constrainToGrid/></point>
-      <polyline name="rl" rigid vertices="$Prl ($Prl.x+0.1,3) $Arl"/>
+      <point name="Apl">(5,5)<constrainToGrid dx="0.1" dy="0.1"/></point>
+      <polyline name="pl" vertices="($xpl,1) ($xpl+0.1,3) $Apl"/>
+      <point name="Apg">(5,5)<constrainToGrid dx="0.1" dy="0.1"/></point>
+      <polygon name="pg" vertices="($xpg,1) ($xpg+0.1,3) $Apg"/>
+      <point name="Arl">(5,5)<constrainToGrid dx="0.1" dy="0.1"/></point>
+      <polyline name="rl" rigid vertices="($xrl,1) ($xrl+0.1,3) $Arl"/>
+      <point name="Arpg">(5,5)<constrainToGrid dx="0.1" dy="0.1"/></point>
+      <polygon name="rpg" rigid vertices="($xrpg,1) ($xrpg+0.1,3) $Arpg"/>
     </graph>
 expect:
     showsOf:
-        - { name: p, shows: "(0,1) (0,1) 1 (0,1) (0,1)" }
+        - { name: p, shows: "\\frac{1}{5} \\frac{1}{5} \\frac{1}{5} \\frac{1}{5}" }
 steps:
     - do: drag
-      name: pg
-      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      name: pl
+      to: [[-0.00999999999999998, 1], [0.09, 3], [4.79, 5]]
       expect:
           renders:
-              pg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+              pl: { vertices: [[0, 1], [0.1, 3], [4.8, 5]] }
+    - do: drag
+      name: pg
+      to: [[-0.00999999999999998, 1], [0.09, 3], [4.79, 5]]
+      expect:
+          renders:
+              pg: { vertices: [[0, 1], [0.1, 3], [4.8, 5]] }
+    - do: drag
+      name: rl
+      to: [[-0.00999999999999998, 1], [0.09, 3], [4.79, 5]]
+      expect:
+          renders:
+              rl: { vertices: [[0, 1], [0.1, 3], [4.8, 5]] }
     - do: drag
       name: rpg
-      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      to: [[-0.00999999999999998, 1], [0.09, 3], [4.79, 5]]
       expect:
           renders:
-              rpg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+              rpg: { vertices: [[0, 1], [0.1, 3], [4.8, 5]] }
+expectedFailures:
+    cells:
+        ref: "#4844"
+        reason: "a shape reading a math written as a fraction, beside a vertex on a grid, doesn't move"
+        fails:
+            - 'after step 1 (drag): renders pl: vertices is'
+            - 'after step 2 (drag): renders pg: vertices is'
+            - 'after step 3 (drag): renders rl: vertices is'
+            - 'after step 4 (drag): renders rpg: vertices is'
+```
+
+```yaml case
+name: a shape reading a tuple whole and by its x, its writes differing by rounding alone, moves rigidly by where its vertex on a grid lands
+doenetML: |
+    <p name="p"><math name="Ppl">(0.1,1)</math> <math name="Ppg">(0.1,1)</math> <math name="Prl">(0.1,1)</math> <math name="Prpg">(0.1,1)</math></p>
+    <graph>
+      <point name="Apl">(5,5)<constrainToGrid/></point>
+      <polyline name="pl" vertices="$Ppl ($Ppl.x+0.1,3) $Apl"/>
+      <point name="Apg">(5,5)<constrainToGrid/></point>
+      <polygon name="pg" vertices="$Ppg ($Ppg.x+0.1,3) $Apg"/>
+      <point name="Arl">(5,5)<constrainToGrid/></point>
+      <polyline name="rl" rigid vertices="$Prl ($Prl.x+0.1,3) $Arl"/>
+      <point name="Arpg">(5,5)<constrainToGrid/></point>
+      <polygon name="rpg" rigid vertices="$Prpg ($Prpg.x+0.1,3) $Arpg"/>
+    </graph>
+expect:
+    showsOf:
+        - { name: p, shows: "( 0.1, 1 ) ( 0.1, 1 ) ( 0.1, 1 ) ( 0.1, 1 )" }
+steps:
+    - do: drag
+      name: pl
+      to: [[0.7, 1], [0.8, 3], [5.6, 5]]
+      expect:
+          renders:
+              pl: { vertices: [[1.1, 1], [1.2, 3], [6, 5]] }
+    - do: drag
+      name: pl
+      to: [[1.4300000000000002, 1], [1.53, 3], [6.33, 5]]
+      expect:
+          renders:
+              pl: { vertices: [[1.1, 1], [1.2, 3], [6, 5]] }
+    - do: drag
+      name: pg
+      to: [[0.7, 1], [0.8, 3], [5.6, 5]]
+      expect:
+          renders:
+              pg: { vertices: [[1.1, 1], [1.2, 3], [6, 5]] }
+    - do: drag
+      name: pg
+      to: [[1.4300000000000002, 1], [1.53, 3], [6.33, 5]]
+      expect:
+          renders:
+              pg: { vertices: [[1.1, 1], [1.2, 3], [6, 5]] }
+    - do: drag
+      name: rl
+      to: [[0.7, 1], [0.8, 3], [5.6, 5]]
+      expect:
+          renders:
+              rl: { vertices: [[1.1, 1], [1.2, 3], [6, 5]] }
+    - do: drag
+      name: rl
+      to: [[1.4300000000000002, 1], [1.53, 3], [6.33, 5]]
+      expect:
+          renders:
+              rl: { vertices: [[1.1, 1], [1.2, 3], [6, 5]] }
+    - do: drag
+      name: rpg
+      to: [[0.7, 1], [0.8, 3], [5.6, 5]]
+      expect:
+          renders:
+              rpg: { vertices: [[1.1, 1], [1.2, 3], [6, 5]] }
+    - do: drag
+      name: rpg
+      to: [[1.4300000000000002, 1], [1.53, 3], [6.33, 5]]
+      expect:
+          renders:
+              rpg: { vertices: [[1.1, 1], [1.2, 3], [6, 5]] }
+```
+
+```yaml case
+name: a shape reading a tuple whole and by its x moves rigidly by where its attracted vertex lands, rigid or not
+doenetML: |
+    <p name="p"><math name="Ppl">(0,1)</math> <math name="Ppg">(0,1)</math> <math name="Prl">(0,1)</math> <math name="Prpg">(0,1)</math></p>
+    <graph>
+      <point name="Apl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polyline name="pl" vertices="$Ppl ($Ppl.x+0.1,3) $Apl"/>
+      <point name="Apg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polygon name="pg" vertices="$Ppg ($Ppg.x+0.1,3) $Apg"/>
+      <point name="Arl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polyline name="rl" rigid vertices="$Prl ($Prl.x+0.1,3) $Arl"/>
+      <point name="Arpg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polygon name="rpg" rigid vertices="$Prpg ($Prpg.x+0.1,3) $Arpg"/>
+    </graph>
+expect:
+    showsOf:
+        - { name: p, shows: "(0,1) (0,1) (0,1) (0,1)" }
+steps:
     - do: drag
       name: pl
       to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
@@ -9102,17 +9221,164 @@ steps:
           renders:
               pl: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
     - do: drag
+      name: pg
+      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      expect:
+          renders:
+              pg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+    - do: drag
+      name: rl
+      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      expect:
+          renders:
+              rl: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+    - do: drag
+      name: rpg
+      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      expect:
+          renders:
+              rpg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+```
+
+```yaml case
+name: a shape reading a tuple written in LaTeX whole and by its x moves rigidly by where its attracted vertex lands, rigid or not
+doenetML: |
+    <p name="p"><math name="Ppl" format="latex">\left(0,1\right)</math> <math name="Ppg" format="latex">\left(0,1\right)</math> <math name="Prl" format="latex">\left(0,1\right)</math> <math name="Prpg" format="latex">\left(0,1\right)</math></p>
+    <graph>
+      <point name="Apl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polyline name="pl" vertices="$Ppl ($Ppl.x+0.1,3) $Apl"/>
+      <point name="Apg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polygon name="pg" vertices="$Ppg ($Ppg.x+0.1,3) $Apg"/>
+      <point name="Arl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polyline name="rl" rigid vertices="$Prl ($Prl.x+0.1,3) $Arl"/>
+      <point name="Arpg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polygon name="rpg" rigid vertices="$Prpg ($Prpg.x+0.1,3) $Arpg"/>
+    </graph>
+expect:
+    showsOf:
+        - { name: p, shows: "(0,1) (0,1) (0,1) (0,1)" }
+steps:
+    - do: drag
+      name: pl
+      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      expect:
+          renders:
+              pl: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+    - do: drag
+      name: pg
+      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      expect:
+          renders:
+              pg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+    - do: drag
+      name: rl
+      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      expect:
+          renders:
+              rl: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+    - do: drag
+      name: rpg
+      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      expect:
+          renders:
+              rpg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+expectedFailures:
+    cells:
+        ref: "#4844"
+        reason: "a shape reading a tuple written in LaTeX, beside a constrained vertex, doesn't move"
+        fails:
+            - 'after step 1 (drag): renders pl: vertices is'
+            - 'after step 2 (drag): renders pg: vertices is'
+            - 'after step 3 (drag): renders rl: vertices is'
+            - 'after step 4 (drag): renders rpg: vertices is'
+```
+
+```yaml case
+name: a shape reading a tuple, one entry of it from another math, whole and by its x moves rigidly by where its attracted vertex lands, rigid or not
+doenetML: |
+    <p name="p"><math name="bpl">1</math> <math name="Ppl">(0,$bpl)</math> <math name="bpg">1</math> <math name="Ppg">(0,$bpg)</math> <math name="brl">1</math> <math name="Prl">(0,$brl)</math> <math name="brpg">1</math> <math name="Prpg">(0,$brpg)</math></p>
+    <graph>
+      <point name="Apl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polyline name="pl" vertices="$Ppl ($Ppl.x+0.1,3) $Apl"/>
+      <point name="Apg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polygon name="pg" vertices="$Ppg ($Ppg.x+0.1,3) $Apg"/>
+      <point name="Arl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polyline name="rl" rigid vertices="$Prl ($Prl.x+0.1,3) $Arl"/>
+      <point name="Arpg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <polygon name="rpg" rigid vertices="$Prpg ($Prpg.x+0.1,3) $Arpg"/>
+    </graph>
+expect:
+    showsOf:
+        - { name: p, shows: "1 (0,1) 1 (0,1) 1 (0,1) 1 (0,1)" }
+steps:
+    - do: drag
+      name: pl
+      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      expect:
+          renders:
+              pl: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+    - do: drag
+      name: pg
+      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      expect:
+          renders:
+              pg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+    - do: drag
+      name: rl
+      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      expect:
+          renders:
+              rl: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+    - do: drag
+      name: rpg
+      to: [[0.33, 1], [0.43000000000000005, 3], [5.33, 5]]
+      expect:
+          renders:
+              rpg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
+```
+
+```yaml case
+name: a shape reading a tuple whole and by its x moves rigidly by where its vertex on a grid lands, rigid or not
+doenetML: |
+    <p name="p"><math name="Ppl">(0,1)</math> <math name="Ppg">(0,1)</math> <math name="Prl">(0,1)</math> <math name="Prpg">(0,1)</math></p>
+    <graph>
+      <point name="Apl">(5,5)<constrainToGrid/></point>
+      <polyline name="pl" vertices="$Ppl ($Ppl.x+0.1,3) $Apl"/>
+      <point name="Apg">(5,5)<constrainToGrid/></point>
+      <polygon name="pg" vertices="$Ppg ($Ppg.x+0.1,3) $Apg"/>
+      <point name="Arl">(5,5)<constrainToGrid/></point>
+      <polyline name="rl" rigid vertices="$Prl ($Prl.x+0.1,3) $Arl"/>
+      <point name="Arpg">(5,5)<constrainToGrid/></point>
+      <polygon name="rpg" rigid vertices="$Prpg ($Prpg.x+0.1,3) $Arpg"/>
+    </graph>
+expect:
+    showsOf:
+        - { name: p, shows: "(0,1) (0,1) (0,1) (0,1)" }
+steps:
+    - do: drag
+      name: pl
+      to: [[0.6, 1.33], [0.7, 3.33], [5.6, 5.33]]
+      expect:
+          renders:
+              pl: { vertices: [[1, 1], [1.1, 3], [6, 5]] }
+    - do: drag
+      name: pg
+      to: [[0.6, 1.33], [0.7, 3.33], [5.6, 5.33]]
+      expect:
+          renders:
+              pg: { vertices: [[1, 1], [1.1, 3], [6, 5]] }
+    - do: drag
       name: rl
       to: [[0.6, 1.33], [0.7, 3.33], [5.6, 5.33]]
       expect:
           renders:
               rl: { vertices: [[1, 1], [1.1, 3], [6, 5]] }
-expectedFailures:
-    cells:
-        ref: "#4844"
-        reason: "the shape reading a tuple written in LaTeX, beside a constrained vertex, doesn't move"
-        fails:
-            - 'after step 2 (drag): renders rpg: vertices is'
+    - do: drag
+      name: rpg
+      to: [[0.6, 1.33], [0.7, 3.33], [5.6, 5.33]]
+      expect:
+          renders:
+              rpg: { vertices: [[1, 1], [1.1, 3], [6, 5]] }
 ```
 
 ```yaml case
@@ -9540,6 +9806,74 @@ expectedFailures:
             - 'after step 7 (drag): renders pg: vertices is'
             - 'after step 8 (drag): renders pg: vertices is'
             - 'after step 9 (drag): renders pg: vertices is'
+```
+
+```yaml case
+name: 'a rigid polygon, or one with preserveSimilarity, with vertices on two grids isn''t turned by its first vertex: no turn keeps both on their grids'
+doenetML: |
+    <graph>
+      <point name="P"><constrainToGrid/></point>
+      <point name="Q"><constrainToGrid xOffset="0.5" yOffset="0.5" dx="1/3"/></point>
+      <polygon name="pg" rigid vertices="$P $Q (-3,2) (-2,-1)"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[0, 0], [0.16666666666666666, 0.5], [-3, 2], [-2, -1]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [1.2, 0.4]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [0.16666666666666666, 0.5], [-3, 2], [-2, -1]] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [0.3, -2.6]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [0.16666666666666666, 0.5], [-3, 2], [-2, -1]] }
+    - do: load
+      doenetML: |
+          <graph>
+            <point name="P"><constrainToGrid/></point>
+            <point name="Q"><constrainToGrid xOffset="0.5" yOffset="0.5" dx="1/3"/></point>
+            <polygon name="pg" preserveSimilarity vertices="$P $Q (-3,2) (-2,-1)"/>
+          </graph>
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [0.16666666666666666, 0.5], [-3, 2], [-2, -1]] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [1.2, 0.4]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [0.16666666666666666, 0.5], [-3, 2], [-2, -1]] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [0.3, -2.6]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [0.16666666666666666, 0.5], [-3, 2], [-2, -1]] }
+    - do: drag
+      name: pg
+      to: [[1, 1], [1.1666666666666667, 1.5], [-2, 3], [-1, 0]]
+      expect:
+          renders:
+              pg: { vertices: [[1, 1], [1.1666666666666667, 1.5], [-2, 3], [-1, 0]] }
+expectedFailures:
+    cells:
+        ref: "#4142"
+        reason: "the vertices snap apart: the polygon is deformed"
+        fails:
+            - 'after step 1 (drag): renders pg: vertices is'
+            - 'after step 2 (drag): renders pg: vertices is'
+            - 'after step 4 (drag): renders pg: vertices is'
+            - 'after step 5 (drag): renders pg: vertices is'
+            - 'after step 6 (drag): renders pg: vertices is'
 ```
 
 ```yaml case
