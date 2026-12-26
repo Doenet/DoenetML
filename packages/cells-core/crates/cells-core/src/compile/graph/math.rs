@@ -6,7 +6,6 @@
 //! math a template over its leaves.
 
 use super::*;
-use crate::compile::ir::SymbolFrom;
 use crate::compile::ir::expr::{Bracketed, Func, Lowered};
 use crate::components::values::math::{MAX_FORMS, WrittenForm, form_ports, written_form};
 
@@ -139,8 +138,8 @@ impl<'c> Stamp<'c> {
             return false;
         };
         match self.c.plans.symbol_from(source) {
-            SymbolFrom::Own => true,
-            SymbolFrom::Of(args) => args.into_iter().any(|arg| {
+            None => true,
+            Some(args) => args.into_iter().any(|arg| {
                 let of = match arg {
                     Arg::Own(port) => self.slot(c, port.index()),
                     Arg::Elem(el, port) => self.slot(Comp::Elem(t, el), port.index()),
@@ -178,11 +177,7 @@ impl<'c> Stamp<'c> {
                     }
                     _ => return false,
                 };
-                self.value_type(of) == PortType::Math || self.holds_symbol(of, depth - 1)
-            }),
-            SymbolFrom::Leaves(refs) => refs.into_iter().any(|p| {
-                let (of, _) = self.one_ref(p, t);
-                self.value_type(of) == PortType::Text
+                matches!(self.value_type(of), PortType::Math | PortType::Text)
                     || self.math_target(of).is_some()
                     || self.holds_symbol(of, depth - 1)
             }),

@@ -858,11 +858,16 @@ impl<'a> Planning<'a> {
     fn count_known(&self, t: TemplateId, p: RefId) -> Result<()> {
         match self.rd.array_items_of_plan(&self.ar, t, p) {
             Ok(Some(_)) => Ok(()),
-            _ => Err(Error::Unsupported(format!(
-                "entries or a `maxNumber` on a list extending '${}', whose length a value gives",
-                self.ar.ref_display(self.rd.dast, p)
-            ))),
+            _ => Err(self.adds_to_live(p)),
         }
+    }
+
+    /// The error of [`Self::count_known`].
+    pub(super) fn adds_to_live(&self, p: RefId) -> Error {
+        Error::Unsupported(format!(
+            "entries or a `maxNumber` on a list extending '${}', whose length a value gives",
+            self.ar.ref_display(self.rd.dast, p)
+        ))
     }
 
     /// Whether list `e` of template `t` writes entries or a `maxNumber`.
@@ -883,7 +888,7 @@ impl<'a> Planning<'a> {
         p: RefId,
         kind: ChildrenKind,
         record: record::Record,
-    ) -> Option<(record::Record, Vec<RefId>)> {
+    ) -> Result<(record::Record, Vec<RefId>)> {
         let adds = self.rd.own_row(t, e).component_type.lists_entries()
             && self.rd.module_attr(&self.ar, t, e).is_none();
         // A combined prop of a list (`$A.matrixSize`, `$v.displacement`)
@@ -906,9 +911,11 @@ impl<'a> Planning<'a> {
                 ChildrenKind::List if adds => {
                     record.with_entries_first(vec![record::ListPiece::Reference(p)])
                 }
-                _ => record.given_child_reference(p, node, kind)?,
+                _ => record
+                    .given_child_reference(p, node, kind)
+                    .ok_or_else(|| Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p)))?,
             };
-            return Some((record, Vec::new()));
+            return Ok((record, Vec::new()));
         }
         let mut made = Vec::new();
         let pieces = parts
@@ -926,7 +933,7 @@ impl<'a> Planning<'a> {
             true => record.with_entries_first(pieces),
             false => record.given_children(pieces),
         };
-        Some((record, made))
+        Ok((record, made))
     }
 
     /// [`Self::plan_extend_prop_as_children`], giving the references to
@@ -937,9 +944,7 @@ impl<'a> Planning<'a> {
         let kind = component_type.def().children.kind;
         let record = self.parsed.record(t, e)?;
         let writes = record.child_math().is_some();
-        let (mut record, made) = self
-            .with_extended_prop((t, e), p, kind, record)
-            .ok_or_else(|| Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p)))?;
+        let (mut record, made) = self.with_extended_prop((t, e), p, kind, record)?;
         // The symbol its source is written in is its own, where it writes
         // none: an extend of an input in `t` is in `t`.
         if let Some(q) = self.symbol_of_extended(p)
@@ -2131,11 +2136,7 @@ impl<'a> Planning<'a> {
                 if row.component_type.lists_points() {
                     self.count_known(rt, q)?;
                 }
-                if let Some((with, _)) =
-                    self.with_extended_prop((rt, re), q, ChildrenKind::List, theirs.clone())
-                {
-                    theirs = with;
-                }
+                (theirs, _) = self.with_extended_prop((rt, re), q, ChildrenKind::List, theirs)?;
             }
             for &l in links.iter().rev() {
                 let lost;

@@ -3,7 +3,6 @@
 //! and whether a component's `expr` is a math cell at all.
 
 use super::*;
-use crate::compile::ir::SymbolFrom;
 use crate::compile::ir::expr::{Bracketed, LeafShape, splice_lists};
 use crate::components::values::math::{MAX_FORMS, WrittenForm, written_form};
 
@@ -674,7 +673,7 @@ impl<'c> Builder<'c> {
     }
 
     /// Whether the number cell `slot` may hold a symbolic number, a
-    /// coordinate that is math and no number ([`SymbolFrom`]): told from
+    /// coordinate that is math and no number (`Plans::symbol_from`): told from
     /// how it was planned, since what it reads may not be built yet.
     fn holds_symbol(&mut self, slot: SlotId, depth: u32) -> bool {
         let comp = self.slot_comp[slot.index()];
@@ -699,8 +698,8 @@ impl<'c> Builder<'c> {
             return false;
         };
         match self.compiled.plans.symbol_from(source) {
-            SymbolFrom::Own => true,
-            SymbolFrom::Of(args) => args.into_iter().any(|arg| {
+            None => true,
+            Some(args) => args.into_iter().any(|arg| {
                 let of = match arg {
                     Arg::Own(port) => self.slot(comp, port.index()),
                     Arg::Elem(el, port) => {
@@ -738,14 +737,9 @@ impl<'c> Builder<'c> {
                     }
                     _ => return false,
                 };
-                self.value_type(of) == ValueType::Math || self.holds_symbol(of, depth - 1)
-            }),
-            SymbolFrom::Leaves(refs) => refs.into_iter().any(|p| {
-                self.one_ref(p, inst.scope).is_ok_and(|of| {
-                    self.value_type(of) == ValueType::Text
-                        || self.math_target(of).is_some()
-                        || self.holds_symbol(of, depth - 1)
-                })
+                matches!(self.value_type(of), ValueType::Math | ValueType::Text)
+                    || self.math_target(of).is_some()
+                    || self.holds_symbol(of, depth - 1)
             }),
         }
     }

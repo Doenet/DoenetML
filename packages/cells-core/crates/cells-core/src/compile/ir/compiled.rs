@@ -491,44 +491,36 @@ impl Plans {
     }
 }
 
-/// What makes a number cell hold a symbolic number, a coordinate that is
-/// math and no number (ADR 0139), told from how it was planned.
-pub(crate) enum SymbolFrom {
-    /// It may of its own: written `a`, or read from a math.
-    Own,
-    /// One of these does, which it passes on or computes with.
-    Of(Vec<Arg>),
-    /// One of the references of math it is written as is math, or does.
-    Leaves(Vec<RefId>),
-}
-
 impl Plans {
-    /// What makes the cell planned as `source` hold a symbolic number.
-    pub(crate) fn symbol_from(&self, source: &Source) -> SymbolFrom {
+    /// What makes the cell planned as `source` hold a symbolic number, a
+    /// coordinate that is math and no number (ADR 0139): one of these does,
+    /// or is math, which it passes on or computes with; None where it may
+    /// of its own, written `a` or read from a math.
+    pub(crate) fn symbol_from(&self, source: &Source) -> Option<Vec<Arg>> {
         use crate::program::VecOp;
         let Source::Flow(flow) = source else {
-            return SymbolFrom::Of(Vec::new());
+            return Some(Vec::new());
         };
-        SymbolFrom::Of(match flow {
-            Flow::Symbol(_) => return SymbolFrom::Own,
-            // With a symbol of its own, `a+$n`.
-            Flow::Math(id) if self.coord_maths.contains(id) && !self.arena.is_numeric(*id) => {
-                return SymbolFrom::Own;
-            }
+        Some(match flow {
+            Flow::Symbol(_) => return None,
             Flow::Math(id) if self.coord_maths.contains(id) => {
+                // With a symbol of its own, `a+$n`.
+                if !self.arena.is_numeric(*id) {
+                    return None;
+                }
                 let leaves = std::cell::RefCell::new(Vec::new());
                 self.arena.any_cell(*id, &|leaf| {
                     if let expr::Expr::Cell(p) = self.arena.get(leaf) {
-                        leaves.borrow_mut().push(*p);
+                        leaves.borrow_mut().push(Arg::Ref(*p, Sel::Whole));
                     }
                     false
                 });
-                return SymbolFrom::Leaves(leaves.into_inner());
+                leaves.into_inner()
             }
             Flow::Alias(arg) => vec![*arg],
             Flow::VecOut(head, _) => vec![Arg::Own(*head)],
             Flow::Op(op, args) => match **op {
-                OpSpec::Sym(SymKind::Coordinate) => return SymbolFrom::Own,
+                OpSpec::Sym(SymKind::Coordinate) => return None,
                 OpSpec::Copy
                 | OpSpec::Shown
                 | OpSpec::BlankTo
@@ -540,7 +532,7 @@ impl Plans {
                 ) => args.to_vec(),
                 // The point constrained, which it leaves where it is no
                 // number; the constraint's own after.
-                OpSpec::Vec(VecOp::Constrain { .. }) => args.iter().take(2).copied().collect(),
+                OpSpec::Vec(VecOp::Constrain { .. }) => args[..args.len().min(2)].to_vec(),
                 _ => Vec::new(),
             },
             _ => Vec::new(),
