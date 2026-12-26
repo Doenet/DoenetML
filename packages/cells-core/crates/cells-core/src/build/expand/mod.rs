@@ -56,8 +56,6 @@ pub(in crate::build) enum PlannedOp {
         template: SymTemplateId,
         post: Post,
         blank: bool,
-        /// The template is one leaf alone: it writes nothing through.
-        lone: bool,
     },
 }
 
@@ -75,9 +73,7 @@ impl PlannedOp {
             PlannedOp::Spec(spec) => spec.writes(),
             // A `<matrix>`'s template writes its entries (ADR 0060), a
             // `<math>`'s its leaves (CORE-REQUESTS row 77).
-            PlannedOp::Template {
-                post, blank, lone, ..
-            } if post.writes_through(*blank, *lone) => u64::MAX,
+            PlannedOp::Template { post, blank, .. } if post.writes_through(*blank) => u64::MAX,
             PlannedOp::Template { .. } => 0,
         }
     }

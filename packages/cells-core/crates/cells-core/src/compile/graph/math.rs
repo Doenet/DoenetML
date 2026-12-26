@@ -321,7 +321,6 @@ impl<'c> Stamp<'c> {
             math,
             shaped,
             blank: false,
-            lone: matches!(self.c.plans.arena.get(id), Expr::Cell(_)),
         });
         Def::op(GraphOp::Template(template), leaves)
     }
@@ -783,7 +782,6 @@ impl<'c> Stamp<'c> {
             math,
             shaped,
             blank: value.is_some(),
-            lone: false,
         });
         Def::op(GraphOp::Template(template), leaves)
     }

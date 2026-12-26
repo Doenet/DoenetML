@@ -1581,12 +1581,11 @@ impl Post {
     /// Whether a template with this post writes its leaves when its value
     /// is asked for: a `<matrix>`'s writes its entries (ADR 0060), a
     /// formula the leaf it is solved for ([`Self::solves`]). Not a lowered
-    /// math's `blank`, made while its value is missing, nor, unsimplified,
-    /// one reference `lone`, which stands for what it names.
-    pub fn writes_through(self, blank: bool, lone: bool) -> bool {
+    /// math's `blank`, made while its value is missing.
+    pub fn writes_through(self, blank: bool) -> bool {
         match self {
             Post::Matrix { .. } => true,
-            Post::None => !blank && !lone,
+            Post::None => !blank,
             _ => self.solves() && !blank,
         }
     }
@@ -1983,7 +1982,7 @@ impl SymKind {
             } => u64::MAX,
             // A `<math>` of maths and references writes the one it is
             // solved for, each entry of a tuple on its own.
-            SymKind::Instantiate { post, .. } if post.writes_through(false, false) => u64::MAX,
+            SymKind::Instantiate { post, .. } if post.writes_through(false) => u64::MAX,
             _ => 0,
         }
     }
