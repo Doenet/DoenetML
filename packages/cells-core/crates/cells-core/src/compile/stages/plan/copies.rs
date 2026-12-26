@@ -1389,6 +1389,18 @@ impl<'a> Planning<'a> {
             .then_some(Referent::Path(p, rt, re))
     }
 
+    /// [`Self::extend_referent`] of an element made as `copy` says: for an
+    /// unlinked copy, a clone in a copied container too (`$h.m`, `h` a
+    /// copied paragraph), which is read through to what it was cloned from,
+    /// so the copy holds a value of its own (COPIES-1.1, #4438).
+    fn copied_referent(&mut self, t: TemplateId, copy: CopyKind, p: RefId) -> Option<Referent> {
+        self.extend_referent(t, p).or_else(|| {
+            let r = (self.rd.plan_elem_target(&self.ar, t, p)).filter(|_| copy.unlinked())?;
+            let ((wt, w), _) = self.clones.origin(t, r)?;
+            (self.rd.own_row(wt, w).node != NodeId::NONE).then_some(Referent::Here(r))
+        })
+    }
+
     /// What copy `e` copies, where that is a clone in this template
     /// (`<number copy="$h.n"/>`, `h` a copied paragraph) and `e` writes
     /// nothing of its own: the clone.
@@ -1557,7 +1569,8 @@ impl<'a> Planning<'a> {
         // iteration's `valueName`) holds no state of its own: it reads it
         // as a bare extend does; so does a copy of a reference that names
         // nothing, whose error is at the reference (DIAGNOSTICS-2.7).
-        let bare = !copy.unlinked() || extend.is_some_and(|p| self.extend_referent(t, p).is_none());
+        let bare =
+            !copy.unlinked() || extend.is_some_and(|p| self.copied_referent(t, copy, p).is_none());
         // Its value is written at no one place, and it is not one that
         // `copied_value` seeds: a record of it would hold the defaults. A
         // math's is read from its expression.
@@ -1730,7 +1743,7 @@ impl<'a> Planning<'a> {
         }
         let (record, referent, inherited) = match extend {
             Some(p) => {
-                let r = self.extend_referent(t, p).ok_or_else(|| {
+                let r = self.copied_referent(t, copy, p).ok_or_else(|| {
                     Error::Unsupported(format!(
                         "attributes or children on an extend of '${}', which names no element; a bare extend of it works",
                         self.ar.ref_display(self.rd.dast, p)
@@ -2213,7 +2226,10 @@ impl<'a> Planning<'a> {
             };
             let row = self.rd.referent_row(rt, re);
             if paths.is_empty() {
-                out.bases.push(re);
+                // A clone has no node of its own.
+                if row.node != NodeId::NONE {
+                    out.bases.push(re);
+                }
             } else if row.node != NodeId::NONE {
                 let at = WrittenAt {
                     t: rt,
@@ -2239,7 +2255,7 @@ impl<'a> Planning<'a> {
                         || ((!row.component_type.container() || copy.unlinked())
                             && self.ar.refs[np.index()].prop.is_none())
                 })
-                .and_then(|np| self.extend_referent(rt, np))
+                .and_then(|np| self.copied_referent(rt, copy, np))
                 .filter(|&r| {
                     let (nt, ne) = match r {
                         Referent::Here(x) => (rt, x),
@@ -2398,13 +2414,15 @@ impl Planning<'_> {
     /// The map of the unlinked copy that made `(t, e)`, itself one or in
     /// one: what is written on its source and names what was copied with
     /// it names the copy's (COPIES-1.4).
-    fn copy_map(&self, (t, e): (TemplateId, ElemId)) -> Option<CopyMap> {
+    fn copy_map(&self, at: (TemplateId, ElemId)) -> Option<CopyMap> {
+        self.map_around(at).filter(|m| m.unlinked).cloned()
+    }
+
+    /// The map of the copy or extend that is `at`, or that `at` is a clone
+    /// in.
+    fn map_around(&self, (t, e): (TemplateId, ElemId)) -> Option<&CopyMap> {
         let root = self.clones.of.get(&(t, e)).map_or(e, |&(_, root)| root);
-        self.clones
-            .maps
-            .get(&(t, root))
-            .filter(|m| m.unlinked)
-            .cloned()
+        self.clones.maps.get(&(t, root))
     }
 
     /// The map of step `k` of `links`, from a copy up to what it reads: an
@@ -2413,7 +2431,7 @@ impl Planning<'_> {
     fn link_map(&self, links: &[CopyLink], k: usize) -> Option<CopyMap> {
         let at = links[k].at;
         self.copy_map(at).or_else(|| {
-            let map = self.clones.maps.get(&at)?;
+            let map = self.map_around(at)?;
             (links[..k].iter())
                 .any(|l| self.copy_map(l.at).is_some())
                 .then(|| map.clone())
@@ -2441,9 +2459,9 @@ impl Planning<'_> {
         e: ElemId,
         p: RefId,
     ) -> Option<Vec<AttrSite>> {
-        let ty = self.rd.own_row(t, e).planned_as;
+        let (ty, copy) = (self.rd.own_row(t, e).planned_as, self.rd.own_row(t, e).copy);
         let mut sites = vec![self.own_site(t, e)];
-        let first = self.extend_referent(t, p)?;
+        let first = self.copied_referent(t, copy, p)?;
         let mut paths: Vec<RefId> = Vec::new();
         let mut links = Vec::new();
         let mut from = (t, e);
@@ -2463,18 +2481,21 @@ impl Planning<'_> {
                 break;
             }
             let row = self.rd.referent_row(rt, re);
-            sites.push(AttrSite {
-                t: rt,
-                e: re,
-                node: row.node,
-                scope: row.name_scope,
-                paths: paths.clone(),
-                links: links.clone(),
-            });
+            // A clone writes nothing: what it was cloned from does.
+            if row.node != NodeId::NONE {
+                sites.push(AttrSite {
+                    t: rt,
+                    e: re,
+                    node: row.node,
+                    scope: row.name_scope,
+                    paths: paths.clone(),
+                    links: links.clone(),
+                });
+            }
             let next = row
                 .extend
                 .filter(|&np| self.ar.refs[np.index()].prop.is_none())
-                .and_then(|np| self.extend_referent(rt, np))
+                .and_then(|np| self.copied_referent(rt, copy, np))
                 .filter(|&r| {
                     let (nt, ne) = match r {
                         Referent::Here(x) => (rt, x),
