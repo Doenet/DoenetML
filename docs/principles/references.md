@@ -2704,8 +2704,8 @@ expectedFailures:
             - 'no info at "$r2[1].P.x"'
             - 'no info at "$r1[1].P.x"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013), #3793, #4646"
-        reason: "the infos stay once the repeats have items; to is ignored, so from 3 to 5 in 2 gives 3, 4; $g4.r1 names the second repeat's points"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the infos stay once the repeats have items"
         fails:
             - 'unexpected info doenet-i0054 at "$r2[1].P.x"'
             - 'unexpected info doenet-i0054 at "$r1[1].P.x"'
@@ -2815,17 +2815,6 @@ expect:
 steps:
     - { do: typeMath, name: k, value: "1", expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|2|3" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|1|3" }, { name: q2, shows: "a1, a2, a3|a2|a2|a1, a2, a3" }] } }
-expectedFailures:
-    cells:
-        ref: "#3881, #3893, #4742, #4745"
-        reason: "a repeat made through an index a reader enters is refused (cells-banned)"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
-            - 'after step 1 (typeMath): q shows'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
-            - 'after step 2 (setBoolean): q shows'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
 ```
 
 ```yaml case

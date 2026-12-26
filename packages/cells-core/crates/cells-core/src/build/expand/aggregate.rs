@@ -46,6 +46,9 @@ impl<'c> Builder<'c> {
             }
         }
         for (c, steps) in stepped {
+            if self.comp_instance[c.index()].is_none() {
+                continue;
+            }
             self.credit(c);
             self.completed(c, &steps);
         }

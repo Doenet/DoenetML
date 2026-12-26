@@ -416,7 +416,7 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     }
     for p in t.prop_defs() {
         match p.from {
-            PropFrom::Attribute | PropFrom::AttributeOr { .. } => {
+            PropFrom::Attribute => {
                 add(p.attr.unwrap_or(p.name), None);
             }
             // A hold flag (`fixed`, `fixLocation`) is its own attribute

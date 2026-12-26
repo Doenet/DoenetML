@@ -38,7 +38,6 @@ enum DeclaredSource {
     Attribute,
     Children,
     Computed(OpSpec, &'static [DeclaredArg]),
-    AttributeOr(&'static str),
     ByPlanner,
     Aggregate(Aggregate),
     Anchor(u8),
@@ -160,11 +159,6 @@ const fn same(a: &str, b: &str) -> bool {
         i += 1;
     }
     true
-}
-
-/// Given by the attribute of the same name, else an alias of the prop `or`.
-pub(super) const fn attr_or(name: &'static str, or: &'static str) -> Prop {
-    prop_from(name, f64::NAN, DeclaredSource::AttributeOr(or))
 }
 
 /// Given by the element's children: a literal, one reference, or math.
@@ -480,9 +474,6 @@ pub(super) const fn props<const N: usize>(table: [Prop; N]) -> [PropDef; N] {
             DeclaredSource::Display => PropFrom::Display,
             DeclaredSource::Hold => PropFrom::Hold,
             DeclaredSource::Style => PropFrom::Style,
-            DeclaredSource::AttributeOr(or) => PropFrom::AttributeOr {
-                alias: row(&out, or) as u8,
-            },
             DeclaredSource::Computed(op, args) => {
                 assert!(args.len() <= MAX_ARGS, "too many args");
                 let mut resolved = [ArgFrom::Prop(0); MAX_ARGS];
@@ -1478,7 +1469,7 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// misspelling does not compile.
 ///
 /// A prop is `name: source`, the source one of `by_planner`, `children`,
-/// `attr(default)`, `attr_or(other)`, `choice(choices)` (a presentation
+/// `attr(default)`, `choice(choices)` (a presentation
 /// setting, ADR 0089), `echo(default)` (an attribute read back as a prop,
 /// ADR 0124), `computed(op, [args])`,
 /// `aggregate(op, collection)`, `anchor(coord)` or `list_len` (how many
@@ -2719,9 +2710,6 @@ macro_rules! component {
     (@prop anchor $name:ident ($coord:expr)) => {
         $crate::components::define::anchor(stringify!($name), $coord)
     };
-    (@prop attr_or $name:ident ($or:ident)) => {
-        $crate::components::define::attr_or(stringify!($name), stringify!($or))
-    };
     (@prop aggregate $name:ident ($op:ident { $($f:tt)* }, $over:ident)) => {
         $crate::components::define::aggregate(
             stringify!($name),
@@ -2766,7 +2754,7 @@ macro_rules! component {
     (@prop $other:ident $name:ident $($rest:tt)*) => {
         compile_error!(concat!(
             "component!: prop `", stringify!($name), "` has source `", stringify!($other),
-            "`; a source is by_planner, children, attr(default), attr_or(other), choice(choices), echo(default), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
+            "`; a source is by_planner, children, attr(default), choice(choices), echo(default), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
         ))
     };
 }

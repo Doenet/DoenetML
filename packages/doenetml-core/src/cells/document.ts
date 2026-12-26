@@ -40,7 +40,7 @@ import {
     type ReferenceSites,
 } from "./bridge/showReference";
 import { stateReport } from "./bridge/stateReport";
-import { boundToNumber, numberTyped, parseTypedLatex } from "./bridge/actions";
+import { numberTyped, parseTypedLatex } from "./bridge/actions";
 import { NONE } from "./bridge/table";
 import { vertexCells } from "./bridge/items";
 import {
@@ -580,6 +580,13 @@ export class CellsDocument implements DoenetDocument {
                 continue;
             }
             if ("actions" in write) {
+                if (write.refused) {
+                    refusedChanges.push({
+                        component: change.component,
+                        prop: change.prop,
+                        reason: write.refused,
+                    });
+                }
                 write.actions.forEach((action, k) =>
                     acts.push({
                         component: change.component,
@@ -1281,7 +1288,12 @@ export class CellsDocument implements DoenetDocument {
     ):
         | { pairs: [number, number][]; points: boolean }
         | { act: { action: string; args: () => number[] } }
-        | { actions: string[]; arg: () => number; latex?: () => number }
+        | {
+              actions: string[];
+              arg: () => number;
+              latex?: () => number;
+              refused?: RefusalReason;
+          }
         | { reason: RefusalReason } {
         const c = bridge._componentById.get(component);
         if (c === undefined || c === NONE) {
@@ -1363,23 +1375,13 @@ export class CellsDocument implements DoenetDocument {
         // and its value that edit entered (`updateValue`), as the core says
         // (#3277), with the value encoded as its `immediateValue` holds it.
         // A math input's value given as LaTeX is what its editor holds,
-        // typed and entered as Enter enters it (#3597); as text, or bound
-        // to a number, a plain write of its expression.
+        // typed and entered as Enter enters it (#3597), as a number by one
+        // bound to a number (#3460); as text, a plain write.
         const typed =
             type === "mathInput" &&
             latexOf(value) !== undefined &&
             index === undefined;
-        // One bound to a number has no edit: LaTeX typed into it changes
-        // nothing until it is entered, as the cells bridge keeps it.
-        if (
-            typed &&
-            prop === "immediateValue" &&
-            boundToNumber(bridge.table, c)
-        ) {
-            return { pairs: [], points: false };
-        }
-        const typedAndEntered =
-            typed && prop === "value" && !boundToNumber(bridge.table, c);
+        const typedAndEntered = typed && prop === "value";
         const actions =
             index !== undefined
                 ? []
@@ -1399,7 +1401,18 @@ export class CellsDocument implements DoenetDocument {
             return edit === undefined ||
                 encodeValue(bridge, c, edit, value) === undefined
                 ? { reason: "invalidValue" }
-                : { actions, arg, ...(latex ? { latex } : {}) };
+                : {
+                      actions,
+                      arg,
+                      ...(latex ? { latex } : {}),
+                      // Entered into an input bound to a number, what is no
+                      // number is refused, and its edit is dropped: the
+                      // input shows its number again (INTERACTION-1.1).
+                      ...(typedAndEntered &&
+                      encodeValue(bridge, c, cells[0], value) === undefined
+                          ? { refused: "invalidValue" as const }
+                          : {}),
+                  };
         }
         // Opening a solution asks the host first (`revealSolution`).
         if (SOLUTIONS.has(type) && prop === "open" && value !== false) {
@@ -1828,6 +1841,9 @@ export class CellsDocument implements DoenetDocument {
             // So is `showFeedback`: the planners give no feedback without
             // it (#2993).
             showFeedback: this._display().showFeedback !== false,
+            // And `solutionDisplayMode`, which fixes every solution's
+            // `open` where the reader can't change it (#4529).
+            solutionDisplayMode: this._display().solutionDisplayMode,
         };
         this._unrestorable = undefined;
         const memory = this._core.memory();
