@@ -168,6 +168,10 @@ impl Dast {
         if self.kind.iter().any(|&k| k > NodeKind::Other as u8) {
             return Err("unknown node kind");
         }
+        // A row no node claims is walked too, by what reads the table whole.
+        if self.children.iter().any(|c| c.index() >= n_nodes) {
+            return Err("a child is out of order or out of range");
+        }
         let mut claims = Claims::default();
         // Each node's height: 1, or one more than its tallest child's.
         let mut height = vec![0u32; n_nodes];
