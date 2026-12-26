@@ -190,6 +190,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     };
     let min_width = super::min_component_width(&mut wiring, attrs.minComponentWidth);
+    super::Defaults::of(ctx).plan(&mut wiring, ports.displayDigits, ports.displaySmallAsZero);
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         focused: Wire::param(param::FOCUSED, 0.0),

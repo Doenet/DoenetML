@@ -1078,3 +1078,46 @@ fn choices_that_reference_maths_have_math_values() {
     common::set(&mut doc, "ci", "selectedIndex", 2.0);
     assert_eq!(common::text(&doc, "p"), "x^2");
 }
+
+/// `preselectChoice` starts a choice chosen where several may be too, the
+/// one shown at that place in a shuffled input; one that is a reference is
+/// followed until the reader chooses (choiceInput.preselect,
+/// INTERACTION-1.1), after which the reader's choice stays.
+#[test]
+fn a_preselected_choice_is_chosen_and_followed_until_the_reader_chooses() {
+    let load_with = |attrs: &str| {
+        load(&format!(
+            r#"<mathInput name="n" prefill="2"/><choiceInput name="ci" {attrs}><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput><p name="p">$ci.selectedIndices|$ci.selectedValues|$ci.valueChanged</p>"#
+        ))
+        .unwrap()
+    };
+    let doc = load_with(r#"selectMultiple preselectChoice="3""#);
+    assert_eq!(common::text(&doc, "p"), "3|c|false");
+    let doc = load_with(r#"selectMultiple preselectChoice="7""#);
+    assert_eq!(common::text(&doc, "p"), "||false");
+    let doc = load_with(r#"selectMultiple shuffleOrder preselectChoice="3""#);
+    assert!(common::text(&doc, "p").starts_with("3|"));
+    for multiple in [
+        r#"preselectChoice="$n""#,
+        r#"preselectChoice="$n+0""#,
+        r#"selectMultiple preselectChoice="$n""#,
+        r#"selectMultiple preselectChoice="$n+0""#,
+    ] {
+        let mut doc = load_with(multiple);
+        assert_eq!(common::text(&doc, "p"), "2|b|false", "{multiple}");
+        common::set(&mut doc, "n", "value", 3.0);
+        assert_eq!(common::text(&doc, "p"), "3|c|false", "{multiple}");
+        let ci = doc.resolve_path("ci").unwrap();
+        doc.act(ci, "updateSelectedIndices", &[3.0]);
+        common::set(&mut doc, "n", "value", 1.0);
+        assert!(
+            common::text(&doc, "p").starts_with("3|c|"),
+            "{multiple}: the reader chose it"
+        );
+        doc.act(ci, "updateSelectedIndices", &[2.0]);
+        assert_eq!(common::text(&doc, "p"), "2|b|true", "{multiple}");
+        doc.act(ci, "updateSelectedIndices", &[]);
+        common::set(&mut doc, "n", "value", 2.0);
+        assert_eq!(common::text(&doc, "p"), "||true", "{multiple}");
+    }
+}

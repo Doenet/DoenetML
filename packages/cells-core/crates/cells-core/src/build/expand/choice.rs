@@ -604,7 +604,10 @@ impl<'c> Builder<'c> {
         }
         // What a renderer reads through it goes by one index alone.
         let target = match self.index_cells(p, scope) {
-            Some(_) => self.chosen_component(index, items, p, self.root, scope)?,
+            Some(_) => {
+                let own = self.compiled.plans.extended_as(p);
+                self.chosen_component(index, items, p, self.root, scope, own)?
+            }
             None => Resolved::Chosen { index, items },
         };
         let w = match target {
@@ -621,7 +624,8 @@ impl<'c> Builder<'c> {
     /// The stand-in for whichever of `items` the cell `index` names, whole
     /// (`$r[$i]`, REFERENCES-1.3), made for `parent`; nothing among none.
     /// Refused where they are not each one component of one type whose
-    /// props are all it shows.
+    /// props are all it shows. Lists of one length are of the type `own`
+    /// where they are it (a `<sort>` a copied section holds).
     pub(super) fn chosen_component(
         &mut self,
         index: SlotId,
@@ -629,6 +633,7 @@ impl<'c> Builder<'c> {
         plan: RefId,
         parent: CompIdx,
         scope: ScopeId,
+        own: Option<ComponentType>,
     ) -> Result<Resolved> {
         let mut members = Vec::with_capacity(items.len());
         // Where each item stands among the members: nowhere for one that is
@@ -666,7 +671,9 @@ impl<'c> Builder<'c> {
             .collect();
         let shape = self.components.shape(first);
         let same = members.iter().all(|&m| self.components.shape(m) == shape);
-        let w = match shape.any_length().filter(|_| same) {
+        let one_len = same && lens.iter().all(|&n| n == lens[0]);
+        let any = shape.any_length().filter(|_| same);
+        let w = match any.filter(|_| !(one_len && own == Some(ty))) {
             // A list, as long as whichever it is.
             Some(ty) => {
                 let w = self.new_component(ty, StrId::NONE, parent, NodeId::NONE, scope, 0);
@@ -676,9 +683,7 @@ impl<'c> Builder<'c> {
                 self.n_public[w.index()] = n as u32;
                 w
             }
-            None if same && lens.iter().all(|&n| n == lens[0]) => {
-                self.stand_in(ty, &members, parent, scope)
-            }
+            None if one_len => self.stand_in(ty, &members, parent, scope),
             None => return Ok(Resolved::Chosen { index, items }),
         };
         let index = if members.len() < places.len() {

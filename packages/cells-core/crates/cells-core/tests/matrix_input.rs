@@ -7,7 +7,7 @@ mod common;
 
 use cells_core::components::ComponentType;
 use cells_core::testing::reference;
-use cells_core::testing::test_utils::load_unpruned;
+use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::{Child, CompIdx, Document};
 
 /// The components among `c`'s children.
@@ -160,4 +160,72 @@ fn its_boxes_are_disabled_while_it_is() {
     common::type_into(&mut doc, "u[1][1][1]", "q");
     assert_eq!(common::text(&doc, "u"), "[[q]]");
     assert_eq!(reference::check(&doc), None);
+}
+
+/// Its numbers show with 10 digits where it writes no display setting, as a
+/// math input's do and as the current core's, and so do a fraction input's;
+/// padded to them, and a small number is no zero. Bound, it has the same
+/// properties.
+#[test]
+fn its_numbers_show_ten_digits() {
+    for (input, want) in [
+        (
+            r#"<matrixInput name="i" prefill="3.14159"/>"#,
+            "[[3.14159]]",
+        ),
+        (
+            r#"<matrixInput name="i" prefill="3.14159" padZeros/>"#,
+            "[[3.141590000]]",
+        ),
+        (
+            r#"<matrixInput name="i" prefill="3.14159" displayDigits="4"/>"#,
+            "[[3.142]]",
+        ),
+        (
+            r#"<matrixInput name="i" prefill="3.14159" displayDecimals="1"/>"#,
+            "[[3.1]]",
+        ),
+        (
+            r#"<matrixInput name="i" defaultEntry="3.14159"/>"#,
+            "[[3.14159]]",
+        ),
+        (r#"<matrixInput name="i" bindValueTo="$b"/>"#, "[[3.14159]]"),
+        (
+            r#"<fractionInput name="i" prefillNumerator="3.14159" prefillDenominator="x"/>"#,
+            "3.14159/x",
+        ),
+        (r#"<fractionInput name="i" bindValueTo="$c"/>"#, "3.14159/x"),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><matrix name="b"><row>3.14159</row></matrix><math name="c">3.14159/x</math></setup>{input}<p name="p">$i|$i.text</p>"#
+        ))
+        .unwrap();
+        let shown = common::text(&doc, "p").replace(' ', "");
+        assert_eq!(shown, format!("{want}|{want}"), "{input}");
+    }
+    let doc = load(
+        r#"<matrix name="b"><row>1.23456 x</row><row>3 4</row></matrix><matrixInput name="i" bindValueTo="$b"/><p name="p">$i.rows[1]|$i.columns[2]|$i.rows[1][1]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "[[1.23456, x]]|[[x], [4]]|1.23456");
+}
+
+/// A prefill or default entry of several values is an error at the
+/// attribute, which is as if not written (LISTS-1.7, DIAGNOSTICS-2.8).
+#[test]
+fn a_prefill_of_several_values_is_an_error() {
+    for input in [
+        r#"<matrixInput name="i" prefill="(1,2),(3,4)"/>"#,
+        r#"<matrixInput name="i" defaultEntry="1,2"/>"#,
+        r#"<fractionInput name="i" prefillNumerator="1,2"/>"#,
+        r#"<fractionInput name="i" prefillDenominator="1,2"/>"#,
+    ] {
+        let doc = load(input).unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter().map(|d| d.code))
+            .filter(|c| !c.starts_with("doenet-a"))
+            .collect();
+        assert_eq!(errors, ["doenet-e0098"], "{input}");
+    }
+    let doc = load(r#"<matrixInput prefill="((1,2),(3,4))"/>"#).unwrap();
+    assert!(doc.diagnostics().iter().all(|d| d.code != "doenet-e0098"));
 }
