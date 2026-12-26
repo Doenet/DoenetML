@@ -300,7 +300,7 @@ impl<'c> Stamp<'c> {
                         rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
                     }) =>
             {
-                match self.chosen_component(at, &label, t, Some(Comp::Made(m))) {
+                match self.chosen_component(at, &label, t, Some(Comp::Made(m)), None) {
                     at @ At::Chosen { .. } => (at, label),
                     at => (at, Label::new()),
                 }
@@ -1263,9 +1263,23 @@ impl<'c> Stamp<'c> {
                 }
             }
             (_, Some(p)) => {
-                let (at, _, _) = self.resolve(p, t);
+                let (at, _, label) = self.resolve(p, t);
                 let referent = match at {
                     At::Missing => None,
+                    at @ At::Chosen { .. } => {
+                        if let Some(w) = self.extended_component(at, p, t, &label) {
+                            let (shape, n) = (self.shape(w), self.n_public(w));
+                            for k in 1..=shape.list_len(n) {
+                                let at = |j| shape.list_slot(n, k, j).map(|pi| self.slot(w, pi));
+                                let xy = [at(0), at(1)];
+                                let ty = Role::ListPoint.ty();
+                                let pt = self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias);
+                                self.made_point(pt, &xy, &label);
+                                kids.push(Comp::Made(pt));
+                            }
+                        }
+                        None
+                    }
                     at => self.single_component(at),
                 };
                 if let Some(referent) = referent {

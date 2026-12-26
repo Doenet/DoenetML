@@ -1445,6 +1445,7 @@ impl Outlining<'_> {
                     )?;
                     self.clone_stops.insert((t, ne), stop);
                     let ep = self.reference_to_original(ft, c, path);
+                    self.refuse_draws_by_index(ep, &self.outlined(ft).elems[c.index()].body)?;
                     let copy = self.outlined(t).elems[root.index()].copy;
                     // A clone in an answer copy that writes content of its
                     // own is read as its original's DoenetML, beside that
@@ -3054,8 +3055,9 @@ impl Outlining<'_> {
             let group_shown = matches!(el.body, Body::Plain)
                 && owner.is_none_or(|o| {
                     let ty = self.outlined(t).elems[o.index()].component_type;
-                    // The document shows its children too (REFERENCES-1.2).
-                    ty.container() || ty.plays(Role::Root)
+                    // The document shows its children too (REFERENCES-1.2),
+                    // and a piecewise function takes a group's functions.
+                    ty.container() || ty.plays(Role::Root) || ty.plays(Role::PiecewiseFunction)
                 });
             // So is a `<sort>` or `<shuffle>` of components (LISTS-2.5),
             // whose children are those it shows.

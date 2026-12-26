@@ -9,11 +9,11 @@
 //! passed through in that function's own variables.
 
 use crate::compile::api::*;
+use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::components::values::curve::{
     self as function, domain_of, formula_binds, n_variables, plan_domains, written_variables,
 };
-use crate::components::{ComponentType, Role};
 use crate::error::{Error, Result};
 use crate::program::Post;
 
@@ -248,7 +248,9 @@ fn plan_function(
     }
     let (toks, _) = ctx.math_tokens(&nodes)?;
     if let [Token::Cell(p)] = toks[..]
-        && let Some(named) = ctx.reference_type(p)?.filter(|t| names_function(*t))
+        && let Some(named) = ctx
+            .reference_type(p)?
+            .filter(|&t| t.is_function() && has_prop(t, "variablesExpr"))
     {
         let mut prop = |name: &'static str| -> Result<Wire> {
             Ok(if has_prop(named, name) {
@@ -403,14 +405,6 @@ fn warn_one_output(ctx: &mut PlanCtx<'_, '_>, field: Field, ty: ComponentType) {
 /// Whether `ty` has a prop `name`.
 fn has_prop(ty: ComponentType, name: &str) -> bool {
     ty.prop_defs().iter().any(|d| d.name == name)
-}
-
-/// Whether a component of type `ty` is a function: a `<function>`, a
-/// derivative or a piecewise function.
-fn names_function(ty: ComponentType) -> bool {
-    ty.plays(Role::Function)
-        || ty.plays(Role::PiecewiseFunction)
-        || (has_prop(ty, "numOutputs") && has_prop(ty, "variablesExpr"))
 }
 
 #[cfg(all(test, feature = "testing"))]
