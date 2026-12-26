@@ -3705,7 +3705,7 @@ expectedFailures:
             - 'after the load: shows'
     cells:
         ref: "#4900"
-        reason: "the graph is made with what is written in it, and the reference is a warning"
+        reason: "the graph is made with what is written in it, its box after it, and the name in it is found"
         fails:
             - 'after the load: shows'
 ```
