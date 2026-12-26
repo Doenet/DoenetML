@@ -366,10 +366,10 @@ fn entry_own_hidden(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<bo
         return Some(shows_hidden(r, source, depth + 1));
     }
     let &(mut of, j) = doc.components.hidden_with.get(&row)?;
-    // A `<group>`'s hide is around the entry, the one component in it
-    // (INHERITANCE-2.4).
-    while doc.component_type(of).plays(crate::components::Role::Group) {
-        of = component_children(doc, of).next()?;
+    // The hide of a `<group>` or a conditional is around the entry, the one
+    // component in it (INHERITANCE-2.4).
+    while let Some(inner) = held_by(r, of) {
+        of = inner;
     }
     if doc.component_type(of).entry_row().is_none() {
         return Some(hidden_by_hide(r, of));
@@ -417,7 +417,7 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
         Some(_) => operand_shown(r, row, 0),
         None => giver(r, row, 0),
     }) {
-        return hidden_by_hide(r, of);
+        return shows_hidden(r, of, 0);
     }
     slot.and_then(|slot| cells.get(slot).copied())
         .is_some_and(|cell| {
@@ -429,6 +429,29 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
 /// The component children of `c`, in order.
 fn component_children(doc: &Document, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
     doc.component_children(c)
+}
+
+/// The component `<group>` `c` of one holds, or the one alone in the case
+/// conditional `c` shows, or in case `c`. None for any other, and for a case
+/// with text.
+fn held_by(r: &mut Reader<'_>, c: CompIdx) -> Option<CompIdx> {
+    let doc = r.doc;
+    let ty = doc.component_type(c);
+    if ty.plays(crate::components::Role::Group) {
+        return component_children(doc, c).next();
+    }
+    let case = match ty.tag() {
+        "case" => c,
+        "conditionalContent" => component_children(doc, c).find(|&k| r.num(k, "active") == 1.0)?,
+        _ => return None,
+    };
+    let mut held = doc
+        .children(case)
+        .filter(|k| !matches!(k, Child::Text(t) if t.trim().is_empty()));
+    match (held.next(), held.next()) {
+        (Some(Child::Component(k)), None) => Some(k),
+        _ => None,
+    }
 }
 
 /// The component whose value row `row` of a list that orders its operands
@@ -447,11 +470,24 @@ fn operand_shown(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<(Comp
         return None;
     }
     let at = order as usize - 1;
-    let (of, None) = (*operands.get(at)?)? else {
-        return None;
-    };
     let around = doc.components.operand_around.get(&(list, at as u32));
-    Some((of, around.is_some_and(|&c| hidden_by_hide(r, c))))
+    let of = match (*operands.get(at)?)? {
+        (of, None) => of,
+        // The entry a conditional gives, in the list the parser makes of it.
+        (of, Some(j)) => {
+            let made = component_children(doc, of).nth(j as usize)?;
+            let (of, hidden) = giver(r, made, depth + 1).unwrap_or((made, false));
+            return Some((of, hidden || around.is_some_and(|&c| hidden_by_hide(r, c))));
+        }
+    };
+    let mut hidden = around.is_some_and(|&c| hidden_by_hide(r, c));
+    // What stands for a conditional is what its case holds.
+    let mut of = around.and_then(|&c| held_by(r, c)).unwrap_or(of);
+    while let Some(inner) = held_by(r, of) {
+        hidden = hidden || hidden_by_hide(r, of);
+        of = inner;
+    }
+    Some((of, hidden))
 }
 
 /// Whether type `ty` is a list over a value.
@@ -551,11 +587,22 @@ fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, boo
         }
         return None;
     }
+    if ty.tag() == "conditionalContent"
+        && let Some(k) = held_by(r, c)
+    {
+        let (of, around) = given_by(r, k, j)?;
+        return Some((of, around || hidden_by_hide(r, c)));
+    }
     if *j == 0 {
         return Some((c, false));
     }
     *j -= 1;
     None
+}
+
+/// [`hidden_by_hide`] for the document's own text, which records no reads.
+pub(crate) fn hides(doc: &Document, c: CompIdx) -> bool {
+    hidden_by_hide(&mut Reader::new(doc, Rc::from([]), Rc::default()), c)
 }
 
 /// Whether `c` is hidden by its `hide`: the nearest of it and its
@@ -571,7 +618,12 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         && is_tag(doc, p, "collect")
     {
         let v = r.kept_prop(p, "hide").unwrap_or(f64::NAN);
-        if !v.is_nan() && v != 0.0 {
+        // A constant one whose collect only a list reads is as written.
+        let written = || {
+            doc.attr_text(p, "hide")
+                .is_some_and(|t| t.trim().is_empty() || t.trim().eq_ignore_ascii_case("true"))
+        };
+        if (!v.is_nan() && v != 0.0) || (v.is_nan() && written()) {
             return true;
         }
     }
@@ -641,10 +693,9 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         {
             return true;
         }
-        // Or while the component in a `<group>` of one is.
-        while doc.component_type(of).plays(crate::components::Role::Group)
-            && let Some(inner) = component_children(doc, of).next()
-        {
+        // Or while the component in a `<group>` of one, or in the case
+        // shown, is.
+        while let Some(inner) = held_by(r, of) {
             of = inner;
             if hidden_by_hide(r, of) {
                 return true;
