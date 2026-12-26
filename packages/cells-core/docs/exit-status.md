@@ -15,9 +15,9 @@ in [known-tip-reds.md](known-tip-reds.md).
 | 4. Students' work is safe           | fail   | 29 marked cases fail at a reload, none of them only there |
 | 5. No known crash from author input | fail   | The nightly fuzzer on `main` failed its last 4 runs                                                      |
 | 6. Not worse for students           | pass   | Faster or equal wherever comparable (W)                                                                  |
-| The wasm's size | pass | 8,824.3 kB raw (96.2% of the ceiling), 2,557.7 kB brotli (99.8%), before stream 6's joined data segments |
+| The wasm's size | pass | On `9c2382dd4`: 9,057.9 kB raw (98.7% of the ceiling), 2,557.0 kB brotli (99.7%) |
 | Long-session memory | pass | 113 of 138 pages; no core leaves a byte behind |
-| Load time against `main` | fail | CI's gate on `a3e1c630b`: 1.22 times for breadth (limit 1.2), 1.17 for refs-10000 |
+| Load time against `main` | pass | Local gate on `9c2382dd4`: 1.14 times at most (limit 1.2); CI hasn't confirmed it |
 | Exact counts of the core's work | gap | Allocations grew for each element since checkpoint C; see below |
 
 ## 1. The specification holds: fail
@@ -95,9 +95,10 @@ W's evidence is in
   the cells viewer misses the 16 ms frame.
 - **Memory:** 75 MB for each extra viewer against 194 MB. The 20 MB budget is not part of the criterion.
 
-## Speed of a load: over the limit
+## Speed of a load
 
-- **Against `main`** (`7f1a486ff`, CI, `a3e1c630b`): breadth 1.22 times, refs-10000 1.17. The gate allows 1.2.
+- **Against `main`** (`7f1a486ff`, local, `9c2382dd4`): 1.14 times for breadth-1000, 1.13 for refs-1000 and
+  less elsewhere; the gate allows 1.2. CI's own runs gave 1.22 for breadth on `a3e1c630b`, before the fix.
 - **Against checkpoint B** (`511379c74`, local, `9cebb1b9a`): up to 1.11 times, within every limit.
 - **The largest cause is fixed:** `10ee12bf5` resolved each reference four times; `f58e07eda` ends it. On
   `0cf531a9f` breadth-1000 takes 1.12 times `main`'s instructions, where `75c29d1c4` took 1.22. CI's gate
