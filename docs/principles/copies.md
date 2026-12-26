@@ -608,7 +608,7 @@ steps:
 ```
 
 ```yaml case
-name: each copy of a module draws its own number, and a copyWithState of one keeps its
+name: each copy of a module draws its own number, and a copyWithState of one keeps that copy's number
 principle: PLACEMENT-1.3
 doenetML: |
     <setup><module name="m"><p name="v"><selectFromSequence from="1" to="1000000"/></p></module></setup>
