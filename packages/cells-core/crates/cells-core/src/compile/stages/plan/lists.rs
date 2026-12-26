@@ -1970,6 +1970,9 @@ impl<'a> Planning<'a> {
                                 {
                                     k
                                 }
+                                // A group that holds nothing is no item
+                                // (LISTS-2.4).
+                                Splice::Value if self.empty_group(t, *q) => 0,
                                 Splice::Value => one(*q, visiting),
                                 Splice::Nothing => 1,
                                 Splice::Entries(k) => k,

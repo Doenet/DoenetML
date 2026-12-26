@@ -1471,3 +1471,39 @@ fn a_list_input_bound_to_a_list_of_a_live_length_writes_each_entry() {
         assert_eq!(common::text(&doc, "p"), after, "{list}");
     }
 }
+
+/// A group that holds nothing is no item, and a list input bound to a list
+/// of them holds none, not a number that is none (LISTS-2.4, ACTIONS-1.4).
+#[test]
+fn a_list_input_bound_to_a_list_of_empty_groups_is_empty() {
+    for list in [
+        r#"<list name="g" type="math"><group/></list>"#,
+        r#"<list name="g" type="number"><group/><group/></list>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"{list}<mathInput list name="i">$g</mathInput><p name="p">$g|$i|$g.numItems|$i.numDimensions</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), "||0|0", "{list}");
+        common::type_into(&mut doc, "i", "7, 8");
+        assert_eq!(common::text(&doc, "p"), "||0|0", "{list}");
+    }
+}
+
+/// One bound to a list as long as what a conditional shows writes an entry
+/// of as many to it (#4273).
+#[test]
+fn a_list_input_bound_to_a_list_with_a_conditional_writes_what_it_shows() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><list name="l" type="number"><conditionalContent><case condition="$b"><number>1</number></case></conditionalContent><number>5</number></list><mathInput list name="i">$l</mathInput><p name="p">$l|$i</p>"#,
+    )
+    .unwrap();
+    let mut seen = vec![common::text(&doc, "p")];
+    common::type_into(&mut doc, "i", "8, 9");
+    seen.push(common::text(&doc, "p"));
+    common::type_into(&mut doc, "i", "7");
+    seen.push(common::text(&doc, "p"));
+    common::set(&mut doc, "b", "value", 1.0);
+    seen.push(common::text(&doc, "p"));
+    assert_eq!(seen, ["5|5", "5|5", "7|7", "1, 7|1, 7"]);
+}
