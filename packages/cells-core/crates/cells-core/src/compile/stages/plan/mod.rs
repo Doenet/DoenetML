@@ -1490,8 +1490,10 @@ impl<'a> Planning<'a> {
         let written_list = crate::components::ComponentType::from_tag(d.str(row.node))
             .is_some_and(|w| w.def().children.kind == ChildrenKind::List);
         // A sort or a shuffle makes its items itself: an extend is the same
-        // items, and takes no more.
-        let orders = ty.resolve_prop("componentOrder").is_some();
+        // items, and takes no more; a piecewise function is made of the
+        // functions in it, as they are.
+        let orders = ty.resolve_prop("componentOrder").is_some()
+            || ty.plays(crate::components::Role::PiecewiseFunction);
         // A list's `type` decides how its entries are read, which an extend,
         // the same list again, can't change: an error at it, even naming
         // the source's type (LISTS-2.8, #3075).

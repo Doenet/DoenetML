@@ -1237,7 +1237,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         });
         return Ok(wiring);
     }
-    let (expr, parts) = if is_function {
+    let (expr, mut parts) = if is_function {
         let wrote_variable = written.iter().any(Option::is_some);
         // Its children one function (`<function>$f</function>`): in that
         // function's variable and on its domain, unless it writes its own.
@@ -1310,6 +1310,14 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             (None, None) => unreachable!("a derivative is of a function or of its formula"),
         }
     };
+    // A derivative's own `domain` stands for its function's.
+    if !is_function {
+        let (domain, given) = plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
+        if given {
+            parts.domain = domain;
+            parts.plain = false;
+        }
+    }
     let [xmin, xmax, samples] = function_curve(
         ctx,
         &mut wiring,

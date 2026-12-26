@@ -2218,7 +2218,7 @@ impl<'c> Builder<'c> {
                         rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
                     }) =>
             {
-                self.chosen_component(index, items, plan, idx, scope)?
+                self.chosen_component(index, items, plan, idx, scope, None)?
             }
             target => target,
         };

@@ -24,8 +24,11 @@ fn a_change_to_a_value_named_beside_others_lands_on_it() {
                     r#"<setup>{given}</setup><repeat name="r" for="{of}" valueName="v">{bound}</repeat><p name="p">$n</p>"#
                 ))
                 .unwrap();
-                let named = |d: &cells_core::Diagnostic| d.code == "doenet-w0223";
-                assert!(!doc.diagnostics().iter().any(named), "{given} {of}");
+                // No word that the target takes no write.
+                let refused = |d: &cells_core::Diagnostic| {
+                    d.kind == cells_core::DiagnosticKind::Error || d.code == "doenet-w0223"
+                };
+                assert!(!doc.diagnostics().iter().any(refused), "{given} {of}");
                 if bound.starts_with("<mathInput") {
                     type_into(&mut doc, "r[2].i", "7");
                 } else {

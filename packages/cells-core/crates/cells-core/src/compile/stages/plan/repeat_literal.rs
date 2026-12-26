@@ -697,9 +697,8 @@ impl Planning<'_> {
         let named = named
             .into_iter()
             .map(|p| {
-                let mut plan = self.ar.refs[p?.index()].clone();
-                plan.hops += 1;
-                plan.steps = plan.steps.iter().map(|s| s.shifted(1)).collect();
+                let plan = self.ar.refs[p?.index()].clone();
+                let mut plan = self.ar.one_down(&plan);
                 plan.node = NodeId::NONE;
                 Some(self.ar.push_ref(plan))
             })

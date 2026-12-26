@@ -300,7 +300,7 @@ impl<'c> Stamp<'c> {
                         rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
                     }) =>
             {
-                match self.chosen_component(at, &label, t, Some(Comp::Made(m))) {
+                match self.chosen_component(at, &label, t, Some(Comp::Made(m)), None) {
                     at @ At::Chosen { .. } => (at, label),
                     at => (at, Label::new()),
                 }
@@ -1264,6 +1264,10 @@ impl<'c> Stamp<'c> {
             }
             (_, Some(p)) => {
                 let (at, _, _) = self.resolve(p, t);
+                // One among several by an index from a value is refused.
+                if matches!(at, At::Chosen { .. }) {
+                    self.stand_at(t, e);
+                }
                 let referent = match at {
                     At::Missing => None,
                     at => self.single_component(at),
