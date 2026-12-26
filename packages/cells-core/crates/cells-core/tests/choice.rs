@@ -957,7 +957,7 @@ fn an_input_in_a_case_in_a_list_is_an_error_and_a_blank() {
             "＿",
         ),
         (
-            r#"<list type="text"><conditionalContent><case condition="false">b</case><else><textInput/></else></conditionalContent> <text>a</text></list>"#,
+            r#"<list type="text"><conditionalContent><case condition="false"><text>b</text></case><else><textInput/></else></conditionalContent> <text>a</text></list>"#,
             "＿, a",
         ),
         (
