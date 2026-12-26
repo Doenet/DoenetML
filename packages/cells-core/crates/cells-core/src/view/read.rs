@@ -417,7 +417,7 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
         Some(_) => operand_shown(r, row, 0),
         None => giver(r, row, 0),
     }) {
-        return shows_hidden(r, of, 0);
+        return hidden_by_hide(r, of);
     }
     slot.and_then(|slot| cells.get(slot).copied())
         .is_some_and(|cell| {
@@ -476,7 +476,7 @@ fn operand_shown(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<(Comp
         // The entry a conditional gives, in the list the parser makes of it.
         (of, Some(j)) => {
             let made = component_children(doc, of).nth(j as usize)?;
-            let (of, hidden) = giver(r, made, depth + 1).unwrap_or((made, false));
+            let (of, hidden) = giver(r, made, depth + 1)?;
             return Some((of, hidden || around.is_some_and(|&c| hidden_by_hide(r, c))));
         }
     };

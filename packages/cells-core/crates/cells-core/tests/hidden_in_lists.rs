@@ -62,3 +62,63 @@ fn a_text_of_a_list_with_a_repeat_in_it_has_each_entry() {
     assert_eq!(text(&doc, "p"), "1, 2, 7, 3, 4");
     assert_eq!(text(&doc, "q"), "1, 2, 3");
 }
+
+/// A choice's text is what the choice shows: what a repeat hides, with it or
+/// by an item's own, is not in it (LISTS-1.5, #4502).
+#[test]
+fn a_choices_text_leaves_out_what_a_repeat_hides() {
+    for (list, items, shown) in [
+        (
+            "list",
+            r#"<repeat hide for="1 2" valueName="v"><number>$v</number></repeat><number>3</number>"#,
+            "3",
+        ),
+        (
+            "sort",
+            r#"<repeat hide for="1 2" valueName="v"><number>$v</number></repeat><number>3</number>"#,
+            "3",
+        ),
+        (
+            "list",
+            r#"<repeat for="1 2" valueName="v"><number hide="$v=1">$v</number></repeat><number>3</number>"#,
+            "2, 3",
+        ),
+        (
+            "sort",
+            r#"<repeat for="1 2" valueName="v"><number hide="$v=1">$v</number></repeat><number>3</number>"#,
+            "2, 3",
+        ),
+        (
+            "list",
+            r#"<number hide>1</number><repeat for="1 2" valueName="v"><number>$v</number></repeat>"#,
+            "1, 2",
+        ),
+        (
+            "sort",
+            r#"<repeat for="1 2" valueName="v"><number>$v</number></repeat><number>3</number>"#,
+            "1, 2, 3",
+        ),
+    ] {
+        let of = if list == "list" {
+            r#" type="number""#
+        } else {
+            ""
+        };
+        let doc = load(&format!(
+            r#"<choiceInput><choice name="k"><{list}{of}>{items}</{list}></choice></choiceInput><p name="p">$k.text</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), shown, "{list} {items}");
+    }
+}
+
+/// A reference to an entry of a hidden list shows it (INHERITANCE-2.4), in
+/// a sort too.
+#[test]
+fn a_reference_to_an_entry_of_a_hidden_list_is_drawn_in_a_sort() {
+    let doc = load(
+        r#"<setup><shuffle name="sh"><mathList hide>1</mathList><number>7</number></shuffle></setup><p name="p"><sort>$sh[1] $sh[2]</sort></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1, 7");
+}

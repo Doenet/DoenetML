@@ -1740,7 +1740,7 @@ impl<'a> Planning<'a> {
     /// repeat or a collect whose count is a cell, or (`lists`) a capped
     /// list with no count of its own (a selection of a known count has
     /// one, and splices as its entries).
-    fn live_piece(
+    pub(super) fn live_piece(
         &self,
         t: TemplateId,
         q: RefId,
@@ -2791,7 +2791,7 @@ impl<'a> Planning<'a> {
 
     /// Whether `p` names a conditional whole, one value or none, whose row
     /// is hidden with it or with what its case holds.
-    fn is_conditional(&self, t: TemplateId, p: RefId) -> bool {
+    pub(super) fn is_conditional(&self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
         plan.prop.is_none()
             && plan.entries.is_empty()
