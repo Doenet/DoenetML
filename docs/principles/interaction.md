@@ -1671,11 +1671,38 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273"
-        reason: "a list of a named conditional whose cases show lists of a live length has an error (cells-no-default-prop), an error box no input can type into"
+        reason: "a list of a named conditional whose cases show lists of a live length has an error (cells-no-default-prop), and an input bound to it is one of its own; $m2 in a case not shown is two blanks; and a list in a conditional in a list takes no other count"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 4 (typeMath): shows'
+            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 5 (typeMath): shows'
+            - 'after step 5 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 6 (typeMath): shows'
+            - 'after step 6 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 7 (typeMath): shows'
+            - 'after step 7 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 8 (typeMath): shows'
+            - 'after step 8 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 9 (typeMath): shows'
+            - 'after step 9 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 10 (typeMath): shows'
+            - 'after step 10 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 11 (reload): shows'
+            - 'after step 11 (reload): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 12 (typeMath): shows'
+            - 'after step 12 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 13 (typeMath): shows'
+            - 'after step 13 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after step 14 (typeMath): shows'
+            - 'after step 14 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
 ```
 
 ```yaml case
