@@ -296,10 +296,11 @@ impl<'a> Planning<'a> {
                 } else {
                     flag
                 };
-                made.push((
-                    pi,
-                    before..self.tables[t.index()].plans[e.index()].props.len(),
-                ));
+                let after = self.tables[t.index()].plans[e.index()].props.len();
+                // Most flags are made of none.
+                if after > before {
+                    made.push((pi, before..after));
+                }
                 let held = match &flag {
                     _ if !holds => None,
                     f if is_constant(f, 0.0) => None,

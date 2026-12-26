@@ -1671,11 +1671,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273"
-        reason: "a list input bound to a list as long as what a conditional shows is refused (cells-arity-mismatch), and a list of a named conditional whose cases show lists of a live length has an error (cells-no-default-prop), an error box no input can type into"
+        reason: "a list of a named conditional whose cases show lists of a live length has an error (cells-no-default-prop), an error box no input can type into"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"iww\">$ww</mathInput>"'
             - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
@@ -1719,17 +1718,26 @@ steps:
     - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] [] 1[1] 1, 2, 3[1, 2, 3]" } }
 expectedFailures:
     cells:
-        ref: "#4273, #4531, #3903, #4802"
-        reason: "a list input bound to a list as long as what a conditional shows is refused (cells-arity-mismatch); one bound to a list of empty groups, which no entry can change, has a warning; a select with no options is its own error (tags/select.md, which this case contradicts, #4802)"
+        ref: "#4531, #3903, #4802"
+        reason: "one bound to a list of empty groups, which no entry can change, has a warning; a select with no options is its own error (tags/select.md, which this case contradicts, #4802)"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig1\">$g1</mathInput>"'
             - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig2\">$g2</mathInput>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"icc\">$cc</mathInput>"'
             - 'after the load: unexpected error cells-unsupported at "<select/>"'
             - 'after step 1 (typeMath)'
             - 'after step 2 (typeMath)'
-            - 'after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
+            - 'after step 3 (typeMath)'
+            - 'after step 4 (typeMath)'
+            - 'after step 5 (typeMath)'
+            - 'after step 6 (typeMath)'
+            - 'after step 7 (reload)'
+            - 'after step 8 (typeMath)'
+            - 'after step 9 (typeMath)'
+            - 'after step 10 (typeMath)'
+            - 'after step 11 (typeMath)'
+            - 'after step 12 (typeMath)'
+            - 'after step 13 (typeMath)'
 ```
 
 ```yaml case

@@ -1696,6 +1696,10 @@ impl<'a> Planning<'a> {
             {
                 self.plan_with_extend(t, e, extend, plan)
             }
+            ElemShape::ByType(Some(_)) if let Some(r) = self.copied_clone(t, e) => {
+                self.plan_copy_of_clone(t, e, r);
+                Ok(())
+            }
             ElemShape::ByType(Some(_)) if let Some(p) = self.copied_value(t, e) => {
                 self.plan_extend_prop(t, e, p)?;
                 self.extended_on_blank(t, e, p)?;
