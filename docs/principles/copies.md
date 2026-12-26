@@ -1015,6 +1015,69 @@ expectedFailures:
             - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
 ```
 
+```yaml case
+name: a copyWithState of a repeat of vectors and rays starts from the ends they were dragged to
+doenetML: |
+    <booleanInput name="b"/>
+    <graph><repeat name="r" for="1 2" valueName="t"><vector name="v"/><ray name="w" endpoint="(1,2)" through="(3,5)"/></repeat></graph>
+    <graph><point name="E" extend="$r[1].w.endpoint"/><point name="T" extend="$r[1].w.through"/></graph>
+    <conditionalContent name="cc" condition="$b"><graph><repeat name="r2" copyWithState="$r"/></graph></conditionalContent>
+expect: { shows: "[false] [graph] [graph]" }
+steps:
+    - do: drag
+      name: r[1].v
+      to: [6, 7]
+      expect: { shows: "[false] [graph] [graph]" }
+    - do: drag
+      name: r[1].v
+      part: tail
+      to: [3, 3]
+      expect: { shows: "[false] [graph] [graph]" }
+    - do: drag
+      name: E
+      to: [-1, -1]
+      expect: { shows: "[false] [graph] [graph]" }
+    - do: drag
+      name: T
+      to: [4, 0]
+      expect: { shows: "[false] [graph] [graph]", references: [{ ref: "$r[1].w.endpoint", value: "(-1,-1)" }] }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] [graph] [graph] [graph]"
+          references:
+              - { ref: "$cc.r2[1].v.tail", value: "(3,3)" }
+              - { ref: "$cc.r2[1].v.head", value: "(6,7)" }
+              - { ref: "$cc.r2[1].w.endpoint", value: "(-1,-1)" }
+              - { ref: "$cc.r2[1].w.through", value: "(4,0)" }
+              - { ref: "$cc.r2[2].v.head", value: "(1,0)" }
+              - { ref: "$cc.r2[2].w.through", value: "(3,5)" }
+expectedFailures:
+    cells:
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
+            - 'after step 1 (drag): shows'
+            - 'after step 1 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
+            - 'after step 2 (drag): shows'
+            - 'after step 2 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
+            - 'after step 3 (drag): shows'
+            - 'after step 3 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
+            - 'after step 4 (drag): shows'
+            - 'after step 4 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
+            - 'after step 5 (setBoolean): shows'
+            - 'after step 5 (setBoolean): $cc.r2[1].v.tail is'
+            - 'after step 5 (setBoolean): $cc.r2[1].v.head is'
+            - 'after step 5 (setBoolean): $cc.r2[1].w.endpoint is'
+            - 'after step 5 (setBoolean): $cc.r2[1].w.through is'
+            - 'after step 5 (setBoolean): $cc.r2[2].v.head is'
+            - 'after step 5 (setBoolean): $cc.r2[2].w.through is'
+            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
+```
+
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
 
 **Rule.** The random choices of a `<select>`, `<selectFromSequence>`, `<shuffle>`, sampler or
@@ -1691,6 +1754,22 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
             - 'after step 3 (click): p shows'
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
+```
+
+```yaml case
+name: a copy of an entry of a sort of vectors is a vector with the entry's tail and head
+doenetML: |
+    <graph><vector name="u" tail="(1,1)">(2,3)</vector><vector name="v" tail="(0,2)">(1,1)</vector></graph>
+    <setup><sort name="s" sortByProp="x">$u $v</sort></setup><graph><vector name="c" copy="$s[1]"/></graph>
+    <p name="q">$c.tail $c.head</p>
+expect: { showsOf: [{ name: q, shows: "(0,2) (1,3)" }] }
+expectedFailures:
+    cells:
+        ref: "#4917"
+        reason: "the copy is refused"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-unsupported at "<vector name=\"c\" copy=\"$s[1]\"/>"'
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
@@ -2409,6 +2488,88 @@ expectedFailures:
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
+```
+
+```yaml case
+name: a copy of an extend of a point keeps the reference in its coordinates, which it follows and writes, and holds the other as it was when copied
+doenetML: |
+    <mathInput name="mi" prefill="1"/><setup><number name="a">$mi</number></setup>
+    <graph><point name="P">($a, 0)</point><point name="Q" extend="$P"/><point name="C" copy="$Q"/></graph>
+    <p name="p">$P $Q $C</p>
+expect: { showsOf: [{ name: p, shows: "(1,0) (1,0) (1,0)" }] }
+steps:
+    - do: drag
+      name: P
+      to: [1, 7]
+      expect: { showsOf: [{ name: p, shows: "(1,7) (1,7) (1,0)" }] }
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { showsOf: [{ name: p, shows: "(5,7) (5,7) (5,0)" }] }
+    - do: drag
+      name: C
+      to: [9, 3]
+      expect: { shows: "[9] [graph] (9,7) (9,7) (9,3)" }
+```
+
+```yaml case
+name: a copy of an extend of a point written with numbers holds them, whichever of the two is dragged
+doenetML: |
+    <graph><point name="R">(4,4)</point><point name="S" extend="$R"/><point name="T" copy="$S"/></graph>
+    <p name="p">$R $S $T</p>
+expect: { showsOf: [{ name: p, shows: "(4,4) (4,4) (4,4)" }] }
+steps:
+    - do: drag
+      name: R
+      to: [6, 6]
+      expect: { showsOf: [{ name: p, shows: "(6,6) (6,6) (4,4)" }] }
+    - do: drag
+      name: T
+      to: [1, 2]
+      expect: { showsOf: [{ name: p, shows: "(6,6) (6,6) (1,2)" }] }
+```
+
+```yaml case
+name: a copy of an extend of a vector keeps the reference in its displacement, which it follows and writes, and holds the other as it was when copied
+doenetML: |
+    <mathInput name="mi" prefill="3"/><setup><number name="a">$mi</number></setup>
+    <graph><vector name="V">($a, 2)</vector><vector name="W" extend="$V"/><vector name="X" copy="$W"/></graph>
+    <p name="p">$V.head $W.head $X.head</p>
+expect: { showsOf: [{ name: p, shows: "(3,2) (3,2) (3,2)" }] }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { showsOf: [{ name: p, shows: "(5,2) (5,2) (5,2)" }] }
+    - do: drag
+      name: V
+      to: [5, 7]
+      expect: { showsOf: [{ name: p, shows: "(5,7) (5,7) (5,2)" }] }
+    - do: drag
+      name: X
+      to: [9, 4]
+      expect: { shows: "[9] [graph] (9,7) (9,7) (9,4)" }
+```
+
+```yaml case
+name: a copy of an extend of a vector, written with its ends or its displacement, has its tail and head
+doenetML: |
+    <graph><vector name="w" tail="(1,1)" head="(4,3)"/><vector name="w2" extend="$w"/><vector name="w3" copy="$w2"/>
+    <vector name="p">(1,2)</vector><vector name="p2" extend="$p"/><vector name="p3" copy="$p2"/></graph>
+    <p name="q">$w3.tail $w3.head|$p3.tail $p3.head</p>
+expect:
+    showsOf: [{ name: q, shows: "(1,1) (4,3)|(0,0) (1,2)" }]
+    renders: { w3: { tail: [1, 1], head: [4, 3] }, p3: { tail: [0, 0], head: [1, 2] } }
+```
+
+```yaml case
+name: a copy of an extend of a ray, written with an endpoint, a point it passes through or a direction, has its endpoint and that point
+doenetML: |
+    <graph><ray name="r" endpoint="(1,2)" through="(3,5)"/><ray name="r2" extend="$r"/><ray name="r3" copy="$r2"/>
+    <ray name="s" through="(3,5)" direction="(1,1)"/><ray name="s2" extend="$s"/><ray name="s3" copy="$s2"/>
+    <ray name="t" endpoint="(1,2)" direction="(1,1)"/><ray name="t2" extend="$t"/><ray name="t3" copy="$t2"/></graph>
+    <p name="q">$r3.endpoint $r3.through|$s3.endpoint $s3.through|$t3.endpoint $t3.through</p>
+expect: { showsOf: [{ name: q, shows: "(1,2) (3,5)|(2,4) (3,5)|(1,2) (2,3)" }] }
 ```
 
 ### COPIES-2.2: a copy may make a different tag only between related types, by the same table as an extend

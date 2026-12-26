@@ -757,6 +757,53 @@ expectedFailures:
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\">$g|<group extend=\"$g\"/>|<list extend=\"$cs\"/>|<group asList><differences>'
 ```
 
+```yaml case
+name: a list made from the texts of a choice input's choices shows its commas or none as the list says, in a group that says otherwise too, and so do extends of its paragraph and of the group
+doenetML: |
+    <choiceInput name="ci"><choice>yes</choice><choice>no</choice><choice>maybe</choice></choiceInput>
+    <p name="a">$ci.choiceTexts</p><p name="b"><list extend="$ci.choiceTexts" displayWithCommas="false"/></p><p name="c"><list extend="$ci.choiceTexts" displayWithCommas/></p>
+    <p name="a2" extend="$a"/><p name="b2" extend="$b"/><p name="c2" extend="$c"/>
+    <p name="d"><group name="nc" displayWithCommas><list extend="$ci.choiceTexts" displayWithCommas="false"/></group></p><p name="e"><group extend="$nc"/></p>
+expect:
+    showsOf: [{ name: a, shows: "yes, no, maybe" }, { name: b, shows: "yesnomaybe" }, { name: c, shows: "yes, no, maybe" }, { name: a2, shows: "yes, no, maybe" }, { name: b2, shows: "yesnomaybe" }, { name: c2, shows: "yes, no, maybe" }, { name: d, shows: "yesnomaybe" }, { name: e, shows: "yesnomaybe" }]
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "the core has no displayWithCommas, so the commas stay and it is an error"
+        fails:
+            - 'after the load: b shows'
+            - 'after the load: b2 shows'
+            - 'after the load: d shows'
+            - 'after the load: e shows'
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
+```
+
+```yaml case
+name: a group with commas holding text and a reference to a sequence puts them between the text and the terms, as terms are added and all taken away
+doenetML: |
+    <mathInput name="n" prefill="1"/><setup><sequence name="s" length="$n"/></setup>
+    <p name="p"><group displayWithCommas>-6 $s-8</group></p>
+expect: { showsOf: [{ name: p, shows: "-6, 1, -8" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "-6, 1, 2, -8" }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "-6, -8" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "-6, 1, 2, -8" }] } }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "the core has no displayWithCommas, so there are no commas beside the text and it is an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): unexpected error doenet-e0004 at "displayWithCommas"'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): unexpected error doenet-e0004 at "displayWithCommas"'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 3 (typeMath): unexpected error doenet-e0004 at "displayWithCommas"'
+```
+
 ### LISTS-1.2: a list is read, shown and indexed as its entries
 
 **Rule.** Any tag that reads a list reads one child per entry, whether the list is written, a
@@ -4241,6 +4288,69 @@ expectedFailures:
         fails:
             - "after step 2 (load): p shows"
             - 'after step 2 (load): unexpected error cells-banned at "<number>$s[1][1]+$s[2][1]</number>"'
+```
+
+```yaml case
+name: an index after a group of text and a reference to a sequence is an error, however many terms there are
+doenetML: |
+    <mathInput name="n" prefill="1"/><setup><sequence name="s" length="$n"/></setup>
+    <p name="p"><group name="g">-6 $s-8</group></p><p name="q">$g[3]</p>
+expect: { showsOf: [{ name: p, shows: "-6 1-8" }, { name: q, shows: "⟦⟧" }], diagnostics: &e [{ level: error, marks: "$g[3]" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "-6 1, 2-8" }, { name: q, shows: "⟦⟧" }], diagnostics: *e } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "-6 -8" }, { name: q, shows: "⟦⟧" }], diagnostics: *e } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "-6 1, 2-8" }, { name: q, shows: "⟦⟧" }], diagnostics: *e } }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "it is a warning and a blank"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "$g[3]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$g[3]"'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 1 (typeMath): no error at "$g[3]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
+            - 'after step 2 (typeMath): q shows'
+            - 'after step 2 (typeMath): no error at "$g[3]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
+            - 'after step 3 (typeMath): q shows'
+            - 'after step 3 (typeMath): no error at "$g[3]"'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
+```
+
+```yaml case
+name: an index into a group of functions, a number or a reference, in parentheses or not, is an error at the call, which it names with its two dollar signs
+doenetML: |
+    <setup><group name="fs"><function name="f">x^2</function><function name="g">x^3</function></group><number name="k">2</number></setup>
+    <p name="a">$$fs[$k](3)</p>
+    <p name="b">$$fs[2](3)</p>
+    <p name="c">$$(fs[$k])(3)</p>
+    <p name="d">$$fs.g(3)</p>
+expect:
+    showsOf:
+        - { name: a, shows: "⟦⟧" }
+        - { name: b, shows: "⟦⟧" }
+        - { name: c, shows: "⟦⟧" }
+        - { name: d, shows: "27" }
+    diagnostics:
+        - { level: error, marks: "$$fs[$k](3)", quotes: ["$$fs[$k](3)"] }
+        - { level: error, marks: "$$fs[2](3)", quotes: ["$$fs[2](3)"] }
+        - { level: error, marks: "$$(fs[$k])(3)", quotes: ["$$fs[$k](3)"] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning and a blank, not an error"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'after the load: c shows'
+            - 'after the load: no error at "$$fs[$k](3)"'
+            - 'after the load: no error at "$$fs[2](3)"'
+            - 'after the load: no error at "$$(fs[$k])(3)"'
+            - 'after the load: unexpected warning doenet-w0188 at "$$fs[$k](3)"'
+            - 'after the load: unexpected warning doenet-w0188 at "$$fs[2](3)"'
+            - 'after the load: unexpected warning doenet-w0188 at "$$(fs[$k])(3)"'
 ```
 
 ```yaml case
