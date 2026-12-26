@@ -254,49 +254,32 @@ steps:
     - { do: typeMath, name: e, value: "3x+", expect: { showsOf: [{ name: p, shows: "false |true 3" }] } }
 ```
 
-### matchesPattern.parameter-warnings: a parameter the pattern lacks, or one that isn't a variable, is a warning at `parameters`
+### matchesPattern.parameter-warnings: a parameter the pattern lacks is a warning at `parameters`, and an entry that isn't a variable is ignored
 
 **Statement.** A parameter written in `parameters` that the pattern doesn't have keeps its place
 in `patternMatches`, where it matches a blank, and is a warning at `parameters`. An entry of
 `parameters` that isn't a variable name (a number, an expression such as `x^2`, a blank `()`, a
-primed name such as `f'`) is ignored, with a warning at `parameters` for each, as an ignored value
-is (DIAGNOSTICS-2.8): the pattern is matched as if that entry weren't written, so a blank in the
-pattern stays one to match as written. Where `parameters` or `pattern` come from a reference, so
-that a parameter is missing only while it lasts, the level is DIAGNOSTICS-2.2's, and isn't stated
-here.
+primed name such as `f'`) is no parameter: the pattern is matched as if that entry weren't
+written, so a blank in the pattern stays one to match as written. Each such entry has a
+diagnostic at `parameters`; whether it is an error or a warning is an open item. Where
+`parameters` or `pattern` come from a reference, so that a parameter is missing only while it
+lasts, the level is DIAGNOSTICS-2.2's, and isn't stated here.
 
 ```yaml case
-principle: DIAGNOSTICS-2.8
-name: a parameter the pattern lacks matches a blank, and one that isn't a variable is ignored, each with a warning
+name: a parameter the pattern lacks matches a blank, with a warning
 doenetML: |
     <p name="p1"><matchesPattern name="a" pattern="ax" parameters="a b">3x</matchesPattern> $a.patternMatches|$a.numMatches</p>
-    <p name="p2"><matchesPattern name="b" pattern="yx" parameters="2 x^2 y">3x</matchesPattern> $b.patternMatches|$b.numMatches</p>
-    <p name="p3"><matchesPattern name="d" pattern="()x" parameters="()">3x</matchesPattern>|$d.numMatches|<matchesPattern name="f" pattern="f'(x)+f'(y)" parameters="f'">g(x)+g(y)</matchesPattern>|$f.numMatches</p>
 expect:
     showsOf:
         - { name: p1, shows: "true 3, ＿|2" }
-        - { name: p2, shows: "true 3|1" }
-        - { name: p3, shows: "false|0|false|0" }
     diagnostics:
         - { level: warning, marks: parameters="a b" }
-        - { level: warning, marks: parameters="2 x^2 y" }
-        - { level: warning, marks: parameters="2 x^2 y" }
-        - { level: warning, marks: parameters="()" }
-        - { level: warning, marks: parameters="f'" }
 expectedFailures:
     cells:
         ref: "#4904"
-        reason: "a parameter the pattern lacks gets no warning; one that isn't a variable is an error with a box, and a blank listed is taken as a parameter"
+        reason: "a parameter the pattern lacks gets no warning"
         fails:
-            - "after the load: p2 shows"
-            - "after the load: p3 shows"
             - 'after the load: no warning at "parameters=\"a b\""'
-            - 'after the load: no warning at "parameters=\"2 x^2 y\""'
-            - 'after the load: no warning at "parameters=\"()\""'
-            - 'after the load: no warning at "parameters=\"f''\""'
-            - 'after the load: unexpected error cells-bad-variable at "parameters=\"2 x^2 y\""'
-            - 'after the load: unexpected error cells-bad-variable at "parameters=\"()\""'
-            - 'after the load: unexpected error cells-bad-variable at "parameters=\"f''\""'
 ```
 
 ### matchesPattern.blanks: a math with a blank in it matches only with `matchExpressionWithBlanks`
@@ -357,5 +340,17 @@ steps:
   should change is not stated.
 - **The compare attributes a matchesPattern takes** (`symbolicEquality`, `allowedErrorInNumbers`,
   `caseInsensitiveMatch`, …): what each does, if anything, is not stated.
+- **An entry of `parameters` that isn't a variable, its level**: not stated. DIAGNOSTICS-2.8
+  makes an attribute value the DoenetML shows is invalid an error, and an ignored one a warning;
+  no bullet covers one bad entry of a list attribute (the `<function>` spec makes
+  `variables="2"`, a list of one, an error: `function.variables`). The JavaScript core gives a
+  warning at `parameters` for each entry (`w0017`); the cells core gives an error there, with an
+  error box after the matchesPattern. Both match as if the entry weren't written:
+  `<matchesPattern pattern="yx" parameters="2 x^2 y">3x</matchesPattern>` is `true` with the match
+  `3` on both, with two warnings on the JavaScript core and two errors on the cells core. No case
+  checks that such an entry is ignored, since a case expects each diagnostic at its level. The
+  cells core also takes a blank `()` as a parameter, where the statement has it ignored (#4904):
+  `<matchesPattern pattern="()x" parameters="()">3x</matchesPattern>` is `true` there and `false`
+  on the JavaScript core.
 - **The level of a missing parameter while it comes from a reference** (an info, DIAGNOSTICS-2.2,
   on the JavaScript core; none on the cells core): not stated (#3949).
