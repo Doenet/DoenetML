@@ -649,10 +649,15 @@ impl Record {
             }
         }
         if rw.same_template() {
-            // The components written in a list that is copied are the
-            // copy's clones of them (#4438).
-            if let Content::List(pieces) = &mut self.children.content {
-                rebase_pieces(pieces, rw);
+            // Its text's nodes are read where they are written; a sole
+            // reference and a list's items name the copy's own (#4438).
+            match &mut self.children.content {
+                Content::List(pieces) => rebase_pieces(pieces, rw),
+                Content::Value(ValueChildren {
+                    value: ChildValue::Reference(p),
+                    ..
+                }) => rw.reference(p),
+                _ => {}
             }
             return Lost::default();
         }

@@ -20,6 +20,9 @@ pub(super) struct Remap<'a> {
     /// and the one the clone sits in: what a structural read
     /// (`Arg::Elem`) of the original's graph reads in the clone.
     graph: Option<(ElemId, ElemId)>,
+    /// The nodes the copy writes itself: a reference planned from one names
+    /// what it says.
+    own: HashSet<NodeId>,
     refs: HashMap<RefId, RefId>,
     exprs: HashMap<ExprId, ExprId>,
 }
@@ -42,6 +45,7 @@ impl<'a> Remap<'a> {
             rd,
             steps,
             graph: None,
+            own: HashSet::default(),
             refs: HashMap::default(),
             exprs: HashMap::default(),
         }
@@ -88,6 +92,9 @@ impl<'a> Remap<'a> {
     pub(super) fn reference(&mut self, ar: &mut Arenas, p: RefId) -> RefId {
         if let Some(&q) = self.refs.get(&p) {
             return q;
+        }
+        if self.own.contains(&ar.refs[p.index()].node) {
+            return p;
         }
         let mut q = p;
         for k in 0..self.steps.len() {
@@ -273,6 +280,32 @@ impl<'a> Remap<'a> {
         q
     }
 
+    /// Math text, rewritten.
+    pub(super) fn math(&mut self, ar: &mut Arenas, math: &mut ParsedMath) {
+        if let ParsedMath::Expr(id) | ParsedMath::Held(id, _) = math {
+            *id = self.expr(ar, *id);
+        }
+        match math {
+            ParsedMath::Expr(_) => {}
+            ParsedMath::Entries(ids) | ParsedMath::Held(_, ids) => {
+                for id in ids {
+                    *id = self.expr(ar, *id);
+                }
+            }
+            ParsedMath::Bracketed(_, parts) => {
+                for part in parts {
+                    match part {
+                        BracketPart::Value(id) => *id = self.expr(ar, *id),
+                        BracketPart::List(p, id) => {
+                            *p = self.reference(ar, *p);
+                            *id = self.expr(ar, *id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// Text `text` spelled for the engine, each `cellN<plan>` leaf naming
     /// the plan rewritten; None when none changes.
     fn spelled(&mut self, ar: &mut Arenas, text: &str) -> Option<String> {
@@ -407,6 +440,26 @@ impl<'a> Remap<'a> {
     }
 }
 
+/// Planning, what a copy reads of its source's content.
+impl Planning<'_> {
+    /// The wiring of copy `e`, planned over its source's record, whose
+    /// text is read where it is written: what names something copied with
+    /// it names the copy's (COPIES-1.4, #4438), but in what the copy writes
+    /// itself. `steps` are the maps on the way, nearest the source first.
+    pub(super) fn read_in_the_copy(
+        &mut self,
+        node: NodeId,
+        steps: Vec<CopyMap>,
+        wiring: &mut ElemWiring,
+    ) {
+        let mut remap = Remap::new(*self.rd, steps, true);
+        super::ctx::nodes_under(self.rd.dast, node, &mut remap.own);
+        for s in wiring.sources_mut() {
+            remap.source(&mut self.ar, s);
+        }
+    }
+}
+
 /// A [`Remap`] as what rewrites a record.
 struct Rewrite<'r, 'a> {
     remap: &'r mut Remap<'a>,
@@ -443,13 +496,11 @@ impl Planning<'_> {
     /// one for one. One in another template is read through the path that
     /// names it.
     fn seed_from_source(&self, t: TemplateId, to: ElemId, plan: &mut ElemPlan) {
-        // A copy written in the source (`plan_with_extend`), of what is in
-        // another template, is of what its path names.
+        // A copy written in the source is of what its path names.
         let (mut ft, mut from) = match self.clones.of.get(&(t, to)) {
             Some(&(of, _)) => of,
             None => match (self.rd.own_row(t, to).extend)
                 .and_then(|p| self.rd.static_target(&self.ar, t, p))
-                .filter(|&(ft, _)| ft != t)
             {
                 Some(of) => of,
                 None => return,
@@ -465,18 +516,52 @@ impl Planning<'_> {
             }
         }
         let path = self.rd.own_row(t, to).extend;
+        let texts = self.text_ports(self.rd.own_row(t, to).component_type, plan);
         for (k, source) in plan.props.iter_mut().enumerate() {
             let arg = match path {
                 _ if ft == t => Arg::Elem(from, Port::table(k)),
                 Some(p) => Arg::Ref(p, Sel::Port(k as u16)),
                 None => continue,
             };
-            if super::attrs::is_seeded_leaf(source) {
+            if super::attrs::is_seeded_leaf(source) || texts.contains(&k) {
                 *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
             } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
                 *source = Source::alias(arg);
             }
         }
+    }
+
+    /// The props of `plan`, a `<math>`'s, that hold its text where the text
+    /// names nothing, as [`Self::content_held`] finds them: none of its
+    /// given leaves, though a change to the math is kept in them.
+    pub(super) fn text_ports(&self, ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
+        let (Some(value), Some(expr)) = (ty.prop_index("value"), ty.prop_index("expr")) else {
+            return Vec::new();
+        };
+        let fixed = |source: Option<&Source>| match source {
+            Some(Source::Leaf(Leaf::Given(..))) => true,
+            Some(&Source::Flow(
+                Flow::MathHandle(id, _) | Flow::MathEntry(id) | Flow::WrittenEntry(id),
+            )) => self.ar.arena.no_cells(id),
+            _ => false,
+        };
+        if let Some(&Source::Flow(Flow::MathValue(id))) = plan.props.get(value) {
+            let math = !self.ar.arena.is_numeric(id)
+                || crate::compile::stages::seal::types::written_math(&self.ar, self.rd.dast, id);
+            return match self.ar.arena.no_cells(id) {
+                true => vec![if math { expr } else { value }],
+                false => Vec::new(),
+            };
+        }
+        let shape = ty.shape();
+        let (Some(at), Some(n)) = (shape.sequence_position("entries"), plan.list.count()) else {
+            return Vec::new();
+        };
+        let list = shape.list_props(n as usize);
+        shape
+            .sequence_slots(ty.prop_defs().len() + list, at)
+            .filter(|&k| fixed(plan.props.get(k)))
+            .collect()
     }
 
     /// Holds clone `ne` of a `copyWithState` at its source's choice when

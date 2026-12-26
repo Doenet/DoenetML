@@ -383,6 +383,7 @@ impl<'a> Outlining<'a> {
         });
         let with_props = self.settled.choices.len();
         self.find_copies_of_orders();
+        let waits = self.find_copies_of_values();
         let templates = self.settled.templates.len();
         self.add_pretzel_boxes();
         crate::trace::span("container refs").run(|| self.make_container_refs());
@@ -390,6 +391,13 @@ impl<'a> Outlining<'a> {
             let _s = crate::trace::span("container copies");
             crate::trace::count("copies", self.container_copies.len());
             self.expand_container_copies();
+            // Those of what a copy just made holds.
+            while waits && {
+                self.find_copies_of_values();
+                !self.container_copies.is_empty()
+            } {
+                self.expand_container_copies();
+            }
         }
         self.repeat_computed_picks();
         // The lists a copied choice's options hold settle now, as the
@@ -1810,24 +1818,9 @@ impl<'a> Outlining<'a> {
     /// one written as one of the references listed. Where it writes
     /// none, those of the math operator it is written in, `given`.
     fn ref_functions(&self, el: NodeId, given: Option<crate::dast::AttrId>) -> Vec<u32> {
-        use crate::compile::{spell_math, spliced};
         let d = self.dast;
-        let Some(a) = d.attr(el, "referencesAreFunctionSymbols").or(given) else {
-            return Vec::new();
-        };
-        let listed: Vec<String> = d
-            .attr_children(a)
-            .iter()
-            .filter(|&&n| d.kind(n) == NodeKind::Macro)
-            .map(|&n| spell_math(d, &[n]))
-            .collect();
-        spliced(d, d.children(el))
-            .iter()
-            .filter(|&&n| d.kind(n) == NodeKind::Macro)
-            .enumerate()
-            .filter(|&(_, &n)| listed.contains(&spell_math(d, &[n])))
-            .map(|(i, _)| i as u32)
-            .collect()
+        (d.attr(el, "referencesAreFunctionSymbols").or(given))
+            .map_or_else(Vec::new, |a| self.rd().references_listed(a, d.children(el)))
     }
 
     /// Whether element `el` keeps the blank text among its children: its
