@@ -37,7 +37,6 @@
             "command": "node scripts/build-wasm.mjs",
             "files": [
                 "scripts/build-wasm.mjs",
-                "scripts/join-wasm-data.mjs",
                 "crates/**/*.rs",
                 "crates/**/Cargo.toml",
                 "../static-assets/src/data/atom-database.csv",
@@ -55,7 +54,6 @@
             "command": "node scripts/build-wasm.mjs --test-trap",
             "files": [
                 "scripts/build-wasm.mjs",
-                "scripts/join-wasm-data.mjs",
                 "crates/**/*.rs",
                 "crates/**/Cargo.toml",
                 "Cargo.toml",

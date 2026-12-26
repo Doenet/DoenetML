@@ -4,6 +4,7 @@ angles leave a point of three alone, and warn at the constraint: cells 34 · ess
 constraints on a point of three: cells 91 · essential 20 · constant 26 · instrs 16 · components 8
 a point of three attracted to a grid: cells 85 · essential 19 · constant 24 · instrs 14 · components 8
 a constraint that places no third coordinate is an error at it: cells 28 · essential 9 · constant 19 · instrs 0 · components 4
+arithmetic on a coordinate that is a symbol makes math: cells 121 · essential 31 · constant 24 · instrs 61 · components 24
 a constraint's attributes read back: cells 76 · essential 24 · constant 27 · instrs 11 · components 15
 a constrained point written whole is constrained: cells 45 · essential 12 · constant 22 · instrs 7 · components 4
 a constraint with no object is an error at it, and the point is drawn without it: cells 30 · essential 8 · constant 19 · instrs 1 · components 4

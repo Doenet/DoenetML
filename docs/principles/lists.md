@@ -4860,15 +4860,6 @@ doenetML: <select name="sel" numToSelect="2"><option><number>1</number></option>
 variants: [1, 2]
 expect:
     shows: "«a», «b» «a», «b»"
-expectedFailures:
-    cells:
-        ref: "#3856"
-        reason: "an index into a select of a number and a math is refused (cells-unsupported)"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<list>$sel[1] $sel[2]</list>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<list>$sel[1] $sel[2]</list>"'
 ```
 
 ```yaml case
@@ -4890,16 +4881,6 @@ expectedFailures:
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): no error at "$sel[1]"'
             - 'after the load (variant 2): unexpected warning doenet-w0213 at "$sel[1]"'
-    cells:
-        ref: "#3875"
-        reason: "the index is refused at the list (cells-unsupported), not at the reference, and the list shows no item"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "$sel[1]"'
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<list>$sel[1]</list>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "$sel[1]"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<list>$sel[1]</list>"'
 ```
 
 ```yaml case

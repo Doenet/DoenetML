@@ -147,6 +147,17 @@ steps:
 ```
 
 ```yaml case
+name: a label of text drawn where it is written shows a change to it, as an extend of it does, and a copy doesn't, through a reload
+doenetML: |
+    <p><label name="l" for="$i">a</label> <label extend="$l" for="$i" /> <label copy="$l" for="$i" /></p>
+    <textInput name="i" bindValueTo="$l" />
+expect: { shows: "a a a [a]" }
+steps:
+    - { do: typeText, name: i, value: "b c", expect: { shows: "b c b c a [b c]" } }
+    - { do: reload, expect: { shows: "b c b c a [b c]" } }
+```
+
+```yaml case
 name: a label of one math takes a change to its value, text or latex in the math
 doenetML: <textInput><label name="l"><math name="m">x^2</math></label></textInput><textInput name="v" bindValueTo="$l.value"/><textInput name="t" bindValueTo="$l.text"/><textInput name="x" bindValueTo="$l.latex"/><p name="p">$m</p>
 expect: { showsOf: [{ name: p, shows: "x^{2}" }] }

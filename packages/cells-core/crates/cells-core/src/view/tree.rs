@@ -265,6 +265,18 @@ impl View {
             }
             return;
         }
+        // A label of text alone shows its value, which a change to it sets
+        // (INHERITANCE-2.1). Where the load keeps no value, nothing changes
+        // it, and it is what was written.
+        if is_tag(doc, c, "label") {
+            let mut written = doc.children(c);
+            if let (Some(Child::Text(_)), None) = (written.next(), written.next())
+                && r.kept_prop(c, "value").is_some()
+            {
+                out.push(FlatDastContent::Text(r.text(c, "value")));
+                return;
+            }
+        }
         // A step a cascade holds back keeps its heading and shows nothing
         // it holds but a message it is chosen to show (ADR 0062).
         let held = r.revealed(owner) == Revealed::Heading;

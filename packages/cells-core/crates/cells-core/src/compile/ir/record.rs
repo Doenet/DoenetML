@@ -632,6 +632,14 @@ impl Record {
         self
     }
 
+    /// The record with `pieces` before the entries it holds, read as a
+    /// list's (REFERENCES-1.6).
+    pub(crate) fn with_entries_first(mut self, mut pieces: Vec<ListPiece>) -> Record {
+        pieces.extend_from_slice(self.list_pieces());
+        self.children.content = Content::List(pieces);
+        self
+    }
+
     /// Every reference and math text the record holds rewritten, for a
     /// record read from another template. Whether it lost content the path
     /// can't rewrite: elements among math or text, and members.
