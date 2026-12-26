@@ -76,6 +76,11 @@ pub struct LoadOptions {
     /// `numFeedbacks` 0), as the current core hides each feedback. A
     /// change of it is a new load: it is planned into the compile.
     pub show_feedback: bool,
+    /// The host's `solutionDisplayMode`: `Displayed`, every solution's
+    /// `open` is true, and `None`, false, whatever the reader opened, as
+    /// neither can be changed. A change of it is a new load: it is planned
+    /// into the compile.
+    pub solution_display_mode: crate::api::SolutionDisplayMode,
     /// References to show apart from the document (a core API
     /// `showReference`, ADR 0120): each its reference and the path to
     /// where it stands as if its last child (none: the root), each a DAST
@@ -98,6 +103,7 @@ impl LoadOptions {
             words: std::sync::Arc::new(self.words.clone()),
             show_correctness: self.show_correctness,
             show_feedback: self.show_feedback,
+            solution_display_mode: self.solution_display_mode,
             live_needs,
         }
     }
@@ -160,6 +166,7 @@ impl Default for LoadOptions {
             words: crate::Words::default(),
             show_correctness: true,
             show_feedback: true,
+            solution_display_mode: crate::api::SolutionDisplayMode::Button,
             sites: Vec::new(),
         }
     }
