@@ -643,8 +643,8 @@ doenetML: |
 expect: { shows: "[graph: point] [false]" }
 steps:
     - { do: drag, name: Q, to: [1, 7], expect: { renders: { Q: { coords: [1, 7] } } } }
-    - { do: setBoolean, name: show, value: true, expect: { shows: "[graph: point] [true] [graph: point, point, point, point] (1,7) (1,0) (1,7) (1,0)" } }
-    - { do: reload, expect: { shows: "[graph: point] [true] [graph: point, point, point, point] (1,7) (1,0) (1,7) (1,0)" } }
+    - { do: setBoolean, name: show, value: true, expect: { shows: "[graph: point] [true] [graph: point, point, point, point] (1,7) (1,0) (1,7) (1,0)", renders: { Q: { coords: [1, 7] } } } }
+    - { do: reload, expect: { shows: "[graph: point] [true] [graph: point, point, point, point] (1,7) (1,0) (1,7) (1,0)", renders: { Q: { coords: [1, 7] } } } }
 expectedFailures:
     cells:
         ref: "#4946"
@@ -786,6 +786,12 @@ expect: &again
         - { name: me.p, shows: "«a»" }
         - { name: mee.p, shows: "«a»" }
         - { name: mwe.p, shows: "«a»" }
+        - { name: mc.p, shows: "«mc1», «mc2», «mc3», «mc4», «mc5», «mc6»" }
+        - { name: mcww.p, shows: "«mcww1», «mcww2», «mcww3», «mcww4», «mcww5»" }
+        - { name: ec.p, shows: "«ec1», «ec2», «ec3», «ec4», «ec5», «ec6»" }
+        - { name: ec2.p, shows: "«fc1», «fc2», «fc3»" }
+        - { name: mce.p, shows: "«mce1», «mce2», «mce3», «mce4», «mce5», «mce6», «mce7»" }
+        - { name: mcwe.p, shows: "«mcwe1», «mcwe2», «mcwe3», «mcwe4», «mcwe5»" }
         - { name: n, shows: "2 6 5|6 3 7 5" }
     diagnostics:
         - { level: warning, marks: '<module name="mw" copyWithState="$m1" k="4"/>', quotes: ["`k`"] }
@@ -2206,11 +2212,13 @@ expect: &kept
         - { name: a1.q, shows: "2 2" }
         - { name: aw.p, shows: "«a»" }
         - { name: aw.q, shows: "4 2" }
+        - { name: ac.p, shows: "«ac1», «ac2», «ac3», «ac4»" }
         - { name: ac.q, shows: "4 4" }
         - { name: b1.p, shows: "«b»" }
         - { name: b1.q, shows: "1 2" }
         - { name: bw.p, shows: "«b»" }
         - { name: bw.q, shows: "3 2" }
+        - { name: bc.p, shows: "«bc1», «bc2», «bc3», «bc4»" }
         - { name: bc.q, shows: "3 4" }
         - { name: d1.p, shows: "«d»" }
         - { name: dw.p, shows: "«d»" }
@@ -2253,6 +2261,7 @@ expect: &kept
         - { name: c1.q, shows: "1 2" }
         - { name: cw.p, shows: "«c»" }
         - { name: cw.q, shows: "2 2" }
+        - { name: cd.p, shows: "«cd1», «cd2», «cd3»" }
         - { name: cd.q, shows: "2 3" }
     diagnostics:
         - { level: warning, marks: '<module name="cw" copyWithState="$c1" k="2"/>', quotes: ["`k`"] }
@@ -2371,6 +2380,7 @@ doenetML: |
     <module name="a1" copy="$a"/><module name="aw" copyWithState="$a1" k="2"/><module name="ac" copy="$aw" k="3"/>
     <module name="b1" copy="$b"/><module name="bw" copyWithState="$b1" k="2"/><module name="bc" copy="$bw" k="3"/>
     <p name="t">$ac.r[1].c.numItems $ac.r[2].c.numItems $bc.r[1].c.numItems $bc.r[2].c.numItems</p>
+    <p name="u">$a1.r[1].c.numItems $a1.r[2].c.numItems $b1.r[1].c.numItems $b1.r[2].c.numItems</p>
 expect: &rep
     showsOf:
         - { name: a1.p, shows: "«a»" }
@@ -2379,7 +2389,10 @@ expect: &rep
         - { name: bw.p, shows: "«b»" }
         - { name: aw.q, shows: "2" }
         - { name: bw.q, shows: "2" }
+        - { name: ac.p, shows: "«ac1», «ac2», «ac3»;, «ac4», «ac5», «ac6»;" }
+        - { name: bc.p, shows: "«bc1», «bc2», «bc3»;, «bc4», «bc5», «bc6»;" }
         - { name: t, shows: "3 3 3 3" }
+        - { name: u, shows: "1 1 1 1" }
     diagnostics:
         - { level: warning, marks: '<module name="aw" copyWithState="$a1" k="2"/>', quotes: ["`k`"] }
         - { level: warning, marks: '<module name="bw" copyWithState="$b1" k="2"/>', quotes: ["`k`"] }
@@ -2408,6 +2421,7 @@ doenetML: |
     <module name="c1" copy="$c"/><module name="cw" copyWithState="$c1" k="2"/><module name="cc" copy="$cw" k="3"/>
     <module name="d1" copy="$d"/><module name="dw" copyWithState="$d1" k="2"/><module name="dc" copy="$dw" k="3"/>
     <p name="t">$cc.r[1].c.numItems $cc.r[2].c.numItems $dc.r[1].c.numItems $dc.r[2].c.numItems</p>
+    <p name="u">$c1.r[1].c.numItems $c1.r[2].c.numItems $d1.r[1].c.numItems $d1.r[2].c.numItems</p>
 expect: &rep
     showsOf:
         - { name: c1.p, shows: "«c»" }
@@ -2416,7 +2430,10 @@ expect: &rep
         - { name: dw.p, shows: "«d»" }
         - { name: cw.q, shows: "2" }
         - { name: dw.q, shows: "2" }
+        - { name: cc.p, shows: "«cc1», «cc2», «cc3»;, «cc4», «cc5», «cc6»;" }
+        - { name: dc.p, shows: "«dc1», «dc2», «dc3»;, «dc4», «dc5», «dc6»;" }
         - { name: t, shows: "3 3 3 3" }
+        - { name: u, shows: "1 1 1 1" }
     diagnostics:
         - { level: warning, marks: '<module name="cw" copyWithState="$c1" k="2"/>', quotes: ["`k`"] }
         - { level: warning, marks: '<module name="dw" copyWithState="$d1" k="2"/>', quotes: ["`k`"] }
@@ -2425,13 +2442,19 @@ steps:
 expectedFailures:
     cells:
         ref: "#4950, #4941"
-        reason: "a copy of a select in a repeat is refused in a copy of what holds the repeat, so its count is a blank; and a module attribute reaching a select is no warning on a copyWithState"
+        reason: "a copy of a select in a repeat is refused in a copy of what holds the repeat, so it is an error box and its count a blank; and a module attribute reaching a select is no warning on a copyWithState"
         fails:
+            - 'after the load: cc.p shows'
+            - 'after the load: dc.p shows'
             - 'after the load: t shows'
+            - 'after the load: u shows'
             - 'after the load: no warning at "<module name=\"cw\" copyWithState=\"$c1\" k=\"2\"/>"'
             - 'after the load: no warning at "<module name=\"dw\" copyWithState=\"$d1\" k=\"2\"/>"'
             - 'after the load: unexpected error cells-banned at "<select name=\"c\" copy=\"$s\" numToSelect=\"$k\"/>"'
+            - 'after step 1 (reload): cc.p shows'
+            - 'after step 1 (reload): dc.p shows'
             - 'after step 1 (reload): t shows'
+            - 'after step 1 (reload): u shows'
             - 'after step 1 (reload): no warning at "<module name=\"cw\" copyWithState=\"$c1\" k=\"2\"/>"'
             - 'after step 1 (reload): no warning at "<module name=\"dw\" copyWithState=\"$d1\" k=\"2\"/>"'
             - 'after step 1 (reload): unexpected error cells-banned at "<select name=\"c\" copy=\"$s\" numToSelect=\"$k\"/>"'
@@ -2521,7 +2544,13 @@ doenetML: |
     <module name="m1" copy="$m"/><module name="mw" copyWithState="$m1" k="4"/><module name="mc" copy="$mw" k="5"/><module name="mww" copyWithState="$mw"/><module name="mcww" copy="$mww" k="3"/>
     <p name="n">$m1.c.numItems $mc.c.numItems $mcww.c.numItems</p>
 expect: &pick
-    showsOf: [{ name: m1.p, shows: "«a»" }, { name: mw.p, shows: "«a»" }, { name: mww.p, shows: "«a»" }, { name: n, shows: "2 5 3" }]
+    showsOf:
+        - { name: m1.p, shows: "«a»" }
+        - { name: mw.p, shows: "«a»" }
+        - { name: mww.p, shows: "«a»" }
+        - { name: mc.p, shows: "«mc1», «mc2», «mc3», «mc4», «mc5»" }
+        - { name: mcww.p, shows: "«mcww1», «mcww2», «mcww3»" }
+        - { name: n, shows: "2 5 3" }
     diagnostics:
         - { level: warning, marks: '<module name="mw" copyWithState="$m1" k="4"/>', quotes: ["`k`"] }
 steps:
@@ -2849,7 +2878,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a reference in a conditional copied into another section is to what it names in the source, in whichever case is shown, through a reload
+name: a reference in a conditional copied into another section is to what it names in the source, in whichever case is shown, through reloads
 doenetML: |
     <booleanInput name="b"/>
     <section name="s0"><setup><number name="n">1</number></setup><p><conditionalContent name="cc"><case condition="$b">true $n</case><else>false $n</else></conditionalContent></p></section>
@@ -2859,6 +2888,8 @@ expect: { shows: "[false] false 1 false 1 false 1" }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] true 1 true 1 true 1" } }
     - { do: reload, expect: { shows: "[true] true 1 true 1 true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] false 1 false 1 false 1" } }
+    - { do: reload, expect: { shows: "[false] false 1 false 1 false 1" } }
 expectedFailures:
     cells:
         ref: "#4949"
@@ -2867,6 +2898,8 @@ expectedFailures:
             - 'after the load: shows'
             - 'after step 1 (setBoolean): shows'
             - 'after step 2 (reload): shows'
+            - 'after step 3 (setBoolean): shows'
+            - 'after step 4 (reload): shows'
 ```
 
 ```yaml case
@@ -3936,7 +3969,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: content written in a copy of a vector, a line, an angle, a sortIndices or a substitute replaces the source's
+name: content written in a copy of a vector, a line, an angle or a substitute replaces the source's, and in a copy of a sortIndices comes after it
 doenetML: |
     <setup><vector name="v">(1,2)</vector><vector name="vc" copy="$v">(3,4)</vector><line name="l">y=x</line><line name="lc" copy="$l">y=2x</line><angle name="a">pi/2</angle><angle name="ac" copy="$a">pi/3</angle></setup>
     <p name="p">$vc.displacement|$lc.equation|$ac.radians</p>
