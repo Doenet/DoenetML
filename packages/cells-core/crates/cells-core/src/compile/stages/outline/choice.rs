@@ -1345,8 +1345,14 @@ impl Outlining<'_> {
     /// Choice `e` of template `t` extending prop `p` (`<feedback
     /// extend="$aw.feedback"/>`): one case with no condition, holding a
     /// text that extends the prop, so it shows what the prop holds.
-    fn add_prop_choice(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
-        let own = self.outlined(t).elems[e.index()].node;
+    pub(super) fn add_prop_choice(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        let el = &self.outlined(t).elems[e.index()];
+        // A clone's (in a container shown again) is its original's.
+        let own = if el.node == NodeId::NONE {
+            el.source
+        } else {
+            el.node
+        };
         let sub = self.push_template(Some((t, e)));
         let x = self.add_synthetic(sub, Role::TextValue.ty(), StrId::NONE);
         // The text is a template down from where the extend is written.
