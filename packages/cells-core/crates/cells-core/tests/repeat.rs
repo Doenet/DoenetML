@@ -1315,3 +1315,50 @@ fn a_list_of_a_repeats_value_is_of_its_type() {
         );
     }
 }
+
+/// A copy of a copy has what the copy between writes, before what the first
+/// repeat does (COPIES-1.10): its `for`, its parameters, its `hide`, in a
+/// bare reference, an extend, a copy and a copied container.
+#[test]
+fn a_copy_of_a_copy_takes_the_attributes_the_copy_between_writes() {
+    let shown = |src: &str| {
+        let doc = load(&format!(r#"<group name="all">{src}</group>"#)).unwrap();
+        assert!(
+            doc.diagnostics().is_empty(),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        text(&doc, "all")
+    };
+    const R: &str = r#"<repeat for="1 2" valueName="v" name="r"><math>$v</math></repeat>;"#;
+    assert_eq!(
+        shown(&format!(
+            r#"{R}<repeat copy="$r" name="q" for="4 5 6"/>;$q;<repeat extend="$q"/>;<repeat copy="$q"/>"#
+        )),
+        "1, 2;4, 5, 6;4, 5, 6;4, 5, 6;4, 5, 6"
+    );
+    assert_eq!(
+        shown(&format!(
+            r#"{R}<group name="g"><repeat copy="$r" name="q" for="4 5 6"/></group>;<group copy="$g"/>"#
+        )),
+        "1, 2;4, 5, 6;4, 5, 6"
+    );
+    assert_eq!(
+        shown(&format!(
+            r#"{R}<repeat for="1 2" name="o" valueName="u"><repeat copy="$r" name="q" for="$u 6"/>;</repeat>!<repeat copy="$o[2].q"/>"#
+        )),
+        "1, 2;1, 6;, 2, 6;!2, 6"
+    );
+    assert_eq!(
+        shown(&format!(
+            r#"{R}<repeat copy="$r" name="q" hide/>;<repeat copy="$q"/>"#
+        )),
+        "1, 2;;"
+    );
+    assert_eq!(
+        shown(
+            r#"<text name="f">b</text>;<repeatForSequence type="letters" from="$f" length="2" valueName="v" name="r"><text name="a">$v</text></repeatForSequence>;<repeatForSequence copy="$r" name="q" from="c"/>;<repeatForSequence extend="$q"/>;<repeatForSequence copy="$q" length="3"/>;$q[2].a"#
+        ),
+        "b;b, c;c, d;c, d;c, d, e;d"
+    );
+}

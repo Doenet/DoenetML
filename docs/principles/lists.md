@@ -8352,10 +8352,9 @@ expectedFailures:
             - "unexpected info doenet-i0013"
             - "unexpected info doenet-i0064"
     cells:
-        ref: "#3796, #3798"
-        reason: "a repeat inside a math is refused: an error box; and a sequence's parameter invalid for now gives no info"
+        ref: "#3798"
+        reason: "a sequence's parameter invalid for now gives no info"
         fails:
-            - "shows"
             - "no info at"
 ```
 
