@@ -1023,6 +1023,38 @@ fn a_conditional_read_whole_is_the_case_shown_of_texts_in_a_repeat_and_in_a_modu
     assert_eq!(text(&doc, "m").trim(), "3;1, 2;1, 2");
 }
 
+/// Lists of different lengths in the cases, read whole by an operator, a
+/// comparison or an attribute, are the shown case's items, whichever is
+/// shown first, with no blanks past them (CHOICES-1.8, #4581).
+#[test]
+fn lists_of_different_lengths_in_cases_are_the_shown_cases_items_to_any_reader() {
+    for first in ["true", "false"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="{first}"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><list>1 2</list></case><else><list>1 2 3</list></else></conditionalContent><list name="l">1 2</list><p name="p"><number>max($cc)</number>;<boolean>$cc = $l</boolean></p><p name="q"><text hide="$cc = $l">shown</text></p>"#,
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        for (b, p, q) in [(1.0, "2;true", ""), (0.0, "3;false", "shown")] {
+            set(&mut doc, "b", "value", b);
+            assert_eq!((text(&doc, "p"), text(&doc, "q")), (p.into(), q.into()));
+        }
+    }
+}
+
+/// In brackets in a math or a number, a conditional whose cases hold a list
+/// and one value is the shown case's items (CHOICES-1.8, LISTS-2.9).
+#[test]
+fn unlike_cases_in_brackets_are_the_shown_cases_items() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><list>1 2</list></case><else><number>7</number></else></conditionalContent><p name="p"><math>f($cc, 3)</math>;<number>max($cc)</number></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "f(7, 3);7");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "f(1, 2, 3);2");
+}
+
 /// A list named in cases, one by an index and a pick's are their items in
 /// brackets beside others, and a type mismatch outside them, as a list by
 /// its name is (LISTS-1.7, LISTS-2.9).

@@ -518,14 +518,26 @@ impl Dast {
         }
         let named = self.named_elements();
         for n in self.elements() {
+            // In a math, only what is in brackets is its items (LISTS-2.9).
+            let in_math = self.is_in(n, &["math", "number"]);
             let read = match self.str(n) {
                 "evaluate" => self
                     .attr_peek(n, "input")
                     .map_or(&[][..], |a| self.attr_children(a)),
-                _ if self.is_in(n, READS_ITEMS) => self.children(n),
+                _ if in_math || self.is_in(n, READS_ITEMS) => self.children(n),
                 _ => continue,
             };
+            let mut depth = 0;
             for &m in read {
+                if self.kind(m) == NodeKind::Text {
+                    for c in self.str(m).bytes() {
+                        depth += i32::from(matches!(c, b'(' | b'[' | b'{'))
+                            - i32::from(matches!(c, b')' | b']' | b'}'));
+                    }
+                }
+                if in_math && depth <= 0 {
+                    continue;
+                }
                 if self.kind(m) != NodeKind::Macro {
                     continue;
                 }
