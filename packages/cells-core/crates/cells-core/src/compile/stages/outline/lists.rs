@@ -204,7 +204,14 @@ impl Outlining<'_> {
         }
         for (k, &(t, e, settle)) in lists.iter().enumerate() {
             let node = self.outlined(t).elems[e.index()].node;
-            match results[k].take().expect("each list settled") {
+            let settled = results[k].take().expect("each list settled");
+            // One made from a name that is of unlike lists in the cases
+            // (`<list extend="$cc.x"/>`) is that error, as an item is.
+            let settled = match self.extends_unlike_cases(node, &refs[k]) {
+                Some(error) => Err(error),
+                None => settled,
+            };
+            match settled {
                 Ok(s) => {
                     // A collection whose count is a cell among its items:
                     // the capped list of its type (ADR 0129, amended).
@@ -848,6 +855,27 @@ impl Outlining<'_> {
             } else if !self.choice_ref_made(t, id) {
                 self.work.macros.push((t, id));
             }
+        }
+    }
+
+    /// The every-branch error of the interface name the list written at
+    /// `node` extends or copies, whose type the cases disagree on
+    /// (DIAGNOSTICS-2.7, #4597). `refs` are the list's references.
+    fn extends_unlike_cases(&self, node: NodeId, refs: &[RefId]) -> Option<Error> {
+        let d = self.dast;
+        if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
+            return None;
+        }
+        let a = d
+            .attr_peek(node, "extend")
+            .or_else(|| d.attr_peek(node, "copy"))?;
+        let m = self.rd().single_macro(a)?;
+        let plan = (refs.iter().map(|p| &self.ar.refs[p.index()])).find(|plan| plan.node == m)?;
+        match plan.steps.last() {
+            Some(Step::Iface(cid, path)) if plan.prop.is_none() && plan.entries.is_empty() => {
+                self.rd().iface_name_differs(*cid, path, m)
+            }
+            _ => None,
         }
     }
 
