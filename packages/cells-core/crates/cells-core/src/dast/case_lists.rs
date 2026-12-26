@@ -113,7 +113,77 @@ enum Made {
     Extend(&'static str),
 }
 
+/// The elements of a tree, in order.
+pub(super) struct Elements<'a>(&'a Dast, usize);
+
+impl Iterator for Elements<'_> {
+    type Item = NodeId;
+
+    #[inline(never)]
+    fn next(&mut self) -> Option<NodeId> {
+        while self.1 < self.0.len() {
+            let n = NodeId::from_index(self.1);
+            self.1 += 1;
+            if self.0.kind(n) == NodeKind::Element {
+                return Some(n);
+            }
+        }
+        None
+    }
+}
+
+/// Whether `n` is list `l`, one written after the document's nodes, or the
+/// reference it holds, written just before it.
+fn is_of(n: NodeId, l: NodeId) -> bool {
+    n == l || l.index().checked_sub(1) == Some(n.index())
+}
+
 impl Dast {
+    /// The elements, in order.
+    pub(super) fn elements(&self) -> Elements<'_> {
+        Elements(self, 0)
+    }
+
+    /// The elements that write a name, each with it.
+    #[inline(never)]
+    fn named_elements(&self) -> Vec<(&str, NodeId)> {
+        let mut out = Vec::new();
+        for n in self.elements() {
+            if let Some(name) = self.written_name(n) {
+                out.push((name, n));
+            }
+        }
+        out
+    }
+
+    /// Whether the tree has a `<conditionalContent>`.
+    #[inline(never)]
+    fn has_conditional(&self) -> bool {
+        self.elements().any(|n| self.str(n) == "conditionalContent")
+    }
+
+    /// What each case of `<conditionalContent>` `n` holds, but blank text and
+    /// a `<setup>`, with the element that is its parent.
+    #[inline(never)]
+    fn cases_hold(&self, n: NodeId) -> Vec<(NodeId, Vec<NodeId>)> {
+        let kids = self.children(n).iter().copied();
+        let mut cases: Vec<NodeId> = kids.filter(|&k| self.is_in(k, &["case", "else"])).collect();
+        if cases.is_empty() {
+            cases.push(n);
+        }
+        let held = |case: NodeId| {
+            // The parser puts what a case holds in a group.
+            let case = match self.children(case) {
+                &[k] if self.is_in(k, &["group"]) && self.attrs(k).next().is_none() => k,
+                _ => case,
+            };
+            let kids = (self.children(case).iter().copied())
+                .filter(|&k| !self.is_space(k) && !self.is_in(k, &["setup"]));
+            (case, kids.collect())
+        };
+        cases.into_iter().map(held).collect()
+    }
+
     /// Whether `n` is an element of one of `tags`.
     #[inline(never)]
     fn is_in(&self, n: NodeId, tags: &[&str]) -> bool {
@@ -127,9 +197,14 @@ impl Dast {
     }
 
     /// The name element `n` writes, as text.
-    #[inline(never)]
     pub(super) fn written_name(&self, n: NodeId) -> Option<&str> {
-        match self.attr_children(self.attr_peek(n, "name")?) {
+        self.word(n, "name")
+    }
+
+    /// Attribute `name` of element `n`, where it is text alone.
+    #[inline(never)]
+    fn word(&self, n: NodeId, name: &str) -> Option<&str> {
+        match self.attr_children(self.attr_peek(n, name)?) {
             &[k] if self.kind(k) == NodeKind::Text => Some(self.str(k).trim()),
             _ => None,
         }
@@ -184,10 +259,8 @@ impl Dast {
     /// cases: of no source.
     pub(crate) fn is_case_list_node(&self, n: NodeId) -> bool {
         self.case_lists().is_some_and(|c| {
-            // Each is its reference, then the list.
-            let of = |l: NodeId| n == l || n.index() + 1 == l.index();
-            c.lists.iter().any(|&(_, l)| of(l))
-                || (c.wholes.iter()).any(|w| w.cases.iter().any(|&(l, _)| of(l)))
+            c.lists.iter().any(|&(_, l)| is_of(n, l))
+                || (c.wholes.iter()).any(|w| w.cases.iter().any(|&(l, _)| is_of(n, l)))
         })
     }
 
@@ -196,21 +269,17 @@ impl Dast {
     /// with it is told.
     pub(crate) fn case_list_read(&self, n: NodeId) -> Option<NodeId> {
         let made = self.case_lists()?;
-        let of = |l: NodeId| n == l || n.index() + 1 == l.index();
-        let mut whole = made.wholes.iter();
-        if let Some(mut w) = whole.find(|w| w.cases.iter().any(|&(l, _)| of(l))) {
-            // One in a case of another is read by the list made there.
-            while let Some(outer) = (made.wholes.iter())
-                .find(|o| (o.cases.iter()).any(|&(l, _)| w.reads[0].index() + 1 == l.index()))
-            {
-                w = outer;
-            }
-            return Some(w.reads[0]);
+        // One in a case of another is read by the list made there.
+        let mut read = None;
+        while let Some(w) = (made.wholes.iter())
+            .find(|w| (w.cases.iter()).any(|&(l, _)| is_of(read.unwrap_or(n), l)))
+        {
+            read = Some(w.reads[0]);
         }
-        let (path, _) = made
-            .lists
-            .iter()
-            .find(|&&(_, l)| n == l || n.index() + 1 == l.index())?;
+        if read.is_some() {
+            return read;
+        }
+        let (path, _) = made.lists.iter().find(|&&(_, l)| is_of(n, l))?;
         made.reads
             .iter()
             .copied()
@@ -224,11 +293,14 @@ impl Dast {
         if self.case_lists().is_some() {
             return None;
         }
-        let nodes = || NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element);
-        if !nodes().any(|n| matches!(self.str(n), "conditionalContent" | "select")) {
+        if !self
+            .elements()
+            .any(|n| matches!(self.str(n), "conditionalContent" | "select"))
+        {
             return None;
         }
-        let collections: Vec<&str> = nodes()
+        let collections: Vec<&str> = self
+            .elements()
             .filter(|&n| match self.str(n) {
                 "repeat" | "repeatForSequence" | "select" | "collect" => true,
                 // One whose count a value may give.
@@ -246,7 +318,7 @@ impl Dast {
             return None;
         }
         let mut reads = Vec::new();
-        for n in nodes() {
+        for n in self.elements() {
             // What reads a list: a list, an operator, or a value, which
             // tells that a list is not one.
             if self.str(n) != "list"
@@ -296,17 +368,14 @@ impl Dast {
         let mut paths: Vec<Vec<StrId>> = Vec::new();
         // The named sorts, and the named groups with what each names.
         let mut named: Vec<(&str, Option<StrId>)> = Vec::new();
-        for n in NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element) {
+        for n in self.elements() {
             let tag = self.str(n);
             if !matches!(tag, "sort" | "shuffle" | "group") {
                 continue;
             }
-            let Some(&[k]) = self.attr_peek(n, "name").map(|a| self.attr_children(a)) else {
+            let Some(name) = self.written_name(n) else {
                 continue;
             };
-            if self.kind(k) != NodeKind::Text {
-                continue;
-            }
             let holds = match tag {
                 "group" => match self.one_reference(n) {
                     Some(name) => Some(name),
@@ -314,7 +383,7 @@ impl Dast {
                 },
                 _ => None,
             };
-            named.push((self.str(k).trim(), holds));
+            named.push((name, holds));
         }
         if named.is_empty() {
             return paths;
@@ -344,8 +413,7 @@ impl Dast {
     /// The name of the one reference element `n` holds, with nothing else
     /// written in it (`<group>$s</group>`).
     fn one_reference(&self, n: NodeId) -> Option<StrId> {
-        let mut held = (self.children(n).iter())
-            .filter(|&&c| self.kind(c) != NodeKind::Text || !self.str(c).trim().is_empty());
+        let mut held = (self.children(n).iter()).filter(|&&c| !self.is_space(c));
         let (Some(&m), None) = (held.next(), held.next()) else {
             return None;
         };
@@ -368,24 +436,22 @@ impl Dast {
             None if wholes.is_empty() => return,
             None => Default::default(),
         };
-        let copied = NodeId::below(self.len())
-            .filter(|&n| self.kind(n) == NodeKind::Element)
-            .filter_map(|n| self.attr_peek(n, "copy"))
-            .flat_map(|a| self.attr_children(a).to_vec())
-            .collect();
-        let operands = NodeId::below(self.len())
-            .filter(|&n| self.kind(n) == NodeKind::Element)
-            .flat_map(|n| {
-                let tag = self.str(n);
-                let reads = READS_ITEMS.contains(&tag) || VALUES.contains(&tag);
-                let children = reads.then(|| self.children(n));
-                let extended = (LISTS.contains(&tag).then(|| self.attr_peek(n, "extend")))
-                    .flatten()
-                    .map(|a| self.attr_children(a));
-                children.into_iter().chain(extended).flatten().copied()
-            })
-            .filter(|&n| self.kind(n) == NodeKind::Macro)
-            .collect();
+        let (mut copied, mut operands) = (Vec::new(), Vec::new());
+        for n in self.elements() {
+            if let Some(a) = self.attr_peek(n, "copy") {
+                copied.extend_from_slice(self.attr_children(a));
+            }
+            let tag = self.str(n);
+            if READS_ITEMS.contains(&tag) || VALUES.contains(&tag) {
+                operands.extend_from_slice(self.children(n));
+            }
+            if LISTS.contains(&tag)
+                && let Some(a) = self.attr_peek(n, "extend")
+            {
+                operands.extend_from_slice(self.attr_children(a));
+            }
+        }
+        operands.retain(|&n| self.kind(n) == NodeKind::Macro);
         self.mark_document();
         let mut b = DastWriter::resume(std::mem::take(self));
         let (list, extend) = (b.intern("list"), b.intern("extend"));
@@ -447,14 +513,11 @@ impl Dast {
         if self.case_lists().is_some() {
             return out;
         }
-        let nodes = || NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element);
-        if !nodes().any(|n| self.str(n) == "conditionalContent") {
+        if !self.has_conditional() {
             return out;
         }
-        let named: Vec<(&str, NodeId)> = nodes()
-            .filter_map(|n| Some((self.written_name(n)?, n)))
-            .collect();
-        for n in nodes() {
+        let named = self.named_elements();
+        for n in self.elements() {
             let read = match self.str(n) {
                 "evaluate" => self
                     .attr_peek(n, "input")
@@ -523,21 +586,9 @@ impl Dast {
         if self.copy_kind(n).is_some() {
             return None;
         }
-        let kids = self.children(n).iter().copied();
-        let mut cases: Vec<NodeId> = kids.filter(|&k| self.is_in(k, &["case", "else"])).collect();
-        if cases.is_empty() {
-            cases.push(n);
-        }
-        let held = |case: NodeId| {
-            // The parser puts what a case holds in a group.
-            let case = match self.children(case) {
-                &[k] if self.is_in(k, &["group"]) && self.attrs(k).next().is_none() => k,
-                _ => case,
-            };
-            let kids: Vec<NodeId> = (self.children(case).iter().copied())
-                .filter(|&k| !self.is_space(k) && !self.is_in(k, &["setup"]))
-                .collect();
-            Some(match kids[..] {
+        let mut out = Vec::new();
+        for (_, kids) in self.cases_hold(n) {
+            out.push(match kids[..] {
                 [] => Held::Nothing,
                 [k] if self.is_in(k, VALUES) => Held::Value,
                 [k] if self.is_in(k, LISTS) => Held::List(match self.children(k) {
@@ -548,9 +599,9 @@ impl Dast {
                 }),
                 [k] if self.is_in(k, &["conditionalContent"]) => Held::Cases(k),
                 _ => return None,
-            })
-        };
-        cases.into_iter().map(held).collect()
+            });
+        }
+        Some(out)
     }
 
     /// The conditionals among other items of a list, or of a tag that reads
@@ -559,15 +610,12 @@ impl Dast {
     /// holds, where a list of it makes the cases alike: each its parent,
     /// itself, what an error in its list is marked at, and what it is put in.
     fn shown_items(&self) -> Vec<(NodeId, NodeId, NodeId, Made)> {
-        let nodes = || NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element);
-        if !nodes().any(|n| self.str(n) == "conditionalContent") {
+        if !self.has_conditional() {
             return Vec::new();
         }
-        let named: Vec<(&str, NodeId)> = nodes()
-            .filter_map(|n| Some((self.written_name(n)?, n)))
-            .collect();
+        let named = self.named_elements();
         let (mut out, mut made) = (Vec::new(), Vec::new());
-        for n in nodes().filter(|&n| self.is_in(n, READS_ITEMS)) {
+        for n in self.elements().filter(|&n| self.is_in(n, READS_ITEMS)) {
             // A list of it alone is read as what it shows.
             let written = self.children(n).iter().filter(|&&k| !self.is_space(k));
             let alone = self.is_in(n, LISTS) && written.count() == 1;
@@ -707,10 +755,7 @@ impl Dast {
     /// The type of the items of list element `n`, by its tag or its `type`.
     fn typed_list(&self, n: NodeId) -> Option<&'static str> {
         let ty = match self.str(n) {
-            "list" => match self.attr_children(self.attr_peek(n, "type")?) {
-                &[k] if self.kind(k) == NodeKind::Text => self.str(k).trim(),
-                _ => return None,
-            },
+            "list" => self.word(n, "type")?,
             "numberList" => "number",
             "mathList" => "math",
             "textList" => "text",
@@ -722,18 +767,15 @@ impl Dast {
 
     /// Whether element `n` has a name some reference mentions.
     fn named_somewhere(&self, n: NodeId) -> bool {
-        self.attr_peek(n, "name")
-            .is_some_and(|a| match self.attr_children(a) {
-                &[k] if self.kind(k) == NodeKind::Text => self.mentions_part(self.str(k).trim()),
-                _ => true,
-            })
+        self.attr_peek(n, "name").is_some()
+            && (self.written_name(n)).is_none_or(|name| self.mentions_part(name))
     }
 
     /// The groups that hold nothing beside other items, each with its
     /// parent: none of a list's items (LISTS-2.4).
     fn empty_items(&self) -> Vec<(NodeId, NodeId)> {
         let mut out = Vec::new();
-        for n in NodeId::below(self.len()) {
+        for n in self.elements() {
             if !self.is_in(n, READS_ITEMS) {
                 continue;
             }
@@ -761,34 +803,10 @@ impl Dast {
         named: &[(&str, NodeId)],
         typed: bool,
     ) -> (Shows, Vec<(NodeId, NodeId)>) {
-        let kids = self.children(n);
-        let cases: Vec<NodeId> = kids
-            .iter()
-            .copied()
-            .filter(|&k| self.is_in(k, &["case", "else"]))
-            .collect();
-        let always = self.always(n);
-        let cases = match cases.is_empty() {
-            true => vec![n],
-            false => cases,
-        };
-        let mut one = always;
+        let mut one = self.always(n);
+        let cases = self.cases_hold(n);
         let mut each = Vec::with_capacity(cases.len());
-        for case in cases {
-            // The parser puts what a case holds in a group.
-            let case = match self.children(case) {
-                &[k] if self.is_in(k, &["group"]) && self.attrs(k).next().is_none() => k,
-                _ => case,
-            };
-            let held: Vec<NodeId> = self
-                .children(case)
-                .iter()
-                .copied()
-                .filter(|&k| match self.kind(k) {
-                    NodeKind::Text => !self.is_space(k),
-                    _ => !self.is_in(k, &["setup"]),
-                })
-                .collect();
+        for (case, held) in cases {
             match held[..] {
                 [] => one = false,
                 [k] if self.is_in(k, VALUES) || self.is_in(k, LISTS) => {

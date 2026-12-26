@@ -84,10 +84,6 @@ impl Dast {
             .filter(|&n| crate::compile::names_responses(self, n) || names.name(self, n))
             .collect()
     }
-
-    fn elements(&self) -> impl Iterator<Item = NodeId> + '_ {
-        NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element)
-    }
 }
 
 /// The names only answers bear.
