@@ -583,7 +583,7 @@ pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
     matches!(
         doc.component_type(k).tag(),
         "mathInput" | "textInput" | "choiceInput"
-    ) && std::iter::successors(Some(k), |&at| doc.components.referent(at))
+    ) && std::iter::successors(Some(k), |&at| doc.referent(at))
         .take(64)
         .find_map(|at| doc.written_tag(at))
         // One the core made (an answer's) was not written as a reference.

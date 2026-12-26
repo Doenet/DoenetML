@@ -620,7 +620,7 @@ impl Document {
             {
                 return (self.setting_text(comp, name)).or_else(|| self.setting_text(at, name));
             }
-            k = self.components.referent(at);
+            k = self.referent(at);
         }
         None
     }
@@ -728,8 +728,12 @@ impl Document {
             .filter_map(|name| Some(self.setting_cell(comp, name)?.0))
             .filter(|&cell| self.keeps(cell))
             .collect();
-        let mut k = (!self.loaded.given_settings.is_empty()).then_some(comp);
+        let chosen = &self.components.chosen;
+        let any = !self.loaded.given_settings.is_empty() || !chosen.is_empty();
+        let mut k = any.then_some(comp);
         while let Some(at) = k {
+            let index = chosen.get(&at).into_iter().flat_map(|c| &c.index);
+            cells.extend(index.map(|&(cell, _)| cell));
             cells.extend(
                 self.settings_given(at)
                     .chain(self.settings_written_to().filter(|_| at != comp))
@@ -739,7 +743,7 @@ impl Document {
                     })
                     .filter(|&cell| self.keeps(cell)),
             );
-            k = self.components.referent(at);
+            k = self.referent(at);
         }
         cells
     }

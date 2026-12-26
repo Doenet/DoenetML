@@ -78,15 +78,17 @@ impl<'a> Planning<'a> {
             component_type,
             ..
         } = *self.rd.own_row(t, x);
+        // Given as a tag, it is no case's.
+        let written = || Error::Unsupported(component_type.free_owned_refusal());
         let Body::Choice(cid) = self.rd.own_row(t, e).body else {
-            unreachable!("made in the conditional's names")
+            return Err(written());
         };
         let d = self.rd.dast;
         let name = d.strings.get(name).trim();
         let def = self.rd.choice(cid);
         let condition = (def.branch_keys.iter().zip(&def.conditions))
             .find_map(|(key, condition)| condition.filter(|_| **key == *name))
-            .expect("made for a case of that name, with a condition");
+            .ok_or_else(written)?;
         let mut wiring = ElemWiring::of(component_type);
         let nodes = d.attr_children(condition);
         let holds = Source::own(self.plan_condition(t, e, &mut wiring, nodes)?);
