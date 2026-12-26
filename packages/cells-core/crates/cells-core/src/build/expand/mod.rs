@@ -526,7 +526,20 @@ impl<'c> Builder<'c> {
             ),
             _ => false,
         };
-        let written = !self.exact_texts.is_empty();
+        // One may be entered where a math input is bound to a number.
+        let entered = |s: &BuiltSource| match s {
+            BuiltSource::Op(op, ..) => matches!(
+                **op,
+                PlannedOp::Spec(OpSpec::Sym(
+                    SymKind::NumberAsMath {
+                        writes: true,
+                        symbolic: true
+                    } | SymKind::NumberAsWritten { symbolic: true }
+                ))
+            ),
+            _ => false,
+        };
+        let written = !self.exact_texts.is_empty() || self.sources.iter().any(entered);
         if !written && !self.sources.iter().any(of_math) {
             return;
         }

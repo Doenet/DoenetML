@@ -801,7 +801,7 @@ impl Program {
         });
         let now = now.or_else(|| {
             let h = of_math?;
-            if entry && !engine.is_number(h) {
+            if entry && !engine.is_signed_number(h) {
                 return Some(Exact::of_typed(engine, h));
             }
             Some(Exact::new(engine.exact_of(h)?))
