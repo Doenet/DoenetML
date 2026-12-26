@@ -286,6 +286,14 @@ pub(crate) fn entry_ports(
                 // As a bound math input reads it: the referent's expression,
                 // a lowered math's number as math (#4324).
                 match ctx.operand_expr(&Source::reference(*q)) {
+                    // One that is a number and no `<math>` (a circle's radius)
+                    // has no expression where nothing makes it symbolic.
+                    Some(id) if ctx.expr_is_numeric(id) && ctx.ref_prop_name(*q).is_some() => {
+                        let expr = Source::Flow(Flow::MathHandle(id, crate::program::Post::None));
+                        let expr = wiring.hidden(expr);
+                        let number = wiring.hidden(Source::reference(*q));
+                        Source::held_of(expr, number)
+                    }
                     Some(id) => Source::Flow(Flow::MathHandle(id, crate::program::Post::None)),
                     None => return Err(Error::Unsupported("an entry that is no value".into())),
                 }

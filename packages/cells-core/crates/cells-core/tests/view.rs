@@ -7274,3 +7274,19 @@ fn what_an_input_is_bound_to_wins_over_its_prefill_latex() {
         );
     }
 }
+
+/// With `hideNaN="false"` a number that is NaN shows as `NaN`; a blank is
+/// still an empty box.
+#[test]
+fn a_blank_shows_an_empty_box_whatever_hide_nan_is() {
+    for (content, want) in [("", ""), ("<math/>", ""), ("<number/>", "NaN")] {
+        let doc = load(&format!(
+            r#"<mathInput name="i" hideNaN="false">{content}</mathInput>"#
+        ))
+        .unwrap();
+        let (mut v, _) = view(&doc, DisplayFlags::default());
+        let root = v.flat_dast(&doc);
+        let shown = &props(element(&root, &v, &doc, "i"))["rawRendererValue"];
+        assert_eq!(shown, want, "{content}");
+    }
+}

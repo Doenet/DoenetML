@@ -556,7 +556,11 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let sequence = ctx.reference_type(p).ok().flatten() == Some(ComponentType::Sequence);
         // A repeat of points: the list of them, as math reads it.
         let whole = match entries[..] {
-            [ListEntry::Ref(q)] if q == p && ctx.reads_as_list(p) => {
+            [ListEntry::Ref(q)]
+                if q == p
+                    && (ctx.reads_as_list(p)
+                        || ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point)) =>
+            {
                 ctx.operand_expr(&Source::reference(p))
             }
             _ => None,
