@@ -5630,16 +5630,20 @@ impl<'a> SourceReader<'a> {
                             if let Some(one) = sel.filter(|&s| in_handle(s))
                                 && d.part_indices(part).next().is_some()
                             {
-                                // `$eig.eigenvectors[1].x`: a coordinate of
-                                // an entry by its name, where the type names
-                                // them (the current core's `indexAliases`).
+                                // `$eig.eigenvectors[1].x`, `$f.minima[1].x`:
+                                // a coordinate of an entry by its name, where
+                                // the entries are vectors or points (the
+                                // current core's `indexAliases`).
+                                let named_coords = component_type.entries_name_coords(name)
+                                    || crate::components::types::POINTS_AS_MATH
+                                        .contains(&component_type.canonical_prop(name));
                                 let coord = match parts.get(i + 1) {
                                     None => None,
                                     Some(&next)
                                         if i + 2 == parts.len()
                                             && d.part_indices(part).count() == 1
                                             && d.part_indices(next).next().is_none()
-                                            && component_type.entries_name_coords(name) =>
+                                            && named_coords =>
                                     {
                                         match d.strings.get(names[i + 1]).trim() {
                                             "x" => Some(1),
@@ -5696,9 +5700,7 @@ impl<'a> SourceReader<'a> {
                                 // text's pieces' or feedbacks' one.
                                 let depth = if component_type.def().flags.matrix
                                     && component_type.handle_sel() == Some(one)
-                                    || component_type.entries_name_coords(name)
-                                    || crate::components::types::POINTS_AS_MATH
-                                        .contains(&component_type.canonical_prop(name))
+                                    || named_coords
                                 {
                                     Some(2)
                                 } else if pieces {
@@ -7043,6 +7045,20 @@ impl<'a> SourceReader<'a> {
                 },
             ));
         }
+        // A pick whose options hold one component each, of types that differ
+        // and join (a number beside a math), is read as the joined type,
+        // through the choice's interface (CHOICES-1.5, #3856); of types
+        // that join in none, it can't be read (#3875). An extend or a copy
+        // decides by its own type.
+        if prop.is_none()
+            && !ar.case_copy
+            && !ar.whole_select
+            && let Some(cid) = self.join_pick(cur_t, &mut steps)
+            && d.macro_has_index(m)
+            && let Some(error) = self.unlike_pick(cid, m)
+        {
+            return Err(error);
+        }
         drop(path);
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
@@ -8285,17 +8301,32 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether node `m`, written in element `e` of template `t`, is a list
-    /// or a name of one, whole: a list, a sequence, a repeat or a collect.
+    /// or a name of one, whole: a list, of points too, a sequence, a repeat
+    /// or a collect; or a shape's points (`$pg.vertices`).
     fn writes_a_list(&self, t: TemplateId, e: ElemId, m: NodeId) -> bool {
         let d = self.dast;
         let at = match d.kind(m) {
-            NodeKind::Macro if !d.macro_has_index(m) => match d.macro_path(m) {
-                &[name] => match self.lookup(t, e, name) {
-                    Ok(Some((hops, x))) => Some((self.template_up(t, hops), x)),
-                    _ => None,
-                },
-                _ => None,
-            },
+            NodeKind::Macro if !d.macro_has_index(m) => {
+                let path = d.macro_path(m);
+                let Ok(Some((hops, mut x))) = self.lookup(t, e, path[0]) else {
+                    return false;
+                };
+                let xt = self.template_up(t, hops);
+                for (k, &name) in path.iter().enumerate().skip(1) {
+                    if let Ok(Some(within)) = self.child_named(xt, x, name) {
+                        x = within;
+                        continue;
+                    }
+                    return k + 1 == path.len()
+                        && self.outlined_elem(xt, x).is_ok_and(|el| {
+                            let ty = el.component_type;
+                            let sel = ty.resolve_prop(d.strings.get(name));
+                            sel == Some(PropSel::TableList)
+                                || ty.lists_points() && sel == Some(PropSel::At(PropAt::List))
+                        });
+                }
+                Some((xt, x))
+            }
             NodeKind::Element => self
                 .outlined(t)
                 .elems
@@ -8305,8 +8336,11 @@ impl<'a> SourceReader<'a> {
             _ => None,
         };
         at.is_some_and(|(xt, x)| {
-            self.outlined_elem(xt, x)
-                .is_ok_and(|el| super::values::is_a_list(el.component_type))
+            self.outlined_elem(xt, x).is_ok_and(|el| {
+                let ty = el.component_type;
+                super::values::is_a_list(ty)
+                    || ty.lists_points() && ty.default_sel() == Some(PropSel::At(PropAt::List))
+            })
         })
     }
 
@@ -10956,6 +10990,62 @@ impl<'a> SourceReader<'a> {
         // iterations, which isn't done yet.
         self.branches_one_type(branches)
             .filter(|ty| !ty.lists_items() || self.branches_type(branches).is_some())
+    }
+
+    /// Where `steps`, the last of them in template `t`, end at a pick of a
+    /// select whose options hold one component each, not all of the type
+    /// they join at (a number beside a math), end them at what the pick
+    /// shows, of that type. The select, where they end at a pick.
+    pub(in crate::compile) fn join_pick(
+        &self,
+        t: TemplateId,
+        steps: &mut Vec<Step>,
+    ) -> Option<ChoiceId> {
+        let [.., Step::Elem(x), Step::Item(Collection::Picks, _)] = steps[..] else {
+            return None;
+        };
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return None;
+        };
+        let types = self.option_types(cid);
+        // A group of one is the stand-in's to see through: its `hide` isn't
+        // what it holds (#3668).
+        if types.iter().any(|&ty| ty != types[0])
+            && !(types.iter().flatten()).any(|ty| ty.stands_for_its_one())
+            && let Some(ty) = self.branches_type(&self.choice(cid).branches)
+            && ty.copyable()
+        {
+            steps.push(Step::Iface(cid, Box::new([])));
+        }
+        Some(cid)
+    }
+
+    /// The error of reference `m`, which names a pick of select `cid` by
+    /// its index, where the options hold one component each, of types that
+    /// join in none: a text beside a math.
+    fn unlike_pick(&self, cid: ChoiceId, m: NodeId) -> Option<Error> {
+        let types: Vec<ComponentType> =
+            (self.option_types(cid).into_iter()).collect::<Option<_>>()?;
+        let (&a, rest) = types.split_first()?;
+        let b = rest.iter().find(|&&b| b != a)?;
+        if types.iter().any(|ty| ty.default_sel().is_none())
+            || crate::components::types::join(&types).is_some()
+        {
+            return None;
+        }
+        let written = format!("${}", self.dast.macro_written(m));
+        Some(Error::IndexIntoBranches {
+            // list-item-type-unknown
+            code: "doenet-w0213",
+            reason: format!(
+                "its type isn't known when the document loads, as one option holds a `<{}>` and another a `<{}>`. Hold one type in each.",
+                a.tag(),
+                b.tag()
+            ),
+            written,
+            mark: m,
+            args: Box::default(),
+        })
     }
 
     /// [`Self::branches_alike`], a repeat or a collect in each branch

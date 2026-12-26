@@ -2008,6 +2008,18 @@ impl Outlining<'_> {
                 t,
                 p,
             )?;
+            // One made from a pick whose options' types join is made from
+            // what the pick shows, of that type (CHOICES-1.5, #3856).
+            let plan = &self.ar.refs[p.index()];
+            if plan.prop.is_none()
+                && plan.entries.is_empty()
+                && matches!(plan.steps.last(), Some(Step::Item(Collection::Picks, _)))
+                && let Ok((_, Some((rt, _)))) = self.rd().ref_target(&self.ar, t, p)
+            {
+                let mut q = plan.clone();
+                self.rd().join_pick(rt, &mut q.steps);
+                p = self.ar.push_ref(q);
+            }
         }
         // A `<list>` of a repeat, written as nothing but `extend="$r"` or
         // `copy="$r"`: the repeat's values, the reference its content,

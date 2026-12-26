@@ -19,7 +19,10 @@ impl<'c> Builder<'c> {
             // A list over a value that joins several has an item an
             // iteration, no rows; each finds the piece it comes from.
             let ty = self.components.component_type[comp.index()];
-            if ty.is_over_value() || ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+            if ty.is_over_value()
+                || ty.lists_iterations_points()
+                || ty.plays(Role::WrittenTexts)
+                || ty.plays(Role::WrittenBooleans)
             {
                 let pieces = self.compiled.plans.templates[inst.template.index()]
                     .plan(inst.elem)
@@ -281,12 +284,11 @@ impl<'c> Builder<'c> {
         if self.components.component_type[of.index()] != ty {
             return;
         }
-        let Some(pi) = ty.style_prop() else {
-            return;
-        };
-        if let Some(from) = self.slot_or_const(of, pi) {
-            let s = self.slot(row, pi);
-            self.set_source(s, BuiltSource::Alias(from));
+        for pi in ty.row_settings() {
+            if let Some(from) = self.slot_or_const(of, pi) {
+                let s = self.slot(row, pi);
+                self.set_source(s, BuiltSource::Alias(from));
+            }
         }
     }
 
@@ -403,6 +405,8 @@ impl<'c> Builder<'c> {
                     {
                         // Its tail the origin; not dragged (row 70).
                         BuiltSource::Const(0.0)
+                    } else if let Some(v) = row.point_row_default(pi) {
+                        BuiltSource::Const(v)
                     } else {
                         BuiltSource::Alias(self.missing_slot())
                     };

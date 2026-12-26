@@ -702,10 +702,16 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
                 return true;
             }
         }
-        if doc.component_type(of).entry_row().is_some()
-            && let Some(at) = component_children(doc, of).nth(j as usize)
-            && hidden_by_hide(r, at)
-        {
+        let ty = doc.component_type(of);
+        let at = if ty.entry_row().is_some() {
+            component_children(doc, of).nth(j as usize)
+        } else if ty.lists_items() {
+            // One of what a collect gathers.
+            given_by(r, of, &mut { j }).map(|(at, _)| at)
+        } else {
+            None
+        };
+        if at.is_some_and(|at| hidden_by_hide(r, at)) {
             return true;
         }
     }

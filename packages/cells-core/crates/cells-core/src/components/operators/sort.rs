@@ -894,12 +894,10 @@ pub(crate) fn wire_order(
         }
         // Each entry shows by the display settings of the operand it is
         // (LISTS-1.5, #3857), and hides with it.
-        if mode != Mode::Point {
-            ctx.operand_rows(ops.iter().map(|o| match o.entry {
-                ListEntry::Ref(p) => Some(p),
-                _ => None,
-            }));
-        }
+        ctx.operand_rows(ops.iter().map(|o| match o.entry {
+            ListEntry::Ref(p) => Some(p),
+            _ => None,
+        }));
         // The order, public as the list's named sequence (ADR 0053): a
         // shuffle's `componentOrder`, and a sort's.
         wiring.set_sequence(

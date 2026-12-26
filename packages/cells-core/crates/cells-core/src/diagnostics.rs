@@ -832,11 +832,20 @@ impl Error {
             Error::ClampEmptyRange { lower, upper } | Error::WrapEmptyRange { lower, upper } => {
                 Vec::from([("lower", lower.clone()), ("upper", upper.clone())])
             }
-            Error::UnsupportedAttribute { tag, attr } => Vec::from([
-                ("attribute", attr.clone()),
-                ("componentType", tag.clone()),
-                ("reason", "other".to_string()),
-            ]),
+            Error::UnsupportedAttribute { tag, attr } => {
+                // What describes it, which the tag takes as a child.
+                let ty = crate::components::ComponentType::from_tag(tag);
+                let child = ["shortDescription", "title"].into_iter().find(|c| {
+                    crate::dast::same_attr(c, attr) && ty.is_some_and(|t| t.takes_child(c))
+                });
+                let mut args = Vec::from([
+                    ("attribute", attr.clone()),
+                    ("componentType", tag.clone()),
+                    ("reason", child.map_or("other", |_| "child").to_string()),
+                ]);
+                args.extend(child.map(|c| ("child", c.to_string())));
+                args
+            }
             Error::ChoiceDomain {
                 tag, when, left, ..
             } => {

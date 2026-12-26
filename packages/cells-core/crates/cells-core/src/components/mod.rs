@@ -89,6 +89,17 @@ impl SentIfGiven {
     }
 }
 
+/// What a point a list of points gives takes, beside its style, from the
+/// point its reference names (`<list>$B</list>`), with what it is where the
+/// entry is written as coordinates; none for one left the missing value.
+pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 5] = [
+    ("draggable", Some(1.0)),
+    ("fixed", Some(0.0)),
+    ("fixLocation", Some(0.0)),
+    ("label", None),
+    ("labelPosition", None),
+];
+
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
 /// planner, or the element is refused.
@@ -2209,6 +2220,32 @@ impl ComponentType {
         self.hold_prop(0).map(|pi| pi - 1)
     }
 
+    /// Whether it is a list of points' row: a point, whose draws and drags
+    /// follow the settings of [`POINT_ROW_SETTINGS`].
+    fn is_point_row(self) -> bool {
+        self.entry_ports().len() == 2 && self.prop_index("headX").is_none()
+    }
+
+    /// What a row made for a point written as coordinates has for prop
+    /// `pi`, a setting; none for any other prop or type.
+    pub(crate) fn point_row_default(self, pi: usize) -> Option<f64> {
+        let name = self.prop_defs()[pi].name;
+        let of = POINT_ROW_SETTINGS.iter().find(|(n, _)| *n == name);
+        of.filter(|_| self.is_point_row())?.1
+    }
+
+    /// The props a row takes from the component of its type its reference
+    /// names: its style, and a point's settings.
+    pub(crate) fn row_settings(self) -> Vec<usize> {
+        let mut settings = Vec::from_iter(self.style_prop());
+        if self.is_point_row() {
+            for (name, _) in POINT_ROW_SETTINGS {
+                settings.extend(self.prop_index(name));
+            }
+        }
+        settings
+    }
+
     /// Whether the style number every type has is the type's
     /// `styleNumber`: it declares none of its own (a `<series>` does).
     pub fn style_is_trailing(self) -> bool {
@@ -2596,6 +2633,12 @@ impl ComponentType {
     /// `Choice` machinery plans it, and no prop picks what it holds.
     pub fn chooses_at_load(self) -> bool {
         self.def().machinery == Some(Machinery::Choice) && self.choice_prop().is_none()
+    }
+
+    /// Whether the type is a list of the points of a repeat's iterations
+    /// (ADR 0091), its items the points the repeat's stand for.
+    pub(crate) fn lists_iterations_points(self) -> bool {
+        self == ComponentType::PointListOverIterations
     }
 
     /// Whether an index into an element of the type is one of the points

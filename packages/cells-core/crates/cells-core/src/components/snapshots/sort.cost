@@ -7,25 +7,25 @@ a shuffle holds every operand once, in the order the seed drew: cells 33 · esse
 a shuffled value follows its operand, in the place drawn: cells 42 · essential 1 · constant 23 · instrs 16 · components 11
 a type written converts an item of another type: cells 83 · essential 0 · constant 83 · instrs 0 · components 19
 an invalid type is reported and dropped: cells 16 · essential 0 · constant 16 · instrs 0 · components 5
-points sort by their first coordinate, each entry a point: cells 42 · essential 10 · constant 23 · instrs 7 · components 9
-points sort by the coordinate sortByComponent names: cells 42 · essential 10 · constant 23 · instrs 7 · components 9
-points keep their order by a coordinate they do not have: cells 35 · essential 8 · constant 23 · instrs 4 · components 7
-vectors sort by their displacement: cells 46 · essential 12 · constant 20 · instrs 7 · components 7
-vectors sort by their tail, by the coordinate sortByComponent names: cells 59 · essential 16 · constant 22 · instrs 10 · components 9
-points sort by a prop they have, any spelling: cells 42 · essential 10 · constant 23 · instrs 7 · components 9
-a drag of a shuffled point lands on the point it shows: cells 41 · essential 12 · constant 25 · instrs 4 · components 8
-a drag of a sorted point moves the point it shows, and the sort sorts again: cells 40 · essential 12 · constant 22 · instrs 5 · components 8
+points sort by their first coordinate, each entry a point: cells 51 · essential 10 · constant 32 · instrs 7 · components 9
+points sort by the coordinate sortByComponent names: cells 51 · essential 10 · constant 32 · instrs 7 · components 9
+points keep their order by a coordinate they do not have: cells 41 · essential 8 · constant 29 · instrs 4 · components 7
+vectors sort by their displacement: cells 52 · essential 12 · constant 26 · instrs 7 · components 7
+vectors sort by their tail, by the coordinate sortByComponent names: cells 68 · essential 16 · constant 31 · instrs 10 · components 9
+points sort by a prop they have, any spelling: cells 51 · essential 10 · constant 32 · instrs 7 · components 9
+a drag of a shuffled point lands on the point it shows: cells 47 · essential 12 · constant 31 · instrs 4 · components 8
+a drag of a sorted point moves the point it shows, and the sort sorts again: cells 46 · essential 12 · constant 28 · instrs 5 · components 8
 booleans sort false before true, each entry a boolean: cells 22 · essential 0 · constant 22 · instrs 0 · components 10
 a point among other values is refused: cells 13 · essential 2 · constant 11 · instrs 0 · components 3
 components sort by the prop sortByProp names: cells 46 · essential 12 · constant 20 · instrs 13 · components 7
 components given by reference, and a list of them, sort as written ones do: cells 70 · essential 20 · constant 24 · instrs 24 · components 16
 a sort of content by its text: cells 26 · essential 0 · constant 26 · instrs 0 · components 5
-an index into a sort of points is the point: cells 25 · essential 4 · constant 13 · instrs 7 · components 8
+an index into a sort of points is the point: cells 31 · essential 4 · constant 19 · instrs 7 · components 8
 a sort of components must name sortByProp: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 a sort of a shuffle or a sort reads its entries as what they are: cells 95 · essential 0 · constant 95 · instrs 0 · components 36
-pairs written beside points and vectors: cells 162 · essential 20 · constant 30 · instrs 103 · components 24
-a list of points written in angle brackets and as a sum: cells 53 · essential 8 · constant 17 · instrs 28 · components 9
-a sort of points read in a text: cells 82 · essential 8 · constant 23 · instrs 49 · components 13
-a sort of a sort of points and a pair: cells 71 · essential 6 · constant 21 · instrs 41 · components 11
+pairs written beside points and vectors: cells 186 · essential 20 · constant 54 · instrs 103 · components 24
+a list of points written in angle brackets and as a sum: cells 62 · essential 8 · constant 26 · instrs 28 · components 9
+a sort of points read in a text: cells 94 · essential 8 · constant 35 · instrs 49 · components 13
+a sort of a sort of points and a pair: cells 86 · essential 6 · constant 36 · instrs 41 · components 11
 a sort of points of three coordinates, one by an index: cells 38 · essential 6 · constant 13 · instrs 18 · components 8
 a shuffle of components, one in a group of its own: cells 22 · essential 0 · constant 22 · instrs 0 · components 12
