@@ -77,6 +77,51 @@ impl Reader<'_> {
             .flatten()
     }
 
+    /// The attribute whose content is the children of element `e`, read as
+    /// its text (a `<label>`), and the module `e` is in, which writes it
+    /// (ADR 0117, #4207). A clone whose module writes none
+    /// has its original's, so none are given here. Finding it marks the
+    /// attribute read.
+    pub(in crate::compile) fn module_children(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(ElemId, AttrId)> {
+        let elems = &self.outlined(t).elems;
+        let el = &elems[e.index()];
+        let def = el.component_type.def();
+        // One made from another shows that one's.
+        let made = el.extend.is_some() && !el.cloned;
+        if el.name == StrId::NONE
+            || made
+            || !def.flags.container
+            || def.reads_as != Some(ComponentType::Text)
+            || !self.declares_module_attr(ar, t, e)
+        {
+            return None;
+        }
+        let module = self.module_holding(ar, t, e)?;
+        let a = self.written_module_attr(ar, t, module, e)?;
+        let d = self.dast;
+        // A component named inside the default would be named by nothing:
+        // the attribute is left unread, which reports it.
+        let mut within = d.children(self.clone_source(ar, t, e)?).to_vec();
+        while let Some(n) = within.pop() {
+            if d.kind(n) == NodeKind::Element {
+                if d.attr_peek(n, "name").is_some() {
+                    return None;
+                }
+                within.extend(d.children(n));
+            }
+        }
+        if self.attr_reads_itself(ar, t, e, a).is_some() {
+            return None;
+        }
+        d.attr(elems[module.index()].node, d.attr_name(a))?;
+        Some((module, a))
+    }
+
     /// The component of `module`'s `<moduleAttributes>` that declares an
     /// attribute named `name`, written in the module or cloned into it by
     /// the `copy` or `extend` it is. What reports an attribute nothing
@@ -182,7 +227,9 @@ impl Reader<'_> {
         let tag = d.str(self.clone_source(ar, t, e)?);
         if d.attr_is_blank(a) {
             let bare = d.attr_children(a).is_empty();
-            let has_one = matches!(tag, "text" | "label" | "list")
+            let has_one = matches!(tag, "text" | "list")
+                || (ComponentType::from_tag(tag))
+                    .is_some_and(|ty| ty.reads_as() == Some(ComponentType::Text))
                 || tag.ends_with("List")
                 || tag == "boolean" && bare;
             return (!has_one).then_some(Rejected::Blank);

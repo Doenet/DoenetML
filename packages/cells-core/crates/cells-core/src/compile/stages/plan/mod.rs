@@ -1609,7 +1609,8 @@ impl<'a> Planning<'a> {
         }
         // A module's attribute is the content of the component of its name
         // (ADR 0117), read as the record a type's planner plans from.
-        let module_given = self.rd.module_attr(&self.ar, t, e).is_some();
+        let module_given =
+            self.rd.module_attr(&self.ar, t, e).is_some() || self.rd.child_scope(t, e) != e;
         match self.elem_shape(t, e)? {
             // A clone a module's attribute gives the content of: a copy of
             // its original with that content (ADR 0117).
