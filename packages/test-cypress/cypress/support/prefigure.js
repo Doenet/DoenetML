@@ -34,8 +34,64 @@ export function expectBuildRequestCount(tracker, count) {
     });
 }
 
+/** Wait until `count` build requests were sent, then check that no more follow. */
+export function waitForBuildRequestCount(tracker, count) {
+    cy.wrap(tracker, { log: false }).its("count").should("be.gte", count);
+    cy.wait(REQUEST_SETTLE_BUFFER_MS);
+    expectBuildRequestCount(tracker, count);
+}
+
 export function waitPastDebounceWindow() {
     cy.wait(PREFIGURE_BUILD_DEBOUNCE_MS + REQUEST_SETTLE_BUFFER_MS);
+}
+
+/**
+ * Stop the page's `setTimeout`, so that a debounced build is never sent and an
+ * immediate one still is. With this, a test can wait as long as a slow machine
+ * needs for an immediate build and not mistake a debounced one for it.
+ */
+export function holdDebouncedBuilds() {
+    cy.clock(null, ["setTimeout", "clearTimeout"]);
+}
+
+/**
+ * Visit the harness with a local PreFigure runtime that never becomes ready.
+ * A ready runtime builds in the page and sends no request to count.
+ */
+export function visitWithPrefigureRuntimeNeverReady() {
+    visitWithMockPrefigureModule(
+        installMockPrefigureModule({ initDelayMs: 24 * 60 * 60 * 1000 }),
+    );
+}
+
+/**
+ * Load a document with a PreFigure graph, or with `withPrefigure: false` the
+ * same without it, and wait until it is on the page. The page shows the old
+ * document until the new one is ready, so each load needs a `marker` of its own.
+ */
+export function loadDebounceTestDocument({
+    marker,
+    withPrefigure = true,
+    extra = {},
+}) {
+    cy.window().then((win) => {
+        win.postMessage(
+            {
+                ...extra,
+                doenetML: `
+<text name="${marker}">${marker}</text>
+<graph name="g">
+  <point name="P">(0,0)</point>
+</graph>
+${withPrefigure ? '<graph name="prefig" renderer="prefigure" extend="$g" />' : ""}
+`,
+            },
+            "*",
+        );
+    });
+
+    cy.get(`#${marker}`).should("have.text", marker);
+    cy.get("#prefig").should(withPrefigure ? "exist" : "not.exist");
 }
 
 /** `extra` is merged into the message: `{ usePrototype: true }` loads it
