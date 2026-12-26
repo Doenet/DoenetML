@@ -1654,10 +1654,9 @@ impl<'a> Planning<'a> {
         // item is that component of iteration `i` (REPEATS-2.1).
         if let Some(count) = ty.count_prop()
             && matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
-            && self
-                .rd
-                .body_rows(rt, re)
-                .is_some_and(|(_, rows)| rows.iter().any(|x| x.node != NodeId::NONE))
+            && (self.rd.one_per_iteration(rt, re).is_some()
+                || (self.rd.body_rows(rt, re))
+                    .is_some_and(|(_, rows)| rows.iter().any(|x| x.node != NodeId::NONE)))
             && base.prop.is_none()
             && base.entries.is_empty()
         {

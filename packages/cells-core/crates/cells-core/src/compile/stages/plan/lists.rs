@@ -1640,7 +1640,7 @@ impl<'a> Planning<'a> {
 
     /// Whether reference `q` of template `t` names a repeat or a collect
     /// whole ([`Self::live_collection`], not a capped list).
-    fn counted_collection(&self, t: TemplateId, q: RefId) -> bool {
+    pub(super) fn counted_collection(&self, t: TemplateId, q: RefId) -> bool {
         let plan = &self.ar.refs[q.index()];
         let Some(&Step::Elem(x)) = plan.steps.last() else {
             return false;
