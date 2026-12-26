@@ -201,6 +201,10 @@ impl Graph for ProgramGraph<'_> {
 
     fn kind(&self, node: InstrIdx) -> NodeKind {
         match self.instrs[node.index()].op {
+            // A sequence's entry has no way back, as a scalar with none.
+            Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::SequenceEntry { .. }) => {
+                NodeKind::Scalar
+            }
             Op::Vec(..) => NodeKind::Vector,
             Op::Sym(..) => NodeKind::Symbolic,
             _ => NodeKind::Scalar,

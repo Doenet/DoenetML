@@ -215,8 +215,8 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "$s[2]"'
     cells:
-        ref: "#3222, #3906"
-        reason: "no info that variants may repeat, and none at an index past this variant's count"
+        ref: "#3222, #3906; ADR 0013"
+        reason: "no info that variants may repeat, and none at an index past this variant's count, which the diagnostics of the DoenetML alone don't know"
         fails:
             - 'after the load (variant 1): no info at "$s[2]"'
             - 'after the load (variant 1): unexpected info doenet-i0023 at "<selectFromSequence name=\"s\" from=\"5\" to=\"5\" withReplacement numToSelect=\"$n\"/>"'

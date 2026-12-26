@@ -589,12 +589,11 @@ fn a_selects_num_to_select_is_one_its_options_cover() {
 }
 
 /// An element written where a reference reads an index
-/// (`$pts[<number>2</number>]`) is read as the index, never as no index and
-/// shown as the missing value with nothing said. One written as a function
-/// reference's argument (`$$f(<math>3</math>)`) is made, and read as the
-/// argument (NAMES-1.2).
+/// (`$pts[<number>2</number>]`) is read as the index (#4187), and one
+/// written as a function reference's argument (`$$f(<math>3</math>)`) as
+/// the argument (NAMES-1.2).
 #[test]
-fn an_element_in_an_index_and_one_in_an_argument_are_read() {
+fn an_element_in_an_index_or_an_argument_is_read() {
     for (source, shows) in [
         (
             r#"<list type="point" name="pts">(1,2) (3,4)</list>

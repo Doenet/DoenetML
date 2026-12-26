@@ -910,7 +910,7 @@ impl<'a> SourceReader<'a> {
         };
         // One made again in a copied container reads its source's (#3868).
         let node = match el.node {
-            NodeId::NONE => el.source,
+            NodeId::NONE => el.source(),
             node => node,
         };
         if node == NodeId::NONE {
@@ -960,7 +960,7 @@ impl<'a> SourceReader<'a> {
             return None;
         };
         let node = match el.node {
-            NodeId::NONE => el.source,
+            NodeId::NONE => el.source(),
             node => node,
         };
         if node == NodeId::NONE {
@@ -1076,7 +1076,7 @@ impl<'a> SourceReader<'a> {
             match *ch {
                 Child::Elem(x) => {
                     let row = &self.outlined(t).elems[x.index()];
-                    if row.value {
+                    if row.is_value() {
                         continue;
                     }
                     if row.component_type == ty {

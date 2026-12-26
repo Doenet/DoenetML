@@ -65,13 +65,11 @@ pub(crate) fn literal_math(
     } else if *opts == latex_only {
         engine.parse_latex_tree(text)
     } else if opts.latex {
-        // The build's LaTeX reading takes none of the others: refused, not
-        // read without them.
-        Err(
-            "LaTeX written with splitSymbols, functionSymbols or parseScientificNotation \
-             is not supported here"
-                .into(),
-        )
+        // With its other options, as what is typed into a box is read
+        // (`Document::parse_math_latex_for`).
+        let latex = crate::sym::latex_input::normalize(text, false);
+        let latex = crate::sym::latex_input::wrap_words(&latex, !opts.no_split, opts.scientific);
+        engine.parse_tree_as(&latex, Some(opts))
     } else {
         engine.parse_tree_as(text, Some(opts))
     }
@@ -80,7 +78,8 @@ pub(crate) fn literal_math(
 /// What the literal math of attribute `attr` read as `opts` say gave: math
 /// that doesn't parse is a warning at the attribute, and `blank`, so that
 /// the input is there to enter in (VALUES-1.2, DIAGNOSTICS-2.2). What the
-/// build doesn't read (LaTeX with other options) stays refused.
+/// build reads only with no other options (a matrix's LaTeX) stays
+/// refused.
 pub(crate) fn blank_on_bad_math<T>(
     ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
     attr: &str,
@@ -88,12 +87,12 @@ pub(crate) fn blank_on_bad_math<T>(
     read: crate::error::Result<T>,
     blank: T,
 ) -> crate::error::Result<T> {
-    let plain = crate::sym::ParseOpts {
-        latex: opts.latex,
-        ..Default::default()
-    };
     match read {
-        Err(error @ crate::error::Error::BadMath { .. }) if !opts.latex || *opts == plain => {
+        Err(error @ crate::error::Error::BadMath { .. })
+            if !opts.latex
+                || matches!(&error, crate::error::Error::BadMath { text, .. }
+                    if crate::sym::Engine::new().parse_latex_tree::<crate::compile::api::RefId>(text).is_err()) =>
+        {
             ctx.warn_at_attribute(attr, error.code(), &error.to_string(), &error.args());
             Ok(blank)
         }

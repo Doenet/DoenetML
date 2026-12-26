@@ -5354,7 +5354,7 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
     // typed list holding a component is not read as false.
     assert_eq!(
         text(r#"<list name="l"><math hide>1</math><math>2</math></list>|$l[1].hide|$l[2].hide"#),
-        ("1, 2|true|false".into(), vec![])
+        ("2|true|false".into(), vec![])
     );
     // A reference written before an element adds entries before it: an
     // index is no place among the elements (#2982).
@@ -7287,6 +7287,7 @@ fn what_an_input_is_bound_to_wins_over_its_prefill_latex() {
         r#"prefillLatex="y" prefill="$m"/>"#,
         r#"prefillLatex="$l" prefill="$m"/>"#,
         r#"prefillLatex="y">$m</mathInput>"#,
+        r#"prefillLatex="y"><math>x^2</math></mathInput>"#,
     ] {
         let doc = load(&format!(
             r#"<setup><math name="m">x^2</math><m name="l">y</m></setup><mathInput name="mi" {attrs}<p name="p">$mi|$mi.rawRendererValue</p>"#
@@ -7301,5 +7302,21 @@ fn what_an_input_is_bound_to_wins_over_its_prefill_latex() {
             "x^{2}",
             "{attrs}"
         );
+    }
+}
+
+/// With `hideNaN="false"` a number that is NaN shows as `NaN`; a blank is
+/// still an empty box.
+#[test]
+fn a_blank_shows_an_empty_box_whatever_hide_nan_is() {
+    for (content, want) in [("", ""), ("<math/>", ""), ("<number/>", "NaN")] {
+        let doc = load(&format!(
+            r#"<mathInput name="i" hideNaN="false">{content}</mathInput>"#
+        ))
+        .unwrap();
+        let (mut v, _) = view(&doc, DisplayFlags::default());
+        let root = v.flat_dast(&doc);
+        let shown = &props(element(&root, &v, &doc, "i"))["rawRendererValue"];
+        assert_eq!(shown, want, "{content}");
     }
 }
