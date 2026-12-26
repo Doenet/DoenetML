@@ -416,3 +416,57 @@ fn an_edit_equal_to_the_prefill_or_blank_is_entered_on_reload() {
         ("3".into(), "3".into())
     );
 }
+
+/// So is one in an iteration the reader's own count makes, and one in a
+/// later iteration of a fixed repeat.
+#[test]
+fn an_edit_in_a_later_iteration_is_entered_on_reload() {
+    for (n, k) in [("2", "2"), ("$n", "2")] {
+        let src = format!(
+            r#"<mathInput name="n" prefill="1"/><repeatForSequence name="r" length="{n}"><mathInput name="i"/><textInput name="ti"/><p name="p">$i $ti</p></repeatForSequence>"#
+        );
+        let mut doc = load(&src).unwrap();
+        type_math(&mut doc, "n", "2");
+        enter(&mut doc, "n");
+        for k in 1..=2 {
+            type_math(&mut doc, &format!("r[{k}].i"), &format!("x+{k}"));
+            type_text(&mut doc, &format!("r[{k}].ti"), &format!("t{k}"));
+        }
+        let saved = doc.save_state();
+        let mut fresh = load(&src).unwrap();
+        fresh.restore_state(&saved).unwrap();
+        assert_eq!(shown(&fresh, &format!("r[{k}].p")), "x + 2 t2", "{saved}");
+        assert_eq!(shown(&fresh, "r[1].p"), "x + 1 t1", "{saved}");
+    }
+}
+
+/// One in an iteration that isn't there after the reload waits, shown
+/// nowhere, and is saved again as it was; the iteration, once back, has it.
+#[test]
+fn an_edit_in_an_iteration_that_is_gone_waits_through_a_reload() {
+    let src = r#"<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n"><mathInput name="i"/><p name="p">$i</p></repeatForSequence><p name="q">$r[2].i $r[2].i.immediateValue</p>"#;
+    let mut doc = load(src).unwrap();
+    type_math(&mut doc, "r[2].i", "x+2");
+    type_math(&mut doc, "n", "1");
+    enter(&mut doc, "n");
+    let saved = doc.save_state();
+    assert!(saved.contains("immediateEdit"), "{saved}");
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh, "q"), shown(&doc, "q"));
+    assert!(!shown(&fresh, "q").contains('x'));
+    let entries = |s: &str| {
+        let v: serde_json::Value = serde_json::from_str(s).unwrap();
+        let mut e: Vec<String> = (v["state"].as_array().unwrap().iter())
+            .map(|e| e.to_string())
+            .filter(|e| e.contains("immediateEdit") || e.contains("immediateBase"))
+            .filter(|e| !e.starts_with("[[],"))
+            .collect();
+        e.sort();
+        e
+    };
+    assert_eq!(entries(&fresh.save_state()), entries(&saved));
+    type_math(&mut fresh, "n", "2");
+    enter(&mut fresh, "n");
+    assert_eq!(shown(&fresh, "r[2].p"), "x + 2");
+}
