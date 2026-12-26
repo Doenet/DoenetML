@@ -895,12 +895,6 @@ expect:
     shows: "[] [] [answer] ⟦e0091⟧"
     diagnostics:
         - { level: error, marks: $a.currentResponses, code: doenet-e0091 }
-expectedFailures:
-    cells:
-        ref: "#3715"
-        reason: "a <when> that holds a text beside a repeat, and no comparison, is a type mix, false with a warning at the when; the reference is the error"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "<when><repeat'
 ```
 
 ```yaml case
@@ -944,12 +938,6 @@ expect:
     diagnostics:
         - { level: error, marks: <point extend="$a"/>, code: doenet-e0091 }
         - { level: error, marks: <text extend="$a"/>, code: doenet-e0091 }
-expectedFailures:
-    cells:
-        ref: "#3715"
-        reason: "a <when> that holds a text beside a math, and no comparison, is a type mix, false with a warning at the when; the reference is the error"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "<when><math'
 ```
 
 ### TYPES-2.4: saved state never decides a type
