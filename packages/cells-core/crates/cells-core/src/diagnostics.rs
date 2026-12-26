@@ -224,6 +224,23 @@ pub(crate) fn past_the(attr: &str, used: usize) -> Vec<(&'static str, String)> {
 /// the one code of every such limit, whose entry [`limit_args`] fill.
 pub(crate) const LIMIT: &str = "cells-limit-reached";
 
+/// A `credit` that is no number, which gives none (#3734).
+pub(crate) const CREDIT_NOT_A_NUMBER: &str = "doenet-w0271";
+
+/// The warning at the `credit` of `at`, a `<tag>`, whose `value` is no number.
+pub(crate) fn credit_not_a_number(at: NodeId, tag: String, value: String) -> Diagnostic {
+    let mut warning = Diagnostic::warning(
+        CREDIT_NOT_A_NUMBER,
+        Some(at),
+        format!(
+            "The `credit` `{value}` is not a number, so this `<{tag}>` gives no credit. Write a number from 0 to 1."
+        ),
+    );
+    warning.attribute = Some("credit".to_string());
+    warning.args = texts(vec![("value", value), ("componentType", tag)]);
+    warning
+}
+
 /// The values of [`LIMIT`]'s entry: the element's tag and, where the limit is a
 /// number, that number.
 pub(crate) fn limit_args(tag: &str, limit: Option<usize>) -> Vec<(&'static str, String)> {

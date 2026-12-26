@@ -169,6 +169,9 @@ pub(crate) struct GatheredCount {
 /// decides it, a warning, when nothing writes that value.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct StyleZero {
+    /// Whether it is a container's `aggregateScores` instead, whose
+    /// `weight` the 0 leaves unused.
+    pub(crate) weight: bool,
     /// The object's node, where the warning is.
     pub(crate) node: crate::dast::NodeId,
     /// The value's template, element and port.
