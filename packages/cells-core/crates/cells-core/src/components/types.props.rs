@@ -382,12 +382,14 @@ fn common(name: &str) -> Option<PropType> {
     let sorted = SORTED.get_or_init(|| {
         let mut v = COMMON.to_vec();
         // The first of a name, as `find` read it.
-        v.order_by_key(|&(n, _)| n);
+        // By length first, which settles most comparisons of the search
+        // without reading the names.
+        v.order_by_key(|&(n, _)| (n.len(), n));
         v.dedup_by_key(|&mut (n, _)| n);
         v
     });
     sorted
-        .binary_search_by(|&(n, _)| n.cmp(name))
+        .binary_search_by(|&(n, _)| n.len().cmp(&name.len()).then_with(|| n.cmp(name)))
         .ok()
         .map(|i| sorted[i].1)
 }
