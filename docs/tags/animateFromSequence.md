@@ -502,11 +502,9 @@ expectedFailures:
             - "after step 3 (wait): o shows"
     cells:
         ref: "#4173"
-        reason: "no info; the interval is 0, and it never steps"
+        reason: "read as not written, but with no info"
         fails:
-            - "after the load: i shows"
             - 'after the load: no info at "animationInterval=\"$mi\""'
-            - "after step 3 (wait): o shows"
 ```
 
 ```yaml case

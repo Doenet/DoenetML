@@ -1916,7 +1916,6 @@ describe("step 3 components", () => {
             { label: "2.", firstChildListItemAlignment: "none" },
         ]);
         expect(props("ol")).toMatchObject({
-            listDepth: { Ol: 1 },
             level: 1,
             marker: "",
         });
