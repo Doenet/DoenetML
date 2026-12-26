@@ -319,6 +319,52 @@ doenetML: <p name="P">a <number name="P">3</number> $P</p>
 expect: { shows: a 3 3 }
 ```
 
+```yaml case
+name: hide naming its own tag's name reads a boolean of that name inside the tag, on a section and on a copy
+doenetML: |
+    <section name="S">o</section><booleanInput name="b"/>
+    <section name="h" hide="$h">A <boolean name="h">$b</boolean></section>
+    <section name="h2" copy="$S" hide="$h2">B <boolean name="h2">$b</boolean></section>
+expect: { shows: "o [false] A false o B false" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "o [true]" }
+```
+
+```yaml case
+name: hide naming its own tag's name, which another tag has too, reads what its own tag holds, on sections and on copies
+doenetML: |
+    <section name="S">o</section>
+    <section name="a" hide="$a.h"><boolean name="h">true</boolean> A</section>
+    <section name="a" hide="$a.h"><boolean name="h">false</boolean> B</section>
+    <section name="b" copy="$S" hide="$b.h"><boolean name="h">true</boolean> C</section>
+    <section name="b" copy="$S" hide="$b.h"><boolean name="h">false</boolean> D</section>
+expect: { shows: "o false B o false D" }
+expectedFailures:
+    cells:
+        ref: "#4914"
+        reason: "the name is ambiguous there, an error at each, and nothing is hidden"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-w0105 at "$a.h"'
+            - 'after the load: unexpected error doenet-w0105 at "$b.h"'
+```
+
+```yaml case
+name: a reference in a section or a copy finds a text of the section's name inside it first, then the section itself before another of its name
+doenetML: |
+    <section name="S">o</section>
+    <section name="k"><text name="k">inner</text> $k;</section>
+    <section name="k2" copy="$S"><text name="k2">inner</text> $k2;</section>
+    <section name="m"><text name="v">first</text> $m.v;</section>
+    <section name="m"><text name="v">second</text> $m.v;</section>
+    <section name="n" copy="$S"><text name="v">first</text> $n.v;</section>
+    <section name="n" copy="$S"><text name="v">second</text> $n.v;</section>
+expect: { shows: "o inner inner; o inner inner; first first; second second; o first first; o second second;" }
+```
+
 ### NAMES-1.3: a path walks down through names and indices
 
 **Rule.** `$a.b` is the `b` inside `a`, `$a[2]` is the second item `a` makes, and the two chain:
@@ -679,7 +725,7 @@ expectedFailures:
             - 'after step 9 (typeMath): no info at "$r[$tn].l.points[$pn]"'
             - 'after step 9 (typeMath): no info at "$r[$tn].l.points[$pn].xs[$cn]"'
     cells:
-        ref: "#3794, #4592, #3949"
+        ref: "#3794, #4592, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "a bare reference to a point in the iteration an input picks is refused; a point of the line in an iteration that isn't there is a point of two blanks; and the info at an index an input can move is always there"
         fails:
             - 'after the load: p shows'
@@ -777,6 +823,203 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$r[1][2]"'
             - 'after step 2 (typeMath): no info at "$r[1][2]"'
+```
+
+```yaml case
+name: a tag written between the brackets is the index, and isn't shown where it is written
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list><argMin name="am">$l</argMin><number name="w">300</number><number name="i">2</number></setup>
+    <p name="a">$l[<number>2</number>]|$l[$i]|$l[<indexOf target="100">$l</indexOf>]</p>
+    <p name="b">$l[<argMin>$l</argMin>]|$l[$am]</p>
+    <p name="c">before $l[<indexOf target="200">$l</indexOf>] after|$l[<indexOf target="$w">$l</indexOf>]</p>
+    <p name="d">$l[<!-- the second one --><number>2</number>]|$l[<indexOf target="200">
+        $l
+    </indexOf>]</p>
+expect:
+    showsOf:
+        - { name: a, shows: "300|300|100" }
+        - { name: b, shows: "50|50" }
+        - { name: c, shows: "before 200 after|300" }
+        - { name: d, shows: "300|200" }
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'after the load: c shows'
+            - 'after the load: d shows'
+            - 'after the load: unexpected error cells-bad-index at "$l[<number>2</number>]"'
+            - 'after the load: unexpected error cells-bad-index at "$l[<indexOf target=\"100\">$l</indexOf>]"'
+            - 'after the load: unexpected error cells-bad-index at "$l[<argMin>$l</argMin>]"'
+            - 'after the load: unexpected error cells-bad-index at "$l[<indexOf target=\"200\">$l</indexOf>]"'
+            - 'after the load: unexpected error cells-bad-index at "$l[<indexOf target=\"$w\">$l</indexOf>]"'
+            - 'after the load: unexpected error cells-bad-index at "$l[<!-- the second one --><number>2</number>]"'
+            - 'after the load: unexpected error cells-bad-index at "$l[<indexOf target=\"200\">\n    $l\n</indexOf>]"'
+```
+
+```yaml case
+name: a number written between the brackets follows the input it holds, and an index past the end is a blank until the input names an entry
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup><mathInput name="i" prefill="10"/>
+    <p name="p">$l[<number>$i</number>]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    diagnostics: [{ level: info, marks: "$l[<number>$i</number>]" }]
+steps:
+    - do: typeMath
+      name: i
+      value: "3"
+      expect: { showsOf: [{ name: p, shows: "200" }] }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no info where an input makes the index past the end"
+        fails:
+            - 'after the load: no info at "$l[<number>$i</number>]"'
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "$l[<number>$i</number>]"'
+            - 'after the load: unexpected error cells-bad-index at "<p name=\"p\">$l[<number>$i</number>]</p>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): unexpected error cells-bad-index at "<p name=\"p\">$l[<number>$i</number>]</p>"'
+```
+
+```yaml case
+name: an index into a repeat of functions, a number, a reference or a tag, chooses the function called
+doenetML: |
+    <setup><repeat name="fs" for="2 3" valueName="k"><function variables="x">x^$k</function></repeat><list name="powers" type="number">2 3</list><number name="i">2</number></setup>
+    <p name="a">$$fs[1](3)|$$fs[2](3)|$$fs[$i](3)</p>
+    <p name="b">$$fs[<number>2</number>](3)|$$fs[<indexOf target="3">$powers</indexOf>](3)</p>
+expect:
+    showsOf:
+        - { name: a, shows: "9|27|27" }
+        - { name: b, shows: "27|27" }
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: b shows'
+            - 'after the load: unexpected error cells-bad-index at "$$fs[<number>2</number>](3)"'
+            - 'after the load: unexpected error cells-bad-index at "$$fs[<indexOf target=\"3\">$powers</indexOf>](3)"'
+```
+
+```yaml case
+name: a path goes on past a tag between index brackets, to a property and an index of it
+doenetML: |
+    <setup><list name="pts" type="point">(1,2) (3,4)</list><number name="i">2</number><point name="pt">(1,2)</point></setup>
+    <p>$pts[<number>2</number>].x|$pts[$i].x|$pts[<number>2</number>].xs[1]|$pt.xs[<number>2</number>]</p>
+expect: { shows: "3|3|3|2" }
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-bad-index at "$pts[<number>2</number>].x"'
+            - 'after the load: unexpected error cells-bad-index at "$pts[<number>2</number>].xs[1]"'
+            - 'after the load: unexpected error cells-bad-index at "$pt.xs[<number>2</number>]"'
+```
+
+```yaml case
+name: brackets that hold a closing tag with no opening tag are text after the reference, with one error at the closing tag
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p>$l[<number>2</number> </badclose>]</p>
+expect:
+    shows: "100, 300, 200, 50[2 ⟦⟧]"
+    diagnostics: [{ level: error, marks: "</badclose>", quotes: ["</badclose>"] }]
+```
+
+```yaml case
+name: an index into one function is an error at the call, whether the index is a number, a reference or an expression, one or two
+doenetML: |
+    <setup><function name="f">x^2</function><number name="k">1</number></setup>
+    <p name="a">$$f[1](3)</p>
+    <p name="b">$$f[$k](3)</p>
+    <p name="c">$$f[$k+0](3)</p>
+    <p name="d">$$f[$k][1](3)</p>
+    <p name="e">$$f(3)</p>
+expect:
+    showsOf:
+        - { name: a, shows: "⟦⟧" }
+        - { name: b, shows: "⟦⟧" }
+        - { name: c, shows: "⟦⟧" }
+        - { name: d, shows: "⟦⟧" }
+        - { name: e, shows: "9" }
+    diagnostics:
+        - { level: error, marks: "$$f[1](3)" }
+        - { level: error, marks: "$$f[$k](3)" }
+        - { level: error, marks: "$$f[$k+0](3)" }
+        - { level: error, marks: "$$f[$k][1](3)" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning and a blank, not an error"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'after the load: c shows'
+            - 'after the load: d shows'
+            - 'after the load: no error at "$$f[1](3)"'
+            - 'after the load: no error at "$$f[$k](3)"'
+            - 'after the load: no error at "$$f[$k+0](3)"'
+            - 'after the load: no error at "$$f[$k][1](3)"'
+            - 'after the load: unexpected warning doenet-w0180 at "$$f[1](3)"'
+            - 'after the load: unexpected warning doenet-w0180 at "$$f[$k](3)"'
+            - 'after the load: unexpected warning doenet-w0180 at "$$f[$k+0](3)"'
+            - 'after the load: unexpected warning doenet-w0180 at "$$f[$k][1](3)"'
+    cells:
+        ref: "#4913"
+        reason: "the value is NaN, with no diagnostic"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'after the load: c shows'
+            - 'after the load: d shows'
+            - 'after the load: no error at "$$f[1](3)"'
+            - 'after the load: no error at "$$f[$k](3)"'
+            - 'after the load: no error at "$$f[$k+0](3)"'
+            - 'after the load: no error at "$$f[$k][1](3)"'
+```
+
+```yaml case
+name: an index read from what a reader hasn't chosen yet is a blank, and the entry once the choice is made
+doenetML: |
+    <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+    <setup><list name="l" type="number">10 20 30</list></setup>
+    <p name="a">$l[$ci.selectedIndex]</p>
+    <p name="b">$l[$ci.selectedIndices[1]]</p>
+expect:
+    showsOf: [{ name: a, shows: "＿" }, { name: b, shows: "＿" }]
+    diagnostics:
+        - { level: info, marks: "$l[$ci.selectedIndex]" }
+        - { level: info, marks: "$l[$ci.selectedIndices[1]]" }
+steps:
+    - do: choose
+      name: ci
+      text: b
+      expect: { showsOf: [{ name: a, shows: "20" }, { name: b, shows: "20" }] }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index an input can move stays, and there is none at an index that is an entry of a property"
+        fails:
+            - 'after the load: no info at "$l[$ci.selectedIndices[1]]"'
+            - 'after step 1 (choose): unexpected info doenet-i0054 at "$l[$ci.selectedIndex]"'
+```
+
+```yaml case
+name: a tag made from an integer, and from a coordinate that is there, has its value, beside a list's entry
+doenetML: |
+    <setup><integer name="i">7</integer><list name="l" type="number">10 20 30</list></setup><graph><point name="P">(1,2)</point></graph>
+    <p name="p"><integer extend="$i"/> $l[2] <number extend="$P.xs[2]"/></p>
+expect: { showsOf: [{ name: p, shows: "7 20 2" }] }
 ```
 
 ```yaml case
@@ -2246,6 +2489,34 @@ expectedFailures:
             - 'after step 3 (reload): unexpected warning doenet-w0100 at "$g[2].v": Cannot reference index `$g[2].v`'
 ```
 
+```yaml case
+name: a name written on a tag between index brackets is found from its own paragraph, before and after it, and from another
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p name="a">$v $l[<number name="u">2</number>] $u</p>
+    <p name="b">$v.value $u.value</p>
+    <p name="c">$l[<number name="v">1</number>]</p>
+expect:
+    showsOf:
+        - { name: a, shows: "1 300 2" }
+        - { name: b, shows: "1 2" }
+        - { name: c, shows: "100" }
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index, and its name isn't found"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'after the load: c shows'
+            - 'after the load: unexpected error doenet-w0104 at "$v"'
+            - 'after the load: unexpected error cells-bad-index at "$l[<number name=\"u\">2</number>]"'
+            - 'after the load: unexpected error doenet-w0104 at "$u"'
+            - 'after the load: unexpected error doenet-w0104 at "$v.value"'
+            - 'after the load: unexpected error doenet-w0104 at "$u.value"'
+            - 'after the load: unexpected error cells-bad-index at "<p name=\"c\">$l[<number name=\"v\">1</number>]</p>"'
+```
+
 ### NAMES-1.5: a reference resolves where it is written, among what is written
 
 **Rule.** A reference's first name finds only components written in the DoenetML. Content a copy,
@@ -2420,6 +2691,156 @@ expect:
         - { level: error, marks: $xmin, code: doenet-e0105 }
         - { level: error, marks: $xmin, code: doenet-e0105 }
         - { level: error, marks: $xmin, code: doenet-e0105 }
+```
+
+```yaml case
+name: hide on a copy or an extend of a section reads the input beside it, not the boolean of that name inside, which its own name reaches
+doenetML: |
+    <section name="S"><boolean name="h">false</boolean> x</section>
+    <section name="T"><booleanInput name="h" prefill="true"/>
+    <section name="S2" copy="$S" hide="$h">c</section>
+    <section name="S3" extend="$S" hide="$h">e</section>
+    <section name="S4" copy="$S" hide="$S4.h">c4</section>
+    <section name="S5" extend="$S" hide="$S5.h">e5</section></section>
+expect: { shows: "false x [true] false x c4 false x e5" }
+steps:
+    - do: setBoolean
+      name: T.h
+      value: false
+      expect: { shows: "false x [false] false x c false x e false x c4 false x e5" }
+```
+
+```yaml case
+name: hide on a copy or an extend of a group or a module reads the input beside it, not the boolean of that name inside
+doenetML: |
+    <group name="G"><boolean name="h">false</boolean><p>g</p></group>
+    <module name="M"><boolean name="h">false</boolean><p>m</p></module>
+    <section name="T"><booleanInput name="h" prefill="true"/><group copy="$G" hide="$h"/><module copy="$M" hide="$h"/><group extend="$G" hide="$h"/><module extend="$M" hide="$h"/></section>
+expect: { shows: "false g false m [true]" }
+steps:
+    - do: setBoolean
+      name: T.h
+      value: false
+      expect: { shows: "false g false m [false] false g false m false g false m" }
+```
+
+```yaml case
+name: xMin on a copy of a graph reads the number beside the copy, not the point of that name inside, and a copy of that copy keeps it, with another number of that name beside it
+doenetML: |
+    <graph name="G"><point name="n">(1,2)</point></graph>
+    <section name="T"><setup><number name="n">-3</number></setup><graph name="G2" copy="$G" xMin="$n"/></section>
+    <section name="U"><setup><number name="n">-5</number></setup><graph name="G3" copy="$T.G2"/></section>
+    <p name="p">$G.xMin $T.G2.xMin $U.G3.xMin</p>
+expect: { showsOf: [{ name: p, shows: "-10 -3 -3" }] }
+```
+
+```yaml case
+name: hide on a copy naming an input only its source holds reads the source's input, not the copy of it
+doenetML: |
+    <section name="S"><booleanInput name="h"/> x</section>
+    <section name="T"><section name="S2" copy="$S" hide="$h"/></section>
+expect: { shows: "[false] x [false] x" }
+steps:
+    - do: setBoolean
+      name: T.S2.h
+      value: true
+      expect: { shows: "[false] x [true] x" }
+    - do: setBoolean
+      name: S.h
+      value: true
+      expect: { shows: "[true] x" }
+```
+
+```yaml case
+name: hide on a copy in a repeat reads the repeat's valueName, not the number of that name inside the copy
+doenetML: |
+    <p name="P"><number name="v">100</number></p>
+    <repeatForSequence from="1" to="2" valueName="v"><p>$v:</p><p copy="$P" hide="$v > 1"/></repeatForSequence>
+expect: { shows: "100 1: 100 2:" }
+```
+
+```yaml case
+name: hide on a copy of a list reads the input beside it, not the entry of that name
+doenetML: |
+    <list name="L" type="math"><math name="h">1</math><math>2</math></list>
+    <section name="T"><booleanInput name="h" prefill="true"/> [<list copy="$L" hide="$h"/>]</section>
+expect: { shows: "1, 2 [true] []" }
+steps:
+    - do: setBoolean
+      name: T.h
+      value: false
+      expect: { shows: "1, 2 [false] [1, 2]" }
+```
+
+```yaml case
+name: hide on a copy or an extend of a section, a copy of a module, or a section, reads the boolean written inside the tag before one outside
+doenetML: |
+    <section name="S">o</section><module name="m">x</module>
+    <boolean name="h">false</boolean><booleanInput name="b"/>
+    <section copy="$S" hide="$h">c <boolean name="h">$b</boolean></section>
+    <section extend="$S" hide="$h">e <boolean name="h">$b</boolean></section>
+    <module copy="$m" hide="$h">mc <boolean name="h">$b</boolean></module>
+    <section hide="$h">w <boolean name="h">$b</boolean></section>
+expect: { shows: "o x false [false] o c false o e false x mc false w false" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "o x false [true]" }
+```
+
+```yaml case
+name: a module attribute given a reference to its own name reads the number written inside the copy, or beside it, not the module's
+doenetML: |
+    <setup><module name="g"><moduleAttributes><number name="xmin">-10</number><number name="xmax">10</number></moduleAttributes><p name="p">$xmin, $xmax</p></module></setup>
+    <section name="T"><module name="m2" copy="$g" xmin="$xmin"><number name="xmin">7</number></module></section>
+    <section name="U"><setup><number name="xmin">-3</number></setup><module name="m3" copy="$g" xmin="$xmin"/></section>
+expect: { shows: "7, 10 7 -3, 10", showsOf: [{ name: T.m2.p, shows: "7, 10" }, { name: U.m3.p, shows: "-3, 10" }] }
+```
+
+```yaml case
+name: a paragraph added inside a copy or an extend of a section finds a text beside the section, and the section's own by its name
+doenetML: |
+    <section name="S"><text name="h">inner</text></section>
+    <section name="T"><text name="h">outer</text>
+    <section name="S2" copy="$S"><p>$h $S2.h</p></section>
+    <section name="S3" extend="$S"><p>$h $S3.h</p></section>
+    <section copy="$S"><p>$h</p></section></section>
+expect: { shows: "inner outer inner outer inner inner outer inner inner outer" }
+```
+
+```yaml case
+name: a name in a paragraph added inside a copy that both the source and a text beside it have is ambiguous, an error at the reference
+principle: [DIAGNOSTICS-2.7]
+doenetML: |
+    <section name="S"><text name="h">inner</text></section>
+    <text name="h">outer</text>
+    <section name="S2" copy="$S"><p>$h</p><p>$S2.h</p></section>
+expect:
+    shows: "inner outer inner ⟦⟧ inner"
+    diagnostics: [{ level: error, marks: "$h" }]
+```
+
+```yaml case
+name: a name in a paragraph added inside a copy that only the source has is the source's input, as the reader types in it
+doenetML: |
+    <section name="S"><textInput name="h" prefill="original"/></section>
+    <section name="S2" copy="$S"><p name="q">$h|$S2.h</p></section>
+expect: { showsOf: [{ name: S2.q, shows: "original|original" }] }
+steps:
+    - do: typeText
+      name: S.h
+      value: changed
+      expect: { showsOf: [{ name: S2.q, shows: "changed|original" }] }
+```
+
+```yaml case
+name: a name in what is added inside a copy of a paragraph or a list finds the math beside the copy, and the paragraph's own by its name
+doenetML: |
+    <p name="L"><math name="h">1</math> <math>2</math></p><list name="ML" type="math"><math name="h">1</math><math>2</math></list>
+    <section name="T"><setup><math name="h">5</math></setup>
+    <p name="L2" copy="$L">|$h|$L2.h</p><p>[<list name="ML2" copy="$ML"><math name="q">$h</math></list>] $ML2.q</p></section>
+expect: { shows: "1 2 1, 2 1 2|5|1 [1, 2, 5] 5" }
 ```
 
 ### NAMES-1.6: content from another document is sealed

@@ -72,6 +72,29 @@ expect:
         - { level: error, marks: <point extend="$c.selectedValue"/>, code: doenet-e0065 }
 ```
 
+```yaml case
+name: a display math made from a coordinate, from one the point doesn't have, or from one an input picks is an error at load
+principle: [DIAGNOSTICS-2.7]
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph><mathInput name="i"/>
+    <p>a <md extend="$P.x"/></p>
+    <p>b <md extend="$P.xs[3]"/></p>
+    <p>c <md extend="$P.xs[$i]"/></p>
+expect:
+    shows: "[graph] [] a ⟦⟧ b ⟦⟧ c ⟦⟧"
+    diagnostics:
+        - { level: error, marks: '<md extend="$P.x"/>' }
+        - { level: error, marks: "$P.xs[3]" }
+        - { level: error, marks: '<md extend="$P.xs[$i]"/>' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the error for the coordinate the point doesn't have is at the tag, about its type"
+        fails:
+            - 'after the load: no error at "$P.xs[3]"'
+            - 'after the load: unexpected error doenet-e0065 at "<md extend=\"$P.xs[3]\"/>"'
+```
+
 ---
 
 ## What decides a type

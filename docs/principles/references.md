@@ -560,6 +560,109 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] x + 2 z + 8 and x x x + 2 z + 8 and x x + 2 z + 8 and x" } }
 ```
 
+```yaml case
+name: in a paragraph, fixed or not, the two forms of a reference to each kind of value and to a property agree, before and after the source is hidden
+doenetML: |
+    <booleanInput name="h"/>
+    <setup><math name="m" displayDigits="5" hide="$h">1.23456789</math><number name="n" displayDigits="5">1.23456789</number><text name="t" hide="$h">hi</text><boolean name="b">true</boolean><point name="P">(1,2)</point></setup>
+    <p name="a">$m|$n|$t|$b|$m.value|$n.value|$P.x</p>
+    <p name="a2"><math extend="$m"/>|<number extend="$n"/>|<text extend="$t"/>|<boolean extend="$b"/>|<math extend="$m.value"/>|<number extend="$n.value"/>|<math extend="$P.x"/></p>
+    <p name="f" fixed>$m|$n|$t|$b|$m.value|$n.value|$P.x</p>
+    <p name="f2" fixed><math extend="$m"/>|<number extend="$n"/>|<text extend="$t"/>|<boolean extend="$b"/>|<math extend="$m.value"/>|<number extend="$n.value"/>|<math extend="$P.x"/></p>
+expect: { showsOf: [{ name: a, shows: "1.2346|1.2346|hi|true|1.2346|1.2346|1" }, { name: a2, shows: "1.2346|1.2346|hi|true|1.2346|1.2346|1" }, { name: f, shows: "1.2346|1.2346|hi|true|1.2346|1.2346|1" }, { name: f2, shows: "1.2346|1.2346|hi|true|1.2346|1.2346|1" }] }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { showsOf: [{ name: a, shows: "|1.2346||true|1.2346|1.2346|1" }, { name: a2, shows: "|1.2346||true|1.2346|1.2346|1" }, { name: f, shows: "|1.2346||true|1.2346|1.2346|1" }, { name: f2, shows: "|1.2346||true|1.2346|1.2346|1" }] }
+```
+
+```yaml case
+name: in a text, the two forms of a reference to each kind of value and to a property agree, before and after the source is hidden
+doenetML: |
+    <booleanInput name="h"/>
+    <setup><math name="m" displayDigits="5" hide="$h">1.23456789</math><number name="n" displayDigits="5">1.23456789</number><text name="t" hide="$h">hi</text><boolean name="b">true</boolean><point name="P">(1,2)</point></setup>
+    <p name="a"><text>$m!</text>|<text>$n!</text>|<text>$t!</text>|<text>$b!</text>|<text>$P.x!</text></p>
+    <p name="a2"><text><math extend="$m"/>!</text>|<text><number extend="$n"/>!</text>|<text><text extend="$t"/>!</text>|<text><boolean extend="$b"/>!</text>|<text><math extend="$P.x"/>!</text></p>
+    <p name="v"><text>$m.value!</text>|<text>$n.value!</text></p>
+    <p name="v2"><text><math extend="$m.value"/>!</text>|<text><number extend="$n.value"/>!</text></p>
+expect: { showsOf: [{ name: a, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: a2, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: v, shows: "1.2346!|1.2346!" }, { name: v2, shows: "1.2346!|1.2346!" }] }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { showsOf: [{ name: a, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: a2, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: v, shows: "1.2346!|1.2346!" }, { name: v2, shows: "1.2346!|1.2346!" }] }
+expectedFailures:
+    cells:
+        ref: "#4915"
+        reason: "a value read from a property is written at every digit bare, and with the default rounding on the tag"
+        fails:
+            - 'after the load: v shows'
+            - 'after the load: v2 shows'
+            - 'after step 1 (setBoolean): v shows'
+            - 'after step 1 (setBoolean): v2 shows'
+```
+
+```yaml case
+name: in a math, the two forms of a reference to each kind of value and to a property agree, before and after the source is hidden
+doenetML: |
+    <booleanInput name="h"/>
+    <setup><math name="m" displayDigits="5" hide="$h">1.23456789</math><number name="n" displayDigits="5">1.23456789</number><text name="t" hide="$h">hi</text><boolean name="b">true</boolean><point name="P">(1,2)</point></setup>
+    <p name="a"><math>$m+1</math>|<math>$n+1</math>|<math>$t+1</math>|<math>$m.value+1</math>|<math>$n.value+1</math>|<math>$P.x+1</math></p>
+    <p name="a2"><math><math extend="$m"/>+1</math>|<math><number extend="$n"/>+1</math>|<math><text extend="$t"/>+1</math>|<math><math extend="$m.value"/>+1</math>|<math><number extend="$n.value"/>+1</math>|<math><math extend="$P.x"/>+1</math></p>
+    <p name="b1"><math>$b+1</math></p>
+    <p name="b2"><math><boolean extend="$b"/>+1</math></p>
+expect: { showsOf: [{ name: a, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: a2, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: b1, shows: "＿ + 1" }, { name: b2, shows: "＿ + 1" }], diagnostics: [{ level: warning, marks: "$b" }, { level: warning, marks: '<boolean extend="$b"/>' }] }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { showsOf: [{ name: a, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: a2, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: b1, shows: "＿ + 1" }, { name: b2, shows: "＿ + 1" }], diagnostics: [{ level: warning, marks: "$b" }, { level: warning, marks: '<boolean extend="$b"/>' }] }
+```
+
+```yaml case
+name: in an answer with no input, a reference in a condition and the extend written out are the same responses, and one marked as the response is the only one
+principle: [ANSWERS-2.1]
+doenetML: |
+    <mathInput name="mi"/><textInput name="ti"/>
+    <answer name="a"><award><when>$mi = x and $ti = hello</when></award></answer>
+    <answer name="b"><award><when><math extend="$mi"/> = x and <text extend="$ti"/> = hello</when></award></answer>
+    <answer name="c"><award><when><math extend="$mi" isResponse/> = x and $ti = hello</when></award></answer>
+    <p name="p">$a.numResponses $a.creditAchieved|$b.numResponses $b.creditAchieved|$c.numResponses $c.creditAchieved</p>
+    <p name="q">$a.submittedResponses|$b.submittedResponses|$c.submittedResponses</p>
+expect: { showsOf: [{ name: p, shows: "2 0|2 0|1 0" }] }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { showsOf: [{ name: p, shows: "2 0|2 0|1 0" }] }
+    - do: typeText
+      name: ti
+      value: hello
+      expect: { showsOf: [{ name: p, shows: "2 0|2 0|1 0" }] }
+    - do: submit
+      name: a
+      expect: { showsOf: [{ name: p, shows: "2 1|2 0|1 0" }] }
+    - do: submit
+      name: b
+      expect: { showsOf: [{ name: p, shows: "2 1|2 1|1 0" }] }
+    - do: submit
+      name: c
+      expect: { showsOf: [{ name: p, shows: "2 1|2 1|1 1" }, { name: q, shows: "x, hello|x, hello|x" }] }
+expectedFailures:
+    cells:
+        ref: "#4916"
+        reason: "an extend written out is not counted as a response"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (submit): p shows'
+            - 'after step 4 (submit): p shows'
+            - 'after step 5 (submit): p shows'
+            - 'after step 5 (submit): q shows'
+```
+
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
 
 **Rule.** One meaning per place:
@@ -837,6 +940,21 @@ doenetML: |
     <repeat name="r" for="x y" valueName="v"><mathInput name="mi" prefill="$v"/></repeat>
     <p name="c">$r</p><p name="d">$r[1]$r[2]</p><p name="e">$r[1].mi$r[2].mi</p>
 expect: { showsOf: [{ name: a, shows: "[x], [y]" }, { name: b, shows: "[x][y]" }, { name: c, shows: "[x], [y]" }, { name: d, shows: "[x][y]" }, { name: e, shows: "xy" }] }
+```
+
+```yaml case
+name: a reference to a repeat whose middle iteration holds a repeat shows every point in order, with commas, as that one grows, empties and shrinks
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <setup><repeat name="g" for="0 1 9" valueName="k"><conditionalContent><case condition="$k=1"><repeatForSequence length="$n" valueName="v"><point>($v,1)</point></repeatForSequence></case><else><point>($k,$k)</point></else></conditionalContent></repeat></setup>
+    <p name="p">$g</p>
+expect: { showsOf: [{ name: p, shows: "(0,0), (1,1), (9,9)" }] }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "(0,0), (1,1), (2,1), (3,1), (9,9)" }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "(0,0), (9,9)" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "(0,0), (1,1), (2,1), (9,9)" }] } }
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "(0,0), (1,1), (2,1), (3,1), (4,1), (9,9)" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "(0,0), (1,1), (9,9)" }] } }
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -3154,6 +3272,24 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"le\" extend=\"$cc.r\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect name=\"rc\" extend=\"$c\"/>"'
+```
+
+```yaml case
+name: a math inside the extend of a math is an error, and an extend that changes the type or a setting, a copy and both forms of a reference show the value
+doenetML: |
+    <math name="m">1.5</math>
+    <p name="p"><number extend="$m"/> <math extend="$m" displayDigits="1"/> <math copy="$m"/> $m <math extend="$m"/></p>
+    <p>[<math extend="$m"><math>2</math></math>]</p>
+expect:
+    shows: "1.5 1.5 2 1.5 1.5 1.5 [⟦⟧]"
+    diagnostics: [{ level: error, marks: '<math extend="$m"><math>2</math></math>' }]
+expectedFailures:
+    cells:
+        ref: "#4918"
+        reason: "no error, and the extend shows the 2"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<math extend=\"$m\"><math>2</math></math>"'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names

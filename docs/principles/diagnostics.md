@@ -2605,6 +2605,29 @@ expectedFailures:
             - 'after the load: no error at "grid=\"$P\""'
 ```
 
+```yaml case
+name: a tag between index brackets whose name isn't one is the one error, and the reference it indexes is a blank
+principle: [NAMES-1.3]
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p>$l[<_weird>2</_weird>]</p>
+expect:
+    shows: "＿ ⟦⟧"
+    diagnostics: [{ level: error, marks: "<_weird>2</_weird>", quotes: ["_weird"] }]
+expectedFailures:
+    js:
+        ref: "#2857"
+        reason: "a warning at the reference too, for the one mistake"
+        fails:
+            - 'after the load: unexpected warning doenet-w0104 at "$l[<_weird>2</_weird>]"'
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index, an error of its own"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-bad-index at "<p>$l[<_weird>2</_weird>]</p>"'
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
 **Rule.** The component in error shows its error box in its place, or beside what it can still show
@@ -2899,6 +2922,24 @@ expect:
         - { level: error, marks: $bad, code: doenet-e0104 }
         - { level: error, marks: $nothing, code: doenet-e0104 }
         - { level: error, marks: $missing, code: doenet-e0104 }
+```
+
+```yaml case
+name: a tag between index brackets with a name that isn't one is still the index, with one error at the name
+principle: [NAMES-1.3]
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p>$l[<number name="bad name">2</number>]</p>
+expect:
+    shows: "300 ⟦⟧"
+    diagnostics: [{ level: error, marks: 'name="bad name"' }]
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-bad-index at "<p>$l[<number name=\"bad name\">2</number>]</p>"'
 ```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
@@ -3859,6 +3900,85 @@ expectedFailures:
             - 'after the load: shows'
 ```
 
+```yaml case
+name: a reference to a name two tags between index brackets share is an error at the reference, and both indices work
+principle: [NAMES-1.3]
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p name="a">$l[<number name="d">1</number>] $l[<number name="d">2</number>]</p>
+    <p name="b">[$d]</p>
+expect:
+    showsOf:
+        - { name: a, shows: "100 300" }
+        - { name: b, shows: "[⟦⟧]" }
+    diagnostics: [{ level: error, marks: "$d" }]
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index, and its name isn't found"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: unexpected error cells-bad-index at "$l[<number name=\"d\">1</number>]"'
+            - 'after the load: unexpected error cells-bad-index at "$l[<number name=\"d\">2</number>]"'
+```
+
+```yaml case
+name: a number, an integer and an integer with commas made from a third coordinate of a point in two dimensions are blanks, each with its box
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <p name="a"><integer extend="$P.xs[3]"/></p>
+    <p name="b"><intComma extend="$P.xs[3]"/></p>
+    <p name="c"><number extend="$P.xs[3]"/></p>
+    <p name="d"><integer extend="$P.xs[2]"/> <intComma extend="$P.xs[2]"/></p>
+expect:
+    showsOf:
+        - { name: a, shows: "＿ ⟦⟧" }
+        - { name: b, shows: "＿ ⟦⟧" }
+        - { name: c, shows: "＿ ⟦⟧" }
+        - { name: d, shows: "2 2" }
+    diagnostics:
+        - { level: error, marks: "$P.xs[3]" }
+        - { level: error, marks: "$P.xs[3]" }
+        - { level: error, marks: "$P.xs[3]" }
+expectedFailures:
+    js:
+        ref: "#2674, #3235"
+        reason: "an info at the tag, not an error, and the tag is NaN or empty"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'after the load: c shows'
+            - 'after the load: no error at "$P.xs[3]"'
+            - 'after the load: unexpected info doenet-i0054 at "<integer extend=\"$P.xs[3]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<intComma extend=\"$P.xs[3]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$P.xs[3]\"/>"'
+```
+
+```yaml case
+name: an index that is itself past the end of a list or a point is an error at the index, and the entry it would pick is a blank
+principle: [DIAGNOSTICS-2.4]
+doenetML: |
+    <setup><list name="l" type="number">10 20 30</list><list name="m" type="math">1 2</list></setup><graph><point name="P">(1,2)</point></graph>
+    <p name="a">$l[$m[10]]</p>
+    <p name="b">$l[$P.xs[3]]</p>
+    <p name="c">$l[$P.xs[2]]</p>
+expect:
+    shows: "[graph] ＿ ⟦⟧ ＿ ⟦⟧ 20"
+    diagnostics:
+        - { level: error, marks: "$m[10]" }
+        - { level: error, marks: "$P.xs[3]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or an info at the reference around it, not an error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$m[10]"'
+            - 'after the load: no error at "$P.xs[3]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l[$m[10]]"'
+            - 'after the load: unexpected info doenet-w0104 at "$l[$P.xs[3]]"'
+```
+
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**
@@ -4433,6 +4553,32 @@ expectedFailures:
         reason: "the case leaves out the error box after the repeat, which DIAGNOSTICS-2.8 asks for and the cells core shows"
         fails:
             - 'after the load: p shows "1 + x, 2 + x⟦'
+```
+
+```yaml case
+name: an attribute a tag between index brackets doesn't have is an error that names the tag written, and the index works
+principle: [NAMES-1.3]
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p name="p">$l[<number bogusAttr="1">2</number>]</p>
+expect:
+    shows: "300 ⟦⟧"
+    references: [{ ref: "$p.text", value: "300" }]
+    diagnostics: [{ level: error, marks: 'bogusAttr="1"', quotes: ["<number>"] }]
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after an attribute in error"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: $p.text is'
+            - 'after the load: no error at "bogusAttr=\"1\""'
+            - 'after the load: unexpected error cells-bad-index at "<p name=\"p\">$l[<number bogusAttr=\"1\">2</number>]</p>"'
 ```
 
 ---

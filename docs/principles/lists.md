@@ -4316,6 +4316,40 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an index into a group of functions, a number or a reference, in parentheses or not, is an error at the call, which it names with its two dollar signs
+doenetML: |
+    <setup><group name="fs"><function name="f">x^2</function><function name="g">x^3</function></group><number name="k">2</number></setup>
+    <p name="a">$$fs[$k](3)</p>
+    <p name="b">$$fs[2](3)</p>
+    <p name="c">$$(fs[$k])(3)</p>
+    <p name="d">$$fs.g(3)</p>
+expect:
+    showsOf:
+        - { name: a, shows: "⟦⟧" }
+        - { name: b, shows: "⟦⟧" }
+        - { name: c, shows: "⟦⟧" }
+        - { name: d, shows: "27" }
+    diagnostics:
+        - { level: error, marks: "$$fs[$k](3)", quotes: ["$$fs[$k](3)"] }
+        - { level: error, marks: "$$fs[2](3)", quotes: ["$$fs[2](3)"] }
+        - { level: error, marks: "$$(fs[$k])(3)", quotes: ["$$fs[$k](3)"] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning and a blank, not an error"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'after the load: c shows'
+            - 'after the load: no error at "$$fs[$k](3)"'
+            - 'after the load: no error at "$$fs[2](3)"'
+            - 'after the load: no error at "$$(fs[$k])(3)"'
+            - 'after the load: unexpected warning doenet-w0188 at "$$fs[$k](3)"'
+            - 'after the load: unexpected warning doenet-w0188 at "$$fs[2](3)"'
+            - 'after the load: unexpected warning doenet-w0188 at "$$(fs[$k])(3)"'
+```
+
+```yaml case
 principle: [DIAGNOSTICS-2.7, NAMES-1.7, DIAGNOSTICS-2.4]
 name: "an index after a group whose one component is a reference passes to what that names: a paragraph takes none, and a name in error or a cycle reports only its own error, before the reference is expanded too; a group of two indices into itself is an error at each reference, whether as a cycle or as an index error is not specified"
 doenetML: $g[1]<group name="g">$x</group><p name="x">hello</p><p name="p">[$g[1]]</p>
