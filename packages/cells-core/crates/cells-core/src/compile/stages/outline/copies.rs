@@ -1445,6 +1445,12 @@ impl Outlining<'_> {
                     )?;
                     self.clone_stops.insert((t, ne), stop);
                     let ep = self.reference_to_original(ft, c, path);
+                    if let Body::Choice(cid) = self.outlined(ft).elems[c.index()].body
+                        && super::choice::dynamic_path(&self.ar.refs[ep.index()])
+                        && self.choice_draws(cid)
+                    {
+                        return Err(self.draws_by_index(ep));
+                    }
                     let copy = self.outlined(t).elems[root.index()].copy;
                     // A clone in an answer copy that writes content of its
                     // own is read as its original's DoenetML, beside that

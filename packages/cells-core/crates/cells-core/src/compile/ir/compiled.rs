@@ -293,6 +293,18 @@ impl Plans {
         self.refs[p.index()].steps.iter().any(gathered)
     }
 
+    /// The type of the element each `extend` that names a component by an
+    /// index from a value is written on, by its plan. Asked once one is
+    /// met.
+    pub(crate) fn types_by_index(&self) -> HashMap<RefId, ComponentType> {
+        let by_value = |ip: &IndexPlan| (ip.terms.iter()).any(|t| matches!(t, IndexTerm::Cell(..)));
+        let chosen = |s: &Step| matches!(s, Step::Iter(ip) | Step::Item(_, ip) if by_value(ip));
+        (self.templates.iter().flat_map(|t| &t.elems))
+            .filter_map(|el| Some((el.extend?, el.component_type)))
+            .filter(|(p, _)| self.refs[p.index()].steps.iter().any(chosen))
+            .collect()
+    }
+
     /// Whether reference `p` names an echo ([`crate::components::derived::echo_of`]),
     /// which is read through the extends of what it names.
     pub(crate) fn names_echo(&self, p: RefId) -> bool {

@@ -1459,6 +1459,9 @@ impl Outlining<'_> {
                 return Err(Error::Cycle(self.rd().elem_label(rt, re)));
             }
             let reactive = self.settled.choices[cid.index()].reactive;
+            if dynamic_path(&self.ar.refs[p.index()]) && self.choice_draws(cid) {
+                return Err(self.draws_by_index(p));
+            }
             // A copy with state keeps the draw: options of its own would
             // draw again (COPIES-1.3).
             if !reactive && self.outlined(t).elems[e.index()].copy == CopyKind::CopyWithState {
@@ -1970,9 +1973,7 @@ impl Outlining<'_> {
     /// one: one state, and a write to either is the source's.
     pub(super) fn link_rebuilt_branches(&mut self, p: RefId, own: ChoiceId, src: ChoiceId) {
         let base = self.ar.refs[p.index()].clone();
-        if !dynamic_path(&base) {
-            self.link_branches(&base, own, src);
-        }
+        self.link_branches(&base, own, src);
     }
 
     /// [`Self::link_rebuilt_branches`], the source choice named by `base`
@@ -1997,14 +1998,38 @@ impl Outlining<'_> {
                     terms: vec![IndexTerm::Iter(0)],
                 }
             };
-            let mut at = base.clone();
-            at.hops += 1;
-            at.steps = base.steps.iter().map(|s| s.shifted(1)).collect();
+            let mut at = self.ar.one_down(base);
             at.steps
                 .push(Step::Item(crate::components::Collection::Picks, pick));
             at.steps.push(Step::InOption(xs));
             self.link_body(&at, ys, xs, "(the choice's branch)");
         }
+    }
+
+    /// The error of an extend, planned as `p`, by an index a value gives
+    /// of what picks as the document loads, or holds what does: only the
+    /// picks of what it names then would be made.
+    pub(super) fn draws_by_index(&self, p: RefId) -> Error {
+        let written = self.ar.ref_display(self.dast, p);
+        Error::Unsupported(format!(
+            "a <select>, or what holds one, extended by an index that changes ('${written}')"
+        ))
+    }
+
+    /// Whether template `t` holds a select, in a repeat or a case of its
+    /// own too.
+    pub(super) fn holds_a_select(&self, t: TemplateId) -> bool {
+        (self.outlined(t).elems.iter()).any(|el| match el.body {
+            Body::Plain | Body::Collect { .. } => false,
+            Body::Repeat { template } => self.holds_a_select(template),
+            Body::Choice(c) => self.choice_draws(c),
+        })
+    }
+
+    /// Whether choice `c` is a select, or holds one in a case.
+    pub(super) fn choice_draws(&self, c: ChoiceId) -> bool {
+        let def = &self.settled.choices[c.index()];
+        !def.reactive || def.branches.iter().any(|&b| self.holds_a_select(b))
     }
 
     /// Links body `ys`, shown again from body `xs`, which `at` names from
@@ -2040,9 +2065,7 @@ impl Outlining<'_> {
             match (&row.body, &self.outlined(xs).elems[x.index()].body) {
                 (Body::Plain, Body::Plain) => {}
                 (&Body::Repeat { template: yb }, &Body::Repeat { template: xb }) => {
-                    let mut inner = plan.clone();
-                    inner.hops += 1;
-                    inner.steps = plan.steps.iter().map(|s| s.shifted(1)).collect();
+                    let mut inner = self.ar.one_down(&plan);
                     inner.steps.push(Step::Iter(IndexPlan {
                         terms: vec![IndexTerm::Iter(0)],
                     }));
