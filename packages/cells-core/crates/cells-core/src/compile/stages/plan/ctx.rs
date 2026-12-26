@@ -902,7 +902,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // reference reads it here. What a reference shows again (`$g`, and
         // what the group holds) is written where its original is.
         if row.node == NodeId::NONE
-            && row.source == NodeId::NONE
+            && row.source() == NodeId::NONE
             && row.extend.is_none()
             && !row.cloned
         {
@@ -1975,7 +1975,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whether the element is written where its parent reads a value (ADR
     /// 0113): a `<math>` reading an `<m>` written in it, say.
     pub(crate) fn written_as_value(&self) -> bool {
-        self.elem().value
+        self.elem().is_value()
     }
 
     /// The runs of a choice input's `<choice>` children written in a
@@ -5695,6 +5695,48 @@ impl<'a> PlanCtx<'_, 'a> {
         let count = self.p.ar.push_ref(count);
         let items = self.entries_in_handle(p, cap);
         Some((LiveCount::of(count), items))
+    }
+
+    /// The points of the list, repeat or collect of points `p` names whole,
+    /// a shape's (`$pg.vertices`) among them, each as a point: with a count
+    /// where only the run knows how many it has, the first `cap` of them.
+    /// None where `p` names one point.
+    pub(crate) fn listed_points(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Result<Option<(Option<LiveCount>, Vec<GivenPoint>)>> {
+        let live = if let Some(repeated) = self.repeated_points(p, cap) {
+            Some(repeated)
+        } else if self.names_live_points(p) {
+            self.capped_items(p, cap)
+        } else {
+            // A collect's, where its source doesn't count them (#3847).
+            let reader = self.node();
+            match (self.p.rd).collect_points(&mut self.p.ar, self.t, p, reader) {
+                crate::compile::read::CollectPoints::Live => {
+                    let count = self.items_count(p);
+                    let items = (1..=cap).map(|k| self.item_ref(p, k)).collect();
+                    count.map(LiveCount::of).zip(items)
+                }
+                _ => None,
+            }
+        };
+        if let Some((count, items)) = live {
+            let points = items.into_iter().map(GivenPoint::Ref).collect();
+            return Ok(Some((Some(count), points)));
+        }
+        let points = self.point_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+        Ok(match points[..] {
+            [GivenPoint::Ref(q)] if q == p => None,
+            _ => Some((None, points)),
+        })
+    }
+
+    /// Whether `p` names whole one math that is a list of points
+    /// (`$f.extrema`).
+    pub(crate) fn names_points_as_math(&self, p: RefId) -> bool {
+        self.p.rd.names_points_as_math(&self.p.ar, self.t, p)
     }
 
     /// Whether `p` names whole, by a path of names alone, a collect of

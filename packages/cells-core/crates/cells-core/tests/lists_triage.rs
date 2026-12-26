@@ -284,3 +284,33 @@ fn an_update_value_setting_empty_brackets_sets_a_blank() {
         assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), after);
     }
 }
+
+/// A list input bound to one value that is no list is a list of it: a
+/// circle's radius, a number, which an entry sets, and a point.
+#[test]
+fn a_list_input_bound_to_one_value_is_a_list_of_it() {
+    for (bound, before, after) in [
+        ("$c.radius", "2|1|2", "5|1|5"),
+        ("$P.x", "1|1|1", "5|1|5"),
+        ("$P", "(1, 2)|1|(1, 2)", "(1, 2)|1|(1, 2)"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<graph><circle name="c" radius="2"/><point name="P">(1,2)</point></graph><mathInput name="i" list bindValueTo="{bound}"/><p name="p">$i|$i.numItems|{bound}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            before,
+            "{bound}"
+        );
+        let i = doc.resolve_path("i").unwrap();
+        let five = doc.parse_math_for(i, "5").unwrap();
+        doc.act(i, "updateImmediateValue", &[five]);
+        doc.act(i, "updateValue", &[]);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            after,
+            "{bound}"
+        );
+    }
+}

@@ -1420,7 +1420,7 @@ impl<'a> Planning<'a> {
         // its own.
         let d = self.rd.dast;
         let written = |n: NodeId| n != NodeId::NONE && d.attr_peek(n, "hide").is_some();
-        if !written(row.node) && !written(row.source) && row.extend.is_none() {
+        if !written(row.node) && !written(row.source()) && row.extend.is_none() {
             return None;
         }
         let ty = row.component_type;
@@ -2532,7 +2532,7 @@ impl Planning<'_> {
         // A repeat a copy of its container rebuilt with a count of its own
         // reads its source's attributes where it sits (#4645).
         let node = match self.rd.rebuilt_counts_its_own(t, e) {
-            true => row.source,
+            true => row.source(),
             false => row.node,
         };
         AttrSite {

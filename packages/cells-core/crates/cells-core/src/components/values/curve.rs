@@ -1421,16 +1421,37 @@ fn given_kinds(attrs: &Attrs) -> [(Option<&[crate::dast::NodeId]>, Kind); 4] {
     ]
 }
 
+/// What is left of the points a function can hold, for the lists of a live
+/// length to share.
+struct Room {
+    points: usize,
+    /// How many tuples it is given, a point each.
+    tuples: usize,
+    /// How many references outside a tuple are still to be read.
+    refs: usize,
+}
+
+/// A point an attribute gives, or a place in a list of a live length.
+struct GivenAt {
+    /// Its coordinates, `None` one not given.
+    at: [Option<Port>; 2],
+    /// What its code has besides its kind and what is given of it: whether
+    /// there is no point at its place ([`interpolate::NO_POINT`]).
+    besides: Option<Port>,
+}
+
 /// The points an attribute gives (ADR 0061): a reference to a point is
-/// one, and so is a tuple, `(x, y)`, `(x, )` without its value, `( , y)`
+/// one, one to a list, a repeat or a collect of them each of its points,
+/// and a tuple is one, `(x, y)`, `(x, )` without its value, `( , y)`
 /// or `(y)` without its location; each coordinate an expression of its
-/// own, evaluated. A coordinate not given is `None`.
+/// own, evaluated. A coordinate not given is `None`. `room` is how many
+/// points can still be read, and how many tuples and references are to come.
 fn given_points(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
-    nodes: &[crate::dast::NodeId],
-) -> Result<Vec<[Option<Port>; 2]>> {
-    let (toks, _) = ctx.math_tokens(nodes)?;
+    toks: &[Token],
+    room: &mut Room,
+) -> Result<Vec<GivenAt>> {
     let coord = |ctx: &mut PlanCtx<'_, '_>,
                  wiring: &mut ElemWiring,
                  toks: &[Token]|
@@ -1446,15 +1467,11 @@ fn given_points(
     while i < toks.len() {
         match &toks[i] {
             Token::Cell(p) => {
-                let p = *p;
-                if ctx.names_points_collect(p) {
-                    return Err(crate::error::Error::Unsupported(
-                        "a <function> through the points of a <collect>".into(),
-                    ));
-                }
-                let x = wiring.hidden(Source::coord(p, 0));
-                let y = wiring.hidden(Source::coord(p, 1));
-                points.push([Some(x), Some(y)]);
+                let held = points.len();
+                let most = room.points.saturating_sub(room.tuples) / room.refs.max(1);
+                named_points(ctx, wiring, *p, most.max(1), &mut points)?;
+                room.points = room.points.saturating_sub(points.len() - held);
+                room.refs -= 1;
                 i += 1;
             }
             Token::LParen => {
@@ -1474,18 +1491,87 @@ fn given_points(
                 let group = &toks[start..i];
                 let inner = &group[1..group.len().saturating_sub(1)];
                 let entries = tuple_entries(group).unwrap_or_else(|| vec![inner.to_vec()]);
-                points.push(match &entries[..] {
+                let at = match &entries[..] {
                     [y] => [None, coord(ctx, wiring, y)?],
                     [x, y] => [coord(ctx, wiring, x)?, coord(ctx, wiring, y)?],
                     // No point of a function's graph: none of its
                     // coordinates given, which the spline leaves out.
                     _ => [None, None],
-                });
+                };
+                points.push(GivenAt { at, besides: None });
             }
             _ => i += 1,
         }
     }
     Ok(points)
+}
+
+/// The most points of a list of a live length read where the load finds no
+/// more.
+const LEAST_LIVE: usize = 8;
+
+/// The points reference `p` gives, onto `points`: at most `most` of a list
+/// whose length a value gives, which grows no longer
+/// ([`ElemWiring::caps`]).
+fn named_points(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+    most: usize,
+    points: &mut Vec<GivenAt>,
+) -> Result<()> {
+    let cap = ctx.live_cap_up_to(LEAST_LIVE.min(most), most);
+    let (count, at): (Port, Vec<[Port; 2]>) = if ctx.names_points_as_math(p) {
+        let list = wiring.hidden(Source::reference(p));
+        let count = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::ListCount),
+            vec![list],
+        ));
+        let at = (1..=cap)
+            .map(|k| {
+                let k = wiring.hidden(Source::constant(k as f64));
+                let sym = |wiring: &mut ElemWiring, kind, inputs| {
+                    wiring.hidden(Source::computed(OpSpec::Sym(kind), inputs))
+                };
+                let point = sym(wiring, SymKind::ListItem, vec![list, k]);
+                [1.0, 2.0].map(|j| {
+                    let j = wiring.hidden(Source::constant(j));
+                    let entry = sym(wiring, SymKind::Entry, vec![point, j]);
+                    sym(wiring, SymKind::Evaluate, vec![entry])
+                })
+            })
+            .collect();
+        (count, at)
+    } else {
+        let Some((count, listed)) = ctx.listed_points(p, cap)? else {
+            let at = [0, 1].map(|j| Some(wiring.hidden(Source::coord(p, j))));
+            points.push(GivenAt { at, besides: None });
+            return Ok(());
+        };
+        let at = (listed.iter())
+            .map(|q| [0, 1].map(|j| wiring.hidden(q.coord(j))))
+            .collect::<Vec<_>>();
+        let Some(count) = count else {
+            points.extend(at.into_iter().map(|at| GivenAt {
+                at: at.map(Some),
+                besides: None,
+            }));
+            return Ok(());
+        };
+        (count.port(wiring), at)
+    };
+    let read = at.len();
+    wiring.caps(count, read, most);
+    for (k, at) in at.into_iter().enumerate() {
+        let place = Arg::Const((k + 1) as f64);
+        let past = wiring.hidden(Source::op(OpSpec::Lt, vec![Arg::Own(count), place]));
+        let besides = wiring.hidden(Source::computed_k(OpSpec::Mul, past, interpolate::NO_POINT));
+        points.push(GivenAt {
+            at: at.map(Some),
+            besides: Some(besides),
+        });
+    }
+    Ok(())
 }
 
 /// Whether a `<function>` is given by points it passes through, maxima,
@@ -1518,6 +1604,19 @@ pub(crate) fn plan_spline(
     let slopes = attrs.throughSlopes.clone();
     let mut inputs = vec![xscale, yscale, variable];
     let mut n = 0usize;
+    let mut n_extrema = 0usize;
+    let extrema = [&attrs.maxima, &attrs.minima, &attrs.extrema];
+    let most = if extrema.iter().any(|a| a.is_some()) {
+        MAX_GIVEN
+    } else {
+        MAX_THROUGH
+    };
+    let mut room = Room {
+        points: most,
+        tuples: 0,
+        refs: 0,
+    };
+    let mut given = Vec::new();
     for (nodes, kind) in given_kinds(attrs) {
         let Some(nodes) = nodes else {
             continue;
@@ -1544,15 +1643,53 @@ pub(crate) fn plan_spline(
             );
             continue;
         }
-        let points = given_points(ctx, wiring, nodes)?;
-        for (k, [x, y]) in points.into_iter().enumerate() {
+        let (toks, _) = ctx.math_tokens(nodes)?;
+        let mut depth = 0;
+        for tok in &toks {
+            match tok {
+                Token::LParen => {
+                    room.tuples += usize::from(depth == 0);
+                    depth += 1;
+                }
+                Token::RParen => depth -= 1,
+                Token::Cell(_) if depth == 0 => room.refs += 1,
+                _ => {}
+            }
+        }
+        given.push((toks, kind));
+    }
+    for (toks, kind) in given {
+        let points = given_points(ctx, wiring, &toks, &mut room)?;
+        if kind != Kind::Point {
+            n_extrema += points.len();
+        } else if let Some(k) = points.iter().position(|p| p.besides.is_some())
+            && points[k..].iter().any(|p| p.besides.is_none())
+            && slopes.len() > k
+        {
+            // Which point a slope is of is what the run knows.
+            return Err(crate::error::Error::Unsupported(
+                "`throughSlopes` where points are written after a list whose length a value gives"
+                    .into(),
+            ));
+        }
+        for (
+            k,
+            GivenAt {
+                at: [x, y],
+                besides,
+            },
+        ) in points.into_iter().enumerate()
+        {
             let slope = (kind == Kind::Point)
                 .then(|| slopes.get(k).cloned())
                 .flatten()
                 .map(|s| wiring.hidden(s));
             let code = interpolate::code(kind, x.is_some(), y.is_some(), slope.is_some());
             let zero = || Wire::constant(0.0);
-            inputs.push(wiring.hidden_wire(Wire::constant(code)));
+            inputs.push(match besides {
+                Some(more) => wiring.hidden(Source::computed_k(OpSpec::Add, more, code)),
+                None => wiring.hidden_wire(Wire::constant(code)),
+            });
             for p in [x, y, slope] {
                 inputs.push(match p {
                     Some(p) => p,
@@ -1562,12 +1699,17 @@ pub(crate) fn plan_spline(
             n += 1;
         }
     }
-    if n > MAX_GIVEN {
-        return Err(crate::error::Error::Unsupported(format!(
-            "a <function> through more than {MAX_GIVEN} points, maxima and minima"
-        )));
+    if n > most {
+        return Err(crate::error::Error::Unsupported(if most == MAX_THROUGH {
+            format!("a <function> through more than {most} points")
+        } else {
+            format!("a <function> through more than {most} points, maxima and minima")
+        }));
     }
-    let spec = OpSpec::Sym(SymKind::Interpolate { n: n as u8 });
+    let spec = OpSpec::Sym(SymKind::Interpolate {
+        n: n as u8,
+        pieces: interpolate::max_pieces(n, n_extrema) as u8,
+    });
     let head = wiring.hidden(Source::computed(spec, inputs));
     let mut head_out = |k: u8| wiring.hidden(Source::Flow(Flow::VecOut(head, k)));
     let (knots, coefficients) = (head_out(1), head_out(2));
@@ -1682,9 +1824,19 @@ fn plan_interpolated(
     Ok(wiring)
 }
 
-/// The most points an interpolated function may be given: its pieces'
-/// cells are one instruction's outputs, at most 255.
+/// The most points an interpolated function may be given, extrema among
+/// them: its pieces' cells are one instruction's outputs, at most 255.
 const MAX_GIVEN: usize = 16;
+
+/// The most where all are points it passes through, which make fewer
+/// pieces.
+const MAX_THROUGH: usize = 49;
+
+const _: () = assert!(
+    interpolate::HEAD_OUT + interpolate::PIECE_OUT * interpolate::max_pieces(MAX_GIVEN, 1) <= 255
+        && interpolate::HEAD_OUT + interpolate::PIECE_OUT * interpolate::max_pieces(MAX_THROUGH, 0)
+            <= 255
+);
 
 #[cfg(test)]
 #[path = "curve.spec.rs"]

@@ -229,3 +229,24 @@ fn a_prefill_of_several_values_is_an_error() {
     let doc = load(r#"<matrixInput prefill="((1,2),(3,4))"/>"#).unwrap();
     assert!(doc.diagnostics().iter().all(|d| d.code != "doenet-e0098"));
 }
+
+/// LaTeX it starts as is read with its other settings, as what is typed
+/// into its boxes is; LaTeX that doesn't parse is the blank, and a warning.
+#[test]
+fn latex_prefills_are_read_with_its_other_settings() {
+    for (attrs, prefill, want) in [
+        (
+            r#"functionSymbols="x y""#,
+            r"\frac{a}{b}+x(2)",
+            "a/b + x(2)",
+        ),
+        (r#"splitSymbols="false""#, r"abc+\frac{xy}{2}", "abc + xy/2"),
+        (r#"splitSymbols="false""#, r"\frac{", "＿"),
+    ] {
+        let doc = load(&format!(
+            r#"<matrixInput name="i" format="latex" {attrs} prefill="{prefill}"/><fractionInput name="f" format="latex" {attrs} prefillNumerator="{prefill}"/><p name="p">$i.text|$f.numerator.text</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), format!("[[{want}]]|{want}"));
+    }
+}
