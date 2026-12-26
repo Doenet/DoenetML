@@ -387,10 +387,12 @@ impl Outlining<'_> {
                 }
             }
         };
-        // A copy of an extend of a list copies the list (COPIES-2.1).
+        // A copy of an extend of a list copies the list (COPIES-2.1), and
+        // one of an extend of a choice input its choices.
+        let ty = self.outlined(t).elems[e.index()].component_type;
         let (rt, r) = match r != ROOT_SCOPE
             && self.outlined(t).elems[e.index()].copy.unlinked()
-            && (self.outlined(t).elems[e.index()].component_type).lists_entries()
+            && (ty.lists_entries() || crate::components::is_choice_input(ty))
         {
             true => self.list_extended(rt, r),
             false => (rt, r),
@@ -2386,6 +2388,13 @@ impl Outlining<'_> {
                 r.hops = 0;
                 self.outlined_mut(t).elems[e.index()].extend = Some(p);
                 return Ok(Some(p));
+            }
+            // Choices of maths and of texts together are texts (TYPES-2.1,
+            // COPIES-1.10).
+            if let Some(ty) = crate::components::of_both(rt, component_type) {
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.component_type = ty;
+                el.planned_as = ty;
             }
             let made = crate::components::types::extend_as(rt, component_type, &referent);
             if matches!(

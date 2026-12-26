@@ -35,7 +35,7 @@ pub use scalar::{
     EQ_TOL, Inverse, MISSING, Op, OpSpec, WHOLE, is_blank_number, is_missing, is_whole, js_round,
     symbolic, symbolic_handle, symbolic_with_blank, unsymbolic,
 };
-pub(crate) use scalar::{ln, log10, modulo};
+pub(crate) use scalar::{ln, log10, modulo, nan_max, nan_min};
 pub(crate) use scalar::{round_to_decimals, snap_to_integer};
 pub use texts::{TextFind, TextMatch, Texts, Typed};
 pub use vector::Statistic;

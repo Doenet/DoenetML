@@ -224,8 +224,10 @@ pub(super) fn plan_as(
         Some(p)
             if any_dims
                 && ctx.ref_kind(p) == Some(ValueKind::Math)
-                && (ctx.reference_type(p)? == Some(ComponentType::MathInput)
-                    || ctx.names_live_math(p)
+                && (matches!(
+                    ctx.reference_type(p)?,
+                    Some(ComponentType::MathInput | ComponentType::MathChoiceInput)
+                ) || ctx.names_live_math(p)
                     || ctx.names_a_listed_tuple(p)
                     || (ctx.reference_type(p)?.is_none()
                         && ctx.referent_dims(p, component_type).is_none())) =>
@@ -245,6 +247,14 @@ pub(super) fn plan_as(
         _ => None,
     };
     let (mut live, live_expr) = live.map_or((None, None), |(c, e)| (Some(c), Some(e)));
+    // Made from a value (`extend="$mi"`), missing while that is no tuple.
+    let made_from = follows
+        .filter(|_| (attrs.children.as_deref()).is_some_and(|n| ctx.made_from(n).is_some()))
+        .and_then(|p| ctx.first_of_tuple(p));
+    let is_made_from = made_from.is_some();
+    if is_made_from && !has_coords && !has_xs {
+        info_no_tuple(ctx, component_type);
+    }
     let base: Option<Vec<Wire>> = if let Some(coords) = attrs.coords {
         match coords {
             PointAttr::OtherDims(coords, _) if any_dims => Some(given_coords(coords, |j| {
@@ -282,6 +292,8 @@ pub(super) fn plan_as(
         // blank, with `doenet-i0053` (#3327).
         warn_not_coordinates(ctx, component_type, None, &text, kind, suggestion);
         Some(vec![Wire::missing()])
+    } else if let (Some(x), Some(p)) = (made_from, follows) {
+        Some(vec![x.into(), Source::coord(p, 1).into()])
     } else if let Some([x, y, _]) = &live {
         Some(vec![x.clone().into(), y.clone().into()])
     } else if let Some(p) =
@@ -425,8 +437,8 @@ pub(super) fn plan_as(
             // At least as many as the last of `x`, `y` and `z` given; and
             // while the content is wholly blank, the blank, unless they
             // give every coordinate (VALUES-1.2, #3444).
-            let dims = wiring.hidden(Source::dims(p));
-            let dims = wiring.hidden(Source::computed_k(OpSpec::Max, dims, last_given as f64));
+            let held = wiring.hidden(Source::dims(p));
+            let dims = wiring.hidden(Source::computed_k(OpSpec::Max, held, last_given as f64));
             let num_dimensions = match ctx.operand_expr(&Source::reference(p)) {
                 Some(id) => {
                     let expr = wiring.hidden(Source::Flow(Flow::MathHandle(
@@ -435,7 +447,10 @@ pub(super) fn plan_as(
                     )));
                     let blank =
                         wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![expr]));
-                    let shown = wiring.hidden(Source::computed(OpSpec::Not, vec![blank]));
+                    let shown = wiring.hidden(match is_made_from {
+                        true => Source::op(OpSpec::Lt, vec![Arg::Const(1.0), Arg::Own(held)]),
+                        false => Source::computed(OpSpec::Not, vec![blank]),
+                    });
                     let kept = wiring.hidden(Source::computed(OpSpec::Mul, vec![shown, dims]));
                     let every = last_given.max(2);
                     let given = (0..every).all(|j| overrides_given[j]);
@@ -700,6 +715,56 @@ pub(super) fn referent_not_coordinates(
         ctx.info_at_attribute(attribute, "doenet-i0053", &message, &args);
     }
     Ok(())
+}
+
+/// The info at a point or a vector made from a value (`extend="$mi"`) that
+/// is written as no tuple, so it is missing until it is one: `doenet-i0053`;
+/// and from a choice input with nothing chosen, `doenet-i0061`. Said at the
+/// load, of what is written there (ADR 0013, #4480).
+pub(super) fn info_no_tuple(ctx: &mut PlanCtx<'_, '_>, component_type: ComponentType) {
+    let Some((p, source, source_type)) = ctx.extended_value() else {
+        return;
+    };
+    let tag = component_type.tag();
+    if crate::components::is_choice_input(source_type) {
+        if ctx.nothing_chosen(p) {
+            let message = format!(
+                "`{source}` holds no value now, so this `<{tag}>` is missing until it holds one."
+            );
+            let args = [
+                ("componentType", tag.to_string()),
+                ("source", source),
+                ("count", "0".to_string()),
+                ("holds", "none".to_string()),
+            ];
+            ctx.info_at_attribute(None, "doenet-i0061", &message, &args);
+        }
+        return;
+    }
+    // Nothing is said of what may be a tuple once it is read: one in
+    // brackets of any kind, or LaTeX.
+    let Some(text) = ctx.starts_as(p) else {
+        return;
+    };
+    let brackets = |c| matches!(c, '(' | '[' | '{' | '⟨' | '\\' | ',');
+    if text.contains(brackets) && crate::compile::tuple_dims(&text) != Some(1) {
+        return;
+    }
+    let value = match text.trim() {
+        "" => "\u{ff3f}",
+        written => written,
+    };
+    let message = format!(
+        "A `<{tag}>` can't be made from `{source}` while its value, {value}, isn't a tuple of coordinates, so it is missing until it is."
+    );
+    let args = [
+        ("componentType", tag.to_string()),
+        ("valueCheck", "tuple".to_string()),
+        ("value", value.to_string()),
+        ("source", source),
+        ("sourceType", source_type.tag().to_string()),
+    ];
+    ctx.info_at_attribute(None, "doenet-i0053", &message, &args);
 }
 
 pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -> Vec<Wire> {
