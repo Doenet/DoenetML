@@ -4168,6 +4168,7 @@ action-can-never-act =
         [newValueBoolean] This `<{ $componentType }>` can never act: its `newValue` is true or false, and its target holds a number or math. Write a `newValue` of the target's type.
         [targetBoolean] This `<{ $componentType }>` can never act: its target holds true or false, and its `newValue` is a number, math or text. Write a `newValue` of the target's type.
         [newValuePoint] This `<{ $componentType }>` can never act: its `newValue` is a point, and its target holds a number. Write a `newValue` of the target's type.
+        [newValuePoints] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is a list of points, and its target, `{ $target }`, is one point. Write one of them, as in `{ $value }[1]`.
         [dimension] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
             [one] { $found } coordinate
            *[other] { $found } coordinates
@@ -4186,7 +4187,11 @@ action-can-never-act =
            *[other] { $found } entries
         }, and `{ $target }` takes { $expected }, one for each it reads from elsewhere. Write that many.
         [refused] This `<{ $componentType }>` can never act: `{ $target }` has `{ $attribute }="false"`.
-       *[fixed] This `<{ $componentType }>` can never act: its target can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
+        [collected] This `<{ $componentType }>` can never act: what a `<{ $targetType }>` gathers can't be changed as a whole. Change one of them, as in `{ $target }[1]`.
+       *[fixed] { $target ->
+            [none] This `<{ $componentType }>` can never act: its target can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
+           *[other] This `<{ $componentType }>` can never act: its target `{ $target }` can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
+        }
     }
 
 # $action is an action's name, which stays in English.

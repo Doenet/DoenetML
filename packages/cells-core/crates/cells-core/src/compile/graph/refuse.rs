@@ -443,6 +443,49 @@ pub(crate) fn refuse_warnings(
                     && (0..comp.n_public as usize).any(|pi| d.cell_of(comp.base.offset(pi)) == cell)
             })
         };
+        // A list written whole takes all of its new value or none
+        // (ACTIONS-1.4): one entry that never takes a write refuses it. A
+        // sequence's own value never does, whole or an entry (`$s[2]`).
+        let generated = |cell: GraphNode| {
+            // A number read as math is that number.
+            let cell = match cells.producer(cell) {
+                Some(p)
+                    if matches!(
+                        cells.def(cell),
+                        Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::NumberAsMath { writes: true, .. })))
+                    ) =>
+                {
+                    cells.inputs(p).next().unwrap_or(cell)
+                }
+                _ => cell,
+            };
+            constant(cell)
+                && cells.constant(cell).is_some_and(|v| !v.is_nan())
+                && g.comps.iter().any(|comp| {
+                    comp.component_type.def().flags.generated
+                        && !comp.base.is_none()
+                        && (0..comp.n_ports as usize)
+                            .any(|pi| d.cell_of(comp.base.offset(pi)) == cell)
+                })
+        };
+        let mut never = Vec::new();
+        for &cell in &asked[n_reader_asked..] {
+            let whole = matches!(
+                cells.def(cell),
+                Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::ListOf { .. })))
+            );
+            let entries: Vec<GraphNode> = match cells.producer(cell) {
+                Some(p) if whole => cells.inputs(p).collect(),
+                _ => Vec::from([cell]),
+            };
+            let held = whole
+                && refuse::analyze(&cells, &entries).iter().any(|(_, f)| {
+                    matches!(f, Finding::Nowhere | Finding::Unwritable { drops: true })
+                });
+            if held || entries.iter().any(|&e| generated(e)) {
+                never.push(cell);
+            }
+        }
         let mut at = n_reader_asked;
         while at < asked.len() {
             let ci = owner[at].0;
@@ -529,6 +572,15 @@ pub(crate) fn refuse_warnings(
                 *finding = Finding::Nowhere;
             }
         }
+        for cell in never {
+            match findings.iter_mut().rev().find(|(c, _)| *c == cell) {
+                Some((_, f)) => *f = Finding::Nowhere,
+                None if extra.iter().all(|&(c, _)| c != cell) => {
+                    extra.push((cell, Finding::Nowhere));
+                }
+                None => {}
+            }
+        }
         if !extra.is_empty() {
             // Each finding by its place in `asked`, a cell asked twice at
             // each place: the findings walked beside it, the actions'
@@ -577,7 +629,10 @@ pub(crate) fn refuse_warnings(
         });
         if certain && !own_hold && node.is_some() {
             return Err(Failure {
-                error: Error::ActionNeverActs(ty.tag().to_string()),
+                error: Error::ActionNeverActs {
+                    tag: ty.tag().to_string(),
+                    target: target_written(c, node),
+                },
                 node,
             });
         }
@@ -636,7 +691,10 @@ pub(crate) fn refuse_warnings(
                 );
                 if certain && node.is_some() {
                     return Err(Failure {
-                        error: Error::ActionNeverActs(ty.tag().to_string()),
+                        error: Error::ActionNeverActs {
+                            tag: ty.tag().to_string(),
+                            target: target_written(c, node),
+                        },
                         node,
                     });
                 }
@@ -829,6 +887,16 @@ pub(crate) fn refuse_warnings(
         });
     }
     Ok(warnings)
+}
+
+/// The target of `action` as the author wrote it (`$l`), for its error.
+fn target_written(c: CompiledRef<'_>, action: Option<NodeId>) -> Option<String> {
+    let target = c.dast.attr_peek(action?, "target")?;
+    c.dast
+        .attr_children(target)
+        .iter()
+        .find(|&&n| c.dast.kind(n) == crate::dast::NodeKind::Macro)
+        .map(|&n| format!("${}", c.dast.macro_written(n)))
 }
 
 /// Whether component `ci` of `g` is bound, by its `bindValueTo` or the one

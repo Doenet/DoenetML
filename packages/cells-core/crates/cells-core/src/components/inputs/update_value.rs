@@ -168,6 +168,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             vec![("targetType", ty.tag().to_string())],
         ));
     }
+    // Nor does what a `<collect>` gathers: each is changed where it is
+    // written, or as an entry (ACTIONS-1.4, #4108).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Ok(Some(ty)) = ctx.reference_type(*p)
+        && ty.gathers_components()
+    {
+        return Err(cannot_act(
+            "collected",
+            &format!(
+                "what a <{}> gathers takes no change as a whole; change one of them, as `{}[1]`.",
+                ty.tag(),
+                ctx.ref_written(*p)
+            ),
+            vec![
+                ("targetType", ty.tag().to_string()),
+                ("target", ctx.ref_written(*p)),
+            ],
+        ));
+    }
     let list_target = match &attrs.target {
         Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p) => ctx
             .operand_expr(source)
@@ -387,6 +406,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ));
             }
             Some(ValueKind::Point) => {
+                // A list of points is no point (LISTS-1.7, #4120).
+                if let ChildValue::Reference(q) = &v.value
+                    && let Some(n) = ctx.static_points(*q).filter(|&n| n != 1)
+                {
+                    let (written, target) = (ctx.ref_written(*q), ctx.ref_written(*p));
+                    if let Some(message) = ctx.list_as_one_value(*q) {
+                        ctx.type_mix(Some(*q), &message);
+                    }
+                    return Err(cannot_act(
+                        "newValuePoints",
+                        &format!(
+                            "its newValue `{written}` is a list of {n} points, and its target `{target}` is one point. Write one of them, as `{written}[1]`."
+                        ),
+                        vec![("value", written), ("target", target)],
+                    ));
+                }
                 if let Some(dims) = ctx.ref_written_dims(*p)
                     && let Some(of) = sum_dims(ctx, &v.nodes)
                     && let Some(bad) = of.into_iter().find(|&n| n != dims)
@@ -728,6 +763,16 @@ fn new_value(
                     let number = wiring.hidden(value);
                     Source::held_of(expr, number).into()
                 }
+                None => value.into(),
+            }
+        }
+        // A point, two cells: the tuple of them, for a point.
+        ChildValue::Reference(p)
+            if to_point && ctx.entry_kind(&ListEntry::Ref(*p)) == Some(ValueKind::Point) =>
+        {
+            let value = Source::reference(*p);
+            match ctx.operand_expr(&value) {
+                Some(id) => Source::Flow(Flow::MathHandle(id, Post::None)).into(),
                 None => value.into(),
             }
         }
