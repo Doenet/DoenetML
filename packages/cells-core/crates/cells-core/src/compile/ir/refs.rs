@@ -231,6 +231,11 @@ impl EntryIndex {
     /// [`Self::INSIDE`], of a tuple or a vector alone (LISTS-1.3, #3241).
     pub(crate) const COORDINATE: u8 = u8::MAX - 1;
 
+    /// The width of an item of a list input's value (`$mi[1]`): as
+    /// [`Self::IN_HANDLE`], but one tuple is one item, not its entries
+    /// (LISTS-1.2).
+    pub(crate) const ITEM: u8 = u8::MAX - 2;
+
     /// Whether an author names it, by an index or as a coordinate, so a
     /// scalar has none.
     pub(crate) fn authored(&self) -> bool {
@@ -239,7 +244,7 @@ impl EntryIndex {
 
     /// Whether it is an entry inside the value one cell holds.
     pub(crate) fn in_handle(&self) -> bool {
-        self.width == Self::IN_HANDLE || self.authored()
+        matches!(self.width, Self::IN_HANDLE | Self::ITEM) || self.authored()
     }
 
     /// The operator that projects it from a math.
@@ -247,6 +252,7 @@ impl EntryIndex {
         match self.width {
             Self::INSIDE => crate::program::SymKind::EntryInside { coordinate: false },
             Self::COORDINATE => crate::program::SymKind::EntryInside { coordinate: true },
+            Self::ITEM => crate::program::SymKind::ListItem,
             _ => crate::program::SymKind::Entry,
         }
     }
