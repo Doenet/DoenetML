@@ -265,11 +265,16 @@ impl Document {
         }
         tick.dropped.extend(inv.dropped);
         let exact = inv.exact;
-        let maths = if exact.is_empty() {
+        // The cells of maths, a point's own coordinates among them, which
+        // are maths too: `1/2` entered in one stays 1/2.
+        let mut maths = if exact.is_empty() {
             Default::default()
         } else {
             self.math_value_cells()
         };
+        maths.extend((exact.iter().map(|&(cell, _)| cell)).filter(|&cell| {
+            self.owned_by(cell, |ty| ty.is_graphical() && ty.prop_index("x").is_some())
+        }));
         // Those whose state is a math's own: its number, or a tuple's; a
         // math cell holds a handle, which is no number to look one up by.
         let owned: crate::fx::HashSet<CellIdx> = exact
