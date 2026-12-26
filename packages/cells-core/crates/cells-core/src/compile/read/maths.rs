@@ -1526,7 +1526,9 @@ impl SourceReader<'_> {
             [Token::Cell(p)]
                 if self.names_a_list_anywhere(ar, t, *p)
                     || self.names_a_collect(ar, t, *p)
-                    || self.names_live_list(ar, t, *p) =>
+                    || self.names_live_list(ar, t, *p)
+                    // Points: a list of them, a shape's.
+                    || matches!(self.array_items_of_plan(ar, t, *p), Ok(Some(_))) =>
             {
                 Some(*p)
             }

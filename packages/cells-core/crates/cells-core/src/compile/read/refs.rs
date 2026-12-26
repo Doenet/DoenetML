@@ -5630,16 +5630,20 @@ impl<'a> SourceReader<'a> {
                             if let Some(one) = sel.filter(|&s| in_handle(s))
                                 && d.part_indices(part).next().is_some()
                             {
-                                // `$eig.eigenvectors[1].x`: a coordinate of
-                                // an entry by its name, where the type names
-                                // them (the current core's `indexAliases`).
+                                // `$eig.eigenvectors[1].x`, `$f.minima[1].x`:
+                                // a coordinate of an entry by its name, where
+                                // the entries are vectors or points (the
+                                // current core's `indexAliases`).
+                                let named_coords = component_type.entries_name_coords(name)
+                                    || crate::components::types::POINTS_AS_MATH
+                                        .contains(&component_type.canonical_prop(name));
                                 let coord = match parts.get(i + 1) {
                                     None => None,
                                     Some(&next)
                                         if i + 2 == parts.len()
                                             && d.part_indices(part).count() == 1
                                             && d.part_indices(next).next().is_none()
-                                            && component_type.entries_name_coords(name) =>
+                                            && named_coords =>
                                     {
                                         match d.strings.get(names[i + 1]).trim() {
                                             "x" => Some(1),
@@ -5696,9 +5700,7 @@ impl<'a> SourceReader<'a> {
                                 // text's pieces' or feedbacks' one.
                                 let depth = if component_type.def().flags.matrix
                                     && component_type.handle_sel() == Some(one)
-                                    || component_type.entries_name_coords(name)
-                                    || crate::components::types::POINTS_AS_MATH
-                                        .contains(&component_type.canonical_prop(name))
+                                    || named_coords
                                 {
                                     Some(2)
                                 } else if pieces {
@@ -8299,17 +8301,32 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether node `m`, written in element `e` of template `t`, is a list
-    /// or a name of one, whole: a list, a sequence, a repeat or a collect.
+    /// or a name of one, whole: a list, of points too, a sequence, a repeat
+    /// or a collect; or a shape's points (`$pg.vertices`).
     fn writes_a_list(&self, t: TemplateId, e: ElemId, m: NodeId) -> bool {
         let d = self.dast;
         let at = match d.kind(m) {
-            NodeKind::Macro if !d.macro_has_index(m) => match d.macro_path(m) {
-                &[name] => match self.lookup(t, e, name) {
-                    Ok(Some((hops, x))) => Some((self.template_up(t, hops), x)),
-                    _ => None,
-                },
-                _ => None,
-            },
+            NodeKind::Macro if !d.macro_has_index(m) => {
+                let path = d.macro_path(m);
+                let Ok(Some((hops, mut x))) = self.lookup(t, e, path[0]) else {
+                    return false;
+                };
+                let xt = self.template_up(t, hops);
+                for (k, &name) in path.iter().enumerate().skip(1) {
+                    if let Ok(Some(within)) = self.child_named(xt, x, name) {
+                        x = within;
+                        continue;
+                    }
+                    return k + 1 == path.len()
+                        && self.outlined_elem(xt, x).is_ok_and(|el| {
+                            let ty = el.component_type;
+                            let sel = ty.resolve_prop(d.strings.get(name));
+                            sel == Some(PropSel::TableList)
+                                || ty.lists_points() && sel == Some(PropSel::At(PropAt::List))
+                        });
+                }
+                Some((xt, x))
+            }
             NodeKind::Element => self
                 .outlined(t)
                 .elems
@@ -8319,8 +8336,11 @@ impl<'a> SourceReader<'a> {
             _ => None,
         };
         at.is_some_and(|(xt, x)| {
-            self.outlined_elem(xt, x)
-                .is_ok_and(|el| super::values::is_a_list(el.component_type))
+            self.outlined_elem(xt, x).is_ok_and(|el| {
+                let ty = el.component_type;
+                super::values::is_a_list(ty)
+                    || ty.lists_points() && ty.default_sel() == Some(PropSel::At(PropAt::List))
+            })
         })
     }
 
