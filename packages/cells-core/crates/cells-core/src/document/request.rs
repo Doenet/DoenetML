@@ -592,8 +592,8 @@ impl Document {
     /// Whether math input `comp` writes a `prefillLatex` it does not start
     /// as ([`crate::dast::LiteralAttrs::overrules_latex`]).
     pub(crate) fn overrules_latex(&self, comp: crate::document::CompIdx) -> bool {
-        let node = self.components.dast_node[comp.index()];
-        node != crate::dast::NodeId::NONE && self.loaded.literal_attrs.overrules_latex(node)
+        (self.components.dast_node.get(comp.index()))
+            .is_some_and(|&node| self.loaded.literal_attrs.overrules_latex(node))
     }
 
     /// [`Self::attr_text`] of `comp`, else of the nearest of its referents
