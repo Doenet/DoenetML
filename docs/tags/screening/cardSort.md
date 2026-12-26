@@ -10,6 +10,8 @@ part least covered, and the cases that check the rest are named beside it.
 **Covers:**
 
 - [`cardSort.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/cardSort.test.ts)
+- [`utils/cardSort.test.ts`](../../../packages/doenetml-worker-javascript/src/test/utils/cardSort.test.ts),
+  the tests of the function that grades a card sort, called directly
 
 The last column is the tags each test carries: `internal` for a test that reads private state
 ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"), here mostly the key
@@ -23,11 +25,6 @@ anything, and those rows name the statement that states the rest. The key a card
 with shows only in the credit, so the rows that read it wait on the step too. The card marks of
 `showItemFeedback` wait on `a renders field` as well, and the random ids of the cards in the page's
 markup on `an element's id in the page's markup`.
-
-Not covered: [`utils/cardSort.test.ts`](../../../packages/doenetml-worker-javascript/src/test/utils/cardSort.test.ts),
-the tests of the function that grades a card sort, stays on the
-[allowlist](not-yet-screened.txt): two of its tests are made in a loop and named `row.name`, which
-a record can't list.
 
 ## [`cardSort.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/cardSort.test.ts)
 
@@ -59,3 +56,31 @@ a record can't list.
 | 1316 | marks are in display slots under a shuffle | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.feedback` | A mark names the place the card is shown at under a shuffle. As at 1275. | internal |
 | 1341 | no marks unless showItemFeedback, showCorrectness and not handGraded | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.feedback` | No marks without `showItemFeedback`, with `showCorrectness="false"` or with `handGraded`. As at 1275. | internal |
 | 1364 | comes from the submitted piles, and a card hidden at submission is not marked | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.feedback` | A card hidden at the submission is recorded in pile 0 and not marked, and showing it again clears the marks. As at 1275. | internal |
+
+## [`utils/cardSort.test.ts`](../../../packages/doenetml-worker-javascript/src/test/utils/cardSort.test.ts)
+
+Every test here calls the grading function directly and is tagged `internal` on its `describe`,
+which isn't read. A test that checks what a reader earns or sees is sorted by that; inputs no
+document can give are the JavaScript core's internals.
+
+| Line | Test | Sorted as | Where | Why | Tagged with |
+| ---- | ---- | --------- | ----- | --- | ----------- |
+| 220 | row.name | open: needs a format feature | `a step for <cardSort>`, `cardSort.credit`, `cardSort.credit: every card in the pool earns no credit, with matchPartial too, and the record holds the pool's 0` | The table of piles and the credit each earns with `matchPartial`: the share of cards in place, by the best pairing of the reader's piles with the key's. The rows with every card in the pool earn 0, as the case submits; the others need cards moved. |  |
+| 233 | row.name | open: needs a format feature | `a step for <cardSort>`, `cardSort.credit` | The same table without `matchPartial`: 1 only when the piles are the key's. Each row needs cards moved. |  |
+| 244 | matchPartial defaults to false | open: needs a format feature | `a step for <cardSort>`, `cardSort.properties: the properties of a card sort, written and by default` | Without `matchPartial`, piles half right earn 0. The case states the default; a credit below 1 needs cards moved. |  |
+| 257 | tie row gives the same marks on every run | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.feedback` | Where two pairings earn the same, which cards are marked to move is the same every time. The marks need moves and a renders field. |  |
+| 273 | tie rule follows the first card, not the order key piles are given | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.feedback` | The same tie rule: the marks follow the cards, not the order the piles are written in. |  |
+| 287 | an earlier student pile takes the earliest key pile among ties | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.feedback` | The same tie rule, for the reader's piles. |  |
+| 304 | itemsToMove includes pool cards and is sorted | JavaScript internals |  | The list of cards to mark, as the function hands it to the core: its order is the function's. |  |
+| 323 | no cards: credit 0 and a warning | tag spec case | `cardSort.credit: a card sort with no card earns no credit, with matchPartial or without`, `cardSort.diagnostics: no card, no pile of two cards, and look-alike cards in different piles are warnings at the card sort` | A card sort with no card earns 0 with `matchPartial`, as the case submits through a section; the warning for it is the diagnostics case. The function's `noCards` flag is internal. |  |
+| 338 | bad numCards counts as no cards | JavaScript internals |  | A count of cards no document can give (negative, fractional, missing), passed to the function directly. |  |
+| 351 | empty student piles array: everything in the pool | tag spec case | `cardSort.credit: every card in the pool earns no credit, with matchPartial too, and the record holds the pool's 0` | Every card in the pool earns 0 with `matchPartial`, as the case submits. |  |
+| 362 | empty student piles are ignored | JavaScript internals |  | An empty pile handed to the function: a reader's pile with no card is gone (`cardSort.reader`), so no document gives one. |  |
+| 372 | a card in two student piles counts only in the first | JavaScript internals |  | A card in two piles at once, which no reader's moves can make. |  |
+| 387 | a card repeated in one pile counts once | JavaScript internals |  | A card twice in one pile, which no reader's moves can make. |  |
+| 398 | out-of-range and non-integer indices are ignored | JavaScript internals |  | Card numbers no document gives, passed to the function directly. |  |
+| 412 | a card in no key pile is treated as loose | JavaScript internals |  | A key that leaves a card out, which the core never builds: a card outside every pile is a pile of its own (`cardSort.key`). |  |
+| 428 | many key piles are still graded exactly, with no warning | open: needs a format feature | `a step for <cardSort>`, `cardSort.credit` | The best pairing is found however many piles the key has. Needs cards moved. |  |
+| 643 | agrees with the earlier bitmask solver on 200 cases of 20 to 30 key piles | open: needs a format feature | `a step for <cardSort>`, `cardSort.credit` | The credit is the best pairing's, checked against an exhaustive search. Needs cards moved. |  |
+| 709 | agrees with the earlier bitmask solver, marks included, on the small cases | open: needs a format feature | `a step for <cardSort>`, `a renders field`, `cardSort.credit`, `cardSort.feedback` | The same, with the marks. |  |
+| 740 | matches on 400 seeded random cases | open: needs a format feature | `a step for <cardSort>`, `cardSort.credit` | The same, on random piles. |  |

@@ -1,0 +1,91 @@
+# `<setSmallToZero>`
+
+What a `<setSmallToZero>` makes: its math, with each number in it that is smaller in size than a
+threshold made exactly `0`. This is a tag spec ([README](README.md)): each statement has an id from
+what it says, and under it the cases that check it, run on the JavaScript core and the cells core.
+
+What it shares with the other operators on one value is the principles': given a list, it applies
+to each entry (LISTS-1.9); a blank is kept as a part of a math (VALUES-2.3); an attribute read from
+a value follows it (ATTRIBUTES-1.2).
+
+## The value
+
+### setSmallToZero.threshold: a number smaller in size than the threshold is `0`
+
+**Statement.** Each number in its math whose size is below `threshold` (`10^(-14)` by default) is
+made `0`, a negative one too; a number at the threshold or above is kept, so
+`<setSmallToZero>10^(-14)</setSmallToZero>` is `10^(-14)` and `10^(-15)` is `0`. In a tuple each
+entry is treated alike, and a `<number>` inside is treated as its value. Its value follows its
+content, and `threshold` is as written.
+
+```yaml case
+name: below the threshold is 0, at it is kept
+doenetML: |
+    <p><setSmallToZero>10^(-14)</setSmallToZero>|<setSmallToZero>10^(-15)</setSmallToZero>|<setSmallToZero threshold="10^(-13)">10^(-14)</setSmallToZero>|<setSmallToZero><number>0.000000000000001</number></setSmallToZero></p>
+    <p><setSmallToZero threshold="0.1">-0.05</setSmallToZero>|<setSmallToZero threshold="0.1">0.1</setSmallToZero>|<setSmallToZero name="z" threshold="0.01">(0.001, 2)</setSmallToZero> $z.threshold</p>
+expect: { shows: "\\frac{1}{100000000000000}|0|0|0 0|0.1|( 0, 2 ) 0.01" }
+```
+
+```yaml case
+name: it follows its content
+doenetML: |
+    <mathInput name="mi" prefill="0.001"/>
+    <p><setSmallToZero threshold="0.01">$mi</setSmallToZero></p>
+expect: { shows: "[0.001] 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "0.5"
+      expect: { shows: "[0.5] 0.5" }
+```
+
+### setSmallToZero.blank: with no content, or of a blank, it is a blank
+
+**Statement.** A setSmallToZero with no content, or of a blank, is a blank (VALUES-2.3).
+
+```yaml case
+principle: VALUES-2.3
+name: with no content, or of a blank, it is a blank
+doenetML: <p>[<setSmallToZero/>] [<setSmallToZero><math/></setSmallToZero>]</p>
+expect: { shows: "[＿] [＿]" }
+expectedFailures:
+    cells:
+        ref: "#4933"
+        reason: "with no content it is NaN"
+        fails:
+            - "after the load: shows"
+```
+
+### setSmallToZero.list: given a list, it applies to each entry
+
+**Statement.** Given a list, written inside or by a reference, it gives the list of each entry with
+its small numbers made `0` (LISTS-1.9).
+
+```yaml case
+principle: LISTS-1.9
+name: given a list, each entry
+doenetML: |
+    <setup><list name="l">0.000000000000001 2</list></setup>
+    <p><setSmallToZero>$l</setSmallToZero></p>
+    <p><setSmallToZero><list>0.000000000000001 3</list></setSmallToZero></p>
+expect: { shows: "0, 2 0, 3" }
+expectedFailures:
+    cells:
+        ref: "#4934"
+        reason: "a list is refused: an arity error, or unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<setSmallToZero>$l</setSmallToZero>"'
+            - 'after the load: unexpected error cells-unsupported at "<setSmallToZero><list>0.000000000000001 3</list></setSmallToZero>"'
+```
+
+## Open items
+
+- **A term that becomes 0**: not stated. `<setSmallToZero threshold="0.1">0.05 x + 0.2</setSmallToZero>`
+  is `0.2` on the JavaScript core, the zero term dropped, and `0 x + 0.2` on the cells core. Each
+  core does the same in any expression: `x + 10^(-20) y + 3` is `x + 3` on the JavaScript core and
+  `x + 0 y + 3` on the cells core.
+- **Writing back**: not stated. An input bound to a setSmallToZero, typed `0.002` with threshold
+  `0.01`, writes `0.002` to its source on the JavaScript core, so the setSmallToZero and the input
+  show `0`; the cells core refuses the change. Applied twice it gives what it gave once, as the
+  operators of INTERACTION-2.3 do, but that principle doesn't name it.

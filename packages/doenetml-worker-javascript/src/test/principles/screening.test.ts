@@ -253,7 +253,7 @@ describe("The screening check (fixtures)", () => {
                 { ...context, readTestFile: () => withIndex },
             ),
         ).eqls([
-            "thing.test.ts:12: a test whose name isn't a string, a template, a variable or a conditional of them, which a record can't list",
+            "thing.test.ts:12: a test whose name isn't a string, a template, a variable, a variable's property or a conditional of them, which a record can't list",
         ]);
     });
 
@@ -309,6 +309,25 @@ describe("The screening check (fixtures)", () => {
         ).eqls([]);
         const withIndex = `${source}\nconst names = ["a"];\nit(flag ? names[0] : "b", async () => {});`;
         expect(testsInSource(withIndex, testFile).unnamed).eqls([12]);
+    });
+
+    it("lists a test named by a variable's property as written, but not by an index, a call or ?.", () => {
+        const withProperty = `${source}\nfor (const row of rows) it(row.name, async () => {});\nfor (const row of rows) it(row.case_.title, async () => {});`;
+        expect(testsInSource(withProperty, testFile).tests.slice(-2)).eqls([
+            { line: 11, name: "row.name", tags: [] },
+            { line: 12, name: "row.case_.title", tags: [] },
+        ]);
+        const row =
+            "| 11 | row.name | open: unstated, checkable now |  | why |  |\n| 12 | row.case_.title | open: unstated, checkable now |  | why |  |";
+        expect(
+            checkScreeningRecord(
+                [...header, ...Object.values(good), row].join("\n"),
+                recordFile,
+                { ...context, readTestFile: () => withProperty },
+            ),
+        ).eqls([]);
+        const notNames = `${source}\nit(rows[0].name, async () => {});\nit(row.name(), async () => {});\nit(row?.name, async () => {});`;
+        expect(testsInSource(notNames, testFile).unnamed).eqls([11, 12, 13]);
     });
 
     it("lists a test whose name is written with a type by the name inside it", () => {
