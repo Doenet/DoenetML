@@ -136,6 +136,9 @@ struct Planning<'a> {
     /// The points and vectors with coordinates that are one reference to a
     /// point or a vector, whose dimension they take (`followed_dimensions`).
     follow_dims: Vec<FollowDims>,
+    /// The points and vectors copied from one made from a value, which
+    /// hold the dimension they take, and the reference they take it by.
+    held_dims: Vec<((TemplateId, ElemId), RefId)>,
 }
 
 /// A point or a vector whose coordinates are those of one it references
@@ -284,6 +287,7 @@ impl<'a> Planning<'a> {
             host: Default::default(),
             place_texts: Default::default(),
             follow_dims: Vec::new(),
+            held_dims: Vec::new(),
         }
     }
 
@@ -588,6 +592,9 @@ impl<'a> Planning<'a> {
                 while let Some(&f) = self.follow_dims.get(i) {
                     if self.dims_settled(&f, copies_follow) {
                         self.follow(&f);
+                        if self.held_dims.contains(&(f.at, f.p)) {
+                            self.seed_what_reads(f.at.0, f.at.1, f.p);
+                        }
                         self.follow_dims.remove(i);
                         changed = true;
                     } else {

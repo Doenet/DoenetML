@@ -559,6 +559,20 @@ impl Record {
         self
     }
 
+    /// Whether it gives attribute `i`, its position among the type's.
+    pub(in crate::compile) fn gives(&self, i: usize) -> bool {
+        (self.values.get(i)).is_some_and(|v| !matches!(v, AttrValue::Absent))
+    }
+
+    /// Whether it has content that is its value.
+    pub(in crate::compile) fn has_content(&self) -> bool {
+        match &self.children.content {
+            Content::Absent => false,
+            Content::Math(nodes) => !nodes.is_empty(),
+            _ => true,
+        }
+    }
+
     /// The record with attribute `i` (its position among the type's
     /// declarations) given `value` where the element wrote none: an extend
     /// of a prop read as that attribute (ADR 0073).

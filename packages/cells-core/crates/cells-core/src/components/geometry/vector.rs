@@ -260,7 +260,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         let coords = match content {
             Some(p) if let Some(three) = spatial(ctx, p)? => three,
-            Some(p) if ctx.names_live_math(p) => vec![Source::coord(p, 0), Source::coord(p, 1)],
+            Some(p) if ctx.names_live_math(p) => {
+                // Made from it (`extend="$mi"`): missing while it is no
+                // tuple.
+                let made_from = ctx
+                    .made_from(nodes)
+                    .is_some()
+                    .then(|| ctx.first_of_tuple(p))
+                    .flatten();
+                if made_from.is_some() {
+                    super::point::info_no_tuple(ctx, ComponentType::Vector);
+                }
+                let x = made_from.unwrap_or(Source::coord(p, 0));
+                vec![x, Source::coord(p, 1)]
+            }
             _ => ctx.coords(nodes)?,
         };
         (
@@ -427,10 +440,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         for (live, p) in lives.iter_mut().zip(ends) {
             // One that is its displacement alone follows a point it is (its
             // `follow_dims`), but a math only here.
-            if let Some(p) = p.filter(|&p| {
-                ctx.own_prop_named(p).is_none() && (!displaced || ctx.names_live_math(p))
-            }) {
+            let Some(p) = p else { continue };
+            if ctx.own_prop_named(p).is_none() && (!displaced || ctx.names_live_math(p)) {
                 *live = ctx.live_point(p)?;
+            } else if ctx.names_live_math(p) || ctx.names_entry_math(p) {
+                *live = Some([Source::coord(p, 2), Source::dims(p)]);
             }
         }
     }
@@ -751,8 +765,10 @@ fn live_content(
     };
     let listed = ctx.names_a_listed_tuple(p);
     if !listed
-        && (ctx.reference_type(p)? != Some(ComponentType::MathInput)
-            || ctx.ref_kind(p) != Some(ValueKind::Math))
+        && (ctx.ref_kind(p) != Some(ValueKind::Math)
+            // A math input, or a value that is no component's own (a list's
+            // entry, a property).
+            || (ctx.reference_type(p)?).is_some_and(|ty| ty != ComponentType::MathInput))
     {
         return Ok(None);
     }

@@ -6307,6 +6307,79 @@ impl<'a> PlanCtx<'_, 'a> {
         (node != NodeId::NONE && nodes == [node]).then_some(p)
     }
 
+    /// The component whose value the element is made from, by its name
+    /// (`extend="$mi"`): the reference, as it is written, and the type.
+    pub(crate) fn extended_value(&self) -> Option<(RefId, String, ComponentType)> {
+        let p = self.elem().extend?;
+        let (rd, plan) = (&self.p.rd, &self.p.ar.refs[p.index()]);
+        let own = plan.entries.is_empty()
+            && (plan.prop).is_none_or(|rp| rp.of.default_sel() == Some(rp.sel));
+        let (t, e) = rd.static_target(&self.p.ar, self.t, p).filter(|_| own)?;
+        let (d, node) = (rd.dast, plan.node);
+        (node != NodeId::NONE && d.is_macro(node)).then(|| {
+            let ty = rd.referent_row(t, e).component_type;
+            (p, format!("${}", d.macro_written(node)), ty)
+        })
+    }
+
+    /// The node of the element `p` names, where it is written with content
+    /// of its own and takes nothing of another's.
+    fn node_of_its_own(&self, p: RefId) -> Option<NodeId> {
+        let rd = &self.p.rd;
+        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let row = rd.referent_row(t, e);
+        let own = row.node != NodeId::NONE
+            && row.extend.is_none()
+            && rd.dast.attr_peek(row.node, "bindValueTo").is_none();
+        own.then_some(row.node)
+    }
+
+    /// The text of the math that `p` names starts as, where it is written
+    /// in the element there and nothing else gives it: empty for none.
+    pub(crate) fn starts_as(&self, p: RefId) -> Option<String> {
+        let node = self.node_of_its_own(p)?;
+        let d = self.p.rd.dast;
+        let blank = d.attr_peek(node, "prefill").is_none()
+            && d.attr_peek(node, "prefillLatex").is_none()
+            && d.children(node).is_empty();
+        match blank {
+            true => Some(String::new()),
+            false => self.text_written_at(p),
+        }
+    }
+
+    /// Whether the choice input `p` names, and no property of it, starts
+    /// with nothing chosen.
+    pub(crate) fn nothing_chosen(&self, p: RefId) -> bool {
+        let whole = matches!(self.p.ar.refs[p.index()].display, RefDisplay::Prop(..));
+        let Some(node) = self.node_of_its_own(p).filter(|_| whole) else {
+            return false;
+        };
+        let d = self.p.rd.dast;
+        let mut inside = d.children(node).to_vec();
+        while let Some(n) = inside.pop() {
+            if d.kind(n) == NodeKind::Element {
+                if d.attr_peek(n, "preSelect").is_some() {
+                    return false;
+                }
+                inside.extend(d.children(n));
+            }
+        }
+        ["preselectChoice", "prefill"]
+            .iter()
+            .all(|name| d.attr_peek(node, name).is_none())
+    }
+
+    /// Whether `p` names an entry of a list by an index, one that is a math.
+    pub(crate) fn names_entry_math(&self, p: RefId) -> bool {
+        !self.p.ar.refs[p.index()].entries.is_empty() && self.ref_kind(p) == Some(ValueKind::Math)
+    }
+
+    /// [`Planning::first_of_tuple`] of the value `p` names.
+    pub(crate) fn first_of_tuple(&mut self, p: RefId) -> Option<Source> {
+        self.p.first_of_tuple(self.t, p)
+    }
+
     /// The text that reference `p` of [`Self::made_from`] names a component
     /// of, where that component writes text alone; none where the author
     /// wrote a property of it or an entry.

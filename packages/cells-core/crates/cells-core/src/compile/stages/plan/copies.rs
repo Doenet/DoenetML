@@ -200,13 +200,17 @@ impl<'a> Planning<'a> {
                 component_type.text_kind(),
                 Some(crate::components::TextKind::Coords(..))
             )
-            && plan.entries.is_empty()
             && plan.node != NodeId::NONE
-            && (plan
-                .prop
-                .is_some_and(|rp| Some(rp.sel) == rp.of.resolve_prop("expr"))
-                // Or a value that is a math (a math input's).
-                || self.rd.names_live_math(&self.ar, t, p))
+            && (plan.entries.is_empty()
+                && (plan
+                    .prop
+                    .is_some_and(|rp| Some(rp.sel) == rp.of.resolve_prop("expr"))
+                    // Or a value that is a math (a math input's).
+                    || self.rd.names_live_math(&self.ar, t, p))
+                // Or any math, for a type with no way of its own to take
+                // one.
+                || matches!(component_type.def().extend_value, Some(ExtendValue::Attr(_)))
+                    && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math))
         {
             self.plan_extend_prop_as_children(t, e, p)?;
             if self.rd.own_row(t, e).copy.unlinked() {
@@ -350,6 +354,7 @@ impl<'a> Planning<'a> {
             // A copy of a whole component of another type (`copy="$t"` of a
             // text) is of its DoenetML, whose references stay live
             // (COPIES-1.6): still refused, not held.
+            let of_value = self.made_from_a_value(t, p);
             if scalar.is_none()
                 && matches!(
                     component_type.def().extend_value,
@@ -357,7 +362,8 @@ impl<'a> Planning<'a> {
                 )
                 && (self.rd.own_row(t, e).copy == crate::dast::CopyKind::CopyWithState
                     || !self.names_a_component(p)
-                    || self.names_collected(p))
+                    || self.names_collected(p)
+                    || of_value)
                 && let Some(expr) = component_type.prop_index("expr")
                 && let Some(value) = component_type.prop_index("value")
             {
@@ -576,9 +582,33 @@ impl<'a> Planning<'a> {
                     self.follow_dims
                         .push(super::FollowDims { at: (t, e), p, how });
                 }
-                let mut props = wire(Source::coord(p, 0), Source::coord(p, 1));
+                let first = self.first_of_tuple(t, p);
+                let of_math = first.is_some();
+                let mut props = wire(first.unwrap_or(Source::coord(p, 0)), Source::coord(p, 1));
+                // Of a math: its third, and as many as it has, while it has
+                // more than one.
+                if of_math
+                    && let Some(n) = component_type.prop_index("numDimensions")
+                    && let Some(z) = component_type.prop_index("z")
+                {
+                    props[z] = Source::coord(p, 2);
+                    props.push(Source::dims(p));
+                    let held = Port::table(props.len() - 1);
+                    props.push(Source::op(
+                        OpSpec::Lt,
+                        vec![Arg::Const(1.0), Arg::Own(held)],
+                    ));
+                    let shown = Port::table(props.len() - 1);
+                    props.push(Source::computed_k(
+                        OpSpec::ZeroTo,
+                        shown,
+                        crate::program::MISSING,
+                    ));
+                    let gate = Port::table(props.len() - 1);
+                    props[n] = Source::computed(OpSpec::Mul, vec![held, gate]);
+                }
                 // None while what it names has none.
-                if self.rd.may_have_no_coords(&mut self.ar, t, p)
+                else if self.rd.may_have_no_coords(&mut self.ar, t, p)
                     && let Some(n) = component_type.prop_index("numDimensions")
                     && let (Some(x), Some(y)) = (
                         component_type.prop_index("x"),
@@ -809,9 +839,40 @@ impl<'a> Planning<'a> {
         self.plan_record(t, e, component_type, record, None)
     }
 
+    /// The first coordinate of the value `p` names, all that the element is
+    /// made from (`<point extend="$mi"/>`), as `$mi.x` reads it: a value
+    /// that is no tuple has none, and the element is missing until it is
+    /// one (REFERENCES-2.2, #4480), where one with that value as its
+    /// content has the value as its one coordinate.
+    pub(super) fn first_of_tuple(&mut self, t: TemplateId, p: RefId) -> Option<Source> {
+        if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Math) {
+            return None;
+        }
+        // Inside its expression, where it is a value that has one.
+        let plan = &self.ar.refs[p.index()];
+        let own = plan.entries.is_empty()
+            && (plan.prop).is_none_or(|rp| Some(rp.sel) == rp.of.default_sel());
+        let ty = self.rd.ref_target_type(&self.ar, t, p).ok()?;
+        let handle = ty.filter(|ty| own && ty.handle_sel().is_some());
+        let q = match handle {
+            Some(ty) => self.rd.plan_entry_inside(&mut self.ar, (p, ty), &[1])?,
+            None => {
+                let mut plan = self.ar.refs[p.index()].clone();
+                plan.entries.push(EntryIndex {
+                    index: IndexPlan::constant(1),
+                    width: EntryIndex::INSIDE,
+                });
+                self.ar.push_ref(plan)
+            }
+        };
+        self.ar.ref_mut(q).entries.last_mut()?.width = EntryIndex::COORDINATE;
+        let arg = Arg::Ref(q, Sel::Whole);
+        Some(Source::op(OpSpec::Sym(SymKind::Coordinate), vec![arg, arg]))
+    }
+
     /// Each port of planned element `e` that reads reference `p`, a seed of
     /// what it reads: a copy holds what it is made with (COPIES-1.5).
-    fn seed_what_reads(&mut self, t: TemplateId, e: ElemId, p: RefId) {
+    pub(super) fn seed_what_reads(&mut self, t: TemplateId, e: ElemId, p: RefId) {
         let node = self.ar.refs[p.index()].node;
         let names = |q: RefId| q == p || self.ar.refs[q.index()].node == node;
         let of = |a: &Arg| matches!(*a, Arg::Ref(q, _) if names(q));
@@ -1459,6 +1520,33 @@ impl<'a> Planning<'a> {
         false
     }
 
+    /// Whether what `extend` `p` of an element of template `t` names is
+    /// itself made, through any number of extends, from a value and from
+    /// no component of its own type (`<point name="P" extend="$mi"/>`,
+    /// `<math extend="$P.x"/>`): a copy of it holds that value, as one of
+    /// the value itself does (COPIES-1.5, COPIES-2.1).
+    fn made_from_a_value(&mut self, t: TemplateId, p: RefId) -> bool {
+        let (mut t, mut p) = (t, p);
+        for depth in 0..16 {
+            let (rt, re) = match self.extend_referent(t, p) {
+                Some(Referent::Here(re)) => (t, re),
+                Some(Referent::Path(_, rt, re)) => (rt, re),
+                None => return depth > 0 && !self.ar.refs[p.index()].names_nothing(),
+            };
+            let row = self.rd.referent_row(rt, re);
+            let (node, extend) = (row.node, row.extend);
+            // Its own content is its value.
+            if node != NodeId::NONE && self.writes_content(node) {
+                return false;
+            }
+            let Some(next) = extend else {
+                return false;
+            };
+            (t, p) = (rt, next);
+        }
+        false
+    }
+
     /// What element `e` copies, when that is one value and no element
     /// written in the source: an iteration's `valueName`, a sequence's
     /// entry. Such a copy holds the value it has when the copy is made, as
@@ -1486,7 +1574,7 @@ impl<'a> Planning<'a> {
         if self.ar.refs[p.index()].names_nothing()
             || !d.attrs(node).all(|a| shown_or_held(d.attr_name(a)))
             || !d.children(node).iter().all(|&n| self.rd.is_not_content(n))
-            || self.extend_referent(t, p).is_some() && !self.made_from_a_case(t, p)
+            || self.extend_referent(t, p).is_some() && !self.made_from_a_value(t, p)
         {
             return None;
         }
@@ -1499,7 +1587,9 @@ impl<'a> Planning<'a> {
             Some(ExtendValue::Expr(_)) => {
                 let kind = self.rd.ref_value_kind(&self.ar, t, p);
                 kind == Some(ValueKind::Number)
-                    || (kind == Some(ValueKind::Math) && self.names_collected(p))
+                    || (kind == Some(ValueKind::Math)
+                        && (self.names_collected(p)
+                            || self.made_from_a_value(t, p) && !self.made_from_a_case(t, p)))
             }
             _ => false,
         };
@@ -1728,6 +1818,7 @@ impl<'a> Planning<'a> {
         if !starts.is_empty() {
             record = record.without(ty, starts);
         }
+        let mut holds = None;
         let (record, referent, inherited) = match extend {
             Some(p) => {
                 let r = self.extend_referent(t, p).ok_or_else(|| {
@@ -1745,6 +1836,14 @@ impl<'a> Planning<'a> {
                     if !own_attrs.iter().any(|o| o.eq_ignore_ascii_case(name)) {
                         record = record.without(ty, &[name]);
                     }
+                }
+                // One of a point or a vector made from a value has the value
+                // as the attribute that says it whole, which a copy holds.
+                if self.made_from_a_value(t, p)
+                    && let Some((i, value)) = whole_value(ty, &record, p)
+                {
+                    record = record.given_attr(i, value);
+                    holds = copy.unlinked().then_some(p);
                 }
                 (record, Some(r), inherited)
             }
@@ -1910,6 +2009,10 @@ impl<'a> Planning<'a> {
             }
         }
         self.store_wiring(t, e, wiring);
+        if let Some(p) = holds {
+            self.seed_what_reads(t, e, p);
+            self.held_dims.push(((t, e), p));
+        }
         // A copy with state of a math in another template, made when it is
         // shown: its text starts as the reader left it there (COPIES-1.2).
         if copy == CopyKind::CopyWithState
@@ -2197,6 +2300,15 @@ impl<'a> Planning<'a> {
                 out.lost.content |= lost.content;
                 out.lost.members |= lost.members;
             }
+            // Content of its own replaces its coordinates, however they
+            // are written (COPIES-1.5).
+            if record.has_content() {
+                theirs = match ty.def().extend_value {
+                    // A vector's displacement.
+                    Some(ExtendValue::Attr(name)) => theirs.without(ty, &[name, "xs"]),
+                    _ => theirs.without(ty, ty.def().value_attributes),
+                };
+            }
             // A module's attribute gives the whole value (ADR 0117): a
             // list's entries replace the default's, not follow them
             // (#4206).
@@ -2322,6 +2434,32 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         !d.children(el).iter().all(|&n| self.rd.is_not_content(n))
     }
+}
+
+/// The attribute of a type of coordinates that says its value whole, and
+/// reference `p` as it, where `record` gives none of the value otherwise.
+fn whole_value(
+    ty: ComponentType,
+    record: &record::Record,
+    p: RefId,
+) -> Option<(usize, record::AttrValue)> {
+    let (name, others): (_, &[&str]) = match ty.def().extend_value {
+        Some(ExtendValue::Point(_)) => ("coords", &["xs"]),
+        Some(ExtendValue::Attr(name)) => (name, &[]),
+        _ => return None,
+    };
+    let decls = ty.def().attributes;
+    let at = |name: &str| decls.iter().position(|d| d.name == name);
+    let i = at(name).filter(|&i| matches!(decls[i].kind, AttrKind::Point))?;
+    if record.has_content()
+        || others
+            .iter()
+            .any(|o| at(o).is_some_and(|k| record.gives(k)))
+    {
+        return None;
+    }
+    let value = record::AttrValue::Point(record::PointAttr::Point(GivenPoint::Ref(p)));
+    Some((i, value))
 }
 
 /// Where a table-planned element's attributes and children are read

@@ -3477,7 +3477,10 @@ mod tests {
         // `made_from`, `made_from_text`: an angle made from a value (#4515).
         // `never_shows`: a conditional whose conditions are written false
         // gives a function no input (#4581).
-        const PLAN_CTX_METHODS: usize = 293;
+        // `extended_value`, `first_of_tuple`, `starts_as`, `nothing_chosen`,
+        // `names_entry_math`: a point or a vector made from a value is
+        // missing, with an info, while that is no tuple (#4480).
+        const PLAN_CTX_METHODS: usize = 298;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
