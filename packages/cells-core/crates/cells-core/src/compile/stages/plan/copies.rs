@@ -313,35 +313,8 @@ impl<'a> Planning<'a> {
                     .is_some_and(|rp| rp.sel.is_list_parts())
                 && self.ar.refs[p.index()].entries.is_empty()
             {
-                let made = self.plan_prop_as_children(t, e, p)?;
-                // An entry reads its coordinate as it is (a number's) or
-                // as a math of it (a math list's).
-                let arena = &self.ar.arena;
-                for s in &mut self.tables[t.index()].plans[e.index()].props {
-                    let q = match s {
-                        Source::Flow(Flow::Alias(Arg::Ref(q, Sel::Whole))) => Some(*q),
-                        Source::Flow(Flow::SymExpr(id, _)) => match arena.get(*id) {
-                            Expr::Cell(q) => Some(*q),
-                            _ => None,
-                        },
-                        // A number as math (a coordinate in a math list).
-                        Source::Flow(Flow::Op(spec, args))
-                            if matches!(
-                                **spec,
-                                OpSpec::Sym(crate::program::SymKind::NumberAsMath { .. })
-                            ) =>
-                        {
-                            match args[..] {
-                                [Arg::Ref(q, Sel::Whole)] => Some(q),
-                                _ => None,
-                            }
-                        }
-                        _ => None,
-                    };
-                    if let Some(q) = q.filter(|q| made.contains(q)) {
-                        *s = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Whole))));
-                    }
-                }
+                self.plan_prop_as_children(t, e, p)?;
+                self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node]);
                 return Ok(());
             }
             // A math of a math (`<math copy="$m.value"/>`, `$l[2]` of a list
@@ -463,11 +436,7 @@ impl<'a> Planning<'a> {
                 return Ok(());
             }
             let Some(value) = scalar else {
-                return Err(Error::Unsupported(format!(
-                    "a copy of '${}', a prop that is not one value, as a <{}>",
-                    self.ar.ref_display(self.rd.dast, p),
-                    component_type.tag()
-                )));
+                return Err(self.copies_no_value(p, component_type));
             };
             // A seed is the value as it is held: a number's seed from a text
             // would be the text's string id read as the number, so that copy
@@ -842,6 +811,49 @@ impl<'a> Planning<'a> {
                 let seed = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(held))));
                 let read = std::mem::replace(&mut props[k], seed);
                 props.push(read);
+            }
+        }
+    }
+
+    /// The error of a copy of prop `p` as a `ty` that can't hold it.
+    fn copies_no_value(&self, p: RefId, ty: ComponentType) -> Error {
+        Error::Unsupported(format!(
+            "a copy of '${}', a prop that is not one value, as a <{}>",
+            self.ar.ref_display(self.rd.dast, p),
+            ty.tag()
+        ))
+    }
+
+    /// Each entry of planned list `e` that reads a reference one of `nodes`
+    /// writes, a seed of its value: a copy holds what it is made with
+    /// (COPIES-1.5).
+    fn hold_what_reads(&mut self, t: TemplateId, e: ElemId, nodes: &[NodeId]) {
+        // An entry reads its coordinate as it is (a number's) or
+        // as a math of it (a math list's).
+        let (arena, refs) = (&self.ar.arena, &self.ar.refs);
+        for s in &mut self.tables[t.index()].plans[e.index()].props {
+            let q = match s {
+                Source::Flow(Flow::Alias(Arg::Ref(q, Sel::Whole))) => Some(*q),
+                Source::Flow(Flow::SymExpr(id, _)) => match arena.get(*id) {
+                    Expr::Cell(q) => Some(*q),
+                    _ => None,
+                },
+                // A number as math (a coordinate in a math list).
+                Source::Flow(Flow::Op(spec, args))
+                    if matches!(
+                        **spec,
+                        OpSpec::Sym(crate::program::SymKind::NumberAsMath { .. })
+                    ) =>
+                {
+                    match args[..] {
+                        [Arg::Ref(q, Sel::Whole)] => Some(q),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            if let Some(q) = q.filter(|q| nodes.contains(&refs[q.index()].node)) {
+                *s = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Whole))));
             }
         }
     }
@@ -1972,6 +1984,7 @@ impl<'a> Planning<'a> {
             }
         }
         self.store_wiring(t, e, wiring);
+        self.hold_what_reads(t, e, &inherited.held);
         // A copy with state of a math in another template, made when it is
         // shown: its text starts as the reader left it there (COPIES-1.2).
         if copy == CopyKind::CopyWithState
@@ -2230,6 +2243,8 @@ impl<'a> Planning<'a> {
         let mut extends = vec![self.rd.own_row(t, e).node];
         let mut from = (t, e);
         let mut seen = HashSet::from_iter([(t, e)]);
+        // Whether a link so far is a copy.
+        let mut copied = false;
         let (mut link_t, mut link) = (t, first);
         loop {
             links.push(CopyLink::of(from, link));
@@ -2249,13 +2264,21 @@ impl<'a> Planning<'a> {
             let mut theirs = self.parsed.record(rt, re).map_err(|_| boxed(self))?;
             // A list made from a property holds its entries, then its own.
             let row = self.rd.own_row(rt, re);
+            copied |= row.copy.unlinked();
             if row.component_type.lists_entries()
                 && row.component_type.def().children.kind == ChildrenKind::List
                 && let Some(q) = row
                     .extend
                     .filter(|q| self.ar.refs[q.index()].prop.is_some())
             {
-                if row.component_type.lists_points() {
+                if copy.unlinked() || copied {
+                    // The copy's own values, its source's left alone; what
+                    // follows such a copy, an extend, can't share them.
+                    if copied && copy != CopyKind::Copy || row.component_type.lists_points() {
+                        return Err(self.copies_no_value(q, ty));
+                    }
+                    out.held.push(self.ar.refs[q.index()].node);
+                } else if row.component_type.lists_points() {
                     self.count_known(rt, q)?;
                 }
                 (theirs, _) = self.with_extended_prop((rt, re), q, ChildrenKind::List, theirs)?;
@@ -2607,6 +2630,9 @@ pub(super) struct Inherited {
     /// What the links in other templates hold that can't be read from the
     /// extend's ([`record::Record::rebase`]).
     lost: record::Lost,
+    /// The references whose values a copy holds, of properties the lists it
+    /// copies extend.
+    held: Vec<NodeId>,
 }
 
 /// The attributes that say what an input starts from.

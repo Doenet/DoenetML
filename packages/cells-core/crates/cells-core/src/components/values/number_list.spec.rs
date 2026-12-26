@@ -181,4 +181,25 @@ spec! {
                   <text name="t">$n; $o; $o[3]; $p; $n.numItems, $o.numItems, $p.numItems</text>"#;
         expect { "t.value" = "1, 1, 9; 1, 1, 9; 9; 1; 3, 3, 1" }
     }
+
+    // COPIES-1.1, COPIES-1.5: a copy holds the values, as one of the
+    // property does.
+    case "a copy of a list made from a property holds its values" {
+        doenet r#"<graph><point name="P">(1,2)</point></graph>
+                  <list type="number" name="e" extend="$P.xs"/><list type="number" name="c" copy="$e"/><list type="number" name="d" copy="$c">7</list>
+                  <mathInput name="i" bindValueTo="$c[1]"/><mathInput name="j" bindValueTo="$e[2]"/>
+                  <text name="t">$P; $e; $c; $d</text>"#;
+        expect { "t.value" = "(1, 2); 1, 2; 1, 2; 1, 2, 7" }
+        request { "i.value" = 9 }
+        expect { "t.value" = "(1, 2); 1, 2; 9, 2; 1, 2, 7" }
+        request { "j.value" = 5 }
+        expect { "t.value" = "(1, 5); 1, 5; 9, 2; 1, 2, 7" }
+    }
+
+    // It would write to its source through them.
+    case "a copy of a list made from a shape's points is refused" {
+        doenet r#"<graph><polygon name="g" vertices="(1,2) (3,4)"/></graph>
+                  <list name="e" extend="$g.vertices"/><list name="c" copy="$e"/>"#;
+        diagnostics["cells-unsupported"]
+    }
 }
