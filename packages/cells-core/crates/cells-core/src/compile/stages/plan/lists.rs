@@ -610,6 +610,18 @@ impl<'a> Planning<'a> {
         planned.or_else(|| self.rd.written_dims(rt, x))
     }
 
+    /// Whether reference `p` of template `t` names nothing, or bare a
+    /// component in error (a box).
+    pub(super) fn names_error(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.names_nothing()
+            || plan.prop.is_none()
+                && self
+                    .rd
+                    .static_target(&self.ar, t, p)
+                    .is_some_and(|(rt, x)| self.tables[rt.index()].is_box(x))
+    }
+
     /// The element reference `p` of template `t` reads, before its prop
     /// and entries, where the DoenetML fixes it: by names, through a module
     /// copy's interface, a select's one option, or a conditional's one case
@@ -2845,7 +2857,6 @@ impl<'a> Planning<'a> {
         // (a sort): where each entry comes from is found by its pieces.
         let points = row.entry_ports().len() == 2;
         if capped
-            && !points
             && pieces.iter().any(|piece| {
                 matches!(piece, ListPiece::Reference(q) | ListPiece::Element(q)
                 if self.live_piece(t, *q, &mut Vec::new(), points, wide)
@@ -2905,6 +2916,21 @@ impl<'a> Planning<'a> {
                                         rows.push((j, EntryOf::HiddenWith(*q)));
                                     }
                                 }
+                            }
+                            m
+                        }
+                        // The points of a repeat, a collect or a shape's
+                        // list, each its own entry.
+                        Splice::Value
+                            if points
+                                && !capped
+                                && let Some(m) = self.points_given(t, e, *q) =>
+                        {
+                            if self.ar.refs[q.index()].prop.is_none() {
+                                rows.extend(
+                                    (k..(k + m).min(n))
+                                        .map(|j| (j as u32, EntryOf::HiddenWith(*q))),
+                                );
                             }
                             m
                         }
@@ -3421,6 +3447,23 @@ impl<'a> Planning<'a> {
             out.push(self.ar.push_ref(q));
         }
         Some(out)
+    }
+
+    /// How many points reference `p` in list `e` of template `t` gives,
+    /// where it names whole several that are no list's entries, as
+    /// [`Self::point_entries`] reads them.
+    fn points_given(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Option<usize> {
+        if let Ok(Some(n)) = self.rd.array_items_of_plan(&self.ar, t, p) {
+            return Some(n);
+        }
+        if let Some(points) = self.repeat_point_refs(t, p) {
+            return Some(points.len());
+        }
+        let reader = self.rd.own_row(t, e).node;
+        match self.rd.collect_points(&mut self.ar, t, p, reader) {
+            CollectPoints::Each(points) => Some(points.len()),
+            _ => None,
+        }
     }
 
     /// The points `pieces`, the children of point list `e` of template

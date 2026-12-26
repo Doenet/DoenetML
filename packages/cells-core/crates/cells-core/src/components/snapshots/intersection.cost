@@ -10,5 +10,6 @@ a line and a regular polygon (CORE-REQUESTS row 231): cells 80 · essential 9 ·
 a regular polygon through whose vertices a line goes, with a circle, and with another: cells 271 · essential 23 · constant 138 · instrs 45 · components 40
 a polyline and a circle, and a polyline and a line: its last vertex is not joined to its first (CORE-REQUESTS row 231): cells 105 · essential 20 · constant 51 · instrs 15 · components 14
 one item or none: nothing: cells 27 · essential 8 · constant 19 · instrs 0 · components 5
+figures written in it, not named: cells 94 · essential 18 · constant 26 · instrs 24 · components 15
 three lines: a warning: cells 35 · essential 16 · constant 19 · instrs 0 · components 6
 a point: a warning: cells 31 · essential 10 · constant 21 · instrs 0 · components 5

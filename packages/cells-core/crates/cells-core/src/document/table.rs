@@ -939,21 +939,13 @@ impl Document {
                     }
                     EntryKind::Text => out.push_str(&self.text_value(cell)),
                     EntryKind::Boolean => out.push_str(boolean_text(v)),
-                    // A sort's point, each coordinate as its cell holds it.
                     // A point that is one math (#4070) is that math.
                     EntryKind::Point
                         if entry.get(1).is_some_and(|y| {
                             crate::program::is_whole(v, self.cells[y.index()])
                         }) =>
                     {
-                        out.push_str(&self.held_text(entry[0]));
-                    }
-                    EntryKind::Point if shape.own.is_some() && entry.len() == 2 => {
-                        out.push_str(&format!(
-                            "({}, {})",
-                            self.held_text(entry[0]),
-                            self.held_text(entry[1])
-                        ));
+                        out.push_str(&self.held_display_text(cell, &display()));
                     }
                     EntryKind::Point => {
                         let y = entry.get(1).map_or(f64::NAN, |&c| self.shown_value(c));
@@ -963,13 +955,16 @@ impl Document {
                         if crate::program::is_missing(v) && crate::program::is_missing(y) {
                             out.push_str(BLANK);
                         } else {
-                            // A coordinate that is no number shows its math
-                            // (ADR 0139), as the point itself does.
-                            let shown = |x: f64| match crate::program::symbolic_handle(x) {
-                                Some(h) => self.math.engine.text(crate::sym::Handle::new(h)),
-                                None => format_number(x),
+                            // Rounded as the point itself is (ADR 0107), a
+                            // coordinate that is no number as its math
+                            // (ADR 0139).
+                            let display = display();
+                            let shown = |cell: Option<&CellIdx>| match cell {
+                                Some(&cell) => self.held_display_text(cell, &display),
+                                None => format_number(f64::NAN),
                             };
-                            out.push_str(&format!("({}, {})", shown(v), shown(y)));
+                            let (x, y) = (shown(entry.first()), shown(entry.get(1)));
+                            out.push_str(&format!("({x}, {y})"));
                         }
                     }
                 }
@@ -1236,7 +1231,12 @@ impl Document {
                 Child::Text(t) => (t.to_string(), None),
                 Child::Component(k) if self.never_rendered(k) => continue,
                 // A hidden item is skipped (LISTS-1.1, ADR 0071).
-                Child::Component(k) if self.hidden_value(k) => continue,
+                Child::Component(k)
+                    if self.hidden_value(k)
+                        || ty.lists_iterations_points() && crate::view::read::hides(self, k) =>
+                {
+                    continue;
+                }
                 Child::Component(k) => {
                     block |= self.shows_block(k);
                     let scope = per_scope.then(|| self.components.scope[k.index()]);

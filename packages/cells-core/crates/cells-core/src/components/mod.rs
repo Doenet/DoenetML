@@ -2635,6 +2635,12 @@ impl ComponentType {
         self.def().machinery == Some(Machinery::Choice) && self.choice_prop().is_none()
     }
 
+    /// Whether the type is a list of the points of a repeat's iterations
+    /// (ADR 0091), its items the points the repeat's stand for.
+    pub(crate) fn lists_iterations_points(self) -> bool {
+        self == ComponentType::PointListOverIterations
+    }
+
     /// Whether an index into an element of the type is one of the points
     /// it holds as rows: a `<pointList>`, which may hold those of the list
     /// it extends, made when built ([`ExtendValue::List`]).
@@ -3525,7 +3531,7 @@ mod tests {
         // `extended_value`, `first_of_tuple`, `starts_as`, `nothing_chosen`,
         // `names_entry_math`: a point or a vector made from a value is
         // missing, with an info, while that is no tuple (#4480).
-        const PLAN_CTX_METHODS: usize = 303;
+        const PLAN_CTX_METHODS: usize = 304;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

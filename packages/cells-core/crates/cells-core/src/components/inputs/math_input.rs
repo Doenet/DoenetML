@@ -183,11 +183,9 @@ component! {
 /// one reference (`<mathInput>$l</mathInput>`), holds one math, which a
 /// list is not (LISTS-1.7): it is bound to a blank instead, an input of its
 /// own, with a warning that suggests `list` (doenet-w0203, as the current
-/// core's `mathInputBoundToList`).
-fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) -> bool {
-    if matches!(attrs.list, Some(Some(true))) {
-        return false;
-    }
+/// core's `mathInputBoundToList`). So is any input bound to nothing or to a
+/// component in error, the error told at its cause (DIAGNOSTICS-2.5).
+fn unbind(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) -> bool {
     let bound = attrs
         .bindValueTo
         .or(match (&attrs.children.value, &attrs.prefill) {
@@ -197,22 +195,28 @@ fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) -> bool {
     let Some(p) = bound else {
         return false;
     };
+    let in_error = ctx.names_error(p);
+    if !in_error && matches!(attrs.list, Some(Some(true))) {
+        return false;
+    }
     // A list of one, as a select of one is, is that one value; a property
     // of several (`$f.maxima`) is a list whatever its count.
-    let several = ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::List)
+    let several = !in_error
+        && ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::List)
         && ctx.static_entries(p) != Some(1);
     let points = ctx
         .ref_prop_name(p)
         .is_some_and(|name| crate::components::types::POINTS_AS_MATH.contains(&&*name))
         && ctx.list_as_one_value(p).is_some();
-    if !several && !points {
+    if several || points {
+        let source = ctx.ref_shown(p);
+        let message = format!(
+            "A `<mathInput>` holds one math, and `{source}` is a list, so it is bound to a blank. To edit a list, write `<mathInput list>{source}</mathInput>`."
+        );
+        ctx.type_mix(Some(p), &message);
+    } else if !in_error {
         return false;
     }
-    let source = ctx.ref_shown(p);
-    let message = format!(
-        "A `<mathInput>` holds one math, and `{source}` is a list, so it is bound to a blank. To edit a list, write `<mathInput list>{source}</mathInput>`."
-    );
-    ctx.type_mix(Some(p), &message);
     if attrs.bindValueTo == Some(p) {
         attrs.bindValueTo = None;
     } else {
@@ -331,7 +335,7 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if has_content || attrs.bindValueTo.is_some() || attrs.prefill.is_some() {
         attrs.prefillLatex = None;
     }
-    let unbound = unbind_from_list(ctx, &mut attrs);
+    let unbound = unbind(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
     let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");

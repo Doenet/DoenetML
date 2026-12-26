@@ -354,6 +354,8 @@ impl<'a> Outlining<'a> {
         // superseded: marked once the written tree stands, and again once
         // the clones and the answers' children are in place.
         self.mark_superseded();
+        // Before a bare `$s` is made what the sequence it names is.
+        self.type_copies_of_sequences();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         self.rebuild_choice_extends();
         self.make_case_lists(0);

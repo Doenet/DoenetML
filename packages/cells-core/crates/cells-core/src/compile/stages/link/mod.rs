@@ -100,6 +100,9 @@ impl Linking<'_, '_> {
                     .rd
                     .read_referent(self.ar, self.boxes.visible(self.tables), t, p)
                 {
+                    // A container shows a box among what it holds: its text
+                    // (`$p.text`) reads that one as missing.
+                    Err(Error::BoxedReferent(_)) if self.reads_within(t, e, p) => {}
                     Err(error @ Error::BoxedReferent(_)) => {
                         self.boxes.box_in_place(
                             &self.rd.settled().templates,
@@ -119,6 +122,16 @@ impl Linking<'_, '_> {
                 return Ok(());
             }
         }
+    }
+
+    /// Whether container `e` reads by `p` a component it holds.
+    fn reads_within(&self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        let templates = &self.rd.settled().templates;
+        templates[t.index()].elems[e.index()]
+            .component_type
+            .container()
+            && (self.rd.static_target(self.ar, t, p))
+                .is_some_and(|of| crate::compile::boxes::subtree(templates, t, e).contains(&of))
     }
 
     /// Box in place every live element whose plan reads a port of an

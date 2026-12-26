@@ -5968,8 +5968,8 @@ steps:
       expect: { shows: "[[1, 2)] [1, 2)" }
 expectedFailures:
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013), #3630"
-        reason: "the entry is the blank, as on the JavaScript core, but with no info, which what is typed decides (#3780); the box shows the blank, not what was typed (#3630)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the entry is the blank, as on the JavaScript core, but with no info, which what is typed decides (#3780)"
         fails:
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
 ```
@@ -5993,10 +5993,9 @@ steps:
               - { level: info, marks: '<mathInput name="bound" bindValueTo="$m"/>', code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013), #3630"
-        reason: "the entry is the blank, but with no info, which what is typed decides (#3780); the box shows the blank, not what was typed (#3630)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the entry is the blank, but with no info, which what is typed decides (#3780)"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"bound\" bindValueTo=\"$m\"/>"'
 ```
 
