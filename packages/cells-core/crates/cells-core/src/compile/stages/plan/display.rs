@@ -248,10 +248,22 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
                     Source::own(held?)
                 }
-                None => self.echo_reference(t, e, a, row.name, kind)?,
+                None => {
+                    let source = self.echo_reference(t, e, a, row.name, kind)?;
+                    match row.name {
+                        "displaySmallAsZero" => self.no_threshold(t, e, &source).unwrap_or(source),
+                        _ => source,
+                    }
+                }
             };
             let source = if echo.integer {
-                self.integer(t, e, source)
+                // Decimals that are no number round nothing, as digits that
+                // are none (0) do, not to a whole number.
+                let none = match row.name {
+                    "displayDecimals" => f64::NEG_INFINITY,
+                    _ => 0.0,
+                };
+                self.integer(t, e, source, none)
             } else {
                 source
             };
@@ -462,7 +474,13 @@ impl Planning<'_> {
                 // ports after the plan's. So is text that is not `true` or
                 // `false` (`hide="1"`, `hide="not 1"`): a type mix, with a
                 // warning at it (VALUES-1.4, #4485).
-                _ if def.name == "hide" && self.rd.single_macro(a).is_none() => {
+                // So is a setting that is true or false (`padZeros="$n=4"`).
+                _ if self.rd.single_macro(a).is_none()
+                    && (def.name == "hide"
+                        || component_type
+                            .prop_type(def.name)
+                            .is_some_and(crate::components::PropType::is_boolean)) =>
+                {
                     let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
                     let mut wiring = ElemWiring::resume(component_type, ports);
                     let held = self.plan_condition(t, scope, &mut wiring, d.attr_children(a));
@@ -482,6 +500,10 @@ impl Planning<'_> {
                     // and the setting not given.
                     if self.rd.several_in_one(&mut self.ar, t, a, &v) {
                         Source::constant(f64::NAN)
+                    } else if def.name == "displaySmallAsZero"
+                        && let Some(source) = self.no_threshold(t, e, &v)
+                    {
+                        source
                     } else if matches!(
                         def.name,
                         "displayDigits" | "displayDecimals" | "displaySmallAsZero"
@@ -500,6 +522,30 @@ impl Planning<'_> {
             self.tables[t.index()].plans[e.index()].props[pi] = source;
         }
         Ok(())
+    }
+
+    /// `source`, what a `displaySmallAsZero` is written as, where that is no
+    /// number, which leaves small numbers as they are: a boolean, a type mix
+    /// with a warning (VALUES-1.4), not a threshold of 1; and an
+    /// expression, while it is none. None for any other.
+    fn no_threshold(&mut self, t: TemplateId, e: ElemId, source: &Source) -> Option<Source> {
+        match *source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
+                if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Boolean) {
+                    return None;
+                }
+                let node = self.ar.refs[p.index()].node;
+                let message =
+                    crate::compile::read::boolean_as_number(&self.rd.dast.macro_display(node));
+                self.ar.type_mix(node, &message);
+                Some(Source::constant(0.0))
+            }
+            Source::Flow(_) => {
+                let held = self.hide(t, e, source.clone());
+                Some(Source::computed_k(OpSpec::NanTo, held, 0.0))
+            }
+            _ => None,
+        }
     }
 
     /// `source`, a setting that is true or false (`hide`), where it is one
@@ -1599,18 +1645,18 @@ impl Planning<'_> {
     }
 
     /// `source` as an integer echo holds it ([`Echo::integer`]): rounded
-    /// as `Math.round` rounds, 0 where it is no number. A constant at once;
+    /// as `Math.round` rounds, `none` where it is no number. A constant at once;
     /// else as computed, which a tick may change.
     ///
     /// [`Echo::integer`]: crate::components::derived::Echo::integer
-    fn integer(&mut self, t: TemplateId, e: ElemId, source: Source) -> Source {
+    fn integer(&mut self, t: TemplateId, e: ElemId, source: Source, none: f64) -> Source {
         if let Source::Leaf(Leaf::Const(v)) = source {
             let v = crate::program::js_round(v);
-            return Source::constant(if v.is_nan() { 0.0 } else { v });
+            return Source::constant(if v.is_nan() { none } else { v });
         }
         let given = self.hide(t, e, source);
         let rounded = self.hide(t, e, Source::computed(OpSpec::Round, vec![given]));
-        Source::computed_k(OpSpec::NanTo, rounded, 0.0)
+        Source::computed_k(OpSpec::NanTo, rounded, none)
     }
 
     /// An echoed attribute written with references (ADR 0124): one
