@@ -522,8 +522,8 @@ function isEachCallee(callee: ts.Expression): boolean {
 }
 
 /** The tests of a test file's source, in order, and those whose name is
- * neither a string, a template, a variable nor a conditional of them
- * (`names[0]`, say), which a record can't list. */
+ * neither a string, a template, a variable, a variable's property nor a
+ * conditional of them (`names[0]`, say), which a record can't list. */
 export function testsInSource(
     source: string,
     fileName: string,

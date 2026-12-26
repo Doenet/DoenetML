@@ -73,13 +73,23 @@ steps:
       name: ans
       expect: { shows: "Offsets: [-\\pi/4] Period: [1] [answer] 0" }
     - do: typeMath
-      name: o
-      value: "-\\pi/4, 5\\pi/4, \\pi/4"
-      expect: { shows: "Offsets: [-\\pi/4, 5\\pi/4, \\pi/4] Period: [1] [answer] 0" }
-    - do: typeMath
       name: p
       value: "\\pi"
-      expect: { shows: "Offsets: [-\\pi/4, 5\\pi/4, \\pi/4] Period: [\\pi] [answer] 0" }
+      expect: { shows: "Offsets: [-\\pi/4] Period: [\\pi] [answer] 0" }
+    - do: submit
+      name: ans
+      expect: { shows: "Offsets: [-\\pi/4] Period: [\\pi] [answer] 0" }
+    - do: typeMath
+      name: o
+      value: "-\\pi/4, 5\\pi/4"
+      expect: { shows: "Offsets: [-\\pi/4, 5\\pi/4] Period: [\\pi] [answer] 0" }
+    - do: submit
+      name: ans
+      expect: { shows: "Offsets: [-\\pi/4, 5\\pi/4] Period: [\\pi] [answer] 1" }
+    - do: typeMath
+      name: o
+      value: "-\\pi/4, 5\\pi/4, \\pi/4"
+      expect: { shows: "Offsets: [-\\pi/4, 5\\pi/4, \\pi/4] Period: [\\pi] [answer] 1" }
     - do: submit
       name: ans
       expect: { shows: "Offsets: [-\\pi/4, 5\\pi/4, \\pi/4] Period: [\\pi] [answer] 1" }

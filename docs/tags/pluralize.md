@@ -140,6 +140,7 @@ expectedFailures:
 
 - **A word that isn't a noun**: not stated. Alone, or with `basedOnNumber` other than 1,
   `<pluralize>only</pluralize>` is `only` on the JavaScript core and `onlies` on the cells core.
+  With `pluralForm`, both cores replace it.
 - **A phrase of several counts and nouns**: not stated; the reference page describes one noun, or a
   count and a noun. The JavaScript core makes each noun plural by the count before it
   (`one dog three cat` is `one dog three cats`); the cells core refuses any text but one word or a

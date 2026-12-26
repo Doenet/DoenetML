@@ -23,10 +23,11 @@ dropped. The pieces are shown separated by commas (LISTS-1.1), and `$s[2]` is th
 name: by letter by default, by word, or by comma
 doenetML: |
     <p><split>abc,def ghi</split></p>
+    <p><split splitBy="letter">abc,def ghi</split></p>
     <p><split splitBy="word">abc,def ghi</split></p>
     <p><split name="c" splitBy="comma">abc, def ghi</split></p>
 expect:
-    shows: "a, b, c, ,, d, e, f, , g, h, i abc,def, ghi abc, def ghi"
+    shows: "a, b, c, ,, d, e, f, , g, h, i a, b, c, ,, d, e, f, , g, h, i abc,def, ghi abc, def ghi"
     references:
         - { ref: "$c[1]", value: "abc" }
         - { ref: "$c[2]", value: "def ghi" }
