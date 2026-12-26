@@ -4421,6 +4421,19 @@ fn with_decimals(e: &Expr) -> Expr {
     }
 }
 
+/// How the numbers of `e` that are no integers are written, decimals or
+/// fractions, in order: 0 where it has none.
+fn spelling(e: &Expr) -> u64 {
+    match e {
+        Expr::Num(Number::Rat(_, _, me::num::Spelling::Decimal)) => 0x9e37_79b9_7f4a_7c15,
+        Expr::Num(Number::Rat(..)) => 0xc2b2_ae3d_27d4_eb4f,
+        Expr::Num(_) | Expr::Sym(_) => 0,
+        _ => (e.children().into_iter()).fold(0, |all: u64, k| {
+            all.wrapping_mul(0x0100_0000_01b3).wrapping_add(spelling(k))
+        }),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4538,18 +4551,5 @@ mod tests {
     fn unsupported_shapes_are_errors() {
         let mut e = Engine::new();
         assert!(e.parse_tree::<u32>("x = 2").is_err());
-    }
-}
-
-/// How the numbers of `e` that are no integers are written, decimals or
-/// fractions, in order: 0 where it has none.
-fn spelling(e: &Expr) -> u64 {
-    match e {
-        Expr::Num(Number::Rat(_, _, me::num::Spelling::Decimal)) => 0x9e37_79b9_7f4a_7c15,
-        Expr::Num(Number::Rat(..)) => 0xc2b2_ae3d_27d4_eb4f,
-        Expr::Num(_) | Expr::Sym(_) => 0,
-        _ => (e.children().into_iter()).fold(0, |all: u64, k| {
-            all.wrapping_mul(0x0100_0000_01b3).wrapping_add(spelling(k))
-        }),
     }
 }

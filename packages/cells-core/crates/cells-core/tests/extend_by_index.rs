@@ -207,3 +207,79 @@ fn one_that_names_nothing_now_is_a_blank() {
         assert_eq!(shown(&doc, &mut view, "g").len(), drawn, "{i}");
     }
 }
+
+/// A repeat, by itself or in what is extended: as many iterations as the
+/// one named has, each holding what that one's does, an input's typing
+/// reaching its source (REFERENCES-1.9).
+#[test]
+fn a_repeat_follows_the_index() {
+    let mut doc = loaded(
+        r#"<setup><mathInput name="i" prefill="1"/>
+        <repeat name="r" for="1 2 3" valueName="k"><section name="s">
+        <repeatForSequence name="q" length="$k" valueName="v"><mathInput name="mi" prefill="$v"/><text>$v/$k</text></repeatForSequence>
+        <conditionalContent><case condition="$k=2">two$k</case><else>not$k</else></conditionalContent></section></repeat></setup>
+        <p name="p"><repeatForSequence name="z" extend="$r[$i].q"/></p>
+        <p name="a">$z[1].mi</p><p name="b">$r[2].q[1].mi</p><section name="w" extend="$r[$i].s"/>"#,
+    );
+    let of_w = |doc: &Document| text(doc, "w").split_whitespace().collect::<String>();
+    assert_eq!(text(&doc, "p"), "11/1");
+    assert_eq!(of_w(&doc), "11/1not1");
+    type_into(&mut doc, "i", "2");
+    assert_eq!(text(&doc, "p"), "11/2, 22/2");
+    assert_eq!(of_w(&doc), "11/2,22/2two2");
+    type_into(&mut doc, "z[1].mi", "9");
+    assert_eq!(text(&doc, "p"), "91/2, 22/2");
+    assert_eq!(text(&doc, "b"), "9");
+    assert_eq!(of_w(&doc), "91/2,22/2two2");
+    type_into(&mut doc, "i", "1");
+    assert_eq!(text(&doc, "a"), "1");
+    type_into(&mut doc, "i", "3");
+    assert_eq!(text(&doc, "p"), "11/3, 22/3, 33/3");
+    type_into(&mut doc, "i", "4");
+    assert_eq!(text(&doc, "p"), "＿");
+}
+
+/// What a container so extended holds is of its own kinds: a list, a sort,
+/// a list of points, a cascade.
+#[test]
+fn a_container_holds_what_the_one_named_does() {
+    let mut doc = loaded(
+        r#"<setup><mathInput name="i" prefill="1"/>
+        <repeat name="r" for="1 2" valueName="k"><section name="s"><p><list type="math">$k 7</list></p>
+        <p><sort type="number">3 $k</sort></p><p><list type="point">($k,1) (2,3)</list></p>
+        <cascade><p>in$k</p></cascade></section></repeat></setup><section name="w" extend="$r[$i].s"/>"#,
+    );
+    let of_w = |doc: &Document| {
+        text(doc, "w")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .concat()
+    };
+    assert_eq!(of_w(&doc), "1,71,3(1,1),(2,3)in1");
+    type_into(&mut doc, "i", "2");
+    assert_eq!(of_w(&doc), "2,72,3(2,1),(2,3)in2");
+}
+
+/// A select picks as the document loads: extended by an index that
+/// changes, or in what is, it is an error where it stands, and the rest of
+/// the document loads.
+#[test]
+fn a_select_is_refused_where_it_stands() {
+    for held in [
+        "<select><option>1</option><option>2</option></select>",
+        "<repeat for=\"1 2\"><select><option>1</option><option>2</option></select></repeat>",
+        "<conditionalContent><case condition=\"$k=2\"><select><option>1</option></select></case></conditionalContent>",
+    ] {
+        let doc = load(&format!(
+            r#"<mathInput name="i" prefill="1"/><repeat name="r" for="1 2" valueName="k"><p name="q">{held}</p></repeat>
+            <p extend="$r[$i].q"/><p name="p">rest</p>"#
+        ))
+        .unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .collect();
+        assert_eq!(errors.len(), 1, "{held}");
+        assert!(errors[0].message.contains("<select>"), "{held}");
+        assert_eq!(text(&doc, "p"), "rest");
+    }
+}

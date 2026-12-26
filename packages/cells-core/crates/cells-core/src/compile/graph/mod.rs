@@ -2323,6 +2323,12 @@ impl<'c> Stamp<'c> {
             self.c.plans.templates[t.index()].row(e).component_type,
         );
         if rk != own {
+            // What a copied container holds is boxed at the container.
+            if self.context.is_none()
+                && let Some(n) = cycles::written_around(self.c, &self.g, Comp::Elem(t, e))
+            {
+                self.context = n;
+            }
             self.fail(Error::ExtendTypeMismatch {
                 referent: self.c.ref_written(p),
                 referent_type: rk.tag().into(),
