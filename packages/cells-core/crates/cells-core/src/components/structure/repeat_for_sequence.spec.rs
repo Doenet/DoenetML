@@ -1,5 +1,5 @@
 //! `<repeatForSequence>`: one iteration per number of the sequence its
-//! `from`, `to`, `step`, `length` and `maxNumber` give, each with that
+//! `from`, `to`, `step`, `length` give, each with that
 //! number as its `valueName` and its place as its `indexName`.
 
 use crate::spec;
@@ -86,16 +86,26 @@ spec! {
         expect { "r[2].m.value" = 15, "r[2].k.value" = 2, "r[3].k.value" = 3 }
     }
 
-    case "the length is rounded, at least zero, and at most maxNumber" {
+    case "the length is a whole number, rounded, and none below zero" {
         doenet r#"<numberInput name="n" value="2.9"/>
-                  <repeatForSequence name="r" length="$n" maxNumber="4"><point/></repeatForSequence>"#;
+                  <repeatForSequence name="r" length="$n"><point/></repeatForSequence>"#;
         expect { "r.count" = 3 }
         request { "n.value" = -3 }
         expect { "r.count" = 0 }
-        request { "n.value" = 1e9 }
-        expect { "r.count" = 4 }
         request { "n.value" = 3.2 }
         expect { "r.count" = 3 }
+    }
+
+    // #3793: the values a `<sequence>` with the same attributes has.
+    case "it goes over the values of a sequence with its attributes" {
+        doenet r#"<repeatForSequence name="a" valueName="v"><number name="m">$v</number></repeatForSequence>
+                  <repeatForSequence name="b" from="8" valueName="v"><number name="m">$v</number></repeatForSequence>
+                  <repeatForSequence name="c" to="6" step="2" valueName="v"><number name="m">$v</number></repeatForSequence>
+                  <repeatForSequence name="d" to="5" length="2" valueName="v"><number name="m">$v</number></repeatForSequence>
+                  <repeatForSequence name="e" from="2" to="5" length="2" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
+        expect { "a.count" = 10, "a[10].m.value" = 10, "b.count" = 10, "b[10].m.value" = 17,
+                 "c.count" = 3, "c[1].m.value" = 2, "d.count" = 2, "d[1].m.value" = 4,
+                 "e.count" = 2, "e[2].m.value" = 5 }
     }
 
     case "the count follows its inputs, a new iteration from the template" {
@@ -133,9 +143,25 @@ spec! {
         expect { "r.count" = 3, "r[1].t.value" = "x", "r[2].t.value" = "h + x", "r[3].t.value" = "2 h + x" }
     }
 
-    case "a sequence of letters or math whose parameter follows a value is refused" {
-        doenet r#"<text name="f">c</text><repeatForSequence type="letters" from="$f" to="e" name="r"/>"#;
-        diagnostics["cells-unsupported"]
+    // #3793.
+    case "a sequence of letters whose parameter follows a value is followed" {
+        doenet r#"<textInput name="f" prefill="c"/><repeatForSequence type="letters" from="$f" to="e" exclude="d" valueName="l" name="r"><text name="t">$l!</text></repeatForSequence>"#;
+        expect { "r.count" = 2, "r[1].t.value" = "c!", "r[2].t.value" = "e!" }
+        request { "f.value" = "e" }
+        expect { "r.count" = 1, "r[1].t.value" = "e!" }
+        request { "f.value" = "1" }
+        expect { "r.count" = 0 }
+    }
+
+    case "a sequence of math whose parameter follows a value is followed" {
+        doenet r#"<mathInput name="f" prefill="x"/><repeatForSequence type="math" from="$f" step="h" length="2" valueName="v" name="r"><text name="t">$v</text></repeatForSequence>"#;
+        expect { "r.count" = 2, "r[1].t.value" = "x", "r[2].t.value" = "h + x" }
+    }
+
+    case "a copy that writes another parameter goes over the values it makes" {
+        doenet r#"<textInput name="f" prefill="b"/><repeatForSequence type="letters" from="a" length="2" valueName="v" name="r"><text name="t">$v</text></repeatForSequence>
+                  <repeatForSequence copy="$r" name="q" from="$f"/>"#;
+        expect { "r.count" = 2, "q.count" = 2, "q[2].t.value" = "c" }
     }
 
     // #3003: an exclude that follows a value counts the iterations where

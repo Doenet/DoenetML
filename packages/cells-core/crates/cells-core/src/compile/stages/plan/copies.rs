@@ -1867,7 +1867,11 @@ impl<'a> Planning<'a> {
             if copy.unlinked()
                 && let Some(Referent::Path(path, rt, re)) = referent
                 && self.writes_nothing_of_its_own(t, e)
-                && self.rd.referent_row(rt, re).planned_as == self.rd.own_row(t, e).planned_as
+                && self
+                    .rd
+                    .referent_row(rt, re)
+                    .planned_as
+                    .same_tag_as(self.rd.own_row(t, e).planned_as)
             {
                 let map = CopyMap {
                     from: rt,
@@ -2365,7 +2369,7 @@ impl<'a> Planning<'a> {
                         Referent::Here(x) => (rt, x),
                         Referent::Path(_, nt, x) => (nt, x),
                     };
-                    crate::components::one_tag(self.rd.referent_row(nt, ne).planned_as, ty)
+                    self.rd.referent_row(nt, ne).planned_as.same_tag_as(ty)
                 });
             if wants_math && out.math.is_none() {
                 let own_text = row.node != NodeId::NONE && self.writes_content(row.node);
@@ -2626,7 +2630,7 @@ impl Planning<'_> {
                         Referent::Here(x) => (rt, x),
                         Referent::Path(_, nt, x) => (nt, x),
                     };
-                    crate::components::one_tag(self.rd.referent_row(nt, ne).planned_as, ty)
+                    self.rd.referent_row(nt, ne).planned_as.same_tag_as(ty)
                 });
             let Some(r) = next else { break };
             (link_t, link) = (rt, r);

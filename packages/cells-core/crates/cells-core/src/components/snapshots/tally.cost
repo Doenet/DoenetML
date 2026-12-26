@@ -20,4 +20,6 @@ an item written equal to no category written is an info (#4180): cells 14 · ess
 items that each equal a category are no info: cells 16 · essential 0 · constant 16 · instrs 0 · components 5
 a category written as text among maths is the math it writes (#4180): cells 20 · essential 0 · constant 20 · instrs 0 · components 7
 two categories that are one math are one category named twice: cells 15 · essential 0 · constant 15 · instrs 0 · components 7
+a math a reference names as a category is that math, read back as it is: cells 24 · essential 0 · constant 24 · instrs 0 · components 16
+a written type converts the maths and the categories: the texts maths show: cells 17 · essential 0 · constant 17 · instrs 0 · components 8
 numItems is how many counts it holds: cells 27 · essential 0 · constant 27 · instrs 0 · components 6

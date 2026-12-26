@@ -69,36 +69,55 @@ impl crate::components::ComponentType {
 
     /// The type an element laid out as this type is when its `type` is
     /// `kind` (ADR 0074): a structural sequence of letters is one whose
-    /// items are texts; a `<repeatForSequence>` of letters or math repeats
-    /// over values counted when compiled.
-    /// The type a `<repeatForSequence>` of numbers is when it writes a
-    /// literal `exclude` (#3003): one whose values are counted when
-    /// compiled, as a typed one's are; any other type as it is.
-    pub(crate) fn excluding(self) -> crate::components::ComponentType {
-        use crate::components::ComponentType as T;
-        match self {
-            T::RepeatForSequence => T::RepeatForTypedSequence,
-            other => other,
-        }
-    }
-
-    /// The type of a `<repeatForSequence>` of numbers whose `exclude`
-    /// follows a value (#3003): its count is a structural cell.
-    pub(crate) fn excluding_by_value(self) -> crate::components::ComponentType {
-        use crate::components::ComponentType as T;
-        match self {
-            T::RepeatForSequence => T::RepeatForStructuralSequence,
-            other => other,
-        }
-    }
-
+    /// items are texts.
     pub(crate) fn typed(self, kind: SeqKind) -> crate::components::ComponentType {
         use crate::components::ComponentType as T;
         match (self, kind) {
             (T::StructuralSequence, SeqKind::Letters) => T::StructuralLetterSequence,
             (T::StructuralSequence, SeqKind::Math) => T::StructuralMathSequence,
-            (T::RepeatForSequence, SeqKind::Letters | SeqKind::Math) => T::RepeatForTypedSequence,
             _ => self,
+        }
+    }
+
+    /// Whether this is a `<repeatForSequence>`'s type, whatever its values.
+    pub(crate) fn repeats_sequence(self) -> bool {
+        use crate::components::ComponentType as T;
+        matches!(
+            self,
+            T::RepeatForSequence
+                | T::RepeatForTypedSequence
+                | T::RepeatForLetterSequence
+                | T::RepeatForMathSequence
+        )
+    }
+
+    /// Whether a copy of one of type `self` may be one of type `other`:
+    /// the same, both a `<repeatForSequence>`, which the attributes a
+    /// copy writes lay out another way, or both a choice input, which the
+    /// choices a copy adds make one of texts (#4426). Its planner gives
+    /// every port.
+    pub(crate) fn same_tag_as(self, other: Self) -> bool {
+        crate::components::one_tag(self, other)
+            || self.repeats_sequence() && other.repeats_sequence()
+    }
+
+    /// Whether this is the `<repeatForSequence>` whose values are counted
+    /// when compiled.
+    pub(crate) fn counts_sequence_when_compiled(self) -> bool {
+        self == crate::components::ComponentType::RepeatForTypedSequence
+    }
+
+    /// The type of a `<repeatForSequence>` whose `type` is `kind`. With
+    /// every parameter `literal`, one of letters or maths, or of numbers
+    /// that `excludes` some (#3003), is counted when compiled (ADR 0074);
+    /// any other's count is a structural cell (#3793).
+    pub(crate) fn repeat_for_sequence(kind: SeqKind, literal: bool, excludes: bool) -> Self {
+        use crate::components::ComponentType as T;
+        match kind {
+            SeqKind::Number if !(literal && excludes) => T::RepeatForSequence,
+            _ if literal => T::RepeatForTypedSequence,
+            SeqKind::Letters => T::RepeatForLetterSequence,
+            _ => T::RepeatForMathSequence,
         }
     }
 }
