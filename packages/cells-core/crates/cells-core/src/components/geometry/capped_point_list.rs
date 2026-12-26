@@ -78,6 +78,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ListPiece::Reference(p) | ListPiece::Element(p) => Some(*p),
         _ => None,
     };
+    // Each point hides with what gives it, and shows by its settings after
+    // the list's (LISTS-1.5).
+    ctx.piece_rows(&attrs.children);
     let cap = ctx.live_cap();
     // The points in runs: those written together, and those of each list
     // of a live length, with its count.

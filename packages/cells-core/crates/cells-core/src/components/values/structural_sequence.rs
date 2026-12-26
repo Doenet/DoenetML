@@ -418,15 +418,25 @@ fn plan_maths(ctx: &mut PlanCtx<'_, '_>, mut attrs: Attrs) -> Result<ElemWiring>
         )));
     }
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let math = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &str| -> Result<Wire> {
-        if let Some(nodes) = ctx.written_attr_nodes(name) {
-            let mt = ctx.math_text(&nodes)?;
-            let id = ctx.sym_math(&nodes, &mt)?;
-            return Ok(Wire::from(Source::sym_expr(id, crate::program::Post::None)));
-        }
-        let one = crate::sym::Tree::Num(1.0);
-        Ok(Wire::own(super::typed_sequence::math_port(wiring, one)))
-    };
+    let math =
+        |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &'static str| -> Result<Wire> {
+            if let Some(nodes) = ctx.written_attr_nodes(name) {
+                let mt = ctx.math_text(&nodes)?;
+                let id = ctx.sym_math(&nodes, &mt)?;
+                return Ok(Wire::from(Source::sym_expr(id, crate::program::Post::None)));
+            }
+            // A copy's, the other sequence's.
+            if let Some((p, _, of)) = ctx.extended_value()
+                && of == ComponentType::StructuralMathSequence
+            {
+                let of = Source::reference(ctx.with_prop(p, name)?);
+                if let Some(id) = ctx.operand_expr(&of) {
+                    return Ok(Wire::from(Source::sym_expr(id, crate::program::Post::None)));
+                }
+            }
+            let one = crate::sym::Tree::Num(1.0);
+            Ok(Wire::own(super::typed_sequence::math_port(wiring, one)))
+        };
     let from = math(ctx, &mut wiring, "from")?;
     let step = math(ctx, &mut wiring, "step")?;
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));

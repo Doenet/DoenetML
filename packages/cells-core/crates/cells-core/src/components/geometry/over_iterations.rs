@@ -110,6 +110,13 @@ pub(crate) mod point_list {
             numPoints: by_planner { rendered },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
+            // How its entries are shown (ADR 0071), as a point list's.
+            displayDigits: display { unnamed },
+            displayDecimals: display { unnamed },
+            displaySmallAsZero: display { unnamed },
+            padZeros: display { unnamed },
+            avoidScientificNotation: display { unnamed },
+            displayBlanks: display { unnamed },
         }
         alternate_names {
             numComponents: numPoints,

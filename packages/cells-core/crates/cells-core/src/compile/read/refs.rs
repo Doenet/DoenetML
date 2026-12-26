@@ -7045,6 +7045,20 @@ impl<'a> SourceReader<'a> {
                 },
             ));
         }
+        // A pick whose options hold one component each, of types that differ
+        // and join (a number beside a math), is read as the joined type,
+        // through the choice's interface (CHOICES-1.5, #3856); of types
+        // that join in none, it can't be read (#3875). An extend or a copy
+        // decides by its own type.
+        if prop.is_none()
+            && !ar.case_copy
+            && !ar.whole_select
+            && let Some(cid) = self.join_pick(cur_t, &mut steps)
+            && d.macro_has_index(m)
+            && let Some(error) = self.unlike_pick(cid, m)
+        {
+            return Err(error);
+        }
         drop(path);
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
@@ -10976,6 +10990,62 @@ impl<'a> SourceReader<'a> {
         // iterations, which isn't done yet.
         self.branches_one_type(branches)
             .filter(|ty| !ty.lists_items() || self.branches_type(branches).is_some())
+    }
+
+    /// Where `steps`, the last of them in template `t`, end at a pick of a
+    /// select whose options hold one component each, not all of the type
+    /// they join at (a number beside a math), end them at what the pick
+    /// shows, of that type. The select, where they end at a pick.
+    pub(in crate::compile) fn join_pick(
+        &self,
+        t: TemplateId,
+        steps: &mut Vec<Step>,
+    ) -> Option<ChoiceId> {
+        let [.., Step::Elem(x), Step::Item(Collection::Picks, _)] = steps[..] else {
+            return None;
+        };
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return None;
+        };
+        let types = self.option_types(cid);
+        // A group of one is the stand-in's to see through: its `hide` isn't
+        // what it holds (#3668).
+        if types.iter().any(|&ty| ty != types[0])
+            && !(types.iter().flatten()).any(|ty| ty.stands_for_its_one())
+            && let Some(ty) = self.branches_type(&self.choice(cid).branches)
+            && ty.copyable()
+        {
+            steps.push(Step::Iface(cid, Box::new([])));
+        }
+        Some(cid)
+    }
+
+    /// The error of reference `m`, which names a pick of select `cid` by
+    /// its index, where the options hold one component each, of types that
+    /// join in none: a text beside a math.
+    fn unlike_pick(&self, cid: ChoiceId, m: NodeId) -> Option<Error> {
+        let types: Vec<ComponentType> =
+            (self.option_types(cid).into_iter()).collect::<Option<_>>()?;
+        let (&a, rest) = types.split_first()?;
+        let b = rest.iter().find(|&&b| b != a)?;
+        if types.iter().any(|ty| ty.default_sel().is_none())
+            || crate::components::types::join(&types).is_some()
+        {
+            return None;
+        }
+        let written = format!("${}", self.dast.macro_written(m));
+        Some(Error::IndexIntoBranches {
+            // list-item-type-unknown
+            code: "doenet-w0213",
+            reason: format!(
+                "its type isn't known when the document loads, as one option holds a `<{}>` and another a `<{}>`. Hold one type in each.",
+                a.tag(),
+                b.tag()
+            ),
+            written,
+            mark: m,
+            args: Box::default(),
+        })
     }
 
     /// [`Self::branches_alike`], a repeat or a collect in each branch
