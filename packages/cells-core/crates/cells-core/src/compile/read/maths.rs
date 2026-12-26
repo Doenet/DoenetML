@@ -730,8 +730,9 @@ impl SourceReader<'_> {
     }
 
     /// The group reference `p`, planned from `t`, names, when it is a
-    /// group of several written with text and elements alone, whose
-    /// content is read where it is read (PLACEMENT-1.1).
+    /// group of several, one element with text beside it included, written
+    /// with text and elements alone, whose content is read where it is read
+    /// (PLACEMENT-1.1).
     pub(in crate::compile) fn group_of_several(
         &self,
         ar: &Arenas,
@@ -748,13 +749,15 @@ impl SourceReader<'_> {
         if !el.component_type.plays(Role::Group) {
             return None;
         }
-        let elems = el
-            .children
-            .iter()
-            .filter(|c| matches!(c, Child::Elem(_)))
-            .count();
-        (elems >= 2 && !el.children.iter().any(|c| matches!(c, Child::Macro(_))))
-            .then_some((gt, ge))
+        let (mut elems, mut text) = (0, false);
+        for c in &el.children {
+            match c {
+                Child::Elem(_) => elems += 1,
+                Child::Text(s) => text |= !self.dast.strings.get(*s).trim().is_empty(),
+                Child::Macro(_) => return None,
+            }
+        }
+        (elems >= 2 || elems == 1 && text).then_some((gt, ge))
     }
 
     /// The group reference `p`, planned from `t`, names, when it holds

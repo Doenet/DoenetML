@@ -338,6 +338,15 @@ impl Lower<'_> {
                 E::Sym(f) if let Some(func) = Func::named(&f.name()) => {
                     self.call(func, &f.name(), args)
                 }
+                // A logarithm of a base, `log_2(x)`, as the engine evaluates it.
+                E::Index(f, base) if matches!(&**f, E::Sym(f) if f.name() == "log") => {
+                    let [x] = &args[..] else {
+                        return self.written(e);
+                    };
+                    let x = self.call(Func::Ln, "log", std::slice::from_ref(x))?;
+                    let base = self.call(Func::Ln, "log", std::slice::from_ref(&**base))?;
+                    self.push(Expr::Div(x, base))
+                }
                 _ => self.written(e),
             },
             // A subscripted symbol (`x_1`, a function's default variable,

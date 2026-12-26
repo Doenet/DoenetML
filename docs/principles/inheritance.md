@@ -5329,12 +5329,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3844"
-        reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
+        reason: "a copy of a vector's entry doesn't take the headDraggable written on its source"
         fails:
             - "after the load: renders UV: headMovable"
-            - "after step 4 (drag): $UF is"
-            - "after step 5 (drag): $UHF is"
-            - "after step 6 (drag): $UK is"
 ```
 
 ```yaml case

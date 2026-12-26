@@ -296,14 +296,6 @@ doenetML: |
 expect: { showsOf: [{ name: p2, shows: "⟦⟧" }], diagnostics: &d [{ level: info, marks: '<point extend="$ci"/>' }, { level: error, marks: '<point extend="$ci2"/>' }] }
 steps:
     - { do: choose, name: ci2, index: 2, expect: { showsOf: [{ name: p3, shows: dog }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#4426"
-        reason: "a choice input of texts made from one of maths, with a choice added, isn't made yet"
-        fails:
-            - 'after the load: no info at "<point extend=\"$ci\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<choiceInput name=\"ci2\" copy=\"$ci\"><choice>dog</choice></choiceInput>"'
-            - "after step 1 (choose): Error"
 ```
 
 ```yaml case

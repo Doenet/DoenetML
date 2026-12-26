@@ -38,7 +38,12 @@ impl Document {
             .and_then(|flag| self.prop_cells(comp, flag))
         {
             Some(cells) => cells.iter().any(|c| self.cells[c.index()] == 0.0),
-            None => self.anchored_draggable(comp) == Some(false),
+            // What it holds is no drag: an entry in an input that may not
+            // be moved is still written.
+            None => {
+                matches!(prop, "anchor" | "positionFromAnchor")
+                    && self.anchored_draggable(comp) == Some(false)
+            }
         }
     }
 

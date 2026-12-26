@@ -8,9 +8,9 @@ along one line: at its point nearest the origin, turned by the measure: cells 42
 between three lines: no angle, an info: cells 29 · essential 12 · constant 14 · instrs 3 · components 5
 a measure written as math is an expression, kept as written (ADR 0043): cells 30 · essential 0 · constant 30 · instrs 0 · components 6
 a number, or points: no expression: cells 15 · essential 0 · constant 15 · instrs 0 · components 3
-a reference to an expression: one, following it: cells 28 · essential 7 · constant 12 · instrs 8 · components 4
+a reference to an expression: one, following it: cells 29 · essential 7 · constant 12 · instrs 9 · components 4
 its three points: through points, else the third a unit from the vertex at the measure: cells 23 · essential 0 · constant 23 · instrs 0 · components 4
 along one line of a math value: at its point nearest the origin, following it: cells 63 · essential 11 · constant 24 · instrs 21 · components 5
 a number of degrees is in radians a multiple of pi: cells 17 · essential 0 · constant 17 · instrs 0 · components 3
-one made from a value that measures no angle is missing, while it is (#4515): cells 52 · essential 0 · constant 52 · instrs 0 · components 10
+one made from a value that measures no angle is missing, while it is (#4515): cells 53 · essential 0 · constant 53 · instrs 0 · components 10
 one made from an input is missing while its value is a tuple: cells 39 · essential 13 · constant 13 · instrs 12 · components 6

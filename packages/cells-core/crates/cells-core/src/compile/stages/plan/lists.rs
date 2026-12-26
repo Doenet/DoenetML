@@ -4241,8 +4241,8 @@ fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
 /// The tag element `row` is written as: a rebuilt copy's, its source's;
 /// None for one the compiler made.
 pub(super) fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
-    let node = if row.source != NodeId::NONE {
-        row.source
+    let node = if row.source() != NodeId::NONE {
+        row.source()
     } else {
         row.node
     };
