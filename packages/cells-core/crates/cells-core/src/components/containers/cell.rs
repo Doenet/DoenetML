@@ -182,6 +182,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // An empty cell's math is a blank.
         None => (Wire::from(Source::constant(MISSING)), Wire::absent()),
     };
+    // Its math's number, NaN where it has none, a blank's too (math.number).
+    let number = if crate::compile::name_read("number") {
+        let read = wiring.hidden_wire(number);
+        Source::computed_k(OpSpec::BlankTo, read, NO_VALUE).into()
+    } else {
+        number
+    };
     // Its row's header flag: live where the row's `header` is a reference
     // (CORE-REQUESTS row 135), else the literal.
     let is_row = |ty| ty == crate::components::ComponentType::Row;
