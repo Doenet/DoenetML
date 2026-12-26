@@ -6,9 +6,5 @@
     "reference/repeat.mdx#465306cf8e": {
         "ref": "#3015",
         "reason": "cells-uncopyable-type: cannot copy a <p>"
-    },
-    "reference/repeat.mdx#fa4317cee1": {
-        "ref": "#3794",
-        "reason": "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it"
     }
 }

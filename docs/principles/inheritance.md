@@ -3094,14 +3094,6 @@ expectedFailures:
             - "after the load: renders Q: style.markerColor"
             - 'after the load: no error at "styleNumber=\"-2\""'
             - 'after the load: no error at "styleNumber=\"-1\""'
-    cells:
-        ref: "#3314"
-        reason: "no error, and the point is drawn in the default style, not the style it would have with none written"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders Q: style.markerColor"
-            - 'after the load: no error at "styleNumber=\"-2\""'
-            - 'after the load: no error at "styleNumber=\"-1\""'
 ```
 
 ```yaml case

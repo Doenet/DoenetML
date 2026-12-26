@@ -4016,6 +4016,7 @@ attribute-does-nothing =
 attribute-value-not-taken =
     { $wanted ->
         [notNegative] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a number 0 or more.
+        [positive] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a number above 0.
         [letters] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes letters, such as `a` or `AB`.
         [whole] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from { $least } to { $most }.
         [place] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from 1, or letters, where `A` is 1.
@@ -4061,6 +4062,9 @@ slider-range-empty =
 
 clamp-number-range-empty =
     No value is in the range of this `<clampNumber>`: its `lowerValue`, { $lower }, is above its `upperValue`, { $upper }.
+
+wrap-number-range-empty =
+    This `<wrapNumberPeriodic>` has nothing to wrap into: its `lowerValue`, { $lower }, is not below its `upperValue`, { $upper }.
 
 random-numbers-range-empty =
     This `<{ $componentType }>` has no value to draw: its `from`, `step`, `to` and `exclude` leave none.

@@ -29,7 +29,7 @@ x and y override coords and children: cells 27 · essential 8 · constant 19 · 
 coordinates from references: a drag moves what they name: cells 25 · essential 6 · constant 19 · instrs 0 · components 4
 content coords, xs, or x and y override entirely is a warning: cells 32 · essential 13 · constant 19 · instrs 0 · components 7
 hide and draggable are flags: cells 27 · essential 8 · constant 19 · instrs 0 · components 4
-a point of vector arithmetic has its value and drags: cells 35 · essential 6 · constant 25 · instrs 4 · components 5
+a point of vector arithmetic has its value and drags: cells 39 · essential 6 · constant 29 · instrs 4 · components 5
 the midpoint of two points: cells 31 · essential 8 · constant 19 · instrs 4 · components 5
 a grid, then a line: cells 40 · essential 6 · constant 31 · instrs 1 · components 4
 an attraction to a grid is used only when near: cells 29 · essential 6 · constant 20 · instrs 1 · components 3
@@ -59,10 +59,10 @@ one and three coordinates: cells 37 · essential 17 · constant 20 · instrs 0 �
 a graphical object's layer reads back: cells 64 · essential 28 · constant 29 · instrs 7 · components 18
 a coordinate given a list is the blank, with a warning: cells 33 · essential 7 · constant 24 · instrs 2 · components 9
 a point of a text reads the tuple it writes: cells 23 · essential 3 · constant 11 · instrs 9 · components 5
-a point's coordinates from a text are the math it writes: cells 73 · essential 11 · constant 28 · instrs 34 · components 11
-a point extended from a text-valued prop is refused: cells 30 · essential 5 · constant 19 · instrs 6 · components 7
+a point's coordinates from a text are the math it writes: cells 81 · essential 11 · constant 36 · instrs 34 · components 11
+a point extended from a text-valued prop is refused: cells 35 · essential 5 · constant 24 · instrs 6 · components 7
 coordinates that are entries of lists of numbers and maths: cells 24 · essential 4 · constant 15 · instrs 5 · components 10
 a list in place of coordinates is a blank, with a warning; in xs, its items: cells 82 · essential 22 · constant 33 · instrs 20 · components 32
 an input that starts with an array gives a blank coordinate, with an info (#3371): cells 41 · essential 7 · constant 15 · instrs 19 · components 5
-a complex coordinate, and symbols in arithmetic over points, keep their math: cells 107 · essential 13 · constant 22 · instrs 67 · components 10
+a complex coordinate, and symbols in arithmetic over points, keep their math: cells 108 · essential 12 · constant 22 · instrs 69 · components 10
 refused: a list in xs whose count follows a value: cells 30 · essential 7 · constant 13 · instrs 8 · components 7

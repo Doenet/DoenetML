@@ -358,7 +358,7 @@ impl<'c> Builder<'c> {
         inputs.extend(entries);
         inputs.extend(flag);
         let spec = OpSpec::Sym(SymKind::LiveList {
-            n: crate::limits::byte(n),
+            n: crate::limits::two_bytes(n),
             width,
             bracket,
             kinds: 0,
@@ -540,10 +540,13 @@ impl<'c> Builder<'c> {
     }
 
     /// The `written` of `<math>$q</math>`, one reference: that of the
-    /// lowered math it names, if it has one.
+    /// lowered math it names, if it has one; with a `post` to apply, that
+    /// of an entry of a math too (`<math simplify>$m.x</math>`), which is
+    /// as written.
     pub(in crate::build) fn referent_form(
         &mut self,
         expr: ExprId,
+        post: Post,
         scope: ScopeId,
     ) -> Option<SlotId> {
         let &crate::compile::ir::expr::Expr::Cell(p) = self.compiled.plans.arena.get(expr) else {
@@ -553,7 +556,22 @@ impl<'c> Builder<'c> {
             return None;
         }
         let slot = self.one_ref(p, scope).ok()?;
-        self.lowered_form(slot, scope)
+        let form = self.lowered_form(slot, scope);
+        let comp = self.slot_comp[slot.index()];
+        if form.is_some() || post == Post::None || comp == CompIdx::NONE {
+            return form;
+        }
+        let ty = self.components.component_type[comp.index()];
+        let entry = crate::components::values::math::form_ports(ty).is_some()
+            && self.slots().port_of(comp, slot) >= ty.prop_defs().len()
+            && self.value_type(slot) == ValueType::Number;
+        entry.then(|| {
+            self.op_slot(
+                crate::components::values::math::NUMBER_AS_MATH,
+                &[slot],
+                scope,
+            )
+        })
     }
 
     /// The component `slot` is the expression or value of, with its

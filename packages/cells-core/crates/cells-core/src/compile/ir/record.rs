@@ -870,8 +870,10 @@ impl Reader<'_> {
             });
         }
         // A repeat rebuilt in a copy of a container that counts its own:
-        // its source's DoenetML, read where it sits (#4645).
-        if self.rebuilt_counts_its_own(t, e) {
+        // its source's DoenetML, read where it sits (#4645). So is a list
+        // over a value settled again in one.
+        if self.rebuilt_counts_its_own(t, e) || self.outlined(t).elems[e.index()].list_whole_again()
+        {
             let n_warnings = ar.warnings.len();
             let record = self.parse_node_record(ar, t, scope, source, planned_as);
             ar.warnings.truncate(n_warnings);
@@ -2922,4 +2924,11 @@ mod tests {
         assert_eq!(merged.child_math().unwrap()[0], NodeId::from_index(3));
         assert_eq!(merged.group(0).len(), 2);
     }
+}
+
+/// Whether type `ty` is a list over a value: maths', texts' or booleans'.
+pub(in crate::compile) fn is_list_whole(ty: ComponentType) -> bool {
+    crate::components::values::over_value::is_over_value(ty)
+        || ty.plays(Role::WrittenTexts)
+        || ty.plays(Role::WrittenBooleans)
 }

@@ -199,6 +199,28 @@ pub(crate) fn number_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out
 }
 
+/// The value's `latex` as its editor's own would write it: a word is its
+/// letters, not an `\operatorname`, and it holds no `\,` (the current
+/// core's `stripLatex`).
+fn as_typed(latex: &str) -> String {
+    let latex = latex.replace("\\,", "");
+    let mut parts = latex.split("\\operatorname{");
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        match part.split_once('}') {
+            Some((word, rest)) if !word.contains('{') => {
+                out.push_str(word);
+                out.push_str(rest);
+            }
+            _ => {
+                out.push_str("\\operatorname{");
+                out.push_str(part);
+            }
+        }
+    }
+    out
+}
+
 /// What the student typed comes back as the expression the core parsed
 /// it to, as text and as LaTeX (or the number, for a math input bound to
 /// one), with the LaTeX the field is given (#3359).
@@ -221,9 +243,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         && prop_cell(r.doc, c, "immediateValueChanged").is_none_or(|k| r.cell(k) != 1.0);
     // A reference there shows the LaTeX the element it names writes: an
     // `<m>`'s as written, a `<math>`'s (#2996).
+    // An extend shows its source's: it starts from none of its own
+    // (REFERENCES-1.9).
+    let source = r.doc.extended_source(c);
     let named_latex = |r: &mut Reader<'_>| {
         let at = crate::components::inputs::math_input::PREFILL_LATEX;
-        let k = r.doc.components.linked(c, at).next()?;
+        let k = r.doc.components.linked(source, at).next()?;
         if is_display_math(r.doc, k) {
             Some(r.md_latex(k))
         } else if is_tag(r.doc, k, "math") {
@@ -247,10 +272,10 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     // A literal prefill holding a string `removeStrings` takes out shows
     // as written too, its value that LaTeX read as an entry (#2996).
-    let prefill_latex = match r.doc.attr_text(c, "prefillLatex") {
+    let prefill_latex = match r.doc.attr_text(source, "prefillLatex") {
         Some(text) => Some(text),
         None => named_latex(r)
-            .or_else(|| r.doc.prefill_shown_latex(c))
+            .or_else(|| r.doc.prefill_shown_latex(source))
             .or_else(|| followed_latex(r)),
     }
     .filter(|_| untouched && typing.is_none());
@@ -350,7 +375,7 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     let raw = match typing {
         Some(t) => t.latex,
-        None if prefill_latex.is_none() => saved().unwrap_or_else(|| latex.clone()),
+        None if prefill_latex.is_none() => saved().unwrap_or_else(|| as_typed(&latex)),
         None => latex.clone(),
     };
     let mut out = props([

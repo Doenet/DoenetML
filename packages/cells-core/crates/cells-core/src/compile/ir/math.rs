@@ -227,8 +227,11 @@ impl SymText {
 pub(crate) enum ParsedMath {
     /// A math: one expression.
     Expr(ExprId),
-    /// A point or a tuple: an expression per entry.
+    /// A tuple of what it names: an expression per entry.
     Entries(Vec<ExprId>),
+    /// A tuple whose text names nothing: one expression, which takes any
+    /// value (#3480), and one per entry, as written.
+    Held(ExprId, Vec<ExprId>),
     /// Lists and values in brackets, `($l, x)` (LISTS-2.9): the brackets,
     /// and an expression per part, the lists as the references they are.
     Bracketed(crate::sym::Brackets, Vec<BracketPart>),

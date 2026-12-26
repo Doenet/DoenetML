@@ -11,7 +11,7 @@ a click on one made entry is not a click on another: cells 36 · essential 9 · 
 a callAction on an entry calls the row's action; one past the end is an error and does nothing: cells 40 · essential 9 · constant 30 · instrs 1 · components 12
 an extend of a repeat of points is over them: an entry's drag writes the repeat's point (ADR 0091): cells 31 · essential 10 · constant 21 · instrs 0 · components 13
 a list of points among an operator's operands is its points: cells 55 · essential 10 · constant 30 · instrs 12 · components 11
-points written after a list of points of a live length follow its count: cells 1026 · essential 53 · constant 272 · instrs 484 · components 59
+points written after a list of points of a live length follow its count: cells 993 · essential 53 · constant 273 · instrs 450 · components 59
 pieces that are no pairs, with a reference, a symbol and sums: cells 138 · essential 7 · constant 41 · instrs 90 · components 16
 a point and a vector of a list of several dimensions keep their symbols: cells 78 · essential 2 · constant 24 · instrs 52 · components 8
 a list made from a shape's points holds them wherever it is read, and adds to them: cells 221 · essential 22 · constant 119 · instrs 78 · components 32

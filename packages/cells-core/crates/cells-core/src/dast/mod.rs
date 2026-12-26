@@ -15,6 +15,7 @@ mod answer_values;
 mod attrs;
 mod binary;
 mod case_lists;
+pub(crate) use case_lists::WholeCases;
 pub(crate) mod choice_cases;
 pub(crate) mod choice_repeats;
 mod json;
@@ -1019,10 +1020,29 @@ impl Dast {
     pub(crate) fn settle_attributes(&mut self) {
         self.hide_empty_values(crate::components::attr_takes_one_value);
         crate::components::values::sequence_parameters::take_out_invalid(self);
+        self.take_out_negative_styles();
         self.settle_conditions();
         self.round_counts();
         self.gather_table_rows();
         self.write_conditions(crate::components::attr_is_flag);
+    }
+
+    /// Takes out a `styleNumber` written below 0 on what a style styles: an
+    /// error at it, read as not written (DIAGNOSTICS-2.8, #3314). A
+    /// `<styleDefinition>`'s is its own to refuse.
+    fn take_out_negative_styles(&mut self) {
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) == NodeKind::Element
+                && self.str(n) != "styleDefinition"
+                && let Some(a) = self.attr_peek(n, "styleNumber")
+                && let [text] = *self.attr_children(a)
+                && self.kind(text) == NodeKind::Text
+                && (self.str(text).trim().parse::<f64>())
+                    .is_ok_and(|v| v.is_finite() && crate::program::js_round(v) < 0.0)
+            {
+                self.take_out(n, a, Rejected::Negative);
+            }
+        }
     }
 
     /// Writes a count of a selection or a sampler that is a number and not
@@ -1204,8 +1224,8 @@ impl Dast {
     }
 
     /// Takes each attribute written empty that `one_value` says takes one
-    /// value, by its element's tag, its name and whether it holds spaces, out of what its element
-    /// writes (DIAGNOSTICS-2.8: read as not written, with a warning at it,
+    /// value, by its element's tag, its name and whether it is written
+    /// with quotes (`hide=""`, not `hide`), out of what its element writes (DIAGNOSTICS-2.8: read as not written, with a warning at it,
     /// #3250): it moves past the element's attributes, the rest keeping
     /// their order, and is listed in [`Dast::emptied`]. The attributes the
     /// parser's external expansion writes for its own bookkeeping
@@ -1228,9 +1248,7 @@ impl Dast {
                         && one_value(
                             self.str(n),
                             self.attr_name(a),
-                            self.attr_children(a)
-                                .iter()
-                                .any(|&k| !self.str(k).is_empty()),
+                            !self.attr_children(a).is_empty(),
                         ))
                 {
                     i += 1;

@@ -553,8 +553,15 @@ impl<'c> Stamp<'c> {
     }
 
     /// The `written` of `<math>$q</math>`, one reference: that of the
-    /// lowered math it names, if it has one.
-    pub(super) fn referent_form(&mut self, expr: ExprId, t: TemplateId) -> Option<GraphNode> {
+    /// lowered math it names, if it has one; with a `post` to apply, that
+    /// of an entry of a math too (`<math simplify>$m.x</math>`), which is
+    /// as written.
+    pub(super) fn referent_form(
+        &mut self,
+        expr: ExprId,
+        post: Post,
+        t: TemplateId,
+    ) -> Option<GraphNode> {
         let &Expr::Cell(p) = self.c.plans.arena.get(expr) else {
             return None;
         };
@@ -562,7 +569,24 @@ impl<'c> Stamp<'c> {
             return None;
         }
         let (target, label) = self.one_ref(p, t);
-        self.lowered_form(target, t, &label)
+        let form = self.lowered_form(target, t, &label);
+        if form.is_some() || post == Post::None {
+            return form;
+        }
+        let (c, pi) = self.comp_of(target)?;
+        let ty = self.component_type(c);
+        let entry = form_ports(ty).is_some()
+            && pi >= ty.prop_defs().len()
+            && self.value_type(target) == PortType::Num;
+        entry.then(|| {
+            let form = self.op(
+                t,
+                crate::components::values::math::NUMBER_AS_MATH,
+                vec![target],
+            );
+            self.label(form, target, &label);
+            form
+        })
     }
 
     /// The `value`, `written` and `expr` nodes of the lowered math
@@ -670,7 +694,7 @@ impl<'c> Stamp<'c> {
         inputs.extend(entries.into_iter().map(|e| self.or_missing(e)));
         inputs.extend(flag.map(|f| self.or_missing(f)));
         let spec = OpSpec::Sym(SymKind::LiveList {
-            n: crate::limits::byte(n),
+            n: crate::limits::two_bytes(n),
             width,
             bracket,
             kinds: 0,

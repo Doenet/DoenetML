@@ -412,13 +412,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "b=\"\""'
             - 'after the load: no warning at "c=\"\""'
-    cells:
-        ref: "#4633"
-        reason: "a boolean written empty is true, with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "b=\"\""'
-            - 'after the load: no warning at "c=\"\""'
 ```
 
 ```yaml case

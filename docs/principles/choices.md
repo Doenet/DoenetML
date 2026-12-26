@@ -4821,13 +4821,6 @@ expect:
     shows: "[false] 2 [⟦e0093⟧]"
     diagnostics:
         - { level: error, marks: $x, quotes: ["$x", "<else>", "<conditionalContent>"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3860"
-        reason: "numToSelect=\"01\" is read as a literal 1, so the select's x counts and $x is the shown one, with no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$x"'
 ```
 
 ```yaml case
@@ -5740,13 +5733,6 @@ expect:
   diagnostics:
     - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
     - { level: error, marks: <math extend="$t"/>, code: doenet-e0064 }
-expectedFailures:
-  cells:
-    ref: "#3860"
-    reason: 'numToSelect="01" picks one: the math made from it takes the pick, with no error'
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "<math extend=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -5835,33 +5821,23 @@ steps:
               - { level: info, marks: "<evaluate function=\"$f\" input=\"$cc\"/>", code: doenet-w0249 }
 expectedFailures:
     cells:
-        ref: "#4581"
-        reason: "a function given a conditionalContent whose cases show different numbers of values, or one with a conditional in a case, is refused"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an evaluation given a wrong number of inputs by the case shown has no info: diagnostics are of the compile stage only"
         fails:
-            - 'after the load: shows'
             - 'after the load: no info at "$$f($cc)"'
             - 'after the load: no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error doenet-e0093 at "$cc"'
-            - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): no info at "$$g($cc)"'
             - 'after step 1 (setBoolean): no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
             - 'after step 1 (setBoolean): no info at "$$f($cc, 7)"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "$cc"'
-            - 'after step 2 (setBoolean): shows'
             - 'after step 2 (setBoolean): no info at "$$f($cc)"'
             - 'after step 2 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0093 at "$cc"'
-            - 'after step 3 (setBoolean): shows'
             - 'after step 3 (setBoolean): no info at "$$f($cc)"'
             - 'after step 3 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
             - 'after step 3 (setBoolean): no info at "$$g($cc)"'
             - 'after step 3 (setBoolean): no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
             - 'after step 3 (setBoolean): no info at "$$f($cc, 7)"'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0093 at "$cc"'
-            - 'after step 4 (setBoolean): shows'
             - 'after step 4 (setBoolean): no info at "$$f($cc)"'
             - 'after step 4 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0093 at "$cc"'
 ```
 
 ```yaml case
@@ -5924,21 +5900,11 @@ steps:
               - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#4581"
-        reason: "a function given a conditionalContent whose cases show different numbers of values, or one with a conditional in a case, is refused"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an evaluation given a wrong number of inputs by the case shown has no info: diagnostics are of the compile stage only"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0094 at "$cc"'
-            - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): no info at "$$f2($cc)"'
             - 'after step 1 (setBoolean): no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc"'
-            - 'after step 3 (reload): shows'
-            - 'after step 3 (reload): unexpected error doenet-e0094 at "$cc"'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0094 at "$cc"'
 ```
 
 ```yaml case
@@ -5966,13 +5932,6 @@ expect:
         - { level: warning, marks: "$$f($none, 4)", code: doenet-w0249 }
         - { level: warning, marks: "<evaluate function=\"$f\" input=\"$none 4\"/>", code: doenet-w0249 }
         - { level: warning, marks: "$$h($gr)", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "no warning at a function given a conditionalContent whose literal condition never holds"
-        fails:
-            - 'after the load: no warning at "$$f($none, 4)"'
-            - 'after the load: no warning at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
 ```
 
 ```yaml case

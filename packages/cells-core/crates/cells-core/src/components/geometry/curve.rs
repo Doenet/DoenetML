@@ -5,8 +5,8 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::curve::{
-    self as function, FunctionParts, evaluated_named, first_variable, function_curve, plan_domain,
-    read_as_applied, whole_line,
+    self as function, FunctionParts, drawn_range, evaluated_named, first_variable, function_curve,
+    plan_domain, read_as_applied, whole_line,
 };
 use crate::components::{ComponentType, ConstrainTarget, OrRef};
 use crate::dast::NodeId;
@@ -21,7 +21,7 @@ component! {
     /// parametric curve and `bezier` for a Bézier spline, the current
     /// core's words. Its curve is `SAMPLES` points: a function's values
     /// from `samples` on over `xmin` to `xmax`, the graph's range cut to the
-    /// function's domain; otherwise their x-coordinates from `samplesX` on
+    /// function's domain and to a written `parMin` and `parMax`; otherwise their x-coordinates from `samplesX` on
     /// and their y-coordinates from `samples` on, at parameters spaced
     /// evenly from `parMin` to `parMax` (`parametric` is 1).
     tags: ["curve"],
@@ -826,8 +826,8 @@ fn extrapolate_flags(attrs: &Attrs, wiring: &mut ElemWiring) -> Option<[Port; 2]
 /// A function's graph's `parMin` and `parMax`, as the current core's
 /// (CORE-REQUESTS row 189): the written attribute; else the function's
 /// domain cut to the graph's x-range (y-range when flipped) widened by a
-/// tenth of its width at each end; outside a graph, the domain. Only what
-/// a reader of the props sees: the graph is sampled as before.
+/// tenth of its width at each end; outside a graph, the domain. Only a
+/// written one cuts what is drawn.
 fn function_par_range(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -1145,6 +1145,9 @@ pub(crate) fn plan_curve(
                 Wire::own(lo_closed),
                 Wire::own(hi_closed),
             ];
+            // A written `parMin` or `parMax` cuts what is drawn, too.
+            let within = (attrs.parMin.is_some() || attrs.parMax.is_some())
+                .then_some([at.parMin, at.parMax]);
             let first = if flip {
                 // Drawn as `x = f(y)` (ADR 0092): sampled as the parametric
                 // curve `(f(t), t)` over the graph's y-range cut to the
@@ -1152,8 +1155,7 @@ pub(crate) fn plan_curve(
                 let [gymin, gymax] = graph_y_range(ctx);
                 let gymin = wiring.hidden_wire(gymin);
                 let gymax = wiring.hidden_wire(gymax);
-                let range = wiring
-                    .hidden_vector(VecOp::DomainRange, vec![gymin, gymax, domain[0], domain[1]]);
+                let range = drawn_range(&mut wiring, [gymin, gymax], domain, within);
                 let mut sample = |piece: Port| {
                     let mut inputs = vec![at.xmin, at.xmax];
                     inputs.extend(function::one_piece(&mut wiring, piece, variable, domain));
@@ -1179,6 +1181,7 @@ pub(crate) fn plan_curve(
                     false,
                     [eval, variable],
                     domain,
+                    within,
                     [at.xmin, at.xmax],
                 );
                 let [par_min, par_max] =
@@ -1394,7 +1397,7 @@ pub(crate) fn plan_controls(
         } else {
             args.insert(0, wiring.hidden(Source::constant(f64::from(n))));
             let list = SymKind::LiveList {
-                n,
+                n: n.into(),
                 width: 2,
                 bracket: crate::sym::Bracketed::None,
                 kinds: 0,

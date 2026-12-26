@@ -86,8 +86,8 @@ a capped list must have a hide sequence (`ElemWiring::finish`).
   among other entries (`($c, 7)`) it is spliced at its cap. Coprime
   with a computed count that is always one gives no warning.
 - A sampler's `numSamples` may change after the load, so its list grows:
-  it holds 32 entries, or as many as it was asked for, up to the 254 an
-  operator reads. A change past that is refused.
+  it holds 32 entries, or as many as it was asked for, up to 1,000,
+  drawn in blocks of 250. A change past that is refused.
 - An index past every count the selection can take is an error at load
   (`cells-no-entry`, 2026-12-25): the check compares a literal index with
   the count's range. Not done: an index past this variant's count gives

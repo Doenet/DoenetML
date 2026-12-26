@@ -297,8 +297,9 @@ impl<'a> SourceReader<'a> {
         let Some(e) = last else { return p };
         let ty = self.outlined(cur_t).elems[e.index()].component_type;
         // One that shows whole, with its own display settings, stays the
-        // component (`Expander::chosen_component`).
-        if crate::components::types::chosen_by_index(ty) {
+        // component (`Expander::chosen_component`). An input named is its
+        // value (REFERENCES-1.3).
+        if !ty.is_input() && crate::components::types::chosen_by_index(ty) {
             return p;
         }
         let Some(prop) = ty
@@ -3916,7 +3917,10 @@ impl<'a> SourceReader<'a> {
             }
             steps.pop();
         }
-        let bare = from.is_none() || ar.from_inside;
+        // One to what a case holds, by the name made for it, names a
+        // conditional there itself, not a name in its cases.
+        let whole = self.dast.case_lists().is_some_and(|c| c.reads_whole(m));
+        let bare = (from.is_none() || ar.from_inside) && !whole;
         if bare && let Some((b, x, n)) = self.bare_inner(cur_t, e0, names, &parts, &mut steps) {
             cur_t = b;
             at = At::Elem(x);
@@ -6993,6 +6997,17 @@ impl<'a> SourceReader<'a> {
         {
             *path = Box::new([id]);
         }
+        // So does one of a conditional itself, whose cases hold different
+        // numbers of values (#4581).
+        if prop.is_none()
+            && entries.is_empty()
+            && !self.settled.case_lists.is_empty()
+            && let Some(&Step::Elem(x)) = steps.last()
+            && whole
+            && let Some((cid, id)) = self.whole_list(&steps, self.template_up(t, hops), x)
+        {
+            steps.push(Step::Iface(cid, Box::new([id])));
+        }
         let _p = crate::trace::tally("push");
         let plan = RefPlan {
             then: None,
@@ -7296,10 +7311,21 @@ impl<'a> SourceReader<'a> {
                         // the repeat (a `<math>`'s, when parsing) finds it
                         // too.
                         let is_index = self.outlined(tt).elems[e.index()].is_iteration_index();
-                        if is_index {
+                        // Its value, where the sequence counts by ones: the
+                        // position too, moved (#4470).
+                        let from = match is_index || neg {
+                            true => None,
+                            false => self.counts_from(tt, e),
+                        };
+                        if is_index || from.is_some() {
                             terms.push(IndexTerm::Iter(hops));
                         }
-                        is_index
+                        if let Some(from) = from
+                            && from != 1
+                        {
+                            terms.push(IndexTerm::Const(from - 1));
+                        }
+                        is_index || from.is_some()
                     };
                     // An iteration's position subtracted is unsupported.
                     if index_name && neg {
@@ -8442,6 +8468,51 @@ impl<'a> SourceReader<'a> {
             Some((b, x)) => (Step::Iface(*cid, Box::new([made.list])), b, x),
             None => at,
         }
+    }
+
+    /// The choice element `x` is, at the end of path `steps` from template
+    /// `at`, and the name of the list made in each case for the whole of it.
+    fn whole_list(&self, steps: &[Step], at: TemplateId, x: ElemId) -> Option<(ChoiceId, NameId)> {
+        if !steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let Body::Choice(cid) = self.outlined(at).elems[x.index()].body else {
+            return None;
+        };
+        let id = self.settled.case_lists.get(&(cid, Box::from([])))?;
+        Some((cid, *id))
+    }
+
+    /// The choice whose cases' whole contents `plan` reads, by the list made
+    /// of them in each ([`Self::whole_list`]).
+    pub(in crate::compile) fn whole_cases_list(&self, plan: &RefPlan) -> Option<ChoiceId> {
+        match plan.steps.last() {
+            Some(Step::Iface(cid, path))
+                if plan.prop.is_none()
+                    && plan.entries.is_empty()
+                    && !path.is_empty()
+                    && self.settled.case_lists.get(&(*cid, Box::from([]))) == path.first() =>
+            {
+                Some(*cid)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether the elements named `id` in the branches of choice `cid` are
+    /// lists of values of one type, whatever their lengths.
+    pub(in crate::compile) fn lists_of_one_type(&self, cid: ChoiceId, id: NameId) -> bool {
+        let types: Option<Vec<ComponentType>> = (self.choice(cid).branches.iter())
+            .map(|&b| {
+                let x = self.names().entry(b, ROOT_SCOPE, id)?;
+                Some(self.outlined(b).elems[x.index()].component_type)
+            })
+            .collect();
+        types.is_some_and(|types| {
+            types.iter().all(|&ty| ty.live_len().is_some())
+                && (types.iter().all(|&ty| ty == types[0])
+                    || crate::components::types::join_lists(&types).is_some())
+        })
     }
 
     pub(in crate::compile) fn iface_step(
