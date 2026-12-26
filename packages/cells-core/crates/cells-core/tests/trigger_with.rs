@@ -78,3 +78,31 @@ fn an_act_in_a_copy_presses_the_copys_alone() {
         }
     }
 }
+
+/// So for one bound to a number: the number it shows, entered again,
+/// presses nothing, nor does a blur. An entry the number refuses is one, as
+/// in an input bound to a math that refuses it.
+#[test]
+fn a_number_entered_again_does_not_trigger() {
+    let mut doc = load(
+        r#"<number name="t">3</number><mathInput name="i">$t</mathInput><number name="n">0</number><updateValue triggerWith="$i" target="$n" newValue="$n+1" type="number"/>"#,
+    )
+    .unwrap();
+    let i = doc.resolve_path("i").unwrap();
+    let n = doc.resolve_path("n").unwrap();
+    for (typed, presses) in [
+        ("3", "0"),
+        ("4", "1"),
+        ("4", "1"),
+        ("x", "2"),
+        ("", "3"),
+        ("4", "3"),
+    ] {
+        let edit = doc.parse_math(typed).unwrap();
+        doc.act(i, "updateImmediateValue", &[edit]);
+        doc.act(i, "updateValue", &[]);
+        assert_eq!(doc.rendered_text(n), presses, "{typed:?} entered");
+        doc.act(i, "updateValue", &[]);
+        assert_eq!(doc.rendered_text(n), presses, "the blur after {typed:?}");
+    }
+}

@@ -1599,6 +1599,12 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         let number = typed.map_or(crate::program::MISSING, crate::sym::engine::real_number);
         if typed.is_none() || !number.is_nan() {
             out.push(view.request(at.value, number));
+        }
+        // The number it shows, entered again, triggers nothing
+        // (ACTIONS-1.1); one refused is an entry, as in any math input.
+        if number == over {
+            out.truncate(1);
+        } else {
             out.push(view.request(at.valueChanged, 1.0));
         }
         return out;

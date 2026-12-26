@@ -1194,11 +1194,11 @@ impl Document {
             submitters.insert(n_submitters, (self.key(comp), number, left));
         }
         // An input's act that changes nothing (a value entered again, the
-        // blur after an Enter) is no act: nothing waiting on it is
-        // pressed (CORE-REQUESTS row 145). A press is one whatever it
-        // writes.
+        // blur after an Enter), which at most ends an edit, is no act:
+        // nothing waiting on it is pressed (CORE-REQUESTS row 145). A press
+        // is one whatever it writes.
         if action.event == Event::Act
-            && requests.is_empty()
+            && requests.iter().all(|r| r.value == NO_EDIT)
             && math.borrow().len() == n_math
             && !ty.is_button()
             && !ty.takes_submissions()
