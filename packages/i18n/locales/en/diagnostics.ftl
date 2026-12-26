@@ -4050,10 +4050,12 @@ style-value-not-taken =
     }
 
 # An attribute that nothing in $componentType reads. $reason is `reference`
-# when only a value given by a reference isn't read.
+# when only a value given by a reference isn't read; `child` when the tag
+# takes it as a child, $child its tag (`<graph shortDescription="…">`).
 attribute-unsupported =
     { $reason ->
         [reference] The `{ $attribute }` of `<{ $componentType }>` can't be given by a reference yet, so it is ignored. Write its value.
+        [child] `<{ $componentType }>` does not use the `{ $attribute }` attribute, so it is ignored. Write it as a child of the `<{ $componentType }>` instead: `<{ $child }>…</{ $child }>`.
        *[other] `<{ $componentType }>` does not use the `{ $attribute }` attribute, so it is ignored.
     }
 

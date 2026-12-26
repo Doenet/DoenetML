@@ -218,6 +218,18 @@ impl Linking<'_, '_> {
     }
 }
 
+/// The tag the author wrote element `n` with: a `<section>` is read as a
+/// `<division type="section">`.
+fn written_tag(d: &Dast, n: NodeId) -> String {
+    let of_division = (d.attr_peek(n, "type"))
+        .filter(|_| d.str(n) == "division")
+        .and_then(|a| match *d.attr_children(a) {
+            [t] if d.kind(t) == NodeKind::Text => Some(d.str(t)),
+            _ => None,
+        });
+    of_division.unwrap_or_else(|| d.str(n)).to_string()
+}
+
 /// The elements, outside every boxed element, with an attribute nothing
 /// read while the document was planned and checked, with the error for
 /// each such attribute. Presentation attributes
@@ -413,7 +425,7 @@ fn unread_attributes(
                 out.push((
                     n,
                     Error::UnsupportedAttribute {
-                        tag: dast.str(n).to_string(),
+                        tag: written_tag(dast, n),
                         attr: dast.attr_name(a).to_string(),
                     },
                 ));
