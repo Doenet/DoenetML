@@ -1283,6 +1283,36 @@ fn rarely_seen_messages_send_their_values() {
                 ("reason", "renameTo"),
             ][..],
         ),
+        // What describes a tag that takes it as a child, not an attribute.
+        (
+            r#"<graph shortdescription="a"/>"#,
+            "cells-unsupported-attribute",
+            &[
+                ("attribute", "shortdescription"),
+                ("child", "shortDescription"),
+                ("componentType", "graph"),
+                ("reason", "child"),
+            ],
+        ),
+        (
+            r#"<section title="a"><p>q</p></section>"#,
+            "cells-unsupported-attribute",
+            &[
+                ("attribute", "title"),
+                ("child", "title"),
+                ("componentType", "section"),
+                ("reason", "child"),
+            ],
+        ),
+        (
+            r#"<p shortDescription="a">q</p>"#,
+            "cells-unsupported-attribute",
+            &[
+                ("attribute", "shortDescription"),
+                ("componentType", "p"),
+                ("reason", "other"),
+            ],
+        ),
         (
             r#"<mathInput bindValueTo="3" />"#,
             "cells-bad-attribute-value",
