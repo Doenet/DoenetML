@@ -460,12 +460,20 @@ fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
     } else {
         (Wire::absent(), Wire::absent())
     };
+    // As a cell's: NaN where its math has no number, a blank's too.
+    let number = if crate::compile::reads_name("number") {
+        let read = ctx.computed(OpSpec::Sym(SymKind::Evaluate), vec![own.math]);
+        let none = ctx.constant(NO_VALUE);
+        Wire::computed(OpSpec::BlankTo, vec![read, none])
+    } else {
+        Wire::absent()
+    };
     place::Planned {
         pointX: point_x,
         pointY: point_y,
         typed: Source::Leaf(Leaf::GivenText(None)).into(),
         math: Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![own.text]),
-        number: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![own.math]),
+        number,
         evaluated,
         evaluatedNumber: evaluated_number,
     }
