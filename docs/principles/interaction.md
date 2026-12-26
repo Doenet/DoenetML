@@ -9965,7 +9965,8 @@ steps:
             <point name="C">(1,1)<constrainTo><point>(1,1)</point></constrainTo></point>
             <point name="A">(0,0)<constrainTo><point>(0,0)</point><point>(2,0)</point></constrainTo></point>
             <point name="B">(2,0)<constrainTo><point>(0,0)</point><point>(2,0)</point></constrainTo></point>
-            <polygon name="pg"  vertices="$C $A $B"/>
+            <polygon name="pg" vertices="$C $A $B"/>
+            <polygon name="free" rigid vertices="(1,1) (0,0) (2,0)"/>
           </graph>
       expect:
           renders:
@@ -9977,6 +9978,13 @@ steps:
       expect:
           renders:
               pg: { vertices: [[1, 1], [0, 0], [2, 0]] }
+    - do: drag
+      name: free
+      part: 1
+      to: [1, -0.3333333333333333]
+      expect:
+          renders:
+              free: { vertices: [[1, -0.3333333333333333], [2, 0.6666666666666666], [0, 0.6666666666666666]] }
 expectedFailures:
     cells:
         ref: "#4142"
