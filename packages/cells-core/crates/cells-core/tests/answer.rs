@@ -1526,6 +1526,35 @@ fn a_text_list_marked_is_response_is_one_response_of_its_entries() {
     assert_eq!(doc.rendered_text(p), "1| there |hello|1");
 }
 
+/// An answer directly in an iteration whose content is one reference, to
+/// the iteration's value or to a list written unordered beside it: it is
+/// compared with what that names, never a panic.
+#[test]
+fn an_answer_in_a_repeat_holding_one_reference_compares_with_it() {
+    let credit = |src: &str, typed: &str| {
+        let mut doc = load(src).unwrap();
+        let a = doc.resolve_path("r[2].a").expect("the second answer");
+        let input = (0..doc.n_components() as u32)
+            .map(cells_core::CompIdx::new)
+            .find(|&c| doc.parent(c) == Some(a) && doc.component_type(c).tag() == "mathInput")
+            .expect("its input");
+        let cell = doc.prop_cells(input, "expr").unwrap()[0];
+        let value = doc.parse_math_for(input, typed).unwrap();
+        doc.request(&[cells_core::Request { cell, value }]);
+        doc.submit(a);
+        doc.cells[doc.prop_cells(a, "creditAchieved").unwrap()[0].index()]
+    };
+    let value = r#"<repeat name="r" for="4 5" valueName="v"><answer name="a">$v</answer></repeat>"#;
+    assert_eq!((credit(value, "5"), credit(value, "4")), (1.0, 0.0));
+    let list = |unordered: &str| {
+        format!(
+            r#"<repeat name="r" for="4 5" valueName="v"><setup><list name="l" {unordered}>1 $v</list></setup><answer name="a">$l</answer></repeat>"#
+        )
+    };
+    assert_eq!(credit(&list("unordered"), "5,1"), 1.0);
+    assert_eq!(credit(&list(""), "5,1"), 0.0);
+}
+
 /// A `<list>` in a when holding alone the reference an award's
 /// `referencesAreResponses` names (a repeat's points) is that response:
 /// one value of its entries, which the award compares (#3668).
@@ -2070,4 +2099,68 @@ fn a_conditional_with_no_else_considered_a_response() {
     .unwrap();
     let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(codes, ["doenet-e0082"]);
+}
+
+/// Several inputs none of whose answer's awards read are a response each,
+/// recorded by a submission (ANSWERS-1.2, #3706), and with nothing entered
+/// the answer earns nothing (ANSWERS-1.9).
+#[test]
+fn inputs_no_award_reads_are_responses() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="m"/><mathInput name="l" list/><award><when>true</when></award></answer>
+        <p name="p">$a.currentResponses.m $a.submittedResponses.m [$a.submittedResponses.l] $a.numResponses $a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    assert_eq!(doc.rendered_text(p), "＿ ＿ [＿] 2 0");
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "＿ ＿ [] 2 0");
+    common::type_into(&mut doc, "m", "3");
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "3 3 [] 2 1");
+}
+
+/// An answer's record of several responses, read whole, is one item per
+/// response, in the order of its inputs, whichever its awards read first
+/// (#3706).
+#[test]
+fn the_record_of_several_responses_is_an_item_each() {
+    let doc = load(
+        r#"<answer name="a"><mathInput name="m1">1</mathInput><mathInput name="m2">2</mathInput><award><when>$m2 = 2 and $m1 = 1</when></award></answer>
+        <p name="p"><list extend="$a.currentResponses" name="l"/>; $l.numItems; <sum>$a.currentResponses</sum>; <math>($a.currentResponses, 5)</math>; $a.currentResponses</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1, 2; 2; 3; (1, 2, 5); 1, 2");
+}
+
+/// An answer in an extend of a `<conditionalContent>` is the answer it
+/// extends: each submission of either, the same response again too, leaves
+/// both just submitted, and a change of the response neither, now and
+/// after a reload.
+#[test]
+fn an_answer_in_an_extended_conditional_is_just_submitted_by_either() {
+    for (switch, condition) in [
+        ("", "true"),
+        (r#"<booleanInput name="b" prefill="true"/>"#, "$b"),
+    ] {
+        let src = format!(
+            r#"{switch}<conditionalContent name="cc"><case condition="{condition}"><answer name="ans"><mathInput name="mi"/><award>x</award></answer></case></conditionalContent><conditionalContent extend="$cc" name="e"/><p name="g">$e.ans.justSubmitted, $cc.ans.justSubmitted</p>"#
+        );
+        let mut doc = load(&src).unwrap();
+        let shown = |doc: &Document| {
+            let mut fresh = load(&src).unwrap();
+            fresh.restore_state(&doc.save_state()).unwrap();
+            [doc, &fresh].map(|d| d.rendered_text(d.resolve_path("g").unwrap()))
+        };
+        for (name, value) in [("cc", "x"), ("e", "x"), ("e", "x"), ("cc", "y"), ("e", "y")] {
+            common::type_into(&mut doc, &format!("{name}.ans.mi"), value);
+            let answer = doc.resolve_path(&format!("{name}.ans")).unwrap();
+            doc.act(answer, "submitAnswer", &[]);
+            assert_eq!(shown(&doc), ["true, true"; 2], "{condition} {name} {value}");
+        }
+        common::type_into(&mut doc, "e.ans.mi", "x");
+        assert_eq!(shown(&doc), ["false, false"; 2], "{condition}");
+    }
 }

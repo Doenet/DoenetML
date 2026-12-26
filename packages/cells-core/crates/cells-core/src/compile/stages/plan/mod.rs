@@ -11,7 +11,7 @@ mod copies;
 mod ctx;
 mod display;
 mod entries;
-mod fix;
+pub(in crate::compile) mod fix;
 mod items;
 mod iterates;
 mod label;
@@ -33,11 +33,13 @@ pub(crate) use ctx::Inner;
 pub(crate) use ctx::Numbers;
 pub(crate) use ctx::PlanCtx;
 pub(crate) use ctx::Reached;
+pub(crate) use ctx::math_latex;
 pub(crate) use ctx::reads_as_condition;
 pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 pub(crate) use lists::ListEntry;
 use lists::Splice;
+pub(in crate::compile) use lists::is_value_list;
 pub(crate) use planner::Planner;
 pub(in crate::compile) use repeat_literal::{item_type, literal_for, one_value_kind, refs_for};
 use rows::Rows;
@@ -78,12 +80,42 @@ struct Planning<'a> {
     /// and element: whether it is blank decides whether anything was
     /// entered (ANSWERS-1.9).
     response_kinds: Vec<(TemplateId, ElemId, ResponseKind)>,
+    /// The responses of a `<mathInput list>`, whose list of none is
+    /// nothing entered (ANSWERS-1.9).
+    list_responses: std::collections::HashSet<(TemplateId, ElemId)>,
     /// What the host set at load that planning reads.
     host: crate::compile::HostSettings,
     /// The `<cell>`s that extend a place of a spreadsheet's grid
     /// (`<cell extend="$s.cells[2][1]"/>`), each with the reference to
     /// that place's text, which its planner reads as its content.
     place_texts: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// The points and vectors with coordinates that are one reference to a
+    /// point or a vector, whose dimension they take (`followed_dimensions`).
+    follow_dims: Vec<FollowDims>,
+}
+
+/// A point or a vector whose coordinates are those of one it references
+/// whole ([`PlanCtx::follow_dims`]).
+#[derive(Clone, Copy)]
+struct FollowDims {
+    at: (TemplateId, ElemId),
+    p: RefId,
+    how: Follow,
+}
+
+/// What a point or a vector, planned with two coordinates, makes of the
+/// dimension of one it reads them from.
+#[derive(Clone, Copy)]
+pub(crate) enum Follow {
+    /// A point: it has as many, at least `last_given`, and its third unless
+    /// it writes one.
+    Point { last_given: usize, z_given: bool },
+    /// A vector that is its displacement alone: it has as many, from the
+    /// origin.
+    Displacement,
+    /// One piece of a vector beside others of two coordinates: while it has
+    /// another count, the vector has no value.
+    Piece,
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),
@@ -113,6 +145,21 @@ pub(in crate::compile) fn plan<'a>(
     // A coordinate read of a math holding its entries reads them (the math
     // entries plan, step 2).
     planning.coords_of_entries();
+    // A literal index past an end the DoenetML fixes, wherever it is read
+    // (in math, a comparison): an error at it (DIAGNOSTICS-2.7).
+    let literal = std::mem::take(&mut planning.ar.literal_indices);
+    // What `<considerAsResponses>` names is recorded missing, no error
+    // (TYPES-2.3's cases).
+    let as_responses = if literal.is_empty() {
+        Default::default()
+    } else {
+        planning.named_as_responses()
+    };
+    for (t, p) in literal {
+        if !as_responses.contains(&planning.ar.refs[p.index()].node) {
+            planning.error_past_fixed_end(t, p);
+        }
+    }
     // No element holds more ports than a port index reaches: one planned
     // past it (an answer's choice input with many choices, made or written
     // there) is refused, never left to read port 255 for every port past it.
@@ -169,9 +216,30 @@ impl<'a> Planning<'a> {
             },
             clones: Clones::default(),
             response_kinds: Vec::new(),
+            list_responses: Default::default(),
             host: Default::default(),
             place_texts: Default::default(),
+            follow_dims: Vec::new(),
         }
+    }
+
+    /// The references written directly in a `<considerAsResponses>`.
+    fn named_as_responses(&self) -> crate::fx::HashSet<NodeId> {
+        let mut out = crate::fx::HashSet::default();
+        for (ti, table) in self.tables.iter().enumerate() {
+            let t = TemplateId::from_index(ti);
+            for e in 0..table.plans.len() {
+                let row = self.rd.own_row(t, ElemId::from_index(e));
+                if row.node != NodeId::NONE
+                    && row
+                        .component_type
+                        .plays(crate::components::Role::ConsiderAsResponses)
+                {
+                    out.extend(self.rd.dast.children(row.node).iter().copied());
+                }
+            }
+        }
+        out
     }
 
     /// Plan every element and every `$ref` child. What fails is boxed in
@@ -195,7 +263,7 @@ impl<'a> Planning<'a> {
             self.refuse_stateful_extends(&to_plan);
             self.warn_style_zero();
             self.own_navigation(&to_plan);
-            self.copied_dimensions(&to_plan);
+            self.settle_dimensions(&to_plan);
         }
         let _s = crate::trace::span("refs");
         crate::trace::count("refs", ref_children.len());
@@ -247,11 +315,12 @@ impl<'a> Planning<'a> {
             // A literal index past an end the DoenetML fixes names nothing
             // in any state: an error where it is written (DIAGNOSTICS-2.7),
             // as among a list's children.
-            if let Ok(p) = planned
-                && written_here
-            {
-                self.error_past_fixed_end(t, p);
-            }
+            let planned = match planned {
+                Ok(p) if written_here && self.error_past_fixed_end(t, p) => {
+                    Ok(self.rd.nothing(&mut self.ar, m))
+                }
+                planned => planned,
+            };
             // `$l[k]` that may be a component written with its own `hide`
             // (#2982): that component, or an error where it can't be told.
             let planned = match planned {
@@ -262,7 +331,14 @@ impl<'a> Planning<'a> {
                 other => other,
             };
             let plan = match planned {
-                Ok(p) => RefChildPlan::Ref(p),
+                Ok(p) => {
+                    if self.ar.refs[p.index()].prop.is_some()
+                        && self.rd.ordered_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
+                    {
+                        self.ar.boolean_refs.insert(p);
+                    }
+                    RefChildPlan::Ref(p)
+                }
                 // A reference that cannot be planned is boxed where it
                 // stands (ADR 0027).
                 Err(error) => {
@@ -290,7 +366,8 @@ impl<'a> Planning<'a> {
     /// reads the count of its parts as planned (its `xs`) reads all of
     /// them (CORE-REQUESTS row 90). A copy of a copy takes it once its
     /// referent has, so the pass runs until nothing changes.
-    fn copied_dimensions(&mut self, planned: &[(TemplateId, ElemId)]) {
+    fn copied_dimensions(&mut self, planned: &[(TemplateId, ElemId)]) -> bool {
+        let mut any = false;
         loop {
             let mut changed = false;
             for &(t, e) in planned {
@@ -310,7 +387,7 @@ impl<'a> Planning<'a> {
                 let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
                     continue;
                 };
-                if self.rd.own_row(rt, re).component_type != ty {
+                if self.rd.own_row(rt, re).component_type != ty || self.awaits_dims(rt, re) {
                     continue;
                 }
                 if let Some(&Source::Leaf(Leaf::Const(v))) =
@@ -321,9 +398,213 @@ impl<'a> Planning<'a> {
                 }
             }
             if !changed {
-                return;
+                return any;
+            }
+            any = true;
+        }
+    }
+
+    /// The dimension of each point and vector that takes another's: a bare
+    /// copy (`copied_dimensions`), and one whose coordinates are one
+    /// reference to a point or a vector (`<point>$P</point>`). That one was
+    /// planned with the two every one has: where what it reads has three,
+    /// or as many as a value gives (an entry of a list over a value),
+    /// `Follow` says what it makes of them (#2989). Each is settled once
+    /// what it reads is, so in any order; a copy of one whose dimension
+    /// follows a value has no constant, and is read as following it.
+    fn settle_dimensions(&mut self, planned: &[(TemplateId, ElemId)]) {
+        for copies_follow in [false, true] {
+            loop {
+                let mut changed = self.copied_dimensions(planned);
+                let mut i = 0;
+                while let Some(&f) = self.follow_dims.get(i) {
+                    if self.dims_settled(&f, copies_follow) {
+                        self.follow(&f);
+                        self.follow_dims.remove(i);
+                        changed = true;
+                    } else {
+                        i += 1;
+                    }
+                }
+                if !changed || self.follow_dims.is_empty() {
+                    break;
+                }
             }
         }
+        self.copied_dimensions(planned);
+    }
+
+    /// Whether element `e` of template `t` waits for the dimension of what
+    /// it reads (`settle_dimensions`).
+    fn awaits_dims(&self, t: TemplateId, e: ElemId) -> bool {
+        self.follow_dims.iter().any(|f| f.at == (t, e))
+    }
+
+    /// Whether the dimension of what `f` reads is known: nothing it waits
+    /// for itself, nor, until `copies_follow`, a copy's that may still be
+    /// its referent's constant.
+    fn dims_settled(&self, f: &FollowDims, copies_follow: bool) -> bool {
+        let Some((t, e)) = self.item_target(f.at.0, f.p) else {
+            return true;
+        };
+        let ty = self.rd.referent_row(t, e).component_type;
+        let copied = ty.prop_index("numDimensions").is_some_and(|n| {
+            matches!(
+                self.tables[t.index()]
+                    .plans
+                    .get(e.index())
+                    .and_then(|p| p.props.get(n)),
+                Some(Source::Flow(Flow::Alias(Arg::Ref(_, Sel::Port(_)))))
+            )
+        });
+        !self.awaits_dims(t, e) && (copies_follow || !copied)
+    }
+
+    /// One point or vector of
+    /// [`settle_dimensions`](Self::settle_dimensions), what it reads
+    /// settled. None, changing nothing, where that has two coordinates.
+    fn follow(&mut self, f: &FollowDims) -> Option<()> {
+        let (t, e) = f.at;
+        // A vertex of a shape whose dimension is its points' (ADR 0137).
+        if let Some([third, dims]) = self.rd.live_vertex(&mut self.ar, t, f.p, 0) {
+            // Held as math: the number it is.
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            // One-way: a change of it would reach the value through the
+            // shape's points and its dimension both.
+            use crate::program::SymKind;
+            props.push(Source::reference(third));
+            let held = Port::table(props.len() - 1);
+            props.push(Source::value_of(held, held));
+            let number = Port::table(props.len() - 1);
+            let as_math = SymKind::NumberAsMath {
+                writes: false,
+                symbolic: false,
+            };
+            props.push(Source::computed(OpSpec::Sym(as_math), vec![number]));
+            let math = Port::table(props.len() - 1);
+            let third = Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![math]);
+            return self.take_dims(f, Some(dims), third);
+        }
+        let (rt, re) = self.item_target(t, f.p)?;
+        let ty = self.rd.referent_row(rt, re).component_type;
+        let sel = self.ar.refs[f.p.index()]
+            .prop
+            .map_or(ty.value_sel(), |rp| rp.sel_on(ty))?;
+        let Some(crate::components::TextKind::Coords(n, ..)) = ty.text_kind() else {
+            return None;
+        };
+        let &[_, _, third] = sel.parts() else {
+            return None;
+        };
+        let names = [n, usize::from(third)].map(|pi| ty.prop_defs()[pi].name);
+        // Its count: three, or a reference to it.
+        let count = match self.tables[rt.index()]
+            .plans
+            .get(re.index())?
+            .props
+            .get(n)?
+        {
+            Source::Leaf(Leaf::Const(3.0)) => None,
+            Source::Leaf(Leaf::Const(_)) => return None,
+            _ => Some(
+                self.rd
+                    .plan_with_prop(&mut self.ar, t, f.p, names[0])
+                    .ok()?,
+            ),
+        };
+        let third = self
+            .rd
+            .plan_with_prop(&mut self.ar, t, f.p, names[1])
+            .ok()?;
+        self.take_dims(f, count, Source::reference(third))
+    }
+
+    /// What `f` makes of the dimension of what it reads: `count`'s, or
+    /// three, and its `third` coordinate.
+    fn take_dims(&mut self, f: &FollowDims, count: Option<RefId>, third: Source) -> Option<()> {
+        let (t, e) = f.at;
+        // The value for a count of one, two or three.
+        let by_count = |of: [f64; 3]| match count {
+            None => Source::constant(of[2]),
+            Some(dims) => Source::op(
+                OpSpec::Vec(crate::program::VecOp::Choose { n: 3 }),
+                std::iter::once(Arg::Ref(dims, Sel::Whole))
+                    .chain(of.map(Arg::Const))
+                    .collect(),
+            ),
+        };
+        const BLANK: f64 = crate::program::MISSING;
+        let dims = match (count, f.how) {
+            (_, Follow::Piece) => by_count([BLANK, 2.0, BLANK]),
+            (None, _) => Source::constant(3.0),
+            (Some(dims), Follow::Point { last_given: k, .. }) if k > 0 => Source::op(
+                OpSpec::Max,
+                vec![Arg::Ref(dims, Sel::Whole), Arg::Const(k as f64)],
+            ),
+            (Some(dims), _) => Source::reference(dims),
+        };
+        let own = self.rd.own_row(t, e).component_type;
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        // Two pieces of one vector, each gating it: both must have two.
+        let at = own.prop_index("numDimensions")?;
+        let dims = match (f.how, props.get(at)?) {
+            (Follow::Piece, Source::Leaf(Leaf::Const(v))) if *v != 2.0 => return None,
+            (Follow::Piece, Source::Flow(_)) => {
+                let first = props[at].clone();
+                let ports = [first, by_count([BLANK, 1.0, BLANK])].map(|source| {
+                    props.push(source);
+                    Port::table(props.len() - 1)
+                });
+                Source::computed(OpSpec::Mul, ports.to_vec())
+            }
+            _ => dims,
+        };
+        let mut set = vec![("numDimensions", dims)];
+        match f.how {
+            Follow::Point { z_given: false, .. } => set.push(("z", third)),
+            Follow::Displacement => set.extend([
+                ("z", third.clone()),
+                ("headZ", third),
+                ("tailZ", by_count([BLANK, BLANK, 0.0])),
+                // The length of a vector of other than two coordinates is
+                // not computed yet.
+                ("magnitude", Source::constant(BLANK)),
+            ]),
+            Follow::Point { .. } | Follow::Piece => {}
+        }
+        for (name, source) in set {
+            // A box has no props.
+            *props.get_mut(own.prop_index(name)?)? = source;
+        }
+        Some(())
+    }
+
+    /// The element reference `p` names from template `t`, through the
+    /// iterations of repeats of one element each: any iteration's.
+    fn item_target(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        let mut t = self.rd.template_up(t, plan.hops);
+        let mut at = None;
+        for step in &plan.steps {
+            match (step, at) {
+                (Step::Elem(e), _) => at = Some(*e),
+                (Step::Iter(_), Some(e)) => {
+                    let Body::Repeat { template } = self.rd.referent_row(t, e).body else {
+                        return None;
+                    };
+                    at = match self.rd.template_children(template) {
+                        [Child::Elem(x)] => Some(*x),
+                        _ => None,
+                    };
+                    t = template;
+                }
+                _ => return None,
+            }
+        }
+        at.map(|e| (t, e))
     }
 
     fn own_navigation(&mut self, planned: &[(TemplateId, ElemId)]) {
@@ -395,13 +676,15 @@ impl<'a> Planning<'a> {
                 let row = self.rd.own_row(t, e);
                 // A conditional rebuilt in a linked copy of what holds it
                 // (#3839): its cases made anew.
+                // So is a written extend or a bare reference of a choice.
+                let macro_child = row.node != NodeId::NONE
+                    && self.rd.dast.kind(row.node) == crate::dast::NodeKind::Macro;
                 if let Body::Choice(cid) = row.body
-                    && row.node == NodeId::NONE
                     && row.source != NodeId::NONE
-                    && row.copy != CopyKind::Copy
+                    && (row.copy != CopyKind::Copy && !row.copy.unlinked())
                     && !self.tables[t.index()].is_box(e)
                 {
-                    return Some((t, e, self.rd.choice(cid).branches.clone(), false));
+                    return Some((t, e, self.rd.choice(cid).branches.clone(), macro_child));
                 }
                 let Body::Repeat { template } = row.body else {
                     return None;
@@ -461,12 +744,9 @@ impl<'a> Planning<'a> {
                         || ty.takes_submissions()
                         // A bare `$r` shows what is drawn as text, which
                         // no drag reaches.
-                        || (ty.def().flags.located && !bare)
-                        || matches!(row.body, Body::Choice(cid) if !self.rd.choice(cid).reactive)
-                        || self.tables[b.index()].plans[x.index()]
-                            .props
-                            .iter()
-                            .any(|s| matches!(s, Source::Leaf(Leaf::Scope(ScopeConst::Draw)))))
+                        // What is drawn is drawn as in what is shown
+                        // (`Builder::draw_site`).
+                        || (ty.def().flags.located && !bare))
                     })
                 });
             if stateful {
@@ -538,6 +818,17 @@ impl<'a> Planning<'a> {
                     break;
                 };
                 self.error_past_fixed_end(t, p);
+            }
+            // The one a tag is made from (`<number extend="$l[5]"/>`): the
+            // tag is made without it.
+            let row = self.rd.own_row(t, e);
+            if let Some(p) = row.extend
+                && !row.node.is_none()
+                && self.rd.dast.kind(row.node) == NodeKind::Element
+                && self.error_past_fixed_end(t, p)
+            {
+                let node = self.ar.refs[p.index()].node;
+                *self.ar.ref_mut(p) = RefPlan::nothing(node);
             }
         }
         let mut r = self
@@ -682,8 +973,10 @@ impl<'a> Planning<'a> {
         if !wiring.given().is_empty() {
             self.planned.given.insert((t, e), wiring.given().clone());
         }
+        let capped = wiring.capped().to_vec();
         let (props, list) = wiring.finish();
         let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.set_capped(capped);
         plan.props = props;
         plan.list = list;
     }
@@ -752,6 +1045,7 @@ impl<'a> Planning<'a> {
         self.plan_elem_inner(t, e)?;
         self.plan_anchor(t, e)?;
         self.plan_display(t, e)?;
+        self.hide_with_choice(t, e);
         self.plan_entry_numbers(t, e);
         self.plan_label(t, e)?;
         self.plan_links(t, e)?;
@@ -833,6 +1127,18 @@ impl<'a> Planning<'a> {
         ty.def().children.kind == ChildrenKind::List && ty.list().is_some()
     }
 
+    /// Whether reference `p` of template `t` names a `<list>` written as
+    /// one, no extend itself: one whose `type` could be written there
+    /// (`sourceIsList` of `doenet-e0056`).
+    fn names_a_written_list(&self, t: TemplateId, p: RefId) -> bool {
+        let Some(&Step::Elem(x)) = self.ar.refs[p.index()].steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, self.ar.refs[p.index()].hops);
+        let row = self.rd.referent_row(rt, x);
+        !row.node.is_none() && row.extend.is_none() && self.rd.dast.str(row.node) == "list"
+    }
+
     /// An `extend` written in the source, of a type whose value is made
     /// from its content (math text, a value, a list's entries, notation),
     /// with text or references of its own: `doenet-e0057` (REFERENCES-1.9).
@@ -869,6 +1175,7 @@ impl<'a> Planning<'a> {
                     attribute,
                     referent: format!("${}", self.ar.ref_display(d, p)),
                     tag: d.str(row.node).to_string(),
+                    source_is_list: Some(self.names_a_written_list(t, p)),
                 }),
             });
         }
@@ -876,7 +1183,7 @@ impl<'a> Planning<'a> {
             && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
                 || ty.is_notation()
                 || (ty.list().is_some() && kind != ChildrenKind::List));
-        if !makes_value || ty.is_input() {
+        if !ty.reads_no_text() && (!makes_value || ty.is_input()) {
             return Ok(());
         }
         // Text and references: an element child (a `<label>`) is read
@@ -895,6 +1202,59 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// The error of a tag that makes its own content (a `<sort>`, a
+    /// `<sequence>`) made from what a choice shows, by an extend or a copy:
+    /// it is made only from a reference that always names the same written
+    /// tag, not one of each branch (REFERENCES-1.9, COPIES-2.4, #4743). A
+    /// `<repeat>`'s is given as it is outlined.
+    fn refuse_maker_of_a_choice(&self, t: TemplateId, e: ElemId) -> Result<()> {
+        const MAKERS: &[&str] = &[
+            "sort",
+            "shuffle",
+            "sortIndices",
+            "sequence",
+            "selectFromSequence",
+            "selectPrimeNumbers",
+            "selectRandomNumbers",
+            "samplePrimeNumbers",
+            "sampleRandomNumbers",
+            "intersection",
+            "substitute",
+            "split",
+            "lorem",
+            "pretzel",
+        ];
+        let row = self.rd.own_row(t, e);
+        let d = self.rd.dast;
+        let Some(p) = row.extend.filter(|_| !row.cloned && !row.node.is_none()) else {
+            return Ok(());
+        };
+        if d.kind(row.node) != crate::dast::NodeKind::Element
+            || !self.ar.refs[p.index()]
+                .steps
+                .iter()
+                .any(|s| matches!(s, Step::Iface(..) | Step::Item(Collection::Picks, _)))
+        {
+            return Ok(());
+        }
+        let Some(tag) = MAKERS
+            .iter()
+            .find(|m| m.eq_ignore_ascii_case(d.str(row.node)))
+        else {
+            return Ok(());
+        };
+        let node = self.ar.refs[p.index()].node;
+        let written = if node != NodeId::NONE && d.kind(node) == crate::dast::NodeKind::Macro {
+            format!("${}", d.macro_written(node))
+        } else {
+            format!("${}", self.ar.ref_display(d, p))
+        };
+        Err(Error::OnlyFromItsTag {
+            tag: (*tag).into(),
+            written,
+        })
+    }
+
     fn plan_elem_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).planned_as;
         // A document has one root, the `<document>` around everything;
@@ -909,6 +1269,7 @@ impl<'a> Planning<'a> {
         }
         // Content written inside an extend of a value would make another
         // value: an error, and the element boxed (REFERENCES-1.9).
+        self.refuse_maker_of_a_choice(t, e)?;
         self.refuse_extend_children(t, e)?;
         // A shape over a repeat's points reads its source whether it is
         // written, an extend or a clone (ADR 0075).
@@ -968,7 +1329,10 @@ impl<'a> Planning<'a> {
             ElemShape::Synthetic => self.plan_synthetic(t, e),
             ElemShape::ExtendProp(p) => {
                 self.plan_extend_prop(t, e, p)?;
-                self.tables[t.index()].plans[e.index()].settings_from = Some(p);
+                self.tables[t.index()].plans[e.index()].set_settings(Some(SettingsOf {
+                    from: p,
+                    entry: None,
+                }));
                 // A structure planned from a prop (a text's pieces, #2988)
                 // has the item its type declares.
                 if matches!(self.rd.own_row(t, e).body, Body::Repeat { .. }) {
@@ -1006,10 +1370,18 @@ impl<'a> Planning<'a> {
                 if component_type.named_in_owner()
                     && let Planner::Plan(plan) = Self::planner(component_type)
                     && self.rd.enclosing_row(t, e).is_some_and(|(_, _, row)| {
-                        Some(row.component_type) == component_type.def().owner
+                        component_type.owned_within(row.component_type)
                     }) =>
             {
                 self.plan_with_extend(t, e, extend, plan)
+            }
+            ElemShape::ByType(Some(_)) if let Some(p) = self.copied_value(t, e) => {
+                self.plan_extend_prop(t, e, p)?;
+                self.tables[t.index()].plans[e.index()].set_settings(Some(SettingsOf {
+                    from: p,
+                    entry: None,
+                }));
+                Ok(())
             }
             ElemShape::ByType(_) if component_type.def().flags.owned => self.plan_owned(t, e),
             ElemShape::ByType(_) if let Some(m) = component_type.def().machinery => {
@@ -1017,6 +1389,15 @@ impl<'a> Planning<'a> {
             }
             ElemShape::ByType(extend) => match Self::planner(component_type) {
                 Planner::Props => {
+                    // Written attributes that can't work together refuse
+                    // the element, boxed (DIAGNOSTICS-1.2).
+                    let node = self.rd.own_row(t, e).node;
+                    if let Some(refuses) = component_type.def().refuses
+                        && node != NodeId::NONE
+                        && let Some(error) = refuses(self.rd.dast, node)
+                    {
+                        return Err(error);
+                    }
                     self.plan_attrs(t, e, extend)?;
                     // A repeat's `valueName` and `indexName` make hidden
                     // elements in its body, which its table cannot say.
@@ -1301,6 +1682,18 @@ impl<'a> Planning<'a> {
                         "doenet-w0022",
                         "The `for` attribute on `<label>` must resolve to exactly one component.",
                     );
+                } else if crate::components::containers::annotation::links_several(
+                    component_type,
+                    decl.name,
+                ) {
+                    for &m in d.attr_children(a) {
+                        if d.kind(m) == NodeKind::Macro {
+                            let p = self.rd.plan_ref(&mut self.ar, t, name_scope, m)?;
+                            if self.ar.refs[p.index()].prop.is_none() {
+                                links.push((i as u16, p));
+                            }
+                        }
+                    }
                 }
                 continue;
             }
@@ -1388,6 +1781,18 @@ impl<'a> Planning<'a> {
                 && let Some(shape) = self.place_text_shape(t, e, p)
             {
                 return Ok(shape);
+            }
+            // One made for a property of what a branch holds (`$cc.x`,
+            // #4514): as `<math extend="$P.x"/>` written there, or a copy
+            // of nothing.
+            if self.rd.reads_a_branch_prop(t, e)
+                && let Some(p) = self.rd.own_row(t, e).extend
+            {
+                if self.ar.refs[p.index()].prop.is_some() {
+                    return Ok(ElemShape::ExtendProp(p));
+                }
+                self.tables[t.index()].plans[e.index()].extend = Some(p);
+                return Ok(ElemShape::ByType(Some(p)));
             }
             // A repeat rebuilt in a copied container (COPIES-1.10) is
             // planned as the copy of the repeat it is rebuilt from.

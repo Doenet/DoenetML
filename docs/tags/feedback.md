@@ -937,13 +937,6 @@ steps:
     - { do: reload, expect: { shows: "[answer] all: Close | n: 1 | first: Close" } }
     - { do: typeMath, name: mi, value: "\\sin(x)", expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] all: | n: 0 | first: ＿" } }
-expectedFailures:
-    cells:
-        ref: "#2991"
-        reason: "$ans.feedbacks is one text, not a list: its entry $ans.feedbacks[1] with none is empty, not missing"
-        fails:
-            - "after the load: shows"
-            - "after step 7 (submit): shows"
 ```
 
 ```yaml case
@@ -1180,13 +1173,4 @@ expectedFailures:
         reason: "the document doesn't load"
         fails:
             - "does not load: Error: Cannot read properties of undefined (reading 'createAttributesObject')"
-    cells:
-        ref: "#4640"
-        reason: "a choice's feedbacks is one text, not a list"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (choose): p shows"
-            - "after step 2 (submit): p shows"
-            - "after step 3 (choose): p shows"
-            - "after step 4 (submit): p shows"
 ```

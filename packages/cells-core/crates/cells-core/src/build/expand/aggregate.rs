@@ -10,7 +10,7 @@
 use super::*;
 
 use crate::aggregate::{AggregateTree, Counter, Fill};
-use crate::components::{AggOp, Aggregate, Collection, Scored};
+use crate::components::{AggOp, Aggregate, ArgFrom, Collection, PropFrom, Scored};
 use crate::program::SymKind;
 
 /// Expand, aggregates: a collect's gathered children and count, credit and
@@ -123,23 +123,24 @@ impl<'c> Builder<'c> {
             let plans = self.compiled.plans;
             // Each a list of values, or of products where each iteration
             // holds several (ADR 0136).
-            let lists: Vec<(usize, Option<u8>, bool)> = plans.templates[inst.template.index()]
-                .plan(inst.elem)
-                .props
-                .iter()
-                .enumerate()
-                .filter_map(|(pi, p)| match p {
-                    Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Values { first },
-                        over: Collection::Iterations | Collection::Gathered,
-                    })) => Some((pi, *first, false)),
-                    Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Products,
-                        over: Collection::Iterations,
-                    })) => Some((pi, None, true)),
-                    _ => None,
-                })
-                .collect();
+            let lists: Vec<(usize, Option<u8>, Collection, bool)> = plans.templates
+                [inst.template.index()]
+            .plan(inst.elem)
+            .props
+            .iter()
+            .enumerate()
+            .filter_map(|(pi, p)| match p {
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::Values { first },
+                    over: over @ (Collection::Iterations | Collection::Gathered),
+                })) => Some((pi, *first, *over, false)),
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::Products,
+                    over: over @ Collection::Iterations,
+                })) => Some((pi, None, *over, true)),
+                _ => None,
+            })
+            .collect();
             // The components an iteration holds: its template's.
             let per = match plans.templates[inst.template.index()].row(inst.elem).body {
                 Body::Repeat { template } => plans.templates[template.index()]
@@ -149,7 +150,7 @@ impl<'c> Builder<'c> {
                     .count(),
                 _ => 1,
             };
-            for (pi, first, products) in lists {
+            for (pi, first, over, products) in lists {
                 // (expression, value) pairs (`SymKind::ListOfMath`).
                 let mut inputs: Vec<SlotId> = first
                     .map(|f| self.slot(c, usize::from(f)))
@@ -157,9 +158,11 @@ impl<'c> Builder<'c> {
                     .flat_map(|s| [s, s])
                     .collect();
                 for item in self.child_comps(c) {
-                    // A collect's copy reads its original's slots.
+                    // A collect's copy reads its original's slots; an
+                    // iteration's extend its own, which alias them, as the
+                    // template graph has it.
                     let item = match self.components.referent[item.index()] {
-                        r if r != CompIdx::NONE => r,
+                        r if r != CompIdx::NONE && over == Collection::Gathered => r,
                         _ => item,
                     };
                     let ty = self.components.component_type[item.index()];
@@ -226,17 +229,38 @@ impl<'c> Builder<'c> {
                     inputs.extend([pair.0, pair.1]);
                 }
                 let s = self.slot(c, pi);
-                let source = if inputs.len() > u8::MAX as usize {
+                let (kind, unit) = if products {
+                    let per = crate::limits::byte(per);
+                    (SymKind::ListOfProducts { per }, 2 * usize::from(per).max(1))
+                } else {
+                    (SymKind::ListOfMath, 2)
+                };
+                // More items than one instruction reads: lists of them,
+                // joined.
+                let most = u8::MAX as usize;
+                let chunk = most / unit * unit;
+                let source = if inputs.len() <= most {
+                    self.op_source(OpSpec::Sym(kind), &inputs)
+                } else if chunk == 0 || inputs.len() > 64 * chunk {
                     BuiltSource::Const(f64::NAN)
                 } else {
-                    let kind = if products {
-                        SymKind::ListOfProducts {
-                            per: crate::limits::byte(per),
-                        }
-                    } else {
-                        SymKind::ListOfMath
+                    let lists: Vec<SlotId> = inputs
+                        .chunks(chunk)
+                        .map(|some| {
+                            let list = self.op_slot(OpSpec::Sym(kind), some, inst.scope);
+                            self.derived.insert(list, crate::program::ValueType::Math);
+                            self.typed_slots
+                                .push((list, crate::program::ValueType::Math));
+                            list
+                        })
+                        .collect();
+                    let join = SymKind::ListJoin {
+                        n: crate::limits::byte(lists.len()),
+                        lists: u64::MAX,
+                        kinds: 0,
+                        writes: false,
                     };
-                    self.op_source(OpSpec::Sym(kind), &inputs)
+                    self.op_source(OpSpec::Sym(join), &lists)
                 };
                 let op = if products {
                     AggOp::Products
@@ -324,6 +348,14 @@ impl<'c> Builder<'c> {
             .collect()
     }
 
+    /// The components among `c`'s children but the setups, which are no
+    /// components of a wrapper (LISTS-2.4), as the template graph has it.
+    pub(in crate::build) fn shown_child_comps(&self, c: CompIdx) -> Vec<CompIdx> {
+        let mut all = self.child_comps(c);
+        all.retain(|&k| !self.components.component_type[k.index()].is_aside());
+        all
+    }
+
     /// Expand a collect: its children are copies of what it
     /// gathers, and its count is how many.
     pub(in crate::build) fn expand_collect(&mut self, comp: CompIdx) -> Result<()> {
@@ -370,8 +402,15 @@ impl<'c> Builder<'c> {
                 inst.scope,
                 0,
             );
-            self.copy_into(copy, c);
+            if self.components.component_type[c.index()] == component_type {
+                self.copy_into(copy, c);
+                // One of a list has rows of its own over its entries.
+                self.rows_of(copy, &[]);
+            } else {
+                self.math_of_row(copy, c, component_type);
+            }
             self.collect_style(copy, c, comp, inst);
+            self.collect_flags(copy, c, comp, inst);
             self.copy_children(copy, c, inst.scope);
             copies.push(copy);
         }
@@ -394,6 +433,77 @@ impl<'c> Builder<'c> {
         Ok(())
     }
 
+    /// Make `made`, what a collect of maths gathers for `row`, an entry of a
+    /// list of maths (`collect.list-entries`, #3849): a `<math>` (`ty`) of
+    /// the entry's value, hidden as the entry is, as the template graph
+    /// makes it.
+    fn math_of_row(&mut self, made: CompIdx, row: CompIdx, ty: ComponentType) {
+        let row_type = self.components.component_type[row.index()];
+        let held = self.slot(row, row_type.scalar_prop().expect("a value"));
+        let list = self.components.parent[row.index()];
+        let hide = (list != CompIdx::NONE)
+            .then(|| {
+                let shape = self.components.shape(list);
+                shape.entry_row()?;
+                let k = self.child_comps(list).iter().position(|&x| x == row)?;
+                let at = shape.row_own_hide_slot(self.slots().n_public(list), k + 1)?;
+                Some(self.slot(list, at))
+            })
+            .flatten();
+        self.components.component_type[made.index()] = ty;
+        self.components.referent[made.index()] = row;
+        self.allocate_slots(made, ty.prop_defs().len());
+        let (expr, value) = ty.math_ports().expect("a math's expression");
+        let missing = self.missing_slot();
+        self.typed_slots
+            .push((self.slot(made, expr), ValueType::Math));
+        for pi in 0..ty.prop_defs().len() {
+            let s = self.slot(made, pi);
+            let source = if pi == expr {
+                match self.value_type(held) {
+                    ValueType::Math => BuiltSource::Alias(held),
+                    _ => self.op_source(
+                        OpSpec::Sym(SymKind::NumberAsMath {
+                            writes: false,
+                            symbolic: false,
+                        }),
+                        &[held],
+                    ),
+                }
+            } else if pi == value {
+                let e = self.slot(made, expr);
+                self.op_source(OpSpec::Sym(SymKind::Evaluate), &[e])
+            } else if let PropFrom::Computed { op, args } = ty.prop_defs()[pi].from {
+                let inputs: Vec<SlotId> = args
+                    .iter()
+                    .map(|a| match *a {
+                        ArgFrom::Prop(p) => self.slot(made, usize::from(p)),
+                        ArgFrom::Const(k) => self.const_slot(k.value()),
+                    })
+                    .collect();
+                if let OpSpec::Sym(kind) = op
+                    && let Some(held) = match kind {
+                        k if k.makes_text() => Some(ValueType::Text),
+                        k if k.makes_math() => Some(ValueType::Math),
+                        _ => None,
+                    }
+                {
+                    self.derived.insert(s, held);
+                    self.typed_slots.push((s, held));
+                }
+                self.op_source(op, &inputs)
+            } else if let Some(h) = hide.filter(|_| Some(pi) == ty.prop_index("hide")) {
+                BuiltSource::Alias(h)
+            } else if Some(pi) == ty.prop_index("written") {
+                // It shows its `expr`.
+                BuiltSource::Const(f64::NAN)
+            } else {
+                BuiltSource::Alias(missing)
+            };
+            self.set_source(s, source);
+        }
+    }
+
     /// The collect's style number on its copy `copy` of `of`, where `of`
     /// writes none ([`Plans::collect_style_port`], as the template graph
     /// asks): its slot, or its constant where a pruned build gives the
@@ -401,6 +511,7 @@ impl<'c> Builder<'c> {
     fn collect_style(&mut self, copy: CompIdx, of: CompIdx, collect: CompIdx, inst: Instance) {
         let i = self.comp_instance[of.index()];
         if i.is_none() {
+            self.row_collect_style(copy, of, collect);
             return;
         }
         let source = self.instances[i.index()];
@@ -418,6 +529,62 @@ impl<'c> Builder<'c> {
         self.set_source(s, BuiltSource::Alias(around));
     }
 
+    /// The collect's style number on `copy`, what it gathers for `row`, an
+    /// entry of a list, which writes none of its own
+    /// (`collect.list-entries`), but where the entry takes one from what it
+    /// names. The template graph does the same.
+    fn row_collect_style(&mut self, copy: CompIdx, row: CompIdx, collect: CompIdx) {
+        let style = |b: &Self, c: CompIdx| b.components.component_type[c.index()].style_prop();
+        let (Some(pi), Some(at)) = (style(self, copy), style(self, collect)) else {
+            return;
+        };
+        if let Some(own) = style(self, row) {
+            let own = self.slot(row, own);
+            let missing = self.missing_slot();
+            if !matches!(self.sources[own.index()], BuiltSource::Alias(s) if s == missing) {
+                return;
+            }
+        }
+        if let Some(from) = self.slot_or_const(collect, at) {
+            let s = self.slot(copy, pi);
+            self.set_source(s, BuiltSource::Alias(from));
+        }
+    }
+
+    /// The collect's flags on its copy `copy` of `of`, where `of` writes
+    /// none ([`Plans::collect_flags`], as the template graph asks): each is
+    /// set while its source's or the collect's is, and holds the copy.
+    fn collect_flags(&mut self, copy: CompIdx, of: CompIdx, collect: CompIdx, inst: Instance) {
+        let i = self.comp_instance[of.index()];
+        if i.is_none() {
+            return;
+        }
+        let source = self.instances[i.index()];
+        for flag in self.compiled.plans.collect_flags(
+            self.compiled.dast,
+            (source.template, source.elem),
+            (inst.template, inst.elem),
+        ) {
+            let s = self.slot(copy, flag.port);
+            let set = match flag.of {
+                None => BuiltSource::Const(1.0),
+                Some(at) => {
+                    let (Some(own), Some(around)) = (
+                        self.slot_or_const(of, flag.port),
+                        self.slot_or_const(collect, at),
+                    ) else {
+                        continue;
+                    };
+                    self.op_source(OpSpec::Max, &[own, around])
+                }
+            };
+            self.set_source(s, set);
+            if let Some(spares) = flag.spares {
+                self.entry_flags.push((copy, s, spares));
+            }
+        }
+    }
+
     /// Give `copy`, a bare copy of collect `collect`, copies of what the
     /// collect gathered, as its children (CORE-REQUESTS row 97).
     pub(in crate::build) fn copy_gathered(
@@ -432,6 +599,7 @@ impl<'c> Builder<'c> {
             let made =
                 self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
             self.copy_into(made, c);
+            self.rows_of(made, &[]);
             self.copy_children(made, c, scope);
             entries.push(ChildEntry::comp(made));
         }
@@ -459,6 +627,7 @@ impl<'c> Builder<'c> {
             let made =
                 self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
             self.copy_into(made, c);
+            self.rows_of(made, &[]);
             self.copy_children(made, c, scope);
             entries.push(ChildEntry::comp(made));
         }

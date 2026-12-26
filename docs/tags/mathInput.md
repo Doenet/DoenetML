@@ -634,15 +634,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#3602, #3639"
-        reason: "the prefill is followed, but its value is not read again with the input's removeStrings, so the unit stays (#3602); a unit in a math input's content is a warning (#3639)"
-        fails:
-            - "after the load: shows"
-            - "after the load: p shows"
-            - 'unexpected warning cells-bad-math at "<mathInput name=\"pf\">$100</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -862,18 +853,6 @@ steps:
     - { do: editMath, name: mi, value: "xy", expect: { showsOf: [{ name: mi, shows: "[xy]" }, { name: mi2, shows: "[xy]" }, { name: mc, shows: "[3x + 1]" }, { name: p, shows: "3 x + 1|3 x|3 x + 1|3 x + 1|3 x + 1" }] } }
     - { do: typeMath, name: mi2, value: "qr", expect: { showsOf: [{ name: mi, shows: "[q r]" }, { name: mi2, shows: "[q r]" }, { name: mc, shows: "[q r]" }, { name: p, shows: "q r|q r - 1|q r|q r|q r" }] } }
     - { do: typeMath, name: mc2, value: "xy", expect: { showsOf: [{ name: mi, shows: "[x y]" }, { name: mc, shows: "[x y]" }, { name: p, shows: "x y|x y - 1|x y|x y|x y" }] } }
-expectedFailures:
-    cells:
-        ref: "#3821"
-        reason: "an entry doesn't reach a math nested in the bound one, so the box shows the value"
-        fails:
-            - "after step 2 (typeMath): mi shows"
-            - "after step 2 (typeMath): mi2 shows"
-            - "after step 2 (typeMath): mc shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): mi shows"
-            - "after step 3 (typeMath): mc shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1020,14 +999,6 @@ expectedFailures:
             - 'after step 1 (editMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-            - 'after step 1 (editMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
 ```
 
 ```yaml case
@@ -1150,28 +1121,6 @@ steps:
     - { do: typeMath, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
     - { do: typeMath, name: x, value: "1", expect: { shows: "[true] [1] [1] 1" } }
     - { do: reload, expect: { shows: "[true] [1] [1] 1" } }
-expectedFailures:
-    cells:
-        ref: "#4434"
-        reason: "the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
-        fails:
-            - "after step 9 (typeMath): shows"
-            - "after step 10 (setBoolean): shows"
-            - "after step 11 (editMath): shows"
-            - "after step 19 (typeMath): shows"
-            - "after step 20 (reload): shows"
-            - "after step 21 (setBoolean): shows"
-            - "after step 22 (editMath): shows"
-            - "after step 26 (reload): shows"
-            - "after step 27 (setBoolean): shows"
-            - "after step 42 (typeMath): shows"
-            - "after step 43 (setBoolean): shows"
-            - "after step 44 (editMath): shows"
-            - "after step 52 (typeMath): shows"
-            - "after step 53 (reload): shows"
-            - "after step 54 (setBoolean): shows"
-            - "after step 59 (reload): shows"
-            - "after step 58 (typeMath): shows"
 ```
 
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit
@@ -1650,13 +1599,6 @@ steps:
       name: mi
       value: 2y+1
       expect: { shows: "y [2 y + 1]" }
-expectedFailures:
-    cells:
-        ref: "#3601"
-        reason: "the input shows an empty box, and an entry does nothing"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1696,13 +1638,6 @@ steps:
       name: mi
       value: 2z
       expect: { shows: "x [2 z]" }
-expectedFailures:
-    cells:
-        ref: "#3607"
-        reason: "bindValueTo is used: the input shows x, and an entry writes m"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ## `<mathInput list>`
@@ -1793,12 +1728,6 @@ doenetML: <booleanInput name="b"/><mathInput name="mi" list="$b"/>
 expect:
     diagnostics:
         - { level: error, marks: list="$b", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3625"
-        reason: "no error: the input is made a plain one"
-        fails:
-            - 'after the load: no error at "list=\"$b\""'
 ```
 
 ```yaml case

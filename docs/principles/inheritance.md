@@ -791,32 +791,10 @@ expectedFailures:
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
     cells:
-        ref: "#4166, #3178"
-        reason: "a bare reference to a line in a math is refused, and there is no warning at a binding that can never write"
+        ref: "#4166"
+        reason: "an entry through a math reading a whole line changes nothing"
         fails:
-            - "after the load: hl shows"
-            - 'after the load: no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after the load: no warning at "<mathInput name=\"il\">$hl</mathInput>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - "after step 3 (typeMath): hl shows"
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - "after step 4 (typeMath): hk shows"
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
 ```
 
 ```yaml case
@@ -1894,12 +1872,6 @@ expect:
     shows: "[graph: point] (1, 2)"
     renders:
         Q: { kind: point, coords: [3, 4] }
-expectedFailures:
-    cells:
-        ref: "#3944"
-        reason: "$P.coords of a hidden point is hidden with it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4547,12 +4519,6 @@ expectedFailures:
             - "after the load: $g3.fixed is"
             - "after step 1 (drag): renders A: coords"
             - "after step 1 (drag): renders g3.A: coords"
-    cells:
-        ref: "#3204"
-        reason: "the point in g3 reports fixed false and is drawn movable; the drag is refused"
-        fails:
-            - "after the load: renders g3.A: movable"
-            - "after the load: $g3.A.fixed is"
 ```
 
 ```yaml case
@@ -4668,13 +4634,6 @@ steps:
       expect:
           showsOf:
               - { name: v, shows: "true true|true false|false true|true true|true true|true true|true true true true true true" }
-expectedFailures:
-    cells:
-        ref: "#4746"
-        reason: "an extend of a list is not fixed by the fixed paragraph, or the location-fixed group, it sits in"
-        fails:
-            - 'after the load: v shows'
-            - 'after step 1 (setBoolean): v shows'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
@@ -4790,16 +4749,6 @@ steps:
       name: h2
       value: true
       expect: { shows: "[false] [true] [-3] a: dog a1: dog b: b1:" }
-expectedFailures:
-    cells:
-        ref: "#3871"
-        reason: "a tag made from a hidden conditional doesn't take its hide, and shows what the case shows"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 5 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -4936,13 +4885,6 @@ doenetML: |
     <p><select name="s1"><option><text>a</text></option><option><text>b</text></option></select>, <select name="s2" hide><option><text>c</text></option><option><text>d</text></option></select></p>
     <p>$s1, $s2</p>
 expect: { shows: "«a», «a»," }
-expectedFailures:
-    cells:
-        ref: "#3897"
-        reason: "$s2 shows the hidden select's pick"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -4966,17 +4908,6 @@ steps:
     - { do: setBoolean, name: h1, value: true, expect: { shows: "[true] [true] , ," } }
     - { do: setBoolean, name: h2, value: false, expect: { shows: "[true] [false] , «d» , «d»" } }
     - { do: setBoolean, name: h1, value: false, expect: { shows: "[false] [false] «c», «d» «c», «d»" } }
-expectedFailures:
-    cells:
-        ref: "#3897"
-        reason: "$c and $d show their selects' picks whatever the selects' hide"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after step 1 (setBoolean) (variant 1): shows"
-            - "after step 2 (setBoolean) (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after step 1 (setBoolean) (variant 2): shows"
-            - "after step 2 (setBoolean) (variant 2): shows"
 ```
 
 ```yaml case
@@ -4999,12 +4930,6 @@ doenetML: |
     <p>[$m] [$t] [$grp] [$sel] [$rep] [$cc] [$sfs] [$seq]</p>
     <p>[<group extend="$grp"/>] [<group copy="$grp"/>] [<text extend="$sel"/>] [<text copy="$sel"/>]</p>
 expect: { shows: "a [] [] [] [] [] [] [] [] [] [] [] []" }
-expectedFailures:
-    cells:
-        ref: "#3897, #3015"
-        reason: "$sel and the texts made from it show the hidden pick; $cc is refused (cells-banned), an error box"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5072,12 +4997,6 @@ steps:
       name: h
       value: false
       expect: { shows: "[false] s1 s2 s1 s1 s1 s1 [s1] [s1] [] [s1] [s1] [s1] [w] [t] [s1]" }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "a <group> made from a select is refused (cells-uncopyable-type), an error box, so $x2.tin is unknown"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5123,15 +5042,6 @@ steps:
       name: h
       value: false
       expect: { shows: "[false] [] [], [] [] [] [[] []]" }
-expectedFailures:
-    cells:
-        ref: "#4586"
-        reason: "a bare reference to an iteration of several is refused (cells-ambiguous-iteration)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "$r[1]"'
 ```
 
 ```yaml case
@@ -5154,12 +5064,6 @@ steps:
           shows: "[false] hi [] hi more"
           references:
               - { ref: $c.text, value: a hi b }
-expectedFailures:
-    cells:
-        ref: "#4585"
-        reason: "the choice's text includes the hidden reference: a hi b"
-        fails:
-            - 'after the load: $c.text is'
 ```
 
 ```yaml case
@@ -5383,14 +5287,6 @@ steps:
               g2.A: { coords: [3, 4] }
               g3.A: { coords: [1, 2] }
               g4.A: { coords: [9, 0] }
-expectedFailures:
-    cells:
-        ref: "#3843"
-        reason: "the copy of g2 reports fixed, but the point it shows isn't fixed: drawn movable, and it drags"
-        fails:
-            - "after the load: renders g3.A: movable"
-            - "after step 2 (drag): renders g3.A: coords"
-            - "after step 3 (drag): renders g3.A: coords"
 ```
 
 ```yaml case
@@ -5736,17 +5632,6 @@ doenetML: |
     <p><math extend="$b.value"/>|<math extend="$z.value"/></p>
     <p><math copy="$a.value"/>|<math copy="$a.value" displayDigits="5"/>|<math copy="$b.value"/>|<math copy="$z.value"/>|<math copy="$z.value" displaySmallAsZero="true"/></p>
 expect: { shows: "8.5204|1.54 10^{-17} 8.5|8.5204|8.5204|1.54 10^{-17}|0" }
-expectedFailures:
-    cells:
-        ref: "#3477"
-        reason: "a copy of a math's value as a math is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$a.value\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$a.value\" displayDigits=\"5\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$z.value\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$z.value\" displaySmallAsZero=\"true\"/>"'
 ```
 
 ```yaml case
@@ -5756,13 +5641,6 @@ doenetML: |
     <setup><math name="b" displayDecimals="4">8.5203845251</math><math name="z" displaySmallAsZero="false">0.000000000000000015382487</math></setup>
     <p><math extend="$b.value" displayDecimals="6"/>|<math extend="$z.value" displaySmallAsZero="true"/></p><p><math copy="$b.value" displayDecimals="6"/></p>
 expect: { shows: "8.520385|0 8.520385" }
-expectedFailures:
-    cells:
-        ref: "#3477"
-        reason: "a copy of a math's value as a math is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\" displayDecimals=\"6\"/>"'
 ```
 
 ```yaml case
@@ -5795,18 +5673,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#2987, #4378"
-        reason: "a number entry's math property, $nl[2].math, is refused as too deep, and $ev.number is an unknown property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$nl[2].math"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
-            - "after step 1 (typeMath): shows"
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$nl[2].math"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
 ```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
@@ -6124,13 +5990,6 @@ expectedFailures:
 name: a label child that is empty or hidden is the label, not the name, whatever labelIsName says
 doenetML: <graph><point name="Pa" labelIsName><label><m></m></label></point><point name="Pb" labelIsName><label hide>H</label></point></graph><p name="p">[$Pa.label] [$Pb.label]</p>
 expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { Pa: { label: "" }, Pb: { label: "" } } }
-expectedFailures:
-    cells:
-        ref: "#4376"
-        reason: "an empty math is drawn as LaTeX's delimiters, and hide on a label is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders Pa: label"
 ```
 
 ```yaml case
@@ -6146,12 +6005,6 @@ expect: { showsOf: [{ name: p, shows: "[T]" }] }
 steps:
     - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "[]" }] } }
     - { do: setBoolean, name: h, value: false, expect: { showsOf: [{ name: p, shows: "[T]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4376"
-        reason: "hide on a label is refused"
-        fails:
-            - "after step 1 (setBoolean): p shows"
 ```
 
 ```yaml case

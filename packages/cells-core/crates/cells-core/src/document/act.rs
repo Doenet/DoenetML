@@ -70,6 +70,13 @@ impl ActionView<'_> {
         self.doc.cells[self.doc.comp_cells(self.comp)[prop].index()]
     }
 
+    /// What a submission takes of response prop `prop`
+    /// (`Document::submitted_value`).
+    pub fn submitted_value(&self, prop: usize) -> f64 {
+        self.doc
+            .submitted_value(self.doc.comp_cells(self.comp)[prop])
+    }
+
     /// The text a text prop holds, or "" when it holds none.
     pub fn text(&self, prop: usize) -> String {
         self.doc.text_value(self.doc.comp_cells(self.comp)[prop])
@@ -284,6 +291,31 @@ impl ActionView<'_> {
             stack[at..].reverse();
         }
         out
+    }
+
+    /// Whether response `r` holds something entered (ANSWERS-1.9): a math
+    /// not wholly blank, a list input's with an entry, a text not empty; a
+    /// boolean always does.
+    pub(crate) fn holds_entry(&self, r: CompIdx) -> bool {
+        use crate::program::ValueType;
+        let Some(submit) = self.doc.component_type(r).def().submit else {
+            return false;
+        };
+        let live = self.doc.comp_cells(r)[submit.response];
+        match self.doc.value_types[live.index()] {
+            ValueType::Number => true,
+            ValueType::Text => !self.doc.text_value(live).trim().is_empty(),
+            ValueType::Math => {
+                let v = self.doc.submitted_value(live);
+                !v.is_nan()
+                    && self
+                        .doc
+                        .math
+                        .engine
+                        .list_count(crate::sym::Handle::from_value(v))
+                        > 0
+            }
+        }
     }
 
     /// The responses below the component that are not its children: an
@@ -618,7 +650,7 @@ impl Document {
         let unsubmitted = |doc: &Self, a: CompIdx| {
             doc.answer_responses(a).iter().any(|&(live, submitted)| {
                 changed.contains(&live)
-                    && doc.cells[live.index()].to_bits() != doc.cells[submitted.index()].to_bits()
+                    && doc.submitted_value(live).to_bits() != doc.cells[submitted.index()].to_bits()
             })
         };
         let answers: Vec<CompIdx> = (0..self.n_components())
@@ -1066,7 +1098,26 @@ impl Document {
     /// a reload, after which nothing is being edited, and after a
     /// rebuild, which withholds inputs or shows them again.
     pub(crate) fn enter_edits(&mut self, out: &mut TickOutcome, all: bool) {
-        let inputs = self.built.edit_inputs.get_or_init(|| {
+        let inputs = self.edit_inputs();
+        if inputs.is_empty() {
+            return;
+        }
+        self.drop_replaced_edits(&inputs, false);
+        let pending: Vec<CompIdx> = inputs
+            .into_iter()
+            .filter(|&c| self.edit_pending(c) && (all || self.out_of_sight(c)))
+            .collect();
+        for c in pending {
+            // The document enters it, not the reader: a disabled input
+            // takes it.
+            let entered = self.act_at(c, "updateValue", &[], 1, true);
+            fold(out, entered);
+        }
+    }
+
+    /// The inputs that keep an edit not entered.
+    fn edit_inputs(&self) -> Vec<CompIdx> {
+        let made = self.built.edit_inputs.get_or_init(|| {
             (0..self.built.n_components())
                 .map(|i| CompIdx::new(i as u32))
                 .filter(|&c| {
@@ -1076,19 +1127,84 @@ impl Document {
                 })
                 .collect()
         });
-        if inputs.is_empty() {
-            return;
+        made.clone()
+    }
+
+    /// Enter every edit of a state just restored (SAVING-2.4). Each saved
+    /// was over its input's value, a replaced one's base being -1, and that
+    /// value may have an id of its own in this session: its base is the
+    /// value now.
+    pub(super) fn enter_restored_edits(&mut self) {
+        let inputs = self.edit_inputs();
+        self.drop_replaced_edits(&inputs, true);
+        self.enter_edits(&mut TickOutcome::default(), true);
+    }
+
+    /// Of `inputs`, drop each edit typed over a value that is no longer the
+    /// input's: a change from elsewhere replaced it, and it is gone whatever
+    /// the value becomes after (INTERACTION-1.8, #4434). Its base is -1,
+    /// which no value is, as an entry leaves it. Nothing reads the
+    /// difference now: the input shows its value since the change.
+    ///
+    /// A value written again as it was, a text or a math with an id of its
+    /// own (ADR 0121), is no change: the edit is over it. With `restored`,
+    /// each edit is.
+    fn drop_replaced_edits(&mut self, inputs: &[CompIdx], restored: bool) {
+        let mut kept = false;
+        for &c in inputs {
+            let ty = self.component_type(c);
+            let entered = ty.prop_index("expr").or_else(|| ty.prop_index("value"));
+            let cells = self.comp_cells(c);
+            let cell = |i: Option<usize>| i.and_then(|i| cells.get(i)).copied();
+            let (Some(base), Some(value)) = (cell(ty.prop_index("immediateBase")), cell(entered))
+            else {
+                continue;
+            };
+            let at = |cell: CellIdx| self.cells.get(cell.index()).copied();
+            // A blank is typed over as any NaN: a request keeps no NaN's
+            // bits (#3695).
+            let same = |a: f64, b: f64| {
+                let math = crate::program::symbolic_handle;
+                a == b
+                    || (a.is_nan()
+                        && b.is_nan()
+                        && (math(a) == math(b) || math(a).is_none() || math(b).is_none()))
+            };
+            if let (Some(over), Some(now)) = (at(base), at(value))
+                && over != -1.0
+                && self.is_essential(base)
+                && !same(over, now)
+            {
+                let again = restored || self.same_content(base, value);
+                kept |= again;
+                self.built.cells[base.index()] = if again { now } else { -1.0 };
+            }
         }
-        let pending: Vec<CompIdx> = inputs
-            .clone()
-            .into_iter()
-            .filter(|&c| self.edit_pending(c) && (all || self.out_of_sight(c)))
-            .collect();
-        for c in pending {
-            // The document enters it, not the reader: a disabled input
-            // takes it.
-            let entered = self.act_at(c, "updateValue", &[], 1, true);
-            fold(out, entered);
+        // Each edit kept shows again.
+        if kept {
+            self.recompute();
+        }
+    }
+
+    /// Whether `value` holds the text, or the math as written, of `base`,
+    /// an edit's base.
+    fn same_content(&self, base: CellIdx, value: CellIdx) -> bool {
+        use crate::program::ValueType;
+        let at = |c: CellIdx| self.cells.get(c.index()).copied().filter(|v| !v.is_nan());
+        let (Some(over), Some(now)) = (at(base), at(value)) else {
+            return false;
+        };
+        match self.value_types.get(value.index()) {
+            // A typed text its owner has replaced since is no text now.
+            Some(ValueType::Text) => {
+                let was = self.text_of(over);
+                was.is_some() && was == self.text_of(now)
+            }
+            Some(ValueType::Math) => {
+                let text = |v| self.math.engine.text(crate::sym::Handle::from_value(v));
+                text(over) == text(now)
+            }
+            _ => false,
         }
     }
 

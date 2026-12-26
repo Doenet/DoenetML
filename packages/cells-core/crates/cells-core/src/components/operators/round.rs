@@ -108,7 +108,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let num_decimals =
         Wire::attr(attr::numDecimals, attrs.numDecimals).unwrap_or(Wire::constant(0.0));
-    let num_digits = Wire::attr(attr::numDigits, attrs.numDigits).unwrap_or(Wire::absent());
+    let num_digits = Wire::attr(attr::numDigits, attrs.numDigits).unwrap_or(Wire::missing());
     let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
     over_math::plan_one_input(
         ctx,

@@ -5,6 +5,7 @@ use super::chem;
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::operators::over_math;
 use crate::components::values::math::wiring_of_type;
 use crate::error::{Error, Result};
 use crate::program::Post;
@@ -44,6 +45,12 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        // Whether its value is compared in any order, as a `<math>`'s: as
+        // written, else not given (#2866).
+        unordered: display,
+        // Its `assumptions` as written, else the blank; made only where
+        // read (ADR 0127).
+        assumptions: by_planner { derived, expr_of: assumptions },
         // Where it is drawn in a graph, as a `<math>` is (#2866).
         ..anchor
     }
@@ -53,6 +60,14 @@ component! {
     // How it is typeset, inline or display: its view's, as a `<math>`'s
     // (#2866).
     presentation { renderMode }
+    // A `<math>`'s that change nothing of a configuration. Its `simplify`
+    // and `expand` are refused: they would multiply its orbitals.
+    attributes {
+        unordered: Flag(false),
+        createVectors: On,
+        createIntervals: On,
+        assumptions: Math,
+    }
     children: Math,
     planner: Plan(plan),
 }
@@ -65,9 +80,14 @@ fn settled_type(_: &[Token]) -> ComponentType {
 /// A configuration that `extend="$x.prop"` makes of the value: expression
 /// `id`, as a math's.
 fn extended(id: ExprId, _: crate::program::Post) -> Vec<Source> {
-    wiring_of_type(ComponentType::ElectronConfiguration, id, Post::None)
-        .finish()
-        .0
+    wiring_of(id).finish().0
+}
+
+/// Its wiring over expression `id`, with no `assumptions`.
+fn wiring_of(id: ExprId) -> ElemWiring {
+    let mut wiring = wiring_of_type(ComponentType::ElectronConfiguration, id, Post::None);
+    wiring.set_planned([(Props::PORTS.assumptions, Wire::absent())]);
+    wiring
 }
 
 /// A math cell of its children, as written.
@@ -77,11 +97,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "<electronConfiguration> written as a tuple".into(),
         ));
     };
-    Ok(wiring_of_type(
-        ComponentType::ElectronConfiguration,
-        id,
-        Post::None,
-    ))
+    let attrs = Attrs::of(ctx.record());
+    let mut wiring = wiring_of(id);
+    let assumptions = attrs.assumptions.as_deref();
+    let (_, prop) =
+        over_math::assuming(ctx, &mut wiring, assumptions, None, false, Wire::absent())?;
+    wiring.set_planned([(Props::PORTS.assumptions, prop)]);
+    Ok(wiring)
 }
 
 #[cfg(all(test, feature = "testing"))]

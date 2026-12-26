@@ -346,7 +346,9 @@ impl SourceReader<'_> {
     /// function one name with no prop or index, and every element of that
     /// name a `<function>` with none of the attributes that make one other
     /// than a plain formula, symbolic, its variables written out, none a
-    /// module's attribute. Any other evaluation in a value position is
+    /// module's attribute, and its formula reading no element that may hold
+    /// more than a number ([`Self::reads_numbers`]). Any other evaluation
+    /// in a value position is
     /// built as an `<evaluate>`, its value read as a leaf: right for any
     /// function, so a plain one judged otherwise costs only a component.
     pub(in crate::compile) fn evaluation_inlines(&self, n: NodeId) -> bool {
@@ -396,12 +398,47 @@ impl SourceReader<'_> {
             if !symbolic || !literal_variables {
                 return false;
             }
-            if self.declared_by_module(k) {
+            if self.declared_by_module(k) || !self.reads_numbers(d.children(k)) {
                 return false;
             }
             found = true;
         }
         found
+    }
+
+    /// Whether the elements written in the math text `nodes`, and those it
+    /// names by one name, hold numbers, as far as their tags tell. Any
+    /// other (a `<derivative>`, a math, an input of one, an evaluation) may
+    /// hold the variable of the function whose formula it is in, or have
+    /// no value but at a number. What its name does not tell (a prop, an
+    /// entry) is taken for a number, and refused where it is none.
+    fn reads_numbers(&self, nodes: &[NodeId]) -> bool {
+        let d = self.dast;
+        let holds = |k: NodeId| {
+            ComponentType::from_tag(d.str(k)).is_none_or(|ty| {
+                crate::components::PropType::Is(ty).value_kind()
+                    == Some(crate::compile::api::ValueKind::Number)
+                    && !matches!(d.str(k), "derivative" | "sign")
+            })
+        };
+        nodes.iter().all(|&n| match d.kind(n) {
+            NodeKind::Element => self.is_not_content(n) || holds(n),
+            NodeKind::Macro => {
+                let &[name] = d.macro_path(n) else {
+                    return true;
+                };
+                let name = d.strings.get(name);
+                d.macro_has_index(n)
+                    || NodeId::below(d.len())
+                        .filter(|&k| d.kind(k) == NodeKind::Element)
+                        .filter(|&k| {
+                            d.attr_peek(k, "name")
+                                .is_some_and(|a| self.attr_text(a).as_deref() == Some(name))
+                        })
+                        .all(holds)
+            }
+            _ => true,
+        })
     }
 
     /// Whether element node `k` is a child of a `<moduleAttributes>`: a
@@ -487,7 +524,9 @@ impl SourceReader<'_> {
         context: &str,
     ) -> Result<RefId> {
         if self.dast.kind(n) != NodeKind::Element {
-            return self.plan_ref(ar, t, scope, n);
+            let p = self.plan_ref(ar, t, scope, n)?;
+            self.name_chosen(ar, t, p);
+            return Ok(p);
         }
         let tag = self.dast.str(n);
         match self.value_elem(t, n) {
@@ -511,21 +550,49 @@ impl SourceReader<'_> {
     /// stands for no value: `doenet-e0100` at it, naming the tag it is
     /// written in (REFERENCES-1.11), and true.
     pub(in crate::compile) fn report_input_in_value(&self, ar: &mut Arenas, n: NodeId) -> bool {
-        let d = self.dast;
-        let Some(input) = ComponentType::from_tag(d.str(n)).filter(|c| c.is_input()) else {
+        let Some(error) = self.input_in_value(n) else {
             return false;
         };
-        let parent = NodeId::below(d.len())
-            .find(|&p| d.kind(p) == NodeKind::Element && d.children(p).contains(&n))
-            .map_or("", |p| d.str(p));
-        ar.error_at(
-            n,
-            &Error::InputNotShown {
-                input: input.tag().into(),
-                tag: parent.into(),
-            },
-        );
+        ar.error_at(n, &error);
         true
+    }
+
+    /// The error of an element whose content, `nodes`, is an input and
+    /// nothing else (REFERENCES-1.11): it has no value of its own, and its
+    /// error is at the input.
+    pub(in crate::compile) fn only_an_input(&self, nodes: &[NodeId]) -> Option<Error> {
+        let &[n] = nodes else {
+            return None;
+        };
+        if self.dast.kind(n) != NodeKind::Element {
+            return None;
+        }
+        Some(Error::AtNode {
+            mark: n,
+            error: Box::new(self.input_in_value(n)?),
+        })
+    }
+
+    /// The error of element `n`, written where a value is read, when it is
+    /// an input.
+    pub(in crate::compile) fn input_in_value(&self, n: NodeId) -> Option<Error> {
+        let d = self.dast;
+        let input = ComponentType::from_tag(d.str(n)).filter(|c| c.is_input())?;
+        // The tag that reads values: a `<group>` around the input is read
+        // as what it holds.
+        let holding = |n: NodeId| {
+            NodeId::below(d.len())
+                .find(|&p| d.kind(p) == NodeKind::Element && d.children(p).contains(&n))
+        };
+        let mut parent = holding(n);
+        while let Some(p) = parent.filter(|&p| d.str(p) == "group") {
+            parent = holding(p);
+        }
+        let parent = parent.map_or("", |p| d.str(p));
+        Some(Error::InputNotShown {
+            input: input.tag().into(),
+            tag: parent.into(),
+        })
     }
 
     /// Whether node `n` (a `$ref`, or an element in a value position)

@@ -16,6 +16,25 @@ use crate::limits::MAX_CASES;
 /// branches are templates of their own. Never reads another element's plan (ADR
 /// 0029).
 impl<'a> Planning<'a> {
+    /// The `hide` of the choice that choice `e` of template `t` is made
+    /// from; None for one made from none, or from a property.
+    fn referent_hide(&mut self, t: TemplateId, e: ElemId) -> Result<Option<RefId>> {
+        let row = self.rd.own_row(t, e);
+        let (own, extend) = (row.node, row.extend);
+        let Some(p) = extend.filter(|_| own != NodeId::NONE) else {
+            return Ok(None);
+        };
+        if self.ar.refs[p.index()].prop.is_some() {
+            return Ok(None);
+        }
+        let Some(prop) = self.rd.prop_named(&self.ar, t, p, "hide")? else {
+            return Ok(None);
+        };
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.prop = Some(prop);
+        Ok(Some(self.ar.push_ref(plan)))
+    }
+
     /// A choice's props: a select's `hide`; for a reactive choice also a
     /// hidden port per case condition (an else is a constant 1) and
     /// `choice`, the first of them that holds.
@@ -58,7 +77,12 @@ impl<'a> Planning<'a> {
             let mut wiring = ElemWiring::of(own_type);
             // The item of a repeat over content is never drawn itself
             // (ADR 0144).
-            let hide = Source::constant(if by_iteration { 1.0 } else { 0.0 });
+            // Another is hidden as the one it follows is (INHERITANCE-2.4).
+            let hide = match self.referent_hide(t, e)? {
+                _ if by_iteration => Source::constant(1.0),
+                Some(p) => Source::reference(p),
+                None => Source::constant(0.0),
+            };
             let at = conditional_content::Props::PORTS;
             let zero = wiring.hidden(Source::constant(0.0));
             wiring.set_public_sources(conditional_content::Props {
@@ -97,7 +121,12 @@ impl<'a> Planning<'a> {
                 self.rd
                     .plan_value(&mut self.ar, t, scope, "hide", d.attr_children(a), None)?
             }
-            None => Source::constant(0.0),
+            // Made from another (`$s`, `<select extend="$s"/>`), it is
+            // hidden as that one is (INHERITANCE-2.4, #3897).
+            None => match self.referent_hide(t, e)? {
+                Some(p) => Source::reference(p),
+                None => Source::constant(0.0),
+            },
         };
         if !self.rd.choice(cid).reactive {
             // `numToSelect` after `hide`: a document constant the check
@@ -108,20 +137,24 @@ impl<'a> Planning<'a> {
             // referent.
             let made_again = self.rd.own_row(t, e).source != NodeId::NONE
                 && d.attr_peek(node, "numToSelect").is_none();
-            let num = match d.attr(node, "numToSelect") {
-                None if made_again && let Some(n) = self.rd.choice(cid).num_to_select => {
-                    Source::constant(f64::from(n))
-                }
-                Some(a) => {
-                    match self
-                        .rd
-                        .plan_scalar(&mut self.ar, t, scope, d.attr_children(a))?
-                    {
-                        Source::Leaf(Leaf::Given(v)) => Source::constant(v),
-                        num => num,
+            let (settled, taken) = {
+                let def = self.rd.choice(cid);
+                (def.num_to_select, def.count_at)
+            };
+            let num = match (d.attr(node, "numToSelect"), settled) {
+                (None, Some(n)) if made_again => Source::constant(f64::from(n)),
+                (own, _) => match own.or(taken.filter(|_| made_again)) {
+                    Some(a) => {
+                        match self
+                            .rd
+                            .plan_scalar(&mut self.ar, t, scope, d.attr_children(a))?
+                        {
+                            Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
+                            num => num,
+                        }
                     }
-                }
-                None => Source::constant(1.0),
+                    None => Source::constant(1.0),
+                },
             };
             let mut props = prop::select::Props {
                 hide,
@@ -187,7 +220,7 @@ impl<'a> Planning<'a> {
         // first, and kept through a reload.
         let updates_with = d.attr(node, "updateWith").is_some();
         let choice = if updates_with {
-            Source::Leaf(Leaf::Given(0.0))
+            Source::given(0.0)
         } else {
             Source::own(first)
         };

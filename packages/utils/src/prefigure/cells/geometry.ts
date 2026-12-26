@@ -234,6 +234,41 @@ function conditionBounds(condition: unknown): {
 }
 
 /**
+ * Whether each gap between an `or` condition's parts is in the domain of an
+ * earlier piece: then the parts are what of one domain the earlier pieces
+ * leave, not pieces of their own.
+ */
+function gapsTakenEarlier(
+    parts: unknown[],
+    earlier: [unknown, unknown][],
+    constant: (tree: unknown) => number,
+): boolean {
+    const numeric = (condition: unknown) => {
+        const b = conditionBounds(condition);
+        return b === null ? null : { lo: constant(b.lo), hi: constant(b.hi) };
+    };
+    const ranges = parts.map(numeric);
+    if (ranges.some((r) => r === null || Number.isNaN(r.lo + r.hi))) {
+        return true;
+    }
+    const sorted = (ranges as { lo: number; hi: number }[]).sort(
+        (a, b) => a.lo - b.lo,
+    );
+    const taken = earlier
+        .map(([, condition]) =>
+            condition === true
+                ? { lo: -Infinity, hi: Infinity }
+                : numeric(condition),
+        )
+        .filter((r): r is { lo: number; hi: number } => r !== null);
+    for (let i = 0; i + 1 < sorted.length; i++) {
+        const [gapLo, gapHi] = [sorted[i].hi, sorted[i + 1].lo];
+        if (!taken.some((r) => r.lo <= gapLo && r.hi >= gapHi)) return false;
+    }
+    return true;
+}
+
+/**
  * A formula definition whose formula is a piecewise function's cases
  * (`["piecewise", ["tuple", expr, condition], ...]`, as the cells core
  * writes a `<piecewiseFunction>`), made the JS core's `piecewise`
@@ -266,6 +301,7 @@ function piecewiseDefinition(definition: unknown): unknown {
     };
     const children: unknown[] = [];
     const domains: unknown[] = [];
+    const pieces: [unknown, unknown][] = [];
     for (const piece of d.formula.slice(1)) {
         if (
             !Array.isArray(piece) ||
@@ -275,6 +311,21 @@ function piecewiseDefinition(definition: unknown): unknown {
             return definition;
         }
         const [, formula, condition] = piece;
+        // The cells core writes as one case on the union of their domains
+        // both what of one piece's domain no earlier piece takes and pieces
+        // of one formula. The first is the piece as the JS core has it (the
+        // hull, `conditionBounds`); the second a piece each.
+        if (
+            Array.isArray(condition) &&
+            condition[0] === "or" &&
+            !gapsTakenEarlier(condition.slice(1), pieces, constant)
+        ) {
+            for (const part of condition.slice(1)) pieces.push([formula, part]);
+        } else {
+            pieces.push([formula, condition]);
+        }
+    }
+    for (const [formula, condition] of pieces) {
         if (condition === true) {
             children.push({
                 functionType: "formula",

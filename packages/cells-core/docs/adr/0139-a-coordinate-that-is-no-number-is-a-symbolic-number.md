@@ -139,3 +139,63 @@ operator. The cells are roots of reclamation like every other cell (ADR
 0142), and a touched one saves as kind `"s"` (decision 7).
 `tests/symbolic_entry.rs` pins the single input, the list and the point
 lists.
+
+## Amendment (2026-12-24): a point that is one math, whole (#4070)
+
+A vertex, an endpoint, a through point or a center written as a symbol
+(`through="A B"`, `center="A"`) is no pair, and the spec keeps its math:
+`$l.points[1]` is `A`, not `(A, ＿)`, with no diagnostic. Its x cell holds the
+symbolic number of `A`, as decision 1 has it, and its y cell holds `WHOLE`, a
+second payload beside the missing one (ADR 0046): `is_missing` answers true
+for it, so whatever computes, draws or tests a coordinate sees a blank, and
+only what shows the point as math asks `is_whole(x, y)` and shows x's math
+alone (`rendered_text`, `point_latex`, `coords`, a tuple made of the pair, a
+template that reads both). A point whose x is no symbolic number is never
+whole, so a write to either coordinate makes it an ordinary point again.
+
+A number written where a point goes stays an error (`vertices="(1,2) 3"`),
+and its point is blank. `cells-point-not-numerical` is gone.
+`tests/whole_math_point.rs` pins it.
+
+## Amendment (2026-12-24): a lowered math read as math keeps its written form
+
+A math lowered to a number, read as math by a list or a math input, showed
+its number: `<list type="math">$m</list>` with `m` written `2/4` gave `0.5`,
+and `<mathInput>$a+1</mathInput>` gave `4`. The spec has it as written
+(math.content, VALUES-1.1, mathInput.child-formula).
+
+1. **`NumberAsWritten { symbolic }`** (value, written, expression) takes
+   the place of `NumberAsMath` there (`PlanCtx::lowered_math`). It shows
+   the first of the last two that is math while that evaluates to the
+   value, else the value, so `7` typed over `2/4` shows `7`. The request
+   reaches its source along one path, the value (`reads_fallback`).
+2. **A request** that is a number runs back through the chain's scalar
+   inverses, as before. Math that is no number runs back through the
+   formula's template: `y` typed in `<mathInput>$a+1</mathInput>` asks `a`
+   for `y - 1`. As in "a lowered math takes a symbolic entry", point 2,
+   only a math keeps it, and a `<number>` refuses it.
+
+`tests/written_form.rs` pins these.
+3. **Math that reads such a math holds it as written too**: `<math>$q+x</math>`
+   with `q` written `$n^2` is `2^2 + x`, and so are `<math>$q</math>`,
+   `$q.value`, a `<sum>`'s operands and an extend's copy
+   (`Builder::lowered_form`, the template graph's of the same name). What
+   computes with it reads its number, as before. `isNumber` reads the text
+   (VALUES-2.9).
+4. **The text is bounded** (`MAX_WRITTEN_DEPTH`, `MAX_WRITTEN_NODES`): each
+   math that reads another adds a level, and one that reads it twice
+   doubles it, so a chain of a thousand overflowed the stack where its
+   numbers cost nothing. Past the bound the operator gives the number,
+   the same value.
+5. **Not yet**: an entry of a tuple (`($q, 1)`) is still its number (#3163).
+
+## Amendment (2026-12-25): a math that holds a blank (#4478)
+
+A coordinate computed from an empty input, `(1, $mi + 2)`, is the math
+`＿ + 2`: a math holds a blank as a part (VALUES-2.3). Its symbolic number
+has a bit more set, so what computes with it (`is_blank_number`) gives a
+blank, where a symbol gives the plain NaN: `<number>$P.y</number>` is `＿`.
+A coordinate that is the blank alone stays the missing value. The two
+points of a tail and a displacement (`VecOp::Pair`) are blank coordinate by
+coordinate, and a text or a list written with a symbolic coordinate holds
+its math.

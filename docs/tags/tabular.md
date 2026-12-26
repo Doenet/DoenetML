@@ -674,12 +674,6 @@ expect:
         - { ref: $t.numColumns, value: 1 }
     diagnostics:
         - { level: warning, marks: '<column hAlign="end"><cell>X</cell></column>', code: doenet-w0266 }
-expectedFailures:
-    cells:
-        ref: "#4024"
-        reason: "no warning at the column"
-        fails:
-            - 'after the load: no warning at "<column hAlign=\"end\"><cell>X</cell></column>"'
 ```
 
 ```yaml case
@@ -712,7 +706,7 @@ expectedFailures:
             - 'after step 1 (setBoolean): no info at "<column><conditionalContent'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0266 at "<column><conditionalContent'
     cells:
-        ref: "#4024"
+        ref: "#4024, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "no diagnostic for the cells of a column"
         fails:
             - 'after step 1 (setBoolean): no info at "<column><conditionalContent'
@@ -761,13 +755,6 @@ expectedFailures:
             - 'after the load: no warning at "rowNum=\"5\""'
             - 'after the load: no warning at "colNum=\"3\""'
             - 'after the load: no warning at "rowNum=\"2\""'
-    cells:
-        ref: "#4037"
-        reason: "no warning at an ignored rowNum or colNum"
-        fails:
-            - 'after the load: no warning at "rowNum=\"5\""'
-            - 'after the load: no warning at "colNum=\"3\""'
-            - 'after the load: no warning at "rowNum=\"2\""'
 ```
 
 ```yaml case
@@ -791,13 +778,6 @@ expect:
         - { level: warning, marks: rowNum="2" }
 expectedFailures:
     js:
-        ref: "#4037"
-        reason: "no warning at an ignored rowNum or colNum"
-        fails:
-            - 'after the load: no warning at "rowNum=\"1\""'
-            - 'after the load: no warning at "colNum=\"3\""'
-            - 'after the load: no warning at "rowNum=\"2\""'
-    cells:
         ref: "#4037"
         reason: "no warning at an ignored rowNum or colNum"
         fails:
@@ -1442,12 +1422,6 @@ expectedFailures:
             - "after the load: $c.text is"
             - "after the load: $c.number is"
             - "after the load: $d.text is"
-    cells:
-        ref: "#4055"
-        reason: "the cell's values are its prefill, but the prefill is not sent to be drawn"
-        fails:
-            - "after the load: renders t: rows[1].cells[1].text is"
-            - "after the load: renders t: rows[1].cells[2].text is"
 ```
 
 ```yaml case

@@ -103,4 +103,11 @@ spec! {
                   <text name="t">$i.label</text>"#;
         expect { "t.value" = "Draw it" }
     }
+
+    // A bare reference in a math is the subset, not a missing value's 0.
+    case "in a math, it is its subset" {
+        doenet r#"<subsetOfRealsInput name="s"/><subsetOfRealsInput name="u" prefill="(-1,3]"/>
+                  <math name="a">$s</math><math name="b">$u</math>"#;
+        expect { "a.expr" = "∅", "b.expr" = "(-1, 3]" }
+    }
 }

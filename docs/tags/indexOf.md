@@ -203,14 +203,6 @@ expectedFailures:
             - 'after the load: no warning at "<indexOf target=\"2\">$e</indexOf>"'
             - 'after the load: unexpected info doenet-i0049 at "<indexOf target=\"2\"/>"'
             - 'after the load: unexpected info doenet-i0049 at "<indexOf target=\"2\">$e</indexOf>"'
-    cells:
-        ref: "#4181"
-        reason: "no items written is an info, i0049, not a warning"
-        fails:
-            - 'after the load: no warning at "<indexOf target=\"2\"/>"'
-            - 'after the load: no warning at "<indexOf target=\"2\">$e</indexOf>"'
-            - 'after the load: unexpected info doenet-i0049 at "<indexOf target=\"2\"/>"'
-            - 'after the load: unexpected info doenet-i0049 at "<indexOf target=\"2\">$e</indexOf>"'
 ```
 
 ```yaml case
@@ -228,7 +220,7 @@ steps:
               - { level: info, marks: <indexOf target="2">$mi</indexOf> }
 expectedFailures:
     cells:
-        ref: "#4179"
+        ref: "#4179, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info when the input's items are none"
         fails:
             - 'after step 1 (typeMath): no info at "<indexOf target=\"2\">$mi</indexOf>"'

@@ -6,6 +6,7 @@
 mod added;
 mod answer;
 mod blank_text;
+mod branch_props;
 mod choice;
 mod copies;
 mod index_exprs;
@@ -71,10 +72,11 @@ struct Outlining<'a> {
     /// While set, a choice outlined registers no branch names: a rebuilt
     /// one's are its referent's, already registered (#3767).
     no_branch_names: bool,
-    /// While set, the element a choice is rebuilt for (an extend or a
-    /// copy of a reactive choice, #3767): its own written condition and
-    /// children join its referent's.
-    choice_own: Option<NodeId>,
+    /// What the copies the choice outlined next is made through write on
+    /// it; None for one outlined as written.
+    choice_made: Option<choice::ChoiceMade>,
+    /// That of each choice made so, for one made from it.
+    choices_made: HashMap<(TemplateId, ElemId), choice::ChoiceMade>,
     /// The choice an extend being rebuilt names, where its path names
     /// none by itself (a case copy's, ADR 0143 decision 3).
     choice_extend_target: Option<(TemplateId, ElemId)>,
@@ -82,6 +84,12 @@ struct Outlining<'a> {
     /// container copies they read through were made (`$g.s`, `g` a group
     /// made from a pick): tried again once they are (#3894).
     awaiting_choice_refs: Vec<(TemplateId, RefChildId)>,
+    /// The bare `$ref` children that may name a container, and read
+    /// through a container copy whose clones were not made yet.
+    awaiting_container_refs: Vec<(TemplateId, RefChildId)>,
+    /// The names registered for a choice shown again
+    /// (`register_shown_names`).
+    shown_names: HashSet<(TemplateId, ElemId, NameId)>,
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
@@ -225,6 +233,13 @@ impl<'a> Outlining<'a> {
             }
         }
         settled.description_refs = description_refs(dast);
+        for n in NodeId::below(dast.len()) {
+            for &c in dast.children(n) {
+                if crate::components::values::math::left_out_of_number(dast, n, c) {
+                    settled.left_out.insert(c);
+                }
+            }
+        }
         Outlining {
             dast,
             settled,
@@ -246,9 +261,12 @@ impl<'a> Outlining<'a> {
             repeat_copies: Vec::new(),
             choice_extends: Vec::new(),
             no_branch_names: false,
-            choice_own: None,
+            choice_made: None,
+            choices_made: HashMap::default(),
             choice_extend_target: None,
             awaiting_choice_refs: Vec::new(),
+            awaiting_container_refs: Vec::new(),
+            shown_names: HashSet::default(),
             repeat_items: Vec::new(),
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
@@ -325,7 +343,16 @@ impl<'a> Outlining<'a> {
         // A typed list's repeat whose iterations are each a bare
         // reference: each an entry of the list's type (row 175).
         self.wrap_bare_iterations();
+        // A branch or an iteration holding one bare reference, reached into
+        // by an index: the component it names, made there (#4584).
+        self.wrap_indexed_refs();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
+        crate::trace::span("branch props").run(|| {
+            self.make_inner_names(0);
+            self.make_branch_props(0);
+            self.make_branch_items(0);
+        });
+        let with_props = self.settled.choices.len();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
@@ -334,10 +361,19 @@ impl<'a> Outlining<'a> {
         }
         // A bare `$g.s` read through a container copy, now made.
         self.rebuild_awaiting_choice_refs();
+        self.make_awaiting_container_refs();
+        // The options a container copy was just made of (`<group
+        // extend="$s"/>`), as those written.
+        self.wrap_indexed_refs();
+        // And the choices those made.
+        self.make_inner_names(with_props);
+        self.make_branch_props(with_props);
+        self.make_branch_items(with_props);
         // A repeat's item is typed before the extends are planned: an
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).
         crate::trace::span("repeat items").run(|| self.settle_repeat_items());
+        self.make_record_item_refs();
         for (t, scope, m) in std::mem::take(&mut self.unnamed_refs) {
             let n = self.ar.refs.len();
             let _ = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m);
@@ -353,6 +389,7 @@ impl<'a> Outlining<'a> {
         self.make_grid_refs();
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
+        crate::trace::span("drawn refs").run(|| self.make_drawn_refs());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
         crate::trace::span("answer children").run(|| self.add_answer_children());
         self.settled.answers_outlined = true;
@@ -393,6 +430,29 @@ impl<'a> Outlining<'a> {
         }
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
+        self.count_gathered();
+        self.settle_order_kinds();
+    }
+
+    /// How many each collect of points gathers, where its source says
+    /// ([`Settled::gathered`]), for those that read its points one by one.
+    fn count_gathered(&mut self) {
+        let points = crate::components::Role::ListPoint.ty();
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                if !matches!(
+                    self.outlined(t).elems[e.index()].body,
+                    Body::Collect { component_type } if component_type == points
+                ) {
+                    continue;
+                }
+                let rd = Reader::new(self.dast, &self.settled);
+                if let Some(n) = rd.gathered_count(&mut self.ar, t, e) {
+                    self.settled.gathered.insert((t, e), n);
+                }
+            }
+        }
     }
 
     /// Of each element's children of a type it uses only one of, the
@@ -525,8 +585,12 @@ impl<'a> Outlining<'a> {
     /// outlining makes one.
     fn push_template(&mut self, parent: Option<(TemplateId, ElemId)>) -> TemplateId {
         let t = TemplateId::from_index(self.tables.len());
+        let doc = parent.map_or(0, |(pt, pe)| {
+            crate::compile::ir::names::elem_doc(self.dast, self.outlined(pt), pe)
+        });
         self.settled.templates.push(Outlined {
             parent,
+            doc,
             ..Default::default()
         });
         self.tables.push(Tables::default());
@@ -612,40 +676,25 @@ impl<'a> Outlining<'a> {
             // where both are visible, an error only at a reference that
             // names it there, and each is reached from inside itself
             // (NAMES-1.2).
-            let doc = crate::compile::ir::names::elem_doc(dast, &tpl.elems, ElemId::from_index(e));
+            let doc = elem_doc(dast, tpl, ElemId::from_index(e));
             // Visible from every ancestor up to the template root (or `stop`),
             // and no further than the edge of the document that gave it
             // (NAMES-1.6): there it is sealed, reached only through the edge.
             // From outside an ancestor of the same name, the name is behind
             // it: the ancestor keeps it (NAMES-1.2).
-            let mut a = name_scope;
-            loop {
-                if a != ROOT_SCOPE
-                    && crate::compile::ir::names::elem_doc(dast, &tpl.elems, a) != doc
-                {
-                    names
-                        .sealed
-                        .entry((t, a, id))
-                        .and_modify(|o| *o = AMBIGUOUS)
-                        .or_insert(ElemId::from_index(e));
-                    break;
-                }
-                if a == ROOT_SCOPE && doc != 0 {
-                    break;
-                }
+            for (a, edge) in scopes_outward(dast, tpl, name_scope, doc) {
                 names
-                    .by_scope
+                    .table(edge)
                     .entry((t, a, id))
                     .and_modify(|o| {
-                        if !is_ancestor(tpl, *o, name_scope) {
+                        if edge || !is_ancestor(tpl, *o, name_scope) {
                             *o = AMBIGUOUS;
                         }
                     })
                     .or_insert(ElemId::from_index(e));
-                if a == ROOT_SCOPE || a == stop {
+                if a == stop {
                     break;
                 }
-                a = tpl.elems[a.index()].name_scope;
             }
         }
         Ok(ElemId::from_index(e))
@@ -1274,6 +1323,7 @@ impl<'a> Outlining<'a> {
                                 .is_some()
                             || self.named_owned(component_type, n)
                     })
+                    .chain(self.named_in_members(component_type, el))
                     .collect();
                 // The elements a member of one of its groups reads as a
                 // value (a `<line>` in a point's `<constrainTo>`), built
@@ -1293,7 +1343,7 @@ impl<'a> Outlining<'a> {
                                     let ty = self.outlined(t).elems[x.index()].component_type;
                                     ty.named_in_owner()
                                         && ty.only_in_owner()
-                                        && ty.def().owner == Some(component_type)
+                                        && ty.owned_within(component_type)
                                 }
                                 _ => false,
                             })
@@ -1490,12 +1540,15 @@ impl<'a> Outlining<'a> {
                 // A tag in another case is a name, applied with a warning for
                 // one release (NAMES-1.1, #3163).
                 let tag = text.trim();
-                let (found, other_case) = match ComponentType::from_tag(tag) {
+                let (found, other_case) = match ComponentType::from_tag(tag)
+                    .or_else(|| crate::components::values::list::gathered_by_tag(tag))
+                {
                     Some(k) => (Some(k), None),
                     None => match ComponentType::ALL
                         .iter()
                         .filter(|k| !k.def().flags.internal)
                         .flat_map(|&k| k.def().tags.iter().map(move |&t| (t, k)))
+                        .chain(crate::components::values::list::gathered_tags())
                         .find(|(t, _)| t.eq_ignore_ascii_case(tag))
                     {
                         Some((t, k)) => (Some(k), Some(t)),
@@ -1506,6 +1559,13 @@ impl<'a> Outlining<'a> {
                 let component_type = found
                     .filter(|k| k.copyable() || k.def().flags.gathered_whole)
                     .ok_or_else(|| Error::BadCollectType(tag.into()).at_attr(&written))?;
+                // What it gathers would be a list of lists (LISTS-2.11).
+                if crate::components::values::list::is_list(component_type) {
+                    let what = format!(
+                        "a <collect> of lists (componentType=\"{tag}\"), a list of lists: write the type of their entries"
+                    );
+                    return Err(Error::Unsupported(what).at_attr(&written));
+                }
                 if let Some(suggestion) = other_case {
                     let collect = d.str(el).to_string();
                     let mut warning = Diagnostic::warning(
@@ -1651,7 +1711,7 @@ impl<'a> Outlining<'a> {
     /// The children `nodes` of an element, outlined. With `keep_blank`
     /// (an element whose type keeps them, [`blank_text`]), whitespace-only
     /// text stays as written, as the current core keeps it (ADR 0096).
-    fn add_children(
+    pub(super) fn add_children(
         &mut self,
         t: TemplateId,
         owner: Option<ElemId>,
@@ -1672,7 +1732,7 @@ impl<'a> Outlining<'a> {
                     if tag == "_dynamicChildren" || tag == "_repeatSetup" {
                         continue;
                     }
-                    if self.left_out(t, name_scope, tag) {
+                    if self.left_out(t, name_scope, tag) && !self.in_a_member(t, name_scope, n) {
                         // In a `<group>` in its owner, or in a type that
                         // lends it to its items, that reads it
                         // (PLACEMENT-1.2, #4255): never made, and no warning.
@@ -1684,6 +1744,19 @@ impl<'a> Outlining<'a> {
                             misplaced.push(tag);
                         }
                         // Never made, so nothing of it is checked as made.
+                        mark_read(d, n);
+                        continue;
+                    }
+                    // An input stands for no value: in a `<group>` a tag
+                    // reads the values of, an error at it, and the group
+                    // is what else it holds (REFERENCES-1.11).
+                    if let Some(o) = owner
+                        && ComponentType::from_tag(tag).is_some_and(ComponentType::is_input)
+                        && self.in_group_read_as_values(t, o)
+                    {
+                        if let Some(error) = self.rd().input_in_value(n) {
+                            self.ar.error_at(n, &error);
+                        }
                         mark_read(d, n);
                         continue;
                     }
@@ -1763,6 +1836,32 @@ impl<'a> Outlining<'a> {
         kids
     }
 
+    /// Whether element `e` is a `<group>` whose items a tag showing none of
+    /// its children reads as values: in a `<tally>` or a `<sum>`, at any
+    /// depth of groups. A `<list>`, a `<sort>` or a `<shuffle>` shows its
+    /// items, and reads its own.
+    fn in_group_read_as_values(&self, t: TemplateId, e: ElemId) -> bool {
+        let elems = &self.outlined(t).elems;
+        let mut at = e;
+        let mut in_group = false;
+        while at != ROOT_SCOPE
+            && let Some(el) = elems.get(at.index())
+        {
+            let ty = el.component_type;
+            if ty.plays(Role::Group) && matches!(el.body, Body::Plain) {
+                in_group = true;
+                at = el.name_scope;
+                continue;
+            }
+            return in_group
+                && ty.def().children.kind == crate::components::ChildrenKind::List
+                && !ty.plays(Role::ItemList)
+                && el.node != NodeId::NONE
+                && !matches!(self.dast.str(el.node), "list" | "sort" | "shuffle");
+        }
+        false
+    }
+
     /// Whether a child of tag `tag` of `parent` is left out: its type is
     /// only its owner's ([`ComponentType::only_in_owner`]), and `parent`
     /// is not its owner. Its type is what the parent declares it, else
@@ -1779,14 +1878,42 @@ impl<'a> Outlining<'a> {
         ty.is_some_and(|ty| ty.only_in_owner() && ty.def().owner != parent)
     }
 
+    /// The literal `type` of list element `n`, or, when it writes none, of
+    /// the list it is a copy or an extend of, by its names (COPIES-1.1).
+    fn list_type_written(&self, n: NodeId) -> Option<String> {
+        let d = self.dast;
+        let mut at = n;
+        for _ in 0..32 {
+            if let Some(a) = d.attr_peek(at, "type") {
+                return self.rd().attr_text(a);
+            }
+            let a = ["extend", "copy", "copyWithState"]
+                .iter()
+                .find_map(|name| d.attr_peek(at, name))?;
+            at = self.named_by(at, a, d.str(at)).ok()??;
+        }
+        None
+    }
+
+    /// Whether `n` is written, with a name, in a child only `parent`
+    /// reads ([`Self::named_in_members`]).
+    fn in_a_member(&self, t: TemplateId, parent: ElemId, n: NodeId) -> bool {
+        parent != ROOT_SCOPE
+            && self.outlined(t).elems.get(parent.index()).is_some_and(|p| {
+                p.node != NodeId::NONE
+                    && self.named_in_members(p.component_type, p.node).contains(&n)
+            })
+    }
+
     /// Whether element `e`, of an owned type, is written directly in an
     /// element of the type that owns it.
     fn in_its_owner(&self, t: TemplateId, e: ElemId) -> bool {
         let elems = &self.outlined(t).elems;
         let el = &elems[e.index()];
         el.name_scope != ROOT_SCOPE
-            && el.component_type.def().owner
-                == elems.get(el.name_scope.index()).map(|p| p.component_type)
+            && elems
+                .get(el.name_scope.index())
+                .is_some_and(|p| el.component_type.owned_within(p.component_type))
     }
 
     /// Whether child `n` of an element of type `owner` is one only its
@@ -1799,6 +1926,26 @@ impl<'a> Outlining<'a> {
                 ty.named_in_owner() && ty.only_in_owner() && ty.def().owner == Some(owner)
             })
             && d.attr_peek(n, "name").is_some()
+    }
+
+    /// The named elements in the children of `el`, of type `owner`, that
+    /// are only `owner`'s, which only those children read (a `<curve>`'s
+    /// `<bezierControls>`'s `<controlVectors name>`): built in `el`, for
+    /// references to them.
+    fn named_in_members(&self, owner: ComponentType, el: NodeId) -> Vec<NodeId> {
+        let d = self.dast;
+        let mut out = Vec::new();
+        for &n in d.children(el) {
+            if d.kind(n) == NodeKind::Element
+                && let Some(ty) = ComponentType::from_tag(d.str(n))
+                && ty.only_in_owner()
+                && ty.def().owner == Some(owner)
+            {
+                let named = d.children(n).iter().copied();
+                out.extend(named.filter(|&k| self.named_owned(ty, k)));
+            }
+        }
+        out
     }
 
     /// Whether a child of tag `tag` of `parent`, of a type only its owner
@@ -1822,9 +1969,7 @@ impl<'a> Outlining<'a> {
             // A `<list>` settles later as the list of its literal `type`.
             if let Some(crate::components::Settle::ListByEntry(settle)) = holder.def().settle
                 && el.node != NodeId::NONE
-                && let Some(written) = d
-                    .attr_peek(el.node, "type")
-                    .and_then(|a| self.rd().attr_text(a))
+                && let Some(written) = self.list_type_written(el.node)
                 && let Ok(settled) = settle(Some(&written), &[])
             {
                 holder = settled.ty;
@@ -2014,7 +2159,7 @@ fn is_ancestor(tpl: &Outlined, o: ElemId, mut scope: ElemId) -> bool {
 /// source: one name, no index or prop, every element of that name a
 /// `<description>` (#4134). Nothing is allocated for a source with no
 /// named `<description>`.
-fn description_refs(dast: &Dast) -> crate::fx::HashSet<NodeId> {
+pub(in crate::compile) fn description_refs(dast: &Dast) -> crate::fx::HashSet<NodeId> {
     let literal_name = |n: NodeId| -> Option<&str> {
         let a = dast.attr_peek(n, "name")?;
         match dast.attr_children(a) {

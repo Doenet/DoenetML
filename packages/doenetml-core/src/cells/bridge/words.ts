@@ -63,6 +63,20 @@ const BRIDGE_NAMES: Record<string, (t: Translator) => string> = {
     solution: (t) => t("section-name.solution", undefined, "Solution"),
 };
 
+/** The core's own words that are not a division's name, by message id: an
+ * answer's resting button labels (CORE-REQUESTS 216), and a table's and a
+ * figure's name (CORE-REQUESTS 217, #4027), which the core numbers itself.
+ * Each goes to the core's words and, under the same id, to the view's.
+ * Written out one call per word, so `lint:i18n` sees each key. */
+const CORE_WORDS: Record<string, (t: Translator) => string> = {
+    "answer-submit-label": (t) =>
+        t("answer-submit-label", undefined, "Check Work"),
+    "answer-submit-label-no-correctness": (t) =>
+        t("answer-submit-label-no-correctness", undefined, "Submit Response"),
+    "table-name": (t) => t("table-name", { parts: "unnumbered" }, "Table"),
+    "figure-name": (t) => t("figure-name", { parts: "unnumbered" }, "Figure"),
+};
+
 /** The parts of an automatic title the core asks a template for. */
 const TITLE_PARTS = ["name", "number", "name-number"] as const;
 
@@ -73,8 +87,8 @@ export type CellsWords = {
     locale: string;
     /** For the core's `words`: message id to rendered message. */
     core: Record<string, string>;
-    /** For the bridge: a division's tag to its word, and `feedback` to
-     * a feedback's heading. */
+    /** For the bridge: a division's tag to its word, `feedback` to a
+     * feedback's heading, and the core's own words by message id. */
     bridge: Record<string, string>;
 };
 
@@ -189,6 +203,13 @@ export function cellsWords(
         );
         if (template !== "" && readable(template, true)) {
             words.core[`section-title-prefix[${parts}]`] = template;
+        }
+    }
+    for (const [id, word] of Object.entries(CORE_WORDS)) {
+        const text = word(t);
+        if (text !== "" && readable(text, false)) {
+            words.core[id] = text;
+            words.bridge[id] = text;
         }
     }
     for (const [tag, word] of Object.entries(BRIDGE_NAMES)) {

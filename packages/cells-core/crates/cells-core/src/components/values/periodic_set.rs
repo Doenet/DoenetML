@@ -59,6 +59,11 @@ component! {
         maxIndex: Scalar,
         minIndexAsList: Scalar,
         maxIndexAsList: Scalar,
+        // How its offsets' and its period's text is read, as a math
+        // list's items' (`PlanCtx::list_read_opts`).
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
         // How it is typeset, as a `<math>`'s; it renders nothing.
         renderMode: Choice(&["inline", "display"]),
     }
@@ -72,9 +77,15 @@ fn entries_math(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     pieces: Vec<ListPiece>,
+    opts: &crate::sym::ParseOpts,
 ) -> Result<Option<(Port, usize)>> {
     let entries = ctx.list_entries(pieces, f64::INFINITY)?;
     let ids = over_math::operand_exprs(ctx, &entries)?;
+    if !opts.is_default() {
+        for &id in &ids {
+            ctx.read_as(id, opts.clone());
+        }
+    }
     let ports: Vec<Port> = ids
         .into_iter()
         .map(|id| wiring.hidden(Source::sym_expr(id, Post::None)))
@@ -109,11 +120,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let offsets = entries_math(ctx, &mut wiring, attrs.offsets)?;
+    let opts = ctx.list_read_opts().unwrap_or_default();
+    let offsets = entries_math(ctx, &mut wiring, attrs.offsets, &opts)?;
     // One math: `2 pi` is one period, not two entries.
     let period = match attrs.period.as_deref() {
         Some(nodes) if !nodes.is_empty() => {
-            let id = ctx.lenient_math(nodes)?;
+            let id = ctx.math_read_with(nodes, opts)?;
             Some(wiring.hidden(Source::sym_expr(id, Post::None)))
         }
         _ => None,

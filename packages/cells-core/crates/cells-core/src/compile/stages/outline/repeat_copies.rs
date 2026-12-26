@@ -50,11 +50,16 @@ impl Outlining<'_> {
                 return;
             }
             for (t, e) in pending {
-                if let Err(error) = self.rebuild_repeat(t, e) {
-                    self.boxes
-                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
-                }
+                self.rebuild_repeat_or_box(t, e);
             }
+        }
+    }
+
+    /// Rebuild copy `e` of a repeat, boxed if it fails.
+    pub(super) fn rebuild_repeat_or_box(&mut self, t: TemplateId, e: ElemId) {
+        if let Err(error) = self.rebuild_repeat(t, e) {
+            self.boxes
+                .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
         }
     }
 
@@ -62,7 +67,7 @@ impl Outlining<'_> {
     /// (no prop, no index): an element of the repeat's type where the
     /// reference stands, its node the reference's, so its iterations are
     /// keyed apart from the referent's.
-    fn repeat_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+    pub(super) fn repeat_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
         let site = self
             .outlined(t)
             .sites
@@ -137,7 +142,7 @@ impl Outlining<'_> {
     }
 
     /// Each iteration of a repeat written in a typed list that is one bare
-    /// reference to something outside it (`<numberList><repeat …>$ns[$j]
+    /// reference to something outside it, or to a property of its item (`<numberList><repeat …>$ns[$j]
     /// </repeat></numberList>`, CORE-REQUESTS row 175): an element of the
     /// list's entry type extending the reference where it stands, as
     /// `<number extend="$ns[$j]"/>` would be, so each iteration is one
@@ -198,7 +203,10 @@ impl Outlining<'_> {
         let p = Reader::new(self.dast, &self.settled)
             .plan_ref_naming(&mut self.ar, t, ROOT_SCOPE, m)
             .ok()
-            .filter(|&p| self.ar.refs[p.index()].hops > 0);
+            .filter(|&p| {
+                let plan = &self.ar.refs[p.index()];
+                plan.hops > 0 || plan.prop.is_some() || !plan.entries.is_empty()
+            });
         let Some(p) = p else {
             self.ar.truncate_refs(n);
             return None;
@@ -216,9 +224,185 @@ impl Outlining<'_> {
         Some(e)
     }
 
+    /// Each option, case or iteration that holds one bare reference
+    /// (`<option>$nl</option>`), of a choice or repeat an index in the
+    /// DoenetML reaches into: an element extending what the reference
+    /// names where it stands, as `<list extend="$nl"/>` would be, so the
+    /// index reads into that component as into one written there
+    /// (LISTS-2.4, CHOICES-1.8, #4584).
+    pub(super) fn wrap_indexed_refs(&mut self) {
+        let names = self.names_indexed();
+        if names.is_empty() {
+            return;
+        }
+        for (t, id) in std::mem::take(&mut self.work.macros) {
+            match self.indexed_ref(t, id, &names) {
+                Some(e) => self.replace_ref_child(t, id, e),
+                None => self.work.macros.push((t, id)),
+            }
+        }
+    }
+
+    /// The names an index follows in the DoenetML (`$s[2]`, `$cc.s[2]`),
+    /// and those the elements of these names stand for by a reference
+    /// alone (`s` of `<group name="g">$s</group>` where `$g[2]` is
+    /// written).
+    fn names_indexed(&self) -> HashSet<String> {
+        let d = self.dast;
+        let mut names: HashSet<String> = HashSet::default();
+        for i in 0..d.len() {
+            let n = NodeId::from_index(i);
+            if d.kind(n) != NodeKind::Macro || !d.macro_has_index(n) {
+                continue;
+            }
+            for (part, &name) in d.macro_parts(n).zip(d.macro_path(n)) {
+                if d.part_indices(part).next().is_some() {
+                    names.insert(d.strings.get(name).trim().to_string());
+                }
+            }
+        }
+        if names.is_empty() {
+            return names;
+        }
+        // Through references, a few deep.
+        for _ in 0..8 {
+            let mut more = Vec::new();
+            let mut add = |m: NodeId| {
+                if let Some(&last) = d.macro_path(m).last() {
+                    let name = d.strings.get(last).trim();
+                    if !names.contains(name) {
+                        more.push(name.to_string());
+                    }
+                }
+            };
+            for tpl in &self.settled.templates {
+                for (i, el) in tpl.elems.iter().enumerate() {
+                    if el.name == StrId::NONE || !names.contains(d.strings.get(el.name).trim()) {
+                        continue;
+                    }
+                    let e = ElemId::from_index(i);
+                    if el.node != NodeId::NONE
+                        && let Some(a) = ["extend", "copy"]
+                            .iter()
+                            .find_map(|k| d.attr_peek(el.node, k))
+                    {
+                        d.attr_children(a)
+                            .iter()
+                            .filter(|&&c| d.kind(c) == NodeKind::Macro)
+                            .for_each(|&c| add(c));
+                    }
+                    tpl.ref_children
+                        .iter()
+                        .filter(|r| r.owner == Some(e))
+                        .for_each(|r| add(r.node));
+                    let held: &[TemplateId] = match &el.body {
+                        Body::Repeat { template } => std::slice::from_ref(template),
+                        Body::Choice(c) => &self.settled.choices[c.index()].branches,
+                        _ => &[],
+                    };
+                    for &b in held {
+                        self.outlined(b)
+                            .ref_children
+                            .iter()
+                            .filter(|r| r.owner.is_none())
+                            .for_each(|r| add(r.node));
+                    }
+                }
+            }
+            if more.is_empty() {
+                break;
+            }
+            names.extend(more);
+        }
+        names
+    }
+
+    /// The element [`Self::wrap_indexed_refs`] makes for `$ref` child `id`
+    /// of template `t`, or None where it makes none.
+    fn indexed_ref(
+        &mut self,
+        t: TemplateId,
+        id: RefChildId,
+        names: &HashSet<String>,
+    ) -> Option<ElemId> {
+        let d = self.dast;
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        let (pt, pe) = self.outlined(t).parent?;
+        let of = &self.outlined(pt).elems[pe.index()];
+        if owner.is_some()
+            || self.boxes.prior.contains(&m)
+            || !matches!(of.body, Body::Repeat { .. } | Body::Choice(_))
+            || of.name == StrId::NONE
+            || !names.contains(d.strings.get(of.name).trim())
+            || self
+                .outlined(t)
+                .sites
+                .iter()
+                .any(|s| matches!(s.child, Child::Macro(k) if k == id))
+        {
+            return None;
+        }
+        // It holds the reference alone, a setup aside.
+        let mut kids = self.outlined(t).children.iter().filter(|c| match c {
+            Child::Text(s) => !d.strings.get(*s).trim().is_empty(),
+            c => !self.rd().never_shown(t, c),
+        });
+        if !matches!((kids.next(), kids.next()), (Some(&Child::Macro(k)), None) if k == id) {
+            return None;
+        }
+        let n = self.ar.refs.len();
+        let made = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, ROOT_SCOPE, m)
+            .ok()
+            .and_then(|p| {
+                let plan = &self.ar.refs[p.index()];
+                if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
+                    return None;
+                }
+                // One element, written, reached through no cell's index.
+                let plain = plan.steps.iter().all(|s| match s {
+                    Step::Elem(_) => true,
+                    Step::Iter(ip) => ip.constant_value().is_some(),
+                    _ => false,
+                }) && matches!(plan.steps.last(), Some(Step::Elem(_)));
+                if !plain {
+                    return None;
+                }
+                let (Some(_), Some((rt, r))) = self.rd().ref_target(&self.ar, t, p).ok()? else {
+                    return None;
+                };
+                let el = &self.outlined(rt).elems[r.index()];
+                let ty = el.component_type;
+                (el.node != NodeId::NONE
+                    && matches!(el.body, Body::Plain)
+                    && ty.copyable()
+                    && !ty.container()
+                    && !ty.symbolic()
+                    && ty.def().machinery.is_none()
+                    && !self.tables[rt.index()].is_box(r))
+                .then_some((p, ty))
+            });
+        let Some((p, ty)) = made else {
+            self.ar.truncate_refs(n);
+            return None;
+        };
+        let e = self
+            .push_elem(t, m, ty, StrId::NONE, ROOT_SCOPE)
+            .expect("an element with no name is no duplicate");
+        {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.extend = Some(p);
+            el.copy = CopyKind::Extend;
+        }
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.work.to_plan.push((t, e));
+        Some(e)
+    }
+
     /// The structure a bare `$ref` child `id` naming a text's
-    /// `characters`, `words` or `list` (no index) stands as (#2988): an
-    /// element playing [`Role::TextPieces`] extending the reference, its
+    /// `characters`, `words` or `list` (no index) stands as (#2988), or one
+    /// naming a `<functionIterates>` or its lists of iterates (#3645): an
+    /// element playing [`Role::TextPieces`] or [`Role::Iterates`] extending the reference, its
     /// node the reference's, planned as one with the reference its child.
     fn pieces_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
         let site = self
@@ -236,34 +420,56 @@ impl Outlining<'_> {
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
         let n = self.ar.refs.len();
-        let p = Reader::new(self.dast, &self.settled)
+        let found = Reader::new(self.dast, &self.settled)
             .plan_ref_naming(&mut self.ar, t, scope, m)
             .ok()
-            .filter(|&p| {
-                let plan = &self.ar.refs[p.index()];
-                plan.entries.is_empty()
-                    && plan.prop.is_some_and(|rp| {
-                        crate::components::operators::split::pieces::split_of(rp.of, &rp.name())
-                            .is_some()
-                    })
-            });
-        let Some(p) = p else {
+            .and_then(|p| Some((p, self.pieces_role(t, p)?)));
+        let Some((p, role)) = found else {
             self.ar.truncate_refs(n);
             return None;
         };
+        // A `<functionIterates>` whole is its list of iterates.
+        if self.ar.refs[p.index()].prop.is_none()
+            && let Some((rt, x)) = self.rd().static_target(&self.ar, t, p)
+        {
+            let ty = self.outlined(rt).elems[x.index()].component_type;
+            self.ar.refs[p.index()].prop = ty
+                .prop_index("iterates")
+                .map(|at| RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+        }
         let e = self
-            .push_elem(t, m, Role::TextPieces.ty(), StrId::NONE, scope)
+            .push_elem(t, m, role.ty(), StrId::NONE, scope)
             .expect("an element with no name is no duplicate");
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
             el.extend = Some(p);
             el.copy = CopyKind::Extend;
         }
-        // Its body: one piece, a text, per iteration.
+        // Its body: one piece, a text or a math, per iteration.
         self.add_item_body(t, e);
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
         self.work.to_plan.push((t, e));
         Some(e)
+    }
+
+    /// What [`Self::pieces_ref`] makes of reference `p` of template `t`:
+    /// None for one that names no such list.
+    fn pieces_role(&self, t: TemplateId, p: RefId) -> Option<Role> {
+        use crate::components::operators::split::pieces::split_of;
+        use crate::components::structure::function_iterates::shown::count_of;
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.names_nothing() {
+            return None;
+        }
+        match plan.prop {
+            Some(rp) if split_of(rp.of, &rp.name()).is_some() => Some(Role::TextPieces),
+            Some(rp) => count_of(rp.of, Some(&rp.name())).map(|_| Role::Iterates),
+            None => {
+                let (rt, x) = self.rd().static_target(&self.ar, t, p)?;
+                let ty = self.outlined(rt).elems[x.index()].component_type;
+                count_of(ty, None).map(|_| Role::Iterates)
+            }
+        }
     }
 
     /// Whether element `e` of template `t` is a repeat a copy rebuilds: one
@@ -347,14 +553,33 @@ impl Outlining<'_> {
                     .ok_or_else(not_a_repeat)?;
                 Reader::new(d, &self.settled)
                     .plan_ref_naming(&mut self.ar, t, name_scope, m)
-                    .map_err(|_| not_a_repeat())?
+                    .map_err(|e| {
+                        // One that names nothing is an error at it
+                        // (DIAGNOSTICS-2.7).
+                        if crate::compile::read::is_names_nothing(&e) {
+                            Error::AtNode {
+                                mark: m,
+                                error: Box::new(e),
+                            }
+                        } else {
+                            not_a_repeat()
+                        }
+                    })?
             }
         };
         let plan = &self.ar.refs[p.index()];
+        // Its error was given at the reference.
+        if plan.names_nothing() {
+            let written = self.ar.ref_display(d, p).to_string();
+            self.ar.truncate_refs(planned);
+            self.outlined_mut(t).elems[e.index()].extend = None;
+            return Err(Error::BoxedReferent(written));
+        }
         let target = (plan.prop.is_none() && plan.entries.is_empty())
             .then(|| {
                 known
                     .or_else(|| self.rd().static_target(&self.ar, t, p))
+                    .or_else(|| self.repeat_in_iteration(t, p))
                     // A bare `$o[2].r` shows the repeat in a select's one
                     // option; a `<repeat extend>` of one branch stays an
                     // error (#3901).
@@ -430,6 +655,7 @@ impl Outlining<'_> {
                     attribute: attribute.to_string(),
                     referent,
                     tag,
+                    source_is_list: None,
                 });
             }
             if d.children(own).iter().any(|&k| match d.kind(k) {
@@ -463,6 +689,23 @@ impl Outlining<'_> {
                 .or_else(|| this.rd().attr_name_str(source, attr))
         };
         let sub = self.push_template(Some((t, e)));
+        // From an iteration, or from such a copy.
+        let copied_from_one = matches!(self.outlined(rt).elems[re.index()].body,
+            Body::Repeat { template } if self.settled.bodies_from_iterations.contains_key(&template));
+        if copied_from_one
+            || self.ar.refs[p.index()]
+                .steps
+                .iter()
+                .any(|s| matches!(s, Step::Iter(_)))
+        {
+            self.settled.bodies_from_iterations.insert(sub, p);
+            let scope = self.outlined(t).elems[e.index()].name_scope;
+            self.settled
+                .attrs_from_iterations
+                .entry((t, scope, source))
+                .and_modify(|q| *q = q.filter(|&q| q == p))
+                .or_insert(Some(p));
+        }
         let declared = ty.def().item.map(|item| item.ty);
         let value_type = declared.unwrap_or_else(|| Role::Item.ty());
         if declared.is_some() && !ty.def().children.built() {
@@ -555,6 +798,36 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// The element reference `p` of template `t` names through iterations
+    /// taken by a literal index or an iteration's own (`$r[2]` holding a
+    /// repeat, copied into a group, #3811): the one written in the
+    /// repeats' templates.
+    fn repeat_in_iteration(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+        let plan = &self.ar.refs[p.index()];
+        let mut at = self.rd().template_up(t, plan.hops);
+        let mut last = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(x) => last = Some(*x),
+                Step::Iter(ip)
+                    if ip
+                        .terms
+                        .iter()
+                        .all(|term| matches!(term, IndexTerm::Const(_) | IndexTerm::Iter(_))) =>
+                {
+                    let Body::Repeat { template } =
+                        self.outlined(at).elems[last.take()?.index()].body
+                    else {
+                        return None;
+                    };
+                    at = template;
+                }
+                _ => return None,
+            }
+        }
+        last.map(|x| (at, x))
+    }
+
     /// The iterations of rebuilt repeat `e` of template `t` (body `sub`,
     /// `extend` `p`), when it shows the repeat `re` of template `rt`
     /// again: an `extend` (in a copied container too) or a bare `$r`
@@ -562,10 +835,10 @@ impl Outlining<'_> {
     /// the same DoenetML, extends its counterpart in the repeat's
     /// iteration `i`, so they are one: one state, the same draws, and a
     /// write to either is the repeat's. A `copy` makes new iterations and
-    /// is left as rebuilt. A component with a body of its own (a select,
-    /// a repeat) or in a template inside an iteration has no counterpart
-    /// reached this way and stays its own; planning refuses the repeat if
-    /// it holds state (`refuse_stateful_extends`).
+    /// is left as rebuilt. What a repeat or a choice in an iteration holds
+    /// is linked the same way (`link_body`), a select in one picking as its
+    /// counterpart does (`Builder::draw_site`); planning refuses the repeat
+    /// if state is left that is not linked (`refuse_stateful_extends`).
     fn link_rebuilt_iterations(
         &mut self,
         t: TemplateId,
@@ -585,81 +858,16 @@ impl Outlining<'_> {
             return;
         };
         let base = self.ar.refs[p.index()].clone();
-        if base.steps.iter().any(|s| match s {
-            Step::Iter(ix) | Step::Item(_, ix) => {
-                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
-            }
-            _ => false,
-        }) {
+        if super::choice::dynamic_path(&base) {
             return;
         }
-        self.link_rows(&base, sub, ob, &[]);
-    }
-
-    /// [`Self::link_rebuilt_iterations`] for rebuilt template `sub`,
-    /// whose counterpart in the source is `ob`, reached from the source
-    /// repeat `base` names through the repeats `inner` of the source's
-    /// iterations, outermost first: each plain component extends its
-    /// counterpart, and a repeat in an iteration links its own iterations
-    /// the same way, one level down (references.md, an extend of a repeat
-    /// of points in a repeat).
-    fn link_rows(&mut self, base: &RefPlan, sub: TemplateId, ob: TemplateId, inner: &[ElemId]) {
-        let by_node: HashMap<NodeId, ElemId> = self
-            .outlined(ob)
-            .elems
-            .iter()
-            .enumerate()
-            .filter(|(_, x)| x.node != NodeId::NONE)
-            .map(|(i, x)| (x.node, ElemId::from_index(i)))
-            .collect();
-        let depth = inner.len() as u32 + 1;
-        for y in ElemId::below(self.outlined(sub).elems.len()) {
-            let node = self.outlined(sub).elems[y.index()].node;
-            let Some(&x) = by_node.get(&node) else {
-                continue;
-            };
-            match (
-                &self.outlined(sub).elems[y.index()].body,
-                &self.outlined(ob).elems[x.index()].body,
-            ) {
-                (Body::Plain, Body::Plain) => {}
-                // A repeat in an iteration: its iterations linked to its
-                // counterpart's in the source's iteration of the same
-                // position.
-                (&Body::Repeat { template: ys }, &Body::Repeat { template: xs }) => {
-                    let mut deeper = inner.to_vec();
-                    deeper.push(x);
-                    self.link_rows(base, ys, xs, &deeper);
-                    continue;
-                }
-                // One with a body of its own (a select's picks) is not
-                // reached by an alias of its ports: it stays its own,
-                // refused if it draws (decision 3).
-                _ => continue,
-            }
-            let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(depth)).collect();
-            for (i, &r) in inner.iter().enumerate() {
-                steps.push(Step::Iter(IndexPlan {
-                    terms: vec![IndexTerm::Iter(depth - 1 - i as u32)],
-                }));
-                steps.push(Step::Elem(r));
-            }
-            steps.push(Step::Iter(IndexPlan {
-                terms: vec![IndexTerm::Iter(0)],
-            }));
-            steps.push(Step::Elem(x));
-            let link = self.ar.push_ref(RefPlan::made(
-                base.hops + depth,
-                steps,
-                None,
-                RefDisplay::Spelled("(the repeat's iteration)".into()),
-            ));
-            let row = &mut self.outlined_mut(sub).elems[y.index()];
-            row.extend = Some(link);
-            row.cloned = true;
-            row.copy = CopyKind::Extend;
-            self.work.clones.linked.insert((sub, y), (ob, x));
-            crate::compile::read::record_read(&mut self.work.reads, sub, y, link);
-        }
+        // From an iteration, the source's iteration of the same position.
+        let mut at = base.clone();
+        at.hops += 1;
+        at.steps = base.steps.iter().map(|s| s.shifted(1)).collect();
+        at.steps.push(Step::Iter(IndexPlan {
+            terms: vec![IndexTerm::Iter(0)],
+        }));
+        self.link_body(&at, sub, ob, "(the repeat's iteration)");
     }
 }

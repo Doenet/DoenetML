@@ -25,6 +25,16 @@ spec! {
         expect { "one.value" = 0, "ten.value" = 0 }
     }
 
+    // A list is not one value, whatever its count (LISTS-1.7, LISTS-2.8,
+    // #4458): false, with a warning at the reference.
+    case "a list of one or of none is not true or false" {
+        doenet r#"<list name="one" type="boolean">true</list><list name="none" type="number"/>
+                  <boolean name="a">$one</boolean><boolean name="b">$none</boolean>
+                  <boolean name="entry">$one[1]</boolean>"#;
+        diagnostics["doenet-w0203", "doenet-w0203"]
+        expect { "a.value" = 0, "b.value" = 0, "entry.value" = 1 }
+    }
+
     // Two numbers compare within an allowed error, relative to the
     // larger or absolute (#3535).
     case "allowedErrorInNumbers between numbers" {
@@ -253,6 +263,7 @@ spec! {
                   <boolean name="n">isblank(2)</boolean>
                   <boolean name="past">isblank($l[5])</boolean>
                   <boolean name="not">not isblank($mi)</boolean>"#;
+        diagnostics["cells-bad-index"]
         expect { "b.value" = 1, "n.value" = 0, "past.value" = 1, "not.value" = 0 }
         request { "mi.expr" = "x+" }
         expect { "b.value" = 0, "not.value" = 1 }
@@ -397,5 +408,14 @@ spec! {
                   <boolean name="h" symbolicEquality numSignErrorsMatched="1">x=-x</boolean>"#;
         diagnostics ["cells-unsupported"]
         expect { "a.value" = 1, "c.value" = 1, "e.value" = 1, "f.value" = 0, "g.value" = 1 }
+    }
+
+    case "a relation in brackets is compared as the math it writes" {
+        doenet r#"<mathInput name="i" prefill="1"><label>i</label></mathInput><math name="c">0 &lt; $i &lt;= 5</math><math name="d">x >= 2</math><math name="n">x != 2</math>
+                  <boolean name="a">$c = (0 &lt; 1 &lt;= 5)</boolean><boolean name="b">$d = (x >= 2)</boolean>
+                  <boolean name="e">$n = (x != 2)</boolean><boolean name="f">$d = (x > 2)</boolean>"#;
+        expect { "a.value" = 1, "b.value" = 1, "e.value" = 1, "f.value" = 0 }
+        request { "i.expr" = "y" }
+        expect { "a.value" = 0 }
     }
 }

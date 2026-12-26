@@ -55,8 +55,7 @@ impl Seal<'_> {
             }
             // A conditional content without an else has an implicit empty
             // branch: a name every case declares is the missing value while
-            // it is active (CHOICES-1.5), but the choice itself holds no
-            // one component an extend of it could be.
+            // it is active (CHOICES-1.5).
             let empty_branch = def.reactive && def.conditions.last().is_some_and(|c| c.is_some());
             let mut iface = HashMap::default();
             // Names whose branches' collections hold items of types that
@@ -128,12 +127,8 @@ impl Seal<'_> {
                     // The empty path: each case's one element, of the type
                     // theirs join at (an extend of the choice, ADR 0076 §5).
                     if path.is_empty() {
-                        // With no else, no one component an extend of it
-                        // could be; a value read of it is the shown case's,
-                        // the missing value while none is (#3668).
-                        if empty_branch && self.choice_seals[cid].read_whole.contains("") {
-                            continue;
-                        }
+                        // With no else, it is the missing value while no
+                        // case is shown (#3668, #4457).
                         let per_branch: Option<Vec<ElemId>> = def
                             .branches
                             .iter()
@@ -141,19 +136,23 @@ impl Seal<'_> {
                                 let mut comps = self.templates[b.index()]
                                     .children
                                     .iter()
-                                    .filter(|c| !matches!(c, Child::Text(_)));
+                                    .filter(|c| !matches!(c, Child::Text(_)) && !self.aside(b, c));
                                 match (comps.next(), comps.next()) {
-                                    (Some(&Child::Elem(x)), None) => Some(x),
+                                    // A group of one is its component
+                                    // (LISTS-2.4).
+                                    (Some(&Child::Elem(x)), None) => Some(self.group_one(b, x)),
                                     _ => None,
                                 }
                             })
                             .collect();
                         let joined = per_branch.as_ref().and_then(|elems| {
+                            // A conditional or a select of one pick there
+                            // is what it shows (CHOICES-1.8, #3015).
                             let types: Vec<ComponentType> = def
                                 .branches
                                 .iter()
                                 .zip(elems)
-                                .map(|(&b, &x)| self.view(b).row(x).component_type)
+                                .map(|(&b, &x)| self.stand_type(b, x))
                                 .collect();
                             crate::components::types::join(&types)
                         });
@@ -300,9 +299,10 @@ impl Seal<'_> {
                                 self.reference_reading_items(ChoiceId::from_index(cid), name) =>
                     {
                         return Err(Failure {
-                            error: Error::Unsupported(format!(
-                                "lists of different lengths named '{name}' in the branches, read whole or by index: name each case's list, or give them the same number of items"
-                            )),
+                            error: Error::BranchListsDiffer {
+                                name: name.clone(),
+                                cap: self.lists_to_cap(&def.branches, elems),
+                            },
                             node: Some(node),
                         });
                     }
@@ -408,6 +408,84 @@ impl Seal<'_> {
         }
     }
 
+    /// Element `x` of template `t`, or where it is a plain group of one
+    /// component (a clone included), that component, through any number
+    /// of them.
+    fn group_one(&self, t: TemplateId, mut x: ElemId) -> ElemId {
+        for _ in 0..16 {
+            let row = self.view(t).row(x);
+            if !(row.component_type.plays(Role::Group) && matches!(row.body, Body::Plain)) {
+                break;
+            }
+            let mut comps = self.templates[t.index()].elems[x.index()]
+                .children
+                .iter()
+                .filter(|c| match c {
+                    Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                    c => !self.aside(t, c),
+                });
+            match (comps.next(), comps.next()) {
+                (Some(&Child::Elem(y)), None) => x = y,
+                _ => break,
+            }
+        }
+        x
+    }
+
+    /// Whether child `c` in template `t` is a setup, which is no component
+    /// of a wrapper (LISTS-2.4).
+    fn aside(&self, t: TemplateId, c: &Child) -> bool {
+        matches!(c, Child::Elem(x) if self.view(t).row(*x).component_type.is_aside())
+    }
+
+    /// The element a plain `<group>` `x` of template `t` names by its one
+    /// `$ref` child and nothing else ([`Self::macro_elem`]).
+    fn lone_macro_elem(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
+        let row = self.view(t).row(x);
+        if !(row.component_type.plays(Role::Group) && matches!(row.body, Body::Plain)) {
+            return None;
+        }
+        let mut one = None;
+        for c in &self.templates[t.index()].elems[x.index()].children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(y) if self.view(t).row(y).component_type.tag() == "setup" => {}
+                ref c if one.is_none() => one = Some(c.clone()),
+                _ => return None,
+            }
+        }
+        match one? {
+            Child::Macro(id) => self.macro_elem(t, id),
+            // A group of one component, a copy made for a `$ref`
+            // (`<group>$g</group>`) included.
+            Child::Elem(y) => Some((t, y)),
+            Child::Text(_) => None,
+        }
+    }
+
+    /// The one element `$ref` child `id` of template `t` names by a path of
+    /// elements alone (no prop, no index): its template and element.
+    fn macro_elem(&self, t: TemplateId, id: RefChildId) -> Option<(TemplateId, ElemId)> {
+        let RefChildPlan::Ref(p) = self.tables[t.index()].ref_child_plans[id.index()] else {
+            return None;
+        };
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        let Some(&Step::Elem(y)) = plan.steps.last() else {
+            return None;
+        };
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let mut at = t;
+        for _ in 0..plan.hops {
+            at = self.templates[at.index()].parent?.0;
+        }
+        Some((at, y))
+    }
+
     /// The type element `x` of template `t` stands for in a branch
     /// interface (CHOICES-1.5, LISTS-2.4): a `<select>` that picks one,
     /// every option of which holds one component of one type, is that
@@ -436,16 +514,53 @@ impl Seal<'_> {
     /// typed list's, a repeat's iteration's one component's, a select of
     /// several's options' one component's, joined. None for what is no
     /// collection.
-    fn collection_item(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+    fn collection_item(&self, mut t: TemplateId, mut x: ElemId) -> Option<ComponentType> {
+        // A group of one component, or of one `$ref` to an element
+        // (`<group>$ml</group>`): the collection it holds or names (ADR
+        // 0143, decision 2).
+        for _ in 0..16 {
+            match self.lone_macro_elem(t, x) {
+                Some(at) => (t, x) = at,
+                None => break,
+            }
+        }
         let row = self.view(t).row(x);
         if let Some(i) = row.component_type.list_item_type() {
             return Some(i);
+        }
+        // A sequence, or a selection from one of several picks: the type
+        // its `type` lists (ADR 0074); one of one pick is its value.
+        if row.component_type.entries_by_type() {
+            let literal = |name: &str| -> Option<String> {
+                let a = self.dast.attr_peek(row.node, name)?;
+                let mut s = String::new();
+                for &n in self.dast.attr_children(a) {
+                    match self.dast.kind(n) {
+                        NodeKind::Text => s.push_str(self.dast.str(n)),
+                        NodeKind::Other => {}
+                        _ => return None,
+                    }
+                }
+                Some(s)
+            };
+            let picks = row.component_type.tag().starts_with("select");
+            if row.node == NodeId::NONE
+                || (picks
+                    && (self.dast.attr_peek(row.node, "numToSelect").is_none()
+                        || literal("numToSelect").is_some_and(|v| v.trim() == "1")))
+            {
+                return None;
+            }
+            return row
+                .component_type
+                .entry_by_type(literal("type").as_deref())
+                .and_then(crate::components::entry_item_type);
         }
         let one = |b: TemplateId| {
             let mut comps = self.templates[b.index()]
                 .children
                 .iter()
-                .filter(|c| !matches!(c, Child::Text(_)));
+                .filter(|c| !matches!(c, Child::Text(_)) && !self.aside(b, c));
             match (comps.next(), comps.next()) {
                 (Some(&Child::Elem(y)), None) => Some(self.stand_type(b, y)),
                 _ => None,
@@ -502,8 +617,7 @@ impl Seal<'_> {
         }
         let mut ty = None;
         for &b in &def.branches {
-            let x = self.one_child(b)?;
-            let (b, x) = self.stands_for(b, x);
+            let (b, x) = self.one_shown(b)?;
             let this = self.stand_type(b, x);
             if *ty.get_or_insert(this) != this {
                 return None;
@@ -526,13 +640,31 @@ impl Seal<'_> {
                 .branches
                 .iter()
                 .flat_map(|&b| {
-                    let y = self.one_child(b).expect("a branch of one component");
-                    let (b, y) = self.stands_for(b, y);
+                    let (b, y) = self.one_shown(b).expect("a branch of one component");
                     self.shown_members(b, y)
                 })
                 .collect();
         }
         vec![(t, x)]
+    }
+
+    /// The element the one component branch `b` holds stands for, one made
+    /// for a reference (`<case>$cc</case>`) included.
+    fn one_shown(&self, b: TemplateId) -> Option<(TemplateId, ElemId)> {
+        if let Some(x) = self.one_child(b) {
+            return Some(self.stands_for(b, x));
+        }
+        let mut comps = self.templates[b.index()]
+            .children
+            .iter()
+            .filter(|c| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                c => !self.aside(b, c),
+            });
+        match (comps.next(), comps.next()) {
+            (Some(&Child::Elem(x)), None) => Some((b, self.group_one(b, x))),
+            _ => None,
+        }
     }
 
     /// The unnamed choice branch `b` holds as its one component, when the
@@ -636,6 +768,26 @@ impl Seal<'_> {
         None
     }
 
+    /// The element that element `x` of branch `t` shows again: its
+    /// counterpart in the branch its choice is made from, through the links
+    /// a choice shown again gives its branches' components; else itself.
+    fn linked_member(&self, mut t: TemplateId, mut x: ElemId) -> (TemplateId, ElemId) {
+        for _ in 0..16 {
+            let Some(p) = self.view(t).row(x).extend else {
+                break;
+            };
+            let plan = &self.ar.refs[p.index()];
+            let [.., Step::InOption(b), Step::Elem(y)] = plan.steps[..] else {
+                break;
+            };
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                break;
+            }
+            (t, x) = (b, y);
+        }
+        (t, x)
+    }
+
     /// Whether the interface members `elems` of `branches`, standing in as
     /// a list of type `ty`, hold different numbers of entries (or one a
     /// number its plan does not tell).
@@ -643,12 +795,18 @@ impl Seal<'_> {
         if ty.default_sel() != Some(PropSel::At(PropAt::List)) {
             return false;
         }
-        // Each member a list of its own, written in the branch: one that
-        // stands for a list (a group, a choice) is read through, as is.
+        // Capped ones: the stand-in's length is the shown one's.
+        if ty.live_len().is_some() {
+            return false;
+        }
+        // Each member a list of its own, written in the branch, or an
+        // extend of one: one that stands for a list (a group, a choice) is
+        // read through, as is.
         let lens: Option<Vec<usize>> = branches
             .iter()
             .zip(elems)
             .map(|(&b, &x)| {
+                let &(b, x) = self.list_chain(b, x).last()?;
                 let mty = self.view(b).row(x).component_type;
                 if mty.default_sel() != Some(PropSel::At(PropAt::List))
                     || !matches!(self.view(b).row(x).body, Body::Plain)
@@ -660,6 +818,42 @@ impl Seal<'_> {
             })
             .collect();
         lens.is_some_and(|lens| lens.iter().any(|&l| l != lens[0]))
+    }
+
+    /// List `x` of branch `t`, as [`Self::linked_member`] follows it, then
+    /// each list it extends whole, down to the one whose entries it has.
+    fn list_chain(&self, t: TemplateId, x: ElemId) -> Vec<(TemplateId, ElemId)> {
+        let mut chain = vec![self.linked_member(t, x)];
+        while let Some(&(t, x)) = chain.last()
+            && chain.len() < 16
+            && self.view(t).plan(x).list == ListLen::AsReferent
+            && let Some(p) = self.view(t).row(x).extend
+            && self.ar.refs[p.index()].prop.is_none()
+            && let Some((rt, y)) = Reader::new(self.dast, self.settled).static_target(self.ar, t, p)
+        {
+            chain.push(self.linked_member(rt, y));
+        }
+        chain
+    }
+
+    /// The nodes of the lists `elems` of `branches` stand for, and of those
+    /// they extend, when the next compile can give each a live length: one
+    /// written with its items, or an extend of one, of a type that has a
+    /// capped list. None where one can't.
+    fn lists_to_cap(&self, branches: &[TemplateId], elems: &[ElemId]) -> Vec<NodeId> {
+        let mut nodes = Vec::new();
+        for (&b, &x) in branches.iter().zip(elems) {
+            for (t, x) in self.list_chain(b, x) {
+                let row = self.view(t).row(x);
+                if row.node == NodeId::NONE
+                    || crate::components::values::list::capped_of(row.component_type).is_none()
+                {
+                    return Vec::new();
+                }
+                nodes.push(row.node);
+            }
+        }
+        nodes
     }
 
     /// The choice at `path` less its last name in branch `b`, a conditional
@@ -687,6 +881,37 @@ impl Seal<'_> {
                 )
             });
         every.then_some(y)
+    }
+
+    /// The types of what path `path` names in each branch of a conditional
+    /// or select of one pick in template `b`, where its names but the last
+    /// lead to one and every branch has the last (`$t.x` of a select `t`).
+    fn types_in_named_choice(&self, b: TemplateId, path: &[NameId]) -> Option<Vec<ComponentType>> {
+        let (&last, prefix) = path.split_last()?;
+        if prefix.is_empty() {
+            return None;
+        }
+        let NameHit::One(y) = self.names.at_path(b, prefix) else {
+            return None;
+        };
+        let Body::Choice(icid) = self.view(b).row(y).body else {
+            return None;
+        };
+        let def = &self.choices[icid.index()];
+        if !(def.reactive || def.num_to_select == Some(1)) || def.branches.is_empty() {
+            return None;
+        }
+        let name = self.names.text(last);
+        def.branches
+            .iter()
+            .map(|&ib| match self.names.at(ib, ROOT_SCOPE, name) {
+                NameHit::One(w) => {
+                    let (t, w) = self.stands_for(ib, w);
+                    Some(self.stand_type(t, w))
+                }
+                _ => None,
+            })
+            .collect()
     }
 
     /// The one component branch template `b` holds at its top, beside
@@ -832,15 +1057,40 @@ impl Seal<'_> {
         }
     }
 
+    /// The choice a message names for the one at `at`: itself, or for one
+    /// with no name that shows another again (`$s` in a group), that one.
+    fn named_choice(&self, at: (TemplateId, ElemId)) -> (TemplateId, ElemId) {
+        let (mut t, mut e) = at;
+        for _ in 0..64 {
+            let row = &self.templates[t.index()].elems[e.index()];
+            let Some(p) = row.extend.filter(|_| row.name == StrId::NONE) else {
+                break;
+            };
+            let plan = &self.ar.refs[p.index()];
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                break;
+            };
+            if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+                break;
+            }
+            for _ in 0..plan.hops {
+                match self.templates[t.index()].parent {
+                    Some((pt, _)) => t = pt,
+                    None => return at,
+                }
+            }
+            e = x;
+        }
+        (t, e)
+    }
+
     /// Why `name` is not in a choice's branch interface, as the current
     /// core says it: the branch that lacks it (the `<else>`, or a case or
     /// an option by number), or the two types it has.
     fn not_in_interface(&self, cid: ChoiceId, name: &str, empty_branch: bool) -> Error {
         let def = &self.choices[cid.index()];
-        let choice = elem_label(
-            self.dast,
-            &self.templates[def.at.0.index()].elems[def.at.1.index()],
-        );
+        let (t, e) = self.named_choice(def.at);
+        let choice = elem_label(self.dast, &self.templates[t.index()].elems[e.index()]);
         let what = if def.reactive { "case" } else { "option" };
         let of = format!("`{choice}`");
         let mut types_differ = false;
@@ -850,6 +1100,11 @@ impl Seal<'_> {
             let mut first: Option<ComponentType> = None;
             let mut first_item: Option<Option<ComponentType>> = None;
             let mut reason = String::new();
+            let named = if name.is_empty() {
+                format!("what {of} shows")
+            } else {
+                format!("`{name}`")
+            };
             // The path a reference spelled the name by.
             let path = self.choice_seals[cid.index()]
                 .used_at
@@ -857,9 +1112,30 @@ impl Seal<'_> {
                 .find(|p| self.names.path_text(p) == name);
             for (b, &tpl) in def.branches.iter().enumerate() {
                 let hit = match path {
+                    // What the choice shows, by no name.
+                    Some(path) if path.is_empty() => self
+                        .one_shown(tpl)
+                        .map_or(NameHit::None, |(_, x)| NameHit::One(x)),
                     Some(path) => self.names.at_path(tpl, path),
                     None => self.names.at(tpl, ROOT_SCOPE, name),
                 };
+                // A name in each option of a select there, of types that
+                // differ among them: named by two of those.
+                if matches!(hit, NameHit::None)
+                    && let Some(types) = path.and_then(|path| self.types_in_named_choice(tpl, path))
+                    && let Some(&ty) = types
+                        .iter()
+                        .find(|&&ty| ty != *first.get_or_insert(types[0]))
+                {
+                    let type0 = first.expect("a type just given");
+                    reason = format!(
+                        "{named} is a `<{}>` in one {what} of {of}, or in one option there, and a `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                        type0.tag(),
+                        ty.tag(),
+                    );
+                    types_differ = true;
+                    break;
+                }
                 let branch = if def.reactive && def.conditions.get(b).is_some_and(|c| c.is_none()) {
                     format!("the `<else>` of {of}")
                 } else {
@@ -878,7 +1154,7 @@ impl Seal<'_> {
                                 if crate::components::types::join(&[i0, i]).is_none() =>
                             {
                                 reason = format!(
-                                    "`{name}` is a collection of `<{}>` in one {what} of {of} and of `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                                    "{named} is a collection of `<{}>` in one {what} of {of} and of `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
                                     i0.tag(),
                                     i.tag(),
                                 );
@@ -892,7 +1168,7 @@ impl Seal<'_> {
                             None => first = Some(component_type),
                             Some(type0) if type0 != component_type => {
                                 reason = format!(
-                                    "`{name}` is a `<{}>` in one {what} of {of} and a `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                                    "{named} is a `<{}>` in one {what} of {of} and a `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
                                     type0.tag(),
                                     component_type.tag(),
                                 );
@@ -907,9 +1183,13 @@ impl Seal<'_> {
                         break;
                     }
                     NameHit::None => {
-                        reason = format!(
-                            "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
-                        );
+                        reason = if name.is_empty() {
+                            format!("{branch} does not show one component")
+                        } else {
+                            format!(
+                                "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
+                            )
+                        };
                         break;
                     }
                 }

@@ -40,8 +40,8 @@ impl SourceReader<'_> {
     /// The points of a point list written as vector arithmetic
     /// (`vertices="2(2,-3)+(3,4) 3$P $P+2$m"`), its items the pieces
     /// between spaces outside any bracket pair, as the current core splits
-    /// one; `None` when an item is no point of [`Self::vector_point`] or
-    /// one reference.
+    /// one; `None` when an item is no point of [`Self::vector_point`], one
+    /// reference or a math that is no point ([`Self::whole_math_point`]).
     pub(in crate::compile) fn vector_point_list(
         &self,
         ar: &mut Arenas,
@@ -61,11 +61,32 @@ impl SourceReader<'_> {
                         self.plan_from_expr(ar, x),
                         self.plan_from_expr(ar, y),
                     ])),
-                    None => return Ok(None),
+                    // A symbol among them keeps its math (#4070).
+                    None => match self.whole_math_point(ar, t, item) {
+                        Some(point) => out.push(point),
+                        None => return Ok(None),
+                    },
                 },
             }
         }
         Ok(Some(out))
+    }
+
+    /// The piece between spaces of `toks`, the tokens of `nodes`, that
+    /// starts at token `i` ([`Self::items_between_spaces`]).
+    pub(in crate::compile) fn item_at<'t>(
+        &self,
+        nodes: &[NodeId],
+        toks: &'t [Token],
+        i: usize,
+    ) -> Option<&'t [Token]> {
+        let mut start = 0;
+        self.items_between_spaces(nodes, toks)?
+            .into_iter()
+            .find(|item| {
+                start += item.len();
+                start - item.len() == i
+            })
     }
 
     /// `toks`, the tokens of `nodes`, split where the text has a space

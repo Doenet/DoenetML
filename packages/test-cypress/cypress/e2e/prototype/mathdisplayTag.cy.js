@@ -18,16 +18,12 @@ describe(
             cy.visit("/");
         });
 
-        knownFailure(
-            "#2934",
-            "a ref to a numbered equation draws no text where it should show its number, (1) (CORE-REQUESTS row 105)",
-            "numbered equations",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("numbered equations", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <lorem generateParagraphs="2" />
     <men name="e1">\\sin(x)</men>
     <lorem generateParagraphs="2" />
@@ -42,53 +38,52 @@ describe(
     <lorem generateParagraphs="8" />
 
     `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.log("Test value displayed in browser");
-                cy.get("#e1").should("have.text", "sin⁡(𝑥)(1)");
-                cy.get("#e2").should("have.text", "cos⁡(𝑥)(2)");
-                cy.get("#e3").should("have.text", "tan⁡(𝑥)(3)");
-                cy.get("#p1").should(
-                    "have.text",
-                    "We have equation (1), equation (2), and equation (3).",
+                    },
+                    "*",
                 );
-                cy.get("#re1").should("have.text", "(1)");
-                cy.get("#re2").should("have.text", "(2)");
-                cy.get("#re3").should("have.text", "(3)");
+            });
 
-                cy.get("#p2").should(
-                    "have.text",
-                    "From copying properties: 1, 2, and 3.",
-                );
-                cy.get("#te1").should("have.text", "1");
-                cy.get("#te2").should("have.text", "2");
-                cy.get("#te3").should("have.text", "3");
+            cy.log("Test value displayed in browser");
+            cy.get("#e1").should("have.text", "sin⁡(𝑥)(1)");
+            cy.get("#e2").should("have.text", "cos⁡(𝑥)(2)");
+            cy.get("#e3").should("have.text", "tan⁡(𝑥)(3)");
+            cy.get("#p1").should(
+                "have.text",
+                "We have equation (1), equation (2), and equation (3).",
+            );
+            cy.get("#re1").should("have.text", "(1)");
+            cy.get("#re2").should("have.text", "(2)");
+            cy.get("#re3").should("have.text", "(3)");
 
-                cy.get("#re1").click();
+            cy.get("#p2").should(
+                "have.text",
+                "From copying properties: 1, 2, and 3.",
+            );
+            cy.get("#te1").should("have.text", "1");
+            cy.get("#te2").should("have.text", "2");
+            cy.get("#te3").should("have.text", "3");
 
-                cy.get("#e1").then((el) => {
-                    let rect = el[0].getBoundingClientRect();
-                    expect(rect.top).gt(-1).lt(5);
-                });
+            cy.get("#re1").click();
 
-                cy.get("#re2").click();
+            cy.get("#e1").then((el) => {
+                let rect = el[0].getBoundingClientRect();
+                expect(rect.top).gt(-1).lt(5);
+            });
 
-                cy.get("#e2").then((el) => {
-                    let rect = el[0].getBoundingClientRect();
-                    expect(rect.top).gt(-1).lt(5);
-                });
+            cy.get("#re2").click();
 
-                cy.get("#re3").click();
+            cy.get("#e2").then((el) => {
+                let rect = el[0].getBoundingClientRect();
+                expect(rect.top).gt(-1).lt(5);
+            });
 
-                cy.get("#e3").then((el) => {
-                    let rect = el[0].getBoundingClientRect();
-                    expect(rect.top).gt(-1).lt(5);
-                });
-            },
-        );
+            cy.get("#re3").click();
+
+            cy.get("#e3").then((el) => {
+                let rect = el[0].getBoundingClientRect();
+                expect(rect.top).gt(-1).lt(5);
+            });
+        });
 
         knownFailure(
             "#2934",

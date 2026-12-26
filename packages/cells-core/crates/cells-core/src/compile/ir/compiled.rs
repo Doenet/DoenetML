@@ -3,6 +3,7 @@
 //! build reads them.
 
 use crate::compile::*;
+use crate::program::{OpSpec, SymKind};
 
 /// A document as compiled, kept: its source and the plans made from it,
 /// once. What a load keeps to rebuild from, and what a test builds again.
@@ -30,11 +31,25 @@ pub(crate) struct CompiledRef<'a> {
     pub(crate) plans: &'a Plans,
 }
 
+/// A flag an entry a collect gathered takes from the collect
+/// ([`Plans::collect_flags`]).
+#[derive(Debug, Clone)]
+pub(crate) struct CollectFlag {
+    /// The entry's port for it.
+    pub(crate) port: usize,
+    /// The collect's port for it; none when it is always set.
+    pub(crate) of: Option<usize>,
+    /// The entry's ports it does not hold; none when it holds nothing.
+    pub(crate) spares: Option<Vec<u16>>,
+}
+
 /// What the compile makes from a source: its templates and plans. A stage
 /// that reads the source is given it; the plans never hold it.
 #[derive(Debug)]
 pub(crate) struct Plans {
     pub(crate) templates: Vec<Template>,
+    /// How many items elements were compiled to read of a collection.
+    pub(crate) live_needs: crate::compile::LiveNeeds,
     /// The style table of each scope (ADR 0084), which a style's text
     /// props read where a reference to one is built (ADR 0126).
     pub(crate) styles: Arc<crate::style::StyleTables>,
@@ -47,13 +62,19 @@ pub(crate) struct Plans {
     /// key: see [`crate::compile::ir::planned::Planned::style_overrides`].
     pub(crate) style_overrides: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
     pub(crate) refs: Vec<RefPlan>,
+    /// The collects read as a fixed count of points, for the check.
+    pub(crate) gathered_counts: Vec<GatheredCount>,
     /// Expression templates: cell leaves hold plan ids.
     pub(crate) arena: Arena<RefId>,
     /// The math text of templates that may be symbolic.
     pub(crate) sym_text: HashMap<ExprId, SymText>,
-    /// The expressions written as a point's coordinates: one that is no
-    /// number is the symbolic number that shows it (#3441).
-    pub(crate) coord_exprs: crate::fx::HashSet<ExprId>,
+    /// The coordinates written as math with references in it (`2$m`): its
+    /// number, or its math where a value it reads is math and gives none
+    /// (#4070).
+    pub(crate) coord_maths: crate::compile::ir::expr::ExprSet,
+    /// The texts [`ValueText::words`](crate::compile::ir::ValueText) names
+    /// by place: a list entry's function symbols, them all and each.
+    pub(crate) entry_words: [Option<StrId>; 3],
     /// In a document with repeats, each symbolic math text's parse, made
     /// once. Empty in a document without repeats.
     pub(crate) sym_trees: HashMap<ExprId, OnceLock<std::result::Result<Tree<RefId>, String>>>,
@@ -67,6 +88,10 @@ pub(crate) struct Plans {
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088), as the reader found them.
     pub(crate) inlined_refs: crate::fx::HashSet<RefId>,
+    /// The `$ref` children that show values which are true or false, where
+    /// the prop they name doesn't say so (a tally's `categories`), as
+    /// planning found them.
+    pub(crate) boolean_refs: crate::fx::HashSet<RefId>,
     pub(crate) choices: Vec<ChoiceDef>,
     /// The source's version hash.
     pub(crate) version: u64,
@@ -94,6 +119,31 @@ pub(crate) struct Plans {
     /// The style numbers given by a value that is 0 unless something
     /// writes it, for the check's verdict (ADR 0126, decision 5).
     pub(crate) style_zero: Vec<StyleZero>,
+}
+
+impl Plans {
+    /// The operator that parses the text reference `p` names into the math
+    /// it writes: as LaTeX where the reader says so (VALUES-2.7).
+    pub(crate) fn parse_of_text(&self, p: RefId) -> OpSpec {
+        OpSpec::Sym(match self.latex_texts.contains(&p) {
+            true => SymKind::LatexAsMath,
+            false => SymKind::TextAsMath,
+        })
+    }
+}
+
+/// A collect a point list (`vertices="$c"`) read as a point per component
+/// its source says it gathers (#3847): the count the reading took, which
+/// the check compares with what the collect gathers as stamped, so one
+/// counted wrong is refused, never read short.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct GatheredCount {
+    /// The node of the element whose points they are.
+    pub(crate) reader: crate::dast::NodeId,
+    /// The collect.
+    pub(crate) collect: (TemplateId, ElemId),
+    /// How many points it was read as.
+    pub(crate) n: usize,
 }
 
 /// A graphical object's `styleNumber` given by a reference to a value
@@ -141,9 +191,7 @@ impl<'a> CompiledRef<'a> {
     pub(crate) fn ref_written(self, p: RefId) -> String {
         let plan = &self.plans.refs[p.index()];
         match plan.display {
-            crate::compile::ir::refs::RefDisplay::Written
-                if self.dast.kind(plan.node) == crate::dast::NodeKind::Macro =>
-            {
+            crate::compile::ir::refs::RefDisplay::Written if self.dast.is_macro(plan.node) => {
                 self.dast.macro_written(plan.node)
             }
             _ => self.ref_display(p),
@@ -157,6 +205,35 @@ impl<'a> CompiledRef<'a> {
 }
 
 impl Plans {
+    /// The one component branch `b` of a choice shows, a group of one
+    /// standing for its component and a setup no component (LISTS-2.4).
+    /// The template graph and the build ask the same.
+    pub(crate) fn shown_in_branch(&self, b: TemplateId) -> Option<ElemId> {
+        let tpl = &self.templates[b.index()];
+        let one = |children: &[Child]| {
+            let mut comps = children.iter().filter(|c| match c {
+                Child::Text(_) => false,
+                Child::Elem(x) => !tpl.row(*x).component_type.is_aside(),
+                Child::Macro(_) => true,
+            });
+            match (comps.next(), comps.next()) {
+                (Some(&Child::Elem(x)), None) => Some(x),
+                _ => None,
+            }
+        };
+        let mut x = one(&tpl.children)?;
+        while tpl
+            .row(x)
+            .component_type
+            .plays(crate::components::Role::Group)
+            && matches!(tpl.row(x).body, crate::compile::ir::Body::Plain)
+            && let Some(y) = one(&tpl.row(x).children)
+        {
+            x = y;
+        }
+        Some(x)
+    }
+
     /// Whether element `e` of template `t` is the item of a repeat over
     /// content (ADR 0144): built in each iteration, hidden, no component
     /// of the current core's, so it takes no number (#4346). The template
@@ -219,6 +296,50 @@ impl Plans {
         Some((pi, at))
     }
 
+    /// The flags (`fixed`, `fixLocation`) a collect's copy of element
+    /// `source` takes from the collect: those its source does not write
+    /// (INHERITANCE-1.5), unless the collect's is never set. A reference
+    /// also takes what its source inherits, so each is set while either is
+    /// (INHERITANCE-1.6). The template graph and the build ask the same.
+    pub(crate) fn collect_flags(
+        &self,
+        dast: &Dast,
+        (st, se): (TemplateId, ElemId),
+        (ct, ce): (TemplateId, ElemId),
+    ) -> Vec<CollectFlag> {
+        let (Some(from), Some(collect)) = (
+            self.templates.get(st.index()),
+            self.templates.get(ct.index()),
+        ) else {
+            return Vec::new();
+        };
+        let row = from.row(se);
+        (0..crate::components::DISABLED)
+            .filter_map(|k| {
+                let port = row.component_type.hold_prop(k)?;
+                let of = collect.row(ce).component_type.hold_prop(k)?;
+                let node = row.attr_node(dast, crate::components::HOLD_PROPS[k]);
+                if node != crate::dast::NodeId::NONE
+                    && dast
+                        .attr_peek(node, crate::components::HOLD_PROPS[k])
+                        .is_some()
+                {
+                    return None;
+                }
+                let always = match collect.plan(ce).props.get(of)? {
+                    Source::Leaf(Leaf::Const(v)) if *v == 1.0 => true,
+                    Source::Leaf(Leaf::Const(_)) => return None,
+                    _ => false,
+                };
+                Some(CollectFlag {
+                    port,
+                    of: (!always).then_some(of),
+                    spares: crate::compile::stages::plan::fix::entry_spares(row.component_type, k),
+                })
+            })
+            .collect()
+    }
+
     /// How plan `p` is shown in an error, spelled from `dast`.
     pub(crate) fn ref_display(&self, dast: &Dast, p: RefId) -> String {
         display_of(dast, &self.refs[p.index()])
@@ -276,14 +397,24 @@ impl Plans {
         (self.structural_depth as usize + 1).max(floor)
     }
 
-    /// Whether any template is a repeat body: without one the structure
-    /// never changes, the schedule's own check is complete, and no later
+    /// Whether any template is a repeat body, or a collect may gather from
+    /// a case (#3848): without either the structure never changes, the schedule's own check is complete, and no later
     /// build stamps the compile.
     pub(crate) fn has_repeats(&self) -> bool {
-        self.templates.iter().any(|t| {
-            t.elems
+        let any = |is: fn(&Body) -> bool| {
+            self.templates
                 .iter()
-                .any(|e| matches!(e.body, Body::Repeat { .. }))
-        })
+                .any(|t| t.elems.iter().any(|e| is(&e.body)))
+        };
+        any(|b| matches!(b, Body::Repeat { .. }))
+            || self.choices.iter().any(|c| c.reactive) && any(|b| matches!(b, Body::Collect { .. }))
+    }
+
+    /// Whether an element reads the first items of a collection, which a
+    /// compile for more may read (`ElemPlan::capped`).
+    pub(crate) fn reads_first_items(&self) -> bool {
+        self.templates
+            .iter()
+            .any(|t| t.tables.plans.iter().any(|p| !p.capped().is_empty()))
     }
 }

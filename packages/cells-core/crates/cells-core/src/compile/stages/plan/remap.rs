@@ -4,7 +4,7 @@
 //! referent is outside keeps it.
 
 use super::Planning;
-use crate::compile::read::enters_template;
+use crate::compile::read::{Rewriter, enters_template};
 use crate::compile::*;
 
 /// The rewrite of what an original's planning made into its clone's: each
@@ -230,6 +230,9 @@ impl<'a> Remap<'a> {
                 if let Some(text) = text.or_else(|| ar.sym_text.get(&id).cloned()) {
                     ar.sym_text.insert(new, text);
                 }
+                if ar.coord_maths.contains(&id) {
+                    ar.coord_maths.insert(new);
+                }
                 new
             }
         };
@@ -313,6 +316,7 @@ impl<'a> Remap<'a> {
                     }
                 }
                 Flow::Math(id)
+                | Flow::Symbol(id)
                 | Flow::MathHandle(id, _)
                 | Flow::MathEntry(id)
                 | Flow::MathValue(id)
@@ -331,6 +335,17 @@ impl<'a> Remap<'a> {
         }
     }
 
+    /// A record of the original's, as read by the clone.
+    pub(super) fn record(&mut self, ar: &mut Arenas, mut r: record::Record) -> record::Record {
+        let same_template = self.steps.iter().all(|m| m.path.is_none());
+        r.rebase(&mut Rewrite {
+            remap: self,
+            ar,
+            same_template,
+        });
+        r
+    }
+
     /// An element's plan, rewritten.
     pub(super) fn plan(&mut self, ar: &mut Arenas, plan: &mut ElemPlan) {
         for s in &mut plan.props {
@@ -338,6 +353,13 @@ impl<'a> Remap<'a> {
         }
         for p in [&mut plan.from, &mut plan.extend].into_iter().flatten() {
             *p = self.reference(ar, *p);
+        }
+        // The clone of whose settings the original shows by.
+        if let Some(s) = plan.settings_mut() {
+            s.from = self.reference(ar, s.from);
+            if let Some(p) = &mut s.entry {
+                *p = self.reference(ar, *p);
+            }
         }
         for (_, p) in &mut plan.links {
             *p = self.reference(ar, *p);
@@ -348,6 +370,8 @@ impl<'a> Remap<'a> {
                 EntryOf::Elem(x) => self.elem(ar, x).map(|y| (k, EntryOf::Elem(y))),
                 EntryOf::StyleOf(p) => Some((k, EntryOf::StyleOf(self.reference(ar, p)))),
                 EntryOf::HiddenWith(p) => Some((k, EntryOf::HiddenWith(self.reference(ar, p)))),
+                EntryOf::Piece(p) => Some((k, EntryOf::Piece(self.reference(ar, p)))),
+                EntryOf::Operand(p) => Some((k, EntryOf::Operand(self.reference(ar, p)))),
             })
             .collect();
         for by in &mut plan.hold.0 {
@@ -355,6 +379,32 @@ impl<'a> Remap<'a> {
                 *p = self.reference(ar, *p);
             }
         }
+    }
+}
+
+/// A [`Remap`] as what rewrites a record.
+struct Rewrite<'r, 'a> {
+    remap: &'r mut Remap<'a>,
+    ar: &'r mut Arenas,
+    same_template: bool,
+}
+
+impl Rewriter for Rewrite<'_, '_> {
+    fn reference(&mut self, p: &mut RefId) {
+        *p = self.remap.reference(self.ar, *p);
+    }
+
+    fn expr(&mut self, id: &mut ExprId) {
+        *id = self.remap.expr(self.ar, *id);
+    }
+
+    fn text_only(&self, nodes: &[NodeId]) -> bool {
+        let d = self.remap.rd.dast;
+        nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
+    }
+
+    fn same_template(&self) -> bool {
+        self.same_template
     }
 }
 
@@ -554,6 +604,13 @@ impl Planning<'_> {
                 if let Err(error) = self.plan_style_number(t, to) {
                     self.box_in_place(t, to, error);
                 }
+            }
+        }
+        for &x in &under {
+            if let Some(&to) = clone_of.get(&x).filter(|&&to| (wt, x) != (t, to))
+                && let Err(error) = self.hold_where_it_sits(t, to, (wt, x))
+            {
+                self.box_in_place(t, to, error);
             }
         }
         for mut share in shares {

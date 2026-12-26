@@ -184,9 +184,22 @@ impl EntryIndex {
     /// handle, `Item(k)` a symbolic projection).
     pub(crate) const IN_HANDLE: u8 = 0;
 
+    /// The width of an entry an author's index names inside the value one
+    /// cell holds (`$x[1]`, `$l[2][1]`): as [`Self::IN_HANDLE`], but a
+    /// scalar is no sequence of one, so it has none (NAMES-1.3, #3816).
+    pub(crate) const INSIDE: u8 = u8::MAX;
+
     /// Whether it is an entry inside the value one cell holds.
     pub(crate) fn in_handle(&self) -> bool {
-        self.width == Self::IN_HANDLE
+        matches!(self.width, Self::IN_HANDLE | Self::INSIDE)
+    }
+
+    /// The operator that projects it from a math.
+    pub(crate) fn projection(&self) -> crate::program::SymKind {
+        match self.width {
+            Self::INSIDE => crate::program::SymKind::EntryInside,
+            _ => crate::program::SymKind::Entry,
+        }
     }
 }
 
@@ -216,6 +229,11 @@ pub(crate) struct RefPlan {
     pub(crate) then: Option<ValueText>,
 }
 
+// A document holds one plan per reference: what few plans need is kept
+// beside them, by id, not in them.
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(std::mem::size_of::<RefPlan>() <= 128);
+
 /// A math's or a number's text (`.text`) or LaTeX (`.latex`), or a
 /// boolean's text, read after the prop a reference reaches
 /// (PROPERTIES-1.3, #4417, #4378).
@@ -235,6 +253,12 @@ pub(crate) struct ValueText {
     /// sequence, of a list that orders components the run decides (a
     /// `<sort>`'s, a `<shuffle>`'s: `$s[k].hidden`, `$s[k].hide`, #2982).
     pub(crate) entry_hide: Option<EntryHide>,
+    /// Not its value: the function symbols of an entry the list made from
+    /// its own text, a math that writes none (`$l[1].functionSymbols`,
+    /// #2987): the text of them all (0), or of the one at this place. The
+    /// texts are the document's (`Plans::entry_words`), so a plan holds a
+    /// byte.
+    pub(crate) words: Option<u8>,
 }
 
 /// Which of an ordered list's per-entry hides a reference reads.
@@ -289,6 +313,19 @@ impl RefPlan {
 
     /// Whether the plan names nothing (an unknown name or prop, ADR
     /// 0046): an `extend` of it extends nothing (ADR 0073).
+    /// The plan of reference `node` where it names nothing.
+    pub(in crate::compile) fn nothing(node: NodeId) -> Self {
+        RefPlan {
+            then: None,
+            hops: 0,
+            steps: vec![Step::Nothing],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Written,
+            node,
+        }
+    }
+
     pub(crate) fn names_nothing(&self) -> bool {
         matches!(self.steps[..], [Step::Nothing])
     }

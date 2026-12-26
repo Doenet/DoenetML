@@ -204,7 +204,7 @@ impl Reader<'_> {
     pub(crate) fn display(&mut self, c: CompIdx) -> Display {
         let (d, reads) = self.doc.display_settings(c);
         for cell in reads {
-            self.cell(cell);
+            self.follow(cell);
         }
         d
     }
@@ -221,7 +221,7 @@ impl Reader<'_> {
         let formula = prop_cell(self.doc, c, "written").is_some_and(|w| !self.cell(w).is_nan());
         if !formula
             && let Some(cell) = prop_cell(self.doc, c, "value")
-            && let Some(&h) = self.doc.exact.get(&cell)
+            && let Some(&h) = self.doc.sym.exact.get(&cell)
         {
             return self
                 .doc
@@ -272,6 +272,12 @@ impl Reader<'_> {
             })
     }
 
+    /// [`Document::shown_value`] of `cell`, the read recorded.
+    pub(crate) fn shown_value(&mut self, cell: CellIdx) -> f64 {
+        self.cell(cell);
+        self.doc.shown_value(cell)
+    }
+
     /// LaTeX of the number `v` as `display` writes it; a symbolic number
     /// (a point's coordinate `a`, #3441) as its math.
     pub(crate) fn number_shown_latex(&self, v: f64, display: &Display) -> String {
@@ -290,7 +296,7 @@ impl Reader<'_> {
     /// LaTeX of what a cell holds: text in `\text{}`, an expression, or a
     /// number (the bridge's `heldLatex`).
     pub(crate) fn held_latex(&mut self, cell: CellIdx) -> String {
-        let v = self.cell(cell);
+        let v = self.shown_value(cell);
         match self.doc.value_types.get(cell.index()) {
             Some(ValueType::Text) => {
                 if self.missing_cell(cell) {
@@ -344,13 +350,22 @@ impl Reader<'_> {
             if crate::program::symbolic_handle(value).is_some()
                 && doc.number_shown_math(c, value).is_none()
             {
-                return number_latex(f64::NAN);
+                // A number computed from a blank is one (VALUES-2.3).
+                return if crate::program::is_blank_number(value) {
+                    BLANK.into()
+                } else {
+                    number_latex(f64::NAN)
+                };
+            }
+            let shown = prop_cell(doc, c, "value").map_or(value, |cell| self.shown_value(cell));
+            if doc.number_shown_math(c, shown).is_some() {
+                return self.number_shown_latex(shown, &display);
             }
             return self.number_shown_latex(value, &display);
         }
         // A list's entry (`<m>$l + 1</m>` shows its items): what it holds,
         // a math, a number or a text.
-        if tag == "mathValue"
+        if matches!(tag, "mathValue" | "tuple")
             && let Some(cell) = prop_cell(doc, c, "value")
         {
             if doc.value_types.get(cell.index()) == Some(&ValueType::Text)
@@ -445,8 +460,16 @@ impl Reader<'_> {
             }
             return out.trim().to_string();
         }
+        // A capped list's rows past its live length are none of its items
+        // (ADR 0041 decision 2, ADR 0129): `<m>$l</m>`, `<m>$ci</m>`.
+        let live = doc
+            .component_type(c)
+            .live_len()
+            .and_then(|pi| doc.comp_cells(c).get(pi).copied())
+            .map_or(usize::MAX, |cell| self.cell(cell).max(0.0) as usize);
         let pieces: Vec<String> = doc
             .children(c)
+            .take(live)
             .map(|child| match child {
                 Child::Text(t) => t.trim().to_string(),
                 Child::Component(k) => self.child_latex(k).trim().to_string(),

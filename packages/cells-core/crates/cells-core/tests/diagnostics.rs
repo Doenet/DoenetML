@@ -1140,3 +1140,87 @@ fn a_number_of_a_text_that_is_no_number_is_missing_with_an_info() {
         "＿|＿|＿|1.57"
     );
 }
+
+/// A sampler's parameters that describe no distribution send the values
+/// its code's message is filled with, a parameter not written as
+/// `not-set`, as the current core sends them (#4042).
+#[test]
+fn unusable_parameters_send_their_values() {
+    let arg = |src: &str, code: &str| -> Vec<(String, String)> {
+        let list = diagnose_src(src);
+        let d = list
+            .iter()
+            .find(|d| d.code == code)
+            .unwrap_or_else(|| panic!("no {code}: {list:?}"));
+        d.args
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    };
+    let pairs = |p: &[(&str, &str)]| -> Vec<(String, String)> {
+        p.iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    };
+    assert_eq!(
+        arg(
+            r#"<sampleRandomNumbers type="hypergeometric" numTotal="10" numDraws="4"/>"#,
+            "doenet-w0127"
+        ),
+        pairs(&[
+            ("numDraws", "4"),
+            ("numSuccesses", "not-set"),
+            ("numTotal", "10")
+        ])
+    );
+    assert_eq!(
+        arg(
+            r#"<sampleRandomNumbers type="gaussian" mean="0" standardDeviation="-1"/>"#,
+            "doenet-w0126"
+        ),
+        pairs(&[("mean", "0"), ("standardDeviation", "-1")])
+    );
+    assert_eq!(
+        arg(
+            r#"<sampleRandomNumbers type="normalMixture" weights="1 2"/>"#,
+            "doenet-w0166"
+        ),
+        pairs(&[
+            ("means", "not-set"),
+            ("standardDeviations", "1"),
+            ("weights", "1, 2")
+        ])
+    );
+}
+
+/// `type` on an extend of a list says where `type` can be written: on
+/// the `<list>` the extend names, when that is a `<list>` written as one
+/// (`sourceIsList`), else nowhere but a `copy` (doenet-e0056).
+#[test]
+fn a_type_on_a_lists_extend_says_whether_the_source_takes_one() {
+    let source_is_list = |src: &str| -> Option<String> {
+        let list = diagnose_src(src);
+        let d = list
+            .iter()
+            .find(|d| d.code == "doenet-e0056")
+            .unwrap_or_else(|| panic!("no doenet-e0056: {list:?}"));
+        d.args
+            .iter()
+            .find(|(k, _)| k.to_string() == "sourceIsList")
+            .map(|(_, v)| v.to_string())
+    };
+    assert_eq!(
+        source_is_list(
+            r#"<list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list>"#
+        )
+        .as_deref(),
+        Some("yes")
+    );
+    assert_eq!(
+        source_is_list(
+            r#"<list name="ml" type="math"><math>1</math></list><list name="m2" extend="$ml"/><list extend="$m2" type="math"/>"#
+        )
+        .as_deref(),
+        Some("no")
+    );
+}

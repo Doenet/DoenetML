@@ -87,12 +87,6 @@ expectedFailures:
             - "after the load: $b.vertices[2] is"
             - 'after the load: no error at "vertices='
             - 'after the load: no warning at "vertices='
-    cells:
-        ref: "#4070, #3441"
-        reason: "the symbol is NaN with a warning at the whole tag"
-        fails:
-            - "after the load: $b.vertices[2] is"
-            - 'after the load: unexpected warning cells-point-not-numerical at "<polyline name=\"b\"'
 ```
 
 ```yaml case
@@ -100,12 +94,6 @@ name: a polyline whose only vertex is a symbol is made, with one vertex
 doenetML: <graph><polyline name="c" vertices="A"/></graph><p>$c.numVertices</p>
 expect:
     shows: "[graph: polyline] 1"
-expectedFailures:
-    cells:
-        ref: "#4070"
-        reason: "the symbol is read as a vertex that isn't a point, with a warning at the whole tag"
-        fails:
-            - 'after the load: unexpected warning cells-point-not-numerical at "<polyline name=\"c\"'
 ```
 
 ```yaml case

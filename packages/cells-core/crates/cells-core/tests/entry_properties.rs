@@ -1,0 +1,67 @@
+//! Properties of a list's entries, of a repeat's items over a list, and the
+//! words an element writes, by an index (#2987, #4378).
+
+use cells_core::testing::test_utils::load;
+
+fn shows(src: &str) -> String {
+    let doc = load(src).unwrap();
+    doc.rendered_text(doc.resolve_path("t").unwrap())
+}
+
+#[test]
+fn a_number_entrys_math_is_its_number() {
+    assert_eq!(
+        shows(
+            r#"<setup><list name="l" type="number"><number>2.7182818</number> 3.14159</list></setup>
+            <p name="t">$l[1].math|$l[2].math|<math>$l[2].math+1</math></p>"#
+        ),
+        "2.72|3.14|3.14 + 1"
+    );
+}
+
+#[test]
+fn an_item_and_its_number_show_by_the_entrys_settings() {
+    assert_eq!(
+        shows(
+            r#"<mathInput name="dd" prefill="6"/><setup><list name="l" type="math"><math displayDigits="$dd">2.7182818</math> 3.14159</list></setup>
+            <p name="t"><repeat for="$l" valueName="v">$v.number</repeat>|<repeat for="$l" valueName="v">$v</repeat></p>"#
+        ),
+        "2.71828, 3.14|2.71828, 3.14"
+    );
+}
+
+#[test]
+fn an_items_text_is_refused_not_rounded_wrong() {
+    let doc = load(
+        r#"<setup><list name="l" type="math"><math displayDigits="6">2.7182818</math> 3</list></setup>
+        <p name="t"><repeat for="$l" valueName="v">$v.text</repeat></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unknown-prop")
+    );
+}
+
+#[test]
+fn an_index_into_function_symbols_is_one_of_them() {
+    assert_eq!(
+        shows(
+            r#"<mathInput name="i" prefill="3"/><setup><math name="m" functionSymbols="f g h"/><math name="b"/><abs name="a" functionSymbols="p q">x</abs></setup>
+            <p name="t">$m.functionSymbols[2]|$m.functionSymbols[$i]|$m.functionSymbols[4]|$b.functionSymbols[1]|$a.functionSymbols[2]|<text>$m.functionSymbols[1] z</text></p>"#
+        ),
+        "g|h|＿|f|q|f z"
+    );
+}
+
+#[test]
+fn a_written_entrys_function_symbols_are_the_default() {
+    assert_eq!(
+        shows(
+            r#"<setup><list name="l">x y</list></setup>
+            <p name="t">$l[1].functionSymbols|$l[1].functionSymbols[1]|$l[2].functionSymbols[2]</p>"#
+        ),
+        "f, g|f|g"
+    );
+}

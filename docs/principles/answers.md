@@ -507,10 +507,11 @@ expectedFailures:
         fails:
             - "after step 1 (load): shows"
     cells:
-        ref: "#3075"
-        reason: "a box in place of the math, not the math as ＿ with its box after it"
+        ref: "#4797"
+        reason: "the error is at the reference, as DIAGNOSTICS-2.7 puts it, not at the <math>"
         fails:
-            - "after step 1 (load): shows"
+            - 'after step 1 (load): no error at "<math extend=\"$a.submittedResponses[1]\"/>"'
+            - 'after step 1 (load): unexpected error cells-banned at "$a.submittedResponses[1]"'
 ```
 
 ```yaml case
@@ -541,6 +542,12 @@ expect:
         - { level: error, marks: $a.currentResponses.mi.value, code: doenet-e0101 }
         - { level: error, marks: $a.currentResponses.nothing, code: doenet-e0101 }
         - { level: error, marks: "$a.currentResponses.ci[2]", code: doenet-e0101 }
+expectedFailures:
+    cells:
+        ref: "#4806"
+        reason: "a warning at the choice's credit, which its answer's award makes do nothing, as answer.choice-credit says; the case expects none"
+        fails:
+            - 'unexpected warning cells-attribute-ignored at "credit=\"1\""'
 ```
 
 ```yaml case
@@ -3566,12 +3573,19 @@ steps:
               - { level: info, marks: '<answer name="b5">$c52</answer>' }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a select in an answer whose options are a math and a group of one is cells-unsupported (a whole pick of components of different types)"
+        ref: "decided 2026-12-21; ADR 0013"
+        reason: "a list entered in a plain input gets no info: a diagnostic decided by what is entered"
         fails:
-            - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"b3\">'
-            - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
+            - 'after step 9 (typeMath): no info at "<answer name=\"b2\">$s2</answer>"'
+            - 'after step 10 (typeMath): no info at "<answer name=\"b2\">$s2</answer>"'
+            - 'after step 10 (typeMath): no info at "<answer name=\"b3\"><select><option>$m3</option><option>$p3</option></select></answer>"'
+            - 'after step 11 (typeMath): no info at "<answer name=\"b2\">$s2</answer>"'
+            - 'after step 11 (typeMath): no info at "<answer name=\"b3\"><select><option>$m3</option><option>$p3</option></select></answer>"'
+            - 'after step 11 (typeMath): no info at "<answer name=\"b4\"><award><math copy=\"$m4\"/></award></answer>"'
+            - 'after step 12 (typeMath): no info at "<answer name=\"b2\">$s2</answer>"'
+            - 'after step 12 (typeMath): no info at "<answer name=\"b3\"><select><option>$m3</option><option>$p3</option></select></answer>"'
+            - 'after step 12 (typeMath): no info at "<answer name=\"b4\"><award><math copy=\"$m4\"/></award></answer>"'
+            - 'after step 12 (typeMath): no info at "<answer name=\"b5\">$c52</answer>"'
 ```
 
 ```yaml case
@@ -4110,16 +4124,6 @@ doenetML: |
 expect: { diagnostics: &d [{ level: info, marks: '<mathInput name="mi" extend="$cc"/>' }] }
 steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "＿ 0" }, { name: s, shows: "1" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#4457"
-        reason: "an input made from a conditionalContent is refused, so the answer has no response and earns credit"
-        fails:
-            - 'after the load: no info at "<mathInput name=\"mi\" extend=\"$cc\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<mathInput name=\"mi\"'
-            - "after step 1 (submit): p shows"
-            - 'after step 1 (submit): no info at "<mathInput name=\"mi\" extend=\"$cc\"/>"'
-            - 'after step 1 (submit): unexpected error doenet-e0065 at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case

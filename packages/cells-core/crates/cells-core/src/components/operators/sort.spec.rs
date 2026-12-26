@@ -74,6 +74,18 @@ spec! {
         expect { "back.values" = [8, 9, 10] }
     }
 
+    // LISTS-2.5, #4392: as an entry of a list of the type is.
+    case "a type written converts an item of another type" {
+        doenet r#"<sort name="n" type="number">3 2 <text>5</text> <math>1/2</math></sort>
+                  <sort name="m" type="math">x <text>5</text> <number>3</number></sort>
+                  <sort name="t" type="text"><number>9</number> <number>10</number></sort>"#;
+        expect {
+            "n.value1" = 0.5, "n.value2" = 2, "n.value3" = 3, "n.value4" = 5,
+            "m.value1" = "3", "m.value2" = "5", "m.value3" = "x",
+            "t.value1" = "10", "t.value2" = "9",
+        }
+    }
+
     case "an invalid type is reported and dropped" {
         doenet r#"<sort name="s" type="bad">3 1 2</sort>"#;
         expect { "s.values" = [1, 2, 3] }

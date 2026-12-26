@@ -78,9 +78,4 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<document><title>T</title><shortDescription>Short</shortDescription><p>b</p></document>"'
             - 'after the load: unexpected warning doenet-w0107 at "<shortDescription>Short</shortDescription>"'
-    cells:
-        ref: "#4093"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<document><title>T</title><shortDescription>Short</shortDescription><p>b</p></document>"'
 ```

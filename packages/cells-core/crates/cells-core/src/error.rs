@@ -12,7 +12,7 @@ pub enum Error {
     #[error("invalid binary DAST: {0}")]
     WireFormat(String),
     /// The source uses a tag (or `<division type>`) this core has no component for.
-    #[error("Invalid component type: `<{0}>`.")]
+    #[error("Invalid component type: `<{0}>`")]
     UnsupportedTag(String),
     /// A retired tag: a typed list's, which `<list>` replaced (LISTS-1.8),
     /// or `<asList>`, which `<group displayWithCommas>` replaced (LISTS-1.1).
@@ -94,6 +94,9 @@ pub enum Error {
         referent: String,
         /// The extend's tag.
         tag: String,
+        /// For a `<list>`'s `type`: whether the referent is a `<list>`
+        /// written as one, no extend itself, where `type` can be written.
+        source_is_list: Option<bool>,
     },
     /// An `extend` of a value writes children: the value is made from its
     /// content, so new content would make a different value, which an
@@ -168,6 +171,13 @@ pub enum Error {
         "{0} would make a list of lists, which aren't supported yet: each of its iterations holds a list. Write the values without the inner list."
     )]
     RepeatOfLists(String),
+    /// A select of several named whole in a list, whose picks each hold a
+    /// list (`cells-list-of-lists`, LISTS-2.11). The reference shows the
+    /// blank.
+    #[error(
+        "Lists of lists aren't supported yet: each option {0} picks holds a list, so its picks can't be items of the list. Name one pick by its index for that list's items."
+    )]
+    SelectOfLists(String),
     /// An extend of an `<answer>` writes an attribute that decides what it
     /// records or how it grades (`doenet-e0083`, REFERENCES-1.9).
     #[error(
@@ -204,6 +214,41 @@ pub enum Error {
     /// A bare `$name` is read as a value, but its type has no default prop.
     #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
     NoDefaultProp(String),
+    /// Lists of different lengths a name every branch of a choice
+    /// declares, read whole or by index. Those in `cap` get a live length
+    /// in the next compile, which what stands for them follows (ADR 0143);
+    /// the error itself where one can't have one.
+    #[error(
+        "unsupported: lists of different lengths named '{name}' in the branches, read whole or by index: name each case's list, or give them the same number of items"
+    )]
+    BranchListsDiffer {
+        /// The name.
+        name: String,
+        /// The lists, none where one can't have a live length.
+        cap: Vec<crate::dast::NodeId>,
+    },
+    /// Elements that read the first items of collections the DoenetML gives
+    /// more, each with how many: the next compile has each read them all.
+    /// Never reported.
+    #[error("collections of more items than what reads them was compiled for")]
+    MoreItems(Vec<(crate::dast::NodeId, u32)>),
+    /// A reference, written as `shown`, is read where one value is and
+    /// names a component with none (a list of groups, a `<circle>`): a
+    /// type mismatch, a warning at it and the blank in its place
+    /// (VALUES-1.4, #3163).
+    #[error(
+        "{shown} is {what}, which has no value {reader} can read, so it is a blank here. To read a property of it, or of a component in it, name that and write {shown}.name"
+    )]
+    NoValueToRead {
+        /// The reference, where the warning is.
+        mark: crate::dast::NodeId,
+        /// It as written.
+        shown: String,
+        /// What it names, with an article ("a `<circle>`").
+        what: String,
+        /// What reads it ("a `<math>`").
+        reader: String,
+    },
     /// A reference copies a component whose type cannot be copied.
     #[error("cannot copy a <{0}>")]
     UncopyableType(String),
@@ -236,6 +281,20 @@ pub enum Error {
         component_type: String,
         /// The form that works, after `. `, or empty.
         hint: String,
+    },
+    /// An element of one value extends a property that is a list, whatever
+    /// its count (`doenet-e0064`, LISTS-1.3).
+    #[error(
+        "`<{component_type}>` can't be made from `${referent}` (a {kind}): that is a list, and a `<{component_type}>` is one thing. Name one entry by its index, as in `${referent}[1]`."
+    )]
+    ExtendsSeveral {
+        /// The `extend` reference.
+        referent: String,
+        /// The tag of the collection it names, in code marks, or
+        /// "property".
+        kind: String,
+        /// The tag of the extending element.
+        component_type: String,
     },
     /// An input's `extend` names a value: an input is not its value (REFERENCES-2.2,
     /// REFERENCES-2.2; the principles' `doenet-e0062`).
@@ -286,6 +345,17 @@ pub enum Error {
         /// The cells the reference supplies.
         got: usize,
     },
+    /// An index right after an answer's record of several responses, which
+    /// are reached by name (ANSWERS-1.2): it names nothing.
+    #[error(
+        "'${path}' indexes an answer's responses, a record reached by name: name the input, as $a.{record}.mi"
+    )]
+    ResponsesByIndex {
+        /// The path, without its `$`.
+        path: String,
+        /// The record's name (`submittedResponses`).
+        record: String,
+    },
     /// An attribute that takes a number holds no number (text that is no
     /// number, a blank) or a number out of its range; one that takes a
     /// reference holds something else.
@@ -295,6 +365,18 @@ pub enum Error {
         attr: String,
         /// Its text, or the value it came to.
         text: String,
+    },
+    /// An attribute that takes a count, a number not below 0, holds one
+    /// below it, or one that takes letters holds something else: the
+    /// element is made as if it were not written (DIAGNOSTICS-2.8, #3798).
+    #[error("{attr}=\"{text}\" is not {wanted}, so the tag is made as if {attr} were not written")]
+    BadParameter {
+        /// The attribute.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+        /// What it takes ("a number 0 or more", "letters, such as `a`").
+        wanted: &'static str,
     },
     /// An attribute that takes one of a few keywords holds another: the
     /// element is made as if it were not written (DIAGNOSTICS-2.8).
@@ -308,6 +390,19 @@ pub enum Error {
         text: String,
         /// The keywords it takes.
         allowed: String,
+    },
+    /// A `<clampNumber>` whose `lowerValue` is above its `upperValue`, as
+    /// the DoenetML shows them (written as numbers, or their defaults 0
+    /// and 1): no value is between them, so it is not made
+    /// (clampNumber.impossible, DIAGNOSTICS-1.2).
+    #[error(
+        "<clampNumber> lowerValue={lower} is above upperValue={upper}, so no value is between them"
+    )]
+    ClampEmptyRange {
+        /// Its lower bound, as a number.
+        lower: String,
+        /// Its upper bound, as a number.
+        upper: String,
     },
     /// A slider whose literal `from` is above its literal `to`: it takes
     /// no value, so it is not made (#4261, DIAGNOSTICS-1.2).
@@ -395,24 +490,56 @@ pub enum Error {
     /// no entry reads the missing value instead (ADR 0041).
     #[error("'${0}' names nothing: an index is a number, or a reference to one")]
     BadIndex(String),
+    /// A literal index below 1 (DIAGNOSTICS-2.7).
+    #[error("'${0}' names nothing: an index counts from 1")]
+    IndexBelowOne(String),
+    /// A literal index past an end the DoenetML fixes (DIAGNOSTICS-2.7).
+    #[error("'${0}' names nothing: the index is past the end")]
+    IndexPastEnd(String),
     /// A reference indexes a component that is neither a repeat nor a collect.
     #[error(
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
     )]
     NotIndexable(String),
-    /// An index past what an iteration holds, by place among its
-    /// components (`$r[1][3]` of an iteration of two): no entry, an
-    /// error that says how many it holds (DIAGNOSTICS-2.7, #3811).
-    #[error("'${0}' is past what the iteration holds: {1}, so the index names nothing")]
-    PastIteration(String, String),
-    /// An index after a group of several, written or made from an
-    /// iteration (`$g[3]` of `<group extend="$r[1]"/>`): a group of
-    /// several has no entries, so it names nothing, an error that says
-    /// what it holds (DIAGNOSTICS-2.7, #3811).
+    /// An index after a component that makes nothing to select
+    /// (`$sec[2]` of a `<section>`, NAMES-1.3, #3045).
     #[error(
-        "'${0}' indexes a group that holds {1}: a group of several has no entries, so the index names nothing; name the component you mean"
+        "`{reference}`: an index cannot select anything in this `<{tag}>`. An index selects among what a component makes, such as the entries of a list or the iterations of a repeat, not among the children of a component. To refer to a child, give it a name and write that name after a `.`."
     )]
-    IndexIntoGroup(String, String),
+    IndexSelectsNothing {
+        /// The reference, as written.
+        reference: String,
+        /// The tag of what it indexes.
+        tag: String,
+    },
+    /// A sort of a group holding several components, which has nothing to
+    /// be compared by (LISTS-2.5).
+    #[error(
+        "`<{component}>` can't compare a `<group>` of {count} components. To sort its components, sort a `<collect>` of them (`<collect componentType=\"{first}\" from=\"$g\"/>` of a group `g`), or write them in the `<{component}>` without the group."
+    )]
+    SortOfGroup {
+        /// The sort's tag.
+        component: String,
+        /// How many components the group holds.
+        count: usize,
+        /// The tag of the first of them.
+        first: String,
+    },
+    /// An index into a wrapper holding several components: a group
+    /// (`$g[2]`), or an iteration of a repeat (`$r[1][2]`). It has no
+    /// entries, so the index names nothing, an error that says to name the
+    /// component (LISTS-2.4, DIAGNOSTICS-2.7, #3811, #4713).
+    #[error(
+        "'${written}' names nothing: {holds}, and an index does not pick one of them. Name the component you mean, as in '${instead}'"
+    )]
+    IndexIntoSeveral {
+        /// The reference as written.
+        written: String,
+        /// What holds them: "the `<group>` holds 2 components".
+        holds: String,
+        /// The reference by a name.
+        instead: String,
+    },
     /// An index on a component whose entries are reached through a prop
     /// (`$s[1]` of a spreadsheet, whose cells are `$s.cells`): it names
     /// nothing, a warning (NAMES-1.3, `doenet-w0182`).
@@ -457,6 +584,17 @@ pub enum Error {
         /// The attribute's name, as written.
         attr: String,
         /// What is wrong with it.
+        error: Box<Error>,
+    },
+    /// `error`, which boxes the element it fails in but is marked at the
+    /// node inside it that causes it: a reference that names nothing
+    /// (DIAGNOSTICS-2.7), an input that is all a value tag holds
+    /// (REFERENCES-1.11).
+    #[error("{error}")]
+    AtNode {
+        /// The node it is marked at.
+        mark: crate::dast::NodeId,
+        /// What is wrong there.
         error: Box<Error>,
     },
     /// A `<collect>`'s `componentType` is not a known tag.
@@ -569,7 +707,7 @@ pub enum Error {
         kinds: String,
     },
     /// A `<list type>` naming no type of list (`doenet-e0099`).
-    #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
+    #[error("{}", list_type_unknown(.0))]
     ListTypeUnknown(String),
     /// An action whose target can never take a change, as the DoenetML
     /// alone shows: fixed, or computed with no way back (#4120,
@@ -715,6 +853,10 @@ pub enum Error {
         attr: Option<String>,
         /// What is wrong, and what the parameters must be.
         message: String,
+        /// The values that fill the code's message, each as `message`
+        /// writes it (`not-set` for a parameter not written, as the
+        /// current core sends it).
+        args: Vec<(&'static str, String)>,
     },
     /// An attribute whose value the element cannot honor: an error at the
     /// attribute, and the element made as if it were not written
@@ -815,6 +957,18 @@ pub enum Error {
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
     },
+    /// A property after a `<group>` or an iteration that holds several
+    /// components, which stands for none of them (LISTS-2.4, #4514).
+    #[error("`{written}` names nothing: {reason}")]
+    PropertyAfterSeveral {
+        /// The reference, as written (`$g.x`).
+        written: String,
+        /// How many components it holds, and what to write.
+        reason: String,
+        /// The values that fill the code's message, as the current core
+        /// sends them.
+        args: Vec<(&'static str, String)>,
+    },
     /// A reference uses an interface name of a `<select>` or
     /// `<conditionalContent>` that not every branch has, with one type.
     #[error("'{name}' is not in the branch interface of '{choice}': {reason}")]
@@ -900,4 +1054,23 @@ fn names_nothing(name: &str, prop: &str) -> String {
     } else {
         String::new()
     }
+}
+
+/// The message of [`Error::ListTypeUnknown`] for `written`: the types there
+/// are, and the one meant where the tag tells (LISTS-2.8, DIAGNOSTICS-2.3).
+fn list_type_unknown(written: &str) -> String {
+    use crate::components::{ComponentType, types::TypeKind};
+    let content = ComponentType::from_tag(written)
+        .and_then(|ty| ty.typing())
+        .is_some_and(|ty| ty.kind == TypeKind::Content);
+    let meant = if written.eq_ignore_ascii_case("integer") {
+        " Write `type=\"number\"`: integers, numbers and maths are one type."
+    } else if content {
+        " Write `type=\"content\"`: all content is one type."
+    } else {
+        ""
+    };
+    format!(
+        "`type=\"{written}\"` names no type of list: a `<list>`'s `type` is one of \"math\", \"number\", \"text\", \"boolean\" and \"content\", or the tag of an object, such as `point` or `atom`.{meant} It is ignored, and the list's type is decided from what it holds."
+    )
 }

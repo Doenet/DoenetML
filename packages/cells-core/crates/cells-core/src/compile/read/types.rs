@@ -82,7 +82,10 @@ impl SourceReader<'_> {
         {
             return None;
         }
-        let mut comps = el.children.iter().filter(|c| !matches!(c, Child::Text(_)));
+        let mut comps = el
+            .children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
         match (comps.next(), comps.next()) {
             (Some(Child::Elem(c)), None) => Some(self.stands_in_element(t, *c).unwrap_or(*c)),
             _ => None,
@@ -93,10 +96,19 @@ impl SourceReader<'_> {
     /// among them, holds one element, the elements' types joining: one
     /// that stands in as the component of the case chosen (§5).
     pub(in crate::compile) fn one_component_cases(&self, cid: ChoiceId) -> bool {
+        self.choice(cid)
+            .conditions
+            .last()
+            .is_some_and(|c| c.is_none())
+            && self.one_component_each_case(cid)
+    }
+
+    /// The same, whether or not the last case is an else: with none, what
+    /// a tag made from it is made of is missing while no case is shown.
+    pub(in crate::compile) fn one_component_each_case(&self, cid: ChoiceId) -> bool {
         let def = self.choice(cid);
         def.reactive
             && !def.branches.is_empty()
-            && def.conditions.last().is_some_and(|c| c.is_none())
             && def.branches.iter().all(|&b| self.one_elem(b).is_some())
             && self.branches_type(&def.branches).is_some()
     }
@@ -138,7 +150,9 @@ impl SourceReader<'_> {
     /// The type of the one component `children` holds, when they hold
     /// exactly one element.
     fn one_component(&self, children: &[Child], t: TemplateId) -> Option<ComponentType> {
-        let mut comps = children.iter().filter(|c| !matches!(c, Child::Text(_)));
+        let mut comps = children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
         match (comps.next(), comps.next()) {
             (Some(Child::Elem(e)), None) => self.elem_author_type(t, *e),
             _ => None,
@@ -148,6 +162,19 @@ impl SourceReader<'_> {
     /// The type of a template that holds one component.
     fn template_type(&self, t: TemplateId) -> Option<ComponentType> {
         self.one_component(&self.outlined(t).children, t)
+    }
+
+    /// The reference that is all template `t` holds, blank text aside.
+    fn bare_reference(&self, t: TemplateId) -> Option<NodeId> {
+        let mut kids = self.outlined(t).children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            c => !self.never_shown(t, c),
+        });
+        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            return None;
+        };
+        let child = self.outlined(t).ref_children[id.index()];
+        child.owner.is_none().then_some(child.node)
     }
 
     /// The one type every branch is, each branch holding one component.
@@ -236,7 +263,7 @@ impl SourceReader<'_> {
         // The element the path is at, whose own props a named prop may be
         // (a collect's `count`), where `ty` is what is written in it.
         let mut own: Option<ComponentType> = None;
-        for step in &plan.steps {
+        for (k, step) in plan.steps.iter().enumerate() {
             own = None;
             match step {
                 Step::Nothing => return Typed::Missing,
@@ -254,6 +281,27 @@ impl SourceReader<'_> {
                     t = *template;
                     cur = None;
                     ty = self.template_type(t);
+                    // An iteration that is one bare reference (`$v`), named
+                    // whole: what that reference reads (CORE-REQUESTS row 3).
+                    if ty.is_none()
+                        && k + 1 == plan.steps.len()
+                        && plan.prop.is_none()
+                        && plan.entries.is_empty()
+                        && let Some(id) = self.bare_reference(t)
+                    {
+                        // Planned apart: the iteration's own plan reports it.
+                        let mut apart = Arenas::default();
+                        return match self.plan_ref_naming(&mut apart, t, ROOT_SCOPE, id) {
+                            // A property's cell is not reached through it.
+                            Ok(q)
+                                if apart.refs[q.index()].prop.is_none()
+                                    && apart.refs[q.index()].entries.is_empty() =>
+                            {
+                                self.ref_type(&apart, t, q)
+                            }
+                            _ => Typed::Unknown,
+                        };
+                    }
                 }
                 Step::Item(Collection::Gathered, _) => {
                     let Some(Body::Collect { component_type }) =
@@ -390,6 +438,10 @@ impl SourceReader<'_> {
                         }
                         Some(Some(ResponseKind::Math(_))) => {
                             Some(PropType::Is(Role::MathValue.ty()))
+                        }
+                        // A line it records, a line (TYPES-2.2, #4481).
+                        None if let Some((_, ty)) = self.object_response(ar, t, c) => {
+                            Some(PropType::Is(ty))
                         }
                         // A value it records (ADR 0098), of its value's
                         // kind: a text a text, as it holds it (#3680).
@@ -549,7 +601,7 @@ mod tests {
         let src = r#"<repeatForSequence name="r" length="3"><number name="x">1</number></repeatForSequence>
             <repeatForSequence name="two" length="2"><number>1</number><text>a</text></repeatForSequence>
             <collect name="c" from="$r" componentType="number"/>
-            <select name="s"><option><number>1</number></option><option><math>x</math></option></select>
+            <select name="s" numToSelect="2"><option><number>1</number></option><option><math>x</math></option></select>
             <select name="pv"><option><point>(1,2)</point></option><option><vector>(1,2)</vector></option></select>
             <p>$r[2].x $r[2] $two[1] $c[1] $c.count $s[1] $pv[1]</p>"#;
         assert_eq!(

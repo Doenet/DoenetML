@@ -71,12 +71,13 @@ fn bins(record: &Record) -> Vec<ListPiece> {
 
 /// One bin between each two cut points; none where written cut points
 /// do not ascend ([`written_ascend`]).
-fn one_less(record: &Record, n: usize) -> usize {
-    if written_ascend(&Attrs::of(record).bins) == Some(false) {
+fn one_less(record: &Record, n: usize) -> Option<usize> {
+    let n = if written_ascend(&Attrs::of(record).bins) == Some(false) {
         0
     } else {
         n.saturating_sub(1)
-    }
+    };
+    Some(n)
 }
 
 /// Whether cut points all written as text ascend, each a number; None
@@ -180,6 +181,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "<{}> of more than {} cut points and operands together",
             ty.tag(),
             crate::limits::MAX_VEC_IN
+        )));
+    }
+    if edges
+        .iter()
+        .chain(&values)
+        .any(|e| matches!(*e, ListEntry::Ref(p) if super::over_math::names_live_items(ctx, p)))
+    {
+        return Err(Error::Unsupported(format!(
+            "<{}> of a repeat, a collect or a list whose count a value gives",
+            ty.tag()
         )));
     }
     let op = VecOp::BinCounts {

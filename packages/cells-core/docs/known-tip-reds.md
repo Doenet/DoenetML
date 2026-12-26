@@ -9,6 +9,9 @@ list. A red listed here is not yours to chase.
 _fixing_ (a fix is in progress), _fixed in `sha`_ (fixed, to be confirmed on the next pass) or
 _decided_ (an accepted divergence, with its reference).
 
+**Owner** is a stream's number. Since 15:45 UTC on 2026-12-24 a number means the fresh stream of that
+number, not the retired session that had it.
+
 **Confirmed** is the time (UTC) and tip of the last integrator pass that saw the red.
 
 A red you see that isn't here may come from stale builds. For example, the select spec showing
@@ -22,24 +25,51 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `principles/interaction.md` INTERACTION-1.1/1.8 "an entry equal to the value a math input already has ends the following of its prefill": **fails**. After typing 1 into b it shows "[5][5][5] 5", and b keeps following a's prefill | 6daa03187 (a math that is one number reads as that number to the core API). Reverting only `document.ts` and `bridge/properties.ts` makes it pass | stream 6 | routed fix-first | 2026-12-24 13:20, 88b0c9f8b |
-| `principles/diagnostics.md` DIAGNOSTICS-2.7 "an index written as a letter names nothing…": **fails**, the error at `$l[x]` is marked at `<p>$l[x]</p>`. Cargo `cells-wasm` `positions::tests::marks_each_diagnostic_at_its_node` fails the same way | 635df9771 (#2982), bisected natively (node 13 → 14) and with cargo | stream 20 | routed fix-first | 2026-12-24 13:20, 88b0c9f8b |
-| `references.md` "a repeat made from a reference that can name different written repeats…": native `load()` returns **Unchecked** ("a live cell reads an elided port: the template graph's live walk missed it"), a core invariant; through the bridge it shows `a1, a2` and no error at `<repeat extend="$s1.r1s"/>` | 7d0395158 (#3901), bisected | 16b | routed fix-first | 2026-12-24 13:20, 88b0c9f8b |
-| `inheritance.md` "a reference to a named reference is hidden as that reference is…": **does not load** (ExtendTypeMismatch select → group). `repeats.md` "an extend or a copy of an iteration holding one repeat…": e0065 at `<list type="math">`, cells-uncopyable-type at `$gs[2]`. Probably also `references.md` "a group made from a collection…" step 1 shows `1\|1` (needs a step, not bisected) | 50f7f70a7 (#3893), bisected | 50f7f70a7's session | routed fix-first | 2026-12-24 13:20, 88b0c9f8b |
-| `choices.md` "a name after a name in the branches…", "a name after a select in each case…" (e0093); "a reference through a selection inside a selection… loads" (cells-banned, e0093); "on a tag, with no else…" (i0055) | 88c98ab3a (#3894), bisected | 16b | routed | 2026-12-24 13:20, 88b0c9f8b |
-| `tags/styleDefinition.md` ×2: cells-setting-default info at `markerSize="$s"` | 0a42a5dbf (#3010), bisected | stream 12 | routed | 2026-12-24 13:20, 88b0c9f8b |
-| `tags/graph.md` "a grid from references follows them": cells-setting-default info at load | 8089dffa9, bisected | stream 12 | routed | 2026-12-24 10:40, 311301d35 |
-| #3840 branch-interface refusals: `choices.md` ×7, `lists.md` "a repeat over an empty list of maths…", `references.md` ×2 | 3b966e1c7 | 16b (fixing) | routed | 2026-12-24 10:40, 311301d35 |
-| `choices.md` "on a repeat, an index past what a select of several picks…": doenet-e0071 at `<repeat extend="$s[3].r"/>` | fe9cfaa29, bisected | 16b | routed | 2026-12-24 10:40, 311301d35 |
-| `choices.md` "an index after a one-pick select or a conditional reaches into…", `lists.md` "an index after a pick, a case or an iteration holding one component…": doenet-e0095 at `$s[1]`, `$s[2]`, `$t[2]`, `$g[2]` | not bisected (needs steps) | — | open | 2026-12-24 13:20, 88b0c9f8b |
-| `diagnostics.md` "a list holding an item in error is a list of its entries…": does not load (`$l5`) | dec8f0434 (#3825), bisected natively | stream 3 | routed fix-first | 2026-12-24 10:40, 311301d35 |
-| `diagnostics.md` "an index past the picks…": cells-no-entry "$s makes 2 picks" at `$s[3]` | 447bf29b4 (stream 10; e74aa92f4 fixed the one-pick case) | stream 10 | routed | 2026-12-24 13:20, 88b0c9f8b |
-| `repeats.md` "an empty group in for is no item…": doenet-e0093 "the `<else>` of `d` has several components named `P`" | 218490493 (#3825), bisected | stream 3 | routed fix-first | 2026-12-24 10:40, 311301d35 |
-| `names.md` "an input bound to an index that names nothing in a value…": cells-no-entry at `$tt[1][3]`, `$ml[1][3]`; step 1 "no renderer action _error.updateRawValue" | 3a312d41d or e74aa92f4 (not bisected) | stream 10 | open | 2026-12-24 13:20, 88b0c9f8b |
-| `lists.md` "an entry of a list whose value is a list is one coordinate of a point…": after a drag shows `( NaN, 9 )` | not bisected (needs a drag); #2989 commits 115ede24a and 67e5cd32e in range | — | open | 2026-12-24 13:20, 88b0c9f8b |
-| `principles/actions.md` "what is chained to an action runs though the action hid its own case": w0223 with no node | 64be4adfb (stream 9, retired) | stream 10 (reassigned) | routed | 2026-12-24 10:40, 311301d35 |
-| `lists.md` "a collect of values…" (no warning at $cm) | — | stream 11 (#3847) | owned | 2026-12-24 10:40, 311301d35 |
-| docs `reference/polygon.mdx#819587e7bd` expectation: cells-unsupported "a collect read as points" | e944f2afe | stream 11 | routed | 2026-12-24 10:40, 311301d35 |
+| `tests/valueless_in_value_tag.rs`, `a_text_of_a_valueless_component_loads_with_an_error`: a `<text>` of a repeat is its items now (`1, 2`), where the test wants a blank with `doenet-w0203`. It looks intended, and the test out of date | 46b4b3f74 (#3847, #4563), checked against its parent | its session, session_019Xq7C4iHidgyort2H8j3ev | routed | 2026-12-25 03:15, a334e65c8 |
+| Parity lock, `docs/reference/tally.mdx:160`, 5 style differences: no chart has its border. The core doesn't send `showBorder`, whose default is true | an older gap, which shows since the tally's chart has its data (ab415bd90, by reading) | that commit's session, session_019Xq7C2P5kFwKE5HxdSeb8W | routed | 2026-12-25 03:15, a334e65c8 |
+| Perf gate counts, for each element: `load_peak_bytes` 24 more on breadth, 25 on coords, 48 on refs; `load_bytes` 60 more on breadth, 38 on coords, 106 on refs. Not re-recorded | stream 6's table: 89806c95e (`capped`); a4aafff95 and 5efa33c9b (`load_bytes`, accepted) | 18b for `capped`; stream 6 re-records the accepted ones | owned | 2026-12-25 03:15, a334e65c8 |
+
+A constant 12 allocations and 48 kept bytes a load are not a growth, and wait to be re-recorded with the rest: 10 of the allocations are from 6acad927b (#2987, bisected natively), the rest is not traced.
+
+**The viewer loads pruned, the spec runner unpruned.** So a case that passes doesn't show that the viewer draws the same. Stream 19's comparison of the two on a334e65c8: 171 of the 7308 cases and docs examples differ. 73 are real (48 cases, 25 docs examples), 97 are probably harmless (a slider's `numItems`, html id hashes, a legend label's whitespace), and 1 is no pruning difference. Stream 19 is fixing them.
+
+## Pass 25 (a334e65c8)
+
+Cargo 2441/1 (above) in the `wasm-release` profile, fmt and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts; JS cases 5473/5473; docs examples 5002/5002 with 7 drifts, cleared since; PreTeXt 1838/1838 once 2 records were removed; i18n 2470/2470; doenetml-core 270/271 (a triangle's new `vertexIndicesDraggable`, in the test since); parity lock 5 new differences (above) and the same 2 "CI only" records gone, kept. Perf gate: counts red (above), every time and budget within its limit. No known failure hides a stop of the core.
+
+This is the first pass to run every file in `src/test/principles`, not only `cases.test.ts`: 8856 passed, 2 failed, both in visibility.test.ts (#3307), whose rule f35b72692 changed since.
+
+Two drifts were regressions or a new form of a gap, fixed before the pass ended: `<isBlank>` of a boolean, true from 4feee043d (54499ef45), and an index into an iteration that holds a list from the branches, which passes on 76194e3a5. The other three were markers with failures that no longer happen, cleared.
+
+Fixed since pass 24: "a line in text" ×2 in doenetml-core (the test was updated); the symbolic and symrepeat growth of 4be12d429 (858b580ed); the panic at load of a boolean answer whose award reads another input, from 54701d908 (25d74fe9b); a drag of a copyWithState in an added iteration is kept at a reload (#3800, 4e0148fb9).
+
+## Pass 24 (01c91c9d2)
+
+The first pass on Rust 1.97.1 (aaf85a2ec), and the first whose native suite runs in the shipped wasm's profile (`wasm-release`, link-time optimization off). rustc 1.97.0 compiled a comparison of nested Options wrongly: see `rustc-1.97.0-miscompile.md`. Rebuild any wasm made with it.
+
+Cargo 2364/1 (the template graph's record, updated in ded08ecef; it passes on 9da0a79ba), fmt and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts, all cleared or fixed; JS cases 5473/5473; docs examples 5008/5008 with 5 drifts, already cleared in 6dd377866; PreTeXt 1838/1838 once 8 records were removed; doenetml-core 269/271 (above); i18n 2470/2470; parity lock no new difference, and the same 2 "CI only" records gone, kept. Perf gate: counts red (above), every time and budget within its limit, over 4 of the 5 rounds. No known failure of a case or a docs example hides a stop of the core.
+
+Fixed since pass 23: the stop of the core for a `<list>` of a `<repeat>` over a collect of math inputs (cef78768); a number list of a `<repeat>`, NaN before (row 3), and a `<math>` holding one, now the blank with `doenet-w0203`; one allocation for each element from 6d7792856, three from f6a37a536, and 96 peak bytes from 91501c453; the period in the error box of `<copy>` (paginator); `<sort extend="$r"/>` with no error (fb3eca690, after this pass). Cleared: 3 markers of #3808 and 8 PreTeXt records; one marker of actions.md updated, where an extend of a list of maths takes a change now.
+
+## Pass 23 (0252ec6d9, then db2caa680)
+
+On db2caa680: cargo 2270/0, fmt and clippy clean; cells cases 5473 with no unmarked failure and 4 drifts, all explained below; docs examples 5012/5012; PreTeXt 1838/1838; doenetml-core 270/271; i18n 2465/2465 (one test passed its 5 s limit while the machine was loaded, and passes alone); parity lock 1 new difference (above) and 2 recorded ones gone, both "CI only" records, kept. JS cases 5473/5473 on 0252ec6d9.
+
+The save and reload at the end of every case and docs example gives the same document, with no marked exception. Reloads in the middle of a case still lose or change work in two marked cases (exit criterion 4): copies.md "a copyWithState in an iteration starts from the value when the iteration is made" (#3800, a drag is lost) and mathInput.md "an edit whose value changes from elsewhere is gone…" (#4434).
+
+Fixed since pass 22: the per-element allocation of 0ca15e0c7 (81b3fc330); false `doenet-i0064` on `<sampleRandomNumbers>` in brackets, from 9a9da7d1e (bbab62b73); the hidden rows of vector, polygon, lineSegment (55a0d5f01) and lists "a property after an index into a list operator's results…"; the matrix input read in a math, from be5a4d152 (d9263caea, after db2caa680: the doenetml-core failure above); `convertBoolean` of a relation or logic as an error, from 6d7792856 (1ec0aa058, after db2caa680: two of the drifts). The other two drifts, in lists.md: the select in a list's marker, updated in e1c8df1f7; and an info where a list may pass a point's coordinates, new in 6d7792856, to be marked or fixed by its author. Cleared: 1 docs known failure (subsetOfReals) and 4 stale lines of select.mdx#62d04124cb.
+
+## Pass 22 (f0130d572, then f990f6e0f)
+
+Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no unmarked failure and 2 drifts, all on f990f6e0f; doenetml-core 271/271, JS cases 5473/5473 and the parity lock on f0130d572 (1 new difference, the `doenet-e0101` row, recorded since in ee5def8f1). PreTeXt 1837/1838: `concepts/references.mdx#30d80f2a14` is the same now, its records removed in a28c0135d. Perf: the counts row above; no time limit was passed in both of two runs.
+
+Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
+
+A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 21 (55c972576)
+
+Confirmed fixed since pass 20: DIAGNOSTICS-2.7 and positions.rs (f803d82c3); the Unchecked repeat (83fb15cb0); the branch-interface refusals and e0071 (83fb15cb0, f56df583c); choices ×4 (intended, f56df583c); diagnostics `$l5` and repeats e0093 (7f3b1d71c); answer.rs ×2 (ee21d904f); the text isLatex spec (473803415); styleDefinition ×2 and graph grid (intended or fixed, stream 12); actions "what is chained" (589d9ea97); lists collect; names "input bound to an index that names nothing". Cleared 6 stale markers. Docs 5017/5017. Bisects were native, between 88b0c9f8b and 55c972576.
 
 ## Pass 20 (88b0c9f8b)
 
@@ -94,11 +124,8 @@ integrator clears them.
 
 | Case | Since | Owner | Status |
 | --- | --- | --- | --- |
-| `lists.md` "a property after an index into a list operator's results is the result's…" (`cells-path-too-deep` at `$c[2].value`) | fc9420adf | stream 11 | routed |
-| `lists.md` "a list operator's results are read as its entries by each kind of parent…" (`cells-arity-mismatch` at `<list type="number">$which</list>`) | 5477df1d0 | stream 11 | routed |
-| `lists.md` "in a shuffle, a hidden repeat around an item…" (`cells-arity-mismatch` at a shuffle of a hidden `repeatForSequence`) | likely 5477df1d0 | stream 11 | routed |
-| `tags/polygon.md`, `tags/lineSegment.md` "an index from an input reaches…" and `tags/conditionalContent.md` "what is entered in an extend's case…" (shows `( ＿, ＿ )` where ＿ is expected) | likely 7b3196d15 or f63ea24c3 (#3447, #2989) | unassigned | to bisect |
-| `lists.md` "what is typed in an entry of a reference to a group holding a collect of inputs…" (`cells-unsupported` at `$al1b`) | surfaced by 9d22872b3; cause is #3868 linking | stream 3 | owned (the marker has no duplicate lines) |
+
+None at db2caa680.
 
 ## Cleared in pass 13 (28cae2274)
 

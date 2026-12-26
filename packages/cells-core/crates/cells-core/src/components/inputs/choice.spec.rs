@@ -85,4 +85,13 @@ spec! {
         expect { "m.expr" = "π/2" }
         diagnostics []
     }
+
+    // A `<conditionalContent>` in it adds the text of the case it shows,
+    // and follows it (#3745).
+    case "a conditional in its text is the case it shows" {
+        doenet r#"<choiceInput name="cj"><choice name="d1">The expression <conditionalContent><case condition="$d1.selected">factors</case><else>stays</else></conditionalContent></choice><choice>other</choice></choiceInput>"#;
+        expect { "d1.text" = "The expression stays" }
+        request { "cj.selectedIndex" = 1 }
+        expect { "d1.text" = "The expression factors" }
+    }
 }

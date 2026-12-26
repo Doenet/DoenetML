@@ -137,4 +137,49 @@ spec! {
             "dmax.value" = -99.80013711468735, "wmax.value" = -4.0346886824380654e-7,
         }
     }
+
+    // Its yScale, which the current core's reads only where a function is
+    // made through points, is read back (#2866).
+    case "a yScale is read back" {
+        doenet r#"<function name="f">x^2</function>
+                  <clampFunction name="c" yScale="3" upperValue="5">$f</clampFunction>
+                  <wrapFunctionPeriodic name="w" yScale="2" upperValue="5">$f</wrapFunctionPeriodic>
+                  <text name="p">$c.yScale $w.yScale $$c(2) $$w(3)</text>"#;
+        expect { "p.value" = "3 2 4 4" }
+    }
+
+    // Math in it, of the variable written and on the domain written.
+    case "its variable and its domain, written on it" {
+        doenet r#"<clampFunction name="c" variable="t" domain="[0,3]" upperValue="2">t^2</clampFunction>
+                  <wrapFunctionPeriodic name="w" variables="s" upperValue="2">3s</wrapFunctionPeriodic>
+                  <text name="o">$$c(1) $$c(2) $$c(5) $c.variables $c.domain $$w(1) $w.variables</text>"#;
+        expect { "o.value" = "1 2 ＿ t [0, 3] 1 s" }
+    }
+
+    // A function in it has its own variable and domain: neither is
+    // replaced here, and past the function's domain there is no value.
+    case "a variable or a domain over a function is refused" {
+        doenet r#"<function name="f" variable="s" domain="[0,1]">s^2</function>
+                  <clampFunction name="c" domain="[0,3]" upperValue="2">$f</clampFunction>
+                  <clampFunction name="d" variable="t">$f</clampFunction>
+                  <clampFunction name="g" variables="x y">x y</clampFunction>
+                  <text name="o">$$c(1) $$c(2) $c.domain $d.variables</text>"#;
+        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute",
+                    "cells-unsupported-attribute"]
+        expect { "o.value" = "1 ＿ [0, 1] s" }
+    }
+
+    case "one input, one output and symbolic are taken, and any other is refused" {
+        doenet r#"<clampFunction name="a" upperValue="5" numInputs="1" numOutputs="1" symbolic>2x</clampFunction>
+                  <clampFunction name="b" upperValue="5" numInputs="2" numOutputs="2" symbolic="false">2x</clampFunction>
+                  <number name="n">$$a(2)</number>"#;
+        expect { "n.value" = 4.0 }
+        diagnostics["cells-unsupported", "cells-unsupported", "cells-unsupported"]
+    }
+
+    case "one describes its style as a function does" {
+        doenet r#"<clampFunction name="a" lineStyle="dashed">2x</clampFunction>
+                  <text name="t">$a.styleDescriptionWithNoun</text>"#;
+        expect { "t.value" = "thick dashed blue function" }
+    }
 }

@@ -57,22 +57,39 @@ pub(in crate::compile) struct Arenas {
     /// planned as naming nothing, its error reported already
     /// ([`Boxes::naming_nothing`](crate::compile::ir::boxes::Boxes)).
     pub(in crate::compile) naming_nothing: crate::fx::HashSet<NodeId>,
+    /// The collects read as as many points as their source gathers
+    /// ([`GatheredCount`]), for the
+    /// check to compare with what it stamps.
+    pub(in crate::compile) gathered_counts: Vec<crate::compile::ir::GatheredCount>,
     /// The expression arena: cell leaves hold plan ids.
     pub(in crate::compile) arena: Arena<RefId>,
-    /// The names a `<label for>` written apart from its input names,
-    /// read once, when an answer first asks (`lint::labeled_for`).
-    pub(in crate::compile) labeled_for: Option<crate::fx::HashSet<String>>,
+    /// What says whether an answer's own input has a name, read once, when
+    /// an answer first asks.
+    pub(in crate::compile) answer_naming: Option<crate::compile::stages::lint::AnswerNaming>,
     /// The math text of expressions that may be symbolic.
     pub(in crate::compile) sym_text: HashMap<ExprId, SymText>,
-    /// The expressions written as a point's coordinates: one that is no
-    /// number is the symbolic number that shows it (#3441).
-    pub(in crate::compile) coord_exprs: crate::fx::HashSet<ExprId>,
+    /// The coordinates written as math with references in it (`2$m`): its
+    /// number, or its math where a value it reads is math and gives none
+    /// (#4070).
+    pub(in crate::compile) coord_maths: crate::compile::ir::expr::ExprSet,
+    /// The texts [`ValueText::words`](crate::compile::ir::ValueText) names
+    /// by place: a list entry's function symbols, them all and each.
+    pub(in crate::compile) entry_words: [Option<StrId>; 3],
     /// Text the build needs that is not a DAST string, appended after the
     /// DAST's table (`intern_literal`).
     pub(in crate::compile) extra_strings: Vec<String>,
     /// The planners' warnings about the source, which the compile reports
     /// with the boxes' errors.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
+    /// Each reference planned with a literal index that a list's written
+    /// end may be before (`$l[6]`), with the template it is read from:
+    /// planning checks them once every element is planned
+    /// (DIAGNOSTICS-2.7).
+    pub(in crate::compile) literal_indices: Vec<(TemplateId, RefId)>,
+    /// Whether each shape the question being answered has asked of writes
+    /// points of three coordinates (`written_spatial`): none, while it is
+    /// being asked.
+    pub(in crate::compile) spatial_asked: HashMap<(TemplateId, ElemId), Option<bool>>,
     /// A graphical object's `styleNumber` given by a reference, as the
     /// style walk found it: its node, its template and the reference.
     pub(in crate::compile) style_refs: Vec<(NodeId, TemplateId, RefId)>,
@@ -108,6 +125,13 @@ pub(in crate::compile) struct Arenas {
     /// a bare reference as content, which outlining expands (#3840).
     /// Elsewhere (a collect's `from`) it is refused at the reference.
     pub(in crate::compile) case_copy: bool,
+    /// The index planned already, by the first node of its expression, of
+    /// a path walked from another place than where it is written (an index
+    /// each case of a conditional reads its own collection at, #4584).
+    pub(in crate::compile) index_given: Option<(NodeId, IndexPlan)>,
+    /// Whether the element a walk is given to start at is a choice that
+    /// shows the first name from inside it, as a bare `$x` finds it.
+    pub(in crate::compile) from_inside: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
     /// format="latex">` reads in its own notation.
@@ -116,6 +140,10 @@ pub(in crate::compile) struct Arenas {
     /// 0088): a math reading one shows its value, not the formula
     /// inlined (#3471).
     pub(in crate::compile) inlined_refs: crate::fx::HashSet<RefId>,
+    /// The `$ref` children that show values which are true or false, where
+    /// the prop they name doesn't say so: a sort's `values`, a tally's
+    /// `categories`.
+    pub(in crate::compile) boolean_refs: crate::fx::HashSet<RefId>,
     /// The references to the elements of a group of several read as its
     /// content in math text (PLACEMENT-1.1): that text is spelled from
     /// its tokens, not as written.
@@ -130,6 +158,9 @@ pub(in crate::compile) struct Arenas {
     /// when directly inside a pair (LISTS-2.9): read where the reference
     /// names a list.
     pub(in crate::compile) list_brackets: HashMap<RefId, Bracketed>,
+    /// The references of them whose one math holds a list: a list
+    /// input's (LISTS-2.9).
+    pub(in crate::compile) list_maths: crate::fx::HashSet<RefId>,
     /// The answers whose implicit input takes a list, as their content
     /// is one (ANSWERS-1.8), by node.
     pub(in crate::compile) list_answers: Vec<NodeId>,
@@ -160,6 +191,10 @@ pub(in crate::compile) struct Arenas {
     /// The references being walked, outermost first: a walk that reaches
     /// one of them again (`<list name="l">$l[1]</list>`, #4579) is a cycle.
     pub(in crate::compile) walking: Vec<WalkKey>,
+    /// The last walk made within another that failed: its error, and, of a
+    /// cycle, how many walks began before the loop's first. The walk around
+    /// it fails by it, and reports nothing of its own (DIAGNOSTICS-2.4).
+    pub(in crate::compile) failed_within: Option<(String, usize)>,
 }
 
 impl Arenas {
@@ -358,6 +393,40 @@ impl Arenas {
         RefId::from_index(self.refs.len() - 1)
     }
 
+    /// `plan` as read from `by` templates further down, the cells its
+    /// indices read (`$k` of `$r[$k]`) included, each a plan of its own.
+    pub(in crate::compile) fn plan_down(&mut self, plan: &RefPlan, by: u32) -> RefPlan {
+        let mut out = plan.clone();
+        out.hops += by;
+        for step in &mut out.steps {
+            if let Step::Iter(ix) | Step::Item(_, ix) = step {
+                *ix = self.index_down(ix, by);
+            }
+        }
+        for entry in &mut out.entries {
+            entry.index = self.index_down(&entry.index, by);
+        }
+        out
+    }
+
+    /// Index `ix` as read from `by` templates further down.
+    pub(in crate::compile) fn index_down(&mut self, ix: &IndexPlan, by: u32) -> IndexPlan {
+        let terms = ix
+            .terms
+            .iter()
+            .map(|term| match *term {
+                IndexTerm::Const(k) => IndexTerm::Const(k),
+                IndexTerm::Iter(k) => IndexTerm::Iter(k + by),
+                IndexTerm::Cell(q, neg) => {
+                    let cell = self.refs[q.index()].clone();
+                    let cell = self.plan_down(&cell, by);
+                    IndexTerm::Cell(self.push_ref(cell), neg)
+                }
+            })
+            .collect();
+        IndexPlan { terms }
+    }
+
     /// Record `p` as the result of a walk [`walks`](Self::walks) holds.
     pub(in crate::compile) fn mark_walked(&mut self, p: RefId) {
         self.walk_source.resize(self.refs.len(), false);
@@ -396,6 +465,25 @@ impl Arenas {
         })
     }
 
+    /// Reference `p` to a component's `hide` (`$n.hide`) as 1 or 0, where a
+    /// number or a condition counts it: a `hide` not given is false, not
+    /// the missing value its cell holds. None for any other reference.
+    pub(in crate::compile) fn own_hide_as_number(&mut self, p: RefId) -> Option<RefId> {
+        let plan = &self.refs[p.index()];
+        let prop = plan.prop?;
+        if plan.then.is_some()
+            || !plan.entries.is_empty()
+            || RefProp::named(prop.of, "hide")? != prop
+        {
+            return None;
+        }
+        let own = RefProp::named(prop.of, crate::components::derived::OWN_HIDE)?;
+        // Copied only here: every number's references are asked.
+        let mut plan = plan.clone();
+        plan.prop = Some(own);
+        Some(self.push_ref(plan))
+    }
+
     /// Plan `p`, to change: a prop named on it after it was planned.
     pub(in crate::compile) fn ref_mut(&mut self, p: RefId) -> &mut RefPlan {
         if self.walk_source.get(p.index()).copied().unwrap_or(false)
@@ -421,6 +509,7 @@ impl Arenas {
     /// planned before it found a copy's clones unmade (`with_clones`).
     pub(in crate::compile) fn truncate_refs(&mut self, n: usize) {
         self.refs.truncate(n);
+        self.literal_indices.retain(|(_, p)| p.index() < n);
         // The cache names plans by id, which the dropped ones' successors
         // will reuse: walk again what was walked. (Only outlining
         // truncates, before the cache exists.)
@@ -450,7 +539,7 @@ impl Arenas {
         {
             return *sel;
         }
-        let sel = ty.resolve_prop(ty.canonical_prop(dast.strings.get(name)));
+        let sel = ty.named_prop(dast.strings.get(name));
         if self.prop_sels.len() <= i {
             self.prop_sels.resize(dast.strings.len().max(i + 1), None);
         }
@@ -489,14 +578,17 @@ impl Arenas {
 
     /// A warning about the element at `node`, reported as a warning
     /// whatever its code: one the current core reports as an info in one
-    /// place and as a warning in another (`doenet-i0058`).
-    pub(in crate::compile) fn warn_as_warning(
+    /// place and as a warning in another (`doenet-i0058`), with the values
+    /// that fill the coded message's blanks.
+    pub(in crate::compile) fn warn_as_warning_with(
         &mut self,
         node: NodeId,
         code: &'static str,
         message: &str,
+        args: BTreeMap<&'static str, String>,
     ) {
-        let d = Diagnostic::warning(code, Some(node), message.into());
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.args = crate::diagnostics::texts(args);
         if !self
             .warnings
             .iter()
@@ -517,6 +609,27 @@ impl Arenas {
         message: &str,
     ) {
         self.warn(node, code, message);
+        if let Some(d) = self
+            .warnings
+            .iter_mut()
+            .rev()
+            .find(|w| w.node == Some(node) && w.code == code && w.message == message)
+        {
+            d.attribute = Some(attr.to_string());
+        }
+    }
+
+    /// [`Self::warn_at_attr`], with the values that fill the coded
+    /// message's blanks.
+    pub(in crate::compile) fn warn_at_attr_with(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: BTreeMap<&'static str, String>,
+    ) {
+        self.warn_with(node, code, message, args);
         if let Some(d) = self
             .warnings
             .iter_mut()

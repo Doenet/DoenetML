@@ -151,17 +151,6 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] [19 / 1], [29 / 2] 29" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "an item that holds several components read whole ($d) is cells-unsupported: an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "$d"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$d"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$d"'
 ```
 
 ```yaml case
@@ -259,12 +248,15 @@ expectedFailures:
             - 'no info at "$m1[2].pt"'
             - "unexpected warning doenet-w0181"
     cells:
-        ref: "#4642"
-        reason: "an index past the end of a repeat over a sequence whose length reads an input gives no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is given at load, for the length an input sets, and stays while the index names an item: the core's diagnostics are the compile stage's"
         fails:
-            - 'no info at "$m2[2]"'
-            - 'no info at "$m2[2].pt"'
-            - 'no info at "$m1[2].pt"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$m2[2]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$m2[2].pt"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$m1[2].pt"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$m2[2]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$m2[2].pt"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$m1[2].pt"'
 ```
 
 ### repeat.type: `type` says how to read literal text in `for`, and types every item when written
@@ -343,16 +335,13 @@ expect:
           }
 expectedFailures:
     cells:
-        ref: "#3825"
-        reason: "a collect without componentType is an error (cells-bad-collect), and a for that is a collect is cells-unsupported"
+        ref: "#3872, #3826"
+        reason: "a collect without componentType is an error with its box (cells-bad-collect), as DIAGNOSTICS has it, where the case expects the JavaScript core's warning (w0252, #3872); and over a for in error the written type doesn't type the item, so there is no w0203 at $v (#3826)"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<collect name=\"c\" from=\"$g\"/>"'
             - 'after the load: no warning at "$v"'
-            - 'after the load: no error at "<sort>$v <text>hi</text></sort>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect name=\"c\" from=\"$g\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" type=\"boolean\"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" type=\"math\"'
 ```
 
 ### repeat.for-error: a `for` in error makes no iterations
@@ -1217,14 +1206,6 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[2].P" does not resolve'
-    cells:
-        ref: "#3815"
-        reason: "an index into the number item reads (＿, 1), and a drag writes over the item, 3 becoming 8; the tuple item reads (2, 3)"
-        fails:
-            - 'after the load: renders r[2].P: coords'
-            - 'after step 1 (drag): shows'
-            - 'after step 1 (drag): renders r[2].P: coords'
-            - 'after step 2 (drag): shows'
 ```
 
 ```yaml case
@@ -1497,11 +1478,6 @@ expectedFailures:
         reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it"
         fails:
             - 'after step 1 (drag): Error: "r[3].P" does not resolve'
-    cells:
-        ref: "#3795"
-        reason: "the third iteration, withheld at the reload, comes back at (3, 1), without the drag"
-        fails:
-            - "after step 4 (typeMath): renders r[3].P: coords"
 ```
 
 ```yaml case
@@ -1653,10 +1629,9 @@ steps:
       expect: { shows: "[4] (1,0), (2,0), (3,8), (4,0) [(3,8)] 7, 7, 4, 7 [4]" }
 expectedFailures:
     cells:
-        ref: "#3795"
-        reason: "the iteration withheld at the reload comes back without the values written: (3, 0) and 7; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
         fails:
-            - "after step 5 (typeMath): shows"
             - "unexpected info doenet-i0054"
 ```
 

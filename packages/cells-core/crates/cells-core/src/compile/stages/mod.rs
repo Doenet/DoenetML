@@ -18,6 +18,6 @@ pub(super) mod link;
 pub mod lint;
 pub(super) mod outline;
 pub(super) mod parse;
-pub(super) mod plan;
+pub(in crate::compile) mod plan;
 pub(super) mod seal;
 pub(super) mod share;

@@ -37,6 +37,9 @@ type SliderData = {
         showControls?: boolean;
         /** Its value beside it; shown when a core doesn't say. */
         showValue?: boolean;
+        /** Its tick labels turned to read down the track, each taking
+         * less of its width, as `DoenetViewer`'s. */
+        rotateTickLabels?: boolean;
         /** Whether it takes no change (#3305). */
         disabled?: boolean;
         /** Its authored width: pixels, or a percentage of the column. */
@@ -112,6 +115,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         showTicks,
         showControls,
         showValue,
+        rotateTickLabels = false,
         disabled = false,
         width: widthProp,
         ...labelProps
@@ -211,11 +215,18 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     itemValues.length - 1,
                     1,
                     inputWidth || DEFAULT_WIDTH,
+                    rotateTickLabels,
                 ).map(({ index: i }) => ({
                     index: i,
                     label: written(itemValues[i]),
                 }))
-              : sliderLabels(from, to, step, inputWidth || DEFAULT_WIDTH);
+              : sliderLabels(
+                    from,
+                    to,
+                    step,
+                    inputWidth || DEFAULT_WIDTH,
+                    rotateTickLabels,
+                );
 
     // The label: the author's, then ` = value` when the value is shown;
     // the value alone without a label.
@@ -240,8 +251,10 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
 
     const lastLabelIndex = labels[labels.length - 1]?.index ?? 0;
     const trackWidth = inputWidth || DEFAULT_WIDTH;
+    // The share of the track the labels span, divided first: over a huge
+    // range (`to="1e308"`) the product overflows to Infinity.
     const dataWidth =
-        numItems > 1 ? (trackWidth * lastLabelIndex) / (numItems - 1) : 0;
+        numItems > 1 ? trackWidth * (lastLabelIndex / (numItems - 1)) : 0;
 
     return (
         // `DoenetViewer`'s markup: the label above, then the track, pinned
@@ -283,9 +296,16 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                         id={ticksId}
                         style={{
                             display: "flex",
-                            flexDirection: "row",
                             justifyContent: "space-between",
                             width: dataWidth,
+                            // Turned to read down the track, as
+                            // `DoenetViewer`'s.
+                            ...(rotateTickLabels
+                                ? {
+                                      flexDirection: "column",
+                                      writingMode: "vertical-lr",
+                                  }
+                                : { flexDirection: "row" }),
                         }}
                     >
                         {labels.map(({ index: i, label: text }) => (
@@ -293,11 +313,15 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                                 key={i}
                                 value={positionOf(i)}
                                 label={text}
-                                style={{
-                                    padding: "0",
-                                    width: "20px",
-                                    textAlign: "center",
-                                }}
+                                style={
+                                    rotateTickLabels
+                                        ? { padding: "0" }
+                                        : {
+                                              padding: "0",
+                                              width: "20px",
+                                              textAlign: "center",
+                                          }
+                                }
                                 onClick={() => change(valueOf(i))}
                             ></option>
                         ))}

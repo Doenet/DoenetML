@@ -33,7 +33,7 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         showCoordsWhenDragging: echo("true"),
         hideOffGraphIndicator: echo("false"),
         addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true=both", "false=none"]),

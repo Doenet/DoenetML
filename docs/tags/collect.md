@@ -344,11 +344,9 @@ expectedFailures:
         fails:
             - 'after step 2 (typeMath): no info at "$c[3]"'
     cells:
-        ref: "#3848, #3847, #3075"
-        reason: "the collect gathers the number in a case not shown, <sum>$c</sum> has no value, and the index past the end gives no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the index past the end gives no info: its count is known only as the document runs"
         fails:
-            - "after the load: shows"
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$c[3]"'
 ```
 
@@ -384,13 +382,6 @@ steps:
     value: "3"
     expect:
       shows: "[3] 1 5, 3, 7 1, 2, 3 1, 3 x 1, 5, 3, 7, 1, 2, 3 1, 3, x 7"
-expectedFailures:
-    cells:
-        ref: "#3849"
-        reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -413,13 +404,6 @@ steps:
     value: "3"
     expect:
       shows: "[3] 1, 3, 6 x 1, 3 1, 3, 6, x 3 x 1 5, 3, 7 1, 2, 3 1, 5, 3, 7, 1, 2, 3 7 2 1, 5, 3"
-expectedFailures:
-    cells:
-        ref: "#3849"
-        reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -433,12 +417,6 @@ doenetML: |
   <p>$c[1].styleNumber $c[4].styleNumber</p>
 expect:
   shows: "1, 3, 6 x 1, 3 1, 3, 6, x 3 x 2 2"
-expectedFailures:
-    cells:
-        ref: "#3849"
-        reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry reads its source's styleNumber, not the collect's"
-        fails:
-            - "after the load: shows"
 ```
 
 ### collect.max-number: `maxNumber` keeps the first that many
@@ -700,13 +678,6 @@ steps:
               - { ref: "$g3.c[1].fixed", value: false }
               - { ref: "$g3.c[2].fixed", value: false }
               - { ref: "$B.fixed", value: false }
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "a collect's own fixed doesn't fill in its entries' (the extend's collect now gathers as the original's does)"
-        fails:
-            - "after step 1 (setBoolean): $g3.c[1].fixed is"
-            - "after step 2 (drag): $g3.c[2].fixed is"
 ```
 
 ## Diagnostics
@@ -782,11 +753,6 @@ expectedFailures:
         reason: "no warning for a collect that can gather nothing"
         fails:
             - 'after the load: no warning at "maxNumber=\"0\""'
-    cells:
-        ref: "#3887"
-        reason: "no warning for a collect that can gather nothing"
-        fails:
-            - 'after the load: no warning at "maxNumber=\"0\""'
 ```
 
 ```yaml case
@@ -800,11 +766,6 @@ expect:
         - { level: warning, marks: <collect from="$q" componentType="point"/> }
 expectedFailures:
     js:
-        ref: "#3887"
-        reason: "no warning for a collect that can gather nothing"
-        fails:
-            - 'after the load: no warning at "<collect from=\"$q\" componentType=\"point\"/>"'
-    cells:
         ref: "#3887"
         reason: "no warning for a collect that can gather nothing"
         fails:

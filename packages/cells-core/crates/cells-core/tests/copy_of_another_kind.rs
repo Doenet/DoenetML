@@ -35,3 +35,17 @@ fn a_copy_of_the_same_kind_is_unchanged() {
         assert!(!codes.contains(&"cells-unsupported"), "{src}: {codes:?}");
     }
 }
+
+/// An extend of a `<selectFromSequence>` as another type is refused where
+/// it is built (`doenet-e0065`); its props are not aliased by position to
+/// the selection's, whose table is another, so a debug build no longer
+/// panicked in the seal's type check on the way.
+#[test]
+fn an_extend_of_a_select_from_sequence_as_a_text_is_refused_not_misread() {
+    for src in [
+        r#"<selectFromSequence type="letters" name="r" from="u" to="y"/><text extend="$r" name="t"/>"#,
+        r#"<selectFromSequence name="r" from="1" to="5"/><number extend="$r" name="t"/>"#,
+    ] {
+        assert_eq!(codes(src), ["doenet-e0065"], "{src}");
+    }
+}

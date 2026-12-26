@@ -193,4 +193,11 @@ spec! {
         request { "ti.value" = "\\frac{1}{4}" }
         expect { "f.value" = 0.25 }
     }
+
+    // An empty list has no items, so its text is empty (LISTS-1.2, #4563).
+    case "the text of an empty list is empty" {
+        doenet r#"<list name="e" type="text"/><list name="n" type="number"/>
+                  <text name="t">$e</text><text name="u">a$n b</text>"#;
+        expect { "t.value" = "", "u.value" = "a b" }
+    }
 }

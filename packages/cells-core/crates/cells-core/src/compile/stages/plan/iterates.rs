@@ -214,7 +214,7 @@ impl<'a> Planning<'a> {
                 // expression, the item of iteration 1 would read a later
                 // iteration's number as an expression's handle.
                 props[port.index()] = match firsts.next() {
-                    Some(source @ Source::Leaf(Leaf::Const(_) | Leaf::Given(_))) => source,
+                    Some(source @ Source::Leaf(Leaf::Const(_) | Leaf::Given(_, _))) => source,
                     Some(source) => {
                         let held = Port::table(props.len());
                         props.push(source);
@@ -459,7 +459,7 @@ impl<'a> Planning<'a> {
             .map(|part| {
                 let id = self.rd.parse_tokens(&mut self.ar, part, src)?;
                 Ok(match self.rd.plan_from_expr(&self.ar, id) {
-                    Source::Leaf(Leaf::Given(v)) => Source::constant(v),
+                    Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
                     other => other,
                 })
             })
@@ -585,6 +585,14 @@ impl<'a> Planning<'a> {
         if self.ar.refs[fp.index()].names_nothing() {
             return self.plan_repeat_of_nothing(t, e);
         }
+        // One that names a component in error (a box): no iterations, the
+        // error reported once, at its cause (DIAGNOSTICS-2.5).
+        if self.ar.refs[fp.index()].prop.is_none()
+            && let Some((rt, x)) = self.rd.static_target(&self.ar, t, fp)
+            && self.tables[rt.index()].is_box(x)
+        {
+            return self.plan_repeat_of_nothing(t, e);
+        }
         // Over a list of components, its items, objects of one type
         // (LISTS-2.5, REPEATS-2.1): as over several references to them.
         if self.has_item(t, e)
@@ -602,12 +610,17 @@ impl<'a> Planning<'a> {
         }
         // One number, text or boolean: one item, as a literal list's
         // reference is (REPEATS-2.1).
-        if self.ar.refs[fp.index()].prop.is_none()
+        // So is each response of an answer's record of several (#3706).
+        let one_value = self.ar.refs[fp.index()].prop.is_none()
             && self.ar.refs[fp.index()].entries.is_empty()
-            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, fp)
-            && super::repeat_literal::one_value_kind(self.rd.referent_row(rt, re).component_type)
-                .is_some()
-        {
+            && self
+                .rd
+                .static_target(&self.ar, t, fp)
+                .is_some_and(|(rt, re)| {
+                    let ty = self.rd.referent_row(rt, re).component_type;
+                    super::repeat_literal::one_value_kind(ty).is_some()
+                });
+        if one_value || self.rd.record_responses(&self.ar, t, fp).is_some() {
             self.rd.dast.attr(el, "type");
             let kind = self.item_kind(t, e)?;
             return self.plan_repeat_for_literal(t, e, kind);
@@ -766,6 +779,23 @@ impl<'a> Planning<'a> {
         Source::constant(0.0)
     }
 
+    /// The item of iterations `sub`, entry `q` of the list `base` names,
+    /// shows by that entry's display settings, then by the list's
+    /// (LISTS-1.4, #3810).
+    fn item_shows_by_entry(&mut self, sub: TemplateId, base: &RefPlan, q: RefId) {
+        let mut of = base.clone();
+        of.hops += 1;
+        of.prop = None;
+        of.entries.clear();
+        of.node = NodeId::NONE;
+        let of = self.ar.push_ref(of);
+        let item = &mut self.tables[sub.index()].plans[0];
+        item.set_settings(Some(SettingsOf {
+            from: of,
+            entry: Some(q),
+        }));
+    }
+
     /// A reference to the cell of the index outlining made beside a
     /// repeat's item (`body`, its body's rows), read from the iteration.
     pub(super) fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
@@ -840,6 +870,7 @@ impl<'a> Planning<'a> {
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 plan.node = NodeId::NONE;
                 let q = self.ar.push_ref(plan);
+                self.item_shows_by_entry(sub, &base, q);
                 let n_table = it.prop_defs().len();
                 let (entry, hidden) = self.typed_entry(t, e, it, q, EntriesOf::Handle)?;
                 Some(
@@ -895,7 +926,8 @@ impl<'a> Planning<'a> {
         // Over a list of points, one iteration per point, as many as it
         // has now; the item a point whose coordinates are those of entry
         // `i`, as `$pl[$i]` reads them (ADR 0041, #3825).
-        if ty.lists_points()
+        // Over a sort of points, likewise.
+        if (ty.lists_points() || self.rd.orders_only_points(rt, re))
             && base.prop.is_none()
             && base.entries.is_empty()
             && let Some(it) = item
@@ -904,6 +936,7 @@ impl<'a> Planning<'a> {
                 .prop_defs()
                 .iter()
                 .position(|d| d.from == PropFrom::ListLen)
+                .or_else(|| ty.live_len())
         {
             let index = self.iteration_index(body)?;
             crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
@@ -1016,6 +1049,7 @@ impl<'a> Planning<'a> {
             self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
             return Some(());
         }
+        let mut settings_from = None;
         let (count, props) = if let (Some(declared), Some(count)) = (ty.def().item, ty.count_prop())
         {
             // A structural sequence: its count's cell, and iteration `i`'s
@@ -1133,6 +1167,18 @@ impl<'a> Planning<'a> {
                     display: RefDisplay::Spelled("(iteration index)".into()),
                     node: NodeId::NONE,
                 });
+                // It shows by its entry's display settings, the list's row
+                // at the iteration's place (LISTS-2.3).
+                let mut shows = plan.clone();
+                shows.entries.push(EntryIndex {
+                    index: IndexPlan {
+                        terms: vec![IndexTerm::Iter(0)],
+                    },
+                    width: 1,
+                });
+                shows.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
+                shows.node = NodeId::NONE;
+                settings_from = Some(self.ar.push_ref(shows));
                 plan.entries.push(EntryIndex {
                     index: IndexPlan {
                         terms: vec![IndexTerm::Cell(index, false)],
@@ -1142,6 +1188,7 @@ impl<'a> Planning<'a> {
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 plan.node = NodeId::NONE;
                 let q = self.ar.push_ref(plan);
+                self.item_shows_by_entry(sub, &base, q);
                 let n_table = it.prop_defs().len();
                 let (entry, hidden) = {
                     let have = self
@@ -1175,6 +1222,8 @@ impl<'a> Planning<'a> {
         .into_vec();
         if let Some(props) = props {
             self.tables[sub.index()].plans[0].props = props;
+            self.tables[sub.index()].plans[0]
+                .set_settings(settings_from.map(|from| SettingsOf { from, entry: None }));
         }
         Some(())
     }
@@ -1347,6 +1396,17 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         let defs = it.prop_defs();
         let n_table = defs.len();
+        // Each component's own type, whose prop of a name need not be where
+        // the item's is: a rectangle among polygons is read as a polygon
+        // (LISTS-2.8).
+        let own_types: Vec<ComponentType> = refs
+            .iter()
+            .map(|&q| {
+                self.rd
+                    .static_target(&self.ar, t, q)
+                    .map_or(it, |(rt, x)| self.rd.referent_row(rt, x).component_type)
+            })
+            .collect();
         let mut hidden = vec![Source::Leaf(Leaf::Scope(ScopeConst::IterIndex))];
         let mut props = Vec::with_capacity(n_table);
         for (i, def) in defs.iter().enumerate() {
@@ -1354,12 +1414,26 @@ impl<'a> Planning<'a> {
                 props.push(Source::absent());
                 continue;
             }
+            let places: Option<Vec<usize>> = own_types
+                .iter()
+                .map(|&ty| {
+                    if ty == it {
+                        Some(i)
+                    } else {
+                        ty.prop_index(def.name)
+                    }
+                })
+                .collect();
+            let Some(places) = places else {
+                props.push(Source::absent());
+                continue;
+            };
             let base = hidden.len();
-            for &q in &refs {
+            for ((&q, &ty), &place) in refs.iter().zip(&own_types).zip(&places) {
                 let mut r = self.ar.refs[q.index()].clone();
                 r.hops += 1;
                 r.steps = r.steps.iter().map(|s| s.shifted(1)).collect();
-                r.prop = Some(RefProp::of(it, PropSel::At(PropAt::Position(i))));
+                r.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(place))));
                 r.node = NodeId::NONE;
                 hidden.push(Source::reference(self.ar.push_ref(r)));
             }

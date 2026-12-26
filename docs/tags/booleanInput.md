@@ -178,13 +178,6 @@ expect:
     diagnostics:
         - { level: error, marks: $bi.immediateValue }
         - { level: error, marks: $bi.immediateValueChanged }
-expectedFailures:
-    cells:
-        ref: "#3635"
-        reason: "immediateValueChanged is another name of valueChanged: it shows 0, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$bi.immediateValueChanged"'
 ```
 
 ## Forms

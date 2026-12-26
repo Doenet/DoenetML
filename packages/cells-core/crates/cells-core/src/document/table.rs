@@ -5,6 +5,10 @@ use super::*;
 use crate::components::{EntryKind, ListShape, PropAt};
 use crate::fmath;
 
+/// What one operand of a list that orders them is: a component, or the
+/// entry at a place (0-based) of a list.
+pub(crate) type Operand = (CompIdx, Option<u32>);
+
 /// The component table as parallel arrays indexed by [`CompIdx`]. Props are
 /// implicit: component `c` of type `k` owns `prop_cells[prop_base[c] + i]` for
 /// each `i` in `k.prop_defs()`, then two per point of its list, up to
@@ -52,12 +56,53 @@ pub struct ComponentTable {
     /// in what the copy does not write, as the current core's prop copies
     /// shadow their owner's (ADR 0107).
     pub settings_from: crate::fx::HashMap<CompIdx, CompIdx>,
+    /// Those of `settings_from` that hold an input whole as their content
+    /// (`<math>$v</math>`, `$v` an item of a repeat over inputs): they take
+    /// the settings it writes, not its type's own defaults (#3630).
+    pub holds_input: crate::fx::HashSet<CompIdx>,
     /// Each made row of a list that a component written or named in the
     /// list gives (`$h`, a list written in it), with that component and
     /// the row's place among its entries (0-based): the row is hidden
     /// while the component is, or while the component's own row at that
     /// place is (#4278).
     pub hidden_with: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// Those of `hidden_with` whose component a choice picks (a `<select>`
+    /// written or named in the list), with the choice: the row is hidden
+    /// while the choice is too (INHERITANCE-2.4).
+    pub hidden_around: crate::fx::HashMap<CompIdx, CompIdx>,
+    /// The pieces of each capped list with one whose count is a cell
+    /// (`<list>$r</list>` of a repeat), in order: the component each
+    /// names, None for a value written there. Each entry shows by the
+    /// display settings of the component it comes from (#4658).
+    pub pieces: crate::fx::HashMap<CompIdx, Vec<Option<CompIdx>>>,
+    /// The operands of each list that orders them itself (a `<sort>`), in
+    /// the order written: the component each is, or a list and its
+    /// entry's place (0-based), None for a value written there. The row
+    /// that shows one shows by its display settings (#3857).
+    pub operands: crate::fx::HashMap<CompIdx, Vec<Option<Operand>>>,
+    /// The repeat or select each operand of `operands` is an item of, by
+    /// the list and the operand's place (0-based), but where an index
+    /// names the item alone (`$r[1]`): the row that shows the operand is
+    /// hidden with it too (INHERITANCE-2.4).
+    pub operand_around: crate::fx::HashMap<(CompIdx, u32), CompIdx>,
+    /// Each component a reference to one entry of a list of values shows
+    /// or extends by (`$l[2]`), with the list and the entry's place
+    /// (0-based): it is hidden while the entry is by its own hide
+    /// (LISTS-1.5, #4378).
+    pub entry_of: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// Each row of a list that one entry of a list gives (`<list>$l[2]
+    /// </list>`), with that list and the entry's place (0-based): it
+    /// shows by the entry's display settings (LISTS-1.5, #4658).
+    pub row_of_entry: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// Each component showing one entry of a list by an index a cell gives
+    /// (`$l[$i]`, the item of a repeat over a list), with that list, what
+    /// is added to the index, and its cell: it shows by the settings of
+    /// the entry there now (LISTS-1.4, #3810).
+    pub entry_by_cell: crate::fx::HashMap<CompIdx, (CompIdx, i64, CellIdx)>,
+    /// Each `$ref` child that names its referent's own value by a prop
+    /// (`$P.coords`), shown as the referent is: a value, drawn though the
+    /// referent is hidden (#3944).
+    pub shown_as_value: crate::fx::HashSet<CompIdx>,
     /// Each copy of an answer's response (`$a.submittedResponse`,
     /// `<math extend="$a.currentResponses.mi"/>`), with the answer, or the
     /// `response` it records, whose `displayDigitsForResponses` it shows
@@ -180,6 +225,31 @@ impl ComponentTable {
         out
     }
 
+    /// The components that give lists of values their entries (`$h`, a
+    /// `<repeat>` written in one), and the choices around them.
+    pub fn givers(&self) -> impl Iterator<Item = CompIdx> + '_ {
+        let rows = self.hidden_with.values().map(|&(of, _)| of);
+        let pieces = self.pieces.values().flatten().flatten().copied();
+        let operands = self
+            .operands
+            .values()
+            .flatten()
+            .flatten()
+            .map(|&(of, _)| of);
+        let around = self
+            .hidden_around
+            .values()
+            .chain(self.operand_around.values());
+        rows.chain(pieces).chain(operands).chain(around.copied())
+    }
+
+    /// The component children of `c`, in order.
+    pub fn held(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        let start = self.child_start[c.index()] as usize;
+        let children = &self.child_list[start..start + self.child_count[c.index()] as usize];
+        children.iter().filter_map(|e| e.as_comp())
+    }
+
     /// Per component, whether it is rendered, and whether a sticky group
     /// is above it, walking children down from `root`, as a
     /// renderer does: the root is rendered, and a child is when its parent
@@ -187,8 +257,8 @@ impl ComponentTable {
     /// only with a `<graph>` above it. A component no children list
     /// reaches (an iterate's tuple) is not rendered.
     /// The third: drawn in text as its value
-    /// ([`Flags::value_in_text`](crate::components::Flags)), where its type
-    /// is not rendered (a function outside a graph).
+    /// ([`Flags::value_in_text`](crate::components::Flags)): a function or
+    /// a line outside a graph.
     pub fn placement(&self, root: CompIdx) -> (Vec<bool>, Vec<bool>, Vec<bool>) {
         use crate::components::Renders;
         let n = self.component_type.len();
@@ -198,7 +268,14 @@ impl ComponentTable {
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type[c.index()];
             match ty.renders() {
-                Renders::Never => continue,
+                // One the view reads for its parent: placed, its parts not,
+                // as the compile's walk has it (`place_comps`).
+                Renders::Never if ty.def().flags.read_by_view => {
+                    rendered[c.index()] = true;
+                    in_sticky[c.index()] = sticky;
+                    continue;
+                }
+                Renders::Never if !ty.def().flags.drawn_by_parent => continue,
                 Renders::InGraph | Renders::InGraphAlone if !in_graph => {
                     as_value[c.index()] = ty.def().flags.value_in_text;
                     continue;
@@ -206,6 +283,7 @@ impl ComponentTable {
                 _ => {}
             }
             rendered[c.index()] = true;
+            as_value[c.index()] = !in_graph && ty.def().flags.value_in_text;
             in_sticky[c.index()] = sticky;
             // Its children are parts it draws.
             if ty.renders() == Renders::InGraphAlone {
@@ -218,6 +296,18 @@ impl ComponentTable {
                 if let Some(k) = e.as_comp() {
                     stack.push((k, in_graph, sticky));
                 }
+            }
+        }
+        // One its parent holds apart from its children (a chart's
+        // `<shortDescription>`) is read there too, or by a copy of the
+        // parent.
+        for c in CompIdx::below(n) {
+            let parent = self.parent[c.index()];
+            if self.component_type[c.index()].def().flags.read_by_view
+                && parent != CompIdx::NONE
+                && !self.held(parent).any(|x| x == c)
+            {
+                rendered[c.index()] = true;
             }
         }
         (rendered, in_sticky, as_value)
@@ -238,7 +328,16 @@ impl ComponentTable {
                 + self.referent.capacity())
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
+            + self.holds_input.capacity() * 4
             + self.hidden_with.capacity() * 12
+            + self.hidden_around.capacity() * 8
+            + self.pieces.capacity() * 28
+            + self.operands.capacity() * 28
+            + self.operand_around.capacity() * 12
+            + self.entry_of.capacity() * 12
+            + self.row_of_entry.capacity() * 12
+            + self.entry_by_cell.capacity() * 24
+            + self.shown_as_value.capacity() * 4
             + self.response_digits.capacity() * 8
             + self.ref_node.capacity() * 8
     }
@@ -347,6 +446,14 @@ impl Built {
             .map(|slots| slots.into_iter().map(|i| cells[i]).collect())
     }
 
+    /// Whether point `c`, its coordinates at props `x` and `y`, was
+    /// written as one math that is no point, which `x` holds (#4070).
+    fn whole_point(&self, c: CompIdx, x: usize, y: usize) -> bool {
+        let cells = self.comp_cells(c);
+        let at = |pi: usize| cells.get(pi).map_or(0.0, |cell| self.cells[cell.index()]);
+        crate::program::is_whole(at(x), at(y))
+    }
+
     /// Where a prop's cells are among `comp_cells(comp)`, as
     /// [`prop_cells`](Self::prop_cells) finds them.
     pub fn prop_slots(&self, comp: CompIdx, prop: &str) -> Option<Vec<usize>> {
@@ -354,6 +461,9 @@ impl Built {
         if let Some(parts) = component_type.combined_prop(prop) {
             // A point's coordinates are as many as it has (#2989).
             let parts = match component_type.text_kind() {
+                // One written as a math that is no point is that math
+                // alone (#4070).
+                Some(TextKind::Coords(_, x, y, _)) if self.whole_point(comp, x, y) => &parts[..1],
                 Some(TextKind::Coords(n, ..)) => {
                     // A made point (a list's row) has two.
                     let n = self.cells[self.comp_cells(comp)[n].index()];
@@ -752,6 +862,14 @@ impl Document {
                     EntryKind::Text => out.push_str(&self.text_value(cell)),
                     EntryKind::Boolean => out.push_str(boolean_text(v)),
                     // A sort's point, each coordinate as its cell holds it.
+                    // A point that is one math (#4070) is that math.
+                    EntryKind::Point
+                        if entry.get(1).is_some_and(|y| {
+                            crate::program::is_whole(v, self.cells[y.index()])
+                        }) =>
+                    {
+                        out.push_str(&self.held_text(entry[0]));
+                    }
                     EntryKind::Point if shape.own.is_some() && entry.len() == 2 => {
                         out.push_str(&format!(
                             "({}, {})",
@@ -760,7 +878,8 @@ impl Document {
                         ));
                     }
                     EntryKind::Point => {
-                        let y = entry.get(1).map_or(f64::NAN, |c| self.cells[c.index()]);
+                        let y = entry.get(1).map_or(f64::NAN, |&c| self.shown_value(c));
+                        let v = self.shown_value(cell);
                         // An entry that is no coordinates (a list of
                         // vectors' `[5,6]`, row 70) is the blank.
                         if crate::program::is_missing(v) && crate::program::is_missing(y) {
@@ -788,7 +907,14 @@ impl Document {
             self.push_items_text(c, ty, out);
             return;
         }
+        let shown = |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value(cell));
         match ty.text_kind() {
+            // One whose text the load doesn't keep (an atom's, drawn from its
+            // LaTeX) shows that: its text is none there, not empty.
+            Some(TextKind::Text(pi)) if !self.is_live(cells[pi]) => {
+                let latex = ty.prop_index("latex").and_then(|pi| cells.get(pi));
+                out.push_str(&self.text_value(*latex.unwrap_or(&cells[pi])));
+            }
             Some(TextKind::Text(pi)) => out.push_str(&self.text_value(cells[pi])),
             // A type with display settings shows its number rounded by
             // them (ADR 0058, ADR 0071).
@@ -796,20 +922,23 @@ impl Document {
                 let v = value(pi).unwrap_or(f64::NAN);
                 if crate::program::is_missing(v) {
                     out.push_str(BLANK);
-                } else if let Some(h) = self.number_shown_math(c, v) {
+                } else if let Some(h) = self.number_shown_math(c, shown(pi)) {
                     // A coordinate that is no number, `$P.x` of `(a, 2)`,
                     // which the current core holds as math (#3441).
                     let display = self.display_settings(c).0;
                     out.push_str(&self.math.engine.display_text(h, &display));
+                } else if crate::program::is_blank_number(v) {
+                    out.push_str(BLANK);
                 } else {
                     out.push_str(&self.display_settings(c).0.number_text(v));
                 }
             }
             Some(TextKind::Number(pi)) => {
                 let v = value(pi).unwrap_or(f64::NAN);
-                match self.number_shown_math(c, v) {
+                match self.number_shown_math(c, shown(pi)) {
                     // A coordinate that is no number (#3441).
                     Some(h) => out.push_str(&self.math.engine.text(h)),
+                    None if crate::program::is_blank_number(v) => out.push_str(BLANK),
                     None => out.push_str(&format_number(v)),
                 }
             }
@@ -817,7 +946,7 @@ impl Document {
             // Where the math shows no formula of its own (`2 * 25`, #3471).
             Some(TextKind::Math(expr, pi))
                 if self.shown_expr(c, expr).is_none()
-                    && let Some(&h) = cells.get(pi).and_then(|cell| self.exact.get(cell)) =>
+                    && let Some(&h) = cells.get(pi).and_then(|cell| self.sym.exact.get(cell)) =>
             {
                 let (display, _) = self.display_settings(c);
                 out.push_str(
@@ -869,6 +998,12 @@ impl Document {
                     }
                 }
             },
+            // A point written as one math that is no point: that math (#4070).
+            Some(TextKind::Pair(x, y) | TextKind::Coords(_, x, y, _))
+                if self.whole_point(c, x, y) =>
+            {
+                out.push_str(&self.held_display_text(cells[x], &self.display_settings(c).0));
+            }
             // Rounded by its settings, as a math value (ADR 0071): a
             // point's or a vector's coordinates (ADR 0107).
             Some(TextKind::Pair(x, y)) => {
@@ -962,7 +1097,7 @@ impl Document {
     /// The text of what `cell` holds, as [`Self::held_text`], a number or
     /// an expression rounded and written by `display`.
     fn held_display_text(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
-        let v = self.cells[cell.index()];
+        let v = self.shown_value(cell);
         match self.value_types[cell.index()] {
             crate::program::ValueType::Math if v.is_nan() => BLANK.into(),
             crate::program::ValueType::Math => self.display_text(cell, display),
@@ -990,7 +1125,7 @@ impl Document {
             crate::program::ValueType::Math => self.math_text(cell),
             crate::program::ValueType::Text => self.text_value(cell),
             crate::program::ValueType::Number => {
-                match crate::program::symbolic_handle(self.cells[cell.index()]) {
+                match crate::program::symbolic_handle(self.shown_value(cell)) {
                     // A math that is no number, a point's `a` (#3441).
                     Some(h) => self.math.engine.text(crate::sym::Handle::new(h)),
                     None => format_number(self.cells[cell.index()]),

@@ -62,12 +62,6 @@ expect: { shows: "1, 2 1, 2" }
 name: the categories found read back as the items' type
 doenetML: <p><tally name="b"><boolean>true</boolean><boolean>false</boolean><boolean>true</boolean></tally> $b.categories[1] $b.categories[2]</p><p><tally name="w" type="text">b a b</tally> $w.categories[1] $w.categories[2]</p>
 expect: { shows: "1, 2 false true 1, 2 a b" }
-expectedFailures:
-    cells:
-        ref: "#4344"
-        reason: "the boolean categories read back as 0 and 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -105,12 +99,6 @@ expect: { shows: "ab cd" }
 name: the counts are numbers, read by an index, a sum and a max
 doenetML: <setup><tally name="t">1 1 2</tally></setup><p>$t[1] <sum>$t</sum> <max>$t</max></p>
 expect: { shows: "2 3 2" }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "the tally's value has a third entry, a blank, so its sum and max are NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -179,15 +167,6 @@ doenetML: |
 expect: { shows: "9, 10, x: 2, 1, 1 | 2 x: 3 | apple, fig: 2, 1 | (1, 2), (3, 4): 2, 1 1, 2, 10 | 1, 2, 10 | \\frac{1}{2}, x | 1, x | 1, 2 | a, b" }
 steps:
     - { do: reload, expect: { shows: "9, 10, x: 2, 1, 1 | 2 x: 3 | apple, fig: 2, 1 | (1, 2), (3, 4): 2, 1 1, 2, 10 | 1, 2, 10 | \\frac{1}{2}, x | 1, x | 1, 2 | a, b" } }
-expectedFailures:
-    cells:
-        ref: "#4180, #4538"
-        reason: "the categories are in another order, and a sort of a tally's categories is an arity error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<sort>$u1.categories</sort>": prop ''args'' of '
-            - "after step 1 (reload): shows"
-            - 'after step 1 (reload): unexpected error cells-arity-mismatch at "<sort>$u1.categories</sort>": prop ''args'' of '
 ```
 
 ### tally.categories: `categories` names the categories, in its order

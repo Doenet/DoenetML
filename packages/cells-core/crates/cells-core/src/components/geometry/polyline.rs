@@ -48,9 +48,10 @@ component! {
         // written (`plan_vertices`).
         preserveSimilarity: by_planner { boolean },
         allowDilation: by_planner { boolean },
-        // The third coordinates of its points, a math tuple, in a shape in
-        // space (ADR 0137); read by an index, never planned in the plane.
-        zs: by_planner { unnamed },
+        // Its points and its center in a shape in space, as math (ADR
+        // 0137, amended); read by a reference to one whole or to its
+        // third coordinate, never planned in the plane.
+        inSpace: by_planner { unnamed },
     }
     combined_props {
         center: [cx, cy],
@@ -71,7 +72,7 @@ component! {
         centerX2: cy,
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging, rotationHandleVertices }
     sticky: Shape::Open,
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     constrain_target { polygon: false }

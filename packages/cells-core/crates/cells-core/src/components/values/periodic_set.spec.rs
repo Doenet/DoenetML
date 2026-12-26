@@ -19,10 +19,12 @@ spec! {
         doenet r#"<periodicSet name="s" offsets="pi/4 3pi/4" period="pi"
                     minIndexAsList="0" maxIndexAsList="2"/>
                   <periodicSet name="t" offsets="0 pi" period="2 pi"/>
-                  <periodicSet name="u" offsets="0" period="1" minIndexAsList="-2" maxIndexAsList="2"/>"#;
+                  <periodicSet name="u" offsets="0" period="1" minIndexAsList="-2" maxIndexAsList="2"/>
+                  <text name="read">$t.asList</text>"#;
         expect { "t.period" = "2 π", "t.numOffsets" = 2,
                  "s.asList" = "..., π/4, 3 π/4, 5 π/4, 7 π/4, 9 π/4, 11 π/4, ...",
                  "t.asList" = "..., -2 π, -π, 0, π, 2 π, 3 π, ...",
+                 "read.value" = "..., -2 π, -π, 0, π, 2 π, 3 π, ...",
                  "u.asList" = "..., -2, -1, 0, 1, 2, ...",
                  "t.minIndexAsList" = -1, "t.maxIndexAsList" = 1 }
     }
@@ -71,5 +73,15 @@ spec! {
                   <periodicSet name="t" offsets="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65" period="1000"/>"#;
         expect { "s.numOffsets" = 64 }
         diagnostics["cells-unsupported"]
+    }
+
+    // Its offsets and its period read as its reading settings say, beside
+    // a reference too.
+    case "its reading settings read its offsets and its period" {
+        doenet r#"<math name="r">z</math>
+                  <periodicSet name="s" offsets="xy h(x) h($r)" period="2E3" splitSymbols="false" functionSymbols="h" parseScientificNotation/>
+                  <periodicSet name="d" offsets="xy" period="2"/>
+                  <math name="o" extend="$s.offsets"/><math name="p" extend="$s.period"/><math name="q" extend="$d.offsets"/>"#;
+        expect { "o.expr" = "xy, h(x), h(z)", "p.expr" = "2000", "q.expr" = "x y" }
     }
 }

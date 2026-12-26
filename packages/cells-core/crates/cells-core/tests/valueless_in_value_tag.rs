@@ -3,8 +3,8 @@
 //! `<collect>`, a `<section>`, a `<graph>`) loaded with a panic in the
 //! seal's type check: the text's value aliased what has no value. A group
 //! of one, and a conditional whose cases each hold one, stand in as that
-//! component (ADR 0076 §5), in a text and bound to a `<textInput>`. Any
-//! other is a blank in a text, with `doenet-w0203` (REFERENCES-2.2), and an
+//! component (ADR 0076 §5), in a text and bound to a `<textInput>`. A
+//! repeat of values in a text is its items (#3847). Any other is a blank in a text, with `doenet-w0203` (REFERENCES-2.2), and an
 //! input bound to it is refused, as the same reference in a `<math>`, a
 //! `<number>` or a `<boolean>` already was.
 
@@ -26,8 +26,6 @@ fn a_text_of_a_valueless_component_loads_with_an_error() {
     loads_with(
         &[
             r#"<group name="g">x</group><p><text>$g</text></p>"#,
-            r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><p><text>$g</text></p>"#,
-            r#"<conditionalContent name="g" condition="true"><text>a</text></conditionalContent><p><text>$g</text></p>"#,
             r#"<line name="g" through="(0,0) (1,1)"/><p><text>$g</text></p>"#,
             r#"<p name="q"><math>1</math></p><collect name="g" from="$q" componentType="math"/><p><text>$g</text></p>"#,
             r#"<section name="g"><text>x</text></section><p><text>$g</text></p>"#,
@@ -53,6 +51,11 @@ fn a_group_of_one_in_other_value_tags_is_its_value() {
         (
             r#"<group name="g"><text>x</text></group><p name="p"><text>a $g b</text></p>"#,
             "a x b",
+        ),
+        // A conditional is what it shows, with no else too (CHOICES-1.8).
+        (
+            r#"<conditionalContent name="g" condition="true"><text>a</text></conditionalContent><p name="p"><text>$g</text></p>"#,
+            "a",
         ),
         (
             r#"<group name="g"><boolean>true</boolean></group><p name="p"><boolean>$g</boolean></p>"#,

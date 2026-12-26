@@ -41,6 +41,16 @@ component! {
         // The credit its submitted responses earn now, which a submission
         // records.
         creditLive: by_planner { private, score },
+        // Whether any response it last submitted was entered (ANSWERS-1.9):
+        // its credit is multiplied by it; always 1 where it needs none
+        // (`matchBlanks`). A change to a response its credit reads only
+        // through this is one no award reads
+        // (`Document::clear_just_submitted`).
+        entered: by_planner { private, score },
+        // Whether any response in the iterations of a `<repeat>` in it was
+        // entered at the last submission, which its submit writes: their
+        // number is only the run's. Missing where it has none.
+        enteredBelow: by_planner { private, score, written_by_action, read_by_action },
         weight: attr(1.0),
         numSubmissions: attr(0.0) { written_by_action, rendered },
         // `creditByAttempt` (#3760): how many submissions before the last
@@ -92,6 +102,9 @@ component! {
         numFeedbacks: by_planner,
         feedback: by_planner,
         feedbacks: by_planner,
+        // The same, as an index takes one (`$x.feedbacks[2]`):
+        // joined by U+001E, planned where the document reads them.
+        feedbackEntries: by_planner { text, private },
         // Whether it shows correctness and colors its inputs
         // (answer.show-correctness, answer.color-correctness): its own,
         // else its container's (INHERITANCE-1.5), and the `colorCorrectness`
@@ -201,14 +214,19 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     if view.value(at.numAttemptsLeft) < 1.0 {
         return Vec::new();
     }
-    let mut requests = vec![view.request(at.submitted, view.value(at.response))];
+    let mut requests = vec![view.request(at.submitted, view.submitted_value(at.response))];
     requests.extend(view.copy_sequence(RESPONSE_INDICES, SUBMITTED_INDICES));
     for child in view.children() {
         requests.extend(view.act(child, "submit"));
     }
     // Its responses in the iterations of a `<repeat>` in it (ANSWERS-1.2).
-    for r in view.responses_below() {
+    let below = view.responses_below();
+    for &r in &below {
         requests.extend(view.act(r, "submit"));
+    }
+    if !view.value(at.enteredBelow).is_nan() {
+        let entered = below.iter().any(|&r| view.holds_entry(r));
+        requests.push(view.request(at.enteredBelow, f64::from(u8::from(entered))));
     }
     // The submission before this one counts as incorrect when it earned
     // less than full credit before its factor (#3760).

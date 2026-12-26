@@ -1,10 +1,8 @@
 /**
  * `tagSpecific/graph.cy.js`, ported whole to the prototype viewer on the cells
- * core (#2934): the same cases, each load sent to the prototype. A case that
- * fails for a recorded reason is a known failure naming its issue
- * (`knownFailure` in `./prototype.js`).
+ * core (#2934): the same cases, each load sent to the prototype; none is a
+ * known failure now.
  */
-import { knownFailure } from "./prototype";
 import { cesc } from "@doenet/utils";
 
 describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
@@ -152,16 +150,12 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
             });
     });
 
-    knownFailure(
-        "#3345",
-        "a graph's ticks don't follow xTickScaleFactor and yTickScaleFactor",
-        "tick scale factor",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("tick scale factor", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <text name="a">a</text>
 
     <graph name="none" />
@@ -184,177 +178,176 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
 
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#a").should("have.text", "a"); //wait for page to load
+        cy.get("#a").should("have.text", "a"); //wait for page to load
 
-            // Note: these are brittle tests and could start failing if internals of jsxgraph changes
+        // Note: these are brittle tests and could start failing if internals of jsxgraph changes
 
-            cy.get("#none").should("not.contain.text", "π");
-            cy.get("#none").should("not.contain.text", "e");
-            cy.get("#none").should("contain.text", "68");
-            cy.get("#none").should("contain.text", "−2−4−6−8");
+        cy.get("#none").should("not.contain.text", "π");
+        cy.get("#none").should("not.contain.text", "e");
+        cy.get("#none").should("contain.text", "68");
+        cy.get("#none").should("contain.text", "−2−4−6−8");
 
-            cy.get("#xpi").should("contain.text", "π2π3π");
-            cy.get("#xpi").should("contain.text", "−π−2π−3π");
-            cy.get("#xpi").should("contain.text", "24");
-            cy.get("#xpi").should("contain.text", "68");
-            cy.get("#xpi").should("contain.text", "−2−4−6−8");
+        cy.get("#xpi").should("contain.text", "π2π3π");
+        cy.get("#xpi").should("contain.text", "−π−2π−3π");
+        cy.get("#xpi").should("contain.text", "24");
+        cy.get("#xpi").should("contain.text", "68");
+        cy.get("#xpi").should("contain.text", "−2−4−6−8");
 
-            cy.get("#ypi").should("contain.text", "π2π3π");
-            cy.get("#ypi").should("contain.text", "−π−2π−3π");
-            cy.get("#ypi").should("contain.text", "24");
-            cy.get("#ypi").should("contain.text", "68");
-            cy.get("#ypi").should("contain.text", "−2−4−6−8");
+        cy.get("#ypi").should("contain.text", "π2π3π");
+        cy.get("#ypi").should("contain.text", "−π−2π−3π");
+        cy.get("#ypi").should("contain.text", "24");
+        cy.get("#ypi").should("contain.text", "68");
+        cy.get("#ypi").should("contain.text", "−2−4−6−8");
 
-            cy.get("#bothPi").should("contain.text", "π2π3π");
-            cy.get("#bothPi").should("contain.text", "−π−2π−3π");
-            cy.get("#bothPi").should("not.contain.text", "24");
-            cy.get("#bothPi").should("not.contain.text", "68");
-            cy.get("#bothPi").should("not.contain.text", "−2−4−6−8");
+        cy.get("#bothPi").should("contain.text", "π2π3π");
+        cy.get("#bothPi").should("contain.text", "−π−2π−3π");
+        cy.get("#bothPi").should("not.contain.text", "24");
+        cy.get("#bothPi").should("not.contain.text", "68");
+        cy.get("#bothPi").should("not.contain.text", "−2−4−6−8");
 
-            cy.get("#xe").should("contain.text", "e2e3e");
-            cy.get("#xe").should("contain.text", "−e−2e−3e");
-            cy.get("#xe").should("contain.text", "24");
-            cy.get("#xe").should("contain.text", "68");
-            cy.get("#xe").should("contain.text", "−2−4−6−8");
+        cy.get("#xe").should("contain.text", "e2e3e");
+        cy.get("#xe").should("contain.text", "−e−2e−3e");
+        cy.get("#xe").should("contain.text", "24");
+        cy.get("#xe").should("contain.text", "68");
+        cy.get("#xe").should("contain.text", "−2−4−6−8");
 
-            cy.get("#ye").should("contain.text", "e2e3e");
-            cy.get("#ye").should("contain.text", "−e−2e−3e");
-            cy.get("#ye").should("contain.text", "24");
-            cy.get("#ye").should("contain.text", "68");
-            cy.get("#ye").should("contain.text", "−2−4−6−8");
+        cy.get("#ye").should("contain.text", "e2e3e");
+        cy.get("#ye").should("contain.text", "−e−2e−3e");
+        cy.get("#ye").should("contain.text", "24");
+        cy.get("#ye").should("contain.text", "68");
+        cy.get("#ye").should("contain.text", "−2−4−6−8");
 
-            cy.get("#bothE").should("contain.text", "e2e3e");
-            cy.get("#bothE").should("contain.text", "−e−2e−3e");
-            cy.get("#bothE").should("not.contain.text", "24");
-            cy.get("#bothE").should("not.contain.text", "68");
-            cy.get("#bothE").should("not.contain.text", "−2−4−6−8");
+        cy.get("#bothE").should("contain.text", "e2e3e");
+        cy.get("#bothE").should("contain.text", "−e−2e−3e");
+        cy.get("#bothE").should("not.contain.text", "24");
+        cy.get("#bothE").should("not.contain.text", "68");
+        cy.get("#bothE").should("not.contain.text", "−2−4−6−8");
 
-            cy.get("#ignoreBad").should("not.contain.text", "π");
-            cy.get("#ignoreBad").should("not.contain.text", "e");
-            cy.get("#ignoreBad").should("contain.text", "68");
-            cy.get("#ignoreBad").should("contain.text", "−2−4−6−8");
+        cy.get("#ignoreBad").should("not.contain.text", "π");
+        cy.get("#ignoreBad").should("not.contain.text", "e");
+        cy.get("#ignoreBad").should("contain.text", "68");
+        cy.get("#ignoreBad").should("contain.text", "−2−4−6−8");
 
-            // Zoom out
-            cy.get("#none_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#xpi_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#ypi_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#bothPi_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#xe_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#ye_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#bothE_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#ignoreBad_navigationbar" + " > :nth-child(1)").click();
+        // Zoom out
+        cy.get("#none_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#xpi_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#ypi_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#bothPi_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#xe_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#ye_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#bothE_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#ignoreBad_navigationbar" + " > :nth-child(1)").click();
 
-            cy.get("#xmax").should("have.text", "12.5");
+        cy.get("#xmax").should("have.text", "12.5");
 
-            cy.get("#none").should("not.contain.text", "π");
-            cy.get("#none").should("not.contain.text", "e");
-            cy.get("#none").should("contain.text", "10");
-            cy.get("#none").should("contain.text", "−10");
+        cy.get("#none").should("not.contain.text", "π");
+        cy.get("#none").should("not.contain.text", "e");
+        cy.get("#none").should("contain.text", "10");
+        cy.get("#none").should("contain.text", "−10");
 
-            cy.get("#xpi").should("contain.text", "π2π3π");
-            cy.get("#xpi").should("contain.text", "−π−2π−3π");
-            cy.get("#xpi").should("contain.text", "10");
-            cy.get("#xpi").should("contain.text", "−10");
+        cy.get("#xpi").should("contain.text", "π2π3π");
+        cy.get("#xpi").should("contain.text", "−π−2π−3π");
+        cy.get("#xpi").should("contain.text", "10");
+        cy.get("#xpi").should("contain.text", "−10");
 
-            cy.get("#ypi").should("contain.text", "π2π3π");
-            cy.get("#ypi").should("contain.text", "−π−2π−3π");
-            cy.get("#ypi").should("contain.text", "10");
-            cy.get("#ypi").should("contain.text", "−10");
+        cy.get("#ypi").should("contain.text", "π2π3π");
+        cy.get("#ypi").should("contain.text", "−π−2π−3π");
+        cy.get("#ypi").should("contain.text", "10");
+        cy.get("#ypi").should("contain.text", "−10");
 
-            cy.get("#bothPi").should("contain.text", "π2π3π");
-            cy.get("#bothPi").should("contain.text", "−π−2π−3π");
-            cy.get("#bothPi").should("not.contain.text", "10");
-            cy.get("#bothPi").should("not.contain.text", "−10");
+        cy.get("#bothPi").should("contain.text", "π2π3π");
+        cy.get("#bothPi").should("contain.text", "−π−2π−3π");
+        cy.get("#bothPi").should("not.contain.text", "10");
+        cy.get("#bothPi").should("not.contain.text", "−10");
 
-            cy.get("#xe").should("contain.text", "e2e3e4e");
-            cy.get("#xe").should("contain.text", "−e−2e");
-            cy.get("#xe").should("contain.text", "−3e−4e");
-            cy.get("#xe").should("contain.text", "10");
-            cy.get("#xe").should("contain.text", "−10");
+        cy.get("#xe").should("contain.text", "e2e3e4e");
+        cy.get("#xe").should("contain.text", "−e−2e");
+        cy.get("#xe").should("contain.text", "−3e−4e");
+        cy.get("#xe").should("contain.text", "10");
+        cy.get("#xe").should("contain.text", "−10");
 
-            cy.get("#ye").should("contain.text", "e2e3e4e");
-            cy.get("#ye").should("contain.text", "−e−2e");
-            cy.get("#ye").should("contain.text", "−3e−4e");
-            cy.get("#ye").should("contain.text", "10");
-            cy.get("#ye").should("contain.text", "−10");
+        cy.get("#ye").should("contain.text", "e2e3e4e");
+        cy.get("#ye").should("contain.text", "−e−2e");
+        cy.get("#ye").should("contain.text", "−3e−4e");
+        cy.get("#ye").should("contain.text", "10");
+        cy.get("#ye").should("contain.text", "−10");
 
-            cy.get("#bothE").should("contain.text", "e2e3e4e");
-            cy.get("#bothE").should("contain.text", "−e−2e");
-            cy.get("#bothE").should("contain.text", "−3e−4e");
-            cy.get("#bothE").should("not.contain.text", "10");
-            cy.get("#bothE").should("not.contain.text", "−10");
+        cy.get("#bothE").should("contain.text", "e2e3e4e");
+        cy.get("#bothE").should("contain.text", "−e−2e");
+        cy.get("#bothE").should("contain.text", "−3e−4e");
+        cy.get("#bothE").should("not.contain.text", "10");
+        cy.get("#bothE").should("not.contain.text", "−10");
 
-            cy.get("#ignoreBad").should("not.contain.text", "π");
-            cy.get("#ignoreBad").should("not.contain.text", "e");
-            cy.get("#ignoreBad").should("contain.text", "10");
-            cy.get("#ignoreBad").should("contain.text", "−10");
+        cy.get("#ignoreBad").should("not.contain.text", "π");
+        cy.get("#ignoreBad").should("not.contain.text", "e");
+        cy.get("#ignoreBad").should("contain.text", "10");
+        cy.get("#ignoreBad").should("contain.text", "−10");
 
-            // Zoom out
-            cy.get("#none_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#xpi_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#ypi_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#bothPi_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#xe_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#ye_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#bothE_navigationbar" + " > :nth-child(1)").click();
-            cy.get("#ignoreBad_navigationbar" + " > :nth-child(1)").click();
+        // Zoom out
+        cy.get("#none_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#xpi_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#ypi_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#bothPi_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#xe_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#ye_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#bothE_navigationbar" + " > :nth-child(1)").click();
+        cy.get("#ignoreBad_navigationbar" + " > :nth-child(1)").click();
 
-            cy.get("#xmax").should("have.text", "15.625");
+        cy.get("#xmax").should("have.text", "15.625");
 
-            cy.get("#none").should("not.contain.text", "π");
-            cy.get("#none").should("not.contain.text", "e");
-            cy.get("#none").should("contain.text", "10");
-            cy.get("#none").should("contain.text", "−10");
+        cy.get("#none").should("not.contain.text", "π");
+        cy.get("#none").should("not.contain.text", "e");
+        cy.get("#none").should("contain.text", "10");
+        cy.get("#none").should("contain.text", "−10");
 
-            cy.get("#xpi").should("contain.text", "π2π3π4π");
-            cy.get("#xpi").should("contain.text", "−π−2π");
-            cy.get("#xpi").should("contain.text", "−3π−4π");
-            cy.get("#xpi").should("contain.text", "10");
-            cy.get("#xpi").should("contain.text", "−10");
+        cy.get("#xpi").should("contain.text", "π2π3π4π");
+        cy.get("#xpi").should("contain.text", "−π−2π");
+        cy.get("#xpi").should("contain.text", "−3π−4π");
+        cy.get("#xpi").should("contain.text", "10");
+        cy.get("#xpi").should("contain.text", "−10");
 
-            cy.get("#ypi").should("contain.text", "π2π3π4π");
-            cy.get("#ypi").should("contain.text", "−π−2π");
-            cy.get("#ypi").should("contain.text", "−3π−4π");
-            cy.get("#ypi").should("contain.text", "10");
-            cy.get("#ypi").should("contain.text", "−10");
+        cy.get("#ypi").should("contain.text", "π2π3π4π");
+        cy.get("#ypi").should("contain.text", "−π−2π");
+        cy.get("#ypi").should("contain.text", "−3π−4π");
+        cy.get("#ypi").should("contain.text", "10");
+        cy.get("#ypi").should("contain.text", "−10");
 
-            cy.get("#bothPi").should("contain.text", "π2π3π4π");
-            cy.get("#bothPi").should("contain.text", "−π−2π");
-            cy.get("#bothPi").should("contain.text", "−3π−4π");
-            cy.get("#bothPi").should("not.contain.text", "10");
-            cy.get("#bothPi").should("not.contain.text", "−10");
+        cy.get("#bothPi").should("contain.text", "π2π3π4π");
+        cy.get("#bothPi").should("contain.text", "−π−2π");
+        cy.get("#bothPi").should("contain.text", "−3π−4π");
+        cy.get("#bothPi").should("not.contain.text", "10");
+        cy.get("#bothPi").should("not.contain.text", "−10");
 
-            cy.get("#xe").should("contain.text", "e2e3e4e5e");
-            cy.get("#xe").should("contain.text", "−e");
-            cy.get("#xe").should("contain.text", "−2e−3e");
-            cy.get("#xe").should("contain.text", "−4e−5e");
-            cy.get("#xe").should("contain.text", "10");
-            cy.get("#xe").should("contain.text", "−10");
+        cy.get("#xe").should("contain.text", "e2e3e4e5e");
+        cy.get("#xe").should("contain.text", "−e");
+        cy.get("#xe").should("contain.text", "−2e−3e");
+        cy.get("#xe").should("contain.text", "−4e−5e");
+        cy.get("#xe").should("contain.text", "10");
+        cy.get("#xe").should("contain.text", "−10");
 
-            cy.get("#ye").should("contain.text", "e2e3e4e5e");
-            cy.get("#ye").should("contain.text", "−e");
-            cy.get("#ye").should("contain.text", "−2e−3e");
-            cy.get("#ye").should("contain.text", "−4e−5e");
-            cy.get("#ye").should("contain.text", "10");
-            cy.get("#ye").should("contain.text", "−10");
+        cy.get("#ye").should("contain.text", "e2e3e4e5e");
+        cy.get("#ye").should("contain.text", "−e");
+        cy.get("#ye").should("contain.text", "−2e−3e");
+        cy.get("#ye").should("contain.text", "−4e−5e");
+        cy.get("#ye").should("contain.text", "10");
+        cy.get("#ye").should("contain.text", "−10");
 
-            cy.get("#bothE").should("contain.text", "e2e3e4e5e");
-            cy.get("#bothE").should("contain.text", "−e−2e");
-            cy.get("#bothE").should("contain.text", "−3e−4e−5e");
-            cy.get("#bothE").should("not.contain.text", "10");
-            cy.get("#bothE").should("not.contain.text", "−10");
+        cy.get("#bothE").should("contain.text", "e2e3e4e5e");
+        cy.get("#bothE").should("contain.text", "−e−2e");
+        cy.get("#bothE").should("contain.text", "−3e−4e−5e");
+        cy.get("#bothE").should("not.contain.text", "10");
+        cy.get("#bothE").should("not.contain.text", "−10");
 
-            cy.get("#ignoreBad").should("not.contain.text", "π");
-            cy.get("#ignoreBad").should("not.contain.text", "e");
-            cy.get("#ignoreBad").should("contain.text", "10");
-            cy.get("#ignoreBad").should("contain.text", "−10");
-        },
-    );
+        cy.get("#ignoreBad").should("not.contain.text", "π");
+        cy.get("#ignoreBad").should("not.contain.text", "e");
+        cy.get("#ignoreBad").should("contain.text", "10");
+        cy.get("#ignoreBad").should("contain.text", "−10");
+    });
 
     it("display axis ticks and tick labels combinations", () => {
         function assertVisibleTickLabelCount(graphName, matcher) {

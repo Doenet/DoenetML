@@ -5919,14 +5919,6 @@ steps:
     - { do: typeMath, name: b, value: "", expect: { shows: "[] [] [answer] 1 false" } }
     - { do: submit, name: ans, expect: { shows: "[] [] [answer] 0 true" } }
     - { do: typeMath, name: a, value: "6", expect: { shows: "[6] [] [answer] 0 false" } }
-expectedFailures:
-    cells:
-        ref: "#3737, #3781"
-        reason: "any change to a response turns justSubmitted false (#3737); an input emptied in its editor counts as an entry, so a submission with nothing entered earns credit (#3781)"
-        fails:
-            - "after step 4 (typeMath): shows"
-            - "after step 6 (submit): shows"
-            - "after step 7 (typeMath): shows"
 ```
 
 ```yaml case
@@ -6915,11 +6907,6 @@ expectedFailures:
         reason: "no warning at the choice's credit"
         fails:
             - 'no warning at "credit=\"1\"'
-    cells:
-        ref: "#3771"
-        reason: "no warning at the choice's credit"
-        fails:
-            - 'no warning at "credit=\"1\"'
 ```
 
 ```yaml case
@@ -7792,12 +7779,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'no error at "maxNumAttempts=\"x\""'
-    cells:
-        ref: "#3075"
-        reason: "the unreadable value boxes the whole answer"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -7983,12 +7964,6 @@ steps:
     - { do: submit, name: a, expect: { renders: { e: { titleColor: "var(--mainGray)" } } } }
     - { do: typeText, name: b, value: Because, expect: {} }
     - { do: submit, name: b, expect: { renders: { f: { titleColor: "var(--lightGreen)" } } } }
-expectedFailures:
-    cells:
-        ref: "#3880"
-        reason: "no title color is sent"
-        fails:
-            - "after step 2 (submit): renders e: titleColor"
 ```
 
 ```yaml case

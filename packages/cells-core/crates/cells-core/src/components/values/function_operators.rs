@@ -5,9 +5,10 @@
 //! is evaluated, sampled as a curve and differentiated as a `<function>` is.
 
 use crate::compile::api::*;
+use crate::compile::ir::{Leaf, expr::tuple_entries};
 use crate::components::define::*;
 use crate::components::values::curve::{self, FunctionParts, function_curve, referenced_function};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::program::{Post, SymKind};
 
 component! {
@@ -50,6 +51,11 @@ component! {
         // child's, else one input, symbolic, and as many outputs as its
         // math has entries (a tuple's or a vector's).
         symbolic: by_planner,
+        // How it is evaluated (ADR 0081), as a `<function>`'s: through its
+        // function's pieces where that has no formula, and symbolically
+        // only where that is.
+        symbolicExpr: by_planner,
+        evalExpr: by_planner,
         numInputs: by_planner,
         numOutputs: by_planner,
         // Its extrema (ADR 0061), as the current core searches a function
@@ -92,6 +98,26 @@ component! {
         lowerValue: Scalar,
         upperValue: Scalar,
         xscale: Scalar,
+        // The scale of its outputs, which the current core's reads only
+        // where a function is made through points: read back as its
+        // `yScale` (#2866).
+        yscale: Scalar,
+        // The variable of the math in it, and where it is defined, as a
+        // `<function>`'s; refused over a `$f`, which has its own.
+        variable: Entries,
+        variables: Entries,
+        domain: Math,
+        // The math in it is of one input and one output, and symbolic:
+        // taken where they say so, else refused.
+        numInputs: Value,
+        numOutputs: Value,
+        symbolic: LiteralFlag,
+        // How a formula is shown, which holds no value: read back.
+        simplify: Text,
+        expand: Bool(false),
+        // Whether a point constrained to it goes to the nearest point of its
+        // graph, rather than the one over it.
+        nearestPointAsCurve: LiteralFlag,
     }
     children: Math,
     planner: Plan(plan),
@@ -107,17 +133,77 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(component_type);
     let mt = ctx.math_text(&nodes)?;
+    let (name, written) = if attrs.variables.is_empty() {
+        ("variable", attrs.variable.clone())
+    } else {
+        ("variables", attrs.variables.clone())
+    };
+    let mut written = curve::variables_of(ctx, name, written)?;
     // Of a function, in its variable and on its domain (ADR 0049).
     let (of, parts, described) = match referenced_function(ctx, &nodes)? {
         Some((f, parts)) => {
             let described = function_description(ctx, &nodes)?;
+            // The function's math is in its own variable, which one
+            // written here would rename: refused, never read in another.
+            if !written.is_empty() {
+                refuse(ctx, name);
+            }
+            // Nor a domain, past which that function may have no value:
+            // one written here would show a value there.
+            if attrs.domain.is_some() {
+                refuse(ctx, "domain");
+            }
+            // Nor how many inputs and outputs it has, or its symbolic.
+            for (name, is_written) in [
+                ("numInputs", attrs.numInputs.is_some()),
+                ("numOutputs", attrs.numOutputs.is_some()),
+                ("symbolic", attrs.symbolic.is_some()),
+            ] {
+                if is_written {
+                    refuse(ctx, name);
+                }
+            }
             (wiring.hidden(f), parts, described)
         }
         None => {
             let id = ctx.sym_math(&nodes, &mt)?;
+            let one = |n: &Option<Source>| {
+                matches!(
+                    n,
+                    None | Some(Source::Leaf(Leaf::Given(1.0, _) | Leaf::Const(1.0)))
+                )
+            };
+            let outputs = tuple_entries(mt.tokens()).map_or(1, |entries| entries.len());
+            for (what, holds) in [
+                ("numInputs", one(&attrs.numInputs)),
+                (
+                    "numOutputs",
+                    attrs.numOutputs.is_none() || (outputs == 1 && one(&attrs.numOutputs)),
+                ),
+                (
+                    "symbolic",
+                    matches!(attrs.symbolic, None | Some(Some(true))),
+                ),
+            ] {
+                if !holds {
+                    ctx.error_not_boxing(&Error::Unsupported(format!(
+                        "<{} {what}> other than of the math in it, symbolic, of one input and one output: write that math in a <function {what}> in it",
+                        component_type.tag()
+                    )));
+                }
+            }
+            // Of one variable alone.
+            if written.len() > 1 {
+                refuse(ctx, name);
+                written.clear();
+            }
+            let written = written.into_iter().next().flatten();
+            let (domain, has_domain) =
+                curve::plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
             let parts = FunctionParts {
-                variable: ctx.symbol("x").into(),
-                ..FunctionParts::plain()
+                plain: written.is_none() && !has_domain,
+                variable: written.map_or_else(|| ctx.symbol("x").into(), |v| v.wire),
+                domain,
             };
             (wiring.hidden(Source::sym_expr(id, Post::None)), parts, None)
         }
@@ -132,6 +218,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
     let bound = |source: Option<Source>, attr: Attr, default: f64| {
         Wire::attr(attr, source).unwrap_or(Wire::constant(default))
     };
+    let evaluated = curve::evaluated_as(ctx, &nodes)?;
+    let numerically = evaluated.as_ref().is_some_and(|e| e.numerically);
+    let (eval_port, eval_expr, symbolic_expr) = match evaluated {
+        Some(e) => {
+            let eval = wiring.hidden(e.eval);
+            let made = Wire::computed(OpSpec::Sym(kind), vec![eval, at.lowerValue, at.upperValue]);
+            (at.evalExpr, made, e.symbolic_expr)
+        }
+        None => (at.expr, Wire::own(at.expr), Wire::own(at.expr)),
+    };
     // The engine's operator over the function and the bounds.
     let domain_ports = [
         at.domainMin,
@@ -143,13 +239,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         ctx,
         &mut wiring,
         parts.plain,
-        [at.expr, at.variable],
+        [eval_port, at.variable],
         domain_ports,
         [at.xmin, at.xmax],
     );
     let [d0, d1, d2, d3] = parts.domain;
     let xscale = Wire::attr(attr::xscale, attrs.xscale).unwrap_or_else(|| Wire::constant(1.0));
-    let f = curve::one_piece(&mut wiring, at.expr, at.variable, domain_ports);
+    let f = curve::one_piece(&mut wiring, eval_port, at.variable, domain_ports);
     let extrema = curve::plan_extrema(
         &mut wiring,
         at.xscale,
@@ -157,7 +253,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         crate::sym::extrema::Pieces::Numeric,
     );
     wiring.set_planned(Planned {
-        expr: Wire::computed(OpSpec::Sym(kind), vec![of, at.lowerValue, at.upperValue]),
+        // None over a function evaluated numerically, which has none.
+        expr: if numerically {
+            Wire::missing()
+        } else {
+            Wire::computed(OpSpec::Sym(kind), vec![of, at.lowerValue, at.upperValue])
+        },
         lowerValue: bound(attrs.lowerValue, attr::lowerValue, 0.0),
         upperValue: bound(attrs.upperValue, attr::upperValue, 1.0),
         variable: parts.variable,
@@ -170,6 +271,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         curve: Wire::constant(1.0),
         samples,
         symbolic,
+        symbolicExpr: symbolic_expr,
+        evalExpr: eval_expr,
         numInputs: num_inputs,
         numOutputs: num_outputs,
         xscale,
@@ -181,6 +284,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         globalSupremum: extrema.global_supremum,
     });
     Ok(wiring)
+}
+
+/// Attribute `attr` refused, as one not taken, on an element made without
+/// it.
+fn refuse(ctx: &mut PlanCtx<'_, '_>, attr: &str) {
+    ctx.error_not_boxing(&Error::UnsupportedAttribute {
+        tag: ctx.component_type().tag().into(),
+        attr: attr.into(),
+    });
 }
 
 /// The referenced function's `symbolic`, `numInputs` and `numOutputs`,

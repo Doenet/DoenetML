@@ -229,6 +229,9 @@ fn of_reference(
 ) -> Wire {
     let one = ListEntry::Ref(p);
     match ctx.reference_entries(p) {
+        // An empty list has no items, so its text is empty (LISTS-1.2,
+        // #4563).
+        Some(entries) if entries.is_empty() => empty_text(ctx).into(),
         Some(entries) => {
             let kind = entries.first().and_then(|e| ctx.entry_kind(e));
             if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
@@ -256,6 +259,12 @@ fn of_reference(
                 .into(),
         },
     }
+}
+
+/// The empty text, computed: no value to write.
+fn empty_text(ctx: &mut PlanCtx<'_, '_>) -> Source {
+    let empty = ctx.intern("");
+    Source::constant(empty.to_value())
 }
 
 /// A text's pieces, reference `p` to its `characters`, `words` or `list`
@@ -296,6 +305,26 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
     Some(ctx.type_mix(Some(p), &message))
 }
 
+/// The text of reference `p` as what holds it shows it (a choice's text):
+/// a list's without its hidden entries, which its value, what a `<text>`
+/// of it reads, keeps (LISTS-1.5, #4278).
+pub(crate) fn shown_text_of(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+) -> Source {
+    if ctx.ref_prop_name(p).is_none()
+        && let Some(entries) = ctx.reference_entries(p)
+        && let Some(hides) = ctx.child_hides(p, entries.len())
+    {
+        let kind = entries.first().and_then(|e| ctx.entry_kind(e));
+        if let Some(source) = hiding_by(ctx, wiring, p, &entries, kind, hides) {
+            return source;
+        }
+    }
+    text_of(ctx, wiring, p)
+}
+
 /// The text of reference `p` among other content: a static sequence's
 /// entries joined, a value its text ([`shown`]), a text itself.
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
@@ -303,6 +332,10 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
         return source;
     }
     if let Some(entries) = ctx.reference_entries(p) {
+        if entries.is_empty() {
+            // Typed a text, which what joins it reads it as.
+            return Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))));
+        }
         let kind = entries.first().and_then(|e| ctx.entry_kind(e));
         if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
             return source;
@@ -334,15 +367,21 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
     .unwrap_or_else(|| Source::reference(p))
 }
 
+/// The most items of a collection whose count only the run knows a text
+/// joins.
+const MAX_JOINED: usize = crate::limits::MAX_VEC_IN - 1;
+
 /// The text of reference `p` to a capped list whole (ADR 0129; a module's
 /// list attribute, ADR 0117 amended): its live entries joined, each past
 /// the live length hidden as its row is. None for anything else.
 fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
-    if ctx.ref_prop_name(p).is_some() {
-        return None;
-    }
-    ctx.reference_type(p).ok().flatten()?.live_len()?;
-    let (count, items) = ctx.capped_items(p, crate::components::operators::sort::MAX_LIVE_ITEMS)?;
+    // As many as it has, where the records tell, up to what a join takes.
+    let cap = ctx
+        .names_capped(p)?
+        .entries
+        .filter(|&n| n <= 64)
+        .unwrap_or_else(|| ctx.live_cap().min(MAX_JOINED));
+    let (count, items) = ctx.capped_items(p, cap)?;
     let kind = items
         .first()
         .and_then(|&q| ctx.entry_kind(&ListEntry::Ref(q)));
@@ -352,11 +391,11 @@ fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> 
     Some(live_joined(ctx, wiring, p, count, items, &[]))
 }
 
-/// The text of reference `p` to a `<collect>` of texts or booleans whole:
-/// its items joined, as a capped list's (#3847). None for anything else.
+/// The text of reference `p` to a `<collect>` of texts or booleans, a
+/// repeat of values or a sequence whole: its items joined, as a capped
+/// list's (#3847). None for anything else.
 fn collect_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
-    let (count, items, hides) =
-        ctx.collect_value_items(p, crate::components::operators::sort::MAX_LIVE_ITEMS)?;
+    let (count, items, hides) = ctx.collect_value_items(p, ctx.live_cap().min(MAX_JOINED))?;
     // A hidden item is left out, as the collect shows it (LISTS-1.5).
     Some(live_joined(ctx, wiring, p, count, items, &hides))
 }
@@ -376,7 +415,17 @@ fn live_joined(
         .and_then(|&q| ctx.entry_kind(&ListEntry::Ref(q)));
     let booleans = kind == Some(ValueKind::Boolean);
     let empty = ctx.intern("");
+    if items.is_empty() {
+        // Typed a text, as an empty list's.
+        return Source::Leaf(Leaf::GivenText(Some(empty)));
+    }
     let count = wiring.hidden(Source::reference(count));
+    // As many items as the DoenetML writes are all of them.
+    if items.len() == ctx.live_cap().min(MAX_JOINED) {
+        wiring.caps(count, items.len(), MAX_JOINED);
+    }
+    let cap = wiring.hidden(Source::constant(items.len() as f64));
+    let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, count]));
     let one = wiring.hidden(Source::constant(1.0));
     let blank = wiring.hidden(Source::constant(empty.to_value()));
     // Entry k shows while k is within the live length, the blank past it,
@@ -385,8 +434,16 @@ fn live_joined(
         .into_iter()
         .enumerate()
         .map(|(i, q)| {
-            let value = wiring.hidden(Source::reference(q));
-            let text = wiring.hidden(super::join(vec![value], booleans));
+            // A number or a math as it shows, not the value it is lowered to.
+            let text = match kind {
+                Some(kind @ (ValueKind::Number | ValueKind::Math)) => shown(ctx, wiring, q, kind),
+                _ => None,
+            }
+            .unwrap_or_else(|| {
+                let value = wiring.hidden(Source::reference(q));
+                super::join(vec![value], booleans)
+            });
+            let text = wiring.hidden(text);
             let k = wiring.hidden(Source::constant((i + 1) as f64));
             let mut past = wiring.hidden(Source::computed(OpSpec::Lt, vec![count, k]));
             // Or hidden by its own hide, an unset one shown.
@@ -412,7 +469,10 @@ fn live_joined(
         kinds: 0,
         sep,
     };
-    Source::computed(OpSpec::Sym(join), parts)
+    // Past the cap the missing value, not the text of some of them.
+    let joined = wiring.hidden(Source::computed(OpSpec::Sym(join), parts));
+    let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, over]));
+    Source::vector(VecOp::Choose { n: 1 }, vec![pick, joined])
 }
 
 /// A reference to a list of several cells a text can't be formed from
@@ -454,11 +514,23 @@ fn hiding(
     entries: &[ListEntry],
     kind: Option<ValueKind>,
 ) -> Option<Source> {
+    let hides = ctx.entry_hides(p, entries.len())?;
+    hiding_by(ctx, wiring, p, entries, kind, hides)
+}
+
+/// [`hiding`], each entry's hide given.
+fn hiding_by(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+    entries: &[ListEntry],
+    kind: Option<ValueKind>,
+    hides: Vec<RefId>,
+) -> Option<Source> {
     // A point's entry is two cells, which the hide sequence follows.
     if kind == Some(ValueKind::Point) {
         return None;
     }
-    let hides = ctx.entry_hides(p, entries.len())?;
     if hides.len() != entries.len() || entries.len() > usize::from(u8::MAX) {
         return None;
     }

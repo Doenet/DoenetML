@@ -26,6 +26,10 @@ pub(crate) struct Derived {
     pub(crate) up: Option<Up>,
 }
 
+/// The name of the row that reads `hide` as 1 or 0, which the planner
+/// alone uses: no reference can name it.
+pub(crate) const OWN_HIDE: &str = "own hide";
+
 /// The `of` of a prop of every type (ADR 0133).
 pub(crate) const EVERY_TYPE: &[ComponentType] = &[];
 
@@ -99,6 +103,10 @@ const fn shape_row(
 /// A number held as a math, then the number (a number-valued operator's
 /// `asMath` and `value`).
 const NUMBER_SHAPE_ARGS: &[&str] = &["asMath", "value"];
+
+/// Those of its `isNumber` and `isNumeric`: it has no text as written, so
+/// its expression again.
+const NUMBER_SHAPE_TEST_ARGS: &[&str] = &["asMath", "value", "asMath"];
 
 /// A math, then its number where it is lowered to one.
 const SHAPE_ARGS: &[&str] = &["expr", "value"];
@@ -196,6 +204,19 @@ pub(crate) const TEXT_PIECED: &[ComponentType] = &[
     ComponentType::Latex,
     ComponentType::IntComma,
 ];
+
+/// What gives feedbacks (`$ans.feedbacks`, #2991, #2993).
+pub(crate) const FEEDBACK_GIVERS: &[ComponentType] = &[
+    ComponentType::Answer,
+    ComponentType::Award,
+    ComponentType::Choice,
+    ComponentType::ChoiceInput,
+    ComponentType::MathChoiceInput,
+];
+
+/// The row an index on `feedbacks` reads (`$ans.feedbacks[2]`,
+/// PROPERTIES-1.5): no name an author can write.
+pub(crate) const FEEDBACK_ENTRIES: &str = "_feedbacks[]";
 
 /// The row of a text's piece prop `name` (#2988): its text, one cell.
 const fn pieces_row(name: &'static str) -> Derived {
@@ -653,6 +674,8 @@ pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::TriggerSet,
     ComponentType::InlineMath,
     ComponentType::DisplayMath,
+    ComponentType::MathRow,
+    ComponentType::AxisLabel,
     ComponentType::ClampNumber,
     ComponentType::Abs,
     ComponentType::Sign,
@@ -1001,7 +1024,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         of: MATH_VALUED_OPERATORS,
         name: "isNumber",
         spec: OpSpec::Sym(SymKind::MathIs { numeric: false }),
-        args: &["expr", "value"],
+        args: &["expr", "value", "expr"],
         echo: None,
         up: None,
     },
@@ -1009,7 +1032,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         of: MATH_VALUED_OPERATORS,
         name: "isNumeric",
         spec: OpSpec::Sym(SymKind::MathIs { numeric: true }),
-        args: &["expr", "value"],
+        args: &["expr", "value", "expr"],
         echo: None,
         up: None,
     },
@@ -1173,6 +1196,19 @@ pub(crate) const DERIVED: &[Derived] = &[
     pieces_row("characters"),
     pieces_row("words"),
     pieces_row("list"),
+    // The feedbacks an index takes one of, held as one text.
+    Derived {
+        of: FEEDBACK_GIVERS,
+        name: FEEDBACK_ENTRIES,
+        spec: OpSpec::Sym(SymKind::Join {
+            n: 1,
+            kinds: 0,
+            booleans: false,
+        }),
+        args: &["feedbackEntries"],
+        echo: None,
+        up: None,
+    },
     // A math input's prefill as LaTeX, as written (`""` unwritten).
     echo(&[ComponentType::MathInput], "prefillLatex", ""),
     // A math's shape, as the current core's `mathVectorMatrixStateVariables`
@@ -1255,13 +1291,13 @@ pub(crate) const DERIVED: &[Derived] = &[
         NUMBER_SHAPED,
         "isNumber",
         SymKind::MathIs { numeric: false },
-        NUMBER_SHAPE_ARGS,
+        NUMBER_SHAPE_TEST_ARGS,
     ),
     shape_row(
         NUMBER_SHAPED,
         "isNumeric",
         SymKind::MathIs { numeric: true },
-        NUMBER_SHAPE_ARGS,
+        NUMBER_SHAPE_TEST_ARGS,
     ),
     // A matrix's entries as a list, and how many (its own `rows`,
     // `columns` and size are below and its planner's).
@@ -1430,6 +1466,14 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo_choice(FORMULA_FUNCTIONS, "simplify", FUNCTION_SIMPLIFY),
     echo(FORMULA_FUNCTIONS, "expand", "false"),
     echo_choice(FUNCTION_OPERATORS, "simplify", FUNCTION_SIMPLIFY),
+    echo(FUNCTION_OPERATORS, "expand", "false"),
+    // The variable it solves for, as a list, as the current core's.
+    shape_row(
+        &[ComponentType::SolveEquations],
+        "variables",
+        SymKind::EntriesList,
+        &["variable"],
+    ),
     // Whether a function writes `expand`, as the current core's; never
     // a derivative's, which reads its function's.
     echo_specified(
@@ -1726,6 +1770,17 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: Some(Up::Hidden),
     },
+    // Its own `hide` where a number counts it (`<number
+    // convertBoolean>$n.hide</number>`): 0 where it isn't given, as
+    // `$n.hide` shows `false`. Its name can't be written in a reference.
+    Derived {
+        of: EVERY_TYPE,
+        name: OWN_HIDE,
+        spec: OpSpec::Truthy,
+        args: &["hide"],
+        echo: None,
+        up: None,
+    },
     // `disabled` of a type with no flag of its own: its nearest
     // ancestor's (ADR 0133).
     Derived {
@@ -1949,9 +2004,17 @@ pub(crate) fn indexed_spec(op: u8, entries: usize) -> OpSpec {
 }
 
 /// How derived prop `op` breaks its text when it is a text's piece prop
-/// (`$t.words[2]`, #2988): an index takes that piece (`SplitPiece`).
+/// (`$t.words[2]`, #2988), or a giver's feedbacks (`$ans.feedbacks[2]`): an
+/// index takes that piece (`SplitPiece`).
 pub(crate) fn pieces_split(op: u8) -> Option<crate::program::text_ops::SplitBy> {
     let d = &DERIVED[op as usize];
+    // A list of words an element writes (`$m.functionSymbols[2]`, #2987).
+    if d.echo.is_some_and(|e| e.words) {
+        return Some(crate::program::text_ops::SplitBy::ListItem);
+    }
+    if d.name == FEEDBACK_ENTRIES {
+        return Some(crate::program::text_ops::SplitBy::Entry);
+    }
     let &ty = d.of.first()?;
     crate::components::operators::split::pieces::split_of(ty, d.name)
 }
@@ -1979,7 +2042,11 @@ pub(crate) fn style_kind(ty: ComponentType) -> Option<(StyleKind, &'static str)>
         C::Ray => (StyleKind::Stroke, "ray"),
         C::Vector | C::VectorList => (StyleKind::Stroke, "vector"),
         C::Curve | C::EquilibriumCurve => (StyleKind::Stroke, "curve"),
-        C::Function => (StyleKind::Stroke, "function"),
+        C::Function
+        | C::Derivative
+        | C::PiecewiseFunction
+        | C::ClampFunction
+        | C::WrapFunctionPeriodic => (StyleKind::Stroke, "function"),
         C::SlopeField => (StyleKind::Stroke, "slope field"),
         C::VectorField => (StyleKind::Stroke, "vector field"),
         C::Parabola => (StyleKind::Stroke, "parabola"),
@@ -2009,6 +2076,10 @@ pub(crate) const DESCRIBED: &[ComponentType] = {
         C::Curve,
         C::EquilibriumCurve,
         C::Function,
+        C::Derivative,
+        C::PiecewiseFunction,
+        C::ClampFunction,
+        C::WrapFunctionPeriodic,
         C::SlopeField,
         C::VectorField,
         C::Parabola,

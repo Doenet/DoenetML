@@ -104,3 +104,67 @@ fn a_whole_drag_keeps_two_vertices_together_against_a_constraint() {
     assert_close!(got[1].0, 0.);
     assert_close!(got[1].1, 1.);
 }
+
+/// A drag of a vector's tail holds its head where both coordinates of its
+/// displacement are entries of one input, given as its `displacement` or
+/// its content: both entries land (#2989, INTERACTION-1.4).
+#[test]
+fn a_tail_dragged_holds_the_head_of_a_vector_an_input_gives() {
+    for vector in [
+        r#"<vector name="v" displacement="$mi"/>"#,
+        r#"<vector name="v">$mi</vector>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="mi" prefill="(1,2)"/><graph>{vector}</graph>
+            <p name="p">$mi; $v.head; $v.tail</p>"#
+        ))
+        .unwrap();
+        let v = doc.resolve_path("v").unwrap();
+        let point = |x: &str, y: &str, values: [f64; 2]| PointRequest {
+            cells: [x, y].map(|n| doc.prop_cells(v, n).unwrap()[0]),
+            values,
+        };
+        let asked = [
+            point("tailX", "tailY", [3.0, -4.0]),
+            point("headX", "headY", [1.0, 2.0]),
+        ];
+        doc.request_points(&asked);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            "(-2, 6); (1, 2); (3, -4)",
+            "{vector}"
+        );
+    }
+}
+
+/// A vector whose tail and displacement are one input, dragged whole,
+/// takes the tail asked for: its head reads the input too, and is held
+/// back by no constraint (INTERACTION-1.4, INTERACTION-2.4).
+#[test]
+fn a_vector_of_one_input_dragged_whole_takes_its_tail() {
+    for vector in [
+        r#"<vector name="v" tail="$mi" displacement="$mi"/>"#,
+        r#"<vector name="v" tail="$mi">$mi</vector>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="mi" prefill="(1,2)"/><graph>{vector}</graph>
+            <p name="p">$mi; $v.head; $v.tail</p>"#
+        ))
+        .unwrap();
+        let v = doc.resolve_path("v").unwrap();
+        let point = |x: &str, y: &str, values: [f64; 2]| PointRequest {
+            cells: [x, y].map(|n| doc.prop_cells(v, n).unwrap()[0]),
+            values,
+        };
+        let asked = [
+            point("tailX", "tailY", [4.0, 1.0]),
+            point("headX", "headY", [5.0, 3.0]),
+        ];
+        doc.request_points(&asked);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            "(4, 1); (8, 2); (4, 1)",
+            "{vector}"
+        );
+    }
+}

@@ -53,7 +53,7 @@ spec! {
     case "valueChanged is the input's own" {
         doenet r#"<booleanInput name="a"/><booleanInput name="b" bindValueTo="$a"/>
                   <boolean extend="$a.valueChanged" name="ac"/>
-                  <boolean extend="$b.immediateValueChanged" name="bc"/>"#;
+                  <boolean extend="$b.valueChanged" name="bc"/>"#;
         expect { "ac.value" = 0, "bc.value" = 0 }
         request { "a.value" = 1, "a.valueChanged" = 1 }
         expect { "ac.value" = 1, "bc.value" = 0 }
@@ -66,5 +66,38 @@ spec! {
         expect { "t.value" = "false" }
         request { "bi.value" = 1 }
         expect { "t.value" = "true" }
+    }
+
+    // Written bare, its prefill is true, as a flag is.
+    case "a bare prefill is true" {
+        doenet r#"<booleanInput name="a" prefill/><booleanInput name="b"/>"#;
+        expect { "a.value" = 1, "b.value" = 0 }
+    }
+
+    // A condition is followed as one reference is (INTERACTION-1.2, #3649).
+    case "a prefill written as a condition is followed until an entry" {
+        doenet r#"<booleanInput name="a"/><booleanInput name="b" prefill="not $a"/>
+                  <mathInput name="m" prefill="2"/><booleanInput name="d" prefill="$m > 1"/>"#;
+        expect { "b.value" = 1, "d.value" = 1 }
+        request { "a.value" = 1 }
+        expect { "b.value" = 0 }
+        request { "b.value" = 1 }
+        expect { "a.value" = 1, "b.value" = 1 }
+        request { "a.value" = 0 }
+        request { "a.value" = 1 }
+        expect { "b.value" = 1 }
+    }
+
+    // Bound to what is not true or false, it is unchecked, with a warning,
+    // and a check changes nothing (VALUES-1.4, INTERACTION-1.1, #3614).
+    case "bound to a number, a text or a math is a type mix" {
+        doenet r#"<number name="n">1</number><text name="t">true</text><math name="m">x</math>
+                  <booleanInput name="a">$n</booleanInput><booleanInput name="b" bindValueTo="$t"/>
+                  <booleanInput name="c">$m</booleanInput>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "a.value" = 0, "b.value" = 0, "c.value" = 0 }
+        request { "a.value" = 1 }
+        dropped(1)
+        expect { "a.value" = 0, "n.value" = 1 }
     }
 }

@@ -13,6 +13,16 @@ spec! {
         expect { "s.expr" = "1, 2, 3", "t.expr" = "(1, 2, 3, 2, 1)", "x.expr" = "x, y", "s.unordered" = 1 }
     }
 
+    // A list is a column, as the current core's: a matrix input alone
+    // holds one as a single entry.
+    case "its matrix is a column" {
+        doenet r#"<convertSetToList name="s">{a, b, a}</convertSetToList>
+                  <convertSetToList name="e">{}</convertSetToList>
+                  <math name="m">$s.matrix</math><number name="r">$s.numRows</number><number name="k">$s.numColumns</number>
+                  <math name="b">$s.matrix[2][1]</math><number name="n">$e.numRows</number>"#;
+        expect { "m.expr" = "[[a], [b]]", "r.value" = 2, "k.value" = 1, "b.expr" = "b", "n.value" = 0 }
+    }
+
     case "a set that follows a value" {
         doenet r#"<mathInput name="mi" prefill="{a, b, a}"/>
                   <convertSetToList name="s">$mi</convertSetToList>"#;

@@ -68,9 +68,10 @@ type CellsCoreInfo = {
  * for good. */
 const MAX_STEPS_PER_ADVANCE = 10_000;
 
-/** The LaTeX a math input's editor holds, typed and not entered, and, as
- * JSON, the input's value after the last keystroke (`value`) and before
- * the first (`start`), and its edit after the last (`edit`). */
+/** What a math input's editor holds (its LaTeX), or a text input's text,
+ * typed and not entered, and, as JSON, the input's value after the last
+ * keystroke (`value`) and before the first (`start`), and its edit after
+ * the last (`edit`). */
 type TypedLatex = { latex: string; value: string; start: string; edit: string };
 
 /** The renderers' actions that move what a graph draws at an anchor. */
@@ -632,13 +633,47 @@ function runAction(
         // Typing is a request for the edit, `immediateValue`; Enter or
         // leaving the input, one for `value`, of what was typed (#3277,
         // ADR 0120).
-        case "textInput.updateImmediateValue":
-            return request({
-                prop: "immediateValue",
-                value: String(args.text),
-            });
-        case "textInput.updateValue":
-            return enter();
+        case "textInput.updateImmediateValue": {
+            const text = String(args.text);
+            const start =
+                typedLatex.get(c)?.start ??
+                JSON.stringify(doc.readProperties(c, ["value"]).value);
+            const result = request({ prop: "immediateValue", value: text });
+            if (result.ok) {
+                const { value, immediateValue } = doc.readProperties(c, [
+                    "value",
+                    "immediateValue",
+                ]);
+                typedLatex.set(c, {
+                    latex: text,
+                    value: JSON.stringify(value),
+                    start,
+                    edit: JSON.stringify(immediateValue),
+                });
+            }
+            return result;
+        }
+        // An edit equal to the value is entered where the keystrokes left
+        // the value and the edit alone: it ends the following of a prefill
+        // (INTERACTION-1.8), as a math input's.
+        case "textInput.updateValue": {
+            const typed = typedLatex.get(c);
+            typedLatex.delete(c);
+            const { value, immediateValue } = doc.readProperties(c, [
+                "value",
+                "immediateValue",
+            ]);
+            const equalEntry =
+                typed !== undefined &&
+                immediateValue != null &&
+                immediateValue === value &&
+                JSON.stringify(value) === typed.value &&
+                JSON.stringify(immediateValue) === typed.edit &&
+                typed.value === typed.start;
+            return equalEntry
+                ? request({ prop: "value", value: immediateValue })
+                : enter();
+        }
         case "_pretzelResponse.updateImmediateValue":
             return request({ prop: "value", value: String(args.text) });
         case "_pretzelResponse.updateValue":

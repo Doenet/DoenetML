@@ -79,7 +79,7 @@ component! {
         yScale: echo("1"),
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
-        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
     }
     alternate_names {
         formula: expr,
@@ -89,9 +89,21 @@ component! {
     attributes {
         domain: Math,
         xscale: Scalar,
+        // The scale of its outputs, which the current core's reads only
+        // where it is made through points (none here): read back as its
+        // `yScale` (#2866).
+        yscale: Scalar,
         variables: Entries,
         variable: Entries,
-        symbolic: Bool(true),
+        // False unless written, whatever its pieces are.
+        symbolic: Bool(false),
+        // Read back; a piecewise function is evaluated numerically and
+        // shows its pieces as written, so they change no value of it.
+        simplify: Text,
+        expand: Bool(false),
+        // Whether a point constrained to it goes to the nearest point of its
+        // graph, rather than the one over it.
+        nearestPointAsCurve: LiteralFlag,
     }
     planner: Plan(plan),
 }

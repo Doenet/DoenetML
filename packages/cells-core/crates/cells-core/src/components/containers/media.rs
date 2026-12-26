@@ -150,15 +150,48 @@ pub(crate) fn layout_following(
             })
         }
         (None, Some(OrRef::Ref(p))) => {
-            if !matches!(ctx.ref_kind(p), Some(ValueKind::Math | ValueKind::Number)) {
+            let kind = ctx.ref_kind(p);
+            if !matches!(
+                kind,
+                Some(ValueKind::Math | ValueKind::Number | ValueKind::Text)
+            ) {
                 return Err(Error::Unsupported(
-                    "width written with a reference to other than a number".into(),
+                    "width written with a reference to other than a number or a text".into(),
                 ));
             }
             // The preset nearest the width in pixels, as [`nearest`]: the
             // first whose midpoint to the next is at least it, its index
             // from 1 the number of midpoints below it, plus 1.
-            let w = wiring.hidden(Source::reference(p));
+            let mut w = wiring.hidden(Source::reference(p));
+            // A size that says whether it is absolute: a text read as a
+            // length is (`300px`, `50%`), or a `<componentSize>`
+            // (CORE-REQUESTS row 212). In pixels where it is absolute, else
+            // a percent of the full width; one that is no size, the
+            // default's width.
+            let absolute = if kind == Some(ValueKind::Text) {
+                let head =
+                    wiring.hidden(Source::computed(OpSpec::Sym(SymKind::ParseLength), vec![w]));
+                w = head;
+                Some(wiring.hidden(Source::Flow(Flow::VecOut(head, 1))))
+            } else if ctx.ref_prop_name(p).is_none()
+                && let Some(q) = ctx.ref_prop(p, "isAbsolute")
+            {
+                Some(wiring.hidden(Source::reference(q)))
+            } else {
+                None
+            };
+            if let Some(absolute) = absolute {
+                let relative = wiring.hidden(Source::computed_k(OpSpec::RSub, absolute, 1.0));
+                let per = wiring.hidden(Source::computed_k(
+                    OpSpec::Mul,
+                    relative,
+                    MAX_WIDTH / 100.0 - 1.0,
+                ));
+                let scale = wiring.hidden(Source::computed_k(OpSpec::Add, per, 1.0));
+                let px = wiring.hidden(Source::computed(OpSpec::Mul, vec![w, scale]));
+                let default = constant(wiring, width_of(presets[0]));
+                w = wiring.hidden(Source::computed(OpSpec::NanTo, vec![px, default]));
+            }
             let below: Vec<Port> = (0..SIZES.len() - 1)
                 .map(|i| {
                     let mid = (FRACTIONS[i] + FRACTIONS[i + 1]) / 2.0 * MAX_WIDTH;

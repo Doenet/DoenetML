@@ -5,7 +5,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::program::{Post, SymKind};
+use crate::program::{Post, SymKind, VecOp};
 
 component! {
     /// `<fractionInput>`: two owned math inputs, the numerator and the
@@ -115,6 +115,7 @@ pub(crate) mod part {
             value: by_planner { interactive, rendered, expr_of: expr },
             expr: by_planner { interactive, rendered, expr_of: expr },
         }
+        params { ENTERED }
         owner: FractionInput,
     }
 }
@@ -143,15 +144,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.parseScientificNotation,
     );
     let (num_prefill, den_prefill) = (
-        prefill_tree(attrs.prefillNumerator.as_ref(), &opts)?,
-        prefill_tree(attrs.prefillDenominator.as_ref(), &opts)?,
+        box_prefill(ctx, attrs.prefillNumerator.as_ref(), &opts)?,
+        box_prefill(ctx, attrs.prefillDenominator.as_ref(), &opts)?,
     );
     // A prefill a document reads, as written; none read, none planned.
-    let read_prefill = |name: &str, a, tree: &Option<_>| {
-        if crate::compile::name_read(name) {
-            Wire::given_math(GivenId::Attr(a, 0), tree.clone())
-        } else {
-            Wire::absent()
+    let read_prefill = |name: &str, a, prefill: &Prefill| {
+        if !crate::compile::name_read(name) {
+            return Wire::absent();
+        }
+        match prefill {
+            Prefill::Written(tree) => Wire::given_math(GivenId::Attr(a, 0), tree.clone()),
+            Prefill::Followed(id) => Source::sym_expr(*id, Post::None).into(),
         }
     };
     let prefill_numerator = read_prefill("prefillNumerator", attr::prefillNumerator, &num_prefill);
@@ -206,44 +209,67 @@ fn bound_box(id: ExprId, den: bool) -> ElemWiring {
     wiring
 }
 
-/// A box's prefill, literal math text, parsed: None where none is written
-/// or it is blank.
-fn prefill_tree(
+/// What a box starts as.
+enum Prefill {
+    /// Literal math, parsed: None where none is written or it is blank.
+    Written(Option<crate::sym::Tree<RefId>>),
+    /// Math with references in it, followed until the reader enters a
+    /// value in the box (ADR 0012, amended; INTERACTION-1.2, #3649).
+    Followed(ExprId),
+}
+
+/// A box's prefill, read as `opts` say.
+fn box_prefill(
+    ctx: &mut PlanCtx<'_, '_>,
     prefill: Option<&ValueChildren>,
     opts: &crate::sym::ParseOpts,
-) -> Result<Option<crate::sym::Tree<RefId>>> {
+) -> Result<Prefill> {
     let text = match prefill {
         None => "",
         Some(v) => match &v.value {
             ChildValue::Blank => "",
             ChildValue::Text { text, .. } => text.trim(),
-            _ => {
-                return Err(Error::Unsupported(
-                    "a <fractionInput> prefill other than literal math".into(),
+            ChildValue::Reference(p) => {
+                return Ok(Prefill::Followed(
+                    ctx.operand_expr(&Source::reference(*p))
+                        .expect("a reference has an expression"),
                 ));
+            }
+            ChildValue::Math => {
+                return ctx
+                    .math_read_with(&v.nodes, opts.clone())
+                    .map(Prefill::Followed);
             }
         },
     };
-    Ok(if text.is_empty() {
-        None
-    } else {
-        Some(
-            super::literal_math(text, opts).map_err(|reason| Error::BadMath {
-                text: text.into(),
-                reason,
-            })?,
-        )
-    })
+    if text.is_empty() {
+        return Ok(Prefill::Written(None));
+    }
+    super::literal_math(text, opts)
+        .map(|tree| Prefill::Written(Some(tree)))
+        .map_err(|reason| Error::BadMath {
+            text: text.into(),
+            reason,
+        })
 }
 
-/// An owned box: an unbound math input whose expression starts as
-/// `tree`, its prefill, and whose value evaluates it.
-fn owned_box(tree: Option<crate::sym::Tree<RefId>>) -> Result<ElemWiring> {
+/// An owned box: an unbound math input whose expression starts as its
+/// prefill, or follows it until an entry, and whose value evaluates it.
+fn owned_box(prefill: Prefill) -> Result<ElemWiring> {
     let at = part::Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
+    let expr = match prefill {
+        Prefill::Written(tree) => Source::Leaf(Leaf::given_math(tree)),
+        Prefill::Followed(id) => {
+            let entered = wiring.param(part::param::ENTERED, 0.0);
+            let prefill = wiring.hidden(Source::sym_expr(id, Post::None));
+            let held = wiring.hidden_wire(Wire::given_math(GivenId::Children(0), None));
+            Source::vector(VecOp::Follow, vec![entered, prefill, held])
+        }
+    };
     wiring.set_public(part::Props {
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]).into(),
-        expr: Source::Leaf(Leaf::given_math(tree)).into(),
+        expr: expr.into(),
     });
     Ok(wiring)
 }

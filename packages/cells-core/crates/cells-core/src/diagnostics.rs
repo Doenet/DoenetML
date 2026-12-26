@@ -291,6 +291,7 @@ impl Error {
             | Error::BadKeyword { attr, .. }
             | Error::BadSize { attr, .. }
             | Error::BadNumber { attr, .. }
+            | Error::BadParameter { attr, .. }
             | Error::BadStyleValue { attr, .. }
             | Error::BadVariable { attr, .. }
             | Error::BadDomain { attr, .. }
@@ -314,12 +315,73 @@ impl Error {
             Error::AttributeWrittenAsReference { attr } => {
                 BTreeMap::from([("attribute", attr.clone())])
             }
-            Error::AtAttr { error, .. } => error.args(),
+            Error::AtAttr { error, .. } | Error::AtNode { error, .. } => error.args(),
             Error::Several(list) => list[0].args(),
-            Error::UnknownName(name) | Error::AmbiguousName(name) => {
-                BTreeMap::from([("reference", format!("${name}"))])
+            Error::UnusableParameters { args, .. } | Error::PropertyAfterSeveral { args, .. } => {
+                args.iter().cloned().collect()
             }
-            Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
+            // An error whatever the count: a list can hold any number
+            // (LISTS-1.3). A property of several values is a list.
+            Error::ExtendsSeveral {
+                referent,
+                kind,
+                component_type,
+            } => BTreeMap::from([
+                ("source", format!("${referent}")),
+                ("componentType", component_type.clone()),
+                (
+                    "sourceType",
+                    match kind.as_str() {
+                        "property" => "list".to_string(),
+                        tag => tag.trim_matches(['`', '<', '>']).to_string(),
+                    },
+                ),
+                ("reason", "anyNumber".to_string()),
+                ("itemsFit", "true".to_string()),
+                ("indexSelectsOne", "true".to_string()),
+            ]),
+            Error::SelectVariantOptionCount {
+                variant,
+                options,
+                num_to_select,
+            } => BTreeMap::from([
+                ("variantName", variant.clone()),
+                ("numOptions", options.to_string()),
+                ("numToSelect", num_to_select.to_string()),
+            ]),
+            Error::SelectVariantWithoutOptions(variant)
+            | Error::SelectVariantNotPossible(variant) => {
+                BTreeMap::from([("variantName", variant.clone())])
+            }
+            // The cells core suggests no other spelling of a name.
+            Error::UnknownName(name) => BTreeMap::from([
+                ("reference", format!("${name}")),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::AmbiguousName(name) => BTreeMap::from([("reference", format!("${name}"))]),
+            Error::IndexSelectsNothing { reference, tag } => {
+                BTreeMap::from([("reference", reference.clone()), ("component", tag.clone())])
+            }
+            Error::SortOfGroup {
+                component,
+                count,
+                first,
+            } => BTreeMap::from([
+                ("component", component.clone()),
+                ("itemKind", "group".to_string()),
+                ("item", "group".to_string()),
+                ("itemCount", count.to_string()),
+                ("firstType", first.clone()),
+            ]),
+            Error::UnsupportedTag(tag) => BTreeMap::from([
+                ("componentType", tag.clone()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::UndeclaredModuleAttribute { attr } => BTreeMap::from([
+                ("attribute", attr.clone()),
+                ("componentType", "module".to_string()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
             Error::UpdateValueTypeDisagrees {
                 written,
                 target_tag,
@@ -339,11 +401,18 @@ impl Error {
                 attribute,
                 referent,
                 tag,
-            } => BTreeMap::from([
-                ("attribute", attribute.clone()),
-                ("componentType", tag.clone()),
-                ("source", referent.clone()),
-            ]),
+                source_is_list,
+            } => {
+                let mut args = BTreeMap::from([
+                    ("attribute", attribute.clone()),
+                    ("componentType", tag.clone()),
+                    ("source", referent.clone()),
+                ]);
+                if let Some(yes) = source_is_list {
+                    args.insert("sourceIsList", if *yes { "yes" } else { "no" }.to_string());
+                }
+                args
+            }
             Error::SelectTooFewValues { need, length } => BTreeMap::from([
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),
@@ -386,7 +455,7 @@ impl Error {
     pub fn code(&self) -> &'static str {
         use Error::*;
         match self {
-            AtAttr { error, .. } => error.code(),
+            AtAttr { error, .. } | AtNode { error, .. } => error.code(),
             Several(list) => list[0].code(),
             Json(_) => "cells-invalid-json",
             WireFormat(_) => "cells-invalid-wire-format",
@@ -414,9 +483,12 @@ impl Error {
             AmbiguousName(_) => "doenet-w0105",
             // reference-no-referent
             UnknownName(_) => "doenet-w0104",
+            IndexSelectsNothing { .. } => "doenet-w0180",
+            SortOfGroup { .. } => "doenet-e0077",
             UnknownProp { .. } | CollectionHasNoProp { .. } => "cells-unknown-prop",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
+            NoValueToRead { .. } => "doenet-w0203",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
             NoSuchAction { .. } => "cells-no-such-action",
@@ -431,23 +503,26 @@ impl Error {
                 "doenet-e0063"
             }
             ExtendTypeMismatch { .. } | ExtendNotA { .. } => "doenet-e0065",
+            ExtendsSeveral { .. } => "doenet-e0064",
             // The principles' code (`type-change-input-from-value`).
             InputFromValue { .. } => "doenet-e0062",
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
-            BadValue { .. } => "cells-bad-attribute-value",
+            ResponsesByIndex { .. } => "cells-banned",
+            BadValue { .. } | BadParameter { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
             BadNumber { .. } => "cells-bad-number",
             SliderEmptyRange { .. } => "cells-slider-empty-range",
+            ClampEmptyRange { .. } => "cells-clamp-empty-range",
             BadStyleValue { .. } => "cells-bad-style-value",
             BadVariable { .. } => "cells-bad-variable",
             BadDomain { .. } => "cells-bad-domain",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
-            BadIndex(_) => "cells-bad-index",
-            NotIndexable(_) | PastIteration(..) | IndexIntoGroup(..) => "cells-not-indexable",
+            BadIndex(_) | IndexBelowOne(_) | IndexPastEnd(_) => "cells-bad-index",
+            NotIndexable(_) | IndexIntoSeveral { .. } => "cells-not-indexable",
             // reference-index-use-property
             IndexThroughProp(..) => "doenet-w0182",
             NoEntry { .. } => "cells-no-entry",
@@ -455,7 +530,9 @@ impl Error {
             BadCollectType(_) => "cells-bad-collect-type",
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
-            Unsupported(_) | NoGridYet(_) => "cells-unsupported",
+            Unsupported(_) | NoGridYet(_) | BranchListsDiffer { .. } | MoreItems(_) => {
+                "cells-unsupported"
+            }
             NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children
@@ -471,7 +548,7 @@ impl Error {
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
-            ListOfLists | RepeatOfLists(_) => "cells-list-of-lists",
+            ListOfLists | RepeatOfLists(_) | SelectOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
@@ -493,6 +570,7 @@ impl Error {
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
             IndexIntoBranches { .. } => "doenet-e0095",
+            PropertyAfterSeveral { .. } => "doenet-w0193",
             // property-type-undecided
             ResponseTypesUndecided { .. } => "doenet-e0091",
             OnlyFromItsTag { .. } => "doenet-e0071",

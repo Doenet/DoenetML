@@ -124,20 +124,62 @@ pub(crate) const KIND_MATH: u128 = 2;
 /// text-reading operator ([`SymKind::Join`](super::SymKind::Join),
 /// [`SymKind::Order`](super::SymKind::Order)) is told of its inputs when
 /// it is bound, since a cell's value does not say what it is.
+///
+/// A mask holds [`KINDS_IN_MASK`] of them: an operator of more is told of
+/// them by [`Engine::keep_kinds`](crate::sym::Engine::keep_kinds), and
+/// reads them back as [`Kinds`].
 pub(crate) fn kinds_of(types: impl Iterator<Item = ValueType>) -> u128 {
     types.enumerate().fold(0, |mask, (i, ty)| {
-        let k = match ty {
-            ValueType::Number => KIND_NUMBER,
-            ValueType::Text => KIND_TEXT,
-            ValueType::Math => KIND_MATH,
-        };
-        mask | (k << (2 * i))
+        debug_assert!(i < KINDS_IN_MASK, "more kinds than a mask holds");
+        mask | (kind_of(ty) << (2 * i))
     })
+}
+
+fn kind_of(ty: ValueType) -> u128 {
+    match ty {
+        ValueType::Number => KIND_NUMBER,
+        ValueType::Text => KIND_TEXT,
+        ValueType::Math => KIND_MATH,
+    }
 }
 
 /// The kind of input `i` in mask `kinds`.
 pub(crate) fn kind_at(kinds: u128, i: usize) -> u128 {
     (kinds >> (2 * i)) & 3
+}
+
+/// How many inputs' kinds one mask holds.
+pub(crate) const KINDS_IN_MASK: usize = 64;
+
+/// What each input of an operator holds, of however many it reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Kinds {
+    /// Those a mask holds.
+    Mask(u128),
+    /// Those of more, by masks.
+    Masks(std::sync::Arc<[u128]>),
+}
+
+impl Kinds {
+    /// Those of cells of `types`, in order.
+    pub(crate) fn of(types: impl Iterator<Item = ValueType>) -> Self {
+        let mut masks = Vec::new();
+        for (i, ty) in types.enumerate() {
+            if i % KINDS_IN_MASK == 0 {
+                masks.push(0);
+            }
+            masks[i / KINDS_IN_MASK] |= kind_of(ty) << (2 * (i % KINDS_IN_MASK));
+        }
+        Kinds::Masks(masks.into())
+    }
+
+    /// The kind of input `i`.
+    pub(crate) fn at(&self, i: usize) -> u128 {
+        match self {
+            Kinds::Mask(kinds) => kind_at(*kinds, i),
+            Kinds::Masks(masks) => kind_at(masks[i / KINDS_IN_MASK], i % KINDS_IN_MASK),
+        }
+    }
 }
 
 /// A number as JavaScript's `String` writes it (`3`, `0.5`, `Infinity`):
@@ -319,6 +361,11 @@ pub enum Sep {
     /// texts of the choices a choice input that selects several has chosen,
     /// as its answer's response shows them (#3762).
     Commas,
+    /// The record separator (U+001E) between the texts that are not empty, as
+    /// [`Sep::Words`]: the feedbacks an entry is taken from
+    /// (`$ans.feedbacks[2]`, PROPERTIES-1.5), each kept whole
+    /// ([`SplitBy::Entry`](super::text_ops::SplitBy::Entry)).
+    Entries,
     /// The unit separator (U+001F): a spreadsheet's row of places' texts,
     /// as its formulas read them (`spreadsheet.evaluated-cells`).
     Unit,
@@ -337,7 +384,7 @@ impl Sep {
             Sep::Words => " ",
             Sep::Commas => ", ",
             Sep::Unit => "\u{1f}",
-            Sep::Record => "\u{1e}",
+            Sep::Entries | Sep::Record => "\u{1e}",
         }
     }
 }
@@ -350,6 +397,16 @@ pub(crate) fn words_joined(n: usize) -> super::OpSpec {
         n: u8::try_from(n).expect("a join reads at most 64 inputs"),
         kinds: 0,
         sep: Sep::Words,
+    })
+}
+
+/// The entries of `n` inputs (at most 64), each a text of entries as
+/// [`Sep::Entries`] joins them, as one such text.
+pub(crate) fn entries_joined(n: usize) -> super::OpSpec {
+    super::OpSpec::Sym(super::SymKind::JoinWith {
+        n: u8::try_from(n).expect("a join reads at most 64 inputs"),
+        kinds: 0,
+        sep: Sep::Entries,
     })
 }
 
@@ -446,7 +503,13 @@ impl TextFind {
                 let Some((Some(target), xs)) = words.split_first() else {
                     return 0.0;
                 };
-                if xs.is_empty() {
+                // A symbol among numbers takes no part in their ordering, so
+                // it has no place (LISTS-2.12).
+                let mut present = xs.iter().flatten().peekable();
+                let symbol_among_numbers = matches!(target, FindKey::Word(_))
+                    && present.peek().is_some()
+                    && present.all(|x| matches!(x, FindKey::Value(_)));
+                if xs.is_empty() || symbol_among_numbers {
                     return 0.0;
                 }
                 let before = |x: &FindKey| x < target || (right && x == target);

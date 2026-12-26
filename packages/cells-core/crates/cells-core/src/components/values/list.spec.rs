@@ -234,15 +234,63 @@ spec! {
         diagnostics []
     }
 
-    // After an index, the iteration may not be there: the name is not
-    // read through to the original, never a value where there is none
-    // (#4437). Refused loudly until a name inside an iteration's copy is
-    // read through the iteration.
+    // After an index, a name inside an iteration's copy is not read through
+    // to the original (#4437): refused loudly until it is read through the
+    // iteration.
     case "a name inside a copy in an iteration an index names is not the original's" {
         doenet r#"<list name="l" type="math"><number name="h">5</number> 2</list>
                   <repeatForSequence name="r" length="2"><list name="d" copy="$l"/></repeatForSequence>
-                  <number name="b">$r[3].d.h</number>"#;
+                  <number name="b">$r[2].d.h</number>"#;
         expect { "b.value" = crate::program::MISSING }
         diagnostics ["cells-unknown-prop"]
+    }
+
+    // Past the iterations the repeat makes there is no copy to name in.
+    case "a name inside a copy in an iteration the repeat never makes" {
+        doenet r#"<list name="l" type="math"><number name="h">5</number> 2</list>
+                  <repeatForSequence name="r" length="2"><list name="d" copy="$l"/></repeatForSequence>
+                  <number name="b">$r[3].d.h</number>"#;
+        expect { "l.numItems" = 2 }
+        diagnostics ["cells-no-entry"]
+    }
+
+    // A list of numbers or of texts takes no setting for reading maths:
+    // an error at each, and the list is made without it (LISTS-2.8).
+    case "only a list of maths takes the settings that read its text" {
+        doenet r#"<list name="n" type="number" splitSymbols="false">1 2</list>
+                  <list name="t" type="text" parseScientificNotation>2E3 ab</list>
+                  <list name="m" type="math" splitSymbols="false" functionSymbols="g" parseScientificNotation>2E3 ab</list>"#;
+        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute"]
+    }
+
+    // An index that is an entry of a list of maths is the number the entry
+    // is, where it read another item, and values side by side in an index
+    // are their product, as in math.
+    case "an index that is an entry of a list, and a product" {
+        doenet r#"<list name="l">2 3 1</list><list name="u" type="math">2 3</list>
+                  <number name="i">3</number><number name="j">1</number>
+                  <repeat name="r" for="4 5 6" valueName="v"><number name="k">$v</number></repeat>
+                  <number name="a">$r[$l[2]].k</number><number name="b">$l[$l[1]]</number>
+                  <number name="c">$r[$u[$j]].k</number><number name="d">$r[$i$j].k</number><number name="e">$r[2$j].k</number>"#;
+        expect { "a.value" = 6, "b.value" = 3, "c.value" = 5, "d.value" = 6, "e.value" = 5 }
+    }
+
+    // How numbers show is no attribute of a list that holds none
+    // (DIAGNOSTICS-2.8, #4532); one that may hold them takes it.
+    case "a digits attribute on a list of no numbers is an error" {
+        doenet r#"<list type="text" displayDigits="3">a b</list><list displayDigits="3"><p>a</p><p>b</p></list>
+                  <list displayDigits="3">1.23456 2</list><list displayDigits="2"><group><number>1.234</number></group></list>"#;
+        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute"]
+    }
+
+    // A repeat over a list of texts, each read in a number: the text an
+    // iteration names is made, and writes no `isLatex`; the load panicked.
+    case "a text of a list read as a number in a repeat over it" {
+        doenet r#"<list name="r" type="text">1 ab</list>
+                  <repeat name="s" for="$r" valueName="q"><number name="k">$q+1</number></repeat>
+                  <repeatForSequence name="t" length="2" valueName="v"><text>$v</text></repeatForSequence>
+                  <repeat name="u" for="$t" valueName="q"><number name="k">2$q</number></repeat>
+                  <number name="a">$s[1].k</number><number name="b">$u[2].k</number>"#;
+        expect { "a.value" = 2, "b.value" = 4 }
     }
 }

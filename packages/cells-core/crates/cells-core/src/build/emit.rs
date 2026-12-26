@@ -38,6 +38,27 @@ impl Emit<'_> {
         // An essential slot is always live; were one not, it would be kept.
         // A vector output goes with its head, whose instruction writes it.
         let prune = self.x.compiled.plans.prune;
+        // A constant a live cell reads keeps its cell though the record
+        // leaves it dead: its value is known, so a build that reads one the
+        // template graph's walk missed is right, not a document that does
+        // not load. It is not marked live, so `tests/live.rs` finds the gap.
+        let mut read_constant = vec![false; if prune { n } else { 0 }];
+        if prune {
+            for s in SlotId::below(n) {
+                if !slot_cells.defines(s) || !live_slot[s.index()] {
+                    continue;
+                }
+                for needed in slot_cells
+                    .def_of(&self.x, s, &self.x.sources[s.index()])
+                    .needs()
+                {
+                    let root = slot_cells.cell_of(needed).index();
+                    if !live_slot[root] && matches!(self.x.sources[root], BuiltSource::Const(_)) {
+                        read_constant[root] = true;
+                    }
+                }
+            }
+        }
         let pruned = |s: usize| {
             let s = match self.x.sources[s] {
                 BuiltSource::VecOut(head, _) => head.index(),
@@ -45,6 +66,7 @@ impl Emit<'_> {
             };
             prune
                 && !live_slot[s]
+                && !read_constant[s]
                 && !(matches!(self.x.sources[s], BuiltSource::Given(_)) && essential[s])
         };
         let fold = self.folded_slots(&slot_cells, &essential, &pruned);
@@ -75,10 +97,14 @@ impl Emit<'_> {
         for k in self.x.consts.values() {
             op_const[k.index()] = true;
         }
+        // A number written as an exact one (`1/2`, ADR 0141) has a cell of
+        // its own, since a decimal of the same value has no exact form.
+        let written_exact: crate::fx::HashSet<usize> =
+            (self.x.exact_texts.iter().map(|(s, _)| s.index())).collect();
         let pooled = |s: usize| {
             (match self.x.sources[s] {
                 BuiltSource::Const(_) => true,
-                BuiltSource::Given(_) => !essential[s],
+                BuiltSource::Given(_) => !essential[s] && !written_exact.contains(&s),
                 _ => false,
             }) && (Some(SlotId::from_index(s)) == self.x.missing
                 || op_const[s]
@@ -325,7 +351,7 @@ impl Emit<'_> {
                 holds.insert(cell, slot_to_cell[f.index()]);
             }
         }
-        let late_seeds = self.seed_cells(
+        let mut late_seeds = self.seed_cells(
             &mut cells,
             &mut essential_defaults,
             n_const,
@@ -367,6 +393,9 @@ impl Emit<'_> {
             let default = essential_defaults[c - n_const];
             cells[c] = if p.fits(value_types[c], default) {
                 std::sync::Arc::make_mut(&mut touched).insert(at);
+                // Nor does a copy with state take its source's value over it
+                // once the build has computed (#3800).
+                late_seeds.retain(|&(late, _)| late != cell);
                 p.value
             } else {
                 default
@@ -412,6 +441,16 @@ impl Emit<'_> {
                     }
                 }
             };
+            // A math the build was asked to show as written though its value
+            // is math, no number (`e`, a group's `x y`): it is its text
+            // already, and shown as it is.
+            if matches!(spec, OpSpec::Sym(SymKind::NumberAsWritten { .. }))
+                && value_types[bound[0].index()] == ValueType::Math
+            {
+                spec = OpSpec::Shown;
+                bound.truncate(1);
+                value_types[slot_to_cell[s].index()] = ValueType::Math;
+            }
             if let OpSpec::Sym(kind) = spec {
                 if kind.makes_math() {
                     value_types[slot_to_cell[s].index()] = ValueType::Math;
@@ -423,7 +462,12 @@ impl Emit<'_> {
                 // input holds (ADR 0053, ADR 0064 §1), which its cell's
                 // value does not say.
                 if kind.reads_kinds() {
-                    spec = OpSpec::Sym(kind.typed(bound.iter().map(|c| value_types[c.index()])));
+                    let types = bound.iter().map(|c| value_types[c.index()]);
+                    spec = OpSpec::Sym(if bound.len() > crate::program::texts::KINDS_IN_MASK {
+                        kind.with_kinds(self.x.engine.keep_kinds(types))
+                    } else {
+                        kind.typed(types)
+                    });
                 }
                 // An operation may read nothing (a list emptied as a whole,
                 // `newValue=""`): the first input is only a curve's.
@@ -503,6 +547,32 @@ impl Emit<'_> {
                 instrs.push(instr);
             }
         }
+        // The exact numbers coordinates are written as (ADR 0141), of those
+        // no reader has changed.
+        let mut exact = crate::fx::FxMap::default();
+        for &(slot, text) in &self.x.exact_texts {
+            let cell = slot_to_cell[slot.index()];
+            let BuiltSource::Given(v) = self.x.sources[slot.index()] else {
+                continue;
+            };
+            let changed = (cell.index().checked_sub(n_const))
+                .and_then(|k| essential_slots.get(k))
+                .is_some_and(|at| touched.contains(at));
+            if Some(cell) == dead_cell || changed || cells[cell.index()].to_bits() != v.to_bits() {
+                continue;
+            }
+            let dast = &self.x.compiled.dast.strings;
+            let text = match text.index().checked_sub(dast.len()) {
+                None => dast.get(text),
+                Some(k) => &self.x.compiled.plans.extra_strings[k],
+            };
+            if let Some(h) = self.x.engine.exact_of_text(text) {
+                exact.insert(cell, h.get());
+            }
+        }
+        let decimal: crate::fx::HashSet<CellIdx> = (self.x.decimal_slots.iter())
+            .map(|s| slot_to_cell[s.index()])
+            .collect();
         // The strings every later build appends to its own table, which a
         // folded join adds to (ADR 0053), so a string it makes keeps its id.
         let mut runtime_strings = self.x.session.runtime_strings.clone();
@@ -522,6 +592,8 @@ impl Emit<'_> {
             once.tapes = tapes.clone();
             once.style_texts = self.x.style_texts.clone();
             let mut state = crate::program::SymState::new(&once);
+            state.exact = std::mem::take(&mut exact);
+            state.decimal = decimal.clone();
             // The table the document will have: the build's own strings,
             // then those added since load.
             let mut strings = self.x.compiled.dast.strings.clone();
@@ -549,6 +621,7 @@ impl Emit<'_> {
                 },
                 &mut cells,
             );
+            exact = state.exact;
         }
         #[cfg(feature = "slot-records")]
         // What each template slot's cell is (`Structure::slot_classes`).
@@ -660,6 +733,10 @@ impl Emit<'_> {
             }
             self.x.components.echo_cells = echo_cells;
         }
+        self.x.components.entry_by_cell = std::mem::take(&mut self.x.entry_slots)
+            .into_iter()
+            .map(|(c, list, base, s)| (c, (list, base, slot_to_cell[s.index()])))
+            .collect();
         // The style overrides written as a reference, which the document
         // reads by component (#3010).
         let overrides = &self.x.compiled.plans.style_overrides;
@@ -677,6 +754,19 @@ impl Emit<'_> {
             }
             self.x.components.style_cells = style_cells;
         }
+        // What each element that reads the first items of a collection
+        // counts them by.
+        let mut capped = Vec::new();
+        for inst in &self.x.instances {
+            let plan = self.x.compiled.plans.templates[inst.template.index()].plan(inst.elem);
+            for c in plan.capped() {
+                let slot = self.x.slots().slot(inst.comp, c.count.index());
+                let cell = slot_to_cell[slot.index()];
+                if Some(cell) != dead_cell {
+                    capped.push((cell, inst.comp, c.read));
+                }
+            }
+        }
         // The next session: this build's scopes and what is still parked;
         // the value store is shared, since the build only read it.
         let session = Session {
@@ -688,6 +778,7 @@ impl Emit<'_> {
             values: self.x.session.values.clone(),
             counts: self.x.session.counts.clone(),
             parked,
+            withheld: self.x.session.withheld.clone(),
             touched,
             made: self.x.session.made.clone(),
             runtime_strings,
@@ -700,9 +791,12 @@ impl Emit<'_> {
             essential_keys,
             essential_defaults,
             repeats: self.x.repeats,
+            gates: self.x.gates,
+            lengths: self.x.lengths,
             sites: self.x.sites,
             copy_seeds,
             late_seeds,
+            capped,
             #[cfg(feature = "slot-records")]
             walked_essential_slots,
             #[cfg(feature = "slot-records")]
@@ -743,6 +837,8 @@ impl Emit<'_> {
             holds,
             owners,
             live,
+            exact,
+            decimal,
         })
     }
 
@@ -1042,4 +1138,47 @@ fn cell_leaves(t: &Tree<CellIdx>, out: &mut Vec<CellIdx>) {
             out.push(cell);
         }
     });
+}
+
+#[cfg(all(test, feature = "testing"))]
+mod tests {
+    use crate::build::PortAttrs;
+    use crate::document::{Document, LoadOptions};
+    use crate::testing::test_utils::dast_json;
+
+    /// A constant a live cell reads that the record leaves dead, as a gap in
+    /// the template graph's walk would, keeps its value in the build: the
+    /// document loads and shows what it did (CORE-REQUESTS rows 182, 235).
+    #[test]
+    fn a_constant_the_record_leaves_dead_keeps_its_value() {
+        let src = r#"<mathInput name="n" prefill="3"/><setup><repeatForSequence name="r" length="$n" valueName="v"><number>$v</number></repeatForSequence></setup><p name="p"><sort>$r</sort></p>"#;
+        let dast = crate::dast::Dast::from_json(&dast_json(src)).unwrap();
+        let mut compiled = crate::testing::compile(&dast).unwrap();
+        let plans = &mut std::sync::Arc::get_mut(&mut compiled).unwrap().plans;
+        let mut cleared = 0;
+        for tpl in &mut plans.templates {
+            for (e, el) in tpl.sealed.elems.iter().enumerate() {
+                let plan = &tpl.tables.plans[e];
+                let table = tpl.outlined.elems[e].component_type.prop_defs().len();
+                for (pi, source) in plan.props.iter().enumerate().skip(table) {
+                    if !matches!(
+                        source,
+                        crate::compile::ir::Source::Leaf(crate::compile::ir::Leaf::Const(_))
+                    ) {
+                        continue;
+                    }
+                    let at = el.slot_off.index() + pi;
+                    let a = &mut tpl.checked.attrs[at];
+                    if a.has(PortAttrs::LIVE) {
+                        *a = a.without(PortAttrs::LIVE);
+                        cleared += 1;
+                    }
+                }
+            }
+        }
+        assert!(cleared > 0, "no hidden constant to leave dead");
+        let (doc, _) = Document::settle_load(compiled, LoadOptions::default()).unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "1, 2, 3");
+    }
 }

@@ -79,7 +79,8 @@ fn response_order(r: &mut Reader<'_>, c: CompIdx, m: usize) -> Vec<f64> {
     let Some(cell) = prop_cell(r.doc, c, "responseOrder") else {
         return Vec::new();
     };
-    if r.cell(cell).is_nan() && m == 0 {
+    // A card sort's is none, which nothing keeps.
+    if r.kept(cell).is_none_or(f64::is_nan) && m == 0 {
         return Vec::new();
     }
     match serde_json::from_str::<Value>(&r.doc.math_ast(cell)) {
@@ -302,14 +303,18 @@ fn check_work(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
     let shown = !doc.auto_submit() && !super::rest::under_check_work(r, c);
     out.insert("showCheckWork".into(), shown.into());
-    for (name, fallback) in [
-        ("submitLabel", "Check Work"),
-        ("submitLabelNoCorrectness", "Submit Response"),
+    for (name, id, english) in [
+        ("submitLabel", "answer-submit-label", "Check Work"),
+        (
+            "submitLabelNoCorrectness",
+            "answer-submit-label-no-correctness",
+            "Submit Response",
+        ),
     ] {
         out.insert(
             name.into(),
             doc.attr_text(c, name)
-                .unwrap_or_else(|| fallback.into())
+                .unwrap_or_else(|| r.word(id, english))
                 .into(),
         );
     }

@@ -6,11 +6,13 @@
 //! the core composes (`rendered_text`) rounds by them.
 
 use super::*;
+use crate::components::values::over_value::is_over_value;
+use crate::components::{Machinery, Role};
 use crate::sym::Display;
 
 /// The props a type declares for its display settings (ADR 0058), in the
 /// order of the six numbers a reader passes as settings.
-const SETTINGS: [&str; 6] = [
+pub(crate) const SETTINGS: [&str; 6] = [
     "displayDigits",
     "displayDecimals",
     "displaySmallAsZero",
@@ -36,7 +38,10 @@ impl Document {
     pub fn display_settings(&self, c: CompIdx) -> (Display, Vec<CellIdx>) {
         let mut reads = Vec::new();
         let mut d = Display::default();
-        let chain = self.settings_chain(c);
+        let chain = self.settings_chain(c, &mut reads);
+        // Of an input it holds as its content, the settings the input
+        // writes, not its type's own defaults (#3630).
+        let takes = self.components.holds_input.contains(&c);
         // A `<round>`'s 14 digits, its own or its value's source's in a
         // list (LISTS-1.5, #4658), where no setting says otherwise.
         if chain
@@ -46,7 +51,9 @@ impl Document {
             d.digits = 14.0;
         }
         for &at in &chain {
-            let digits = self.own_setting(at, SETTINGS[0], 1.0, &mut reads);
+            let digits = self
+                .own_setting(at, SETTINGS[0], 1.0, &mut reads)
+                .filter(|&v| !(takes && self.is_type_default(at, SETTINGS[0], v)));
             let decimals = self.own_setting(at, SETTINGS[1], 1.0, &mut reads);
             if digits.is_some() || decimals.is_some() {
                 d.digits = digits.unwrap_or(0.0);
@@ -74,9 +81,10 @@ impl Document {
             }
         }
         let through = |name: &str, if_true: f64, reads: &mut Vec<CellIdx>| {
-            chain
-                .iter()
-                .find_map(|&at| self.own_setting(at, name, if_true, reads))
+            chain.iter().find_map(|&at| {
+                self.own_setting(at, name, if_true, reads)
+                    .filter(|&v| !(takes && self.is_type_default(at, name, v)))
+            })
         };
         if let Some(v) = through(SETTINGS[2], d.small_as_zero, &mut reads) {
             d.small_as_zero = v;
@@ -96,7 +104,7 @@ impl Document {
     /// The answer whose responses `owner` is: itself, or the parent of a
     /// `response` it records.
     fn answer_of_response(&self, owner: CompIdx) -> Option<CompIdx> {
-        use crate::components::{Machinery, Role};
+        use crate::components::Role;
         let answer = if self.component_type(owner).plays(Role::Response) {
             self.parent(owner)?
         } else {
@@ -114,7 +122,8 @@ impl Document {
     /// or a row made for a reference or element in a list, the component
     /// it shows and its referents, as the current core's prop copies
     /// shadow their owner's settings (ADR 0107).
-    fn settings_chain(&self, c: CompIdx) -> Vec<CompIdx> {
+    /// `reads` takes the cells that say which operand a sort's entry is.
+    fn settings_chain(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Vec<CompIdx> {
         let mut chain = Vec::new();
         let from_each = |start: Option<CompIdx>, chain: &mut Vec<CompIdx>| {
             let mut k = start;
@@ -127,20 +136,247 @@ impl Document {
             // An entry of a list: what is written on it, then on the list,
             // then what its value brings, its referents' (LISTS-1.5,
             // decided on #3250, #4658).
+            // A copy of a list (`$l`, `<list extend="$l"/>`) has the
+            // copied list's entries, and what is written on them.
             Some(list) => {
-                chain.push(c);
+                let mut rows = vec![c];
+                while let Some(row) = self.copied_row(rows[rows.len() - 1])
+                    && !rows.contains(&row)
+                {
+                    rows.push(row);
+                }
+                chain.extend_from_slice(&rows);
+                // The operand a sort's entry is: what is written on it
+                // before the sort's own where it is written in the sort.
+                let operand = rows
+                    .iter()
+                    .find_map(|&row| Some((self.parent(row)?, self.operand_of(row, reads)?)));
+                if let Some((sort, of)) = operand
+                    && self.parent(of) == Some(sort)
+                {
+                    chain.push(of);
+                }
                 from_each(Some(list), &mut chain);
-                from_each(self.components.referent(c), &mut chain);
+                // A list or a sequence that is an item of a list: what is
+                // written on it, nearer the value, then on that list.
+                for around in self.lists_around(list) {
+                    from_each(Some(around), &mut chain);
+                }
+                for &row in &rows {
+                    from_each(self.components.referent(row), &mut chain);
+                }
+                // One a component named whole in the list gives (`$r` of a
+                // repeat): what that component's entry shows by.
+                if let Some(source) = rows
+                    .iter()
+                    .find_map(|&row| self.entry_source(row))
+                    .filter(|source| !chain.contains(source))
+                {
+                    chain.extend(self.settings_chain(source, reads));
+                }
+                if let Some((_, of)) = operand {
+                    chain.extend(self.settings_chain(of, reads));
+                }
             }
-            None => from_each(Some(c), &mut chain),
+            None => {
+                // What stands in a list as itself (an item of the repeat or
+                // sequence that is all a `<list>` holds, of a list over a
+                // value): what is written on it, then on the list, then what
+                // its value brings, as that shows where it stands
+                // (LISTS-1.5). A copy of a list has the copied list's items,
+                // with what is written on them.
+                let mut k = Some(c);
+                while let Some(mut at) = k {
+                    chain.push(at);
+                    let lists = self.lists_around(at);
+                    if let Some(of) = self.components.referent(at)
+                        && let Some(&list) = lists.first()
+                        && self.components.referent(list).is_some()
+                        && self.lists_around(of).first() == self.components.referent(list).as_ref()
+                    {
+                        chain.push(of);
+                        at = of;
+                    }
+                    for list in lists {
+                        from_each(Some(list), &mut chain);
+                    }
+                    k = self.components.referent(at);
+                }
+                // An iterate shows as its `<functionIterates>` says.
+                let of = chain.iter().find_map(|&at| {
+                    self.parent(at).filter(|&p| {
+                        let ty = self.component_type(p);
+                        ty.plays(crate::components::Role::Iterates)
+                            || ty.def().machinery == Some(Machinery::FunctionIterates)
+                    })
+                });
+                if let Some(of) = of {
+                    chain.extend(self.settings_chain(of, reads));
+                }
+            }
+        }
+        // One entry of a list (`$l[2]`, `$l[$i]`): what the entry shows by.
+        let entry = chain.iter().find_map(|at| {
+            let shown = &self.components;
+            shown
+                .entry_of
+                .get(at)
+                .or_else(|| shown.row_of_entry.get(at))
+                .map(|&(of, j)| (of, j as usize))
+                .or_else(|| {
+                    let &(of, base, cell) = shown.entry_by_cell.get(at)?;
+                    reads.push(cell);
+                    let k = self.cells[cell.index()] + base as f64;
+                    (k >= 1.0 && k.fract() == 0.0).then(|| (of, k as usize - 1))
+                })
+        });
+        if let Some((of, j)) = entry
+            && let Some(source) = self.component_children(of).nth(j)
+            && (self.entry_list(source) == Some(of) || is_over_value(self.component_type(of)))
+            && !chain.contains(&source)
+        {
+            chain.extend(self.settings_chain(source, reads));
         }
         // A copy of a prop, after its own and its referents', its owner's
         // (ADR 0107).
         let owner = chain
             .iter()
             .find_map(|at| self.components.settings_from.get(at).copied());
-        from_each(owner, &mut chain);
+        // Its own chain, which goes on where it is itself an entry of a list
+        // or a copy of a prop (`$ev.number` of an item of a repeat over a
+        // list, whose settings are the entry's).
+        if let Some(owner) = owner.filter(|o| !chain.contains(o)) {
+            chain.extend(self.settings_chain(owner, reads));
+        }
         chain
+    }
+
+    /// The lists `c` stands in as itself, nearest first, no entry of
+    /// theirs that is a row: through the repeats and collects that hold
+    /// it, each `<list>` of components, list over a value and sequence
+    /// whose count is a cell.
+    fn lists_around(&self, c: CompIdx) -> Vec<CompIdx> {
+        let mut lists = Vec::new();
+        let mut at = c;
+        while let Some(p) = self.parent(at) {
+            let ty = self.component_type(p);
+            if ty.plays(Role::ItemList)
+                || is_over_value(ty)
+                || (ty.lists_items() && self.has_display_settings(p))
+            {
+                lists.push(p);
+            } else if !ty.lists_items() {
+                break;
+            }
+            at = p;
+        }
+        lists
+    }
+
+    /// The components that are children of `c`.
+    pub(crate) fn component_children(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        self.children(c).filter_map(|ch| match ch {
+            Child::Component(k) => Some(k),
+            Child::Text(_) => None,
+        })
+    }
+
+    /// The row of the list a copy of a list copies that row `c` of the
+    /// copy stands at the place of: the referent's component child at
+    /// `c`'s place among the copy's, when `c`'s parent is a copy of its
+    /// own type (as the bridge's `copiedRow` reads it).
+    pub(crate) fn copied_row(&self, c: CompIdx) -> Option<CompIdx> {
+        let p = self.parent(c)?;
+        let rp = self.components.referent(p)?;
+        if self.component_type(rp) != self.component_type(p) {
+            return None;
+        }
+        let at = self.component_children(p).position(|k| k == c)?;
+        let source = self.component_children(rp).nth(at)?;
+        (source != c).then_some(source)
+    }
+
+    /// The component row `c` of a list takes its value from, where one
+    /// named or written in the list whole gives it (`$r` of a repeat).
+    fn entry_source(&self, c: CompIdx) -> Option<CompIdx> {
+        if let Some(&(of, j)) = self.components.hidden_with.get(&c) {
+            // One row that stands for all of several components (a repeat
+            // before another piece): by their settings where all agree.
+            let whole = self.component_type(of).lists_items()
+                && self.components.settings_from.get(&c) == Some(&of)
+                && {
+                    let mut each = self
+                        .component_children(of)
+                        .map(|k| self.display_settings(k).0);
+                    let first = each.next();
+                    each.any(|d| Some(d) != first)
+                };
+            return (!whole)
+                .then(|| self.entry_component(of, &mut { j }))
+                .flatten();
+        }
+        let list = self.parent(c)?;
+        let pieces = self.components.pieces.get(&list)?;
+        let mut j = self.component_children(list).position(|k| k == c)? as u32;
+        for piece in pieces {
+            match piece {
+                Some(of) => {
+                    if let Some(source) = self.entry_component(*of, &mut j) {
+                        return Some(source);
+                    }
+                }
+                None if j == 0 => return None,
+                None => j -= 1,
+            }
+        }
+        None
+    }
+
+    /// The operand row `c` of a list that orders them itself (a `<sort>`)
+    /// shows now, by the list's order.
+    fn operand_of(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Option<CompIdx> {
+        let list = self.parent(c)?;
+        let operands = self.components.operands.get(&list)?;
+        let k = self.component_children(list).position(|x| x == c)?;
+        let order = *self.prop_cells(list, "componentOrder")?.get(k)?;
+        reads.push(order);
+        let at = self.cells[order.index()];
+        if at.is_nan() || at < 1.0 {
+            return None;
+        }
+        match (*operands.get(at as usize - 1)?)? {
+            (of, None) => Some(of),
+            (of, Some(j)) => self
+                .component_children(of)
+                .nth(j as usize)
+                .filter(|&row| self.entry_list(row) == Some(of)),
+        }
+    }
+
+    /// The component that is entry `j` (0-based) of `c` read whole into a
+    /// list: a list's, a repeat's and a group's are those of what they
+    /// hold, in order; any other component is one. Counts `j` down by the
+    /// entries passed.
+    fn entry_component(&self, c: CompIdx, j: &mut u32) -> Option<CompIdx> {
+        let ty = self.component_type(c);
+        if ty.entry_row().is_some() || ty.plays(Role::Group) || ty.lists_items() {
+            // A capped list's rows past its live length are no entries.
+            let live = ty
+                .live_len()
+                .and_then(|pi| self.comp_cells(c).get(pi))
+                .map_or(usize::MAX, |cell| {
+                    self.cells[cell.index()].max(0.0) as usize
+                });
+            return self
+                .component_children(c)
+                .take(live)
+                .find_map(|k| self.entry_component(k, j));
+        }
+        if *j == 0 {
+            return Some(c);
+        }
+        *j -= 1;
+        None
     }
 
     /// The list `c` is an entry of: its parent, when that is a list whose
@@ -165,6 +401,9 @@ impl Document {
         {
             return v != 0.0;
         }
+        if self.shows_a_vertex(c) {
+            return false;
+        }
         let mut k = Some(c);
         while let Some(at) = k {
             match self.own_setting(at, "hide", 1.0, &mut Vec::new()) {
@@ -184,6 +423,44 @@ impl Document {
             }
         }
         false
+    }
+
+    /// Whether `c`, or what it is made from before any `hide` is written,
+    /// refers to a vertex a shape draws itself (`$p.vertices[2]` of a
+    /// `<regularPolygon>`, ADR 0091): the vertex is hidden as a point of its
+    /// own only where it stands, in the shape, so a reference shows it.
+    pub(crate) fn shows_a_vertex(&self, c: CompIdx) -> bool {
+        let mut at = c;
+        for _ in 0..self.n_components() {
+            if self.attr_text(at, "hide").is_some() {
+                return false;
+            }
+            let Some(of) = self.components.referent(at) else {
+                return false;
+            };
+            if self.parent(of).is_some_and(|p| {
+                let ty = self.component_type(p);
+                ty.def().items_named.is_some()
+                    && ty.renders() == crate::components::Renders::InGraph
+            }) {
+                return true;
+            }
+            at = of;
+        }
+        false
+    }
+
+    /// Whether `v`, setting `name` of `k`, is what the type of `k` gives it
+    /// (10 digits on a math input), where no literal of `k` or what it is
+    /// made from writes it.
+    fn is_type_default(&self, k: CompIdx, name: &str, v: f64) -> bool {
+        let ty = self.component_type(k);
+        crate::components::has_own_display_defaults(ty)
+            && self.attr_through(k, name).is_none()
+            && ty
+                .prop_index(name)
+                .and_then(|pi| crate::components::display_default(ty, pi))
+                == Some(v)
     }
 
     /// Setting `name` as `k` writes it, or none. When `k`'s type has a

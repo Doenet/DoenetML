@@ -355,6 +355,37 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
     }
 
+    /// How many collect `n`, the node of its count or one that names it,
+    /// gathers, where the DoenetML fixes the count of every repeat it
+    /// gathers from.
+    fn gathers(&mut self, mut n: GraphNode) -> Option<f64> {
+        let g = self.g;
+        for _ in 0..64 {
+            let Def::Alias(v) = &g.defs[n.index()] else {
+                break;
+            };
+            n = *v;
+        }
+        let (_, (t, e), from) = g.gathered.iter().find(|(c, ..)| *c == n)?;
+        let mut total = 0.0;
+        for &held in from {
+            let (mut each, mut at) = (1.0, held);
+            while let Some((pt, _)) = self.c.plans.templates[at.index()].parent {
+                if let Some(count) = self.repeat_count(at) {
+                    if self.nonconst[count.index()] {
+                        return None;
+                    }
+                    each *= self.range(count).as_point()?;
+                }
+                at = pt;
+            }
+            total += each;
+        }
+        let tpl = &self.c.plans.templates[t.index()];
+        let ty = tpl.row(*e).component_type;
+        Some(ty.gathered(&tpl.plan(*e).props, total as usize) as f64)
+    }
+
     /// The count node of the repeat whose body is template `t`, if it is
     /// one.
     fn repeat_count(&self, t: TemplateId) -> Option<GraphNode> {
@@ -691,6 +722,7 @@ pub(crate) fn check_choices(
     c: CompiledRef<'_>,
 ) -> std::result::Result<Vec<(ChoiceId, u32)>, Failure> {
     let mut picks = Vec::new();
+    let mut more = Vec::new();
     for comp in &g.comps {
         let Some((t, e)) = comp.elem else { continue };
         let tpl = &c.plans.templates[t.index()];
@@ -698,15 +730,64 @@ pub(crate) fn check_choices(
         let node = (!row.node.is_none()).then_some(row.node);
         let fail = |error| Failure { error, node };
         check_sequence(g, k, c, t, e).map_err(fail)?;
+        let tag = match node {
+            Some(n) if c.dast.kind(n) == crate::dast::NodeKind::Element => c.dast.str(n),
+            _ => row.component_type.tag(),
+        };
+        let found = c.plans.live_needs.get(&row.node).copied().unwrap_or(0);
+        if let Some(n) = check_capped(g, k, tpl.plan(e), tag, t, e, found).map_err(fail)? {
+            more.push((row.node, n));
+        }
         if row.component_type.chooses_at_load()
             && let Body::Choice(cid) = row.body
         {
             picks.push((cid, check_select(g, k, c, t, e, cid).map_err(fail)?));
         }
     }
+    if !more.is_empty() {
+        return Err(Failure {
+            error: Error::MoreItems(more),
+            node: None,
+        });
+    }
     picks.sort_by_key(|p| p.0);
     picks.dedup_by_key(|p| p.0);
     Ok(picks)
+}
+
+/// An element that reads the first items of a collection (ADR 0129):
+/// how many it must be compiled to read where the DoenetML fixes a count
+/// past those, or an error where that, or what the load found there, is
+/// more than it can. A count a reader changes is not known here: the load
+/// reads it (`Document::settle_load`).
+fn check_capped(
+    g: &TemplateGraph,
+    k: &mut Constants<'_, '_>,
+    plan: &ElemPlan,
+    tag: &str,
+    t: TemplateId,
+    e: ElemId,
+    found: u32,
+) -> std::result::Result<Option<u32>, Error> {
+    let mut more = None;
+    for c in plan.capped() {
+        let port = g.port(t, e, c.count.index());
+        let n = match k.range(port) {
+            Range::Span(lo, _) => lo,
+            Range::Top => k.gathers(port).unwrap_or(0.0),
+        }
+        .max(f64::from(found));
+        if n > f64::from(c.most) {
+            return Err(Error::Unsupported(format!(
+                "a <{tag}> of a collection of {n} items: it reads at most {}",
+                c.most
+            )));
+        }
+        if n > f64::from(c.read) {
+            more = more.max(Some(n.ceil() as u32));
+        }
+    }
+    Ok(more)
 }
 
 /// The size budget at the counts the source fixes (#3037): the components

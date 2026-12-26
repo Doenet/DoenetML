@@ -30,6 +30,14 @@ component! {
         numPoints: list_len { rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // How its entries are shown (ADR 0071); no reference names
+        // one of them.
+        displayDigits: display { unnamed },
+        displayDecimals: display { unnamed },
+        displaySmallAsZero: display { unnamed },
+        padZeros: display { unnamed },
+        avoidScientificNotation: display { unnamed },
+        displayBlanks: display { unnamed },
     }
     list {
         names: [points],
@@ -76,6 +84,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let pieces = attrs.children;
     let points = ctx.point_entries(pieces.clone(), attrs.maxNumber?)?;
     let n = points.len();
+    super::warn_of_dropped_entries(ctx, &pieces);
     ctx.element_rows(&pieces, n, true);
     let mut wiring = ElemWiring::with_list(ComponentType::PointList, n);
     let mut list = Vec::with_capacity(n);

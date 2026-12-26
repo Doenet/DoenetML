@@ -2,3 +2,4 @@ of literals: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
 of a boolean input, which a request on it writes, negated: cells 15 · essential 5 · constant 9 · instrs 1 · components 6
 of a condition: cells 27 · essential 7 · constant 11 · instrs 9 · components 4
 a boolean operator's text: cells 55 · essential 12 · constant 26 · instrs 16 · components 10
+of a list or a number, which is not true: cells 20 · essential 0 · constant 20 · instrs 0 · components 15

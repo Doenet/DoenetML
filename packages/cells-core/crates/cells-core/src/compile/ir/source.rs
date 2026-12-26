@@ -72,8 +72,10 @@ pub(crate) enum Source {
 #[derive(Debug, Clone)]
 pub(crate) enum Leaf {
     /// A given value: the attribute's, or the type's default
-    /// without one.
-    Given(f64),
+    /// without one. With it, the text of the exact number it was written
+    /// as, for a coordinate that is no integer or decimal (`1/2`; ADR 0141),
+    /// or [`StrId::NONE`].
+    Given(f64, StrId),
     /// A given text value holding this string, or none (blank).
     GivenText(Option<StrId>),
     /// A given math value (an unbound mathInput's `expr`, an answer's
@@ -155,6 +157,11 @@ pub(crate) enum Flow {
     VecOut(Port, u8),
     /// Math text: lowered to operators if numeric, else NaN.
     Math(ExprId),
+    /// A point's coordinate written as math that is no number and reads
+    /// nothing (`(2x, 2)`): the symbolic number that shows it, or the
+    /// missing value for one written blank; the author's value, state as
+    /// a number written there is (#3441, #4070).
+    Symbol(ExprId),
     /// A `<math>`'s `expr` prop: NaN when the math is numeric (it lowers),
     /// else as `SymExpr`.
     MathHandle(ExprId, Post),
@@ -219,6 +226,7 @@ impl Flow {
         matches!(
             self,
             Flow::Math(_)
+                | Flow::Symbol(_)
                 | Flow::MathHandle(..)
                 | Flow::MathValue(_)
                 | Flow::SymExpr(..)
@@ -232,7 +240,7 @@ impl Source {
     /// The number a planned value is as written: a literal's.
     pub(crate) fn literal(&self) -> Option<f64> {
         match self {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
             _ => None,
         }
     }
@@ -260,7 +268,7 @@ impl Source {
 
     /// A given value.
     pub(crate) fn given(v: f64) -> Self {
-        Source::Leaf(Leaf::Given(v))
+        Source::Leaf(Leaf::Given(v, StrId::NONE))
     }
     /// A constant.
     pub(crate) fn constant(v: f64) -> Self {
@@ -339,6 +347,12 @@ impl Source {
     pub(crate) fn held_by(by: Port, math: Port, numeric: Port) -> Self {
         Source::Flow(Flow::HeldBy(by, math, numeric))
     }
+    /// Whether it is the blank as a constant: what a list written in place
+    /// of coordinates gives.
+    pub(crate) fn is_blank_constant(&self) -> bool {
+        matches!(self, Source::Leaf(Leaf::Const(v)) if crate::program::is_missing(*v))
+    }
+
     /// A math cell when math text `id` is symbolic, else no value
     /// ([`Flow::MathHandle`]).
     pub(crate) fn math_handle(id: ExprId, post: Post) -> Self {
@@ -444,7 +458,7 @@ mod tests {
         let p = RefId::new(0);
         let expr = ExprId::new(0);
         let leaves = [
-            (Leaf::Given(1.0), true),
+            (Leaf::Given(1.0, StrId::NONE), true),
             (Leaf::GivenText(None), true),
             (Leaf::GivenMath(None), true),
             (Leaf::Const(1.0), true),
@@ -467,6 +481,7 @@ mod tests {
             ),
             (Flow::VecOut(Port::table(0), 1), false),
             (Flow::Math(expr), true),
+            (Flow::Symbol(expr), true),
             (Flow::MathHandle(expr, Post::None), true),
             (Flow::MathValue(expr), true),
             (Flow::SymExpr(expr, Post::None), true),

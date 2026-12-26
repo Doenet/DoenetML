@@ -8,7 +8,7 @@ import {
     submit,
     type ValueToSet,
 } from "../src";
-import { CORE, failsOnCells } from "./knownFailures";
+import { CORE } from "./knownFailures";
 
 async function withCore(
     doenetML: string,
@@ -483,14 +483,9 @@ describe("setValue and submit", () => {
         );
     });
 
-    failsOnCells(
-        "#3163",
-        'a textInput bound to a <number> is refused at load (its value takes a text, not converted), so "ti" is an error box',
-    )(
-        "takes a value the document changes, and does not refuse for an action the change sets off",
-        async () => {
-            await withCore(
-                `<math name="m" simplify>x</math><mathInput name="mi" bindValueTo="$m" />
+    it("takes a value the document changes, and does not refuse for an action the change sets off", async () => {
+        await withCore(
+            `<math name="m" simplify>x</math><mathInput name="mi" bindValueTo="$m" />
             <number name="n">1</number><textInput name="ti" bindValueTo="$n" />
             <number name="k" fixed>1</number><mathInput name="a" />
             <math name="s">$a + $k</math><mathInput name="si" bindValueTo="$s" />
@@ -501,38 +496,36 @@ describe("setValue and submit", () => {
             </graph>
             <updateValue name="u" target="$G" newValue="(1,1)" triggerWhen="$bi" />
             <updateValue name="u2" target="$k" newValue="5" triggerWhen="$bi" />`,
-                async (core) => {
-                    const read = async (name: string) => {
-                        const r = await core.resolvePath(name);
-                        if (r.status !== "resolved") throw Error(name);
-                        return (
-                            await core.readProperties(
-                                r.component.componentIdx,
-                                ["value"],
-                            )
-                        ).value;
-                    };
-                    // A bound <math simplify> simplifies what is typed
-                    await setValue(core, "mi", "x+x");
-                    // (a math read as the cells core's API encodes it, its
-                    // text; the JavaScript core's, its syntax tree)
-                    expect(await read("m")).toEqual(
-                        CORE === "cells" ? "2 x" : ["*", 2, "x"],
-                    );
-                    // A bound <number> writes the text its own way
-                    await setValue(core, "ti", "2.50");
-                    expect(await read("n")).toBe(2.5);
-                    // A sum with a fixed term changes its other term
-                    await setValue(core, "si", "5");
-                    expect(await read("a")).toBe(4);
-                    // The <updateValue>s the input sets off are refused; the
-                    // input's own value is taken
-                    await setValue(core, "bi", true);
-                    expect(await read("bi")).toBe(true);
-                },
-            );
-        },
-    );
+            async (core) => {
+                const read = async (name: string) => {
+                    const r = await core.resolvePath(name);
+                    if (r.status !== "resolved") throw Error(name);
+                    return (
+                        await core.readProperties(r.component.componentIdx, [
+                            "value",
+                        ])
+                    ).value;
+                };
+                // A bound <math simplify> simplifies what is typed
+                await setValue(core, "mi", "x+x");
+                // (a math read as the cells core's API encodes it, its
+                // text; the JavaScript core's, its syntax tree)
+                expect(await read("m")).toEqual(
+                    CORE === "cells" ? "2 x" : ["*", 2, "x"],
+                );
+                // A bound <number> writes the text its own way
+                await setValue(core, "ti", "2.50");
+                expect(await read("n")).toBe(2.5);
+                // A sum with a fixed term changes its other term
+                await setValue(core, "si", "5");
+                expect(await read("a")).toBe(4);
+                // The <updateValue>s the input sets off are refused; the
+                // input's own value is taken
+                await setValue(core, "bi", true);
+                expect(await read("bi")).toBe(true);
+            },
+        );
+    });
 
     it("refuses a point value with more or fewer coordinates than the point", async () => {
         await withCore(

@@ -759,11 +759,11 @@ All seven are editor chrome plus LSP, viewer-independent code, but mounted throu
 
 | case | verdict | evidence |
 |---|---|---|
-| opens a tab via openDiagnosticsTab | covered | `E/standaloneBundle.cy.js:105` "hands back the editor's handle…": `openDiagnosticsTab("accessibility")` → panel `is-open`, accessibility tab `aria-selected`. |
-| closes the panel via closeDiagnosticsPanel | covered | `E/standaloneBundle.cy.js:105` (`closeDiagnosticsPanel()` → not `is-open`). |
-| re-opens after the user closes the panel | port | No equivalent. |
-| switches between tabs | port | No equivalent. |
-| first click mounts the editor with the requested tab open; subsequent clicks switch tabs via ref | port | Partial analog: `E/standaloneBundle.cy.js:105` calls the handle *before* the chunk loads. There is no `initialOpenTab` + ref switch. |
+| opens a tab via openDiagnosticsTab | covered | `E/editorDiagnosticsPanelRef.cy.js`, ported: the same case on the prototype's `DoenetEditor`, the handle called from the test app's window |
+| closes the panel via closeDiagnosticsPanel | covered | `E/editorDiagnosticsPanelRef.cy.js`, ported: the same case on the prototype's `DoenetEditor`, the handle called from the test app's window |
+| re-opens after the user closes the panel | covered | `E/editorDiagnosticsPanelRef.cy.js`, ported: the same case on the prototype's `DoenetEditor`, the handle called from the test app's window |
+| switches between tabs | covered | `E/editorDiagnosticsPanelRef.cy.js`, ported: the same case on the prototype's `DoenetEditor`, the handle called from the test app's window |
+| first click mounts the editor with the requested tab open; subsequent clicks switch tabs via ref | covered | `E/editorDiagnosticsPanelRef.cy.js`, ported: the same case on the prototype's `DoenetEditor`, the handle called from the test app's window |
 
 ## DoenetEditor.initialOpenTab.cy.tsx (8)
 
@@ -803,7 +803,7 @@ All eight are `DoenetEditor` props with no prototype test. Analog only: `P/code-
 |---|---|---|
 | baseline: viewer renders without any injected fault | covered | `E/standaloneBundle.cy.js:84` (editor with prototype viewer beside it), `E/editorViewer.cy.js:43`. |
 | recovers from a hung handshake (watchdog + retry) | covered | `P/boot.test.ts:127` "tries a hung handshake again with a fresh worker, and loads". This is viewer-level (fake workers via the `__doenetTestCoreInitHook` seam), not through the editor. |
-| recovers from a rejected handshake (retry) | decision | The prototype deliberately does **not** retry a rejected handshake: `dast/thunks.ts:192-194` calls `failLoad` at once, and `P/boot.test.ts:193` "fails at once, without retrying, a handshake that fails rather than hangs" asserts the opposite of this case. |
+| recovers from a rejected handshake (retry) | JS-only | The prototype deliberately does **not** retry a rejected handshake: `dast/thunks.ts:192-194` calls `failLoad` at once, and `P/boot.test.ts:193` "fails at once, without retrying, a handshake that fails rather than hangs" asserts the opposite of this case. The user's #1712 decision (2026-12-24) keeps it so: the automatic retries cover a hung handshake, and a rejected one gets the reload message. |
 | surfaces a visible error when every handshake attempt fails | covered | `P/boot.test.ts:99` (`loadError === CORE_START_FAILED_MESSAGE`, host told once) and `P/page-viewer.test.tsx:100` (loadError drawn in place of the document). |
 | does not abort a slow-but-alive evaluation | covered | `P/boot.test.ts` "does not abort an evaluation that is slow but alive" (ported): a `generate` six times the handshake budget loads, nothing ended. |
 
@@ -827,7 +827,7 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 
 | case | verdict | evidence |
 |---|---|---|
-| punctuates the join from the catalog in Spanish | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core builds a caption's name (`titlePrefix`) from an English word and join; a core row (L). |
+| punctuates the join from the catalog in Spanish | covered | `P/document-locale.widgets.test.tsx` (ported); passes since the core's fix for CORE-REQUESTS row 217 (#4027). |
 | renders the same text as before when the document declares no language | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | puts the separator inside the bold name | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | leaves the name bare when nothing follows it | covered | `P/document-locale.widgets.test.tsx` (ported). |
@@ -836,8 +836,8 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 
 | case | verdict | evidence |
 |---|---|---|
-| stays Spanish through a submit, for an English reader | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; a core row (L). |
-| names the button the same way the author's prose does | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; a core row (L). |
+| stays Spanish through a submit, for an English reader | covered | `P/document-locale.widgets.test.tsx` (ported); passes since the core's fix for CORE-REQUESTS row 216. |
+| names the button the same way the author's prose does | covered | `P/document-locale.widgets.test.tsx` (ported); passes since the core's fix for CORE-REQUESTS row 216. |
 | keeps an authored label and the prose naming it in step | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | renders the same English as before when nothing declares a language | covered | `E/docViewerI18n.cy.js:57` "renders chrome in English by default" ("Check Work" → submit → "Incorrect"). |
 | keeps the button English when only the reader declares a language | covered | `P/ui-locale.test.tsx:104` (uiLocale es → "Correct", "2 attempts remaining"). The disclosure label following the reader is `E/docViewerI18n.cy.js:77`. |
@@ -857,19 +857,19 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 
 ## DoenetViewer.coreStartRetry.cy.tsx (9)
 
-The prototype has **no** reader-facing retry (#1712). `grep -i retry` in `S/` finds only boot internals. The failed pane is `page-viewer.tsx:149-168`, and the copy says to reload (`boot.ts:28-29`). Each case below is a port (gap) if #1712 is to carry over, and JS-only if not.
+The prototype has **no** reader-facing retry (#1712). `grep -i retry` in `S/` finds only boot internals. The failed pane is `page-viewer.tsx:149-168`, and the copy says to reload (`boot.ts:28-29`). The user decided against a reader retry (2026-12-24), so the cases about the offer are JS-only.
 
 | case | verdict | evidence |
 |---|---|---|
-| puts the document on screen when the reader retries, without reloading anything | decision | No retry offer exists. |
-| falls back to the reload advice when the retry fails too, rather than looping | decision | No retry offer exists. |
-| keeps the offer when a host state error lands on the pane too | decision | No offer, and the state notice is not drawn on the failure pane either (it lives in `S/renderers/doenet/document.tsx:69`). |
-| offers a fresh retry once the document itself changes | decision | No retry offer exists. |
-| stays spent when the host answers the retry's own state request | decision | No retry offer exists. |
-| withdraws the offer while the host is not rendering the document | decision | No retry offer exists. |
-| shows the retry working instead of blanking the pane | decision | No retry offer exists. |
+| puts the document on screen when the reader retries, without reloading anything | JS-only | JS-only: no reader "Try again" (#1712, the user's decision, 2026-12-24); the reload message stays, and the viewer's automatic retries (three handshakes with a watchdog and backoff, `S/boot.ts`) cover transient failures. Was: No retry offer exists. |
+| falls back to the reload advice when the retry fails too, rather than looping | JS-only | JS-only: no reader "Try again" (#1712, the user's decision, 2026-12-24); the reload message stays, and the viewer's automatic retries (three handshakes with a watchdog and backoff, `S/boot.ts`) cover transient failures. Was: No retry offer exists. |
+| keeps the offer when a host state error lands on the pane too | JS-only | JS-only: no reader "Try again" (#1712, the user's decision, 2026-12-24); the reload message stays, and the viewer's automatic retries (three handshakes with a watchdog and backoff, `S/boot.ts`) cover transient failures. Was: No offer, and the state notice is not drawn on the failure pane either (it lives in `S/renderers/doenet/document.tsx:69`). |
+| offers a fresh retry once the document itself changes | JS-only | JS-only: no reader "Try again" (#1712, the user's decision, 2026-12-24); the reload message stays, and the viewer's automatic retries (three handshakes with a watchdog and backoff, `S/boot.ts`) cover transient failures. Was: No retry offer exists. |
+| stays spent when the host answers the retry's own state request | JS-only | JS-only: no reader "Try again" (#1712, the user's decision, 2026-12-24); the reload message stays, and the viewer's automatic retries (three handshakes with a watchdog and backoff, `S/boot.ts`) cover transient failures. Was: No retry offer exists. |
+| withdraws the offer while the host is not rendering the document | JS-only | JS-only: no reader "Try again" (#1712, the user's decision, 2026-12-24); the reload message stays, and the viewer's automatic retries (three handshakes with a watchdog and backoff, `S/boot.ts`) cover transient failures. Was: No retry offer exists. |
+| shows the retry working instead of blanking the pane | JS-only | JS-only: no reader "Try again" (#1712, the user's decision, 2026-12-24); the reload message stays, and the viewer's automatic retries (three handshakes with a watchdog and backoff, `S/boot.ts`) cover transient failures. Was: No retry offer exists. |
 | stays out of the way of a document that boots | covered | The "no button" half holds trivially. `coreStartFailedCallback` = 0 on a good boot is `P/host.test.ts:565`. |
-| recovers from a host state error that preceded the give-up screen | decision | No retry offer exists. |
+| recovers from a host state error that preceded the give-up screen | JS-only | JS-only: no reader "Try again" (#1712, the user's decision, 2026-12-24); the reload message stays, and the viewer's automatic retries (three handshakes with a watchdog and backoff, `S/boot.ts`) cover transient failures. Was: No retry offer exists. |
 
 ## DoenetViewer.errorLocale.cy.tsx (5)
 
@@ -951,8 +951,8 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | leaves a working document — and the reader's work in it — alone | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
 | reports the loss as a notice rather than as an alert | covered | `P/splice-get-state.test.tsx:257`, and no `role=alert` in "the answers a getState request heeds". |
 | tells the host nothing went wrong with the document | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
-| shows both failures when the host answers before the ladder gives up | decision | The prototype's failure pane drops the host's words (the notice lives inside the document renderer, `document.tsx:69`, and the pane is `page-viewer.tsx:149-168`), and it has no "Try again". This goes with the #1712 decision. |
-| never puts the notice on the page in the same commit as its region | port | Implemented (`S/viewer/state-load-notice.tsx:62-66`) but untested. |
+| shows both failures when the host answers before the ladder gives up | covered (partial) | `P/splice-get-state.test.tsx` "shows both failures when the host answers before the boot gives up" (ported): the host's words (`StateLoadNotice`) beneath the failure pane's message, in its `role="alert"` (`S/viewer/page-viewer.tsx`). Fails with the notice taken out of the pane. The case's "Try again" is JS-only (#1712, the user's decision, 2026-12-24). |
+| never puts the notice on the page in the same commit as its region | covered | `P/splice-get-state.test.tsx` (ported): a host answering as the request is posted; no `role="status"` node is inserted already holding text, read at insertion (`appendChild`/`insertBefore`). Fails with the region's own commit removed (`S/viewer/state-load-notice.tsx:62-63`). |
 | survives an error whose message is not text | covered (partial) | `P/splice-get-state.test.tsx:335` exercises the same branch (non-string `message` → ignored, `splice-get-state.ts:154-155, 172-176`) with `{code:500}`. No object or number message is sent. |
 | retires the notice when the document is rebuilt | covered | `P/splice-get-state.test.tsx:363`. |
 
@@ -960,8 +960,8 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 
 | case | verdict | evidence |
 |---|---|---|
-| draws a legend with latex while MathJax is still loading | port | The analog pass exists: `S/renderers/doenet/graph-legend.tsx:146-153` reads `MathJax?.startup?.promise`, which cannot throw. `E/legendTag.cy.js:323` loads MathJax first and says in its comment that it cannot provoke the race. |
-| ignores a layout pass whose graph limits are no longer current | port | `live` guard in `graph-legend.tsx:146-155`, untested. |
+| draws a legend with latex while MathJax is still loading | covered | `E/prototype/legendMathJaxLayout.cy.js` (ported): a staged MathJax config, no engine, before the page loads; no renderer error, and the legend laid out once the engine arrives. Fails if `graph-legend.tsx` reads `MathJax.startup.promise` unguarded. |
+| ignores a layout pass whose graph limits are no longer current | covered | `E/prototype/legendMathJaxLayout.cy.js` (ported). The `live` guard is belt and braces: a stale pass lays out through `place.current`, which by then holds the current graph's layout, so the case also passes without it. |
 
 ## DoenetViewer.loadedLocale.cy.tsx (4)
 
@@ -1022,7 +1022,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | discards state written in an older format, and says so | covered | `E/docViewerFailedRestoreHold.cy.js:198` (older format via `SPLICE.getState` → notice and hold). |
 | discards an older format handed in as `initialState` | covered | `P/splice-get-state.test.tsx:392`; `E/docViewerFailedRestoreHold.cy.js:169`. |
 | restores the same `initialState` when it is in the format this viewer reads | covered | `E/docViewerSaveLoadState.cy.js:106` "successfully reload state passed as initialState". |
-| lets a second answerer restore after the first answered in an older format | decision | A documented divergence: the prototype adopts the first `cid`-matching state and leaves the refusal to the worker, so "the prototype has used up its request on that state by then" (`S/splice-get-state.ts:23-28`). |
+| lets a second answerer restore after the first answered in an older format | JS-only | The exit starts from a clean slate (`packages/cells-core/docs/exit-criteria.md`, decided 2026-12-16): the cells core loads no state saved in an older format, so there is no older-format answer to pass over. Also a documented divergence: the prototype adopts the first `cid`-matching state and leaves the refusal to the worker, so "the prototype has used up its request on that state by then" (`S/splice-get-state.ts:23-28`). |
 
 ## MathQuill.bracketLatex.cy.tsx (2)
 
@@ -1049,42 +1049,38 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetEditor.contextHelpLocale | 4 | 4 | 0 | 0 | 0 | 0 |
 | DoenetEditor.diagnosticHoverLocale | 4 | 4 | 0 | 0 | 0 | 0 |
 | DoenetEditor.diagnosticsPanelInset | 2 | 2 | 0 | 0 | 0 | 0 |
-| DoenetEditor.diagnosticsPanelRef | 5 | 2 | 3 | 0 | 0 | 0 |
+| DoenetEditor.diagnosticsPanelRef | 5 | 5 | 0 | 0 | 0 | 0 |
 | DoenetEditor.initialOpenTab | 8 | 8 | 0 | 0 | 0 | 0 |
-| DoenetEditor.refreshKeyboardShortcut | 4 | 1 | 3 | 0 | 0 | 0 |
-| DoenetEditor.updateRenderedViewRef | 3 | 0 | 3 | 0 | 0 | 0 |
-| DoenetEditor.viewerRenderStall | 5 | 3 | 1 | 0 | 1 | 0 |
+| DoenetEditor.refreshKeyboardShortcut | 4 | 4 | 0 | 0 | 0 | 0 |
+| DoenetEditor.updateRenderedViewRef | 3 | 2 | 0 | 0 | 0 | 1 |
+| DoenetEditor.viewerRenderStall | 5 | 4 | 0 | 1 | 0 | 0 |
 | DoenetViewer.bootLadderSingleFlight | 1 | 0 | 0 | 1 | 0 | 0 |
-| DoenetViewer.bootSupersession | 3 | 2 | 1 | 0 | 0 | 0 |
-| DoenetViewer.captionSeparatorLocale | 4 | 0 | 4 | 0 | 0 | 0 |
-| DoenetViewer.checkWorkLocale | 8 | 3 | 5 | 0 | 0 | 0 |
+| DoenetViewer.bootSupersession | 3 | 3 | 0 | 0 | 0 | 0 |
+| DoenetViewer.captionSeparatorLocale | 4 | 4 | 0 | 0 | 0 | 0 |
+| DoenetViewer.checkWorkLocale | 8 | 8 | 0 | 0 | 0 | 0 |
 | DoenetViewer.coreStartFailed | 5 | 4 | 0 | 1 | 0 | 0 |
-| DoenetViewer.coreStartRetry | 9 | 1 | 0 | 0 | 8 | 0 |
-| DoenetViewer.errorLocale | 5 | 1 | 4 | 0 | 0 | 0 |
-| DoenetViewer.failedRestoreHold | 8 | 7 | 1 | 0 | 0 | 0 |
-| DoenetViewer.fetchedCatalog | 3 | 0 | 3 | 0 | 0 | 0 |
+| DoenetViewer.coreStartRetry | 9 | 1 | 0 | 8 | 0 | 0 |
+| DoenetViewer.errorLocale | 5 | 5 | 0 | 0 | 0 | 0 |
+| DoenetViewer.failedRestoreHold | 8 | 8 | 0 | 0 | 0 | 0 |
+| DoenetViewer.fetchedCatalog | 3 | 3 | 0 | 0 | 0 | 0 |
 | DoenetViewer.firstBootCensus | 1 | 0 | 0 | 1 | 0 | 0 |
 | DoenetViewer.flushState | 2 | 2 | 0 | 0 | 0 | 0 |
-| DoenetViewer.getStateError | 12 | 5 | 7 | 0 | 0 | 0 |
-| DoenetViewer.getStateFirstAnswerWins | 3 | 2 | 1 | 0 | 0 | 0 |
-| DoenetViewer.lateStateError | 7 | 3 | 3 | 0 | 1 | 0 |
-| DoenetViewer.legendMathJaxLayout | 2 | 0 | 2 | 0 | 0 | 0 |
-| DoenetViewer.loadedLocale | 4 | 2 | 2 | 0 | 0 | 0 |
-| DoenetViewer.noRenderCoreWorker | 3 | 0 | 1 | 2 | 0 | 0 |
-| DoenetViewer.overlappingInitialization | 3 | 1 | 1 | 1 | 0 | 0 |
+| DoenetViewer.getStateError | 12 | 12 | 0 | 0 | 0 | 0 |
+| DoenetViewer.getStateFirstAnswerWins | 3 | 3 | 0 | 0 | 0 | 0 |
+| DoenetViewer.lateStateError | 7 | 7 | 0 | 0 | 0 | 0 |
+| DoenetViewer.legendMathJaxLayout | 2 | 2 | 0 | 0 | 0 | 0 |
+| DoenetViewer.loadedLocale | 4 | 3 | 1 | 0 | 0 | 0 |
+| DoenetViewer.noRenderCoreWorker | 3 | 1 | 0 | 2 | 0 | 0 |
+| DoenetViewer.overlappingInitialization | 3 | 2 | 0 | 1 | 0 | 0 |
 | DoenetViewer.pageHideFlush | 4 | 4 | 0 | 0 | 0 | 0 |
-| DoenetViewer.paginatorLocale | 3 | 1 | 2 | 0 | 0 | 0 |
-| DoenetViewer.sharedCoreWorker | 4 | 2 | 2 | 0 | 0 | 0 |
-| DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 0 | 1 | 0 |
+| DoenetViewer.paginatorLocale | 3 | 3 | 0 | 0 | 0 | 0 |
+| DoenetViewer.sharedCoreWorker | 4 | 4 | 0 | 0 | 0 | 0 |
+| DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 1 | 0 | 0 |
 | MathQuill.bracketLatex | 2 | 1 | 0 | 0 | 0 | 1 |
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
-| **total** | **153** | **82** | **49** | **6** | **11** | **5** |
+| **total** | **153** | **130** | **1** | **16** | **0** | **6** |
 
-The `port` column includes 4 "port (gap)" or "blocked" cases, where a ported test would currently fail:
-- sharedCoreWorker "quarantine + retry"
-- errorLocale "coded error in Spanish" (unsure)
-- loadedLocale "nested document" (#2930)
-- getStateError "platform codes" (partial)
+The `port` column includes 1 "blocked" case, where a ported test would currently fail: loadedLocale "nested document" (#2930).
 
 The `covered` column includes the "(partial)" cases; the tables above name what each one lacks.
 
@@ -1102,9 +1098,7 @@ The `covered` column includes the "(partial)" cases; the tables above name what 
 
 ## Decisions needed (not ports yet)
 
-- **#1712 reader retry**: 8 coreStartRetry cases, plus lateStateError "shows both failures". The prototype has no "Try again", and its failure pane does not show the host's state-error wording.
-- **Rejected handshake**: viewerRenderStall "recovers from a rejected handshake (retry)". The prototype deliberately fails at once (`P/boot.test.ts:193`).
-- **Second answerer after an older-format state**: stateFormatVersion's last case. This is a documented divergence (`S/splice-get-state.ts:23-28`).
+None.
 
 Decided since (the orchestrator, 2026-12-24):
 - stateFormatVersion's last case is JS-shell only: the exit starts from a
@@ -1113,6 +1107,9 @@ Decided since (the orchestrator, 2026-12-24):
 - The shared-host quarantine gap is the prototype's to fix (a hung
   handshake ends the worker with `suspectWedge`), then sharedCoreWorker's
   case is ported: done, both of its cases above.
-- The reader's "Try again" (#1712: the 8 coreStartRetry cases,
-  lateStateError's "shows both failures", viewerRenderStall's retry) waits
-  on whether the new viewer gets a retry button.
+- No reader "Try again" (#1712, the user's decision): the 8 coreStartRetry
+  cases about the offer and viewerRenderStall's rejected-handshake retry are
+  JS-only. The reload message stays, and the automatic retries
+  (`S/boot.ts`) cover transient failures. lateStateError's "shows both
+  failures" is ported without its retry: the failure pane now shows the
+  host's words beneath its message.

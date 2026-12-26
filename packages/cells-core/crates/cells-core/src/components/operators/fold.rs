@@ -154,6 +154,31 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
     let post = over_math::simplify_post(simplify, attrs.expand);
     let read = over_math::operand_reading(ctx);
+    if let Fold::Reduce(op, spelled) = fold
+        && let Some([expr, value, assumptions]) = over_math::reduced_join(
+            ctx,
+            &mut wiring,
+            &pieces,
+            op,
+            false,
+            &over_math::After {
+                kind: match spelled {
+                    Spelled::Never => Kind::Numeric,
+                    _ => kind,
+                },
+                simplify,
+                expand: attrs.expand,
+                assumptions: attrs.assumptions.as_deref(),
+            },
+        )?
+    {
+        wiring.set_planned(Planned {
+            expr,
+            value,
+            assumptions,
+        });
+        return Ok(wiring);
+    }
     // One reference to a math value: its entries are the operands,
     // reduced inside the value (ADR 0063).
     let mut one_value = over_math::one_value(ctx, &pieces, false);
@@ -161,15 +186,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     // (ADR 0129), not spliced into entries: reduced inside its value of
     // its live entries, as a math value's are.
     let capped = match pieces[..] {
-        [ListEntry::Ref(p)] => ctx
-            .reference_type(p)
-            .ok()
-            .flatten()
-            .is_some_and(|ty| ty.live_len().is_some())
-            .then_some(p),
+        [ListEntry::Ref(p)] => ctx.names_capped(p).map(|_| p),
         _ => None,
     };
-    one_value = one_value.or(capped);
+    one_value = capped.or(one_value);
     // A count or a median of one math value, read from the value itself.
     // A median reads it whatever kind it is (a repeat's or a sequence's
     // values, #4176): a number is its own median.
@@ -227,6 +247,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         None => spelled.of(&vec![String::new(); pieces.len()]).is_some(),
     };
     let has_expr = !(pieces.is_empty() || kind == Kind::Numeric || !over_math);
+    // A point is a tuple among them, as in a list of maths (LISTS-2.5,
+    // LISTS-2.8, #4395): `expr` holds it, and it is no number.
+    let with_point = has_expr
+        && pieces
+            .iter()
+            .any(|p| ctx.entry_kind(p) == Some(ValueKind::Point));
     let symbolic = if !has_expr {
         None
     } else {
@@ -243,7 +269,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 if let Some(opts) = read {
                     ctx.read_as(id, opts);
                 }
-                (id, over_math::numbers_post(ctx, kind, &args, post))
+                // With a point among them, no number: the engine's greatest of
+                // a number and a tuple is the number.
+                let post = if with_point {
+                    post
+                } else {
+                    over_math::numbers_post(ctx, kind, &args, post)
+                };
+                (id, post)
             }
         })
     };
@@ -290,17 +323,29 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
             let mut known = 0.0;
             let mut counts = Vec::new();
             for piece in &pieces {
+                // A boolean is no number (VALUES-1.4): a type mix, counted
+                // all the same.
+                if let ListEntry::Ref(p) = piece
+                    && ctx.ref_kind(*p) == Some(ValueKind::Boolean)
+                {
+                    let message = ctx.boolean_as_number(*p);
+                    ctx.type_mix(Some(*p), &message);
+                }
                 match piece {
                     ListEntry::Ref(p) => match ctx.items_count(*p).or_else(|| {
-                        ctx.reference_type(*p)
-                            .ok()
-                            .flatten()
-                            .is_some_and(|ty| ty.live_len().is_some())
-                            .then(|| ctx.capped_items(*p, 0).map(|(count, _)| count))
-                            .flatten()
+                        ctx.names_capped(*p)?;
+                        ctx.capped_items(*p, 0).map(|(count, _)| count)
                     }) {
                         Some(q) => counts.push(wiring.hidden(Source::reference(q))),
-                        None => known += 1.0,
+                        // A list of points, a shape's among them, counts
+                        // each point (LISTS-1.3).
+                        None => match ctx.static_points(*p) {
+                            Some(n) => known += n as f64,
+                            None => match ctx.points_count(*p) {
+                                Some(q) => counts.push(wiring.hidden(Source::reference(q))),
+                                None => known += 1.0,
+                            },
+                        },
                     },
                     _ => known += 1.0,
                 }
@@ -316,6 +361,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         }
         // Its value is the reduction inside the live value alone.
         Fold::Reduce(..) if capped.is_some() && has_expr => Wire::absent(),
+        Fold::Reduce(..) if with_point => Wire::missing(),
         Fold::Reduce(op, _) => {
             let single = pieces.len() == 1 && matches!(op, Reduction::Min | Reduction::Max);
             let max = match op {
@@ -344,7 +390,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         attrs.expand,
         expr,
     )?;
-    let value = over_math::value(&mut wiring, at.expr, numeric);
+    let value = if with_point {
+        numeric
+    } else {
+        over_math::value(&mut wiring, at.expr, numeric)
+    };
     wiring.set_planned(Planned {
         expr,
         value,

@@ -164,7 +164,7 @@ fn a_text_interface_names_value_is_text() {
 fn a_text_picked_by_a_select_is_text() {
     let doc = load(
         r#"<select name="s"><option><text name="t">hi</text></option></select>
-<p name="p1">$s[1].t.value</p>"#,
+<p name="p1">$s.t.value</p>"#,
     )
     .unwrap();
     assert_eq!(doc.rendered_text(doc.resolve_path("p1").unwrap()), "hi");

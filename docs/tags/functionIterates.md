@@ -150,13 +150,6 @@ expect:
     showsOf:
         - { name: p1, shows: "2, 4, 8" }
         - { name: p2, shows: "2, 4, 8|14|4|3" }
-expectedFailures:
-    cells:
-        ref: "#3645, #3436"
-        reason: "a functionIterates in text shows nothing, and an iterate picked by index shows as a tuple"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
 ```
 
 ```yaml case
@@ -175,12 +168,6 @@ expect:
 expectedFailures:
     js:
         ref: "#2674"
-        reason: "a literal index past a fixed end is a silent ＿"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$fi[4]"'
-    cells:
-        ref: "#3075"
         reason: "a literal index past a fixed end is a silent ＿"
         fails:
             - "after the load: p shows"
@@ -215,11 +202,10 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$fi[4]"'
     cells:
-        ref: "#3075, #3436"
-        reason: "no info, and an iterate picked by index shows as a tuple"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is given at load, for the length an input sets, and stays while the index names an item: the core's diagnostics are the compile stage's"
         fails:
-            - 'after the load: no info at "$fi[4]"'
-            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$fi[4]"'
 ```
 
 ```yaml case
@@ -448,12 +434,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "[2], [4]" }
-expectedFailures:
-    cells:
-        ref: "#3436"
-        reason: "each iteration's value is shown as a tuple of one entry"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

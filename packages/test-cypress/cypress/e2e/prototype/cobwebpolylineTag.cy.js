@@ -29,6 +29,24 @@ import { knownFailure } from "./prototype";
  * `dragInGraph` sends them.
  */
 function dragFree(kind, to, to2) {
+    // The board is drawn after the page's buttons: wait for it, and for
+    // its one free object, before reading them.
+    cy.window().should((win) => {
+        const boards = Object.values(win.JXG.boards).filter(
+            (b) => b.containerObj.isConnected,
+        );
+        expect(boards, "one board").to.have.length(1);
+        expect(
+            boards[0].objectsList.filter(
+                (o) =>
+                    o.elType === kind &&
+                    o.visPropCalc?.visible &&
+                    !o.evalVisProp("fixed") &&
+                    o.isDraggable !== false,
+            ),
+            `one free ${kind}`,
+        ).to.have.length(1);
+    });
     cy.window().then((win) => {
         const boards = Object.values(win.JXG.boards).filter(
             (b) => b.containerObj.isConnected,
@@ -101,7 +119,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "the cells core has no <componentSize> (CORE-REQUESTS row 212), drops a copied module's names from its ids (row 213), and reads a copy of a doenet: module without its moduleAttributes (row 214)",
+            "after the initial point is dragged, the correctCobwebbing answer reads Check Work where the JS core keeps Incorrect (its responses hold the vertices as one list, rows 218 and #3412); the load panic, rows 212-214 and the <and> over correctVertices are fixed (809eeffa)",
             "cobweb graded applet",
             () => {
                 const externalDoenetMLs = {
@@ -654,7 +672,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "the cells core has no <componentSize> (CORE-REQUESTS row 212) and reads a copy of a doenet: module without its moduleAttributes (row 214)",
+            "the Next button stays disabled; rows 212 and 214 are fixed, and what is left on the page is the copy's initialValueDx and numIterationsRequired, which the tutorial module doesn't declare (an error, module.undeclared)",
             "cobweb intro tutorial",
             () => {
                 const externalDoenetMLs = {

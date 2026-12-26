@@ -1,5 +1,5 @@
 its formula: cells 41 · essential 0 · constant 41 · instrs 0 · components 10
-a symbolic math at a number follows both: cells 33 · essential 6 · constant 22 · instrs 5 · components 9
+a symbolic math at a number follows both: cells 34 · essential 6 · constant 22 · instrs 6 · components 9
 an evaluation of a math input, read in a math: cells 31 · essential 8 · constant 14 · instrs 9 · components 7
 a function of several variables takes its inputs in order: cells 28 · essential 0 · constant 28 · instrs 0 · components 8
 a free symbol of the formula stays free: cells 17 · essential 0 · constant 17 · instrs 0 · components 5
@@ -7,10 +7,14 @@ a function defined by an evaluation is one formula: cells 14 · essential 0 · c
 at a symbol, an expression: cells 13 · essential 0 · constant 13 · instrs 0 · components 3
 a numeric function at a pole is an infinity: cells 21 · essential 0 · constant 21 · instrs 0 · components 8
 it simplifies or expands its value as written: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
-an evaluation of a function no formula inlines is a leaf, as inlining reads: cells 24 · essential 1 · constant 13 · instrs 10 · components 10
+an evaluation of a function no formula inlines is a leaf, as inlining reads: cells 23 · essential 1 · constant 12 · instrs 10 · components 11
 an evaluation as an answer's content: cells 45 · essential 12 · constant 20 · instrs 12 · components 6
 in a condition, an evaluation of a function no formula inlines stays refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 4
 its text and shape read back as a math's: cells 24 · essential 0 · constant 24 · instrs 0 · components 12
 formula is the function at the inputs, symbolic: cells 31 · essential 0 · constant 31 · instrs 0 · components 8
 createVectors and createIntervals change nothing: cells 21 · essential 0 · constant 21 · instrs 0 · components 6
 its input's text is read as a math's: cells 29 · essential 0 · constant 29 · instrs 0 · components 8
+a boolean or a list of booleans given to a function is a blank: cells 25 · essential 0 · constant 25 · instrs 0 · components 11
+a conditional given to a function is what it shows: cells 66 · essential 0 · constant 50 · instrs 16 · components 26
+a function or an interval given to a function is a blank, and a list of m's its maths: cells 34 · essential 0 · constant 34 · instrs 0 · components 16
+a wrong count of referenced arguments is a warning: cells 33 · essential 2 · constant 28 · instrs 3 · components 11

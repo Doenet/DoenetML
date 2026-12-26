@@ -4,8 +4,10 @@
 
 use crate::compile::api::*;
 use crate::components::define::*;
+use crate::components::values::math::level_post;
 use crate::error::{Error, Result};
-use crate::program::{Post, SymKind};
+use crate::limits::MAX_MATRIX_ENTRIES;
+use crate::program::{Post, Simplify, SymKind};
 
 component! {
     /// `<matrix>`: a math cell holding a matrix, of its `<row>`s (each a
@@ -69,9 +71,17 @@ component! {
         numRows: Value,
         numColumns: Value,
         defaultEntry: Text,
-        simplify: On,
+        simplify: Text,
+        expand: On,
+        createVectors: On,
+        createIntervals: On,
         // What a full simplify assumes (ADR 0102).
         assumptions: Math,
+        // How the text of its entries is read, a row's and a column's
+        // too (`PlanCtx::list_read_opts`), as a math list's items'.
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
     }
     children: List,
     planner: Plan(plan),
@@ -120,19 +130,24 @@ pub(crate) mod line {
     }
 }
 
-/// A size attribute: a whole literal number, None when absent; a size
-/// that follows a value would make the matrix's shape structural (ADR
-/// 0041, decision 2), which is not done.
-fn size(name: &str, source: Option<Source>) -> Result<Option<usize>> {
+/// A size attribute: a literal number, None when absent or no size a
+/// matrix has, an error at it (DIAGNOSTICS-2.8); a size that follows a
+/// value would make the matrix's shape structural (ADR 0041, decision 2),
+/// which is not done.
+fn size(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &'static str,
+    source: Option<Source>,
+) -> Result<Option<usize>> {
     match source {
         None => Ok(None),
-        Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) if v >= 0.0 && v.fract() == 0.0 => {
-            Ok(Some(v as usize))
-        }
-        Some(Source::Leaf(Leaf::Given(_) | Leaf::Const(_))) => Err(Error::BadValue {
-            attr: name.into(),
-            text: "a size is a whole number".into(),
-        }),
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Ok(super::whole_count(
+            ctx,
+            name,
+            v,
+            1..=MAX_MATRIX_ENTRIES,
+            "a whole number from 1 to 100000",
+        )),
         Some(_) => Err(Error::Unsupported(format!(
             "<matrix {name}> that follows a value: a structural matrix"
         ))),
@@ -143,8 +158,8 @@ fn size(name: &str, source: Option<Source>) -> Result<Option<usize>> {
 /// in the engine (`Post::Matrix`), filled and cut to its size.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let num_rows = size("numRows", attrs.numRows)?;
-    let num_columns = size("numColumns", attrs.numColumns)?;
+    let num_rows = size(ctx, "numRows", attrs.numRows)?;
+    let num_columns = size(ctx, "numColumns", attrs.numColumns)?;
     let default = attrs.defaultEntry.unwrap_or_else(|| "0".into());
     let mut rows: Vec<Vec<ExprId>> = Vec::new();
     let mut columns: Vec<Vec<ExprId>> = Vec::new();
@@ -173,10 +188,25 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         lines.push(line);
     }
+    // A keyword `simplify` does not take is an error at it, and the matrix
+    // is made as if it were not written (DIAGNOSTICS-2.8).
+    let written = attrs.simplify.as_deref();
+    let simplify = match level_post(written, attrs.expand) {
+        Ok(_) => written.and_then(crate::program::simplify_level),
+        Err(error) => {
+            ctx.error_not_boxing(&error);
+            None
+        }
+    }
+    .unwrap_or_default();
+    let (vectors, intervals) = (attrs.createVectors, attrs.createIntervals);
     let post = |rows: u32, cols: u32| Post::Matrix {
         rows,
         cols,
-        simplify: attrs.simplify,
+        simplify,
+        expand: attrs.expand,
+        vectors,
+        intervals,
     };
     // A `<math>` beside rows or columns is ignored; of several `<math>`
     // children, the last is used (REFERENCES-1.7). Each is a warning
@@ -190,7 +220,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else if ctx.supersedes(crate::components::ComponentType::Math) {
         ctx.warn_with(
             "doenet-w0194",
-            "A <matrix> uses one <math> child, the last one written, so the others are ignored. To make one expression from several, write it in one <math>.",
+            "A `<matrix>` uses one `<math>` child, the last one written, so the others are ignored. To make one expression from several, write it in one `<math>`.",
             &[("reason", "several".into())],
         );
     }
@@ -204,13 +234,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let [ListPiece::Reference(p) | ListPiece::Element(p)] = others[..]
     {
         let id = entry_expr(ctx, &ListEntry::Ref(p))?;
-        let mut wiring = wiring_of(id, post_of(attrs.simplify));
+        let post = Post::normalized(simplify, attrs.expand);
+        let post = match simplify {
+            // A level is applied to no shapes made first: refused rather
+            // than one of the two left out.
+            Simplify::Level(_) if vectors || intervals => {
+                return Err(Error::Unsupported(
+                    "a <matrix> of one reference with createVectors or createIntervals and a simplify short of full"
+                        .into(),
+                ));
+            }
+            _ => post.with_shapes(vectors, intervals),
+        };
+        let mut wiring = wiring_of(id, post);
         assuming(
             ctx,
             &mut wiring,
-            attrs.simplify,
+            simplify,
+            attrs.expand,
             attrs.assumptions.as_deref(),
-            (id, post_of(attrs.simplify)),
+            (id, post),
         )?;
         return Ok(wiring);
     }
@@ -254,6 +297,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         width
     });
+    if n_rows.saturating_mul(n_cols) > MAX_MATRIX_ENTRIES {
+        return Err(Error::TooLarge(format!(
+            "a <matrix> of {n_rows} rows and {n_cols} columns is larger than the core \
+             builds: more than {MAX_MATRIX_ENTRIES} entries"
+        )));
+    }
     let fill = ctx
         .entry_math(&ListEntry::Text(0, default.clone()))
         .ok_or_else(|| Error::BadValue {
@@ -270,14 +319,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         entries.push(fill);
     }
     let id = ctx.operator_expr(&entries, |texts| texts.join(", "));
-    if !ref_functions.is_empty() {
-        ctx.read_as(
-            id,
-            crate::sym::ParseOpts {
-                ref_functions,
-                ..Default::default()
-            },
-        );
+    let opts = crate::sym::ParseOpts {
+        ref_functions,
+        ..ctx.list_read_opts().unwrap_or_default()
+    };
+    if !opts.is_default() {
+        ctx.read_as(id, opts);
     }
     let post = post(n_rows as u32, n_cols as u32);
     wiring.set_planned(Planned {
@@ -291,7 +338,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     assuming(
         ctx,
         &mut wiring,
-        attrs.simplify,
+        simplify,
+        attrs.expand,
         attrs.assumptions.as_deref(),
         (id, post),
     )?;
@@ -303,21 +351,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 fn assuming(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
-    simplify: bool,
+    simplify: Simplify,
+    expand: bool,
     assumptions: Option<&[crate::dast::NodeId]>,
     held: crate::components::operators::over_math::Held,
 ) -> Result<()> {
-    let full = simplify
-        && ctx
-            .written_attr_text("simplify")
-            .and_then(|t| crate::program::simplify_level(&t))
-            == Some(crate::program::Simplify::Full);
+    let full = simplify == Simplify::Full;
     let (expr, prop) = crate::components::operators::over_math::assuming(
         ctx,
         wiring,
         assumptions,
         full.then_some(held),
-        false,
+        expand,
         Wire::absent(),
     )?;
     if full && assumptions.is_some() {
@@ -356,11 +401,6 @@ fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
 /// names, a leaf of it, unsimplified.
 fn extended(id: ExprId, _: crate::program::Post) -> Vec<Source> {
     wiring_of(id, Post::None).finish().0
-}
-
-/// A matrix's post for an expression it holds as it is.
-fn post_of(simplify: bool) -> Post {
-    if simplify { Post::Simplify } else { Post::None }
 }
 
 /// An entry as the engine reads it: a piece of text as written, math text,

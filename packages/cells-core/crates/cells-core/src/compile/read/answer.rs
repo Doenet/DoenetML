@@ -90,6 +90,10 @@ impl AwardForm {
 /// Reading the source, an `<answer>`: the attributes out of scope, each award's
 /// form and the input a reference names. Read-only; run by outlining and
 /// planning.
+/// A diagnostic of an answer's `type`: its code, its message and the
+/// values that fill its entry's blanks.
+type TypeDiagnostic = (&'static str, String, Vec<(&'static str, String)>);
+
 impl SourceReader<'_> {
     /// The type an answer's `type` names, trimmed and in any case (a case
     /// other than the type's is a warning the planner reports,
@@ -135,7 +139,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         e: ElemId,
         el: NodeId,
-    ) -> Vec<(&'static str, String)> {
+    ) -> Vec<TypeDiagnostic> {
         let Some(a) = self.dast.attr_peek(el, "type") else {
             return Vec::new();
         };
@@ -147,7 +151,11 @@ impl SourceReader<'_> {
             return Vec::new();
         }
         let Some(written) = self.written_answer_type(el) else {
-            return vec![("doenet-w0078", format!("Invalid type for answer: {raw}"))];
+            return vec![(
+                "doenet-w0078",
+                format!("Invalid type for answer: {raw}"),
+                vec![("type", raw.clone())],
+            )];
         };
         let mut out = Vec::new();
         if trimmed != lower {
@@ -156,6 +164,13 @@ impl SourceReader<'_> {
                 format!(
                     "Names are case-sensitive: write `type=\"{lower}\"`, not `type=\"{trimmed}\"`, on an `<answer>`. It is applied for now, but will be an error in a later release."
                 ),
+                vec![
+                    ("kind", "value".to_string()),
+                    ("attribute", "type".to_string()),
+                    ("suggestion", lower.clone()),
+                    ("value", trimmed.to_string()),
+                    ("componentType", "answer".to_string()),
+                ],
             ));
         }
         let input = match self.answer_inputs_kind(t, e, el) {
@@ -185,6 +200,12 @@ impl SourceReader<'_> {
                     name(input),
                     name(written),
                 ),
+                vec![
+                    ("typeWritten", trimmed.to_string()),
+                    ("input", tag.to_string()),
+                    ("inputType", name(input).to_string()),
+                    ("type", name(written).to_string()),
+                ],
             ));
         }
         out
@@ -396,15 +417,24 @@ impl SourceReader<'_> {
     }
 
     /// How math list `el` reads the text of its items (#2986): its
-    /// literal `splitSymbols` and `functionSymbols`, read; none when it
-    /// writes neither (or neither literally).
-    pub(in crate::compile) fn list_read_opts(&self, el: NodeId) -> Option<crate::sym::ParseOpts> {
-        // A list with no node (one a module's attribute made) writes none.
-        if el == NodeId::NONE {
-            return None;
-        }
+    /// literal `splitSymbols`, `functionSymbols` and
+    /// `parseScientificNotation`, read; none when it writes none (or none
+    /// literally).
+    /// `around` is what gives it the settings it writes none of (a
+    /// matrix, its rows and columns), else none.
+    pub(in crate::compile) fn list_read_opts(
+        &self,
+        el: NodeId,
+        around: NodeId,
+    ) -> Option<crate::sym::ParseOpts> {
         let d = self.dast;
-        let text = |name: &str| d.attr(el, name).and_then(|a| self.attr_text(a));
+        // A list with no node (one a module's attribute made) writes none.
+        let written = |el: NodeId, name: &str| (el != NodeId::NONE).then(|| d.attr(el, name))?;
+        let text = |name: &str| {
+            // Both read, so neither is told unread.
+            let (own, given) = (written(el, name), written(around, name));
+            own.or(given).and_then(|a| self.attr_text(a))
+        };
         let opts = crate::sym::ParseOpts {
             no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
             function_symbols: text("functionSymbols").map(|s| {
@@ -413,6 +443,8 @@ impl SourceReader<'_> {
                     .map(str::to_string)
                     .collect()
             }),
+            scientific: text("parseScientificNotation")
+                .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
             ..Default::default()
         };
         (!opts.is_default()).then_some(opts)
@@ -807,6 +839,11 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<ValueKey> {
+        // A component with no value that shows its equation (a `<line>`) is
+        // a response itself (TYPES-2.2, #4481).
+        if let Some((at, x, _)) = self.object_read(ar, t, p) {
+            return Some(ValueKey::Static(at, x, None));
+        }
         match self.ref_value_kind(ar, t, p)? {
             ValueKind::Number
             | ValueKind::Math
@@ -817,6 +854,39 @@ impl SourceReader<'_> {
         }
         if let Some((at, x, prop)) = self.value_target(ar, t, p) {
             return Some(ValueKey::Static(at, x, prop));
+        }
+        self.path_key(ar, t, p, 0).map(ValueKey::Path)
+    }
+
+    /// [`value_key`](Self::value_key) of a value a `<considerAsResponses>`
+    /// holds, where a list of maths, numbers or points is one too: one
+    /// response holding the list, whatever its length as the document runs
+    /// (answer.consider-as-responses). None for a list of texts or of
+    /// booleans, which a math doesn't hold.
+    pub(in crate::compile) fn considered_key(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ValueKey> {
+        if self.ref_value_kind(ar, t, p) != Some(ValueKind::List) {
+            return self.value_key(ar, t, p);
+        }
+        let Typed::Is(ty) = self.ref_type(ar, t, p) else {
+            return None;
+        };
+        use crate::components::PropType;
+        // Its items' type: a prop's (`vertices`), or a list tag's.
+        let item = match ty {
+            PropType::ListOf(item) => item,
+            PropType::Is(ty) => ty.list_item_type()?,
+            _ => return None,
+        };
+        if !matches!(
+            PropType::Is(item).value_kind(),
+            Some(ValueKind::Math | ValueKind::Number | ValueKind::Point)
+        ) {
+            return None;
         }
         self.path_key(ar, t, p, 0).map(ValueKey::Path)
     }
@@ -895,6 +965,40 @@ impl SourceReader<'_> {
         }
         let (at, x) = self.static_target(ar, t, p)?;
         Some((at, x, plan.prop))
+    }
+
+    /// The component with no value that shows its equation (a `<line>`) a
+    /// bare reference `p`, planned from template `t`, names, with its type:
+    /// a response of its own type, which holds its equation (TYPES-2.2,
+    /// #4481).
+    pub(in crate::compile) fn object_read(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId, ComponentType)> {
+        let (at, x, prop) = self.value_target(ar, t, p)?;
+        let ty = self.outlined(at).elems[x.index()].component_type;
+        (prop.is_none() && ty.shows_equation()).then_some((at, x, ty))
+    }
+
+    /// The component response `r` of template `t` records, where it is one
+    /// with no value ([`object_read`](Self::object_read)): the reference to
+    /// it, and its type.
+    pub(in crate::compile) fn object_response(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        r: ElemId,
+    ) -> Option<(RefId, ComponentType)> {
+        let &(p, _) = self
+            .settled
+            .value_responses
+            .iter()
+            .filter(|((at, _), _)| *at == t)
+            .flat_map(|(_, made)| made.iter())
+            .find(|&&(_, x)| x == r)?;
+        Some((p, self.object_read(ar, t, p)?.2))
     }
 
     /// Value reference `p`, planned from template `t`, as a response

@@ -2,10 +2,6 @@
     "reference/graph.mdx#8e8a2d17e1": {
         "first": "<p>"
     },
-    "reference/graph.mdx#9aa2a64eeb": {
-        "first": "<image>",
-        "cause": "PreFigure converter (oracle reference/graph.mdx:474): xml: <grid> missing"
-    },
     "reference/graph.mdx#f804fe76fa": {
         "first": "<p>"
     }

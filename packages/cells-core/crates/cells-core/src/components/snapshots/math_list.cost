@@ -4,5 +4,5 @@ maxNumber keeps the first entries: cells 11 · essential 0 · constant 11 · ins
 each entry holds its expression, a list's spliced: cells 29 · essential 0 · constant 29 · instrs 0 · components 16
 an entry is math inside math: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 a tuple, written or referenced, is one entry: cells 15 · essential 0 · constant 15 · instrs 0 · components 5
-an entry inside the value an entry holds: cells 23 · essential 0 · constant 23 · instrs 0 · components 9
+an entry inside the value an entry holds: cells 22 · essential 0 · constant 22 · instrs 0 · components 9
 mergeMathLists is an error, and the list is made without it: cells 9 · essential 0 · constant 9 · instrs 0 · components 3
