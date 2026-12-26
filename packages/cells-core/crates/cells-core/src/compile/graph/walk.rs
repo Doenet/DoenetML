@@ -570,13 +570,6 @@ impl<'c> Stamp<'c> {
             .collect();
         let shape = self.shape(members[0]);
         let same = members.iter().all(|&m| self.shape(m) == shape);
-        eprintln!(
-            "DBG {:?} {:?} {:?} same {same} lens {lens:?} own {:?}",
-            shape,
-            members,
-            ty.tag(),
-            own.map(|o| o.tag())
-        );
         let one_len = same && lens.iter().all(|&n| n == lens[0]);
         let any = shape.any_length().filter(|_| same);
         let w = match any.filter(|_| !(one_len && own == Some(ty))) {

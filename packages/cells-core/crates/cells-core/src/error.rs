@@ -831,9 +831,15 @@ pub enum Error {
     /// alone shows: fixed, or computed with no way back (#4120,
     /// ACTIONS-1.2): an error at load, boxing the action.
     #[error(
-        "this <{0}> can never act: its target can never take a change (it is fixed, or computed with no way back, as a sum of two values or a <sort>'s values are)"
+        "this <{tag}> can never act: its target{} can never take a change (it is fixed, or computed with no way back, as a sum of two values or a <sort>'s values are)",
+        target.as_ref().map(|t| format!(" `{t}`")).unwrap_or_default()
     )]
-    ActionNeverActs(String),
+    ActionNeverActs {
+        /// The action's tag.
+        tag: String,
+        /// Its target as written (`$l`), when it writes one.
+        target: Option<String>,
+    },
     /// An action the DoenetML shows can never act, for the reason given
     /// (#4120, ACTIONS-1.3, ACTIONS-1.6): an error at load, boxing it.
     #[error("this <{tag}> can never act: {why}")]
