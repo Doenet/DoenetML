@@ -382,6 +382,50 @@ pub mod boolean_input {
     }
 }
 
+pub(crate) use defaults::Defaults;
+
+mod defaults {
+    use crate::compile::api::*;
+
+    /// Which display settings of an input that holds math take its own
+    /// defaults, not written (#3630), as the current core's math, matrix and
+    /// fraction inputs.
+    #[derive(Clone, Copy)]
+    pub(crate) struct Defaults {
+        /// 10 significant digits: neither `displayDigits` nor
+        /// `displayDecimals` written.
+        digits: bool,
+        /// No small number as zero: `displaySmallAsZero` not written.
+        small_as_zero: bool,
+    }
+
+    impl Defaults {
+        /// Every one.
+        pub(crate) const ALL: Self = Defaults {
+            digits: true,
+            small_as_zero: true,
+        };
+        /// Those of the input `ctx` plans.
+        pub(crate) fn of(ctx: &mut PlanCtx<'_, '_>) -> Self {
+            let unwritten = |name| ctx.written_attr_nodes(name).is_none();
+            Defaults {
+                digits: unwritten("displayDigits") && unwritten("displayDecimals"),
+                small_as_zero: unwritten("displaySmallAsZero"),
+            }
+        }
+
+        /// Plans them at its `displayDigits` and `displaySmallAsZero`.
+        pub(crate) fn plan(self, wiring: &mut ElemWiring, digits: Port, small: Port) {
+            if self.digits {
+                wiring.set_planned([(digits, Wire::constant(10.0))]);
+            }
+            if self.small_as_zero {
+                wiring.set_planned([(small, Wire::constant(0.0))]);
+            }
+        }
+    }
+}
+
 /// `<choice>`: one option of a `<choiceInput>`.
 pub mod choice {
     use super::*;
@@ -472,7 +516,7 @@ pub mod choice {
             feedbackCodes: Text,
         }
         actions { disableIfWrong: disable_if_wrong, submitChoice: submit_choice }
-        params { SELECTED_RANK, DISABLED, SUBMITTED_RANK }
+        params { SELECTED_RANK, DISABLED, SUBMITTED_RANK, CHOSEN }
         planner: Plan(plan),
     }
 
@@ -578,6 +622,25 @@ pub mod choice {
                     // A `preSelect` choice starts chosen
                     // (choiceInput.preselect, #3693), ranked by its place
                     // among those written so.
+                    // The one its input's `preselectChoice` names starts
+                    // chosen, until the reader chooses (INTERACTION-1.1).
+                    None if input.is_some_and(super::choice_input::preselects_multiple) => {
+                        let named = ctx
+                            .ancestor_prop(
+                                |ty| matches!(ty.response(), Some(ResponseKind::Index(_))),
+                                "preselected",
+                            )
+                            .flatten()
+                            .unwrap_or(Source::constant(0.0));
+                        let named = wiring.hidden(named);
+                        let place = wiring.hidden(Source::constant(k as f64));
+                        let is_named =
+                            wiring.hidden(Source::computed(OpSpec::Eq, vec![named, place]));
+                        let chosen = wiring.param(param::CHOSEN, 0.0);
+                        let held = wiring.hidden_wire(Wire::param(param::SELECTED_RANK, 0.0));
+                        Source::vector(crate::program::VecOp::Follow, vec![chosen, is_named, held])
+                            .into()
+                    }
                     None => {
                         let start =
                             input.map_or(0.0, |r| super::choice_input::preselect_rank(r, k));
