@@ -36,8 +36,8 @@ what they are matched to. Its answer key is written in either of two ways, which
 - a `<match>` holding premises and one response: each of its premises is correctly matched to that
   response (many to one). A premise or a response belongs to the match it is written in, however it
   got there: written directly, or made by a `<repeat>`, a `<group>`, a `<conditionalContent>` or a
-  reference inside it. A premise or a response written outside every match, an extend of one inside
-  a match among them, is in no match;
+  reference inside it. A premise or a response written outside every match is in no match, even an
+  extend of one that is inside a match;
 - a premise's `matches`, which names its correct responses (`matches="$jack $heart"`).
 
 A response that is no premise's correct response is a distractor, and so is one in a `<match>` with
@@ -121,7 +121,7 @@ it (SAVING-2.1). In a container with section-wide check work, the matching is on
 its button submits, weighted by its `weight`.
 
 ```yaml case
-name: nothing matched earns no credit, even with a distractor premise; it is weighed in its section
+name: nothing matched earns no credit, even with a distractor premise; it is weighted in its section
 doenetML: |
     <section name="s" sectionWideCheckWork>
         <matching name="m" weight="2">
@@ -205,14 +205,15 @@ expectedFailures:
 
 ### matching.diagnostics: a matching with nothing to match, and a key that can't be honored as written, are warnings
 
-**Statement.** Each of these is a warning (DIAGNOSTICS-2.1), at the tag where it is written
+**Statement.** Each of these is a warning (DIAGNOSTICS-2.1), at the text that causes it
 (DIAGNOSTICS-2.4):
 
 - a matching with no premise, or with no response, at the matching;
-- a premise whose `matches` names something that is no response of its matching, at the premise:
-  that reference is ignored;
+- a premise whose `matches` names something that is no response of its matching, at the premise
+  or its `matches` attribute, never the whole matching: that reference is ignored;
 - a premise with more than one correct response in a matching without `allowMultipleMatches`, at
-  the premise: only its first correct response is kept;
+  the premise or its `matches` attribute, never the whole matching: only its first correct response
+  is kept;
 - a `<match>` with more than one response, at the match: the first is the match for its premises,
   and the rest are distractors;
 - a `<match>` inside another `<match>`, at the inner one: its premises and response go together,
@@ -230,34 +231,30 @@ expect:
 ```
 
 ```yaml case
-name: a key that can't be honored as written is a warning at the premise or the match
+name: a match with more than one response, or inside another match, is a warning at that match
 doenetML: |
-    <matching><label>a</label><premise matches="$p2">a</premise><premise name="p2">b</premise><response>c</response></matching>
-    <matching><label>b</label><premise matches="$r1 $r2">a</premise><response name="r1">1</response><response name="r2">2</response></matching>
-    <matching><label>c</label><match><premise>a</premise><response>1</response><response>2</response></match></matching>
-    <matching><label>d</label><match><premise>p1</premise><response>r1</response><match><premise>p2</premise><response>r2</response></match></match></matching>
+    <matching><label>a</label><match><premise>a</premise><response>1</response><response>2</response></match></matching>
+    <matching><label>b</label><match><premise>p1</premise><response>r1</response><match><premise>p2</premise><response>r2</response></match></match></matching>
 expect:
     diagnostics:
-        - { level: warning, marks: '<premise matches="$p2">a</premise>', code: doenet-w0229 }
-        - { level: warning, marks: '<premise matches="$r1 $r2">a</premise>', code: doenet-w0230 }
         - { level: warning, marks: "<match><premise>a</premise><response>1</response><response>2</response></match>", code: doenet-w0231 }
         - { level: warning, marks: "<match><premise>p2</premise><response>r2</response></match>", code: doenet-w0240 }
 expectedFailures:
     cells:
         ref: "#4909"
-        reason: "the warnings are at the matching, and a match in a match has none"
+        reason: "the warning is at the matching, and a match in a match has none"
         fails:
-            - 'after the load: no warning at "<premise matches=\"$p2\">a</premise>"'
-            - 'after the load: no warning at "<premise matches=\"$r1 $r2\">a</premise>"'
             - 'after the load: no warning at "<match><premise>a</premise><response>1</response><response>2</response></match>"'
             - 'after the load: no warning at "<match><premise>p2</premise><response>r2</response></match>"'
-            - 'after the load: unexpected warning doenet-w0229 at "<matching><label>a</label>'
-            - 'after the load: unexpected warning doenet-w0230 at "<matching><label>b</label>'
-            - 'after the load: unexpected warning doenet-w0231 at "<matching><label>c</label>'
+            - 'after the load: unexpected warning doenet-w0231 at "<matching><label>a</label>'
 ```
 
 ## Open items
 
+- **Where a warning about a premise's `matches` is marked**: not stated beyond the premise or its
+  `matches` attribute, never the whole matching. Either is the text that causes it
+  (DIAGNOSTICS-2.4). The JavaScript core marks the premise, the cells core the whole matching
+  (#4909), so no case checks these two warnings.
 - **A bare reference to a matching, `$m`**: not stated. The JavaScript core shows its children, the
   cells core an error.
 - **Every premise hidden**: not stated. The JavaScript core warns (`w0241`), the cells core doesn't.

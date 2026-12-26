@@ -28,7 +28,8 @@ by character.
 ### codeEditor.value: a code editor holds a text, its `prefill` or its content as written, or the empty text
 
 **Statement.** A `<codeEditor>` bound to nothing holds a text: what the reader entered, starting
-from its `prefill`, kept as written, spaces included, or the empty text with neither. What the
+from its `prefill` or its content (codeEditor.content), kept as written, spaces included, or from
+the empty text with neither. What the
 reader types is `$ce.immediateValue`, and becomes `$ce` and `$ce.value` when entered
 (INTERACTION-1.8). A reload keeps what was entered (SAVING-2.1).
 
@@ -76,7 +77,9 @@ doenetML: |
         <text name="t1">hello</text> <text>there</text>
         <p name="p1">More</p>
     </codeEditor>
-    <codeEditor name="sel"><selectFromSequence/></codeEditor>
+    <codeEditor name="sel">
+        <selectFromSequence/>
+    </codeEditor>
 expect:
     references:
         - { ref: $ce, value: "<text name=\"t1\">hello</text> <text>there</text>\n<p name=\"p1\">More</p>\n" }
@@ -192,5 +195,8 @@ expectedFailures:
   either, and the cells core has neither property.
 - **The results panel** (`showResults`, `resultsLocation`) and what it renders: not checked;
   `renders` doesn't describe a code editor.
-- **The variants of its content**: a `<selectFromSequence>` in its content adds no variants to
-  the document on the JavaScript core; not stated.
+- **The variants of its content**: not stated. A `<selectFromSequence>` in its content adds no
+  variants to the document on the JavaScript core.
+- **A newline after content written on one line**: not stated.
+  `<codeEditor><selectFromSequence/></codeEditor>` holds `<selectFromSequence/>` and a newline on
+  both cores, though no newline is written.

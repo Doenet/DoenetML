@@ -34,8 +34,8 @@ properties: `shows` doesn't read the card sort itself alike on the two cores.
 reader never sees, is its `<pile>`s: the cards in a pile belong together, and a card written outside
 every pile belongs in a pile by itself. A card belongs to the pile it is written in, however it got
 there: written directly, or made by a `<repeat>`, a `<group>`, a `<conditionalContent>` or a
-reference inside it. A card written outside every pile, an extend of one inside a pile among them,
-belongs alone. The key has exactly one correct sorting. Two cards with the same text are still two
+reference inside it. A card written outside every pile belongs alone, even an extend of one that is
+inside a pile. The key has exactly one correct sorting. Two cards with the same text are still two
 cards, graded apart. A hidden card takes no part: it isn't shown, can't be moved, and is left out
 of the key and the credit; it keeps its pile, and is back in it when it is shown again.
 

@@ -110,8 +110,8 @@ steps:
 
 ### matchesPattern.options: `allowPermutations`, `allowImplicitIdentities`, `requireNumericMatches`, `requireVariableMatches` and `excludeMatches` say what matches
 
-**Statement.** The attributes below say what counts as a match, each `false` unless written but
-`allowPermutations`:
+**Statement.** The attributes below say what counts as a match. Each is `false` unless written,
+except `allowPermutations`:
 
 - `allowPermutations` (`true` unless written `false`): the terms of a sum and the factors of a
   product match in any order, so `()x+()` matches `y+2x`; with `false`, only in the pattern's
@@ -206,7 +206,7 @@ nothing else is: every other symbol, and a blank `()`, must appear as written. A
 stands in more than one place must match the same math in each, so `sin(a)^2+cos(a)^2` with
 `parameters="a"` matches `\sin(3t)^2+\cos(3t)^2` but not `\sin(x)^2+\cos(y)^2`. A name of a
 function can be a parameter (`f(x)+f(y)` matches `\sin(x)+\sin(y)`), and so can a subscripted
-variable (`x_1`), apart from its base. `patternMatches` lists what each parameter matched, in the
+variable (`x_1`), as a parameter apart from its base `x`. `patternMatches` lists what each parameter matched, in the
 order the parameters are named; a name listed twice is one parameter, at its first place. A
 pattern or parameters read from a reference are followed as they change.
 
@@ -350,9 +350,10 @@ steps:
   `y = () + () + ()` matches with the `y` on either side, but both cores match only the side it is
   written on: `x^2+3x+1=y` doesn't match it, though an inequality written the other way round
   does (matchesPattern.value).
-- **The entry names `patternMatch1`, `patternMatch2`, …**: PROPERTIES-1.5's, as deprecated names
-  for `patternMatches[1]`, …; the JavaScript core reads them with no warning (#3446), the cells core
-  not at all. The reference page's example uses `$mp.patternMatch1`.
+- **The entry names `patternMatch1`, `patternMatch2`, …**: PROPERTIES-1.5 makes them deprecated
+  names for `patternMatches[1]`, …; the JavaScript core reads them with no warning (#3446), the
+  cells core not at all. Whether the reference page's example, which uses `$mp.patternMatch1`,
+  should change is not stated.
 - **The compare attributes a matchesPattern takes** (`symbolicEquality`, `allowedErrorInNumbers`,
   `caseInsensitiveMatch`, …): what each does, if anything, is not stated.
 - **The level of a missing parameter while it comes from a reference** (an info, DIAGNOSTICS-2.2,
