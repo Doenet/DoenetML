@@ -253,6 +253,18 @@ expect:
 ```
 
 ```yaml case
+name: a math made from a math with a name, from an entry of a collect and from the entry's value has the value, and a point made from a point in a graph is a point
+doenetML: |
+    <math name="m">1.5</math><section name="s"><math renderMode="display">2</math></section>
+    <collect componentType="math" from="$s" name="c"/>
+    <p name="p">[<math name="named" extend="$m"/>] $named [<math extend="$c[1]"/>] [<math extend="$c[1].value"/>]</p>
+    <graph name="g"><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph>
+expect:
+    showsOf: [{ name: p, shows: "[1.5] 1.5 [2] [2]" }]
+    renders: { P: { kind: point, coords: [1, 2] }, Q: { kind: point, coords: [1, 2] } }
+```
+
+```yaml case
 name: each kind of tag made from what a case holds is missing, with an info, while the case isn't shown, unlike the tag written empty
 doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><number name="n">2</number><text name="t">a</text><boolean name="B">true</boolean><point name="P">(3,4)</point></case></conditionalContent></setup>
@@ -543,6 +555,111 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] x + 2 z + 8 and x x x + 2 z + 8 and x x + 2 z + 8 and x" } }
 ```
 
+```yaml case
+name: in a paragraph, fixed or not, the two forms of a reference to each kind of value and to a property agree, before and after the source is hidden
+doenetML: |
+    <booleanInput name="h"/>
+    <setup><math name="m" displayDigits="5" hide="$h">1.23456789</math><number name="n" displayDigits="5">1.23456789</number><text name="t" hide="$h">hi</text><boolean name="b">true</boolean><point name="P">(1,2)</point></setup>
+    <p name="a">$m|$n|$t|$b|$m.value|$n.value|$P.x</p>
+    <p name="a2"><math extend="$m"/>|<number extend="$n"/>|<text extend="$t"/>|<boolean extend="$b"/>|<math extend="$m.value"/>|<number extend="$n.value"/>|<math extend="$P.x"/></p>
+    <p name="f" fixed>$m|$n|$t|$b|$m.value|$n.value|$P.x</p>
+    <p name="f2" fixed><math extend="$m"/>|<number extend="$n"/>|<text extend="$t"/>|<boolean extend="$b"/>|<math extend="$m.value"/>|<number extend="$n.value"/>|<math extend="$P.x"/></p>
+expect: { showsOf: [{ name: a, shows: "1.2346|1.2346|hi|true|1.2346|1.2346|1" }, { name: a2, shows: "1.2346|1.2346|hi|true|1.2346|1.2346|1" }, { name: f, shows: "1.2346|1.2346|hi|true|1.2346|1.2346|1" }, { name: f2, shows: "1.2346|1.2346|hi|true|1.2346|1.2346|1" }] }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { showsOf: [{ name: a, shows: "|1.2346||true|1.2346|1.2346|1" }, { name: a2, shows: "|1.2346||true|1.2346|1.2346|1" }, { name: f, shows: "|1.2346||true|1.2346|1.2346|1" }, { name: f2, shows: "|1.2346||true|1.2346|1.2346|1" }] }
+```
+
+```yaml case
+name: in a text, the two forms of a reference to each kind of value and to a property agree, before and after the source is hidden
+doenetML: |
+    <booleanInput name="h"/>
+    <setup><math name="m" displayDigits="5" hide="$h">1.23456789</math><number name="n" displayDigits="5">1.23456789</number><text name="t" hide="$h">hi</text><boolean name="b">true</boolean><point name="P">(1,2)</point></setup>
+    <p name="a"><text>$m!</text>|<text>$n!</text>|<text>$t!</text>|<text>$b!</text>|<text>$P.x!</text></p>
+    <p name="a2"><text><math extend="$m"/>!</text>|<text><number extend="$n"/>!</text>|<text><text extend="$t"/>!</text>|<text><boolean extend="$b"/>!</text>|<text><math extend="$P.x"/>!</text></p>
+    <p name="v"><text>$m.value!</text>|<text>$n.value!</text></p>
+    <p name="v2"><text><math extend="$m.value"/>!</text>|<text><number extend="$n.value"/>!</text></p>
+    <p name="k">[$t]</p>
+expect: { showsOf: [{ name: k, shows: "[hi]" }, { name: a, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: a2, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: v, shows: "1.2346!|1.2346!" }, { name: v2, shows: "1.2346!|1.2346!" }] }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { showsOf: [{ name: k, shows: "[]" }, { name: a, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: a2, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: v, shows: "1.2346!|1.2346!" }, { name: v2, shows: "1.2346!|1.2346!" }] }
+expectedFailures:
+    cells:
+        ref: "#4915"
+        reason: "a value read from a property is written at every digit bare, and with the default rounding on the tag"
+        fails:
+            - 'after the load: v shows'
+            - 'after the load: v2 shows'
+            - 'after step 1 (setBoolean): v shows'
+            - 'after step 1 (setBoolean): v2 shows'
+```
+
+```yaml case
+name: in a math, the two forms of a reference to each kind of value and to a property agree, before and after the source is hidden
+doenetML: |
+    <booleanInput name="h"/>
+    <setup><math name="m" displayDigits="5" hide="$h">1.23456789</math><number name="n" displayDigits="5">1.23456789</number><text name="t" hide="$h">hi</text><boolean name="b">true</boolean><point name="P">(1,2)</point></setup>
+    <p name="a"><math>$m+1</math>|<math>$n+1</math>|<math>$t+1</math>|<math>$m.value+1</math>|<math>$n.value+1</math>|<math>$P.x+1</math></p>
+    <p name="a2"><math><math extend="$m"/>+1</math>|<math><number extend="$n"/>+1</math>|<math><text extend="$t"/>+1</math>|<math><math extend="$m.value"/>+1</math>|<math><number extend="$n.value"/>+1</math>|<math><math extend="$P.x"/>+1</math></p>
+    <p name="b1"><math>$b+1</math></p>
+    <p name="b2"><math><boolean extend="$b"/>+1</math></p>
+    <p name="k">[$t]</p>
+expect: { showsOf: [{ name: k, shows: "[hi]" }, { name: a, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: a2, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: b1, shows: "＿ + 1" }, { name: b2, shows: "＿ + 1" }], diagnostics: [{ level: warning, marks: "$b" }, { level: warning, marks: '<boolean extend="$b"/>' }] }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { showsOf: [{ name: k, shows: "[]" }, { name: a, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: a2, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: b1, shows: "＿ + 1" }, { name: b2, shows: "＿ + 1" }], diagnostics: [{ level: warning, marks: "$b" }, { level: warning, marks: '<boolean extend="$b"/>' }] }
+```
+
+```yaml case
+name: in an answer with no input, a reference in a condition and the extend written out are the same responses, and one marked as the response is the only one
+principle: [ANSWERS-2.1]
+doenetML: |
+    <mathInput name="mi"/><textInput name="ti"/>
+    <answer name="a"><award><when>$mi = x and $ti = hello</when></award></answer>
+    <answer name="b"><award><when><math extend="$mi"/> = x and <text extend="$ti"/> = hello</when></award></answer>
+    <answer name="c"><award><when><math extend="$mi" isResponse/> = x and $ti = hello</when></award></answer>
+    <p name="p">$a.numResponses $a.creditAchieved|$b.numResponses $b.creditAchieved|$c.numResponses $c.creditAchieved</p>
+    <p name="q">$a.submittedResponses|$b.submittedResponses|$c.submittedResponses</p>
+expect: { showsOf: [{ name: p, shows: "2 0|2 0|1 0" }] }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { showsOf: [{ name: p, shows: "2 0|2 0|1 0" }] }
+    - do: typeText
+      name: ti
+      value: hello
+      expect: { showsOf: [{ name: p, shows: "2 0|2 0|1 0" }] }
+    - do: submit
+      name: a
+      expect: { showsOf: [{ name: p, shows: "2 1|2 0|1 0" }] }
+    - do: submit
+      name: b
+      expect: { showsOf: [{ name: p, shows: "2 1|2 1|1 0" }] }
+    - do: submit
+      name: c
+      expect: { showsOf: [{ name: p, shows: "2 1|2 1|1 1" }, { name: q, shows: "x, hello|x, hello|x" }] }
+expectedFailures:
+    cells:
+        ref: "#4916"
+        reason: "an extend written out is not counted as a response"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (submit): p shows'
+            - 'after step 4 (submit): p shows'
+            - 'after step 5 (submit): p shows'
+            - 'after step 5 (submit): q shows'
+```
+
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
 
 **Rule.** One meaning per place:
@@ -789,6 +906,53 @@ doenetML: |
     <setup><group name="g"><math>2</math></group><conditionalContent name="cc"><case condition="true"><math>3</math></case></conditionalContent><group name="g2"><point>(1,2)</point><math>1</math></group></setup>
     <p><number>$g</number>|<math>$g+1</math>|<number>$cc</number></p><p>$g2</p>
 expect: { shows: "2|2 + 1|3 (1, 2)1" }
+```
+
+```yaml case
+name: extends of a group and of the paragraph around it, and extends of those, follow a sequence in the group whose length is an input
+doenetML: |
+    <p name="p1"><group name="g"><sequence type="letters" from="a" length="$n"/></group></p><mathInput name="n" prefill="0"/>
+    <p name="p2"><group name="g2" extend="$g"/></p>
+    <p name="p3" extend="$p1"/>
+    <p name="p4"><group extend="$g2"/></p>
+    <p name="p5" extend="$p3"/>
+expect: { showsOf: [{ name: p1, shows: "" }, { name: p2, shows: "" }, { name: p3, shows: "" }, { name: p4, shows: "" }, { name: p5, shows: "" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p1, shows: "a, b" }, { name: p2, shows: "a, b" }, { name: p3, shows: "a, b" }, { name: p4, shows: "a, b" }, { name: p5, shows: "a, b" }] } }
+    - { do: typeMath, name: n, value: "5", expect: { showsOf: [{ name: p1, shows: "a, b, c, d, e" }, { name: p2, shows: "a, b, c, d, e" }, { name: p3, shows: "a, b, c, d, e" }, { name: p4, shows: "a, b, c, d, e" }, { name: p5, shows: "a, b, c, d, e" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p1, shows: "a" }, { name: p2, shows: "a" }, { name: p3, shows: "a" }, { name: p4, shows: "a" }, { name: p5, shows: "a" }] } }
+    - { do: typeMath, name: n, value: "6", expect: { showsOf: [{ name: p1, shows: "a, b, c, d, e, f" }, { name: p2, shows: "a, b, c, d, e, f" }, { name: p3, shows: "a, b, c, d, e, f" }, { name: p4, shows: "a, b, c, d, e, f" }, { name: p5, shows: "a, b, c, d, e, f" }] } }
+```
+
+```yaml case
+name: a reference to a math input is its value, as a math made from it is, and a math input made from it is an input
+doenetML: <mathInput name="mi" prefill="x+x"/><p name="p">$mi|<math extend="$mi"/>|<math extend="$mi" simplify/>|<mathInput extend="$mi"/></p>
+expect: { showsOf: [{ name: p, shows: "x + x|x + x|2 x|[x + x]" }] }
+```
+
+```yaml case
+name: a reference to a collect or a group of inputs, to a repeat, or to its iteration is inputs; one to an input named in an iteration is its value
+doenetML: |
+    <group name="g"><mathInput prefill="x"/><mathInput prefill="y"/></group>
+    <p><collect componentType="mathInput" from="$g" name="col"/></p><p name="a">$col</p><p name="b">$g</p>
+    <repeat name="r" for="x y" valueName="v"><mathInput name="mi" prefill="$v"/></repeat>
+    <p name="c">$r</p><p name="d">$r[1]$r[2]</p><p name="e">$r[1].mi$r[2].mi</p>
+expect: { showsOf: [{ name: a, shows: "[x], [y]" }, { name: b, shows: "[x][y]" }, { name: c, shows: "[x], [y]" }, { name: d, shows: "[x][y]" }, { name: e, shows: "xy" }] }
+```
+
+```yaml case
+name: a reference to a repeat whose middle iteration holds a repeat shows every point in order, with commas, as that one grows, empties and shrinks
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <setup><repeat name="g" for="0 1 9" valueName="k"><conditionalContent><case condition="$k=1"><repeatForSequence length="$n" valueName="v"><point>($v,1)</point></repeatForSequence></case><else><point>($k,$k)</point></else></conditionalContent></repeat></setup>
+    <p name="p">$g</p>
+expect: { showsOf: [{ name: p, shows: "(0,0), (1,1), (9,9)" }] }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "(0,0), (1,1), (2,1), (3,1), (9,9)" }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "(0,0), (9,9)" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "(0,0), (1,1), (2,1), (9,9)" }] } }
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "(0,0), (1,1), (2,1), (3,1), (4,1), (9,9)" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "(0,0), (1,1), (9,9)" }] } }
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -1647,6 +1811,44 @@ steps:
               C: { coords: [6, -8] }
 ```
 
+```yaml case
+name: a vector extending a displacement, and an extend of that vector, share one tail of their own
+doenetML: |
+    <graph><vector name="v" tail="(1,2)" head="(3,5)"/></graph>
+    <graph><vector name="d1" extend="$v.displacement"/></graph>
+    <graph><vector name="d2" extend="$d1"/></graph>
+expect: { renders: { v: { tail: [1, 2], head: [3, 5] }, d1: { tail: [0, 0], head: [2, 3] }, d2: { tail: [0, 0], head: [2, 3] } } }
+steps:
+    - { do: drag, name: v, part: whole, to: [[-4, 6], [-2, 9]], expect: { renders: { v: { tail: [-4, 6], head: [-2, 9] }, d1: { tail: [0, 0], head: [2, 3] }, d2: { tail: [0, 0], head: [2, 3] } } } }
+    - { do: drag, name: v, part: head, to: [1, 5], expect: { renders: { d1: { tail: [0, 0], head: [5, -1] }, d2: { tail: [0, 0], head: [5, -1] } } } }
+    - { do: drag, name: d1, part: whole, to: [[5, 0], [10, -1]], expect: { renders: { v: { tail: [-4, 6], head: [1, 5] }, d1: { tail: [5, 0], head: [10, -1] }, d2: { tail: [5, 0], head: [10, -1] } } } }
+    - { do: drag, name: d2, part: head, to: [1, 6], expect: { renders: { v: { tail: [-4, 6], head: [-8, 12] }, d1: { tail: [5, 0], head: [1, 6] }, d2: { tail: [5, 0], head: [1, 6] } } } }
+    - { do: drag, name: d2, part: whole, to: [[-5, -2], [-9, 4]], expect: { renders: { v: { tail: [-4, 6], head: [-8, 12] }, d1: { tail: [-5, -2], head: [-9, 4] }, d2: { tail: [-5, -2], head: [-9, 4] } } } }
+    - { do: drag, name: v, part: head, to: [1, 6], expect: { renders: { v: { tail: [-4, 6], head: [1, 6] }, d1: { tail: [-5, -2], head: [0, -2] }, d2: { tail: [-5, -2], head: [0, -2] } } } }
+```
+
+```yaml case
+name: a problem that reads its own credit and another problem's answer, and its extend, share answers, right and wrong
+doenetML: |
+    <mathInput name="mi" prefill="p"/><answer name="a0">x</answer>
+    <problem name="p1"><answer name="ans">y</answer><p name="q">$p1.creditAchieved $mi $p2.ans.creditAchieved</p></problem>
+    <problem name="p2"><answer name="ans">z</answer><p name="q">$p2.creditAchieved $mi $p1.ans.creditAchieved</p></problem>
+    <problem name="p3" extend="$p1"/><problem name="p4" extend="$p2"/>
+    <p name="j">$a0.justSubmitted $p1.ans.justSubmitted $p2.ans.justSubmitted $p3.ans.justSubmitted $p4.ans.justSubmitted</p>
+    <p name="c">$a0.creditAchieved|$p1.ans.currentResponse $p3.ans.currentResponse|$p2.ans.currentResponse $p4.ans.currentResponse</p>
+expect: { showsOf: [{ name: p1.q, shows: "0 p 0" }, { name: p2.q, shows: "0 p 0" }, { name: p3.q, shows: "0 p 0" }, { name: p4.q, shows: "0 p 0" }, { name: j, shows: "false false false false false" }, { name: c, shows: "0|＿ ＿|＿ ＿" }] }
+steps:
+    - { do: typeMath, name: a0, value: x, expect: {} }
+    - { do: submit, name: a0, expect: { showsOf: [{ name: p1.q, shows: "0 p 0" }, { name: p2.q, shows: "0 p 0" }, { name: p3.q, shows: "0 p 0" }, { name: p4.q, shows: "0 p 0" }, { name: j, shows: "true false false false false" }, { name: c, shows: "1|＿ ＿|＿ ＿" }] } }
+    - { do: typeMath, name: p1.ans, value: y, expect: { showsOf: [{ name: c, shows: "1|y y|＿ ＿" }] } }
+    - { do: submit, name: p1.ans, expect: { showsOf: [{ name: p1.q, shows: "1 p 0" }, { name: p2.q, shows: "0 p 1" }, { name: p3.q, shows: "1 p 0" }, { name: p4.q, shows: "0 p 1" }, { name: j, shows: "true true false true false" }] } }
+    - { do: typeMath, name: p4.ans, value: z, expect: { showsOf: [{ name: c, shows: "1|y y|z z" }] } }
+    - { do: submit, name: p4.ans, expect: { showsOf: [{ name: p1.q, shows: "1 p 1" }, { name: p2.q, shows: "1 p 1" }, { name: p3.q, shows: "1 p 1" }, { name: p4.q, shows: "1 p 1" }, { name: j, shows: "true true true true true" }] } }
+    - { do: typeMath, name: p3.ans, value: a, expect: { showsOf: [{ name: c, shows: "1|a a|z z" }, { name: j, shows: "true false true false true" }] } }
+    - { do: submit, name: p3.ans, expect: { showsOf: [{ name: p1.q, shows: "0 p 1" }, { name: p2.q, shows: "1 p 0" }, { name: p3.q, shows: "0 p 1" }, { name: p4.q, shows: "1 p 0" }, { name: j, shows: "true true true true true" }] } }
+    - { do: typeMath, name: mi, value: q, expect: { showsOf: [{ name: p1.q, shows: "0 q 1" }, { name: p2.q, shows: "1 q 0" }, { name: p3.q, shows: "0 q 1" }, { name: p4.q, shows: "1 q 0" }] } }
+```
+
 ## What an extend may change
 
 ### REFERENCES-1.5: an attribute written on an extend replaces the source's; the rest come from the source
@@ -2092,6 +2294,32 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "disabled"'
 ```
 
+```yaml case
+name: along a chain of extends each link's own displayBlanks wins
+doenetML: |
+    <p name="p"><math name="a" displayBlanks="false">2+()+5</math>|<math name="b" extend="$a"/>|<math name="c" extend="$b" displayBlanks="true"/>|<math name="d" extend="$c"/>|<math extend="$d" displayBlanks="false"/></p>
+expect: { showsOf: [{ name: p, shows: "2 + + 5|2 + + 5|2 + ＿ + 5|2 + ＿ + 5|2 + + 5" }] }
+```
+
+```yaml case
+name: digits and decimals written on a tag made from a line, its points, a point of it or a coordinate are the tag's own, and what is read from the tag has them
+doenetML: |
+    <graph><line name="l" through="(3.92639372,9.8293629453) (0.9060742037,32.93520806203104)" displayDigits="2"/><line name="k" extend="$l" displayDecimals="4"/></graph>
+    <p name="a">$l.points[1].coords|$l.points[1].x|$l.points[1].xs[2]|$l.points[1]|$l.points</p>
+    <p name="b"><math extend="$l.points[1].coords" displayDecimals="4"/>|<number extend="$l.points[1].x" displayDecimals="4"/>|<number extend="$l.points[1].xs[2]" displayDecimals="4"/>|<point extend="$l.points[1]" displayDecimals="4"/>|<list extend="$l.points" displayDecimals="4"/></p>
+    <p name="c">$k.points[1].coords|$k.points[1].x|$k.points[1].xs[2]|$k.points[1]|$k.points|$k.latex</p>
+expect: { showsOf: [{ name: a, shows: "(3.9, 9.8)|3.9|9.8|(3.9, 9.8)|(3.9, 9.8), (0.91, 33)" }, { name: b, shows: "(3.9264, 9.8294)|3.9264|9.8294|(3.9264, 9.8294)|(3.9264, 9.8294), (0.9061, 32.9352)" }, { name: c, shows: "(3.9264, 9.8294)|3.9264|9.8294|(3.9264, 9.8294)|(3.9264, 9.8294), (0.9061, 32.9352)|0 = -23.1058 x - 3.0203 y + 120.4105" }] }
+```
+
+```yaml case
+name: a math's extend has its simplify, one written on it is its own, and a math named in either is as it is written
+doenetML: |
+    <math name="m" simplify><math name="s">x</math>+x</math>
+    <p name="p">$m|<math name="m1" extend="$m"/>|<math name="m2" extend="$m" simplify="false"/></p>
+    <p name="q">$m1.s|$m2.s|<math extend="$m1.s"/>|<math extend="$m2.s"/></p>
+expect: { showsOf: [{ name: p, shows: "2 x|2 x|x + x" }, { name: q, shows: "x|x|x|x" }] }
+```
+
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,
@@ -2166,6 +2394,144 @@ expect: { shows: a ab }
 name: entries inside a list's extend come after the source's, and are its own
 doenetML: <list name="l">1 2</list><p><list name="e" extend="$l">3 4</list></p><p>$l.numItems $e.numItems</p>
 expect: { shows: "1, 2 1, 2, 3, 4 2 4" }
+```
+
+```yaml case
+name: a vector added inside a graph's extend is there alone, and the graph's point is dragged through either
+doenetML: |
+    <graph name="g1"><point name="P">(1,2)</point></graph>
+    <graph name="g2" extend="$g1"><vector name="v">(4,5)</vector></graph>
+    <p name="p"><math extend="$P"/> <math extend="$g2.P"/> <math extend="$v"/></p>
+expect:
+    shows: "[graph: point] [graph: point, vector] (1, 2) (1, 2) (4, 5)"
+    renders: { g2.P: { coords: [1, 2] }, v: { tail: [0, 0], head: [4, 5] } }
+steps:
+    - { do: drag, name: P, to: [3, 5], expect: { showsOf: [{ name: p, shows: "(3, 5) (3, 5) (4, 5)" }], renders: { g2.P: { coords: [3, 5] } } } }
+    - { do: drag, name: v, part: head, to: [8, 7], expect: { showsOf: [{ name: p, shows: "(3, 5) (3, 5) (8, 7)" }] } }
+    - { do: drag, name: g2.P, to: [2, 1], expect: { showsOf: [{ name: p, shows: "(2, 1) (2, 1) (8, 7)" }], renders: { P: { coords: [2, 1] } } } }
+```
+
+```yaml case
+name: a vector added inside a group's extend is there alone, and the group's point is dragged through either
+doenetML: |
+    <graph><group name="g1"><point name="P">(1,2)</point></group></graph>
+    <graph><group name="g2" extend="$g1"><vector name="v">(4,5)</vector></group></graph>
+    <p name="p"><math extend="$P"/> <math extend="$g2.P"/> <math extend="$v"/></p>
+expect:
+    shows: "[graph: point] [graph: point, vector] (1, 2) (1, 2) (4, 5)"
+steps:
+    - { do: drag, name: P, to: [3, 5], expect: { showsOf: [{ name: p, shows: "(3, 5) (3, 5) (4, 5)" }], renders: { g2.P: { coords: [3, 5] } } } }
+    - { do: drag, name: v, part: head, to: [8, 7], expect: { showsOf: [{ name: p, shows: "(3, 5) (3, 5) (8, 7)" }] } }
+    - { do: drag, name: g2.P, to: [2, 1], expect: { showsOf: [{ name: p, shows: "(2, 1) (2, 1) (8, 7)" }], renders: { P: { coords: [2, 1] } } } }
+```
+
+```yaml case
+name: a child added inside an extend is shared with an extend of the group holding that extend, dragged from either
+doenetML: |
+    <group name="h1"><graph name="g"><point name="P">(1,2)</point></graph><graph name="g2" extend="$g"><vector name="v">(4,5)</vector></graph></group>
+    <group name="h2" extend="$h1"/>
+expect:
+    shows: "[graph: point] [graph: point, vector] [graph: point] [graph: point, vector]"
+    renders: { h2.g.P: { coords: [1, 2] }, h2.g2.P: { coords: [1, 2] }, h2.g2.v: { tail: [0, 0], head: [4, 5] } }
+steps:
+    - { do: drag, name: P, to: [3, 5], expect: { renders: { g2.P: { coords: [3, 5] }, h2.g.P: { coords: [3, 5] }, h2.g2.P: { coords: [3, 5] } } } }
+    - { do: drag, name: v, part: whole, to: [[-2, 6], [2, 11]], expect: { renders: { v: { tail: [-2, 6], head: [2, 11] }, h2.g2.v: { tail: [-2, 6], head: [2, 11] } } } }
+    - { do: drag, name: h2.g2.P, to: [-9, -8], expect: { renders: { P: { coords: [-9, -8] }, g2.P: { coords: [-9, -8] }, h2.g.P: { coords: [-9, -8] } } } }
+    - { do: drag, name: h2.g2.v, part: head, to: [-9, 6], expect: { renders: { v: { tail: [-2, 6], head: [-9, 6] }, h2.g2.v: { tail: [-2, 6], head: [-9, 6] } } } }
+```
+
+```yaml case
+name: children added at each level of extends of groups in groups read each other and what is beside them, and move together
+doenetML: |
+    <group name="h0">
+      <group name="h1"><graph name="g"><point name="P">(1,2)</point></graph><graph name="g2" extend="$g"><vector name="v">(4,5)</vector></graph><graph name="g3" extend="$g2"><circle name="c" center="$g.P" radius="1"/><circle name="d" radius="1"/></graph></group>
+      <group name="h2" extend="$h1"><graph name="g4" extend="$g3"><lineSegment name="s" endpoints="$g4.d.center $g.P"/></graph></group>
+    </group>
+    <group name="h3" extend="$h0"><graph name="g5" extend="$h2.g4"><vector name="w" tail="$g5.s.endpoints[1]" head="$h3.v.head"/></graph></group>
+expect:
+    renders: { h2.g3.c: { center: [1, 2] }, h3.h2.g4.s: { endpoints: [[0, 0], [1, 2]] }, h3.g5.P: { coords: [1, 2] }, h3.g5.c: { center: [1, 2] }, h3.g5.w: { tail: [0, 0], head: [4, 5] } }
+steps:
+    - { do: drag, name: h1.g.P, to: [3, 5], expect: { renders: { h2.g3.c: { center: [3, 5] }, h3.h2.g4.s: { endpoints: [[0, 0], [3, 5]] }, h3.g5.P: { coords: [3, 5] }, h3.g5.c: { center: [3, 5] } } } }
+    - { do: drag, name: h1.g2.v, part: head, to: [5, 1], expect: { renders: { h3.h2.g4.v: { tail: [0, 0], head: [5, 1] }, h3.g5.w: { tail: [0, 0], head: [5, 1] } } } }
+    - { do: drag, name: h1.g3.d, to: [-6, 2], expect: { renders: { h2.g4.s: { endpoints: [[-6, 2], [3, 5]] }, h3.g5.d: { center: [-6, 2] }, h3.g5.w: { tail: [-6, 2], head: [5, 1] } } } }
+expectedFailures:
+    cells:
+        ref: "#4897"
+        reason: "content written on an extend of what an extend made is refused"
+        fails:
+            - 'after the load: renders h3.h2.g4.s: it does not resolve (notFound)'
+            - 'after the load: renders h3.g5.P: it does not resolve (notFound)'
+            - 'after the load: renders h3.g5.c: it does not resolve (notFound)'
+            - 'after the load: renders h3.g5.w: it does not resolve (notFound)'
+            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
+            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
+            - 'after step 1 (drag): renders h3.h2.g4.s: it does not resolve (notFound)'
+            - 'after step 1 (drag): renders h3.g5.P: it does not resolve (notFound)'
+            - 'after step 1 (drag): renders h3.g5.c: it does not resolve (notFound)'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
+            - 'after step 2 (drag): renders h3.h2.g4.v: it does not resolve (notFound)'
+            - 'after step 2 (drag): renders h3.g5.w: it does not resolve (notFound)'
+            - 'after step 2 (drag): unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
+            - 'after step 2 (drag): unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
+            - 'after step 3 (drag): renders h2.g4.s: it does not resolve (notFound)'
+            - 'after step 3 (drag): renders h3.g5.d: it does not resolve (notFound)'
+            - 'after step 3 (drag): renders h3.g5.w: it does not resolve (notFound)'
+            - 'after step 3 (drag): unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
+            - 'after step 3 (drag): unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
+```
+
+```yaml case
+name: a child added to the extend of a graph each case has its own of stays with the graph of the case shown
+principle: REFERENCES-1.1
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$n > 1"><graph name="g1"><point name="P">(3,4)</point></graph></case><else><graph name="g1"><point name="P">(5,6)</point></graph></else></conditionalContent>
+    <graph name="g2" extend="$cc.g1"><point name="Q">(7,8)</point></graph>
+    <p name="p"><point extend="$cc.g1.P"/> <point extend="$g2.P"/> <point extend="$g2.Q"/></p>
+expect: { shows: "[1] [graph: point] [graph: point, point] (5, 6) (5, 6) (7, 8)" }
+steps:
+    - { do: drag, name: cc.g1.P, to: [10, 9], expect: { showsOf: [{ name: p, shows: "(10, 9) (10, 9) (7, 8)" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [graph: point] [graph: point, point] (3, 4) (3, 4) (7, 8)" } }
+    - { do: drag, name: cc.g1.P, to: [6, 1], expect: { showsOf: [{ name: p, shows: "(6, 1) (6, 1) (7, 8)" }] } }
+    - { do: drag, name: g2.Q, to: [9, 3], expect: { showsOf: [{ name: p, shows: "(6, 1) (6, 1) (9, 3)" }], renders: { g2.Q: { coords: [9, 3] } } } }
+expectedFailures:
+    cells:
+        ref: "#4898"
+        reason: "a graph made from a graph each case names holds that graph, nested in it"
+        fails:
+            - 'after the load: shows'
+            - 'after step 2 (typeMath): shows'
+```
+
+```yaml case
+name: a point extending the vertex an input picks, with a label of its own naming the index, follows it; while no vertex is picked, the point and its label are missing
+principle: REFERENCES-1.1
+doenetML: |
+    <mathInput name="i" prefill="1"/>
+    <graph><rectangle name="r" width="4" height="6" center="(3,5)"/><point name="P" extend="$r.vertices[$i]"><label><m>V_$i</m></label></point></graph>
+    <p name="p">$P|<point extend="$P"/>|<label extend="$P.label"/></p>
+expect: { showsOf: [{ name: p, shows: "(1, 2)|(1, 2)|V_1" }], renders: { P: { coords: [1, 2] } } }
+steps:
+    - { do: typeMath, name: i, value: "2", expect: { showsOf: [{ name: p, shows: "(5, 2)|(5, 2)|V_2" }], renders: { P: { coords: [5, 2] } } } }
+    - { do: typeMath, name: i, value: "", expect: { showsOf: [{ name: p, shows: "＿|＿|＿" }], diagnostics: [{ level: info, marks: '<point name="P" extend="$r.vertices[$i]"><label><m>V_$i</m></label></point>', code: doenet-i0054 }] } }
+    - { do: typeMath, name: i, value: "3", expect: { showsOf: [{ name: p, shows: "(5, 8)|(5, 8)|V_3" }], renders: { P: { coords: [5, 8] } } } }
+expectedFailures:
+    js:
+        ref: "#3235, #2852"
+        reason: "a missing point is the origin with an empty label where it is read, with its info twice, and an info that the property isn't found is at the point once an index names one again"
+        fails:
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<point name=\"P\" extend=\"$r.vertices[$i]\"><label><m>V_$i</m></label></point>"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0018 at "<point name=\"P\" extend=\"$r.vertices[$i]\"><label><m>V_$i</m></label></point>"'
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013), #4902"
+        reason: "the info at an index from an input is decided at compile and stays, and a label made from a missing point's is that point's label"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "<point name=\"P\" extend=\"$r.vertices[$i]\"><label><m>V_$i</m></label></point>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<point name=\"P\" extend=\"$r.vertices[$i]\"><label><m>V_$i</m></label></point>"'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "<point name=\"P\" extend=\"$r.vertices[$i]\"><label><m>V_$i</m></label></point>"'
 ```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
@@ -2850,6 +3216,24 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-collect at "<collect name=\"rc\" extend=\"$c\"/>"'
 ```
 
+```yaml case
+name: a math inside the extend of a math is an error, and an extend that changes the type or a setting, a copy and both forms of a reference show the value
+doenetML: |
+    <math name="m">1.5</math>
+    <p name="p"><number extend="$m"/> <math extend="$m" displayDigits="1"/> <math copy="$m"/> $m <math extend="$m"/></p>
+    <p>[<math extend="$m"><math>2</math></math>]</p>
+expect:
+    shows: "1.5 1.5 2 1.5 1.5 1.5 [⟦⟧]"
+    diagnostics: [{ level: error, marks: '<math extend="$m"><math>2</math></math>' }]
+expectedFailures:
+    cells:
+        ref: "#4918"
+        reason: "no error, and the extend shows the 2"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<math extend=\"$m\"><math>2</math></math>"'
+```
+
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
 
 **Rule.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of p's `t`, linked to
@@ -3109,6 +3493,223 @@ doenetML: |
 expect: { shows: "[x] x, 1 x, 2 x, 2 x, 3 x, 1 x, 2 x, 2 x, 3 x | 2 x | 2 x | x, 1 x, 2 x, 2 x, 3" }
 steps:
     - { do: typeMath, name: mi, value: "y", expect: { shows: "[y] y, 1 y, 2 y, 2 y, 3 y, 1 y, 2 y, 2 y, 3 y | 2 y | 2 y | y, 1 y, 2 y, 2 y, 3" } }
+```
+
+```yaml case
+name: names inside a paragraph are reached through its extends, bare or in a section, with the name of the group they are in or without it
+doenetML: |
+    <p name="p1">values: <group name="grp"><number name="n1">1</number> <number name="n2">2</number></group> <number name="n3">3</number></p>
+    <section name="s"><p extend="$p1" name="p2"/></section>
+    <p extend="$p2" name="p2a"/>
+    <div name="bare">$p2</div>
+    <section extend="$s" name="s1a"/>
+    <div name="bares">$s</div>
+    <p name="q">$p1.n1 $p1.grp.n2 $p1.n3|$p2.n1 $p2.n2 $p2.n3|$s.p2.n1 $s.p2.grp.n2 $s.p2.n3|$p2a.grp.n1 $p2a.n2 $p2a.n3|$s1a.p2.n1 $s1a.p2.n2 $s1a.p2.n3</p>
+expect: { showsOf: [{ name: q, shows: "1 2 3|1 2 3|1 2 3|1 2 3|1 2 3" }, { name: p1, shows: "values: 1 2 3" }, { name: s, shows: "values: 1 2 3" }, { name: p2a, shows: "values: 1 2 3" }, { name: s1a, shows: "values: 1 2 3" }, { name: bare, shows: "values: 1 2 3" }, { name: bares, shows: "values: 1 2 3" }] }
+```
+
+```yaml case
+name: names inside an extend of the iteration an input picks, in a paragraph, a section and an extend, follow the input
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <repeatForSequence name="r" length="2" valueName="v"><group name="g"><p name="p1">values: <group name="h"><number name="n1">3$v</number></group></p><section name="s"><p extend="$p1" name="p2"/></section></group></repeatForSequence>
+    <group extend="$r[$n]" name="t"/>
+    <p name="q">$t.p1.n1|$t.s.p2.n1|$t.g.p2.h.n1</p>
+expect: { showsOf: [{ name: q, shows: "3|3|3" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: q, shows: "6|6|6" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: q, shows: "＿|＿|＿" }], diagnostics: [{ level: info, marks: '<group extend="$r[$n]" name="t"/>' }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "3|3|3" }] } }
+expectedFailures:
+    cells:
+        ref: "#3811"
+        reason: "an extend of the iteration an input picks isn't made"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.p1.n1"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.s.p2.n1"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.g.p2.h.n1"'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.p1.n1"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.s.p2.n1"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2.h.n1"'
+            - 'after step 2 (typeMath): q shows'
+            - 'after step 2 (typeMath): no info at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.p1.n1"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.s.p2.n1"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2.h.n1"'
+            - 'after step 3 (typeMath): q shows'
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.p1.n1"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.s.p2.n1"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2.h.n1"'
+```
+
+```yaml case
+name: names inside an iteration's group, in a paragraph, its extends and an extend of the section holding one, are each iteration's own
+principle: NAMES-1.3
+doenetML: |
+    <repeatForSequence name="r" length="2" valueName="v"><group name="g"><p name="p1">values: <group name="h"><number name="n1">3$v-2</number> <number name="n2">3$v-1</number></group> <number name="n3">3$v</number></p><section name="s"><p extend="$p1" name="p2"/></section><p extend="$p2" name="p2a"/><section extend="$s" name="s1a"/></group></repeatForSequence>
+    <p name="a">$r[1].g.n1 $r[1].g.p2.n2 $r[1].g.p2a.n3 $r[1].g.s.p2.n1 $r[1].g.s1a.p2.n2|$r[2].g.n1 $r[2].g.p2.n2 $r[2].g.p2a.n3 $r[2].g.s.p2.n1 $r[2].g.s1a.p2.n2</p>
+expect: { showsOf: [{ name: a, shows: "1 2 3 1 2|4 5 6 4 5" }, { name: "r[1].g.p1", shows: "values: 1 2 3" }, { name: "r[2].g.p2a", shows: "values: 4 5 6" }, { name: "r[2].g.s1a", shows: "values: 4 5 6" }] }
+```
+
+```yaml case
+name: an extend of the iteration an input picks shows its paragraphs, their extends and an extend of a section in it, whose names follow the input
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <repeatForSequence name="r" length="2" valueName="v"><group name="g"><p name="p1">values: <group name="h"><number name="n1">3$v-2</number> <number name="n2">3$v-1</number></group> <number name="n3">3$v</number></p><section name="s"><p extend="$p1" name="p2"/></section><p extend="$p2" name="p2a"/><section extend="$s" name="s1a"/></group></repeatForSequence>
+    <div name="d"><group extend="$r[$n]" name="t"/></div>
+    <p name="a">$t.g.n2|$t.g.n3|$t.g.p2a.n3|$t.g.s1a.p2.n1</p>
+expect: { showsOf: [{ name: d, shows: "values: 1 2 3 values: 1 2 3 values: 1 2 3 values: 1 2 3" }, { name: a, shows: "2|3|3|1" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: d, shows: "values: 4 5 6 values: 4 5 6 values: 4 5 6 values: 4 5 6" }, { name: a, shows: "5|6|6|4" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: d, shows: "" }, { name: a, shows: "＿|＿|＿|＿" }], diagnostics: [{ level: info, marks: '<group extend="$r[$n]" name="t"/>' }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: d, shows: "values: 1 2 3 values: 1 2 3 values: 1 2 3 values: 1 2 3" }, { name: a, shows: "2|3|3|1" }] } }
+expectedFailures:
+    cells:
+        ref: "#3811"
+        reason: "an extend of the iteration an input picks isn't made"
+        fails:
+            - 'after the load: d shows'
+            - 'after the load: a shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.g.n2"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.g.n3"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
+            - 'after step 1 (typeMath): d shows'
+            - 'after step 1 (typeMath): a shows'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.n2"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.n3"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
+            - 'after step 2 (typeMath): d shows'
+            - 'after step 2 (typeMath): a shows'
+            - 'after step 2 (typeMath): no info at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.n2"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.n3"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
+            - 'after step 3 (typeMath): d shows'
+            - 'after step 3 (typeMath): a shows'
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.n2"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.n3"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
+```
+
+```yaml case
+name: names in nested groups, one with no name, are reached through extends of the groups and extends of those
+doenetML: |
+    <setup><group name="a"><number name="n1">1</number><group name="b"><number name="n2">2</number><group><number name="n3">3</number></group></group></group>
+    <group extend="$a" name="c"/><group extend="$c" name="d"/><group extend="$c.b" name="e"/><group extend="$d.b" name="f"/></setup>
+    <p name="p">$a.n3 $a.b.n3 $c.n1 $c.n2 $c.n3 $c.b.n3 $d.n1 $d.b.n2 $d.n3 $e.n2 $e.n3 $f.n2 $f.n3</p>
+    <p name="q"><group extend="$f"/></p>
+expect: { showsOf: [{ name: p, shows: "3 3 1 2 3 3 1 2 3 2 3 2 3" }, { name: q, shows: "23" }] }
+```
+
+```yaml case
+name: points of one name in two graphs, reached through three extends of each graph, stay apart as either is dragged
+doenetML: |
+    <graph name="g1"><point name="P">(1,2)</point></graph><graph name="g2"><point name="P">(3,4)</point></graph>
+    <graph name="g3"><point name="Pa" extend="$g1.P"/></graph><graph name="g4"><point name="Pa" extend="$g2.P"/></graph>
+    <graph name="g5" extend="$g1"/><graph name="g6" extend="$g2"/><graph name="g7" extend="$g3"/><graph name="g8" extend="$g4"/>
+    <graph name="g9" extend="$g5"/><graph name="g10" extend="$g6"/><graph name="g11" extend="$g7"/><graph name="g12" extend="$g8"/>
+    <p name="a">$g1.P.coords|$g3.Pa.coords|$g5.P.coords|$g7.Pa.coords|$g9.P.coords|$g11.Pa.coords</p><p name="b">$g2.P.coords|$g4.Pa.coords|$g6.P.coords|$g8.Pa.coords|$g10.P.coords|$g12.Pa.coords</p>
+expect: { showsOf: [{ name: a, shows: "(1, 2)|(1, 2)|(1, 2)|(1, 2)|(1, 2)|(1, 2)" }, { name: b, shows: "(3, 4)|(3, 4)|(3, 4)|(3, 4)|(3, 4)|(3, 4)" }] }
+steps:
+    - { do: drag, name: g1.P, to: [-1, 0], expect: { showsOf: [{ name: a, shows: "(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)" }, { name: b, shows: "(3, 4)|(3, 4)|(3, 4)|(3, 4)|(3, 4)|(3, 4)" }] } }
+    - { do: drag, name: g12.Pa, to: [8, 7], expect: { showsOf: [{ name: a, shows: "(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)|(-1, 0)" }, { name: b, shows: "(8, 7)|(8, 7)|(8, 7)|(8, 7)|(8, 7)|(8, 7)" }] } }
+    - { do: drag, name: g9.P, to: [5, 6], expect: { showsOf: [{ name: a, shows: "(5, 6)|(5, 6)|(5, 6)|(5, 6)|(5, 6)|(5, 6)" }, { name: b, shows: "(8, 7)|(8, 7)|(8, 7)|(8, 7)|(8, 7)|(8, 7)" }] } }
+    - { do: drag, name: g8.Pa, to: [2, 9], expect: { showsOf: [{ name: a, shows: "(5, 6)|(5, 6)|(5, 6)|(5, 6)|(5, 6)|(5, 6)" }, { name: b, shows: "(2, 9)|(2, 9)|(2, 9)|(2, 9)|(2, 9)|(2, 9)" }] } }
+    - { do: drag, name: g3.Pa, to: [2, 0], expect: { showsOf: [{ name: a, shows: "(2, 0)|(2, 0)|(2, 0)|(2, 0)|(2, 0)|(2, 0)" }, { name: b, shows: "(2, 9)|(2, 9)|(2, 9)|(2, 9)|(2, 9)|(2, 9)" }] } }
+    - { do: drag, name: g6.P, to: [4, 1], expect: { showsOf: [{ name: a, shows: "(2, 0)|(2, 0)|(2, 0)|(2, 0)|(2, 0)|(2, 0)" }, { name: b, shows: "(4, 1)|(4, 1)|(4, 1)|(4, 1)|(4, 1)|(4, 1)" }] } }
+```
+
+```yaml case
+name: what is typed in an iteration's input is the same in a repeat, its extend and that extend's extend, an added iteration's too
+doenetML: |
+    <mathInput name="n" prefill="2"/><setup><sequence name="s" from="1" to="$n"/></setup>
+    <div name="a"><repeat name="r1" for="$s" valueName="v"><p name="p"><number name="k" extend="$v"/> <mathInput name="x"/> <math name="m" extend="$x"/></p></repeat></div>
+    <div name="b"><repeat name="r2" extend="$r1"/></div>
+    <div name="c"><repeat name="r3" extend="$r2"/></div>
+expect: { showsOf: [{ name: a, shows: "1 [] ＿ 2 [] ＿" }, { name: b, shows: "1 [] ＿ 2 [] ＿" }, { name: c, shows: "1 [] ＿ 2 [] ＿" }] }
+steps:
+    - { do: typeMath, name: "r1[1].p.x", value: x, expect: { showsOf: [{ name: a, shows: "1 [x] x 2 [] ＿" }, { name: b, shows: "1 [x] x 2 [] ＿" }, { name: c, shows: "1 [x] x 2 [] ＿" }] } }
+    - { do: typeMath, name: "r3[2].p.x", value: y, expect: { showsOf: [{ name: a, shows: "1 [x] x 2 [y] y" }, { name: b, shows: "1 [x] x 2 [y] y" }, { name: c, shows: "1 [x] x 2 [y] y" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: a, shows: "1 [x] x 2 [y] y 3 [] ＿" }, { name: b, shows: "1 [x] x 2 [y] y 3 [] ＿" }, { name: c, shows: "1 [x] x 2 [y] y 3 [] ＿" }] } }
+    - do: typeMath
+      name: "r2[3].p.x"
+      value: z
+      expect:
+          showsOf: [{ name: a, shows: "1 [x] x 2 [y] y 3 [z] z" }, { name: b, shows: "1 [x] x 2 [y] y 3 [z] z" }, { name: c, shows: "1 [x] x 2 [y] y 3 [z] z" }]
+          references: [{ ref: "$r3[3].p.k", value: 3 }, { ref: "$r3[3].p.m", value: z }, { ref: "$r2[1].p.m", value: x }]
+```
+
+```yaml case
+name: what is typed in an iteration's input is the same in a repeatForSequence, its extend and that extend's extend, an added iteration's too
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <div name="a"><repeatForSequence name="r1" from="1" to="$n" valueName="v"><p name="p"><number name="k" extend="$v"/> <mathInput name="x"/> <math name="m" extend="$x"/></p></repeatForSequence></div>
+    <div name="b"><repeatForSequence name="r2" extend="$r1"/></div>
+    <div name="c"><repeatForSequence name="r3" extend="$r2"/></div>
+expect: { showsOf: [{ name: a, shows: "1 [] ＿ 2 [] ＿" }, { name: b, shows: "1 [] ＿ 2 [] ＿" }, { name: c, shows: "1 [] ＿ 2 [] ＿" }] }
+steps:
+    - { do: typeMath, name: "r1[1].p.x", value: x, expect: { showsOf: [{ name: a, shows: "1 [x] x 2 [] ＿" }, { name: b, shows: "1 [x] x 2 [] ＿" }, { name: c, shows: "1 [x] x 2 [] ＿" }] } }
+    - { do: typeMath, name: "r3[2].p.x", value: y, expect: { showsOf: [{ name: a, shows: "1 [x] x 2 [y] y" }, { name: b, shows: "1 [x] x 2 [y] y" }, { name: c, shows: "1 [x] x 2 [y] y" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: a, shows: "1 [x] x 2 [y] y 3 [] ＿" }, { name: b, shows: "1 [x] x 2 [y] y 3 [] ＿" }, { name: c, shows: "1 [x] x 2 [y] y 3 [] ＿" }] } }
+    - do: typeMath
+      name: "r2[3].p.x"
+      value: z
+      expect:
+          showsOf: [{ name: a, shows: "1 [x] x 2 [y] y 3 [z] z" }, { name: b, shows: "1 [x] x 2 [y] y 3 [z] z" }, { name: c, shows: "1 [x] x 2 [y] y 3 [z] z" }]
+          references: [{ ref: "$r3[3].p.k", value: 3 }, { ref: "$r3[3].p.m", value: z }, { ref: "$r2[1].p.m", value: x }]
+```
+
+```yaml case
+name: a name in a group is reached through an extend of the group, an extend of that and an extend of that, bare and on a tag
+doenetML: |
+    <group name="o"><text name="t">hello</text></group>
+    <p name="p"><group extend="$o" name="a"/>|<group extend="$a" name="b"/>|<group extend="$b" name="c"/></p>
+    <p name="q"><text extend="$a.t"/>|<text extend="$b.t"/>|<text extend="$c.t"/>|$a.t|$b.t|$c.t</p>
+expect: { showsOf: [{ name: p, shows: "hello|hello|hello" }, { name: q, shows: "hello|hello|hello|hello|hello|hello" }] }
+```
+
+```yaml case
+name: a paragraph shown by a reference with no name, in a section or a group in one, isn't reached by its name, a name in it or an index into the group
+doenetML: |
+    <p name="p"><text name="t">hi</text></p><section name="sec1">$p</section><section name="sec2"><group name="g">$p</group></section>
+    <p name="a">$sec1.t|$sec1.p|$sec2.g.t|$sec2.g.p|$sec2.g[1].t|$sec2.g[1]</p>
+expect:
+    showsOf: [{ name: sec1, shows: hi }, { name: sec2, shows: hi }, { name: a, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: "$sec1.t" }
+        - { level: error, marks: "$sec1.p" }
+        - { level: error, marks: "$sec2.g.t" }
+        - { level: error, marks: "$sec2.g.p" }
+        - { level: error, marks: "$sec2.g[1].t" }
+        - { level: error, marks: "$sec2.g[1]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "each is a blank, with no diagnostic or a warning"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: no error at "$sec1.t"'
+            - 'after the load: no error at "$sec1.p"'
+            - 'after the load: no error at "$sec2.g.t"'
+            - 'after the load: no error at "$sec2.g.p"'
+            - 'after the load: no error at "$sec2.g[1].t"'
+            - 'after the load: no error at "$sec2.g[1]"'
+            - 'after the load: unexpected warning doenet-w0180 at "$sec2.g[1].t"'
+            - 'after the load: unexpected warning doenet-w0180 at "$sec2.g[1]"'
 ```
 
 ## Making another tag
@@ -4685,6 +5286,52 @@ steps:
       expect:
           diagnostics:
               - { level: error, marks: '<repeat name="r" extend="$cc.r"/>' }
+```
+
+```yaml case
+name: a text extending a conditional shows the text of the case that holds, one written in a case or one a case refers to
+doenetML: |
+    <setup><text name="jump">jump</text></setup><booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b"><text>skip</text></case><else>$jump</else></conditionalContent>
+    <p name="p"><text extend="$cc"/></p>
+expect: { showsOf: [{ name: p, shows: "jump" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "skip" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "jump" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "skip" }] } }
+expectedFailures:
+    cells:
+        ref: "#4896"
+        reason: "a text made from a conditional is refused where a case holds a reference to a text"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
+            - 'after step 3 (setBoolean): p shows'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
+```
+
+```yaml case
+name: a coords or a math made from a point, or from its coords, is its coordinates, letters too; a number made from a math input follows it, and is NaN for a letter
+principle: VALUES-1.1
+doenetML: |
+    <setup><point name="P">(x,y)</point></setup><mathInput name="mi" prefill="2"/>
+    <p name="p"><coords extend="$P"/>|<coords extend="$P.coords"/>|<math extend="$P"/>|<math extend="$P.coords"/></p>
+    <p name="q"><math extend="$mi"/>|<number extend="$mi"/></p>
+expect: { showsOf: [{ name: p, shows: "(x, y)|(x, y)|(x, y)|(x, y)" }, { name: q, shows: "2|2" }] }
+steps:
+    - { do: typeMath, name: mi, value: a, expect: { showsOf: [{ name: q, shows: "a|NaN" }] } }
+expectedFailures:
+    cells:
+        ref: "#4899"
+        reason: "a <coords> can't be made from a point"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
 ```
 
 ## References inside an extend

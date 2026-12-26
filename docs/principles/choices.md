@@ -1568,6 +1568,18 @@ steps:
       expect: { shows: "1 (3, 4), (5, 6) [false] 3" }
 ```
 
+```yaml case
+name: a conditional whose cases hold a text and a reference to a text shows the one of the case that holds, switched both ways
+doenetML: |
+    <setup><text name="t">jump</text></setup><booleanInput name="b"/>
+    <p name="p"><conditionalContent><case condition="$b"><text>skip</text></case><else>$t</else></conditionalContent></p>
+expect: { showsOf: [{ name: p, shows: jump }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: skip }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: jump }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: skip }] } }
+```
+
 ### CHOICES-1.4: what a reader entered in a case stays with that case, through switches and reloads
 
 **Rule.** A case that is hidden and shown again comes back with what the reader entered in it,

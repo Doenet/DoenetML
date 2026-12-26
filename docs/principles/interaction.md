@@ -7166,6 +7166,20 @@ steps:
 ```
 
 ```yaml case
+name: a point written from an extend's coordinates, swapped, passes a drag back to the source, and a drag of either reaches all three
+doenetML: |
+    <graph><point name="p1">(1,2)</point></graph>
+    <graph><point name="p2" extend="$p1"/></graph>
+    <graph><point name="p3">(<math extend="$p2.y"/>,<math extend="$p2.x"/>)</point></graph>
+expect: { renders: { p1: { coords: [1, 2] }, p2: { coords: [1, 2] }, p3: { coords: [2, 1] } } }
+steps:
+    - { do: drag, name: p1, to: [-3, 5], expect: { renders: { p1: { coords: [-3, 5] }, p2: { coords: [-3, 5] }, p3: { coords: [5, -3] } } } }
+    - { do: drag, name: p2, to: [6, -9], expect: { renders: { p1: { coords: [6, -9] }, p2: { coords: [6, -9] }, p3: { coords: [-9, 6] } } } }
+    - { do: drag, name: p3, to: [-2, -7], expect: { renders: { p1: { coords: [-7, -2] }, p2: { coords: [-7, -2] }, p3: { coords: [-2, -7] } } } }
+    - { do: reload, expect: { renders: { p1: { coords: [-7, -2] }, p2: { coords: [-7, -2] }, p3: { coords: [-2, -7] } } } }
+```
+
+```yaml case
 name: 'a coordinate that adds a repeat''s value to another number takes a drag only where the value is fixed'
 doenetML: |
     <p name="p"><number name="a">0</number> <number name="b">0</number> <number name="c">0</number></p>

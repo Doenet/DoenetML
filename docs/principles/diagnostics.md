@@ -2629,6 +2629,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a tag between index brackets whose name isn't one is the one error, and the reference it indexes is a blank
+principle: [NAMES-1.3]
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p>$l[<_weird>2</_weird>]</p>
+expect:
+    shows: "＿ ⟦⟧"
+    diagnostics: [{ level: error, marks: "<_weird>2</_weird>", quotes: ["_weird"] }]
+expectedFailures:
+    js:
+        ref: "#2857"
+        reason: "a warning at the reference too, for the one mistake"
+        fails:
+            - 'after the load: unexpected warning doenet-w0104 at "$l[<_weird>2</_weird>]"'
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index, an error of its own"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-bad-index at "<p>$l[<_weird>2</_weird>]</p>"'
+```
+
+```yaml case
 name: 'a copy of a point doesn''t report again what the point''s content gives'
 doenetML: |
     <math name="m">5</math>
@@ -2988,6 +3011,40 @@ expectedFailures:
             - "after the load: q shows"
 ```
 
+```yaml case
+name: a reference that names nothing, in a paragraph, a text, a math and a boolean, is an error at each reference
+doenetML: |
+    <p name="p">a $invalid b <text>or $invisible in text</text>.</p>
+    <p name="q">c <math>$bad + $nothing</math></p>
+    <p name="r">d <boolean>not ($missing = x)</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "a ⟦e0104⟧ b or ＿ in text ⟦e0104⟧." }, { name: q, shows: "c ＿ + ＿ ⟦e0104⟧⟦e0104⟧" }, { name: r, shows: "d true ⟦e0104⟧" }]
+    diagnostics:
+        - { level: error, marks: $invalid, code: doenet-e0104 }
+        - { level: error, marks: $invisible, code: doenet-e0104 }
+        - { level: error, marks: $bad, code: doenet-e0104 }
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+        - { level: error, marks: $missing, code: doenet-e0104 }
+```
+
+```yaml case
+name: a tag between index brackets with a name that isn't one is still the index, with one error at the name
+principle: [NAMES-1.3]
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p>$l[<number name="bad name">2</number>]</p>
+expect:
+    shows: "300 ⟦⟧"
+    diagnostics: [{ level: error, marks: 'name="bad name"' }]
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-bad-index at "<p>$l[<number name=\"bad name\">2</number>]</p>"'
+```
+
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
@@ -3204,6 +3261,15 @@ doenetML: <math name="m">x</math><p>$m.foo</p>
 expect:
     diagnostics:
         - { level: error, marks: $m.foo, code: doenet-e0106 }
+```
+
+```yaml case
+name: a name that starts with an underscore and that the component doesn't have is an error
+principle: NAMES-1.3
+doenetML: <point name="P">(2,3)</point><p name="p">$P._x|$P.x</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|2" }]
+    diagnostics: [{ level: error, marks: $P._x }]
 ```
 
 ```yaml case
@@ -3725,6 +3791,305 @@ expectedFailures:
             - "after step 4 (load): p shows"
             - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
             - 'after step 4 (load): unexpected warning doenet-w0181 at "$c[3]": `$c[3]`: the `<collect>` has only 2 items.'
+```
+
+```yaml case
+name: a graph made from a reference that names nothing is a blank with its box after it, whatever is written in it, and a name in it is missing
+doenetML: <graph extend="$nothing"><point name="P">(1,2)</point></graph><p name="p">[<math extend="$P"/>]</p>
+expect:
+    shows: ＿ ⟦e0104⟧ [＿]
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the error box is alone, with no blank before it"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#4900"
+        reason: "the graph is made with what is written in it, its box after it, and the name in it is found"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: an index into a line's points that names nothing, alone or with a name after it, and a point's property after the line's points or a list made from them, are errors, before and after the line is dragged
+doenetML: |
+    <graph><line name="l" through="(7,8) (9,10)"/></graph><setup><list name="pl" extend="$l.points"/></setup>
+    <p name="p">$l.points[0][1]|$l.points[1][0]|$l.points[1][3]|$l.points[3][1]|$l.points[1].xs[3]|$l.points[1].xs[3].latex|$l.points[3].bad|$l.points[3].xs[1]|$l.points[1].bad.latex</p>
+    <p name="q">$pl.coords|$pl.x|$pl.bad|$pl.xs[1]|$l.points.coords.latex|$l.points.x.latex|$l.points.bad.latex|$l.points.xs[1].latex</p>
+    <p name="r">$l.points[1].x</p>
+expect:
+    showsOf: [{ name: r, shows: "7" }, { name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics: &errors
+        - { level: error, marks: "$l.points[0][1]" }
+        - { level: error, marks: "$l.points[1][0]" }
+        - { level: error, marks: "$l.points[1][3]" }
+        - { level: error, marks: "$l.points[3][1]" }
+        - { level: error, marks: "$l.points[1].xs[3]" }
+        - { level: error, marks: "$l.points[1].xs[3].latex" }
+        - { level: error, marks: "$l.points[3].bad" }
+        - { level: error, marks: "$l.points[3].xs[1]" }
+        - { level: error, marks: "$l.points[1].bad.latex" }
+        - { level: error, marks: "$pl.coords" }
+        - { level: error, marks: "$pl.x" }
+        - { level: error, marks: "$pl.bad" }
+        - { level: error, marks: "$pl.xs[1]" }
+        - { level: error, marks: "$l.points.coords.latex" }
+        - { level: error, marks: "$l.points.x.latex" }
+        - { level: error, marks: "$l.points.bad.latex" }
+        - { level: error, marks: "$l.points.xs[1].latex" }
+steps:
+    - do: drag
+      name: l
+      to: [[9, 11], [11, 13]]
+      expect:
+          showsOf: [{ name: r, shows: "9" }, { name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+          diagnostics: *errors
+expectedFailures:
+    js:
+        ref: "#2674, #2852"
+        reason: "each is a blank with no box, and not an error but a warning, or nothing where an index is past the end; a name or an index right after the list made from the points is an error, with no box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "$l.points[0][1]"'
+            - 'after the load: no error at "$l.points[1][0]"'
+            - 'after the load: no error at "$l.points[1][3]"'
+            - 'after the load: no error at "$l.points[3][1]"'
+            - 'after the load: no error at "$l.points[1].xs[3]"'
+            - 'after the load: no error at "$l.points[1].xs[3].latex"'
+            - 'after the load: no error at "$l.points[3].bad"'
+            - 'after the load: no error at "$l.points[3].xs[1]"'
+            - 'after the load: no error at "$l.points[1].bad.latex"'
+            - 'after the load: no error at "$l.points.coords.latex"'
+            - 'after the load: no error at "$l.points.x.latex"'
+            - 'after the load: no error at "$l.points.bad.latex"'
+            - 'after the load: no error at "$l.points.xs[1].latex"'
+            - 'after the load: unexpected warning doenet-w0200 at "$l.points.coords.latex"'
+            - 'after the load: unexpected warning doenet-w0200 at "$l.points.x.latex"'
+            - 'after the load: unexpected warning doenet-w0200 at "$l.points.bad.latex"'
+            - 'after the load: unexpected warning doenet-w0200 at "$l.points.xs[1].latex"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l.points[3].bad"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l.points[1].bad.latex"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l.points[0][1]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l.points[1][0]"'
+            - 'after step 1 (drag): p shows'
+            - 'after step 1 (drag): q shows'
+            - 'after step 1 (drag): no error at "$l.points[0][1]"'
+            - 'after step 1 (drag): no error at "$l.points[1][0]"'
+            - 'after step 1 (drag): no error at "$l.points[1][3]"'
+            - 'after step 1 (drag): no error at "$l.points[3][1]"'
+            - 'after step 1 (drag): no error at "$l.points[1].xs[3]"'
+            - 'after step 1 (drag): no error at "$l.points[1].xs[3].latex"'
+            - 'after step 1 (drag): no error at "$l.points[3].bad"'
+            - 'after step 1 (drag): no error at "$l.points[3].xs[1]"'
+            - 'after step 1 (drag): no error at "$l.points[1].bad.latex"'
+            - 'after step 1 (drag): no error at "$l.points.coords.latex"'
+            - 'after step 1 (drag): no error at "$l.points.x.latex"'
+            - 'after step 1 (drag): no error at "$l.points.bad.latex"'
+            - 'after step 1 (drag): no error at "$l.points.xs[1].latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0200 at "$l.points.coords.latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0200 at "$l.points.x.latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0200 at "$l.points.bad.latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0200 at "$l.points.xs[1].latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[3].bad"'
+            - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[1].bad.latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[0][1]"'
+            - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[1][0]"'
+    cells:
+        ref: "#3075"
+        reason: "an index past a point's coordinates is a blank with no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$l.points[1][3]"'
+            - 'after the load: no error at "$l.points[1].xs[3]"'
+            - 'after the load: no error at "$l.points[1].xs[3].latex"'
+            - 'after step 1 (drag): p shows'
+            - 'after step 1 (drag): no error at "$l.points[1][3]"'
+            - 'after step 1 (drag): no error at "$l.points[1].xs[3]"'
+            - 'after step 1 (drag): no error at "$l.points[1].xs[3].latex"'
+```
+
+```yaml case
+name: a tag made from an index into a line's points that names nothing, or from a name after one, is a blank and an error, and a list made from a point's property after the line's points is an error
+doenetML: |
+    <graph><line name="l" through="(1,2) (3,4)"/></graph>
+    <p name="a"><number extend="$l.points[1].bad"/>|<number extend="$l.points[1].xs[3]"/>|<math extend="$l.points[3].coords"/>|<number extend="$l.points[3].x"/>|<number extend="$l.points[3].bad"/>|<number extend="$l.points[3].xs[1]"/>|<text extend="$l.points[1].bad.latex"/>|<text extend="$l.points[1].xs[3].latex"/>|<number extend="$l.points[0][1]"/>|<number extend="$l.points[1][0]"/>|<number extend="$l.points[1][3]"/>|<number extend="$l.points[3][1]"/></p>
+    <p name="b"><list extend="$l.points.coords"/>|<list extend="$l.points.x"/>|<list extend="$l.points.bad"/>|<list extend="$l.points.xs[1]"/>|<list extend="$l.points.x.latex"/></p>
+expect:
+    showsOf: [{ name: a, shows: "＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧" }, { name: b, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: "$l.points[1].bad" }
+        - { level: error, marks: "$l.points[1].xs[3]" }
+        - { level: error, marks: "$l.points[3].coords" }
+        - { level: error, marks: "$l.points[3].x" }
+        - { level: error, marks: "$l.points[3].bad" }
+        - { level: error, marks: "$l.points[3].xs[1]" }
+        - { level: error, marks: "$l.points[1].bad.latex" }
+        - { level: error, marks: "$l.points[1].xs[3].latex" }
+        - { level: error, marks: "$l.points[0][1]" }
+        - { level: error, marks: "$l.points[1][0]" }
+        - { level: error, marks: "$l.points[1][3]" }
+        - { level: error, marks: "$l.points[3][1]" }
+        - { level: error, marks: "$l.points.coords" }
+        - { level: error, marks: "$l.points.x" }
+        - { level: error, marks: "$l.points.bad" }
+        - { level: error, marks: "$l.points.xs[1]" }
+        - { level: error, marks: "$l.points.x.latex" }
+expectedFailures:
+    js:
+        ref: "#2674, #2852, #3235"
+        reason: "each is a warning or an info at the tag, or silent, not an error, and a NaN, a blank, an empty text or an empty list with no box"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'after the load: no error at "$l.points[1].bad"'
+            - 'after the load: no error at "$l.points[1].xs[3]"'
+            - 'after the load: no error at "$l.points[3].coords"'
+            - 'after the load: no error at "$l.points[3].x"'
+            - 'after the load: no error at "$l.points[3].bad"'
+            - 'after the load: no error at "$l.points[3].xs[1]"'
+            - 'after the load: no error at "$l.points[1].bad.latex"'
+            - 'after the load: no error at "$l.points[1].xs[3].latex"'
+            - 'after the load: no error at "$l.points[0][1]"'
+            - 'after the load: no error at "$l.points[1][0]"'
+            - 'after the load: no error at "$l.points[1][3]"'
+            - 'after the load: no error at "$l.points[3][1]"'
+            - 'after the load: no error at "$l.points.coords"'
+            - 'after the load: no error at "$l.points.x"'
+            - 'after the load: no error at "$l.points.bad"'
+            - 'after the load: no error at "$l.points.xs[1]"'
+            - 'after the load: no error at "$l.points.x.latex"'
+            - 'after the load: unexpected warning doenet-w0213 at "<list extend=\"$l.points.coords\"/>"'
+            - 'after the load: unexpected warning doenet-w0213 at "<list extend=\"$l.points.x\"/>"'
+            - 'after the load: unexpected warning doenet-w0213 at "<list extend=\"$l.points.bad\"/>"'
+            - 'after the load: unexpected warning doenet-w0213 at "<list extend=\"$l.points.xs[1]\"/>"'
+            - 'after the load: unexpected warning doenet-w0213 at "<list extend=\"$l.points.x.latex\"/>"'
+            - 'after the load: unexpected warning doenet-w0200 at "<list extend=\"$l.points.coords\"/>"'
+            - 'after the load: unexpected warning doenet-w0200 at "<list extend=\"$l.points.x\"/>"'
+            - 'after the load: unexpected warning doenet-w0200 at "<list extend=\"$l.points.bad\"/>"'
+            - 'after the load: unexpected warning doenet-w0200 at "<list extend=\"$l.points.xs[1]\"/>"'
+            - 'after the load: unexpected warning doenet-w0200 at "<list extend=\"$l.points.x.latex\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$l.points[3].coords\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[3].x\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<number extend=\"$l.points[3].bad\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[3].xs[1]\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<text extend=\"$l.points[1].bad.latex\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<number extend=\"$l.points[0][1]\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<number extend=\"$l.points[1][0]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[1][3]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[3][1]\"/>"'
+    cells:
+        ref: "#3075"
+        reason: "a third coordinate of a point is a silent blank"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: no error at "$l.points[1].xs[3]"'
+            - 'after the load: no error at "$l.points[1].xs[3].latex"'
+            - 'after the load: no error at "$l.points[1][3]"'
+```
+
+```yaml case
+name: a paragraph made from a property its source doesn't have is a blank with its box after it, whatever is written in it
+doenetML: <p name="p">Hello</p><p extend="$p.badProp"> there</p>
+expect:
+    shows: Hello ＿ ⟦e0106⟧
+    diagnostics:
+        - { level: error, marks: $p.badProp, code: doenet-e0106 }
+expectedFailures:
+    js:
+        ref: "#2674, #3886"
+        reason: "the error box is alone, with no blank before it, and the error marks the whole tag"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$p.badProp"'
+            - 'after the load: unexpected error doenet-e0106 at "<p extend=\"$p.badProp\"> there</p>"'
+    cells:
+        ref: "#4900"
+        reason: "the paragraph is made with what is written in it"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: a reference to a name two tags between index brackets share is an error at the reference, and both indices work
+principle: [NAMES-1.3]
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p name="a">$l[<number name="d">1</number>] $l[<number name="d">2</number>]</p>
+    <p name="b">[$d]</p>
+expect:
+    showsOf:
+        - { name: a, shows: "100 300" }
+        - { name: b, shows: "[⟦⟧]" }
+    diagnostics: [{ level: error, marks: "$d" }]
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index, and its name isn't found"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: unexpected error cells-bad-index at "$l[<number name=\"d\">1</number>]"'
+            - 'after the load: unexpected error cells-bad-index at "$l[<number name=\"d\">2</number>]"'
+```
+
+```yaml case
+name: a number, an integer and an integer with commas made from a third coordinate of a point in two dimensions are blanks, each with its box
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <p name="a"><integer extend="$P.xs[3]"/></p>
+    <p name="b"><intComma extend="$P.xs[3]"/></p>
+    <p name="c"><number extend="$P.xs[3]"/></p>
+    <p name="d"><integer extend="$P.xs[2]"/> <intComma extend="$P.xs[2]"/></p>
+expect:
+    showsOf:
+        - { name: a, shows: "＿ ⟦⟧" }
+        - { name: b, shows: "＿ ⟦⟧" }
+        - { name: c, shows: "＿ ⟦⟧" }
+        - { name: d, shows: "2 2" }
+    diagnostics:
+        - { level: error, marks: "$P.xs[3]" }
+        - { level: error, marks: "$P.xs[3]" }
+        - { level: error, marks: "$P.xs[3]" }
+expectedFailures:
+    js:
+        ref: "#2674, #3235"
+        reason: "an info at the tag, not an error, and the tag is NaN or empty"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'after the load: c shows'
+            - 'after the load: no error at "$P.xs[3]"'
+            - 'after the load: unexpected info doenet-i0054 at "<integer extend=\"$P.xs[3]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<intComma extend=\"$P.xs[3]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$P.xs[3]\"/>"'
+```
+
+```yaml case
+name: an index that is itself past the end of a list or a point is an error at the index, and the entry it would pick is a blank
+principle: [DIAGNOSTICS-2.4]
+doenetML: |
+    <setup><list name="l" type="number">10 20 30</list><list name="m" type="math">1 2</list></setup><graph><point name="P">(1,2)</point></graph>
+    <p name="a">$l[$m[10]]</p>
+    <p name="b">$l[$P.xs[3]]</p>
+    <p name="c">$l[$P.xs[2]]</p>
+expect:
+    shows: "[graph] ＿ ⟦⟧ ＿ ⟦⟧ 20"
+    diagnostics:
+        - { level: error, marks: "$m[10]" }
+        - { level: error, marks: "$P.xs[3]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or an info at the reference around it, not an error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$m[10]"'
+            - 'after the load: no error at "$P.xs[3]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l[$m[10]]"'
+            - 'after the load: unexpected info doenet-w0104 at "$l[$P.xs[3]]"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
@@ -4294,6 +4659,32 @@ expectedFailures:
         reason: "the case leaves out the error box after the repeat, which DIAGNOSTICS-2.8 asks for and the cells core shows"
         fails:
             - 'after the load: p shows "1 + x, 2 + x⟦'
+```
+
+```yaml case
+name: an attribute a tag between index brackets doesn't have is an error that names the tag written, and the index works
+principle: [NAMES-1.3]
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup>
+    <p name="p">$l[<number bogusAttr="1">2</number>]</p>
+expect:
+    shows: "300 ⟦⟧"
+    references: [{ ref: "$p.text", value: "300" }]
+    diagnostics: [{ level: error, marks: 'bogusAttr="1"', quotes: ["<number>"] }]
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after an attribute in error"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: $p.text is'
+            - 'after the load: no error at "bogusAttr=\"1\""'
+            - 'after the load: unexpected error cells-bad-index at "<p name=\"p\">$l[<number bogusAttr=\"1\">2</number>]</p>"'
 ```
 
 ---
