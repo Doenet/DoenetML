@@ -1,11 +1,11 @@
 //! `<angle>`: its definition and its planner. An angle is a measure, given
 //! in radians or degrees, or the angle at the second of three points.
 //!
-//! A measure written as math text is kept as written, an expression
-//! (`radians="pi/2"`, `alpha`), as the current core keeps it; one given by
-//! a reference is an expression when what it names can be one (ADR 0043).
-//! The other unit is the engine's conversion of it, simplified, and each
-//! unit's number evaluates its expression.
+//! A measure written as math text is an expression (`radians="pi/2"`,
+//! `alpha`), simplified as the current core simplifies it (`degrees="60/2"`
+//! is 30); one given by a reference is an expression when what it names
+//! can be one (ADR 0043). The other unit is the engine's conversion of it,
+//! simplified, and each unit's number evaluates its expression.
 
 use crate::compile::api::*;
 use crate::components::ComponentType;
@@ -90,8 +90,8 @@ component! {
 
 /// A measure written as `nodes`: its number, as a given leaf of `given`,
 /// and, unless it is a number as written in radians, its expression and
-/// what decides whether it is one: math text is kept as written, and a
-/// reference is one when what it names can be. A number of degrees is an
+/// what decides whether it is one: math text always is, and a reference is
+/// one when what it names can be. A number of degrees is an
 /// expression, so the radians it converts to are a multiple of `pi`
 /// (`degrees="90"` is `pi/2` radians), as the current core has them.
 fn measure(
@@ -186,10 +186,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(p) = made_from {
         info_no_measure(ctx, p);
     }
-    let post = |simplify: bool| match (made_from.is_some(), simplify) {
-        (true, simplify) => Post::Measure { simplify },
-        (false, true) => Post::Simplify,
-        (false, false) => Post::None,
+    let post = match made_from {
+        Some(_) => Post::Measure,
+        None => Post::Simplify,
     };
     // The other unit's expression: the engine's conversion, simplified.
     let (own_expr, other_expr) = match expr {
@@ -201,10 +200,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     format!("180 {} / pi", t[0])
                 }
             });
-            (
-                kind.expr(Some(id), post(false)),
-                kind.expr(Some(other), post(true)),
-            )
+            (kind.expr(Some(id), post), kind.expr(Some(other), post))
         }
         None => (Wire::absent(), Wire::absent()),
     };

@@ -695,24 +695,7 @@ impl<'a> Outlining<'a> {
             ..
         } = &mut self.settled;
         let tpl = &mut templates[t.index()];
-        let name_id = (name != StrId::NONE).then(|| {
-            let s = dast.strings.get(name).trim();
-            let id = match names.ids.get(s) {
-                Some(&id) => id,
-                None => {
-                    let id = NameId::from_index(names.ids.len());
-                    names.ids.insert(s.into(), id);
-                    names.texts.push(s.into());
-                    id
-                }
-            };
-            let by_str = &mut names.by_str;
-            if by_str.len() <= name.index() {
-                by_str.resize(dast.strings.len().max(name.index() + 1), NO_NAME);
-            }
-            by_str[name.index()] = id;
-            id
-        });
+        let name_id = (name != StrId::NONE).then(|| names.intern(dast, name));
         let e = tpl.elems.len();
         if node != NodeId::NONE {
             elem_at.entry((t, node)).or_insert(ElemId::from_index(e));
@@ -1505,9 +1488,13 @@ impl<'a> Outlining<'a> {
                 }
             }
             _ => {
-                let keep = self.keeps_blank(el);
-                let kids = self.add_children(t, Some(e), child_scope, d.children(el), keep);
-                self.outlined_mut(t).elems[e.index()].children = kids;
+                if self.add_given_children(t, e) {
+                    d.children(el).iter().for_each(|&n| mark_read(d, n));
+                } else {
+                    let keep = self.keeps_blank(el);
+                    let kids = self.add_children(t, Some(e), child_scope, d.children(el), keep);
+                    self.outlined_mut(t).elems[e.index()].children = kids;
+                }
             }
         }
         self.settle_outline(t, e, el)?;
@@ -1626,6 +1613,21 @@ impl<'a> Outlining<'a> {
                 }
             }
         }
+    }
+
+    /// Element `e`'s children, when a module's attribute writes them
+    /// ([`Reader::module_children`]); whether one does.
+    pub(super) fn add_given_children(&mut self, t: TemplateId, e: ElemId) -> bool {
+        let Some((module, a)) = self.rd().module_children(&self.ar, t, e) else {
+            return false;
+        };
+        Reader::new(self.dast, &self.settled).warn_module_case(&mut self.ar, t, e, module, a);
+        let scope = self.outlined(t).elems[module.index()].name_scope;
+        let nodes = self.dast.attr_children(a);
+        self.settled.given_children.insert((t, e), scope);
+        let kids = self.add_children(t, Some(e), e, nodes, true);
+        self.outlined_mut(t).elems[e.index()].children = kids;
+        true
     }
 
     /// Settle what a reference to `e` reads that its own source settles,

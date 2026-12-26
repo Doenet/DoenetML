@@ -700,3 +700,17 @@ fn a_group_made_from_a_select_loads() {
     .unwrap();
     assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "2");
 }
+
+/// A condition holding the word the core spells a reference by (`cellN5`)
+/// is an error there, as math holding it is, never read as a reference.
+#[test]
+fn a_condition_with_a_word_spelled_as_a_reference_is_refused() {
+    for content in ["x = cellN5", "$a = cellN0", "x = cellM0)"] {
+        let doc = load(&format!(
+            r#"<math name="a">x</math><boolean>{content}</boolean>"#
+        ))
+        .unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, ["cells-bad-math"], "{content}");
+    }
+}

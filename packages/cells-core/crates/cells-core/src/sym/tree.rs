@@ -160,6 +160,9 @@ pub enum Shape {
     Prime,
     /// Its first entry with its second as a subscript: `x_1 + $k`, `x_$k`.
     Subscript,
+    /// Its first entry, which is no plain name, applied to the others:
+    /// `log_2($a)`, `f'($a)`, `sin^2($a)`.
+    Applied,
 }
 
 /// A connective, or another operator of its operands, the engine holds by

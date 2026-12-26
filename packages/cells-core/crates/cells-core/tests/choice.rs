@@ -3983,3 +3983,19 @@ fn a_reference_to_a_tag_made_from_another_type_loads() {
         assert_eq!(text(&doc, "q"), "a \u{ff3f}", "{y}");
     }
 }
+
+/// A select whose option is a group of the select itself loads, its loop an
+/// error at the reference: asking what the select lists goes round no more.
+#[test]
+fn a_select_holding_a_group_of_itself_loads() {
+    for src in [
+        r#"<select name="s"><option><group name="g">$s</group></option></select>"#,
+        r#"<select name="s"><option><group>$t</group></option></select>
+           <select name="t"><option><group>$s</group></option></select>"#,
+        r#"<conditionalContent name="s"><case condition="true"><group>$s</group></case></conditionalContent>"#,
+    ] {
+        let doc = load(&format!("{src}<p name=\"p\">a</p>")).unwrap();
+        assert!(!codes_of(&doc).is_empty(), "{src}");
+        assert_eq!(text(&doc, "p"), "a", "{src}");
+    }
+}

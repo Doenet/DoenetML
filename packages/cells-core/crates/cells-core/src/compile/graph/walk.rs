@@ -183,7 +183,11 @@ impl<'c> Stamp<'c> {
                         }
                         return At::Comp(Comp::Elem(b, x));
                     }
-                    At::Comp(Comp::Made(self.iface[&(*cid, u)]))
+                    // Nor is a choice in error stamped.
+                    match self.iface.get(&(*cid, u)) {
+                        Some(&w) => At::Comp(Comp::Made(w)),
+                        None => At::Missing,
+                    }
                 }
                 _ => At::Missing,
             },
@@ -1445,7 +1449,7 @@ impl<'c> Stamp<'c> {
         let mut c = c;
         while prop.is_none() && self.component_type(c).stands_for_its_one() {
             match self.shown_children(c)[..] {
-                [one] => c = one,
+                [one] if !self.holds_text_beside(c) => c = one,
                 _ => break,
             }
         }
@@ -1483,14 +1487,15 @@ impl<'c> Stamp<'c> {
                 // repeat's, one component an iteration.
                 Some(sel)
                     if ty.default_prop().is_some()
-                        || (self.shown_children(c).iter().all(|&k| {
-                            let kt = self.component_type(k);
-                            kt.math_list_ports().is_some()
-                                || kt.value_typed_by_element()
-                                || kt.lists_as_coords()
-                        }) && (!matches!(c, Comp::Elem(t, e)
+                        || !self.holds_text_beside(c)
+                            && (self.shown_children(c).iter().all(|&k| {
+                                let kt = self.component_type(k);
+                                kt.math_list_ports().is_some()
+                                    || kt.value_typed_by_element()
+                                    || kt.lists_as_coords()
+                            }) && (!matches!(c, Comp::Elem(t, e)
                             if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Repeat { .. }))
-                            || self.shown_children(c).len() == 1)) =>
+                                || self.shown_children(c).len() == 1)) =>
                 {
                     Some(sel)
                 }

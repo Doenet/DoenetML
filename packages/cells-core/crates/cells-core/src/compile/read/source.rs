@@ -66,9 +66,10 @@ impl SourceReader<'_> {
         self.is_blank(n) || self.is_presentation_child(n) || self.is_owned_input(n)
     }
 
-    /// Children of element `e` have `e` as their parent.
-    pub(in crate::compile) fn child_scope(&self, _t: TemplateId, e: ElemId) -> ElemId {
-        e
+    /// Where element `e`'s children are read: from `e`, their parent, but
+    /// for those a module's attribute writes, where it is written.
+    pub(in crate::compile) fn child_scope(&self, t: TemplateId, e: ElemId) -> ElemId {
+        *self.settled.given_children.get(&(t, e)).unwrap_or(&e)
     }
 
     /// An on/off attribute that may also take a value: present and not
