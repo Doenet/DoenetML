@@ -139,7 +139,7 @@ component! {
         r#type: Text,
         // The digits its credit shows where a reference reads it.
         displayDigitsForCreditAchieved: Text,
-        aggregateScores: LiteralFlag,
+        aggregateScores: OptFlag,
         includeParentNumber: LiteralFlag,
         asList: LiteralFlag,
         renameTo: Text,
@@ -366,13 +366,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A step of a cascade aggregates only when its author says so: the
     // cascade tracks its steps' progress and does not change how the
     // document is scored (ANSWERS-1.5, amended by #2808).
-    let aggregate = check_work::aggregates(
-        &tag,
-        attrs.aggregateScores,
+    let aggregating = check_work::aggregates(
+        ctx,
+        &mut wiring,
+        attrs.aggregateScores.clone(),
         section_tag.aggregates_scores,
         check.literal,
-    )?;
-    check_work::warn_unused_weight(ctx, aggregate);
+        at.sectionWideCheckWork,
+    );
     let include = flag(
         "includeParentNumber",
         attrs.includeParentNumber,
@@ -417,16 +418,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     // A section that does not aggregate carries no weight: its answers
     // count on their own (ANSWERS-1.5).
-    let weight_written = if aggregate {
-        wiring
-            .held_weight(attrs.weight.unwrap_or(Source::given(1.0)))
-            .into()
-    } else {
-        Wire::constant(0.0)
-    };
+    let (aggregate, weight_written) =
+        aggregating.wires(&mut wiring, at.aggregateScores, attrs.weight.clone());
     wiring.set_planned(Planned {
         weightWritten: weight_written,
-        aggregateScores: Wire::constant(f64::from(aggregate)),
+        aggregateScores: aggregate,
         includeParentNumber: Wire::constant(include),
         label: Wire::constant(label as f64),
         listItem: Wire::constant(f64::from(section_tag.list_item)),

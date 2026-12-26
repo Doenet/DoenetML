@@ -246,7 +246,12 @@ impl SourceReader<'_> {
                 .trim()
                 .eq_ignore_ascii_case("videowatched")
         {
-            return Err(Error::Unsupported("<answer type=\"videoWatched\">".into()));
+            // The parser writes its award, whose credit is the fraction of the
+            // video watched, and what shows and submits it (`answerSugar`).
+            // One it couldn't write has its error in it. It has read these.
+            self.dast.attr(el, "video");
+            self.dast.attr(el, "videoCreditLabel");
+            return Ok(false);
         }
         let text = match self.decided_kind(t, e, el) {
             Some(kind) => kind == AnswerType::Text,
@@ -366,8 +371,8 @@ impl SourceReader<'_> {
 
     /// How answer `el` reads its math text and what is typed into the
     /// input it makes (ADR 0098): with a literal `splitSymbols="false"`,
-    /// multi-letter symbols whole; one written with a reference is
-    /// refused.
+    /// multi-letter symbols whole; one written with a reference is as if
+    /// not written, with an error at it (TYPES-2.5).
     pub(in crate::compile) fn answer_math_read(&self, el: NodeId) -> Result<Option<MathRead>> {
         self.math_read_over(&[el])
     }
@@ -381,29 +386,19 @@ impl SourceReader<'_> {
                 .copied()
                 .find(|&el| self.dast.attr_peek(el, name).is_some())
         };
-        // A literal flag, else refused (only a literal is modelled).
-        let flag = |name: &str, on_when: fn(&str) -> bool| -> Result<bool> {
-            let Some(a) = writes(name).and_then(|el| self.dast.attr(el, name)) else {
-                return Ok(false);
-            };
-            match self.attr_text(a) {
-                Some(text) => Ok(on_when(text.trim())),
-                None => Err(Error::Unsupported(format!(
-                    "{name} on an answer or an award written with a reference: only a literal is modelled"
-                ))),
-            }
+        // A literal flag. One written with a reference is left unread, an
+        // error at it, and its math read without it (#2986, #2990).
+        let flag = |name: &str, on_when: fn(&str) -> bool| {
+            let (el, a) = writes(name).and_then(|el| Some((el, self.dast.attr_peek(el, name)?)))?;
+            let text = self.attr_text(a)?;
+            self.dast.attr(el, name);
+            Some(on_when(text.trim()))
         };
-        let no_split = flag("splitSymbols", |t| t.eq_ignore_ascii_case("false"))?;
-        // `parseScientificNotation` (#2986): `2E3` is 2000. One written
-        // with a reference is left unread, an error at the answer, and its
-        // math read without it.
-        let literal = writes("parseScientificNotation")
-            .and_then(|el| self.dast.attr_peek(el, "parseScientificNotation"))
-            .is_some_and(|a| self.attr_text(a).is_some());
-        let scientific = literal
-            && flag("parseScientificNotation", |t| {
-                !t.eq_ignore_ascii_case("false")
-            })?;
+        let no_split = flag("splitSymbols", |t| t.eq_ignore_ascii_case("false")) == Some(true);
+        // `parseScientificNotation` (#2986): `2E3` is 2000.
+        let scientific = flag("parseScientificNotation", |t| {
+            !t.eq_ignore_ascii_case("false")
+        }) == Some(true);
         // What only a `<math>` that is the content writes: its `format`
         // and `functionSymbols` (#4484).
         let text = |name: &str| {
