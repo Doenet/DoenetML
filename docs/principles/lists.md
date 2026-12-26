@@ -6012,10 +6012,9 @@ steps:
               - { level: info, marks: '<mathInput name="bound" bindValueTo="$m"/>', code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3630, #3780"
-        reason: "the input stays bound to the math in error, so it refuses every entry, and its box shows the blank, not what was typed (#3630); no info at the entry (#3780, decided 2026-12-21; ADR 0013)"
+        ref: "#3780 (decided 2026-12-21; ADR 0013)"
+        reason: "a comma entry is the blank, but with no info: diagnostics are of the compile stage only (decided 2026-12-21; ADR 0013)"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"bound\" bindValueTo=\"$m\"/>"'
 ```
 

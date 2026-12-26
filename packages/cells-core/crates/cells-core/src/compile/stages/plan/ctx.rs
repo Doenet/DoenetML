@@ -2916,6 +2916,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.never_shows(self.t, p)
     }
 
+    /// Whether reference `p` names nothing or a component in error
+    /// ([`Planning::names_error`]).
+    pub(crate) fn names_error(&self, p: RefId) -> bool {
+        self.p.names_error(self.t, p)
+    }
+
     /// Whether reference `p` may name nothing ([`Planning::may_be_missing`]).
     pub(crate) fn may_be_missing(&self, p: RefId) -> bool {
         self.p.may_be_missing(p)

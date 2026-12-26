@@ -81,7 +81,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let prefill_id = ctx.intern(attrs.prefill.as_deref().unwrap_or(""));
     let prefill: Wire = Source::Leaf(Leaf::GivenText(Some(prefill_id))).into();
-    let value: Wire = match attrs.bindValueTo {
+    let value: Wire = match attrs.bindValueTo.filter(|&p| !ctx.names_error(p)) {
         Some(p) => Source::reference(p).into(),
         None => {
             let text = attrs.prefill.unwrap_or_else(|| ctx.children_source());

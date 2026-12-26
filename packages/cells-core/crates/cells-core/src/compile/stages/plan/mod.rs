@@ -326,7 +326,24 @@ impl<'a> Planning<'a> {
         {
             let _s = crate::trace::span("elements");
             crate::trace::count("elements", to_plan.len());
+            // The inputs last, each with the parts it holds: one bound to a
+            // component in error, wherever it is written, is bound to a
+            // blank ([`Self::names_error`]).
+            let (mut last, mut held) = (Vec::new(), HashSet::default());
             for &(t, e) in &to_plan {
+                let row = self.rd.own_row(t, e);
+                if held.contains(&(t, e))
+                    || row.component_type.is_input()
+                    || !row.node.is_none()
+                        && self.rd.dast.attr_peek(row.node, "bindValueTo").is_some()
+                {
+                    held.extend(self.rd.elem_children(t, e).into_iter().map(|x| (t, x)));
+                    last.push((t, e));
+                } else {
+                    self.plan_elem(t, e);
+                }
+            }
+            for (t, e) in last {
                 self.plan_elem(t, e);
             }
             self.refuse_stateful_extends(&to_plan);

@@ -92,9 +92,14 @@ component! {
 
 /// `value` aliases what a lone `$ref` child names, else what
 /// `bindValueTo` names (a child wins); otherwise it is an
-/// essential cell holding the id of its `prefill` text (or of "").
+/// essential cell holding the id of its `prefill` text (or of ""), as where
+/// what it names is in error.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
+    if matches!(attrs.children.value, ChildValue::Reference(p) if ctx.names_error(p)) {
+        attrs.children.value = ChildValue::Blank;
+    }
+    attrs.bindValueTo = attrs.bindValueTo.filter(|&p| !ctx.names_error(p));
     let element = attrs.children.element.is_some();
     // A prefill naming a value, which the input follows until a value is
     // written to it (#3649).

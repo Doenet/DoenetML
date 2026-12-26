@@ -610,6 +610,18 @@ impl<'a> Planning<'a> {
         planned.or_else(|| self.rd.written_dims(rt, x))
     }
 
+    /// Whether reference `p` of template `t` names nothing, or bare a
+    /// component in error (a box).
+    pub(super) fn names_error(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.names_nothing()
+            || plan.prop.is_none()
+                && self
+                    .rd
+                    .static_target(&self.ar, t, p)
+                    .is_some_and(|(rt, x)| self.tables[rt.index()].is_box(x))
+    }
+
     /// The element reference `p` of template `t` reads, before its prop
     /// and entries, where the DoenetML fixes it: by names, through a module
     /// copy's interface, a select's one option, or a conditional's one case
