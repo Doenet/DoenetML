@@ -4070,7 +4070,7 @@ fn a_pick_of_a_number_or_a_math_is_read_as_a_math() {
 fn a_pick_of_a_text_or_a_math_is_an_error_where_it_is_read() {
     let picks = r#"<select name="s" numToSelect="2"><option><text>a</text></option><option><math>z</math></option></select>"#;
     let doc = load(&format!(r#"{picks}<p name="p"><list>$s[1]</list></p>"#)).unwrap();
-    let codes: Vec<_> = doc.diagnostics().iter().map(|d| &d.code[..]).collect();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(codes, ["doenet-w0213"]);
     let doc = load(&format!(
         r#"{picks}<p name="p"><group extend="$s[1]"/></p>"#
