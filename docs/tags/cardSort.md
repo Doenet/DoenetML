@@ -239,24 +239,25 @@ expectedFailures:
             - 'after the load: no warning at "<pile></pile>"'
 ```
 
-## Not stated yet
+## Open items
 
-- **A `<pile>` inside a `<pile>`**: both cores make the inner one a pile of its own in the key;
-  the JavaScript core warns (`w0247`), the cells core doesn't.
-- **Content in a pile that isn't a card** (a `<p>`): the JavaScript core warns twice, at the pile
-  (`w0246`) and at the card sort (`w0107`); the cells core doesn't, and takes a `<response>` there
-  as no tag at all (an error), where the JavaScript core warns (`w0250`, `w0107`, and an info).
-- **Every card hidden**: the JavaScript core warns that every card is hidden (`w0241`), the cells
-  core that no pile has two cards (`w0244`). Whether a warning may follow a value (`hide` may be
-  one) is #3949's.
-- **`numPremises`** of a card sort, the number of cards: both cores have it, and count a hidden
-  card; the reference page doesn't name it.
-- **A bare reference to a card sort, `$c`**: the JavaScript core shows its label and cards, the cells
-  core an error.
-- **`numSubmittedResponses`**: the JavaScript core has it, the cells core doesn't.
-- **What `shows` reads of the card sort itself**: the JavaScript core reads its label and its cards,
-  the cells core its cards without the label.
-- **The record a host receives at a submission**, each card's pile and text:
+- **A `<pile>` inside a `<pile>`**: not stated. Both cores make the inner one a pile of its own in
+  the key; the JavaScript core warns (`w0247`), the cells core doesn't.
+- **Content in a pile that isn't a card** (a `<p>`): not stated. The JavaScript core warns twice, at
+  the pile (`w0246`) and at the card sort (`w0107`); the cells core doesn't, and takes a
+  `<response>` there as no tag at all (an error), where the JavaScript core warns (`w0250`, `w0107`,
+  and an info).
+- **Every card hidden**: not stated. The JavaScript core warns that every card is hidden (`w0241`),
+  the cells core that no pile has two cards (`w0244`). Whether a warning may follow a value (`hide`
+  may be one) is #3949's.
+- **`numPremises`** of a card sort, the number of cards: not stated. Both cores have it, and count a
+  hidden card; the reference page doesn't name it.
+- **A bare reference to a card sort, `$c`**: not stated. The JavaScript core shows its label and
+  cards, the cells core an error.
+- **`numSubmittedResponses`**: not stated. The JavaScript core has it, the cells core doesn't.
+- **What `shows` reads of the card sort itself**: not stated. The JavaScript core reads its label
+  and its cards, the cells core its cards without the label.
+- **The record a host receives at a submission**, each card's pile and text: not checked;
   `the "submitted" event`.
 - **What the page's markup names the cards by** (their displayed place, and a random id for an
-  unnamed card): no case reads the markup.
+  unnamed card): not checked; no case reads the markup (`an element's id in the page's markup`).

@@ -188,7 +188,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4903"
-        reason: "an attribute that says what matches, written as a reference, is an error at load, and the matchesPattern isn't made"
+        reason: "an attribute that says what matches can't be written as a reference"
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0090 at "allowPermutations=\"$b\""'

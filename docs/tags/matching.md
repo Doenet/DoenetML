@@ -256,19 +256,22 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0231 at "<matching><label>c</label>'
 ```
 
-## Not stated yet
+## Open items
 
-- **A bare reference to a matching, `$m`**: the JavaScript core shows its children, the cells core
-  an error.
-- **Every premise hidden**: the JavaScript core warns (`w0241`), the cells core doesn't. Whether a
-  warning may follow a value (`hide` may be one) is #3949's.
-- **`numPremises` and `numResponses` with a hidden item**: both cores count a hidden premise,
-  though it takes no part; the statement doesn't say whether it should be counted.
-- **`numSubmittedResponses`**: the JavaScript core has it, the cells core doesn't.
-- **What `shows` reads of the matching itself**: the JavaScript core reads its label and its items
-  in the order written, the cells core its premises in the order shown, then its responses, without
-  the label.
+- **A bare reference to a matching, `$m`**: not stated. The JavaScript core shows its children, the
+  cells core an error.
+- **Every premise hidden**: not stated. The JavaScript core warns (`w0241`), the cells core doesn't.
+  Whether a warning may follow a value (`hide` may be one) is #3949's.
+- **`numPremises` and `numResponses` with a hidden item**: not stated. Both cores count a hidden
+  premise, though it takes no part; the statement doesn't say whether it should be counted.
+- **A submission of a `fixed` matching**: not stated. Both cores record none: in a section with
+  section-wide check work, its `numSubmissions` stays `0` and it earns the section nothing. No
+  principle says whether a fixed answer is submitted.
+- **`numSubmittedResponses`**: not stated. The JavaScript core has it, the cells core doesn't.
+- **What `shows` reads of the matching itself**: not stated. The JavaScript core reads its label and
+  its items in the order written, the cells core its premises in the order shown, then its
+  responses, without the label.
 - **The record a host receives at a submission** (each response's text, or the letter of a response
-  with no text): `the "submitted" event`.
+  with no text): not checked; `the "submitted" event`.
 - **What the page's markup names the items by** (their displayed place, and a random id for an
-  unnamed item): no case reads the markup.
+  unnamed item): not checked; no case reads the markup (`an element's id in the page's markup`).

@@ -181,8 +181,9 @@ steps:
 `<fractionInput extend="$fi"/>` is the same input again, with the same boxes (REFERENCES-1.3); a
 `copy` is a new one made from the same DoenetML, unlinked (COPIES-1.1); a `copyWithState` starts
 from what it holds when the copy is made (COPIES-1.2). An `<updateValue>` whose target is `$fi`
-sets the fraction (ACTIONS-1.2). A fraction input made from a math, `$fi.value` among them, is an
-error at the tag: an input isn't its value (REFERENCES-2.2).
+sets the fraction (ACTIONS-1.2). An input made from a math is an error at the tag: an input isn't
+its value (REFERENCES-2.2). That includes a fraction input or a math input made from `$fi.value`,
+and a fraction input made from `$fi.numerator` or `$fi.denominator`.
 
 ```yaml case
 name: a bare reference is the value, an extend the same input, a copy a new one
@@ -223,15 +224,29 @@ expectedFailures:
 
 ```yaml case
 principle: REFERENCES-2.2
-name: a fraction input made from a math is an error
+name: an input made from a math is an error
 doenetML: |
     <fractionInput name="fr"/><math name="m">1/2</math>
-    <p name="p">a|<fractionInput extend="$m"/>|<fractionInput extend="$fr.value"/></p>
+    <p name="p">a|<fractionInput extend="$m"/>|<fractionInput extend="$fr.value"/>|<fractionInput copy="$fr.numerator"/></p>
+    <p name="q">b|<fractionInput copyWithState="$fr.denominator"/>|<mathInput extend="$fr.value"/>|<mathInput extend="$m"/></p>
 expect:
-    showsOf: [{ name: p, shows: "a|⟦⟧|⟦⟧" }]
+    showsOf:
+        - { name: p, shows: "a|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: q, shows: "b|⟦⟧|⟦⟧|⟦⟧" }
     diagnostics:
         - { level: error, marks: <fractionInput extend="$m"/> }
         - { level: error, marks: <fractionInput extend="$fr.value"/> }
+        - { level: error, marks: <fractionInput copy="$fr.numerator"/> }
+        - { level: error, marks: <fractionInput copyWithState="$fr.denominator"/> }
+        - { level: error, marks: <mathInput extend="$fr.value"/> }
+        - { level: error, marks: <mathInput extend="$m"/> }
+expectedFailures:
+    cells:
+        ref: "#4912"
+        reason: "a math input made from a fraction input's value is no error"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "<mathInput extend=\"$fr.value\"/>"'
 ```
 
 ## Open items
