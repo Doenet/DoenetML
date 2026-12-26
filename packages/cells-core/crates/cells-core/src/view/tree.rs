@@ -736,6 +736,10 @@ impl View {
         let block = items.iter().flatten().any(|e| match e {
             FlatDastContent::Element(e) => self.component_of(e.id).is_some_and(|c| {
                 let ty = doc.component_type(c);
+                // A composite in a span of its own holds what it shows.
+                if is(ty, WRAPPED) && !crate::view::elements::is_feedback(doc, c) {
+                    return self.shows_block(r, c);
+                }
                 // Shapes, drawn only in a graph, show nothing in text to
                 // put a comma between.
                 is(ty, BLOCK | UNLISTED)
@@ -751,6 +755,25 @@ impl View {
             }
             out.extend(item);
         }
+    }
+
+    /// Whether composite `c` shows a block among what it holds, or what a
+    /// composite in it does: it turns the commas off of a list that `c` is
+    /// an item of (LISTS-2.1).
+    fn shows_block(&self, r: &mut Reader<'_>, c: CompIdx) -> bool {
+        let doc = r.doc;
+        doc.component_children(c).any(|k| {
+            let ty = doc.component_type(k);
+            if !is(ty, BLOCK | UNLISTED | TRANSPARENT)
+                || hidden_by_hide(r, k)
+                || self.withholds(doc, k)
+                || (ty.tag() == "case" && r.num(k, "active") != 1.0)
+                || r.revealed(k) == Revealed::Hidden
+            {
+                return false;
+            }
+            is(ty, BLOCK | UNLISTED) || self.shows_block(r, k)
+        })
     }
 
     /// Whether `part`, what child `c` put in a list, is `c`'s own span

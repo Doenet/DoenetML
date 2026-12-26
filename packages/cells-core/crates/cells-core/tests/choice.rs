@@ -942,6 +942,35 @@ fn a_conditional_that_never_shows_gives_a_function_no_input() {
     assert_eq!(told(&doc), ["doenet-w0249"]);
 }
 
+/// An input that is all a case or an option in a list holds stands for no
+/// value: an error at the input and a blank in its place, of the type of the
+/// other items (LISTS-2.5, #4575).
+#[test]
+fn an_input_in_a_case_in_a_list_is_an_error_and_a_blank() {
+    for (list, shown) in [
+        (
+            r#"<list><conditionalContent><case condition="true"><textInput/></case></conditionalContent> <text>a</text></list>"#,
+            "＿, a",
+        ),
+        (
+            r#"<list><conditionalContent><case condition="true"><mathInput/></case></conditionalContent></list>"#,
+            "＿",
+        ),
+        (
+            r#"<list type="text"><conditionalContent><case condition="false"><text>b</text></case><else><textInput/></else></conditionalContent> <text>a</text></list>"#,
+            "＿, a",
+        ),
+        (
+            r#"<list><select><option><group><textInput/></group></option></select> <text>a</text></list>"#,
+            "＿, a",
+        ),
+    ] {
+        let doc = load(&format!(r#"<p name="p">{list}</p>"#)).unwrap();
+        assert_eq!(text(&doc, "p"), shown, "{list}");
+        assert_eq!(told(&doc), ["doenet-e0100"], "{list}");
+    }
+}
+
 /// A list made from a name the cases type differently is the every-branch
 /// error at the reference, as the name in a list is (#4597).
 #[test]

@@ -157,7 +157,11 @@ const MATH_SHAPED: &[ComponentType] = &[
 
 /// What has a matrix's rows and columns (`rows`, `columns`) of its own
 /// expression: a `<matrix>` and a matrix input.
-const MATRIX_LINED: &[ComponentType] = &[ComponentType::Matrix, ComponentType::MatrixInput];
+const MATRIX_LINED: &[ComponentType] = &[
+    ComponentType::Matrix,
+    ComponentType::MatrixInput,
+    ComponentType::BoundMatrixInput,
+];
 
 /// What a reference reads as a vector (`vector`): what holds one math
 /// whose shape a reference reads, a math's kin that hold one too (a
