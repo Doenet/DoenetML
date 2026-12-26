@@ -491,9 +491,10 @@ impl Error {
                 ("inputs", inputs.to_string()),
                 ("outputs", outputs.to_string()),
             ]),
-            Error::ActionNeverActs(tag) => Vec::from([
+            Error::ActionNeverActs { tag, target } => Vec::from([
                 ("componentType", tag.clone()),
                 ("reason", "fixed".to_string()),
+                ("target", target.clone().unwrap_or_else(|| "none".into())),
             ]),
             Error::ActionCannotAct {
                 tag, reason, args, ..
@@ -1008,7 +1009,7 @@ impl Error {
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
-            ActionNeverActs(_) | ActionCannotAct { .. } => "cells-action-never-acts",
+            ActionNeverActs { .. } | ActionCannotAct { .. } => "cells-action-never-acts",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",

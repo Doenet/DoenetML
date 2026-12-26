@@ -5133,12 +5133,18 @@ impl<'a> PlanCtx<'_, 'a> {
             out.extend(own);
             return Some((out, own));
         }
-        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+        let is_ref =
+            r.node != NodeId::NONE && self.p.rd.dast.kind(r.node) == crate::dast::NodeKind::Macro;
+        if !r.steps.iter().all(|s| match s {
+            Step::Elem(_) => true,
+            Step::Iter(_) => !is_ref,
+            _ => false,
+        }) {
             return None;
         }
         // A `$ref` to a component: what hides it is its source's own
         // `hide` (#4502), not what is around the source.
-        if r.node != NodeId::NONE && self.p.rd.dast.kind(r.node) == crate::dast::NodeKind::Macro {
+        if is_ref {
             let mut plan = r.clone();
             plan.prop = None;
             plan.entries = Vec::new();
@@ -5168,6 +5174,9 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let steps = r.steps.clone();
+        // An item of a repeat is hidden with it: read only where one writes
+        // its `hide`, as there are as many as the repeat makes.
+        let repeated = steps.iter().any(|s| matches!(s, Step::Iter(_)));
         let mut out = Vec::with_capacity(steps.len());
         let mut own = None;
         for n in 1..=steps.len() {
@@ -5176,10 +5185,29 @@ impl<'a> PlanCtx<'_, 'a> {
             plan.prop = None;
             plan.entries = Vec::new();
             let q = self.p.ar.push_ref(plan);
-            own = self.ref_prop(q, "hide");
+            own = match repeated {
+                true => self.own_hide(q),
+                false => self.ref_prop(q, "hide"),
+            };
             out.extend(own);
         }
         Some((out, own))
+    }
+
+    /// The `hide` of the element `q` names through elements and the
+    /// iterations of repeats, an iteration named whole being its one
+    /// component. None where nothing hides it by its own.
+    fn own_hide(&mut self, q: RefId) -> Option<RefId> {
+        let (t, x) = self.p.rd.target_in_iterations(&self.p.ar, self.t, q)?;
+        if !self.may_hide(t, x) {
+            return None;
+        }
+        let whole = matches!(self.p.ar.refs[q.index()].steps.last(), Some(Step::Iter(_)));
+        let q = match whole {
+            true => self.child_of(q, x),
+            false => q,
+        };
+        self.ref_prop(q, "hide")
     }
 
     /// References to the hide of each of the `n` entries of the capped
@@ -5199,9 +5227,15 @@ impl<'a> PlanCtx<'_, 'a> {
         // `hide`. Read from the rows, as the list may be planned later.
         let rd = &self.p.rd;
         let d = rd.dast;
-        let writes_hide = |k: ElemId| {
-            let node = rd.own_row(rt, k).node;
+        let writes = |t: TemplateId, k: ElemId| {
+            let node = rd.own_row(t, k).node;
             node != NodeId::NONE && d.attr_peek(node, "hide").is_some()
+        };
+        // Its own, or that of the component each iteration of a repeat is.
+        let writes_hide = |k: ElemId| {
+            writes(rt, k)
+                || matches!(rd.own_row(rt, k).body, Body::Repeat { template }
+                    if rd.one_elem(template).is_some_and(|x| writes(template, x)))
         };
         let kids = |e: ElemId| {
             rd.own_row(rt, e)
@@ -5245,10 +5279,12 @@ impl<'a> PlanCtx<'_, 'a> {
     fn child_hides_within(&mut self, p: RefId, n: usize, depth: u8) -> Option<Vec<Option<RefId>>> {
         let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
         let row = self.p.rd.referent_row(rt, re);
-        // A capped list's (a sort's) entries are not in the order written.
-        if row.component_type.entry_row().is_none() || row.component_type.live_len().is_some() {
+        // A sort's or a shuffle's entries are not in the order written.
+        let ty = row.component_type;
+        if ty.entry_row().is_none() || ListShape::new(ty, None).own_hides() {
             return None;
         }
+        let capped = ty.live_len().is_some();
         let extend = row.extend;
         let kids: Vec<ElemId> = row
             .children
@@ -5258,7 +5294,8 @@ impl<'a> PlanCtx<'_, 'a> {
                 _ => None,
             })
             .collect();
-        if kids.len() == n {
+        let repeats = |k: ElemId| matches!(self.p.rd.own_row(rt, k).body, Body::Repeat { .. });
+        if !capped && kids.len() == n && !kids.iter().any(|&k| repeats(k)) {
             if !kids.iter().any(|&k| self.may_hide(rt, k)) {
                 return None;
             }
@@ -5302,6 +5339,15 @@ impl<'a> PlanCtx<'_, 'a> {
                     (q, self.bare_ref_hide(q))
                 }
             };
+            // As many entries as the run says: which is whose isn't known.
+            let written = self.written_items(q);
+            if capped
+                && written.is_none()
+                && (self.p.is_conditional(self.t, q)
+                    || (self.p).live_piece(self.t, q, &mut Vec::new(), false, true))
+            {
+                return None;
+            }
             // A list there gives each of its entries, hidden with it.
             let (count, own) = match self.reference_entries(q) {
                 Some(entries) => (
@@ -5311,7 +5357,20 @@ impl<'a> PlanCtx<'_, 'a> {
                         _ => None,
                     },
                 ),
-                None => (1, None),
+                // A repeat of a written count gives that many, each hidden
+                // with it or by its own.
+                None => match written {
+                    Some(count) if hide.is_none() => {
+                        let own = (1..=count).map(|i| {
+                            let mut item = self.p.ar.refs[q.index()].clone();
+                            item.steps.push(Step::Iter(IndexPlan::constant(i as i64)));
+                            let item = self.p.ar.push_ref(item);
+                            self.own_hide(item)
+                        });
+                        (count, Some(own.collect()))
+                    }
+                    count => (count.unwrap_or(1), None),
+                },
             };
             match own {
                 Some(own) => out.extend(own),

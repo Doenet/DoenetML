@@ -21,5 +21,5 @@ a point and a boolean: cells 37 · essential 14 · constant 23 · instrs 0 · co
 the moduleAttributes are not shown, and a container among them takes no attribute: cells 20 · essential 12 · constant 8 · instrs 0 · components 11
 a label among them takes the attribute as its children: cells 20 · essential 0 · constant 20 · instrs 0 · components 25
 a label whose default holds a component by a name takes no attribute: cells 12 · essential 0 · constant 12 · instrs 0 · components 11
-a copy in an iteration sets its attribute from the iteration's value: cells 34 · essential 0 · constant 34 · instrs 0 · components 27
+a copy in an iteration sets its attribute from the iteration's value: cells 20 · essential 0 · constant 20 · instrs 0 · components 27
 a module copy's list attribute replaces the default, and its list joins: cells 26 · essential 0 · constant 26 · instrs 0 · components 84
