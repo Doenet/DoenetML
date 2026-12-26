@@ -955,7 +955,7 @@ impl<'a> Planning<'a> {
             && row.copy.unlinked()
             && self.rd.module_attr(&self.ar, t, e).is_none()
             && !(row.copy == CopyKind::Copy && self.given_content_copied(t, e).is_some())
-            && !(row.copy == CopyKind::Copy && self.counts_its_own(t, e))
+            && !self.counts_its_own(t, e)
             && let Some((w, maps)) = self.clones.origin(t, e)
         {
             use crate::components::containers::spreadsheet::placement::is_grid;
@@ -1126,6 +1126,8 @@ impl<'a> Planning<'a> {
     /// plan has the original's count, so `e` is planned from its own
     /// record ([`Self::plan_own_record`]): a copy chooses again
     /// (COPIES-1.1).
+    /// A choice in a copy of a choice input chooses as the copy does, one
+    /// or several (`selectMultiple` written on the copy).
     fn counts_its_own(&self, t: TemplateId, e: ElemId) -> bool {
         let ty = self.rd.own_row(t, e).planned_as;
         if !matches!(Self::planner(ty), Planner::Plan(_)) {
@@ -1134,6 +1136,19 @@ impl<'a> Planning<'a> {
         let Some(((wt, w), _)) = self.clones.origin(t, e) else {
             return false;
         };
+        if ty.plays(crate::components::Role::Choice) {
+            let several = |t: TemplateId, e: ElemId| {
+                let (at, input, _) = self.rd.enclosing_row(t, e)?;
+                let record = self.choice_input_record(at, input)?;
+                Some(crate::components::inputs::choice_input::selects_multiple(
+                    &record,
+                ))
+            };
+            return several(t, e) != several(wt, w);
+        }
+        if self.rd.own_row(t, e).copy != CopyKind::Copy {
+            return false;
+        }
         let (Some(mine), Some(theirs)) =
             (self.parsed.record_ref(t, e), self.parsed.record_ref(wt, w))
         else {
@@ -1604,7 +1619,7 @@ impl<'a> Planning<'a> {
         }
         // A clone of a copy counting what its original does not is
         // planned from its own record (COPIES-1.1).
-        if row.cloned && row.copy == CopyKind::Copy && self.counts_its_own(t, e) {
+        if row.cloned && row.copy.unlinked() && self.counts_its_own(t, e) {
             return self.plan_own_record(t, e);
         }
         // A module's attribute is the content of the component of its name

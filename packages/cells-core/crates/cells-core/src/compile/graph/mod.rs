@@ -2322,7 +2322,7 @@ impl<'c> Stamp<'c> {
             self.component_type(referent),
             self.c.plans.templates[t.index()].row(e).component_type,
         );
-        if rk != own {
+        if !crate::components::one_tag(rk, own) {
             self.fail(Error::ExtendTypeMismatch {
                 referent: self.c.ref_written(p),
                 referent_type: rk.tag().into(),

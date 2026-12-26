@@ -2298,9 +2298,10 @@ impl Outlining<'_> {
             };
             match self.whole_target(at.0, scope, m) {
                 Some((xt, x))
-                    if xt == t
-                        && x != r
-                        && (self.outlined(xt).elems[x.index()].component_type).lists_entries() =>
+                    if xt == t && x != r && {
+                        let ty = self.outlined(xt).elems[x.index()].component_type;
+                        ty.lists_entries() || crate::components::is_choice_input(ty)
+                    } =>
                 {
                     at = (xt, x);
                 }

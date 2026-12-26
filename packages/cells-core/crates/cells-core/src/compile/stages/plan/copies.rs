@@ -2241,7 +2241,7 @@ impl<'a> Planning<'a> {
                         Referent::Here(x) => (rt, x),
                         Referent::Path(_, nt, x) => (nt, x),
                     };
-                    self.rd.referent_row(nt, ne).planned_as == ty
+                    crate::components::one_tag(self.rd.referent_row(nt, ne).planned_as, ty)
                 });
             if wants_math && out.math.is_none() {
                 let own_text = row.node != NodeId::NONE && self.writes_content(row.node);
@@ -2476,7 +2476,7 @@ impl Planning<'_> {
                         Referent::Here(x) => (rt, x),
                         Referent::Path(_, nt, x) => (nt, x),
                     };
-                    self.rd.referent_row(nt, ne).planned_as == ty
+                    crate::components::one_tag(self.rd.referent_row(nt, ne).planned_as, ty)
                 });
             let Some(r) = next else { break };
             (link_t, link) = (rt, r);
