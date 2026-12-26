@@ -561,3 +561,28 @@ fn bars_in_a_condition_are_an_absolute_value() {
         }
     }
 }
+
+/// An input written in an answer is a response beside what its
+/// `<considerAsResponses>` names, whether a when or an award's content
+/// compares it, or nothing does (ANSWERS-1.2).
+#[test]
+fn an_input_is_a_response_beside_what_is_considered() {
+    for (held, after) in [
+        ("<award>x</award>", "x, 3|2|1"),
+        ("<award><when>$m = x</when></award>", "x, 3|2|1"),
+        ("<award><when>$n = 3</when></award>", "x, 3|2|1"),
+        (
+            "<award><when>$n = 4</when></award><award credit='0.4'>x</award>",
+            "x, 3|2|0.4",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<setup><number name="n">3</number></setup><answer name="a"><mathInput name="m"/><considerAsResponses>$n</considerAsResponses>{held}</answer><p name="p">$a.submittedResponses|$a.numResponses|$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        common::type_into(&mut doc, "m", "x");
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), after, "{held}");
+    }
+}

@@ -1242,6 +1242,16 @@ impl Outlining<'_> {
             .iter()
             .any(|&(_, p)| self.rd().input_named(&self.ar, t, p).is_some());
         let mut values: Vec<(ValueKey, ElemId)> = Vec::new();
+        // An input written in it is a response beside what it considers,
+        // whether its awards name it or not (ANSWERS-1.2).
+        if !considered.is_empty() {
+            for &k in &inputs {
+                let row = &self.outlined(t).elems[k.index()];
+                if row.written() != NodeId::NONE && row.component_type.response().is_some() {
+                    held.push((row.written(), Held::Input((0, k))));
+                }
+            }
+        }
         // What is written before the awards is a response before what they
         // read, in the order written.
         held.order_by_key(|&(at, _)| at.index());
