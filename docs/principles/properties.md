@@ -797,6 +797,19 @@ steps:
     - { do: drag, name: k, to: [[2, 8], [6.5, 11]], expect: { showsOf: [{ name: r, shows: "\\left( 2, 8 \\right)|2|8|2|8" }] } }
 ```
 
+```yaml case
+name: a tag made from a line's point, a coordinate of it by name or by index, or the LaTeX of one, follows the line as it is dragged
+doenetML: |
+    <graph><point name="A">(2/3,3/4)</point><point name="B">(5/8,6/10)</point><line name="l" through="$A $B" displayDigits="2"/></graph>
+    <p name="a"><math extend="$l.points[1].coords"/>|<number extend="$l.points[1].x"/>|<number extend="$l.points[1].y"/>|<number extend="$l.points[1].xs[1]"/>|<number extend="$l.points[1].xs[2]"/>|<number extend="$l.points[1][1]"/>|<number extend="$l.points[1][2]"/></p>
+    <p name="b"><math extend="$l.points[2].coords"/>|<number extend="$l.points[2].x"/>|<number extend="$l.points[2].y"/>|<number extend="$l.points[2].xs[1]"/>|<number extend="$l.points[2].xs[2]"/>|<number extend="$l.points[2][1]"/>|<number extend="$l.points[2][2]"/></p>
+    <p name="c"><text extend="$l.points[1].coords.latex"/>|<text extend="$l.points[1].x.latex"/>|<text extend="$l.points[1].y.latex"/>|<text extend="$l.points[1].xs[1].latex"/>|<text extend="$l.points[1].xs[2].latex"/></p>
+expect: { showsOf: [{ name: a, shows: '( \frac{2}{3}, \frac{3}{4} )|0.67|0.75|0.67|0.75|0.67|0.75' }, { name: b, shows: '( \frac{5}{8}, \frac{3}{5} )|0.63|0.6|0.63|0.6|0.63|0.6' }, { name: c, shows: '\left( \frac{2}{3}, \frac{3}{4} \right)|\frac{2}{3}|\frac{3}{4}|\frac{2}{3}|\frac{3}{4}' }] }
+steps:
+    - { do: drag, name: A, to: [7, 8], expect: { showsOf: [{ name: a, shows: "(7, 8)|7|8|7|8|7|8" }, { name: c, shows: '\left( 7, 8 \right)|7|8|7|8' }] } }
+    - { do: drag, name: B, to: [9, 0], expect: { showsOf: [{ name: a, shows: "(7, 8)|7|8|7|8|7|8" }, { name: b, shows: "(9, 0)|9|0|9|0|9|0" }] } }
+```
+
 ### PROPERTIES-1.5: an entry of a property is reached by an index, not by a name of its own
 
 **Rule.** A property that holds several values has its entries read by an index: `$P.xs[2]` is a

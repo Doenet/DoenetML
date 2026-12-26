@@ -928,6 +928,24 @@ expectedFailures:
             - 'after step 3 (submit): unexpected error doenet-e0102 at "$b.submittedResponse"'
 ```
 
+```yaml case
+name: a number made from an answer's submitted response is a blank before the first submission, and the last response submitted after it
+doenetML: <answer name="ans">47</answer><p name="p"><number extend="$ans.submittedResponse"/></p>
+expect: { showsOf: [{ name: p, shows: "＿" }] }
+steps:
+    - { do: typeMath, name: ans, value: "4", expect: { showsOf: [{ name: p, shows: "＿" }] } }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "4" }] } }
+    - { do: typeMath, name: ans, value: "47", expect: { showsOf: [{ name: p, shows: "4" }] } }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "47" }] } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a number of a response not yet made is NaN"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+```
+
 ### ANSWERS-1.3: an answer's type comes from its input
 
 **Rule.** An award's content is compared with the input written in the answer, so that input's

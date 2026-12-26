@@ -3758,6 +3758,107 @@ expectedFailures:
             - 'after step 1 (drag): no error at "$l.points[1].xs[3].latex"'
 ```
 
+```yaml case
+name: a tag made from an index into a line's points that names nothing, or from a name after one, is a blank and an error, and a list made from a point's property after the line's points is an error
+doenetML: |
+    <graph><line name="l" through="(1,2) (3,4)"/></graph>
+    <p name="a"><number extend="$l.points[1].bad"/>|<number extend="$l.points[1].xs[3]"/>|<math extend="$l.points[3].coords"/>|<number extend="$l.points[3].x"/>|<number extend="$l.points[3].bad"/>|<number extend="$l.points[3].xs[1]"/>|<text extend="$l.points[1].bad.latex"/>|<text extend="$l.points[1].xs[3].latex"/>|<number extend="$l.points[0][1]"/>|<number extend="$l.points[1][0]"/>|<number extend="$l.points[1][3]"/>|<number extend="$l.points[3][1]"/></p>
+    <p name="b"><list extend="$l.points.coords"/>|<list extend="$l.points.x"/>|<list extend="$l.points.bad"/>|<list extend="$l.points.xs[1]"/>|<list extend="$l.points.x.latex"/></p>
+expect:
+    showsOf: [{ name: a, shows: "＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧|＿⟦⟧" }, { name: b, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: "$l.points[1].bad" }
+        - { level: error, marks: "$l.points[1].xs[3]" }
+        - { level: error, marks: "$l.points[3].coords" }
+        - { level: error, marks: "$l.points[3].x" }
+        - { level: error, marks: "$l.points[3].bad" }
+        - { level: error, marks: "$l.points[3].xs[1]" }
+        - { level: error, marks: "$l.points[1].bad.latex" }
+        - { level: error, marks: "$l.points[1].xs[3].latex" }
+        - { level: error, marks: "$l.points[0][1]" }
+        - { level: error, marks: "$l.points[1][0]" }
+        - { level: error, marks: "$l.points[1][3]" }
+        - { level: error, marks: "$l.points[3][1]" }
+        - { level: error, marks: "$l.points.coords" }
+        - { level: error, marks: "$l.points.x" }
+        - { level: error, marks: "$l.points.bad" }
+        - { level: error, marks: "$l.points.xs[1]" }
+        - { level: error, marks: "$l.points.x.latex" }
+expectedFailures:
+    js:
+        ref: "#2674, #2852, #3235"
+        reason: "each is a warning, or silent, and a NaN, an empty text or an empty list with no box"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'after the load: no error at "$l.points[1].bad"'
+            - 'after the load: no error at "$l.points[1].xs[3]"'
+            - 'after the load: no error at "$l.points[3].coords"'
+            - 'after the load: no error at "$l.points[3].x"'
+            - 'after the load: no error at "$l.points[3].bad"'
+            - 'after the load: no error at "$l.points[3].xs[1]"'
+            - 'after the load: no error at "$l.points[1].bad.latex"'
+            - 'after the load: no error at "$l.points[1].xs[3].latex"'
+            - 'after the load: no error at "$l.points[0][1]"'
+            - 'after the load: no error at "$l.points[1][0]"'
+            - 'after the load: no error at "$l.points[1][3]"'
+            - 'after the load: no error at "$l.points[3][1]"'
+            - 'after the load: no error at "$l.points.coords"'
+            - 'after the load: no error at "$l.points.x"'
+            - 'after the load: no error at "$l.points.bad"'
+            - 'after the load: no error at "$l.points.xs[1]"'
+            - 'after the load: no error at "$l.points.x.latex"'
+            - 'after the load: unexpected warning doenet-w0213 at "<list extend=\"$l.points.coords\"/>"'
+            - 'after the load: unexpected warning doenet-w0213 at "<list extend=\"$l.points.x\"/>"'
+            - 'after the load: unexpected warning doenet-w0213 at "<list extend=\"$l.points.bad\"/>"'
+            - 'after the load: unexpected warning doenet-w0213 at "<list extend=\"$l.points.xs[1]\"/>"'
+            - 'after the load: unexpected warning doenet-w0213 at "<list extend=\"$l.points.x.latex\"/>"'
+            - 'after the load: unexpected warning doenet-w0200 at "<list extend=\"$l.points.coords\"/>"'
+            - 'after the load: unexpected warning doenet-w0200 at "<list extend=\"$l.points.x\"/>"'
+            - 'after the load: unexpected warning doenet-w0200 at "<list extend=\"$l.points.bad\"/>"'
+            - 'after the load: unexpected warning doenet-w0200 at "<list extend=\"$l.points.xs[1]\"/>"'
+            - 'after the load: unexpected warning doenet-w0200 at "<list extend=\"$l.points.x.latex\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$l.points[3].coords\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[3].x\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<number extend=\"$l.points[3].bad\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[3].xs[1]\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<text extend=\"$l.points[1].bad.latex\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<number extend=\"$l.points[0][1]\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<number extend=\"$l.points[1][0]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[1][3]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[3][1]\"/>"'
+    cells:
+        ref: "#3075"
+        reason: "a third coordinate of a point is a silent blank"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: no error at "$l.points[1].xs[3]"'
+            - 'after the load: no error at "$l.points[1].xs[3].latex"'
+            - 'after the load: no error at "$l.points[1][3]"'
+```
+
+```yaml case
+name: a paragraph made from a property its source doesn't have is a blank with its box after it, whatever is written in it
+doenetML: <p name="p">Hello</p><p extend="$p.badProp"> there</p>
+expect:
+    shows: Hello ＿ ⟦e0106⟧
+    diagnostics:
+        - { level: error, marks: $p.badProp, code: doenet-e0106 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the error box is alone, with no blank before it, and marks the whole tag"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$p.badProp"'
+            - 'after the load: unexpected error doenet-e0106 at "<p extend=\"$p.badProp\"> there</p>"'
+    cells:
+        ref: "#4900"
+        reason: "the paragraph is made with what is written in it"
+        fails:
+            - 'after the load: shows'
+```
+
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**

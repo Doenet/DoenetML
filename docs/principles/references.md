@@ -823,6 +823,22 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p1, shows: "a" }, { name: p2, shows: "a" }, { name: p3, shows: "a" }, { name: p4, shows: "a" }, { name: p5, shows: "a" }] } }
 ```
 
+```yaml case
+name: a reference to a math input is its value, as a math made from it is, and a math input made from it is an input
+doenetML: <mathInput name="mi" prefill="x+x"/><p name="p">$mi|<math extend="$mi"/>|<math extend="$mi" simplify/>|<mathInput extend="$mi"/></p>
+expect: { showsOf: [{ name: p, shows: "x + x|x + x|2 x|[x + x]" }] }
+```
+
+```yaml case
+name: a reference to a collect or a group of inputs, to a repeat, or to its iteration is inputs; one to an input named in an iteration is its value
+doenetML: |
+    <group name="g"><mathInput prefill="x"/><mathInput prefill="y"/></group>
+    <p><collect componentType="mathInput" from="$g" name="col"/></p><p name="a">$col</p><p name="b">$g</p>
+    <repeat name="r" for="x y" valueName="v"><mathInput name="mi" prefill="$v"/></repeat>
+    <p name="c">$r</p><p name="d">$r[1]$r[2]</p><p name="e">$r[1].mi$r[2].mi</p>
+expect: { showsOf: [{ name: a, shows: "[x], [y]" }, { name: b, shows: "[x][y]" }, { name: c, shows: "[x], [y]" }, { name: d, shows: "[x][y]" }, { name: e, shows: "xy" }] }
+```
+
 ### REFERENCES-1.11: an input you write is shown where you write it
 
 **Rule.** An input written as a tag is an input, shown where it is written, never a value. So it may
@@ -2187,6 +2203,25 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "2 + + 5|2 + + 5|2 + ＿ + 5|2 + ＿ + 5|2 + + 5" }] }
 ```
 
+```yaml case
+name: digits and decimals written on a tag made from a line, its points, a point of it or a coordinate are the tag's own, and what is read from the tag has them
+doenetML: |
+    <graph><line name="l" through="(3.92639372,9.8293629453) (0.9060742037,32.93520806203104)" displayDigits="2"/><line name="k" extend="$l" displayDecimals="4"/></graph>
+    <p name="a">$l.points[1].coords|$l.points[1].x|$l.points[1].xs[2]|$l.points[1]|$l.points</p>
+    <p name="b"><math extend="$l.points[1].coords" displayDecimals="4"/>|<number extend="$l.points[1].x" displayDecimals="4"/>|<number extend="$l.points[1].xs[2]" displayDecimals="4"/>|<point extend="$l.points[1]" displayDecimals="4"/>|<list extend="$l.points" displayDecimals="4"/></p>
+    <p name="c">$k.points[1].coords|$k.points[1].x|$k.points[1].xs[2]|$k.points[1]|$k.points|$k.latex</p>
+expect: { showsOf: [{ name: a, shows: "(3.9, 9.8)|3.9|9.8|(3.9, 9.8)|(3.9, 9.8), (0.91, 33)" }, { name: b, shows: "(3.9264, 9.8294)|3.9264|9.8294|(3.9264, 9.8294)|(3.9264, 9.8294), (0.9061, 32.9352)" }, { name: c, shows: "(3.9264, 9.8294)|3.9264|9.8294|(3.9264, 9.8294)|(3.9264, 9.8294), (0.9061, 32.9352)|0 = -23.1058 x - 3.0203 y + 120.4105" }] }
+```
+
+```yaml case
+name: a math's extend has its simplify, one written on it is its own, and a math named in either is as it is written
+doenetML: |
+    <math name="m" simplify><math name="s">x</math>+x</math>
+    <p name="p">$m|<math name="m1" extend="$m"/>|<math name="m2" extend="$m" simplify="false"/></p>
+    <p name="q">$m1.s|$m2.s|<math extend="$m1.s"/>|<math extend="$m2.s"/></p>
+expect: { showsOf: [{ name: p, shows: "2 x|2 x|x + x" }, { name: q, shows: "x|x|x|x" }] }
+```
+
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,
@@ -3507,6 +3542,45 @@ steps:
       expect:
           showsOf: [{ name: a, shows: "1 [x] x 2 [y] y 3 [z] z" }, { name: b, shows: "1 [x] x 2 [y] y 3 [z] z" }, { name: c, shows: "1 [x] x 2 [y] y 3 [z] z" }]
           references: [{ ref: "$r3[3].p.k", value: 3 }, { ref: "$r3[3].p.m", value: z }, { ref: "$r2[1].p.m", value: x }]
+```
+
+```yaml case
+name: a name in a group is reached through an extend of the group, an extend of that and an extend of that, bare and on a tag
+doenetML: |
+    <group name="o"><text name="t">hello</text></group>
+    <p name="p"><group extend="$o" name="a"/>|<group extend="$a" name="b"/>|<group extend="$b" name="c"/></p>
+    <p name="q"><text extend="$a.t"/>|<text extend="$b.t"/>|<text extend="$c.t"/>|$a.t|$b.t|$c.t</p>
+expect: { showsOf: [{ name: p, shows: "hello|hello|hello" }, { name: q, shows: "hello|hello|hello|hello|hello|hello" }] }
+```
+
+```yaml case
+name: a paragraph shown by a reference with no name, in a section or a group in one, isn't reached by its name, a name in it or an index into the group
+doenetML: |
+    <p name="p"><text name="t">hi</text></p><section name="sec1">$p</section><section name="sec2"><group name="g">$p</group></section>
+    <p name="a">$sec1.t|$sec1.p|$sec2.g.t|$sec2.g.p|$sec2.g[1].t|$sec2.g[1]</p>
+expect:
+    showsOf: [{ name: sec1, shows: hi }, { name: sec2, shows: hi }, { name: a, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: "$sec1.t" }
+        - { level: error, marks: "$sec1.p" }
+        - { level: error, marks: "$sec2.g.t" }
+        - { level: error, marks: "$sec2.g.p" }
+        - { level: error, marks: "$sec2.g[1].t" }
+        - { level: error, marks: "$sec2.g[1]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "each is a blank, with no diagnostic or a warning"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: no error at "$sec1.t"'
+            - 'after the load: no error at "$sec1.p"'
+            - 'after the load: no error at "$sec2.g.t"'
+            - 'after the load: no error at "$sec2.g.p"'
+            - 'after the load: no error at "$sec2.g[1].t"'
+            - 'after the load: no error at "$sec2.g[1]"'
+            - 'after the load: unexpected warning doenet-w0180 at "$sec2.g[1].t"'
+            - 'after the load: unexpected warning doenet-w0180 at "$sec2.g[1]"'
 ```
 
 ## Making another tag

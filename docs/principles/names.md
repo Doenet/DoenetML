@@ -157,6 +157,18 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0197 at "<moduleAttributes>'
 ```
 
+```yaml case
+name: a tag that names no component, written with extend or copy in a graph, is an error in its place, and the rest is made
+doenetML: |
+    <graph><point name="p">(3,4)</point></graph>
+    <graph><invalidName extend="$p"/><anotherInvalidName copy="$p"/></graph><p name="q">$p</p>
+expect:
+    shows: "[graph: point] [graph:] ⟦e0002⟧⟦e0002⟧ (3, 4)"
+    diagnostics:
+        - { level: error, marks: '<invalidName extend="$p"/>', code: doenet-e0002 }
+        - { level: error, marks: '<anotherInvalidName copy="$p"/>', code: doenet-e0002 }
+```
+
 ### NAMES-2.2: a name made of several words is camelCase
 
 **Rule.** Every tag, attribute and property name made of several words is written in camelCase, as
@@ -593,6 +605,178 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "(2, 3).|(2, 3).1|(2, 3)|(2, 3).x|(2, 3).1|$(P.)|2|2|3" }, { name: q, shows: "⟦⟧" }]
     diagnostics: [{ level: error, marks: "$(P.1)" }]
+```
+
+```yaml case
+name: braces after a reference are text, and a path with braces in it is not one, so parentheses holding it are text
+doenetML: |
+    <graph><line name="l" through="(1.23456,2) (3,4)"/></graph>
+    <p name="p">$l.points[1].x{displayDecimals="4"}|$l{displayDecimals="4"}.points[1].x|$l.points{asList="false"}|$(l.points[1].x{displayDecimals="4"})</p>
+expect: { showsOf: [{ name: p, shows: '1.23{displayDecimals="4"}|0 = -2 x + 1.77 y - 1.06{displayDecimals="4"}.points[1].x|(1.23, 2), (3, 4){asList="false"}|$(l.points[1].x{displayDecimals="4"})'  }] }
+```
+
+```yaml case
+name: three indices from inputs, into a collect of lines, a line's points and a point's coordinates, are followed by a reference and by a tag, and are a blank while one names nothing
+doenetML: |
+    <mathInput name="ln" prefill="1"/><mathInput name="pn" prefill="1"/><mathInput name="cn" prefill="1"/>
+    <graph name="g"><line through="(1,2) (3,4)"/><line through="(5,7) (9,6)"/></graph>
+    <setup><collect name="col" componentType="line" from="$g"/></setup>
+    <p name="p">$col[$ln].points[$pn][$cn]|$col[$ln].points[$pn].xs[$cn]</p>
+    <p name="q"><math extend="$col[$ln].points[$pn][$cn]"/>|<math extend="$col[$ln].points[$pn].xs[$cn]"/></p>
+expect: { showsOf: [{ name: p, shows: "1|1" }, { name: q, shows: "1|1" }] }
+steps:
+    - { do: typeMath, name: ln, value: "", expect: { showsOf: [{ name: p, shows: "＿|＿" }, { name: q, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '$col[$ln].points[$pn][$cn]' }, { level: info, marks: '$col[$ln].points[$pn].xs[$cn]' }, { level: info, marks: '<math extend="$col[$ln].points[$pn][$cn]"/>' }, { level: info, marks: '<math extend="$col[$ln].points[$pn].xs[$cn]"/>' }] } }
+    - { do: typeMath, name: ln, value: "2", expect: { showsOf: [{ name: p, shows: "5|5" }, { name: q, shows: "5|5" }] } }
+    - { do: typeMath, name: pn, value: "0", expect: { showsOf: [{ name: p, shows: "＿|＿" }, { name: q, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '$col[$ln].points[$pn][$cn]' }, { level: info, marks: '$col[$ln].points[$pn].xs[$cn]' }, { level: info, marks: '<math extend="$col[$ln].points[$pn][$cn]"/>' }, { level: info, marks: '<math extend="$col[$ln].points[$pn].xs[$cn]"/>' }] } }
+    - { do: typeMath, name: pn, value: "2", expect: { showsOf: [{ name: p, shows: "9|9" }, { name: q, shows: "9|9" }] } }
+    - { do: typeMath, name: cn, value: "", expect: { showsOf: [{ name: p, shows: "＿|＿" }, { name: q, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '$col[$ln].points[$pn][$cn]' }, { level: info, marks: '$col[$ln].points[$pn].xs[$cn]' }, { level: info, marks: '<math extend="$col[$ln].points[$pn][$cn]"/>' }, { level: info, marks: '<math extend="$col[$ln].points[$pn].xs[$cn]"/>' }] } }
+    - { do: typeMath, name: cn, value: "2", expect: { showsOf: [{ name: p, shows: "6|6" }, { name: q, shows: "6|6" }] } }
+expectedFailures:
+    js:
+        ref: "#2852"
+        reason: "the info from an empty index stays after the index names something"
+        fails:
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$col[$ln].points[$pn][$cn]\"/>"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0018 at "$col[$ln].points[$pn][$cn]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0018 at "$col[$ln].points[$pn].xs[$cn]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0018 at "<math extend=\"$col[$ln].points[$pn][$cn]\"/>"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0018 at "<math extend=\"$col[$ln].points[$pn].xs[$cn]\"/>"'
+    cells:
+        ref: "#4901"
+        reason: "a tag made from an indexed property of the entry of a collect an input picks is refused, and the document doesn't load"
+        fails:
+            - 'does not load: Error: ''$col.points'' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed'
+```
+
+```yaml case
+name: names in the iteration an input picks, and a point and a coordinate of its line that inputs pick, follow the inputs and the iterations as they come and go
+doenetML: |
+    <mathInput name="n" prefill="2"/><mathInput name="tn" prefill="1"/><mathInput name="pn" prefill="1"/><mathInput name="cn" prefill="1"/>
+    <repeatForSequence name="r" from="1" to="$n" valueName="v"><p><m>P=<point name="P">($v+1,$v+2)</point></m> and <m>Q=<point name="Q">($v+4,$v-1)</point></m>: <line name="l" through="$P $Q"/></p></repeatForSequence>
+    <p name="p">$r[$tn].P|$r[$tn].Q|$r[$tn].l.points[$pn]|$r[$tn].l.points[$pn].xs[$cn]</p>
+expect: { showsOf: [{ name: p, shows: "(2, 3)|(5, 0)|(2, 3)|2" }] }
+steps:
+    - { do: typeMath, name: tn, value: "2", expect: { showsOf: [{ name: p, shows: "(3, 4)|(6, 1)|(3, 4)|3" }] } }
+    - { do: typeMath, name: tn, value: "3", expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }], diagnostics: [{ level: info, marks: '$r[$tn].P' }, { level: info, marks: '$r[$tn].Q' }, { level: info, marks: '$r[$tn].l.points[$pn]' }, { level: info, marks: '$r[$tn].l.points[$pn].xs[$cn]' }] } }
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "(4, 5)|(7, 2)|(4, 5)|4" }] } }
+    - { do: typeMath, name: pn, value: "3", expect: { showsOf: [{ name: p, shows: "(4, 5)|(7, 2)|＿|＿" }], diagnostics: [{ level: info, marks: '$r[$tn].l.points[$pn]' }, { level: info, marks: '$r[$tn].l.points[$pn].xs[$cn]' }] } }
+    - { do: typeMath, name: pn, value: "2", expect: { showsOf: [{ name: p, shows: "(4, 5)|(7, 2)|(7, 2)|7" }] } }
+    - { do: typeMath, name: cn, value: "3", expect: { showsOf: [{ name: p, shows: "(4, 5)|(7, 2)|(7, 2)|＿" }], diagnostics: [{ level: info, marks: '$r[$tn].l.points[$pn].xs[$cn]' }] } }
+    - { do: typeMath, name: cn, value: "2", expect: { showsOf: [{ name: p, shows: "(4, 5)|(7, 2)|(7, 2)|2" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "(4, 5)|(7, 2)|(7, 2)|2" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }], diagnostics: [{ level: info, marks: '$r[$tn].P' }, { level: info, marks: '$r[$tn].Q' }, { level: info, marks: '$r[$tn].l.points[$pn]' }, { level: info, marks: '$r[$tn].l.points[$pn].xs[$cn]' }] } }
+    - { do: typeMath, name: tn, value: "1", expect: { showsOf: [{ name: p, shows: "(2, 3)|(5, 0)|(5, 0)|0" }] } }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
+        fails:
+            - 'after step 4 (typeMath): no info at "$r[$tn].l.points[$pn]"'
+            - 'after step 4 (typeMath): no info at "$r[$tn].l.points[$pn].xs[$cn]"'
+            - 'after step 6 (typeMath): no info at "$r[$tn].l.points[$pn].xs[$cn]"'
+            - 'after step 9 (typeMath): no info at "$r[$tn].P"'
+            - 'after step 9 (typeMath): no info at "$r[$tn].Q"'
+            - 'after step 9 (typeMath): no info at "$r[$tn].l.points[$pn]"'
+            - 'after step 9 (typeMath): no info at "$r[$tn].l.points[$pn].xs[$cn]"'
+    cells:
+        ref: "#3794, #4592, #3949"
+        reason: "a bare reference to a point in the iteration an input picks is refused; a point of the line in an iteration that isn't there is a point of two blanks; and the info at an index an input can move is always there"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "$r[$tn].P"'
+            - 'after the load: unexpected error cells-unsupported at "$r[$tn].Q"'
+            - 'after the load: unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
+            - 'after the load: unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): no info at "$r[$tn].P"'
+            - 'after step 2 (typeMath): no info at "$r[$tn].Q"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
+            - 'after step 4 (typeMath): p shows'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
+            - 'after step 5 (typeMath): p shows'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
+            - 'after step 6 (typeMath): p shows'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
+            - 'after step 7 (typeMath): p shows'
+            - 'after step 7 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
+            - 'after step 7 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
+            - 'after step 7 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
+            - 'after step 7 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
+            - 'after step 8 (typeMath): p shows'
+            - 'after step 8 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
+            - 'after step 8 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
+            - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
+            - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
+            - 'after step 9 (typeMath): p shows'
+            - 'after step 9 (typeMath): no info at "$r[$tn].P"'
+            - 'after step 9 (typeMath): no info at "$r[$tn].Q"'
+            - 'after step 9 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
+            - 'after step 9 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
+            - 'after step 10 (typeMath): p shows'
+            - 'after step 10 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
+            - 'after step 10 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
+            - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
+            - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
+```
+
+```yaml case
+name: a path walks through a group of several into each thing named in it, a property of one, and a name in its paragraph
+doenetML: |
+    <group name="g"><math name="ma">x</math> and <text name="te">hello</text> and <point name="po">(4,5)</point><line name="li" through="(10,9) (9,8)"/><p name="pa">A <math name="m">y</math> and a <text name="t">word</text>.</p></group>
+    <p name="p">$g.ma|$g.te|$g.po|$g.po.x|$g.li|$g.li.points[1]|$g.li.points[2].y|$g.pa.m|$g.pa.t</p>
+expect: { showsOf: [{ name: p, shows: "x|hello|(4, 5)|4|0 = x - y - 1|(10, 9)|8|y|word" }] }
+```
+
+```yaml case
+name: a name with a hyphen is reached in parentheses; without them the reference ends at the hyphen
+doenetML: |
+    <math name="the-base">x</math>
+    <p name="p">$(the-base)|<math>$(the-base)+y</math>|<math copy="$(the-base)">$(the-base) y</math>|<math extend="$(the-base)"/></p><p name="q">$the-base</p>
+expect:
+    showsOf: [{ name: p, shows: "x|x + y|x y|x" }, { name: q, shows: "⟦⟧-base" }]
+    diagnostics: [{ level: error, marks: $the }]
+```
+
+```yaml case
+name: an index after an iteration that is one reference to a sequence selects its term, bare and through an extend, as terms are added and all taken away
+doenetML: |
+    <mathInput name="n" prefill="1"/><setup><sequence name="s" length="$n"/></setup>
+    <p><repeatForSequence name="r" length="1">$s</repeatForSequence></p><p name="v">$r[1][2]</p><p name="w" extend="$v"/>
+expect: { showsOf: [{ name: v, shows: "＿" }, { name: w, shows: "＿" }], diagnostics: [{ level: info, marks: "$r[1][2]" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: v, shows: "2" }, { name: w, shows: "2" }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: v, shows: "＿" }, { name: w, shows: "＿" }], diagnostics: [{ level: info, marks: "$r[1][2]" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: v, shows: "2" }, { name: w, shows: "2" }] } }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no info: an index past an end that can change is silent"
+        fails:
+            - 'after the load: no info at "$r[1][2]"'
+            - 'after step 2 (typeMath): no info at "$r[1][2]"'
+    cells:
+        ref: "#4642"
+        reason: "no info: an index after an iteration that is a reference to a list is silent past the list's end"
+        fails:
+            - 'after the load: no info at "$r[1][2]"'
+            - 'after step 2 (typeMath): no info at "$r[1][2]"'
 ```
 
 ```yaml case
