@@ -736,13 +736,14 @@ impl RequestEngine<'_> {
         self.next_rank += 1;
     }
 
-    /// What cell `c` holds once this inversion lands, as far as it is
-    /// known: the value an essential write gives it, or the value asked
-    /// of its producer, else its current value.
-    /// Whether a write to `cell` lands: down through what computes it, it
-    /// reaches a value a request writes that nothing holds. Past a vector
-    /// or symbolic operator, or one of a scalar's that has no way back,
-    /// it is taken to land.
+    /// How many entries operator `s` makes a tuple of, a point's coordinates.
+    fn tuple_of(&self, s: crate::program::SymIdx) -> Option<usize> {
+        match self.program.syms.get(s.index())?.kind {
+            SymKind::Tuple { n, .. } => Some(n as usize),
+            _ => None,
+        }
+    }
+
     /// Whether a write to entry `cell` of a list written whole lands: as
     /// [`lands`](Self::lands), through a number read as math that writes
     /// its number (`NumberAsMath { writes }`) to the number it reads.
@@ -771,6 +772,13 @@ impl RequestEngine<'_> {
                         None => return false,
                     }
                 }
+                // A point: the tuple of its coordinates, each of which must.
+                Some(Op::Sym(_, _, s, start)) if let Some(n) = self.tuple_of(s) => {
+                    return !self.program.holds.holds(cell, self.cells)
+                        && (self.program.operands_at(start, n).iter()).all(|&c| {
+                            self.program.producer_of(c) != Some(p) && self.entry_lands(c)
+                        });
+                }
                 // A symbolic operator with no way back (a collect's or a
                 // repeat's values) takes no write.
                 Some(Op::Sym(_, _, s, _))
@@ -788,6 +796,10 @@ impl RequestEngine<'_> {
         false
     }
 
+    /// Whether a write to `cell` lands: down through what computes it, it
+    /// reaches a value a request writes that nothing holds. Past a vector
+    /// or symbolic operator, or one of a scalar's that has no way back,
+    /// it is taken to land.
     fn lands(&self, cell: CellIdx) -> bool {
         self.lands_through(cell, 6)
     }
@@ -889,6 +901,19 @@ impl RequestEngine<'_> {
     /// Whether entry `cell` of a list written whole can hold `h`: a number
     /// read as math (`NumberAsMath`) takes no math that is no number.
     fn entry_takes(&mut self, cell: CellIdx, h: Handle) -> bool {
+        // A point takes a tuple of as many coordinates.
+        if let Some(p) = self.program.producer_of(cell)
+            && let Some(&Op::Sym(_, _, s, start)) =
+                (self.program.instrs.get(p.index())).map(|ins| &ins.op)
+            && let Some(n) = self.tuple_of(s)
+        {
+            let coords = self.program.operands_at(start, n);
+            return self.sym.engine.entry(h, n as f64 + 1.0).is_none()
+                && coords.iter().enumerate().all(|(k, &c)| {
+                    (self.sym.engine.entry(h, k as f64 + 1.0))
+                        .is_some_and(|w| self.entry_takes(c, w))
+                });
+        }
         let number = (self.program.producer_of(cell))
             .and_then(|p| self.program.instrs.get(p.index()))
             .is_some_and(|ins| match ins.op {
@@ -978,6 +1003,9 @@ impl RequestEngine<'_> {
         }
     }
 
+    /// What cell `c` holds once this inversion lands, as far as it is
+    /// known: the value an essential write gives it, or the value asked
+    /// of its producer, else its current value.
     fn value_after(&self, c: CellIdx) -> f64 {
         if let Some(&i) = self.write_index.get(&c)
             && let Some(&(_, v)) = self.inversion.writes.get(i)
