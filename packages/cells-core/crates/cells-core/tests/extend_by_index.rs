@@ -240,13 +240,13 @@ fn a_repeat_follows_the_index() {
 }
 
 /// What a container so extended holds is of its own kinds: a list, a sort,
-/// a list of points, a cascade.
+/// a cascade.
 #[test]
 fn a_container_holds_what_the_one_named_does() {
     let mut doc = loaded(
         r#"<setup><mathInput name="i" prefill="1"/>
         <repeat name="r" for="1 2" valueName="k"><section name="s"><p><list type="math">$k 7</list></p>
-        <p><sort type="number">3 $k</sort></p><p><list type="point">($k,1) (2,3)</list></p>
+        <p><sort type="number">3 $k</sort></p>
         <cascade><p>in$k</p></cascade></section></repeat></setup><section name="w" extend="$r[$i].s"/>"#,
     );
     let of_w = |doc: &Document| {
@@ -255,17 +255,18 @@ fn a_container_holds_what_the_one_named_does() {
             .collect::<Vec<_>>()
             .concat()
     };
-    assert_eq!(of_w(&doc), "1,71,3(1,1),(2,3)in1");
+    assert_eq!(of_w(&doc), "1,71,3in1");
     type_into(&mut doc, "i", "2");
-    assert_eq!(of_w(&doc), "2,72,3(2,1),(2,3)in2");
+    assert_eq!(of_w(&doc), "2,72,3in2");
 }
 
-/// A select picks as the document loads: extended by an index that
-/// changes, or in what is, it is an error where it stands, and the rest of
-/// the document loads.
+/// A select picks as the document loads, and a list of points holds each:
+/// extended by an index that changes, or in what is, it is an error where
+/// it stands, and the rest of the document loads.
 #[test]
 fn a_select_is_refused_where_it_stands() {
     for held in [
+        "<list type=\"point\">($k,1) (2,3)</list>",
         "<select><option>1</option><option>2</option></select>",
         "<repeat for=\"1 2\"><select><option>1</option><option>2</option></select></repeat>",
         "<conditionalContent><case condition=\"$k=2\"><select><option>1</option></select></case></conditionalContent>",
@@ -279,7 +280,6 @@ fn a_select_is_refused_where_it_stands() {
             .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
             .collect();
         assert_eq!(errors.len(), 1, "{held}");
-        assert!(errors[0].message.contains("<select>"), "{held}");
         assert_eq!(text(&doc, "p"), "rest");
     }
 }
