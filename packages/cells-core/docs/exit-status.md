@@ -17,8 +17,8 @@ in [known-tip-reds.md](known-tip-reds.md).
 | 6. Not worse for students           | pass   | Faster or equal wherever comparable (W)                                                                  |
 | The wasm's size | pass | On `9c2382dd4`: 9,057.9 kB raw (98.7% of the ceiling), 2,557.0 kB brotli (99.7%) |
 | Long-session memory | pass | 113 of 138 pages; no core leaves a byte behind |
-| Load time against `main` | pass | Local gate on `9c2382dd4`: 1.14 times at most (limit 1.2); CI hasn't confirmed it |
-| Exact counts of the core's work | gap | Allocations grew for each element since checkpoint C; see below |
+| Load time against `main` | pass | CI's gate on `9c2382dd4`: 1.12 times at most (limit 1.2) |
+| Exact counts of the core's work | gap | Not recorded yet, so CI's gate fails on them; bytes used in a load grew for each element, see below |
 
 ## 1. The specification holds: fail
 
@@ -97,11 +97,10 @@ W's evidence is in
 
 ## Speed of a load
 
-- **Against `main`** (`7f1a486ff`, local, `9c2382dd4`): 1.14 times for breadth-1000, 1.13 for refs-1000 and
-  less elsewhere; the gate allows 1.2. CI's own runs gave 1.22 for breadth on `a3e1c630b`, before the fix.
+- **Against `main`** (`7f1a486ff`, on `9c2382dd4`): CI's timings are within every limit, 1.12 times at most;
+  a local run gave 1.14. The gate allows 1.2. Before `f58e07eda` CI gave 1.24 for breadth.
 - **Against checkpoint B** (`511379c74`, local, `9cebb1b9a`): up to 1.11 times, within every limit.
-- **The largest cause is fixed:** `10ee12bf5` resolved each reference four times; `f58e07eda` ends it. On
-  `0cf531a9f` breadth-1000 takes 1.12 times `main`'s instructions, where `75c29d1c4` took 1.22. CI's gate
-  hasn't confirmed it yet.
-- **Allocations:** since checkpoint C, breadth makes 1 more for each element (`9905df262`, #4819), not
-  accepted. The 6 more of `10ee12bf5` are gone.
+- **The largest cause is fixed:** `10ee12bf5` resolved each reference four times; `f58e07eda` ends it.
+- **Exact counts** (CI, `9c2382dd4`, against the recorded ones): nothing grows for each element in
+  allocations, in kept bytes or in a tick. In a load the bytes asked for grow by 17 to 95 for each element
+  and the peak by 8 to 27, by shape. Only 21 bytes for a point are accepted.
