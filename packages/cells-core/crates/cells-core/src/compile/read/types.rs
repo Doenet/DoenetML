@@ -84,7 +84,7 @@ impl SourceReader<'_> {
             Body::Repeat { .. } => None,
             Body::Collect { .. } => None,
             // A group of one stands in as it.
-            Body::Plain => self.one_component(&el.children, t),
+            Body::Plain => self.elem_author_type(t, self.alone(&el.children, t)?),
         }
     }
 
@@ -246,15 +246,10 @@ impl SourceReader<'_> {
         Some(ar.push_ref(stand_in))
     }
 
-    /// The type of the one component `children` holds, when they hold
-    /// exactly one element and no text beside it.
-    fn one_component(&self, children: &[Child], t: TemplateId) -> Option<ComponentType> {
-        self.elem_author_type(t, self.alone(children, t)?)
-    }
-
-    /// The type of a template that holds one component.
+    /// The type of a template that holds one component and no text beside
+    /// it.
     fn template_type(&self, t: TemplateId) -> Option<ComponentType> {
-        self.one_component(&self.outlined(t).children, t)
+        self.elem_author_type(t, self.only_elem(t)?)
     }
 
     /// The reference that is all template `t` holds, blank text aside.

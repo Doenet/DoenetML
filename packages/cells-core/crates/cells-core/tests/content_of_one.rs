@@ -81,3 +81,17 @@ fn an_angles_measure_is_simplified() {
         assert_eq!(shown(&source), want, "{measure}");
     }
 }
+
+/// A name that is no plain word, applied to a reference (`log_2($a)`): the
+/// function of its value, following it, and a number where it has one.
+#[test]
+fn a_logarithm_of_a_base_is_read() {
+    let mut doc = load(
+        r#"<setup><mathInput name="a" prefill="3"/><function name="f">log_2(x)</function></setup><p name="p"><math>log_2($a)</math>|<math>log_$a(9)</math>|<math>f'($a)</math>|<number>log_2(8)</number>|<number>log_$a(9)</number>|<number>$$f($a)</number></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty());
+    assert_eq!(text(&doc, "p"), "log₂(3)|log₃(9)|f'(3)|3|2|1.58");
+    common::type_into(&mut doc, "a", "9");
+    assert_eq!(text(&doc, "p"), "log₂(9)|log₉(9)|f'(9)|3|1|3.17");
+}
