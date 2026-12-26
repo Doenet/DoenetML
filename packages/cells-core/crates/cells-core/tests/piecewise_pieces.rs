@@ -79,3 +79,30 @@ fn a_piece_with_no_formula_leaves_none() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "＿ 1");
 }
+
+/// An extend is the same pieces, so it takes no more (REFERENCES-1.9); a
+/// label is none, and a copy takes them.
+#[test]
+fn an_extend_takes_no_pieces_of_its_own() {
+    let doc = |more: &str| {
+        load(&format!(
+            r#"<function name="f">4</function><piecewiseFunction name="pf"><function domain="[0,2]">x^2</function></piecewiseFunction>{more}<p name="p">$$pg(1) $$pg(3)</p>"#
+        ))
+        .unwrap()
+    };
+    for piece in ["<function>4</function>", "$f"] {
+        let doc = doc(&format!(
+            r#"<piecewiseFunction extend="$pf" name="pg">{piece}</piecewiseFunction>"#
+        ));
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert!(codes.contains(&"doenet-e0057"), "{piece}: {codes:?}");
+    }
+    for same in [
+        r#"<piecewiseFunction extend="$pf" name="pg"/>"#,
+        r#"<piecewiseFunction extend="$pf" name="pg"><label>g</label></piecewiseFunction>"#,
+    ] {
+        let doc = doc(same);
+        assert!(doc.diagnostics().is_empty(), "{same}");
+        assert_eq!(text(&doc, "p"), "1 NaN", "{same}");
+    }
+}
