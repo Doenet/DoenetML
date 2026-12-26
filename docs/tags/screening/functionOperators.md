@@ -24,8 +24,8 @@ specs, and against the [`<function>`](../function.md) spec, whose statements fun
 and function.extrema state the functions interpolated through points and their extrema. A
 derivative's formula is compared as math or evaluated: the form it is shown in is not stated. A few
 rows are open: a function of several inputs (`numInputs`), the variables of a math's derivative with
-`derivVariables`, an interpolated function through two points with the same `x`, a function made from an interpolated one with another variable, and two that wait
-on decisions, the derivative of nothing (#4825) and how a domain is shown (#4757).
+`derivVariables`, an interpolated function through two points with the same `x`, a function made
+from an interpolated one with another variable, and two that wait on decisions, the derivative of nothing (#4825) and how a domain is shown (#4757).
 
 ## [`functionoperators.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/functionoperators.test.ts)
 

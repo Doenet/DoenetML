@@ -69,9 +69,13 @@ error: the isBetween is `false` (isBetween.value).
 ```yaml case
 principle: DIAGNOSTICS-2.8
 name: a limit written with a letter is an error at limits, and the isBetween is made without them
-doenetML: <p>a|<isBetween limits="-1 y">0</isBetween>|<isBetween>0</isBetween></p>
+doenetML: |
+    <p name="p1">a|<isBetween limits="-1 y">0</isBetween></p>
+    <p name="p2"><isBetween>0</isBetween></p>
 expect:
-    shows: "a|false ⟦⟧|false"
+    showsOf:
+        - { name: p1, shows: "a|false ⟦⟧" }
+        - { name: p2, shows: "false" }
     diagnostics:
         - { level: error, marks: limits="-1 y" }
 expectedFailures:
@@ -79,12 +83,12 @@ expectedFailures:
         ref: "#4840"
         reason: "false, with no error"
         fails:
-            - "after the load: shows"
+            - "after the load: p1 shows"
             - 'after the load: no error at "limits=\"-1 y\""'
     cells:
         ref: "#4841"
         reason: "the error box takes the isBetween's place"
         fails:
-            - "after the load: shows"
+            - "after the load: p1 shows"
 ```
 

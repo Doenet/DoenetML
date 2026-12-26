@@ -5,8 +5,8 @@ interval as periodic values. This is a tag spec ([README](README.md)): each stat
 from what it says, and under it the cases that check it, run on the JavaScript core and the cells
 core.
 
-A wrapFunctionPeriodic is a function, so what the [`<function>`](function.md) spec states of a
-function holds of it: an evaluation `$$w(2)` (function.evaluate), a curve in a graph
+A wrapFunctionPeriodic is a function, so what the [`<function>`](function.md) spec states of
+evaluating and drawing a function holds of it: an evaluation `$$w(2)` (function.evaluate), a curve in a graph
 (function.graph). The cases read it as the function spec's do: an evaluation written in a
 paragraph, a wrapFunctionPeriodic in a `<setup>` or a graph.
 

@@ -323,7 +323,7 @@ reference is computed again when it changes (VALUES-1.1). An extend that writes 
 own, and its source keeps its own (REFERENCES-1.5). In a graph the curve is drawn over its domain
 only. The domain applies wherever the function is evaluated: an evaluation in a `<math>`,
 and one in another function's formula, inside a `<math>` there too, is a blank outside it, held
-as a part of what it is in (VALUES-1.2): `$$f(x)+1` of a function `f` on `(0,2]` is `＿ + 1` at
+as a part of what it is in (VALUES-2.3): `$$f(x)+1` of a function `f` on `(0,2]` is `＿ + 1` at
 3.
 
 ```yaml case
@@ -456,7 +456,7 @@ expect:
 ```
 
 ```yaml case
-principle: VALUES-1.2
+principle: [VALUES-1.2, VALUES-2.3]
 name: the domain applies inside a math, and in a function whose formula evaluates the function, inside a math too
 doenetML: |
     <setup><function name="f" domain="(0,2]">x^2</function>
@@ -790,10 +790,12 @@ expect:
 ### function.interpolated: with no formula, `through`, `minima` and `maxima` give points it passes through
 
 **Statement.** A function with no formula, written with `through`, `minima` or `maxima`, each a
-list of points, is a function of its variable that passes through each point written, with a local
+list of points, is not the function 0 (function.formula) but a function of its variable that
+passes through each point written, with a local
 minimum at each point of `minima` and a local maximum at each point of `maxima`. With one point of
-`minima` alone it is the parabola with its vertex there, `minima="(3,4)"` is `(x-3)^2+4`, and with
-one point of `maxima` alone the parabola opening down, `maxima="(-1,2)"` is `-(x+1)^2+2`. What it
+`minima` alone it is the parabola with its vertex there, `minima="(3,4)"` taking the values of
+`(x-3)^2+4`, and with one point of `maxima` alone the parabola opening down, `maxima="(-1,2)"`
+those of `-(x+1)^2+2`. What it
 is between the points otherwise is not stated.
 
 ```yaml case

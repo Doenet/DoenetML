@@ -18,8 +18,8 @@ cores show the same text.
 
 **Statement.** A derivative is the derivative of its content, a function, a math, a formula written
 as text, or a reference to one of them. Of a function, it is with respect to the function's first
-variable (function.variables); of a math or a text, with respect to `x` unless `variable` names
-another. `$d.formula` is its formula, and it is computed again when its content changes
+variable (function.variables), and of a math or a text with respect to `x`, unless `variable` names
+another (derivative.variables). `$d.formula` is its formula, and it is computed again when its content changes
 (VALUES-1.1). A derivative of a derivative is the second derivative. A `<label>` child labels it
 (INHERITANCE-1.9). A derivative whose content is a reference that names nothing is made without it
 (DIAGNOSTICS-2.7); what a derivative with nothing to differentiate is, is not stated (#4825).
