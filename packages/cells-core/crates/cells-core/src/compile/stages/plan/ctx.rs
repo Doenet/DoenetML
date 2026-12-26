@@ -4153,6 +4153,26 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.names_live_points(&self.p.ar, self.t, p)
     }
 
+    /// The points of the repeat `p` names whole, one an iteration, as
+    /// [`Self::capped_items`]: its count, and one to each of the first
+    /// `cap`, or as many as the DoenetML fixes. None for anything else, and
+    /// for one whose count is written, whose points are read as they are.
+    pub(crate) fn repeated_points(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(LiveCount, Vec<RefId>)> {
+        if !(self.p.rd).names_repeat_of_points(&self.p.ar, self.t, p)
+            || self.p.repeat_point_refs(self.t, p).is_some()
+        {
+            return None;
+        }
+        let count = self.items_count(p)?;
+        let n = (self.written_items(p)).map_or(cap, |n| n.min(cap));
+        let (_, items) = self.p.first_repeat_objects(self.t, p, n)?;
+        Some((LiveCount::of(count), items))
+    }
+
     /// Record which of the element's `n` entries, from its children
     /// `pieces`, are its element children as they stand, each its own
     /// row (ADR 0041, decision 4): a value list's, whose entries are its
@@ -6444,6 +6464,18 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn warn(&mut self, code: &'static str, message: &str) -> Warned {
         let node = self.node();
         self.p.ar.warn(node, code, message)
+    }
+
+    /// Its `weight`, when it writes one, is unused while `aggregate`, its
+    /// `aggregateScores`, is 0: a warning once what that references is
+    /// known, where it is one reference (`Planning::warn_weight_unused`).
+    pub(crate) fn weight_unused_while_zero(&mut self, aggregate: &Source) {
+        if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = *aggregate
+            && self.written_attr_nodes("weight").is_some()
+        {
+            let at = (self.node(), self.t, p);
+            self.p.ar.weight_refs.push(at);
+        }
     }
 
     /// [`Self::warn`], with the values that fill the coded message's

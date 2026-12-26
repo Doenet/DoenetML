@@ -339,6 +339,38 @@ impl<'a> SourceReader<'a> {
         (t, e)
     }
 
+    /// Warns at the `credit` of `node` when it is `v`, a reference to a
+    /// math whose text holds a blank, never a number (#3701).
+    pub(in crate::compile) fn warn_credit_of_blank(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        node: NodeId,
+        v: &Source,
+    ) {
+        let d = self.dast;
+        let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = *v else {
+            return;
+        };
+        let Some(a) = d.attr_peek(node, "credit") else {
+            return;
+        };
+        let Some((it, x)) = self.static_target(ar, t, p) else {
+            return;
+        };
+        if !ar.blank_maths.contains(&(it, x)) || !d.names_alone(a, self.elem(it, x).node) {
+            return;
+        }
+        let value = d.reference_written(d.attr_children(a)[0]);
+        let tag = d.str(node).to_string();
+        let warning = crate::diagnostics::credit_not_a_number(node, tag, value);
+        let told =
+            |w: &crate::diagnostics::Diagnostic| w.code == warning.code && w.node == warning.node;
+        if !ar.warnings.iter().any(told) {
+            ar.warnings.push(warning);
+        }
+    }
+
     /// The element a plan names, wherever it is up the template nesting,
     /// when the path is names only (no index, no interface), with its
     /// template. The plan may name a prop of it.
@@ -7548,6 +7580,10 @@ impl<'a> SourceReader<'a> {
         }
         // One a path of names reaches (`$g.s`), as any reference is read.
         if names.len() > 1 {
+            let last = d.strings.get(names[names.len() - 1]);
+            if !self.settled.select_names.contains(last) {
+                return None;
+            }
             let n = ar.refs.len();
             let was = std::mem::replace(&mut ar.whole_select, true);
             let p = self.plan_ref_naming(ar, t, scope, m);
@@ -11619,7 +11655,11 @@ impl SourceReader<'_> {
         };
         let xt = self.template_up(t, hops);
         for &name in rest {
-            x = self.child_named(xt, x, name)?.ok_or_else(none)?;
+            // A name in a conditional's cases is no one element's.
+            let Some(inside) = self.child_named(xt, x, name)? else {
+                return by_path().map_or_else(|| Err(none()), prop_of);
+            };
+            x = inside;
         }
         let key = (hops, x);
         if let Some(&(_, r)) = made.iter().find(|(k, _)| *k == key) {
