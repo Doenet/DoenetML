@@ -120,7 +120,6 @@ tagSpecific/fixedFalseDrags.test.ts
 tagSpecific/fractioninput.test.ts
 tagSpecific/functionAndListLeftovers.test.ts
 tagSpecific/functionTag.test.ts
-tagSpecific/functionoperators.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
