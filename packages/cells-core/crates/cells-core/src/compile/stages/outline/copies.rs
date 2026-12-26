@@ -894,7 +894,7 @@ impl Outlining<'_> {
             follow_held: false,
             by_iteration: false,
         });
-        self.outlined_mut(t).elems[ne.index()].body = Body::Choice(ChoiceId::from_index(id));
+        self.set_choice(t, ne, ChoiceId::from_index(id));
         self.register_branch_names(t, ne, &branches, e);
         self.work.to_plan.push((t, ne));
         let el = &mut self.outlined_mut(t).elems[e.index()];
@@ -1095,7 +1095,7 @@ impl Outlining<'_> {
             follow_held: held,
             by_iteration: false,
         });
-        self.outlined_mut(t).elems[ne.index()].body = Body::Choice(ChoiceId::from_index(id));
+        self.set_choice(t, ne, ChoiceId::from_index(id));
         self.register_branch_names(t, ne, &branches, e);
         self.work.to_plan.push((t, ne));
         Ok(ne)
@@ -1926,7 +1926,7 @@ impl Outlining<'_> {
         self.ar.case_copy = false;
         // One thing made from a select of several, or of a count not
         // written as 1, is the error a list is (LISTS-1.3, CHOICES-1.8).
-        let p = p.map_err(|error| match error {
+        let mut p = p.map_err(|error| match error {
             Error::BannedFor {
                 reason: "needsIndex",
                 ..
@@ -1939,6 +1939,16 @@ impl Outlining<'_> {
             }
             error => error,
         })?;
+        // A value made from a group holding one reference is made from what
+        // that names (LISTS-2.4, #3714).
+        let own = self.outlined(t).elems[e.index()].component_type;
+        if !own.container() && own.choice_prop().is_none() {
+            p = Reader::new(self.dast, &self.settled).through_groups_of_a_ref(
+                &mut self.ar,
+                t,
+                p,
+            )?;
+        }
         // A `<list>` of a repeat, written as nothing but `extend="$r"` or
         // `copy="$r"`: the repeat's values, the reference its content,
         // as `<list>$r</list>` reads it (names.md, #3015).

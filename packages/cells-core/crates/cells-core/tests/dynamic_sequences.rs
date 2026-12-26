@@ -230,13 +230,48 @@ fn a_point_list_over_a_functions_extrema_has_a_point_each() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A copied container's clone of a list over a math value is refused, as
-/// a clone of a repeat is, and boxed alone (ADR 0063).
+/// A copied container's clone of a list over a math value is that list
+/// where the clone stands: what its reference names there, by its own
+/// display settings; a copy's follows the copy's input, an extend's the
+/// one it shares.
 #[test]
-fn a_clone_of_a_list_over_a_value_is_refused() {
+fn a_clone_of_a_list_over_a_value_is_a_list_of_its_own() {
+    let mut doc = load(
+        r#"<section name="s"><mathInput name="m" prefill="x^2=2"/><solveEquations name="q" hide>$m</solveEquations>
+             <p name="p"><list name="l" extend="$q.solutions" displayDigits="3"/></p></section>
+           <section name="c" copy="$s"/><section name="x" extend="$s"/><section name="cc" copy="$c"/>
+           <p name="r">$c.l $c.l[2] $c.l.numItems</p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &Document| ["s.p", "c.p", "x.p", "cc.p"].map(|p| text(doc, p));
+    assert_eq!(shown(&doc), ["-1.41, 1.41"; 4]);
+    assert_eq!(text(&doc, "r"), "-1.41, 1.41 1.41 2");
+    type_into(&mut doc, "c.m", "x=5");
+    assert_eq!(
+        shown(&doc),
+        ["-1.41, 1.41", "5", "-1.41, 1.41", "-1.41, 1.41"]
+    );
+    type_into(&mut doc, "s.m", "x=7");
+    assert_eq!(shown(&doc), ["7", "5", "7", "-1.41, 1.41"]);
+    assert_eq!(reference::check(&doc), None);
+
     let doc = load(
         r#"<function name="f">x^4-8x^2+8</function>
            <section name="s"><p name="p"><list type="point" name="l" extend="$f.minima"/></p></section>
+           <section name="s2" extend="$s"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "s2.p"), "(-2, -8), (2, -8)");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// An extend's clone of one of its own pieces, a whole that something
+/// writes, isn't: refused, and the extend boxed alone (ADR 0063).
+#[test]
+fn a_clone_of_a_list_written_whole_is_refused() {
+    let doc = load(
+        r#"<section name="s"><p name="p"><list type="math" name="l">1 2</list></p>
+             </section><updateValue target="$l" newValue="3 4 5" type="math"/>
            <section name="s2" extend="$s"/>"#,
     )
     .unwrap();
@@ -247,7 +282,7 @@ fn a_clone_of_a_list_over_a_value_is_refused() {
         "{:?}",
         doc.diagnostics()
     );
-    assert_eq!(text(&doc, "s.p"), "(-2, -8), (2, -8)");
+    assert_eq!(text(&doc, "s.p"), "1, 2");
     assert_eq!(reference::check(&doc), None);
 }
 

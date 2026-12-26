@@ -38,7 +38,7 @@ impl<'c> Stamp<'c> {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
             if let Some(Scored::Aggregates { .. }) = self.component_type(c).scored() {
-                if self.aggregates_scores(c) {
+                if self.aggregates_scores(c).ever() {
                     self.credit(c);
                 } else {
                     self.untracked_credit(c);

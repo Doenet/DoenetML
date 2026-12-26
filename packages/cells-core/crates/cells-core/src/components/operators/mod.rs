@@ -612,8 +612,19 @@ pub(crate) mod wrap_number_periodic {
             createVectors: On,
             createIntervals: On,
         }
+        refuses: impossible,
         children: Value,
         planner: Props,
+    }
+
+    /// The error of a `<wrapNumberPeriodic>` whose bounds, as the DoenetML
+    /// shows them, leave no period (wrapNumberPeriodic.impossible).
+    fn impossible(d: &crate::dast::Dast, node: crate::dast::NodeId) -> Option<crate::error::Error> {
+        let (lower, upper) = crate::components::values::clamp_number::written_bounds(d, node)?;
+        (lower >= upper).then(|| crate::error::Error::WrapEmptyRange {
+            lower: crate::program::texts::js_number_text(lower),
+            upper: crate::program::texts::js_number_text(upper),
+        })
     }
 }
 

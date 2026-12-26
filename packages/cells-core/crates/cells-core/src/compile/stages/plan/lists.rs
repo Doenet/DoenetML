@@ -1153,6 +1153,17 @@ impl<'a> Planning<'a> {
             .is_some_and(|cid| !self.rd.choice(cid).conditions.iter().any(Option::is_none))
     }
 
+    /// Whether reference `p` of template `t` names bare a conditional each
+    /// case of which has a condition written `false`.
+    pub(super) fn never_shows(&self, t: TemplateId, p: RefId) -> bool {
+        self.choice_shown(t, p).is_some_and(|cid| {
+            self.rd.choice(cid).conditions.iter().all(|c| {
+                c.and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+            })
+        })
+    }
+
     /// Whether reference `p` of template `t` names bare a conditional one of
     /// whose cases holds a list of a live length.
     fn shows_live_list(&self, t: TemplateId, p: RefId) -> bool {
@@ -3471,6 +3482,24 @@ impl<'a> Planning<'a> {
                         }
                         None => match self.repeat_point_refs(t, p) {
                             Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
+                            // As many points as only the run knows: a list
+                            // of a live length in the next compile.
+                            None if self.rd.names_repeat_of_points(&self.ar, t, p) => {
+                                let otherwise = crate::compile::read::live_points();
+                                let row = self.rd.own_row(t, e);
+                                return Err(
+                                    if row.component_type == Role::PointValues.ty()
+                                        && row.node != NodeId::NONE
+                                    {
+                                        Error::NeedLiveLists {
+                                            cap: vec![row.node],
+                                            otherwise: Box::new(otherwise),
+                                        }
+                                    } else {
+                                        otherwise
+                                    },
+                                );
+                            }
                             // A collect's points, where its source counts
                             // them (#3847); else refused, not read as one
                             // point.
@@ -3581,7 +3610,7 @@ impl<'a> Planning<'a> {
     /// repeat is a sequence of points whose count is written literally
     /// (`<repeatForSequence from="1" to="24">` of a `<point>`); None
     /// otherwise. A count that follows a value is no count to splice.
-    fn repeat_point_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+    pub(super) fn repeat_point_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
         let plan = self.ar.refs[p.index()].clone();
         if plan.prop.is_some() {
             return None;

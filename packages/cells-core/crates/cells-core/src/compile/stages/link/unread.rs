@@ -350,6 +350,21 @@ fn unread_attributes(
                     ..Diagnostic::error(Some(n), &error)
                 });
             }
+            // How an answer's or an award's math is read: as if not written
+            // where a reference gives it (TYPES-2.5, #2990).
+            let reads_by_reference = |a: crate::dast::AttrId| {
+                matches!(tag, "answer" | "award")
+                    && (crate::compile::ir::record::READING_SETTINGS.iter())
+                        .any(|r| crate::dast::same_attr(r, dast.attr_name(a)))
+                    && (dast.attr_children(a).iter()).any(|&c| dast.kind(c) == NodeKind::Macro)
+            };
+            for a in dast.attrs(n).filter(|&a| reads_by_reference(a)) {
+                let attr = dast.attr_name(a).to_string();
+                renamed.push(Diagnostic {
+                    attribute: Some(attr.clone()),
+                    ..Diagnostic::error(Some(n), &Error::AttributeWrittenAsReference { attr })
+                });
+            }
             // `isResponse` designates only a component written in an
             // award, where an answer read it: anywhere else it is
             // ignored, with a warning at it (decided on #3792, #2982).
@@ -378,6 +393,7 @@ fn unread_attributes(
                 !dast.attr_read(a)
                     && !crate::dast::same_attr("isResponse", name)
                     && !name.starts_with('_')
+                    && !reads_by_reference(a)
                     && !presentation(ty, name)
                     && !old_beside_new(dast, n, name)
                     // The digits its credit shows: read where a reference

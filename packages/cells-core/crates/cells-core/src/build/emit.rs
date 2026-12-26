@@ -590,6 +590,9 @@ impl Emit<'_> {
         let decimal: crate::fx::HashSet<CellIdx> = (self.x.decimal_slots.iter())
             .map(|s| slot_to_cell[s.index()])
             .collect();
+        let simplified: crate::fx::HashSet<CellIdx> = (self.x.simplified_slots.iter())
+            .map(|s| slot_to_cell[s.index()])
+            .collect();
         // The strings every later build appends to its own table, which a
         // folded join adds to (ADR 0053), so a string it makes keeps its id.
         let mut runtime_strings = self.x.session.runtime_strings.clone();
@@ -609,6 +612,7 @@ impl Emit<'_> {
             let mut state = crate::program::SymState::new(&once);
             state.exact = std::mem::take(&mut exact);
             state.decimal = decimal.clone();
+            state.simplified = simplified.clone();
             // The table the document will have: the build's own strings,
             // then those added since load.
             let mut strings = self.x.compiled.dast.strings.clone();
@@ -756,16 +760,21 @@ impl Emit<'_> {
             .into_iter()
             .map(|(c, list, base, s)| (c, (list, base, slot_to_cell[s.index()])))
             .collect();
-        self.x.components.settings_by_cell = std::mem::take(&mut self.x.settings_slots)
-            .into_iter()
-            .map(|(c, base, cells, of)| {
-                let index = cells
+        let settings = std::mem::take(&mut self.x.settings_slots);
+        let chosen = std::mem::take(&mut self.x.chosen_slots);
+        [self.x.components.settings_by_cell, self.x.components.chosen] =
+            [settings, chosen].map(|slots| {
+                slots
                     .into_iter()
-                    .map(|(s, neg)| (slot_to_cell[s.index()], neg))
-                    .collect();
-                (c, crate::document::ChosenSettings { base, index, of })
-            })
-            .collect();
+                    .map(|(c, base, cells, of)| {
+                        let index = cells
+                            .into_iter()
+                            .map(|(s, neg)| (slot_to_cell[s.index()], neg))
+                            .collect();
+                        (c, crate::document::ChosenSettings { base, index, of })
+                    })
+                    .collect()
+            });
         // The style overrides written as a reference, which the document
         // reads by component (#3010).
         let overrides = &self.x.compiled.plans.style_overrides;
@@ -898,6 +907,7 @@ impl Emit<'_> {
             live,
             exact,
             decimal,
+            simplified,
         })
     }
 

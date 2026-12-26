@@ -8,7 +8,7 @@ a size that follows an input, which a resize writes: cells 32 · essential 10 ·
 bound to a value, its boxes are the value's entries: cells 38 · essential 10 · constant 15 · instrs 13 · components 7
 bound to a matrix, typing writes its entry: cells 70 · essential 10 · constant 25 · instrs 35 · components 23
 bound to math text of a matrix, a resize writes it: cells 38 · essential 4 · constant 15 · instrs 19 · components 10
-bound to a tuple, typing writes its entry and a resize is dropped: cells 28 · essential 5 · constant 12 · instrs 11 · components 7
+bound to a tuple, typing writes its entry, and a resize only what holds one: cells 31 · essential 4 · constant 15 · instrs 12 · components 7
 bound, it remembers its largest grid: cells 38 · essential 10 · constant 15 · instrs 13 · components 7
 as an answer's input, its matrix is the response: cells 50 · essential 11 · constant 22 · instrs 16 · components 11
 its matrix is its value: cells 24 · essential 6 · constant 10 · instrs 8 · components 8

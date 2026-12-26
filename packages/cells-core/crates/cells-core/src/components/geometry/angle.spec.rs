@@ -128,4 +128,25 @@ spec! {
         doenet r#"<angle name="d" degrees="90"/><math name="m" simplify>2$d</math>"#;
         expect { "d.radiansExpr" = "π/2", "d.degreesExpr" = "90", "d.radians" = PI / 2.0, "m.value" = PI }
     }
+
+    case "one made from a value that measures no angle is missing, while it is (#4515)" {
+        doenet r#"<math name="m">(1,2)</math><math name="i">[1,2]</math><text name="t">{1,2}</text><math name="s">(1)(x+1)</math>
+                  <angle name="a" extend="$m"/><angle name="b" extend="$i"/><angle name="c" extend="$t"/>
+                  <angle name="d" extend="$s"/><angle name="e">$m</angle>"#;
+        expect {
+            "a.radiansExpr" = "＿", "a.degreesExpr" = "＿", "b.radiansExpr" = "＿", "c.radiansExpr" = "＿",
+            "d.radiansExpr" = "1 (x + 1)", "e.radiansExpr" = "(1, 2)",
+        }
+        diagnostics["doenet-i0053", "doenet-i0053", "doenet-i0053"]
+    }
+
+    case "one made from an input is missing while its value is a tuple" {
+        doenet r#"<mathInput name="mi" prefill="pi"><label>m</label></mathInput><angle name="a" extend="$mi"/>
+                  <mathInput name="ma" bindValueTo="$a"><label>a</label></mathInput>"#;
+        expect { "a.radiansExpr" = "π" }
+        request { "mi.expr" = "(1,2)" }
+        expect { "a.radiansExpr" = "＿", "a.degreesExpr" = "＿" }
+        request { "ma.expr" = "pi/2" }
+        expect { "mi.expr" = "π/2", "a.radiansExpr" = "π/2" }
+    }
 }

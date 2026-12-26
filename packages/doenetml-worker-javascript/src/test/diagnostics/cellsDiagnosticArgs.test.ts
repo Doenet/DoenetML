@@ -130,10 +130,6 @@ const KNOWN_GAPS: Record<string, string> = {
     "doenet-e0083": "sends no attribute, source (principles/references.md)",
     "doenet-e0084": "sends no source (principles/references.md)",
     "doenet-e0091": "sends no source, what (principles/types.md)",
-    "doenet-e0093":
-        "sends none where a case shows no one component, which the entry has no words for; elsewhere it sends them (principles/choices.md)",
-    "doenet-e0094":
-        "sends none where what the choice shows, by no name, changes its type (`$cc` with a `<conditionalContent>` in one case): the entry quotes a name there is none of; elsewhere it sends them (principles/choices.md)",
     "doenet-e0096": "sends no reference (principles/actions.md)",
     "doenet-e0098": "sends no hasItems, where (principles/answers.md)",
     "doenet-e0099":

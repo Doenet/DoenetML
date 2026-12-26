@@ -1397,7 +1397,7 @@ pub(crate) fn plan_controls(
         } else {
             args.insert(0, wiring.hidden(Source::constant(f64::from(n))));
             let list = SymKind::LiveList {
-                n,
+                n: n.into(),
                 width: 2,
                 bracket: crate::sym::Bracketed::None,
                 kinds: 0,
