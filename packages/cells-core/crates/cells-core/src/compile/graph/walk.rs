@@ -510,9 +510,7 @@ impl<'c> Stamp<'c> {
         if let Some(&w) = self.extend_stand_ins.get(&(p, t)) {
             return w;
         }
-        let plans = self.c.plans;
-        let types = (self.types_by_index).get_or_insert_with(|| plans.types_by_index());
-        let own = types.get(&p).copied();
+        let own = self.c.plans.extended_as(p);
         let w = match self.chosen_component(at, label, t, None, own) {
             At::Missing => None,
             at => self.single_component(at),

@@ -605,9 +605,7 @@ impl<'c> Builder<'c> {
         // What a renderer reads through it goes by one index alone.
         let target = match self.index_cells(p, scope) {
             Some(_) => {
-                let plans = self.compiled.plans;
-                let types = (self.types_by_index).get_or_insert_with(|| plans.types_by_index());
-                let own = types.get(&p).copied();
+                let own = self.compiled.plans.extended_as(p);
                 self.chosen_component(index, items, p, self.root, scope, own)?
             }
             None => Resolved::Chosen { index, items },

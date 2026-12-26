@@ -278,8 +278,6 @@ pub(in crate::build) struct Builder<'c> {
     /// By an `extend` that names a component by an index from a value, the
     /// stand-in for whichever it is, None where it names none.
     pub(in crate::build) extend_stand_ins: HashMap<(RefId, ScopeId), Option<CompIdx>>,
-    /// `Plans::types_by_index`, once one is made.
-    pub(in crate::build) types_by_index: Option<HashMap<RefId, ComponentType>>,
     /// The index each of these goes by.
     pub(in crate::build) stand_in_index: HashMap<CompIdx, SlotId>,
     /// Whether the stand-ins have their sources: one made since takes its
@@ -976,7 +974,6 @@ impl<'c> Builder<'c> {
             unsized_stand_ins: HashMap::default(),
             index_stand_ins: Vec::new(),
             extend_stand_ins: HashMap::default(),
-            types_by_index: None,
             stand_in_index: HashMap::default(),
             stand_ins_done: false,
             shown_stand_ins: HashMap::default(),

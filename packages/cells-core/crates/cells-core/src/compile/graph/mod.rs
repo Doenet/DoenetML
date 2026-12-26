@@ -674,7 +674,6 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         iface: FxMap::default(),
         index_stand_ins: Vec::new(),
         extend_stand_ins: HashMap::default(),
-        types_by_index: None,
         stand_ins_done: false,
         picks: FxMap::default(),
         chosen_exprs: FxMap::default(),
@@ -757,8 +756,6 @@ pub(super) struct Stamp<'c> {
     /// By an `extend` that names a component by an index from a value, the
     /// stand-in for whichever it is (`Expander::extend_stand_ins`).
     pub(super) extend_stand_ins: HashMap<(RefId, TemplateId), Option<Comp>>,
-    /// `Plans::types_by_index`, once one is made.
-    pub(super) types_by_index: Option<HashMap<RefId, ComponentType>>,
     /// Whether the stand-ins have their sources.
     pub(super) stand_ins_done: bool,
     /// Each whole pick's stand-in, by select.
