@@ -206,9 +206,9 @@ nothing else is: every other symbol, and a blank `()`, must appear as written. A
 stands in more than one place must match the same math in each, so `sin(a)^2+cos(a)^2` with
 `parameters="a"` matches `\sin(3t)^2+\cos(3t)^2` but not `\sin(x)^2+\cos(y)^2`. A name of a
 function can be a parameter (`f(x)+f(y)` matches `\sin(x)+\sin(y)`), and so can a subscripted
-variable (`x_1`), as a parameter apart from its base `x`. `patternMatches` lists what each parameter matched, in the
-order the parameters are named; a name listed twice is one parameter, at its first place. A
-pattern or parameters read from a reference are followed as they change.
+variable (`x_1`), as a parameter apart from its base `x`. `patternMatches` lists what each
+parameter matched, in the order the parameters are named; a name listed twice is one parameter, at
+its first place. A pattern or parameters read from a reference are followed as they change.
 
 ```yaml case
 name: a parameter matches the same math wherever it stands, and others are literal
@@ -260,9 +260,10 @@ steps:
 in `patternMatches`, where it matches a blank, and is a warning at `parameters`. An entry of
 `parameters` that isn't a variable name (a number, an expression such as `x^2`, a blank `()`, a
 primed name such as `f'`) is ignored, with a warning at `parameters` for each, as an ignored value
-is (DIAGNOSTICS-2.8): the pattern is matched as if it weren't written, so a blank in the pattern
-stays one to match as written. Where `parameters` or `pattern` come from a reference, so that a
-parameter is missing only while it lasts, the level is DIAGNOSTICS-2.2's, and isn't stated here.
+is (DIAGNOSTICS-2.8): the pattern is matched as if that entry weren't written, so a blank in the
+pattern stays one to match as written. Where `parameters` or `pattern` come from a reference, so
+that a parameter is missing only while it lasts, the level is DIAGNOSTICS-2.2's, and isn't stated
+here.
 
 ```yaml case
 principle: DIAGNOSTICS-2.8

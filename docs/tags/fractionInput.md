@@ -24,8 +24,8 @@ No step of a case types into a fraction input's box yet (the format feature
 `a step for <fractionInput>`), so the cases set its boxes by `prefillNumerator` and
 `prefillDenominator`, by what it is bound to, and by an `<updateValue>` of `$fi.numerator` or
 `$fi.denominator`. A result reads as the principle cases do: `shows` is what the document shows,
-where a fraction input is `[]`, since it draws nothing `shows` reads, and its value is shown as a fraction,
-`\frac{2}{3}`.
+where a fraction input is `[]`, since it draws nothing `shows` reads, and its value is shown as a
+fraction, `\frac{2}{3}`.
 
 ## The value
 

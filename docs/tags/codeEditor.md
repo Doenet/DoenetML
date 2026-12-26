@@ -29,9 +29,8 @@ by character.
 
 **Statement.** A `<codeEditor>` bound to nothing holds a text: what the reader entered, starting
 from its `prefill` or its content (codeEditor.content), kept as written, spaces included, or from
-the empty text with neither. What the
-reader types is `$ce.immediateValue`, and becomes `$ce` and `$ce.value` when entered
-(INTERACTION-1.8). A reload keeps what was entered (SAVING-2.1).
+the empty text with neither. What the reader types is `$ce.immediateValue`, and becomes `$ce` and
+`$ce.value` when entered (INTERACTION-1.8). A reload keeps what was entered (SAVING-2.1).
 
 ```yaml case
 name: a code editor starts from its prefill, or empty, and holds what is entered
@@ -189,8 +188,9 @@ expectedFailures:
 - **A name written in its content**: not stated. `<codeEditor><text name="t1">hello</text></codeEditor><p>$t1</p>`
   shows `＿` with no diagnostic on the JavaScript core; the cells core gives an error at `$t1`, as
   for a name with no referent (DIAGNOSTICS-2.7).
-- **`readOnly`**: what it refuses is not stated. Both cores take a typed entry in a read-only code
-  editor; the reference page says the reader can't change its source.
+- **The `readOnly` attribute**: what it refuses is not stated. Both cores take a typed entry in a
+  code editor written with it; the reference page says the reader can't change its source. A
+  document a host shows read-only is INHERITANCE-1.4's, not this attribute.
 - **`width` and `height` as properties**: not stated. The JavaScript core gives no value for
   either, and the cells core has neither property.
 - **The results panel** (`showResults`, `resultsLocation`) and what it renders: not checked;

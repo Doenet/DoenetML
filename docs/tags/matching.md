@@ -44,7 +44,8 @@ A response that is no premise's correct response is a distractor, and so is one 
 no premise. A premise with no correct response, written outside every match, in a `<match>` with no
 response, or whose only correct response is hidden, is a distractor premise: it is right when it is
 left unmatched. A hidden premise or response takes no part: it isn't shown, and isn't matched or
-graded. `$m.numPremises` and `$m.numResponses` count the premises and the responses written.
+graded. `$m.numPremises` and `$m.numResponses` count the premises and the responses written;
+whether a hidden one is counted is an open item.
 
 ```yaml case
 name: the premises and responses of matches and loose ones are counted
