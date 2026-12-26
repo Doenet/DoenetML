@@ -3542,6 +3542,16 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.shown_by(self.t, p)
     }
 
+    /// The display settings the math `p` names holds, by which a number
+    /// read from it is rounded; None for what is no math.
+    pub(crate) fn math_settings(&mut self, p: RefId) -> Option<[Option<super::Setting>; 6]> {
+        if self.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::Math) {
+            return None;
+        }
+        let ty = self.reference_type(p).ok()??;
+        Some(self.p.settings_held(p, ty))
+    }
+
     /// Whether `p` names a property of what has no value of its own (a
     /// point's `x`), not a component's value.
     pub(crate) fn names_a_part(&self, p: RefId) -> bool {
@@ -7023,6 +7033,77 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect()
     }
 
+    /// The functions among the element's children, those a `<group>` there
+    /// holds among them, in order: the pieces of a piecewise function (ADR
+    /// 0049). Those a repeat, a conditional or a select there would make,
+    /// written or named, are refused, not left out.
+    pub(crate) fn functions_held(&mut self) -> Result<Vec<Reached>> {
+        let mut out = Vec::new();
+        self.functions_in(self.e, 0, &mut out)?;
+        Ok(out)
+    }
+
+    fn functions_in(&mut self, at: ElemId, depth: usize, out: &mut Vec<Reached>) -> Result<()> {
+        use crate::components::Role;
+        let tag = self.component_type().tag();
+        let refused = |what: &str| {
+            Err(Error::Unsupported(format!(
+                "`{what}` among a <{tag}>'s pieces: only functions written there, in a <group> or by a name of their own are"
+            )))
+        };
+        let scope = self.p.rd.child_scope(self.t, at);
+        let children = match at == self.e {
+            true => self.elem().children.clone(),
+            false => (self.p.rd.owned_row(self.t, self.e, at).children).clone(),
+        };
+        for child in children {
+            match child {
+                Child::Text(_) => {}
+                Child::Elem(x) if self.p.tables[self.t.index()].is_box(x) => {}
+                Child::Elem(x) => {
+                    let row = self.p.rd.owned_row(self.t, self.e, x);
+                    let ty = row.component_type;
+                    let plain = matches!(row.body, Body::Plain);
+                    if !plain {
+                        return refused(ty.tag());
+                    } else if ty.plays(Role::Group) {
+                        self.functions_in(x, depth + 1, out)?;
+                    } else if ty.is_function() {
+                        out.push(Reached {
+                            inner: Inner(x),
+                            ty,
+                            record: None,
+                            within: None,
+                            depth,
+                        });
+                    }
+                }
+                // One that names nothing is reported where it stands; one
+                // that names a value is no piece.
+                Child::Macro(id) => {
+                    let node = self.p.rd.ref_children(self.t)[id.index()].node;
+                    let Ok(p) = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node) else {
+                        continue;
+                    };
+                    if self.p.ar.refs[p.index()].names_nothing() {
+                        continue;
+                    }
+                    let target = self.p.rd.static_target(&self.p.ar, self.t, p);
+                    if !target.is_some_and(|(rt, r)| {
+                        let row = self.p.rd.referent_row(rt, r);
+                        self.p.ar.refs[p.index()].prop.is_some()
+                            || matches!(row.body, Body::Plain)
+                                && !row.component_type.plays(Role::Group)
+                                && !row.component_type.is_function()
+                    }) {
+                        return refused(&self.p.ar.ref_display(self.p.rd.dast, p));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// The element's element children in document order, each child whose
     /// type `through` accepts looked through to its own (an `<anyOrder>`'s
     /// blocks inside a `<parsons>`): every child reached, with what it sits
@@ -7526,6 +7607,13 @@ pub(crate) struct Reached {
     pub(crate) within: Option<usize>,
     /// How many children looked through hold it.
     pub(crate) depth: usize,
+}
+
+impl Reached {
+    /// Its prop `name`, read by the owner, if its type has one.
+    pub(crate) fn prop(&self, name: &str) -> Option<Source> {
+        Some(self.inner.port(Port::table(self.ty.prop_index(name)?)))
+    }
 }
 
 impl Inner {

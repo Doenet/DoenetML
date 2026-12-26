@@ -152,6 +152,18 @@ pub(crate) mod bound {
             splitSymbols: echo("true"),
             parseScientificNotation: echo("false"),
             unionFromU: echo("false"),
+            // How its numbers show, and its value as text, as the matrix
+            // input's.
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
+            text: computed(
+                OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false, plain: false }),
+                [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                    avoidScientificNotation]
+            ) { text, derived },
         }
         combined_props {
             matrixSize: [numRows, numColumns],
@@ -209,6 +221,7 @@ pub(crate) mod bound {
         };
         let min_width =
             super::super::min_component_width(&mut wiring, attrs.minComponentWidth.clone());
+        super::super::Defaults::of(ctx).plan(&mut wiring, at.displayDigits, at.displaySmallAsZero);
         wiring.set_planned(Planned {
             minComponentWidth: min_width,
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
@@ -381,6 +394,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let num_rows = size(rows, attr::numRows, prefill_size.0, false);
     let num_columns = size(columns, attr::numColumns, prefill_size.1, true);
     let min_width = super::min_component_width(&mut wiring, attrs.minComponentWidth);
+    super::Defaults::of(ctx).plan(&mut wiring, at.displayDigits, at.displaySmallAsZero);
     wiring.set_planned(Planned {
         minComponentWidth: min_width,
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),

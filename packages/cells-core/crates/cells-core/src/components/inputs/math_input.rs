@@ -4,7 +4,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::Role;
 use crate::components::define::*;
-use crate::document::ActionView;
+use crate::document::{ActionView, NO_EDIT};
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind, VecOp};
 use crate::tick::Request;
@@ -286,11 +286,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(error) = ctx.input_as_content() {
         return Err(error);
     }
-    let defaults = Defaults {
-        digits: ctx.written_attr_nodes("displayDigits").is_none()
-            && ctx.written_attr_nodes("displayDecimals").is_none(),
-        small_as_zero: ctx.written_attr_nodes("displaySmallAsZero").is_none(),
-    };
+    let defaults = super::Defaults::of(ctx);
     let at = Props::PORTS;
     let mut attrs = Attrs::of(ctx.record());
     // How it reads math, where it writes none, is as the answer it is
@@ -310,6 +306,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let has_content = !matches!(attrs.children.value, ChildValue::Blank);
     if has_content {
         attrs.bindValueTo = None;
+    }
+    // What it is bound to, its content or its `prefill` is what it starts
+    // as, not its `prefillLatex`, as in the current core.
+    if has_content || attrs.bindValueTo.is_some() || attrs.prefill.is_some() {
+        attrs.prefillLatex = None;
     }
     let unbound = unbind_from_list(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
@@ -1259,10 +1260,7 @@ pub(crate) enum PrefillLatex {
 
 pub(crate) fn wiring_of(min_width: Texts, value: Wire, expr: Wire) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
-    let defaults = Defaults {
-        digits: true,
-        small_as_zero: true,
-    };
+    let defaults = super::Defaults::ALL;
     planned(&mut wiring, min_width, value, expr, defaults);
     wiring
 }
@@ -1306,34 +1304,22 @@ fn held_by_a_math(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
     }
 }
 
-/// Which of a math input's display settings take its own defaults, not
-/// written (#3630).
-#[derive(Clone, Copy)]
-struct Defaults {
-    /// 10 significant digits: neither `displayDigits` nor
-    /// `displayDecimals` written.
-    digits: bool,
-    /// No small number as zero: `displaySmallAsZero` not written.
-    small_as_zero: bool,
-}
-
-fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defaults: Defaults) {
+fn planned(
+    wiring: &mut ElemWiring,
+    texts: Texts,
+    value: Wire,
+    expr: Wire,
+    defaults: super::Defaults,
+) {
     let at = Props::PORTS;
     // What a reference to its value shows too (#3630).
-    if defaults.digits {
-        wiring.set_planned([(at.displayDigits, Wire::constant(10.0))]);
-    }
-    // No small number shown as zero, unlike a math's default (#3630).
-    if defaults.small_as_zero {
-        wiring.set_planned([(at.displaySmallAsZero, Wire::constant(0.0))]);
-    }
+    defaults.plan(wiring, at.displayDigits, at.displaySmallAsZero);
     // 2 (the edit) while it was typed over the current expression, else 1:
     // a blank expression is NaN, the base an edit typed into it NaN too
     // (CORE-REQUESTS row 39).
-    let current = wiring.hidden(Source::computed(
-        OpSpec::Same,
-        vec![at.immediateBase, at.expr],
-    ));
+    // Bound to a number, which has no expression, it is over that number.
+    let over = wiring.hidden(Source::held_by(at.expr, at.expr, at.value));
+    let current = wiring.hidden(Source::computed(OpSpec::Same, vec![at.immediateBase, over]));
     let pick = wiring.hidden(Source::computed_k(OpSpec::Add, current, 1.0));
     // Its coordinates, of a tuple or a vector alone (LISTS-1.3, #3241).
     let coordinate = OpSpec::Sym(SymKind::EntryInside { coordinate: true });
@@ -1381,7 +1367,7 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
             .into(),
         immediateEdit: Wire::given_math(GivenId::Param(param::IMMEDIATE_EDIT), None),
         // No expression: no edit yet.
-        immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
+        immediateBase: Wire::param(param::IMMEDIATE_BASE, NO_EDIT),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
         minWidth: Source::Leaf(Leaf::GivenText(Some(texts.min_width))).into(),
         typedLatex: Wire::given_text(GivenId::Param(param::TYPED_LATEX), texts.empty),
@@ -1572,7 +1558,7 @@ fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     };
     let mut out = vec![
         view.request(at.immediateEdit, expr),
-        view.request(at.immediateBase, view.value(at.expr)),
+        view.request(at.immediateBase, view.value(typed_over(view))),
         view.request(at.immediateValueChanged, 1.0),
     ];
     // Without the LaTeX, what was typed before is no longer the edit's:
@@ -1582,12 +1568,41 @@ fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     out
 }
 
+/// The prop an edit is typed over: the expression, or the number the input
+/// is bound to.
+fn typed_over(view: &ActionView<'_>) -> usize {
+    let at = Props::AT;
+    if view.holds_math(at.expr) {
+        at.expr
+    } else {
+        at.value
+    }
+}
+
 /// `updateValue`: the expression being typed entered, `expr` set to it,
 /// when it was typed over the current expression and differs from it.
 /// Read from the edit and its base, which are state: `immediateValue` may
 /// not be computed (a pruned load).
 fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
+    if typed_over(view) == at.value {
+        // The number typed, or a blank; anything else is refused, and the
+        // input shows its number again.
+        let (base, over) = (view.value(at.immediateBase), view.value(at.value));
+        if base != over && !(base.is_nan() && over.is_nan()) {
+            return Vec::new();
+        }
+        let mut out = vec![view.request(at.immediateBase, NO_EDIT)];
+        let typed = view
+            .math(at.immediateEdit)
+            .filter(|e| **e != math_expressions::Expr::Blank);
+        let number = typed.map_or(crate::program::MISSING, crate::sym::engine::real_number);
+        if typed.is_none() || !number.is_nan() {
+            out.push(view.request(at.value, number));
+            out.push(view.request(at.valueChanged, 1.0));
+        }
+        return out;
+    }
     let (edit, expr) = (view.value(at.immediateEdit), view.value(at.expr));
     if view.value(at.immediateBase).to_bits() != expr.to_bits() {
         return Vec::new();
@@ -1602,16 +1617,16 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         }
         return vec![
             view.request(at.expr, edit),
-            view.request(at.immediateBase, -1.0),
+            view.request(at.immediateBase, NO_EDIT),
         ];
     }
-    // The edit is done with: its base is -1, which no value is (as at
+    // The edit is done with: its base is `NO_EDIT`, which no value is (as at
     // load), so `immediateValue` is `expr` again: the edit where the
     // request lands, what was there where it is refused (a value that
     // does not run backward snaps back, as on the current core).
     vec![
         view.request(at.expr, edit),
-        view.request(at.immediateBase, -1.0),
+        view.request(at.immediateBase, NO_EDIT),
         view.request(at.valueChanged, 1.0),
         view.request(at.immediateValueChanged, 1.0),
     ]

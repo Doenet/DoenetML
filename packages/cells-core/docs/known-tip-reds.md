@@ -25,18 +25,24 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `tests/schema.rs`, `the_export_says_what_the_core_accepts`: `unreachable!` in `plan/choice.rs:82` | 4be94c0e2, checked against its parent | stream 7 | _owned_ | 2026-12-25 23:27, 0cda39d77 |
-| prototype `cells-prerender.test.tsx`, the vocabulary lacks `_caseCondition` | 4be94c0e2 | stream 7 | _owned_ | 2026-12-25 23:48, 0cda39d77 |
-| types.md, "a tag made from an answer whose responses aren't typed…": the error is at `$a`, not at the tag | 1983e04d8, checked against its parent | stream 2b | _fixing_ | 2026-12-25 23:06, 0cda39d77 |
-| `screening.test.ts`: `cells/currentActions.test.ts` has no record | 4900b4ab9 | stream 7 | _owned_ | 2026-12-25 23:35, 0cda39d77 |
-| doenetml-core `bridgeAsView.test.ts`, an angle's 1.570796327: 1.57 is right | f3d49c293, by its message | stream 4 | fixed in `3c00d528a` | 2026-12-25 23:48, 0cda39d77 |
-| `tests/text_input.rs`, `an_extend_writing_settings_shares_the_text` | 910fa356a | stream 19 | _owned_ | not seen by a pass yet |
-| `tests/chosen_by_index.rs`, `what_a_choice_of_values_cannot_show_is_refused` | 3cbfaa417 | stream 18b | _fixing_ | not seen by a pass yet |
-| CI's performance gate: breadth loads 1.22 to 1.24 times `main`'s, limit 1.2 | 10ee12bf5 is the largest cause, checked against its parent | stream 3 | fixed in `f58e07eda` | 2026-12-25 22:41, a3e1c630b |
+| lists.md, "a list's reading settings act on its pieces…": an info doenet-i0062 for `splitSymbols="false"` | after 0cda39d77, not bisected | stream 13 | fixed in `589ee2c58` | 2026-12-26 00:55, 9c2382dd4 |
+| types.md, "a tag made from an answer whose responses aren't typed…": the error is at `$a`, not at the tag | 1983e04d8, checked against its parent | stream 2b | _fixing_ | 2026-12-26 00:55, 9c2382dd4 |
+| prototype `cells-prerender.test.tsx`, the vocabulary lacks `_caseCondition` | 4be94c0e2 | stream 7 | _owned_ | 2026-12-26 01:41, 9c2382dd4 |
+| doenetml-core `bridgeAsView.test.ts`, an `<ol>`'s `listDepth`: the test was out of date | 2862bc114, by its diff | MX | fixed in `b209c379c` | 2026-12-26 01:41, 9c2382dd4 |
+| `cargo fmt` in `tests/cobweb_polyline.rs` | adb0be32e | stream 19 | _owned_ | 2026-12-26 00:53, 9c2382dd4 |
+| Overflow checks: `dast/case_lists.rs:178` stops a choices.md case; the shipped wasm isn't affected | d667b0a32, by blame | its author's stream | _routed_ | 2026-12-26 00:23, 0cda39d77 |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
 
 **Checks added since pass 26,** each in every pass: a load of every case and docs example in a debug build; the cases on a wasm with debug asserts and overflow checks; `wasm-memory.mjs --session --check`; the everyday sweep (`tests/everyday.rs`); the events a host receives, compared with the JavaScript core's. Since pass 30 also `npm run doc` and `doc:public`, `check:test-inventory`, `check:size`, typecheck, every package suite and the wasm32 determinism test, as CI runs them.
+
+## Pass 37 (9c2382dd4), late checks still running
+
+The first five reds above. 3,277 native tests, clippy, determinism, inventory, doc and doc:public clean; cells cases 5,480, one unmarked failure; PreTeXt, docs examples and `src/test/principles` clean; the wasm 9,057.9 kB raw (98.7%) and 2,557.0 brotli (99.7%); memory 113 of 138 pages; no event differs. Against `main` (7f1a486ff) every timing is within its limit, breadth-1000 1.14 and the rest at most 1.13.
+
+## Pass 36 (0cda39d77)
+
+Six reds: `tests/schema.rs` and the prototype's vocabulary (4be94c0e2), types.md's error at `$a`, a screening record for `cells/currentActions.test.ts` (4900b4ab9), an angle's 1.57 in `bridgeAsView.test.ts`, and the overflow in `case_lists.rs`. Loads were 1.22 times `main`'s for breadth (10ee12bf5), fixed in f58e07eda. Everything else was clean; the everyday sweep and the JavaScript worker's suites were not run.
 
 ## Pass 35 (9cebb1b9a)
 

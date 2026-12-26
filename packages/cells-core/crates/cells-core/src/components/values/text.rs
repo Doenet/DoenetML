@@ -701,10 +701,15 @@ fn as_displayed(
     let by = match ctx.shown_by(p) {
         Some(ShownBy::Text(text)) => return Source::reference(text),
         Some(ShownBy::Itself(q)) => {
-            if let Some(text) = ctx.referent_display_text(q) {
+            // A number read from a math (an entry of a list of numbers) is
+            // not the math's text, only rounded as that is.
+            let settings = math.is_none().then(|| ctx.math_settings(q)).flatten();
+            if settings.is_none()
+                && let Some(text) = ctx.referent_display_text(q)
+            {
                 return Source::reference(text);
             }
-            None
+            settings
         }
         Some(ShownBy::Settings(by)) => Some(by),
         None => None,

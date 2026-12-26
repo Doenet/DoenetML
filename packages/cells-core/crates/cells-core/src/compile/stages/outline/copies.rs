@@ -3054,8 +3054,9 @@ impl Outlining<'_> {
             let group_shown = matches!(el.body, Body::Plain)
                 && owner.is_none_or(|o| {
                     let ty = self.outlined(t).elems[o.index()].component_type;
-                    // The document shows its children too (REFERENCES-1.2).
-                    ty.container() || ty.plays(Role::Root)
+                    // The document shows its children too (REFERENCES-1.2),
+                    // and a piecewise function takes a group's functions.
+                    ty.container() || ty.plays(Role::Root) || ty.plays(Role::PiecewiseFunction)
                 });
             // So is a `<sort>` or `<shuffle>` of components (LISTS-2.5),
             // whose children are those it shows.
