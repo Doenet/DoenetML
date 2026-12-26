@@ -7473,6 +7473,12 @@ pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
             .iter()
             .any(|&n| d.kind(n) == NodeKind::Macro && d.macro_has_index(n))
         || multiplies(d, nodes)
+        // A component written there (`$l[<indexOf .../>]`): the number it is.
+        // `$$k`, with no input, is `$k` (`index_nodes`).
+        || nodes.iter().any(|&n| {
+            d.kind(n) == NodeKind::Element
+                && (d.str(n) != "evaluate" || d.attr_peek(n, "input").is_some())
+        })
 }
 
 /// Whether index `nodes` write two values side by side, a reference one of
