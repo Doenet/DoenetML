@@ -594,7 +594,8 @@ fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, boo
         return Some((of, around || hidden_by_hide(r, c)));
     }
     if *j == 0 {
-        return Some((c, false));
+        // A row of a list there that a component gives in turn.
+        return Some(giver(r, c, 0).unwrap_or((c, false)));
     }
     *j -= 1;
     None

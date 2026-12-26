@@ -260,9 +260,6 @@ fn of_reference(
         Some(entries) if entries.is_empty() => empty_text(ctx).into(),
         Some(entries) => {
             let kind = entries.first().and_then(|e| ctx.entry_kind(e));
-            if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
-                return source.into();
-            }
             match &entries[..] {
                 [ListEntry::Ref(q)] if kind == Some(ValueKind::Text) => {
                     Source::reference(*q).into()
@@ -347,10 +344,13 @@ pub(crate) fn shown_text_of(
 ) -> Source {
     if ctx.ref_prop_name(p).is_none()
         && let Some(entries) = ctx.reference_entries(p)
-        && let Some(hides) = ctx.child_hides(p, entries.len())
     {
         let kind = entries.first().and_then(|e| ctx.entry_kind(e));
-        if let Some(source) = hiding_by(ctx, wiring, p, &entries, kind, hides) {
+        let shown = match ctx.child_hides(p, entries.len()) {
+            Some(hides) => hiding_by(ctx, wiring, p, &entries, kind, hides),
+            None => hiding(ctx, wiring, p, &entries, kind),
+        };
+        if let Some(source) = shown {
             return source;
         }
     }
@@ -383,9 +383,6 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
             && let Some(refused) = unjoined_list(ctx, p)
         {
             return refused;
-        }
-        if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
-            return source;
         }
         let commas = !ctx.referent_without_commas(p);
         return super::joined_as(ctx, wiring, entries, commas);

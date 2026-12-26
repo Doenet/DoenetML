@@ -122,3 +122,26 @@ fn a_reference_to_an_entry_of_a_hidden_list_is_drawn_in_a_sort() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "1, 7");
 }
+
+/// A reference to an entry shows it though what holds it in the list is
+/// hidden (INHERITANCE-2.4), whatever else reads the list; and a text of a
+/// list is its value, the hidden entries included (LISTS-1.5).
+#[test]
+fn an_entry_named_and_a_text_of_the_list_keep_what_is_hidden() {
+    for item in [
+        r#"<conditionalContent hide condition="true"><number>1</number></conditionalContent>"#,
+        "<group hide><number>1</number></group>",
+    ] {
+        for (list, tag) in [(r#"list type="number""#, "list"), ("sort", "sort")] {
+            let src = format!(
+                r#"<p><{list} name="l">{item} <number>3</number></{tag}></p><p name="p">$l|<text>$l</text>|$l[1]|$l[2]</p>"#
+            );
+            assert_eq!(text(&load(&src).unwrap(), "p"), "3|1, 3|1|3", "{src}");
+        }
+    }
+    let doc = load(
+        r#"<p><sort name="s"><number hide>1</number><repeat hide for="2" valueName="v"><number>$v</number></repeat><number>3</number></sort></p><p name="p">$s|<text>$s</text></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "3|1, 2, 3");
+}
