@@ -293,7 +293,12 @@ impl<'a> Planning<'a> {
             match d.kind(n) {
                 // A placeholder's mark in the text itself is no character of
                 // an answer.
-                NodeKind::Text => spelled.push_str(&d.str(n).replace('\u{0}', " ")),
+                NodeKind::Text => spelled.push_str(
+                    &(d.str(n).replace('\u{0}', " "))
+                        .replace('≠', "!=")
+                        .replace('≤', "<=")
+                        .replace('≥', ">="),
+                ),
                 // A reference, or an element in a value position (ADR 0113).
                 NodeKind::Macro | NodeKind::Element => {
                     spelled.push_str(&format!("\u{0}{}\u{0}", refs.len()));
@@ -889,7 +894,7 @@ impl<'a> Planning<'a> {
             }
             // A text beside words or other values, with nothing that compares
             // or tests one, is no truth value either: a type mix (#3540).
-            let relates = spelled.contains(['=', '(', '≠', '∈', '∉', '⊂', '⊆', '⊄', '⊈'])
+            let relates = spelled.contains(['=', '(', '∈', '∉', '⊂', '⊆', '⊄', '⊈'])
                 || spelled.split(|c: char| !c.is_alphanumeric()).any(|w| {
                     let w = w.to_ascii_lowercase();
                     w.ends_with("elementof") || w.contains("subset") || w.contains("superset")
@@ -1057,7 +1062,7 @@ impl<'a> Planning<'a> {
         if let Some(port) = self.plan_text_condition(t, scope, nodes, compare, wiring)? {
             return Ok(port);
         }
-        match self.condition_tokens(t, scope, nodes) {
+        let unread: Result<Port> = match self.condition_tokens(t, scope, nodes) {
             Ok((toks, src)) => {
                 let (unordered, unordered_by_value) = match compare.ordered {
                     true => Default::default(),
@@ -1079,12 +1084,24 @@ impl<'a> Planning<'a> {
                     kinds,
                     counting: false,
                 };
-                let port = p.or(self, wiring)?;
-                if p.pos != toks.len() {
-                    return Err(p.err(format!("unexpected {:?}", toks[p.pos])));
+                let read = p.or(self, wiring).and_then(|port| match toks.get(p.pos) {
+                    None => Ok(port),
+                    Some(tok) => Err(p.err(format!("unexpected {tok:?}"))),
+                });
+                match read {
+                    // `|` is read as `or`; where that fails, the bars may be
+                    // an absolute value's (`|$m| = 3`), the engine's to read.
+                    Err(Error::BadMath { text, reason })
+                        if toks.iter().any(|t| matches!(t, Token::Op('|'))) =>
+                    {
+                        Err(Error::BadMath { text, reason })
+                    }
+                    other => return other,
                 }
-                Ok(port)
             }
+            Err(e) => Err(e),
+        };
+        match unread {
             Err(Error::BadMath { text, reason }) => {
                 let sym = self.sym_spelling(t, scope, nodes)?;
                 let Some((lhs, rhs, negate)) = split_equality(&sym) else {
@@ -1099,7 +1116,7 @@ impl<'a> Planning<'a> {
                     eq
                 })
             }
-            Err(e) => Err(e),
+            other => other,
         }
     }
 
@@ -2940,6 +2957,7 @@ fn render_tokens(toks: &[Token]) -> String {
             Token::Ident(s) => s.clone(),
             Token::Cell(p) => crate::sym::engine::leaf_name(p.get(), false),
             Token::Op(c) => c.to_string(),
+            Token::Factorial => "!".into(),
             Token::LParen => "(".into(),
             Token::RParen => ")".into(),
             Token::Comma => ",".into(),

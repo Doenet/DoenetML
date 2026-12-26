@@ -892,6 +892,9 @@ pub(crate) enum Token {
     Ident(String),
     Cell(RefId),
     Op(char),
+    /// The `!` after a value (`5!`, `$n! = 2`), the engine's to read. The
+    /// one before a condition, or of a `!=`, is an `Op`.
+    Factorial,
     LParen,
     RParen,
     Comma,
@@ -916,6 +919,17 @@ impl Token {
     /// need not match (`[1, 2)`).
     pub(crate) fn closes(&self) -> bool {
         matches!(self, Token::RParen | Token::Close(_))
+    }
+
+    /// Whether a value ends with it, so that a `!` next is a factorial.
+    fn ends_value(&self) -> bool {
+        match self {
+            Token::Num(_) | Token::Cell(_) | Token::Factorial => true,
+            Token::Ident(w) => !["and", "or", "xor", "not"]
+                .iter()
+                .any(|k| w.eq_ignore_ascii_case(k)),
+            t => t.closes(),
+        }
     }
 }
 
@@ -1035,8 +1049,22 @@ pub(crate) fn tokenize_with(
             // here, the engine's to read by its spelling.
             out.push(Token::Ident("...".into()));
             i += 3;
+        } else if let Some(op) = match c {
+            '≤' => Some('<'),
+            '≥' => Some('>'),
+            '≠' => Some('!'),
+            _ => None,
+        } {
+            // As `<=`, `>=` and `!=`, which only conditions use.
+            out.extend([Token::Op(op), Token::Eq]);
+            i += 1;
         } else {
             out.push(match c {
+                '!' if chars.get(i + 1) != Some(&'=')
+                    && out.last().is_some_and(Token::ends_value) =>
+                {
+                    Token::Factorial
+                }
                 '+' | '-' | '*' | '/' | '^' => Token::Op(c),
                 // The percent unit after what it follows (`40%`, `$n%`,
                 // `<number>50</number>%`) and the dollar before (`$5`: a
@@ -1105,7 +1133,7 @@ pub(crate) fn spell_into(
             (before, tok),
             (Some(Token::Ident(_)), Token::LParen)
                 | (Some(Token::Op(_)), Token::Op(_))
-                | (Some(_), Token::Op('\''))
+                | (Some(_), Token::Op('\'') | Token::Factorial)
         );
         if k > 0 && !glued {
             text.push(' ');
@@ -1123,6 +1151,7 @@ pub(crate) fn spell_into(
             Token::Ident(name) => text.push_str(name),
             Token::Cell(r) => text.push_str(&crate::sym::engine::leaf_name(r.get(), false)),
             Token::Op(c) => text.push(*c),
+            Token::Factorial => text.push('!'),
             Token::LParen => text.push('('),
             Token::RParen => text.push(')'),
             Token::Comma => text.push(','),
@@ -1193,20 +1222,11 @@ pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
         let nothing_before = before.is_none_or(|t| t.opens() || *t == Token::Comma);
         // Nothing to its right: the end, a closing bracket or a comma.
         let nothing_after = after.is_none_or(|t| t.closes() || *t == Token::Comma);
-        // A factorial ends the term before it (`5!/3!`, `x!!`); the `!` of
-        // a `!=` is no factorial.
-        let mut run = run;
-        while !nothing_before
-            && let [Token::Op('!'), rest @ ..] = run
-            && !matches!(rest, [Token::Eq, ..])
-        {
-            run = rest;
-        }
         let [first, ..] = run else {
             continue;
         };
         let last = &run[run.len() - 1];
-        // A sign may start a term; a lone `!` (a factorial, or a not) is
+        // A sign may start a term; a lone `!` (a not) is
         // not looked at.
         let prefix = matches!(first, Token::Op('+' | '-'));
         if run == [Token::Op('!')] {
@@ -1396,7 +1416,7 @@ pub(crate) fn is_decimal_polynomial(toks: &[Token], vars: &[String]) -> bool {
         Token::Ident(name) => vars.contains(name),
         Token::Op(op) => matches!(op, '+' | '-' | '*' | '^'),
         Token::Cell(_) | Token::LParen | Token::RParen | Token::Comma => true,
-        Token::Eq | Token::Open(_) | Token::Close(_) | Token::Opaque(_) => false,
+        Token::Eq | Token::Factorial | Token::Open(_) | Token::Close(_) | Token::Opaque(_) => false,
     })
 }
 

@@ -396,6 +396,80 @@ impl Outlining<'_> {
         self.mark_values(t, &values);
     }
 
+    /// What the content of each award without a `<when>`, compared with the
+    /// answer's input, reads that the award's `referencesAreResponses`
+    /// names: a response each, beside that input (ANSWERS-2.1, #3679).
+    fn named_in_award_content(&mut self, t: TemplateId, forms: &[AwardForm]) -> Result<Vec<Held>> {
+        let d = self.dast;
+        let mut out = Vec::new();
+        for form in forms.iter().filter(|f| f.when.is_none()) {
+            let Some(a) =
+                (form.attr_els().into_iter()).find_map(|el| d.attr(el, "referencesAreResponses"))
+            else {
+                continue;
+            };
+            let mut read = Vec::new();
+            let mut stack = vec![form.content_el];
+            while let Some(n) = stack.pop() {
+                for &c in d.children(n) {
+                    match d.kind(c) {
+                        NodeKind::Element => stack.push(c),
+                        NodeKind::Macro => read.push(self.held_by(t, form.e, c)?),
+                        _ => {}
+                    }
+                }
+            }
+            for &m in d.attr_children(a) {
+                if d.kind(m) != NodeKind::Macro {
+                    continue;
+                }
+                let Some(one) = self.held_by(t, form.e, m)? else {
+                    continue;
+                };
+                let same = |other: &Held| match (other, &one) {
+                    (Held::Input(a), Held::Input(b)) => a == b,
+                    (Held::Value(a, _), Held::Value(b, _)) => a == b,
+                    _ => false,
+                };
+                if read.iter().flatten().any(same) {
+                    out.push(one);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Holds the responses [`Self::named_in_award_content`] finds, after the
+    /// input the content is compared with, which is the answer's own one.
+    fn hold_named_in_content(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        forms: &[AwardForm],
+        keys: &mut Vec<(InputKey, ElemId)>,
+        values: &mut Vec<(ValueKey, ElemId)>,
+    ) -> Result<()> {
+        let named = self.named_in_award_content(t, forms)?;
+        if named.is_empty() {
+            return Ok(());
+        }
+        let own = (self.rd().elem_children(t, e).into_iter())
+            .find(|&k| (self.outlined(t).elems[k.index()].component_type.response()).is_some());
+        for one in own.map(|k| Held::Input((0, k))).into_iter().chain(named) {
+            self.hold_response(t, e, one, keys, values);
+        }
+        Ok(())
+    }
+
+    /// The input or the value reference `m` names, as a response.
+    fn held_by(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Result<Option<Held>> {
+        let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m)?;
+        if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
+            return Ok(Some(Held::Input(key)));
+        }
+        Ok(self.value_key(t, p).map(|key| Held::Value(key, p)))
+    }
+
     /// The inputs a reference anywhere in the `<when>`s of `forms` names,
     /// in an attribute of an element in it too.
     fn inputs_in_whens(&mut self, t: TemplateId, forms: &[AwardForm]) -> Result<Vec<InputKey>> {
@@ -606,6 +680,18 @@ impl Outlining<'_> {
                 }
             }
             self.mark_text_reads(t, e)?;
+            let mut forms = Vec::new();
+            for a in self.rd().elem_children(t, e) {
+                let row = &self.outlined(t).elems[a.index()];
+                if row.component_type.plays(Role::Award)
+                    && !self.made_by_reference(row.written())
+                    && let Ok(form) = self.rd().award_form(&self.ar, t, a)
+                {
+                    forms.push(form);
+                }
+            }
+            let (mut keys, mut values) = (Vec::new(), Vec::new());
+            self.hold_named_in_content(t, e, &forms, &mut keys, &mut values)?;
             return Ok(());
         }
         let mut inputs = Vec::new();
@@ -1277,6 +1363,7 @@ impl Outlining<'_> {
                 self.hold_response(t, e, Held::Input(key), &mut keys, &mut values);
             }
         }
+        self.hold_named_in_content(t, e, &forms, &mut keys, &mut values)?;
         // Each `<list isResponse>` in a when, one response of its values.
         // In document order, as `considered_key`'s and the inputs are.
         list_responses.order_by_key(|&(_, n)| n.index());
