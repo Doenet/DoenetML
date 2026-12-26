@@ -275,8 +275,22 @@ impl<'c> Stamp<'c> {
                             }
                         }
                         let points: Vec<At> = kids.into_iter().map(At::Comp).collect();
-                        self.needs_index(Count::Fixed(points.len() as u32), ip, t);
-                        (points, false)
+                        // One over iterations: its one item stands for
+                        // every iteration's, as many as its count.
+                        let over = match c {
+                            Comp::Elem(rt, re) => {
+                                let row = self.c.plans.templates[rt.index()].row(re);
+                                matches!(row.body, Body::Repeat { .. })
+                                    .then(|| row.component_type.count_prop())
+                                    .flatten()
+                                    .map(|pi| Count::Node(self.g.port(rt, re, pi)))
+                            }
+                            Comp::Made(_) => None,
+                        };
+                        let varies = over.is_some();
+                        let count = over.unwrap_or(Count::Fixed(points.len() as u32));
+                        self.needs_index(count, ip, t);
+                        (points, varies)
                     }
                     Step::Item(..) => unreachable!("planning indexes no other collection"),
                     _ => unreachable!(),
