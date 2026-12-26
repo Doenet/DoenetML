@@ -152,7 +152,6 @@ const KNOWN_GAPS: Record<string, string> = {
         "sends no kind where an attribute's name is in another case: the warning is the shared parser's (packages/parser, attribute-name-case.ts), as the current core sends it, and the entry's default branch is the one meant (principles/names.md)",
     "doenet-w0204":
         "sends no isSectionNumber, operator, source (principles/properties.md)",
-    "doenet-w0213": "sends no item, kind (principles/choices.md)",
     "doenet-w0217":
         "sends no componentType, mode, value, values, written (tags/slider.md)",
     "doenet-w0249": "sends no count, form, given, kind (tags/evaluate.md)",

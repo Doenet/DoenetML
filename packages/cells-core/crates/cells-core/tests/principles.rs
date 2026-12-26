@@ -599,7 +599,7 @@ fn references_2_2_a_number_reads_a_text_as_math_does() {
     assert!(missing(&doc, "nblank", "value"));
     assert_eq!(v(&doc, "i", "value"), 1.0);
     assert_eq!(v(&doc, "e", "value"), 0.5);
-    assert_eq!(text(&doc, "l"), "7, 0.5, ＿, 1");
+    assert_eq!(text(&doc, "l"), "7, 0.5, NaN, 1");
     assert!(
         doc.diagnostics()
             .iter()

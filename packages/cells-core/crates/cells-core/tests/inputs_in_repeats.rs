@@ -320,6 +320,21 @@ fn marked_responses_of_two_types_are_undecided_after_a_select_or_a_repeat() {
     }
 }
 
+/// Responses marked in the cases of one conditional, of two types, are an
+/// error at the conditional (CHOICES-1.5, #3715).
+#[test]
+fn cases_that_mark_responses_of_two_types_are_an_error_at_the_conditional() {
+    let doc = load(
+        r#"<booleanInput name="b"/><answer name="a"><award><when><conditionalContent name="cc"><case condition="$b"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent> = x</when></award></answer>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(codes, ["doenet-e0082"]);
+}
+
 /// An award a conditional in an answer holds is the answer's while its case
 /// is shown (#3709).
 #[test]
@@ -468,4 +483,106 @@ fn a_choice_input_an_index_from_a_value_names_is_refused() {
             .iter()
             .any(|d| d.code == "cells-unsupported")
     );
+}
+
+/// A value an award's `referencesAreResponses` names and its content reads
+/// is a response beside the input the content is compared with
+/// (ANSWERS-2.1, #3679); one the content doesn't read is none.
+#[test]
+fn a_reference_an_awards_content_reads_is_a_response_beside_the_input() {
+    for (answer, after) in [
+        (
+            r#"<answer name="a"><mathInput name="own" prefill="x"/><award referencesAreResponses="$m">$m</award></answer>"#,
+            "x, x|2|1",
+        ),
+        (
+            r#"<answer name="a" type="text"><textInput name="own" prefill="b"/><award referencesAreResponses="$t[2]">$t[2]</award></answer>"#,
+            "b, b|2|1",
+        ),
+        (
+            r#"<answer name="a"><mathInput name="own" prefill="x"/><award referencesAreResponses="$k">$m</award></answer>"#,
+            "x|1|1",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<setup><math name="m">x</math><math name="k">x</math><list name="t" type="text">a b c</list></setup>{answer}<p name="p">$a.submittedResponses|$a.numResponses|$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), after, "{answer}");
+    }
+}
+
+/// An award or a when with nothing in it, or a condition that doesn't
+/// parse, earns nothing and leaves the answer's other awards theirs, as in
+/// an activity being written (VALUES-1.2).
+#[test]
+fn an_award_not_yet_written_earns_nothing() {
+    for (award, warned) in [
+        ("<award></award>", false),
+        ("<award/>", false),
+        ("<award><when></when></award>", false),
+        ("<award><when>$m = </when></award>", true),
+        ("<award><when name='w'>$m = x and</when></award>", true),
+    ] {
+        for (typed, credit) in [("y", "0.5"), ("x", "0")] {
+            let mut doc = load(&format!(
+                r#"<answer name="a"><mathInput name="m"/>{award}<award credit="0.5">y</award></answer><p name="p">$a.creditAchieved</p>"#
+            ))
+            .unwrap();
+            let bad = (doc.diagnostics().iter()).any(|d| d.code == "cells-bad-math");
+            assert_eq!(bad, warned, "{award}");
+            common::type_into(&mut doc, "m", typed);
+            let a = doc.resolve_path("a").unwrap();
+            doc.act(a, "submitAnswer", &[]);
+            assert_eq!(common::text(&doc, "p"), credit, "{award} {typed}");
+        }
+    }
+}
+
+/// Bars around a value in a condition are its absolute value; between two
+/// conditions `|` is still `or`.
+#[test]
+fn bars_in_a_condition_are_an_absolute_value() {
+    for (when, credits) in [
+        ("|$m| = 3", ["1", "1", "0"]),
+        ("$m = 4 | $m = 3", ["1", "0", "1"]),
+    ] {
+        let mut doc = load(&format!(
+            r#"<answer name="a"><mathInput name="m"/><award><when>{when}</when></award></answer><p name="p">$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let a = doc.resolve_path("a").unwrap();
+        for (typed, credit) in ["3", "-3", "4"].into_iter().zip(credits) {
+            common::type_into(&mut doc, "m", typed);
+            doc.act(a, "submitAnswer", &[]);
+            assert_eq!(common::text(&doc, "p"), credit, "{when} {typed}");
+        }
+    }
+}
+
+/// An input written in an answer is a response beside what its
+/// `<considerAsResponses>` names, whether a when or an award's content
+/// compares it, or nothing does (ANSWERS-1.2).
+#[test]
+fn an_input_is_a_response_beside_what_is_considered() {
+    for (held, after) in [
+        ("<award>x</award>", "x, 3|2|1"),
+        ("<award><when>$m = x</when></award>", "x, 3|2|1"),
+        ("<award><when>$n = 3</when></award>", "x, 3|2|1"),
+        (
+            "<award><when>$n = 4</when></award><award credit='0.4'>x</award>",
+            "x, 3|2|0.4",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<setup><number name="n">3</number></setup><answer name="a"><mathInput name="m"/><considerAsResponses>$n</considerAsResponses>{held}</answer><p name="p">$a.submittedResponses|$a.numResponses|$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        common::type_into(&mut doc, "m", "x");
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), after, "{held}");
+    }
 }

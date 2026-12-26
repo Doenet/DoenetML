@@ -710,6 +710,14 @@ impl SourceReader<'_> {
                     continue;
                 }
                 if in_case && self.marked_response(k) {
+                    // Of several types: an error at the conditional
+                    // (CHOICES-1.5, #3715).
+                    if d.str(n) == "conditionalContent"
+                        && let Some(x) = self.value_elem(t, n)
+                        && let Some(kinds) = self.case_types(t, x)
+                    {
+                        return Err(Error::ResponseTypesInCases { kinds, mark: n });
+                    }
                     return Err(Error::Unsupported(
                         "`isResponse` in a <conditionalContent> inside a <when> but on the one component of each case, all of one type, an <else> among them".into(),
                     ));
