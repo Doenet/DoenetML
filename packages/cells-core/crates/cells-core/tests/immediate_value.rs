@@ -474,12 +474,16 @@ fn an_edit_in_an_iteration_that_is_gone_waits_through_a_reload() {
 /// Entering what an input shows ends its edit, so a reload saves the same.
 #[test]
 fn an_entry_equal_to_the_value_saves_the_same_after_a_reload() {
-    let src = r#"<math name="a">1</math><graph><point name="P" x="2$a" y="1"/></graph><mathInput name="i" bindValueTo="$P.x"/>"#;
+    let src = r#"<math name="a">1</math><graph><point name="P" x="2$a" y="1"/></graph><mathInput name="i" bindValueTo="$P.x"/><text name="u">b</text><textInput name="t" bindValueTo="$u"/><codeEditor name="c" bindValueTo="$u"/>"#;
     let mut doc = load(src).unwrap();
-    type_math(&mut doc, "i", "5");
-    enter(&mut doc, "i");
-    type_math(&mut doc, "i", "5");
-    enter(&mut doc, "i");
+    for _ in 0..2 {
+        type_math(&mut doc, "i", "5");
+        enter(&mut doc, "i");
+        for (name, typed) in [("t", "a"), ("c", "a")] {
+            type_text(&mut doc, name, typed);
+            enter(&mut doc, name);
+        }
+    }
     let saved = doc.save_state();
     let mut fresh = load(src).unwrap();
     fresh.restore_state(&saved).unwrap();
