@@ -10,7 +10,7 @@ word list, so a case keeps to common nouns.
 
 ## Plurals
 
-### pluralize.noun: one word is made plural, irregular plurals included
+### pluralize.noun: one noun is made plural, irregular plurals included
 
 **Statement.** A pluralize of one noun shows its plural, with the common irregular plurals of
 English (`mouse` is `mice`, `goose` is `geese`, `pony` is `ponies`).
@@ -116,8 +116,7 @@ expect: { shows: "cheetahs|cheetahs|one dog|two cheetahs|0.5 cheetahs|1 bus dog|
 
 **Statement.** In a document written in another language than English (`lang` on its
 `<document>`), a pluralize with no `pluralForm` shows its text unchanged, with a warning at it. With
-`pluralForm`, it chooses between its text and `pluralForm` as in English, by `basedOnNumber` if
-written, and is plural otherwise.
+`pluralForm`, a pluralize of one word shows `pluralForm`, or its text when `basedOnNumber` is 1.
 
 ```yaml case
 name: in Spanish, the text is unchanged, with a warning, and pluralForm still works
@@ -141,7 +140,10 @@ expectedFailures:
 - **A word that isn't a noun**: not stated. Alone, or with `basedOnNumber` other than 1,
   `<pluralize>only</pluralize>` is `only` on the JavaScript core and `onlies` on the cells core.
   With `pluralForm`, both cores replace it.
-- **A phrase of several counts and nouns**: not stated; the reference page describes one noun, or a
+- **A phrase of several counts and nouns**: not stated. The reference page describes one noun, or a
   count and a noun. The JavaScript core makes each noun plural by the count before it
   (`one dog three cat` is `one dog three cats`); the cells core refuses any text but one word or a
   count and a word (#3005).
+- **A count and a word in another language, with `pluralForm`**: not stated. In a document with
+  `lang="es"`, `<pluralize pluralForm="perros">1 perro</pluralize>` is `perros` on the JavaScript
+  core, the count ignored, and `1 perro` on the cells core.

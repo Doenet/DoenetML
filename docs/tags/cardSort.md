@@ -97,7 +97,8 @@ in the way that leaves the most cards in place, whatever the piles' numbers or o
 credit when it is in a pile paired with its own, except that a card alone in a pile earns credit
 only when the key says it belongs alone; a card in the pool earns none. By default the credit is 1
 when the piles are exactly the key's, and 0 otherwise. With `matchPartial`, it is the share of the
-shown cards that earn credit (one card in the wrong pile among twelve earns 11/12). The credit is
+shown cards that earn credit (one card in the wrong pile among twelve earns 11/12). A card sort with
+no card earns 0, with `matchPartial` or without. The credit is
 that of the last submission (ANSWERS-1.1), a submission with every card in the pool earns none
 (ANSWERS-1.9), and a reload keeps it (SAVING-2.1). `$c.submittedResponses` is, for each card in the
 order written, the number of its pile at the last submission, `0` for one in the pool or hidden. In
@@ -128,6 +129,26 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (submit): p shows"
             - "after step 2 (reload): p shows"
+```
+
+```yaml case
+name: a card sort with no card earns no credit, with matchPartial or without
+doenetML: |
+    <section name="s" sectionWideCheckWork>
+        <cardSort name="c"><label>Sort</label></cardSort>
+        <cardSort name="d" matchPartial><label>Sort</label></cardSort>
+        <answer name="a"><mathInput prefill="1"/><award>1</award></answer>
+    </section>
+    <p name="p">$c.creditAchieved $c.numSubmissions|$d.creditAchieved $d.numSubmissions|$s.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "0 0|0 0|0" }]
+    diagnostics: &nocard
+        - { level: warning, marks: '<cardSort name="c"><label>Sort</label></cardSort>', code: doenet-w0243 }
+        - { level: warning, marks: '<cardSort name="d" matchPartial><label>Sort</label></cardSort>', code: doenet-w0243 }
+steps:
+    - do: submit
+      name: s
+      expect: { showsOf: [{ name: p, shows: "0 1|0 1|0.333" }], diagnostics: *nocard }
 ```
 
 ### cardSort.feedback: with `showItemFeedback`, a card in a pile that would have to move is marked after a check

@@ -109,7 +109,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2845"
-        reason: "displayWithCommas is not an attribute of a split, and asList is read with no warning"
+        reason: "displayWithCommas is unknown, and asList gives no warning"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "asList=\"false\""'

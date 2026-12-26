@@ -248,7 +248,7 @@ expect:
 - a horizontal problem with a block that writes `indent`, at the problem: the indentation is
   ignored;
 - a `<block>` outside a `<parsons>`, or outside an `<anyOrder>` in one, at the block;
-- a child a `<parsons>` doesn't take (a `<p>`), at the problem (DIAGNOSTICS-2.1);
+- a child a `<parsons>` doesn't take (a `<p>`), at the problem;
 - a block whose `indent` is past `maxIndent`, which no reader can give it;
 - an empty block;
 - two blocks with the same content, which a reader can't tell apart. Two such blocks side by side
@@ -305,7 +305,7 @@ expectedFailures:
   core marks the whole problem for each. The cells core marks an empty block at the block, a nested
   `<anyOrder>` at the problem (the JavaScript core at the outer `<anyOrder>`), and gives no warning
   for an `indent` past `maxIndent`, for two blocks with the same content, or for a long block in a
-  horizontal problem (`#4928`). A distractor in an `<anyOrder>` and an
+  horizontal problem (#4928). A distractor in an `<anyOrder>` and an
   `<anyOrder>` of one block are marked at the problem on both. No case checks these six.
 - **A problem with no short description and no label**: not stated. DIAGNOSTICS-1.3 doesn't list a
   `<parsons>`. The JavaScript core reports one (`doenet-a0003`, at `<parsons`), the cells core
@@ -328,5 +328,5 @@ expectedFailures:
 - **What a host receives as the reader arranges** (the arrangement, with the answer it is in): not
   checked; no case reads the events a host receives.
 - **An arrangement no renderer sends** (a block twice, a place out of range, rows and indents of
-  different lengths, too many rows): ignored on both cores, but what an action takes is between a
-  core and its renderer, and stated nowhere.
+  different lengths, too many rows): not stated. Both cores ignore it, but what an action takes is
+  between a core and its renderer.

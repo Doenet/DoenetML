@@ -19,7 +19,7 @@ the same numbers, whichever offsets name them: an offset shifted by a multiple o
 offsets in another order, an offset written twice, or a smaller period with the offsets it needs
 (`0` with period `pi` is `0` and `pi` with period `2 pi`). In an `<answer>`, an award that compares
 the set a reader enters with the right one earns its credit when they are the same set, and
-nothing for another set, or for an offset that isn't a math.
+without `matchPartial`, nothing for another set, or for an offset that isn't a math.
 
 ```yaml case
 name: the same set, whichever offsets name it, is equal

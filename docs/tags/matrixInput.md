@@ -77,7 +77,7 @@ steps:
 
 **Statement.** Bound to nothing, the boxes start from `prefill`, read as a `<math>` reads text, or
 as LaTeX with `format="latex"`. A matrix fills the grid row by row; a tuple or a vector, `(a,b)` or
-`⟨a,b⟩`, is a column; its transpose, `(a,b)^T` or `(a,b)'`, is a row; anything else is one box.
+`⟨a,b⟩`, is a column; its transpose, `(a,b)^T` or `(a,b)'`, is a row; any other math is one box.
 The grid is the prefill's size unless `numRows` or `numColumns` is written: a larger size adds boxes
 holding `defaultEntry`, empty when it isn't written; a smaller one shows the first rows and columns
 of the prefill. A prefill may be a reference to a value, as `prefill="$M"` of a `<matrix>`. A
@@ -384,7 +384,7 @@ vector as a column, its transpose as a row, anything else in one box. Its size i
 `numRows`, `numColumns` and `prefill` aren't used. It follows the math as it
 changes. Adding or removing a row or a column changes the math's size, as a math takes a value of
 another size (INTERACTION-1.6): a tuple stays a tuple while it has one column, its transpose while
-it has one row, and becomes a matrix otherwise, a new entry blank. A matrix input bound to another
+it has one row, and becomes a matrix otherwise, a new entry blank when `defaultEntry` isn't written. A matrix input bound to another
 one resizes that one.
 
 ```yaml case
@@ -710,7 +710,7 @@ its value (matrixInput.value). `$mi.immediateValue` is the value while nothing i
 `$mi.prefill`, `$mi.format`, `$mi.showSizeControls` (`true` when not written), `$mi.splitSymbols`,
 `$mi.functionSymbols` and `$mi.parseScientificNotation` are what those attributes say
 (PROPERTIES-2.1), and `$mi.label` its label. `valueChanged` and `immediateValueChanged` are `false`
-until the reader enters or types in a box, and a change from elsewhere, an `<updateValue>` of its
+before the reader changes anything, and a change from elsewhere, an `<updateValue>` of its
 size or what it is bound to, marks neither (INTERACTION-1.8).
 
 ```yaml case
@@ -757,7 +757,7 @@ steps:
 expectedFailures:
     js:
         ref: "#3631"
-        reason: "a resize by an updateValue, and one written back through a binding, mark the input changed"
+        reason: "a resize from elsewhere marks the input changed"
         fails:
             - "after step 1 (click): p shows"
             - "after step 2 (typeMath): p shows"
@@ -1073,8 +1073,8 @@ expectedFailures:
 - **Whether the reader's own resize marks `valueChanged`**: not stated. The size controls set
   `numRows` or `numColumns`, which is not typing in a box; the JavaScript core marks
   `valueChanged` and `immediateValueChanged` at any resize, an `<updateValue>`'s too.
-- **A resize of a matrix input bound to a `<vector>` or a `<matrix>`**: what it shows is stated
-  (matrixInput.bound-fixed-size); whether it is reported is not. With
+- **Whether a resize of a matrix input bound to a `<vector>` or a `<matrix>` is reported**: not
+  stated. What it shows is stated (matrixInput.bound-fixed-size). With
   `<vector name="v">(5,6)</vector><matrixInput name="mv" bindValueTo="$v"/>`, setting
   `$mv.numRows` to `3` changes nothing on both cores; the cells core gives an info
   (`doenet-w0223`) at the `<updateValue>`, the JavaScript core nothing.
@@ -1086,7 +1086,7 @@ expectedFailures:
   makes the input 1×3 on the JavaScript core; the cells core changes nothing.
 - **A prefill that follows a reference after a resize**: not stated. With
   `<matrixInput prefill="$x"/>` of a math input `x`, the JavaScript core follows `x` after a resize
-  as before it.
+  as before it; the cells core refuses a prefill written as a reference (#4936).
 - **`defaultEntry` on a bound matrix input**: not stated. With
   `<matrixInput bindValueTo="$y" defaultEntry="0"/>` of a math input holding `(a,b)`, adding a row
   makes `y` `(a, b, 0)` on the JavaScript core and `(a, b, ＿)` on the cells core.
@@ -1094,7 +1094,7 @@ expectedFailures:
   no such property, an error at the reference.
 - **A prefill that can't be read** (`prefill="(1,2"`): not stated. The JavaScript core gives one
   empty box with no diagnostic; the cells core an error at the tag.
-- **`padZeros` and `avoidScientificNotation`** on its value: not stated. With `prefill=
-"0.0000000007"`, the JavaScript core shows `0.0000000007000000000`, the cells core
+- **`padZeros` and `avoidScientificNotation`** on its value: not stated. With
+  `prefill="0.0000000007"`, the JavaScript core shows `0.0000000007000000000`, the cells core
   `0.000000000700`.
 - **`minComponentWidth`**, the least width of each box: not stated.
