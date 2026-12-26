@@ -2069,16 +2069,15 @@ steps:
               - { level: warning, marks: '<vector name="D" x="1" y="2">[5,6]</vector>' }
 expectedFailures:
     cells:
-        ref: "#3327, #4853, #4869"
-        reason: "an array from an input is read as coordinates, with no info; beside x and y there is a second warning, that they override the content, naming only x"
+        ref: "#4853, #4869, ADR 0013"
+        reason: "diagnostics are decided once, at the load, so the info from an input written as an array stays after a tuple is typed; beside x and y there is a second warning, that they override the content, naming only x"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<point name=\"E\">$mi</point>"'
-            - 'after the load: no info at "<vector name=\"F\">$mi</vector>"'
             - "after the load: unexpected warning doenet-w0202 at \"<point name=\\\"B\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</point>\": Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
             - "after the load: unexpected warning doenet-w0202 at \"<vector name=\\\"D\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</vector>\": Every coordinate the content of this `<vector>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
             - "after step 1 (typeMath): unexpected warning doenet-w0202 at \"<point name=\\\"B\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</point>\": Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
             - "after step 1 (typeMath): unexpected warning doenet-w0202 at \"<vector name=\\\"D\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</vector>\": Every coordinate the content of this `<vector>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
+            - "after step 1 (typeMath): unexpected info doenet-i0053 at \"<point name=\\\"E\\\">$mi</point>\": This `<point>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
+            - "after step 1 (typeMath): unexpected info doenet-i0053 at \"<vector name=\\\"F\\\">$mi</vector>\": This `<vector>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
 ```
 
 ---
