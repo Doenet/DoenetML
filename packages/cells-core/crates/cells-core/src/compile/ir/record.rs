@@ -2458,7 +2458,26 @@ impl Reader<'_> {
             AttrKind::Link => match self.single_macro(a) {
                 Some(m) => {
                     let p = self.plan_ref(ar, t, scope, m)?;
-                    if ar.refs[p.index()].prop.is_some() {
+                    // An entry of a list of points is the point the list
+                    // draws there (`$pl[3]`, #4697).
+                    let plan = &ar.refs[p.index()];
+                    let row = matches!(&plan.entries[..], [e] if !e.index.is_dynamic())
+                        && plan.prop.is_some_and(|p| {
+                            p.of.lists_points() && p.sel == PropSel::At(PropAt::List)
+                        });
+                    // Which object the run decides is followed by no label.
+                    if decl.name == "forObject"
+                        && plan.steps.iter().any(
+                            |s| matches!(s, Step::Iter(i) | Step::Item(_, i) if i.is_dynamic()),
+                        )
+                    {
+                        return Err(Error::Unsupported(format!(
+                            "{}=\"${}\": a label follows no index a value gives",
+                            decl.name,
+                            d.macro_written(m)
+                        )));
+                    }
+                    if plan.prop.is_some() && !row {
                         return Err(Error::UnsupportedFor {
                             reason: "property",
                             message: format!(

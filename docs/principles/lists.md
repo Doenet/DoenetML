@@ -9836,14 +9836,10 @@ expectedFailures:
             - 'after step 2 (click): no info at "$pl[3]"'
     cells:
         ref: "#4697"
-        reason: "a label for an entry of a list whose length can change is refused (cells-unsupported)"
+        reason: "no info: an index past an end that can change is silent"
         fails:
             - 'after the load: no info at "$pl[3]"'
-            - 'after step 1 (click): renders lg: entries has 0 entries'
             - 'after step 2 (click): no info at "$pl[3]"'
-            - 'after the load: unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<label forObject=\"$pl[3]\">third</label>"'
 ```
 
 ### LISTS-1.5: a hidden entry is not drawn but still counts; a list's own attributes act on its entries
