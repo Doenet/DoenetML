@@ -438,8 +438,7 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
-    // One bound to a number has no edit to show the change, so the value
-    // it had when the LaTeX was typed does; the JavaScript core keeps 7.
+    // As the JavaScript core, which keeps 7.
     it("drops LaTeX typed into one bound to a number when the number changes before Enter", async () => {
         const core = await factory.create({
             doenetML: `<number name="t">3</number><mathInput name="mi" bindValueTo="$t"/><updateValue name="u" target="$t" newValue="7"/>`,
@@ -475,11 +474,9 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
-    // One bound to a number has no edit: Enter with nothing typed (a
-    // renderer's blur, or Enter after a reload with nothing typed) leaves
-    // the number as it is, as the JavaScript core does; it isn't entered
-    // as no number. (A keystroke not entered before a reload is lost on
-    // the cells core, which keeps no edit for such an input, #3460.)
+    // Enter with nothing typed (a renderer's blur) leaves the number as it
+    // is, as the JavaScript core does; it isn't entered as no number. A
+    // keystroke not entered before a reload is entered by it (SAVING-2.4).
     it("leaves a number bound to a math input as it is on Enter with nothing typed", async () => {
         const doenetML = `<number name="t">3</number><mathInput name="mi" bindValueTo="$t"/>`;
         const core = await factory.create({ doenetML });
@@ -508,7 +505,7 @@ describe("cells headless core", () => {
             await restored.readProperties(await componentIdx(restored, "t"), [
                 "value",
             ]),
-        ).toEqual({ value: 3 });
+        ).toEqual({ value: 5 });
         await restored.terminate();
     });
 
