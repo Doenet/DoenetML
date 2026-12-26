@@ -1066,6 +1066,10 @@ pub(crate) fn tokenize_with(
                     Token::Factorial
                 }
                 '+' | '-' | '*' | '/' | '^' => Token::Op(c),
+                '·' | '×' => Token::Op('*'),
+                '∧' => Token::Op('&'),
+                '∨' => Token::Op('|'),
+                '¬' => Token::Op('!'),
                 // The percent unit after what it follows (`40%`, `$n%`,
                 // `<number>50</number>%`) and the dollar before (`$5`: a
                 // reference is read before the text is), the engine's to
@@ -1102,6 +1106,51 @@ pub(crate) fn tokenize_with(
         }
     }
     Ok(())
+}
+
+/// Rewrites the bars around a value in a condition as its absolute value
+/// (`|$n - 5| > 1` as `abs($n - 5) > 1`). A bar where a value may start
+/// opens one; one after a value closes the last opened, or, with none
+/// open, is an `or`, as `||` is. Bars that don't pair are left.
+pub(crate) fn absolute_bars(toks: &mut Vec<Token>) {
+    let bar = Token::Op('|');
+    if !toks.contains(&bar) {
+        return;
+    }
+    let mut out: Vec<Token> = Vec::with_capacity(toks.len() + 4);
+    // The bars open within each bracket around here.
+    let mut open = vec![0usize];
+    let mut after_or = false;
+    for tok in toks.iter() {
+        let level = open.last_mut().expect("the text itself is one");
+        if *tok == bar {
+            if out.last().is_some_and(Token::ends_value) {
+                if *level > 0 {
+                    *level -= 1;
+                    out.push(Token::RParen);
+                } else {
+                    after_or = true;
+                    out.push(bar.clone());
+                }
+            } else if std::mem::take(&mut after_or) {
+                out.push(bar.clone());
+            } else {
+                *level += 1;
+                out.extend([Token::Ident("abs".into()), Token::LParen]);
+            }
+            continue;
+        }
+        after_or = false;
+        if tok.opens() {
+            open.push(0);
+        } else if tok.closes() && open.pop() != Some(0) || open.is_empty() {
+            return;
+        }
+        out.push(tok.clone());
+    }
+    if open == [0] {
+        *toks = out;
+    }
 }
 
 /// Math tokens spelled as text the engine parses: a cell leaf by its leaf
