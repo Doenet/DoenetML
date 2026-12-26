@@ -386,3 +386,25 @@ fn a_copied_group_with_a_spreadsheet_and_a_cell_of_it() {
         assert_eq!(shown(&doc), typed, "{link}, reloaded");
     }
 }
+
+/// `$c.number` is NaN where the cell's math has none, a blank's too, as a
+/// math's and a text's are (math.number, text.properties); it was a blank.
+/// A number computed from the blank cell is still a blank (VALUES-2.3).
+#[test]
+fn the_number_of_a_blank_cell_is_nan() {
+    let mut doc = load(
+        r#"<mathInput name="mi"/><spreadsheet name="s" minNumRows="2" minNumColumns="3">
+<row><cell name="a"/><cell name="b">x(</cell><cell name="c"><math/></cell></row>
+<row><cell name="d">$mi</cell><cell name="e">5</cell></row></spreadsheet>
+<cell name="f"/><cell name="g"><math>2+1</math></cell>
+<p name="p">$a.number|$b.number|$c.number|$d.number|$e.number|$f.number|$g.number|$s.cellA1.number|$s.cellC2.number|$s.cellB2.number</p>
+<p name="q"><number>$s.cellA1+1</number>|<number>$s.cellC2+1</number>|<number>$s.cellA2+1</number>|<number>$s.cellA2</number></p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(shown(&doc, "p"), "NaN|NaN|NaN|NaN|5|NaN|3|NaN|NaN|5");
+    assert_eq!(shown(&doc, "q"), "＿|＿|＿|＿");
+    type_into(&mut doc, "mi", "4");
+    assert_eq!(shown(&doc, "p"), "NaN|NaN|NaN|4|5|NaN|3|NaN|NaN|5");
+    assert_eq!(shown(&doc, "q"), "＿|＿|5|4");
+}
