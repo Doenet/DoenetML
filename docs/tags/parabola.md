@@ -59,7 +59,8 @@ expect:
 ### parabola.vertex: a vertex alone, or a vertex and one point
 
 **Statement.** `vertex` is the parabola's vertex. With no `through`, `a` is 1; with one point of
-`through`, `a` is what takes the parabola through it.
+`through`, `a` is what takes the parabola through it. A point of `through` at the vertex counts as
+no point, as two points at one place count as one (parabola.through).
 
 ```yaml case
 name: a vertex, and a vertex with a point
@@ -67,11 +68,15 @@ doenetML: |
     <graph>
       <parabola name="v" vertex="(1,2)"/>
       <parabola name="vt" vertex="(1,2)" through="(3,4)"/>
+      <parabola name="vv" vertex="(1,2)" through="(1,2)"/>
     </graph>
-    <p name="o">$v.equation|$vt.equation</p>
+    <p name="o">$v.equation|$vt.equation|$vv.equation</p>
 expect:
     showsOf:
-        - { name: o, shows: "y = x^{2} - 2 x + 3|y = 0.5 x^{2} - x + 2.5" }
+        - {
+              name: o,
+              shows: "y = x^{2} - 2 x + 3|y = 0.5 x^{2} - x + 2.5|y = x^{2} - 2 x + 3",
+          }
     references:
         - { ref: $v.vertex, value: "(1,2)" }
         - { ref: $vt.vertex, value: "(1,2)" }
@@ -81,7 +86,7 @@ expect:
 ### parabola.no-parabola: points that no parabola passes through give none
 
 **Statement.** Two points of `through` with the same `x` and different `y`, or a vertex and a point
-of `through` with the same `x`, lie on no parabola `y = a x² + b x + c`: then `a`, `b` and `c` are
+of `through` with the same `x` and a different `y`, lie on no parabola `y = a x² + b x + c`: then `a`, `b` and `c` are
 `NaN` (VALUES-2.3: a computation on present values that has no value).
 
 ```yaml case
@@ -491,6 +496,7 @@ doenetML: |
       <point name="P1">(1,2)</point>
       <point name="P2">(3,4)</point>
       <parabola name="p" vertex="$P1" through="$P2"/>
+      <point name="V" extend="$p.vertex"/>
     </graph>
     <mathInput name="a" bindValueTo="$p.a"/>
     <p name="o">$p.equation|$P1|$P2</p>
@@ -519,6 +525,15 @@ steps:
       expect:
           showsOf:
               - { name: o, shows: "y = 1.68 x^{2}|( 0, 0 )|( 2.5, 10.5 )" }
+    - do: drag
+      name: V
+      to: [1, -1]
+      expect:
+          showsOf:
+              - {
+                    name: o,
+                    shows: "y = 1.68 x^{2} - 3.36 x + 0.68|( 1, -1 )|( 3.5, 9.5 )",
+                }
 ```
 
 ### parabola.fixed: `fixed` and `fixLocation` hold its coefficients

@@ -177,15 +177,17 @@ expectedFailures:
 name: a series in a hidden group isn't a series of the chart, with no warning
 doenetML: |
     <chart name="c" type="bar"><shortDescription>A</shortDescription><series>4 9</series><group hide><series>6 1</series></group></chart>
-    <p name="p">$c.values|$c.numSeries</p>
+    <chart name="d" type="bar" hide><shortDescription>B</shortDescription><series>4 9</series><group hide><series>6 1</series></group></chart>
+    <p name="p">$c.values|$c.numSeries|$d.values|$d.numSeries</p>
 expect:
-    showsOf: [{ name: p, shows: "4, 9|1" }]
+    showsOf: [{ name: p, shows: "4, 9|1|4, 9|1" }]
 expectedFailures:
     cells:
         ref: "#4981"
         reason: "a series in a hidden group is warning w0147, a value beside the series"
         fails:
             - 'after the load: unexpected warning doenet-w0147 at "<chart name=\"c\" type=\"bar\"><shortDescription>A</shortDescription><series>4 9</series><group hide><series>6 1</series></group></chart>"'
+            - 'after the load: unexpected warning doenet-w0147 at "<chart name=\"d\" type=\"bar\" hide><shortDescription>B</shortDescription><series>4 9</series><group hide><series>6 1</series></group></chart>"'
 ```
 
 ## Categories
@@ -381,7 +383,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4983"
-        reason: "every series takes style 1, not the chart's and the ones after it"
+        reason: "each series' styleNumber property is 1, not the chart's and the ones after it (the drawing gets consecutive styles)"
         fails:
             - "after the load: p shows"
 ```
@@ -513,6 +515,7 @@ expect:
 - **A value that isn't a number**: not stated. In a bar chart, a series holding `<math>x</math>`
   is warning `w0144` on the JavaScript core, and nothing on the cells core.
 - **`barWidth` outside (0, 1]**: not stated. Both cores warn at the chart (`w0143`) and draw the
-  bars 0.8 wide; DIAGNOSTICS-2.8 makes an invalid value an error at the attribute (#3072).
+  bars 0.8 wide; whether DIAGNOSTICS-2.8's error at the attribute (#3072) reaches a number out of
+  range isn't decided.
 - **The diagnostics' codes**: not stated. A chart with no type is warning `w0146` on the
   JavaScript core and `cells-chart-no-type` on the cells core.
