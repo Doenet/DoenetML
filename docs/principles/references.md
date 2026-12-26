@@ -184,14 +184,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
-        reason: "an input extend through an index is refused"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<mathInput extend=\"$r[$i].mi\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput extend=\"$r[$i].mi\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<mathInput extend=\"$r[$i].mi\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<mathInput extend=\"$r[$i].mi\"/>"'
 ```
 
 ```yaml case
@@ -3073,14 +3069,6 @@ doenetML: |
 expect: { shows: "[x]\nx x\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3 | x, 3\n[x]\nx x x x x\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3" }
 steps:
     - { do: typeMath, name: me, value: "y", expect: { shows: "[y]\ny y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3 | y, 3\n[y]\ny y y y y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3" } }
-expectedFailures:
-    cells:
-        ref: "#4437"
-        reason: "a name inside a list in a conditional's or a select's case is an unknown property (#4437: read through a case, not yet); an extend of a select now shows its picks (ADR 0140)"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error doenet-e0106"
-            - "after step 1 (typeMath)"
 ```
 
 ```yaml case
@@ -4946,24 +4934,12 @@ doenetML: |
     <math name="m" splitSymbols="false" functionSymbols="h">xy + h(x)</math>
     <p><math extend="$m"/>|<math extend="$m" splitSymbols="true"/>|<math extend="$m" functionSymbols="g"/>|<math extend="$m.value"/></p>
 expect: { shows: '\operatorname{xy} + h(x) \operatorname{xy} + h(x)|x y + h(x)|\operatorname{xy} + h x|\operatorname{xy} + h(x)' }
-expectedFailures:
-    cells:
-        ref: "#3472"
-        reason: "an extend keeps the source's reading, whatever splitSymbols it writes"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: functionSymbols and splitSymbols written on an extend of a math that writes neither
 doenetML: <setup><math name="m">f(x)+h(x)</math><math name="w">xyz</math></setup><p><math extend="$m" functionSymbols="h"/>|<math extend="$w" splitSymbols="false"/></p>
 expect: { shows: 'f x + h(x)|\operatorname{xyz}' }
-expectedFailures:
-    cells:
-        ref: "#3472"
-        reason: "an extend keeps the source's reading, whatever it writes"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

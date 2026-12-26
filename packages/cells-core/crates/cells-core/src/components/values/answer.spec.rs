@@ -1881,4 +1881,70 @@ spec! {
         act("b", "submitAnswer")
         expect { "d.creditAchieved" = 0.5 }
     }
+
+    // #3709: one there is the answer's, beside written ones too.
+    case "an award a repeat holds is the answer's, with its value in it" {
+        doenet r#"<answer name="a"><mathInput name="mi"/><repeatForSequence from="1" to="4" valueName="v">
+                  <award credit="$v/4"><when>$mi = $v</when></award></repeatForSequence><award>9</award></answer>
+                  <list type="number" name="l">4 5</list><answer name="b"><mathInput name="mb"/><group>
+                  <repeat for="$l" valueName="v" indexName="i"><award credit="1/$i">$v</award></repeat></group></answer>"#;
+        diagnostics[]
+        request { "mi.expr" = "3", "mb.expr" = "5" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 0.75, "b.credit" = 0.5 }
+        request { "mi.expr" = "9" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+    }
+
+    case "an award a case holds is the answer's while the case is shown, as of a submission" {
+        doenet r#"<booleanInput name="b"/><answer name="a"><mathInput name="mi"/><conditionalContent>
+                  <case condition="$b"><award>1</award></case>
+                  <case condition="$mi < 3"><award credit="0.5">1</award><award>2</award></case>
+                  <else><award>4</award></else></conditionalContent></answer>"#;
+        diagnostics[]
+        request { "mi.expr" = "1" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5 }
+        request { "b.value" = 1 }
+        expect { "a.credit" = 0.5 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+        request { "mi.expr" = "2" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+        request { "b.value" = 0, "mi.expr" = "4" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+    }
+
+    case "an award in the option picked is the answer's, and an extend's" {
+        doenet r#"<answer name="a"><mathInput name="mi"/><select><option selectWeight="0"><award>1</award></option>
+                  <option><award>2</award><award credit="0.5">1</award></option></select></answer>
+                  <answer extend="$a" name="e"/>"#;
+        diagnostics["doenet-i0025"]
+        request { "mi.expr" = "1" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5, "e.credit" = 0.5 }
+        request { "mi.expr" = "2" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "e.credit" = 1 }
+    }
+
+    case "an award whose place is not known at load is refused, not left unread" {
+        doenet r#"<mathInput name="n" prefill="2"/><answer name="a"><mathInput name="mi"/>
+                  <repeatForSequence length="$n" valueName="v"><award>$v</award></repeatForSequence><award>9</award></answer>"#;
+        diagnostics["cells-unsupported"]
+        expect { "n.expr" = "2" }
+    }
+
+    // #3715: a word beside one is (#3540).
+    case "a text and a math with nothing that compares them are false, and no warning" {
+        doenet r#"<mathInput name="mi" prefill="1"/><textInput name="ti" prefill="t"/><answer name="a"><award><when>
+                  <math isResponse>$mi</math> <text isResponse>$ti</text></when></award></answer>"#;
+        diagnostics[]
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+    }
 }

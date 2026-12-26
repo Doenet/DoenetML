@@ -267,11 +267,16 @@ impl Document {
         }
         tick.dropped.extend(inv.dropped);
         let exact = inv.exact;
-        let maths = if exact.is_empty() {
+        // The cells of maths, a point's own coordinates among them, which
+        // are maths too: `1/2` entered in one stays 1/2.
+        let mut maths = if exact.is_empty() {
             Default::default()
         } else {
             self.math_value_cells()
         };
+        maths.extend((exact.iter().map(|&(cell, _)| cell)).filter(|&cell| {
+            self.owned_by(cell, |ty| ty.is_graphical() && ty.prop_index("x").is_some())
+        }));
         // Those whose state is a math's own: its number, or a tuple's; a
         // math cell holds a handle, which is no number to look one up by.
         let owned: crate::fx::HashSet<CellIdx> = exact
@@ -622,7 +627,7 @@ impl Document {
             {
                 return (self.setting_text(comp, name)).or_else(|| self.setting_text(at, name));
             }
-            k = self.components.referent(at);
+            k = self.referent(at);
         }
         None
     }
@@ -730,8 +735,12 @@ impl Document {
             .filter_map(|name| Some(self.setting_cell(comp, name)?.0))
             .filter(|&cell| self.keeps(cell))
             .collect();
-        let mut k = (!self.loaded.given_settings.is_empty()).then_some(comp);
+        let chosen = &self.components.chosen;
+        let any = !self.loaded.given_settings.is_empty() || !chosen.is_empty();
+        let mut k = any.then_some(comp);
         while let Some(at) = k {
+            let index = chosen.get(&at).into_iter().flat_map(|c| &c.index);
+            cells.extend(index.map(|&(cell, _)| cell));
             cells.extend(
                 self.settings_given(at)
                     .chain(self.settings_written_to().filter(|_| at != comp))
@@ -741,7 +750,7 @@ impl Document {
                     })
                     .filter(|&cell| self.keeps(cell)),
             );
-            k = self.components.referent(at);
+            k = self.referent(at);
         }
         cells
     }

@@ -980,13 +980,31 @@ impl<'a> SourceReader<'a> {
     /// it holds exactly one and that is an element (a `$ref` child's type
     /// is known only when it resolves).
     fn single_child_type(&self, t: TemplateId) -> Option<ComponentType> {
+        let e = self.single_child(t)?;
+        Some(self.outlined(t).elems[e.index()].component_type)
+    }
+
+    /// The one element an iteration of repeat `e` of template `t` holds,
+    /// with its template.
+    pub(in crate::compile) fn iterations_child(
+        &self,
+        (t, e): (TemplateId, ElemId),
+    ) -> Option<(TemplateId, ElemId)> {
+        let Body::Repeat { template } = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        Some((template, self.single_child(template)?))
+    }
+
+    /// The one component template `t` holds at its top, an element.
+    fn single_child(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self
             .outlined(t)
             .children
             .iter()
             .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
         match (comps.next(), comps.next()) {
-            (Some(Child::Elem(e)), None) => Some(self.outlined(t).elems[e.index()].component_type),
+            (Some(&Child::Elem(e)), None) => Some(e),
             _ => None,
         }
     }
@@ -1410,6 +1428,34 @@ impl<'a> SourceReader<'a> {
         Ok(None)
     }
 
+    /// Whether interface path `path` of choice `cid`, whose last name is
+    /// `name`, names a component in every branch, in one of them through a
+    /// value that extends the one holding it (`$cc.Q.h` of `<list name="Q"
+    /// extend="$m"/>`, #4437): an element made for the path reads it.
+    pub(in crate::compile) fn names_in_what_is_extended(
+        &self,
+        ar: &Arenas,
+        cid: ChoiceId,
+        path: &[NameId],
+        name: StrId,
+    ) -> bool {
+        let Some((_, up)) = path.split_last().filter(|(_, up)| !up.is_empty()) else {
+            return false;
+        };
+        let mut extended = false;
+        self.choice(cid).branches.iter().all(|&b| {
+            if matches!(self.names().at_path(b, path), NameHit::One(_)) {
+                return true;
+            }
+            let NameHit::One(x) = self.names().at_path(b, up) else {
+                return false;
+            };
+            let found = matches!(self.extended_child_named(ar, b, x, name), Ok(Some(_)));
+            extended |= found;
+            found
+        }) && extended
+    }
+
     /// How many entries element `e` of template `t` is written with, a
     /// clone as its original ([`Self::written_entries`]).
     fn entries_of_original(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Result<Option<usize>> {
@@ -1436,7 +1482,12 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Option<(TemplateId, ElemId)>> {
         let el = self.elem(t, e);
         let original = match el.extend {
-            Some(p) => self.static_target(ar, t, p),
+            // A clone in a copy of a choice reads its original through the
+            // branch it is in.
+            Some(p) => match ar.refs[p.index()].steps[..] {
+                [.., Step::InOption(b), Step::Elem(x)] if el.cloned => Some((b, x)),
+                _ => self.static_target(ar, t, p),
+            },
             // Not wired yet (outlining plans references before it wires
             // extends): the name the attribute is written with.
             None => {
@@ -1643,6 +1694,22 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The tag reference `m` makes (its `extend`), which an error of what it
+    /// is made from is at (TYPES-2.3), or `m` itself.
+    fn made_from_or(&self, m: NodeId) -> NodeId {
+        let d = self.dast;
+        (0..d.len())
+            .map(NodeId::from_index)
+            .find(|&n| {
+                d.kind(n) == NodeKind::Element
+                    && d.attrs(n).any(|a| {
+                        crate::dast::is_extend_attr(d.attr_name(a))
+                            && d.attr_children(a).contains(&m)
+                    })
+            })
+            .unwrap_or(m)
+    }
+
     /// Reference `r`, written `m`, when it reads whole the responses of an
     /// answer whose response types what is written doesn't decide (bare,
     /// as its value, or `currentResponses` or `submittedResponses`): an
@@ -1696,7 +1763,7 @@ impl<'a> SourceReader<'a> {
         if reads_them && !names_it {
             return Err(Error::ResponseTypesUndecided {
                 written: format!("${}", d.macro_written(m)),
-                mark: m,
+                mark: self.made_from_or(m),
             });
         }
         Ok(())
@@ -5748,7 +5815,7 @@ impl<'a> SourceReader<'a> {
                             // coordinates either.
                             if sel.is_none()
                                 && named_entry(name).is_some()
-                                && self.holds_no_coordinates(cur_t, e)
+                                && self.holds_no_coordinates(ar, cur_t, e)
                             {
                                 return Err(Error::UnknownProp {
                                     name: self.elem_label(cur_t, e),
@@ -5800,31 +5867,31 @@ impl<'a> SourceReader<'a> {
                                 prop = Some(prop_of(hsel));
                                 break;
                             }
-                            // A selection that picks one is no collection and
-                            // has no count (CHOICES-1.8).
                             let sel = sel.filter(|_| {
-                                component_type.canonical_prop(name) != "numItems"
-                                    || !self.selects_one(cur_t, e)
-                            });
-                            // An attribute the core reads is no property
-                            // (LISTS-2.3).
-                            let sel = sel.filter(|_| {
-                                component_type
-                                    .prop_index(component_type.canonical_prop(name))
-                                    .is_none_or(|i| !component_type.prop_defs()[i].unnamed)
-                            });
-                            // A list's text and its older count name are no
-                            // props of it (LISTS-2.3).
-                            let sel = sel.filter(|_| {
-                                !(crate::components::values::list::is_typed_list(component_type)
-                                    && crate::components::values::list::names_nothing(name))
-                            });
-                            // The style number written on a collect is for
-                            // its entries, no property of it (LISTS-2.3,
-                            // #3850).
-                            let sel = sel.filter(|_| {
-                                !(component_type.gathers_components()
-                                    && component_type.canonical_prop(name) == "styleNumber")
+                                use crate::components::values::list::{
+                                    is_typed_list, names_nothing,
+                                };
+                                let own = component_type.canonical_prop(name);
+                                // A selection that picks one is no collection
+                                // and has no count (CHOICES-1.8).
+                                let uncounted = own == "numItems" && self.selects_one(cur_t, e);
+                                // An attribute the core reads is no property
+                                // (LISTS-2.3).
+                                let unnamed = || {
+                                    (component_type.prop_defs().iter())
+                                        .find(|p| p.name == own)
+                                        .is_some_and(|p| p.unnamed)
+                                };
+                                // A list's text and its older count name are
+                                // no props of it (LISTS-2.3).
+                                let of_no_list =
+                                    || names_nothing(name) && is_typed_list(component_type);
+                                // The style number written on a collect is
+                                // for its entries, no property of it
+                                // (LISTS-2.3, #3850).
+                                let for_entries =
+                                    || own == "styleNumber" && component_type.gathers_components();
+                                !(uncounted || unnamed() || of_no_list() || for_entries())
                             });
                             let Some(sel) = sel else {
                                 // What some branch lacks names nothing
@@ -7455,6 +7522,12 @@ pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
             .iter()
             .any(|&n| d.kind(n) == NodeKind::Macro && d.macro_has_index(n))
         || multiplies(d, nodes)
+        // A component written there (`$l[<indexOf .../>]`): the number it is.
+        // `$$k`, with no input, is `$k` (`index_nodes`).
+        || nodes.iter().any(|&n| {
+            d.kind(n) == NodeKind::Element
+                && (d.str(n) != "evaluate" || d.attr_peek(n, "input").is_some())
+        })
 }
 
 /// Whether index `nodes` write two values side by side, a reference one of
@@ -8272,36 +8345,70 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether element `e` of template `t` is a math written as text that is
-    /// a matrix in LaTeX, or an array (`[1, 2]`), and nothing else: a value
-    /// with entries that are no coordinates (LISTS-1.3, #3241).
-    fn holds_no_coordinates(&self, t: TemplateId, e: ElemId) -> bool {
-        let el = self.elem(t, e);
+    /// a matrix in LaTeX, an array (`[1, 2]`), or an interval (`(1, 2]`, or a
+    /// pair with `createIntervals`), and nothing else: a value with entries
+    /// that are no coordinates (LISTS-1.3, #3241).
+    /// One made from another (`extend="$m"`) with no text of its own holds
+    /// the other's, read with the settings each writes.
+    fn holds_no_coordinates(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
         let d = self.dast;
-        if el.node == NodeId::NONE
-            || el.cloned
-            || el.extend.is_some()
-            || el.component_type != el.planned_as
-            || el.component_type.handle_sel().is_none()
-        {
+        let own = |t, e| {
+            let el = self.elem(t, e);
+            (el.node != NodeId::NONE
+                && !el.cloned
+                && el.component_type == el.planned_as
+                && el.component_type.handle_sel().is_some())
+            .then_some(el.node)
+        };
+        let Some(mut node) = own(t, e) else {
             return false;
+        };
+        let (mut intervals, mut vectors, mut latex) = (None, None, false);
+        let mut at = (t, e);
+        for _ in 0..16 {
+            let flag = |name| (d.attr_peek(node, name)).map(|_| self.attr_flag(node, name));
+            intervals = intervals.or_else(|| flag("createIntervals"));
+            vectors = vectors.or_else(|| flag("createVectors"));
+            latex |= d.attr_peek(node, "format").is_some();
+            if !d.children(node).is_empty() {
+                break;
+            }
+            let Ok(Some(original)) = self.extended_original(ar, at.0, at.1) else {
+                return false;
+            };
+            at = original;
+            match own(at.0, at.1) {
+                Some(n) => node = n,
+                None => return false,
+            }
         }
-        let children = d.children(el.node);
+        let children = d.children(node);
         if children.iter().any(|&c| d.kind(c) != NodeKind::Text) {
             return false;
         }
         let text: String = children.iter().map(|&c| d.str(c)).collect();
         let text = text.trim();
         // One environment, from its beginning to the text's end.
-        if d.attr_peek(el.node, "format").is_some() {
+        if latex {
             return text
                 .strip_prefix("\\begin{")
                 .and_then(|rest| rest.split_once("matrix}"))
                 .and_then(|(kind, rest)| rest.strip_suffix(&format!("\\end{{{kind}matrix}}")))
                 .is_some_and(|inside| !inside.contains("\\begin{"));
         }
-        text.strip_prefix('[')
-            .and_then(|rest| rest.strip_suffix(']'))
-            .is_some_and(|inside| !inside.contains(['[', ']', '(', ')']))
+        let Some(inside) = text
+            .strip_prefix(['[', '('])
+            .and_then(|rest| rest.strip_suffix([']', ')']))
+            .filter(|inside| !inside.contains(['[', ']', '(', ')', '{', '}']))
+        else {
+            return false;
+        };
+        let pair = inside.matches(',').count() == 1;
+        match (text.starts_with('['), text.ends_with(']')) {
+            (true, true) => true,
+            (false, false) => pair && intervals == Some(true) && vectors != Some(true),
+            _ => pair,
+        }
     }
 
     /// Whether element `e` of template `t` orders its operands (a `<sort>`,
@@ -11564,7 +11671,7 @@ impl SourceReader<'_> {
             if self.settled.undecided_responses.contains_key(&(t, e)) {
                 return Err(Error::ResponseTypesUndecided {
                     written: format!("${display}"),
-                    mark: display.1,
+                    mark: self.made_from_or(display.1),
                 });
             }
             // Those a repeat in its whens, or one it considers, makes, one

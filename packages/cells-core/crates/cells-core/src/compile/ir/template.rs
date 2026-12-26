@@ -337,12 +337,18 @@ impl ElemPlan {
     /// Whether a point list's children are made from what it extends: the
     /// points of the list prop it extends (`from`), or copies of the
     /// children of the point list it copies; else its entries are its
-    /// own, each a row (ADR 0041, decision 4). A copy, `copy` the kind the
-    /// element is, holds the points it was planned with as its own: what
-    /// changes one doesn't reach its source (COPIES-1.1).
+    /// own, each a row (ADR 0041, decision 4), as those of one that
+    /// holds clones are. A copy, `copy` the kind the element is, holds the
+    /// points it was planned with as its own: what changes one doesn't
+    /// reach its source (COPIES-1.1, #4438).
     pub(crate) fn points_from_elsewhere(&self, copy: crate::dast::CopyKind) -> bool {
-        let holds = copy.unlinked() && self.list.count().is_some();
+        let holds = copy.unlinked() && self.list.count().is_some() || self.own_rows();
         self.from.is_some() || self.extend.is_some() && !holds
+    }
+
+    /// Whether its entries are components of its own template, each a row.
+    fn own_rows(&self) -> bool {
+        (self.entry_elems.iter()).any(|(_, x)| matches!(x, EntryOf::Elem(_)))
     }
 
     /// The plan of a box, and of an element not planned: nothing.

@@ -6,7 +6,10 @@
 //! where its `valueName` was, as if the author had. So is one over a list
 //! whose length is written (`for="$l"`), each value the reference to its
 //! entry (`$l[2]`). Any other stays a repeat, which the choice input
-//! refuses.
+//! refuses. What a plain `<group>` among the choices holds is written in its
+//! place too; one with attributes, or a name that is read, is refused. The
+//! awards a repeat in an `<answer>` gives are written out the same way
+//! ([`super::held_awards`]).
 
 use super::{Dast, DastWriter, DocumentPart, NodeId, NodeKind, StrId};
 
@@ -56,15 +59,14 @@ enum Value {
 }
 
 /// A `<repeat>` whose choices can be written out.
-struct Unrolled {
+pub(super) struct Unrolled {
     choices: Vec<NodeId>,
     value_name: Option<StrId>,
     index_name: Option<StrId>,
     values: Vec<Value>,
 }
 
-/// One child of a choice input, or of a `<shuffle>`, `<sort>` or `<group>`
-/// in it.
+/// One child of a choice input, or of a `<shuffle>` or `<sort>` in it.
 enum Kid {
     Same(NodeId),
     Repeat(Unrolled),
@@ -104,43 +106,69 @@ impl Dast {
     }
 
     fn repeats_in(&self, n: NodeId, out: &mut Vec<(NodeId, Vec<Kid>)>) {
-        let mut found = false;
-        let kids: Vec<Kid> = self
-            .children(n)
-            .iter()
-            .map(|&k| {
-                if self.kind(k) == NodeKind::Element {
-                    match self.str(k) {
-                        "shuffle" | "sort" | "group" => self.repeats_in(k, out),
-                        "repeat" | "repeatForSequence" => {
-                            if let Some(r) = self.unrolled(k) {
-                                found = true;
-                                return Kid::Repeat(r);
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                Kid::Same(k)
-            })
-            .collect();
-        if found {
+        let mut kids = Vec::new();
+        if self.kids_in(n, self.str(n) == "choiceInput", &mut kids, out) {
             out.push((n, kids));
         }
     }
 
+    /// Adds what `n` holds to `kids`: a repeat written out and, where
+    /// `ungroup`, what a `<group>` holds in its place (PLACEMENT-1.2).
+    /// Whether there is one of either.
+    fn kids_in(
+        &self,
+        n: NodeId,
+        ungroup: bool,
+        kids: &mut Vec<Kid>,
+        out: &mut Vec<(NodeId, Vec<Kid>)>,
+    ) -> bool {
+        let mut found = false;
+        for &k in self.children(n) {
+            if self.kind(k) == NodeKind::Element {
+                match self.str(k) {
+                    "group" if ungroup && self.is_only_its_children(k) => {
+                        self.kids_in(k, true, kids, out);
+                        found = true;
+                        continue;
+                    }
+                    "shuffle" | "sort" | "group" => self.repeats_in(k, out),
+                    "repeat" | "repeatForSequence" => {
+                        if let Some(r) = self.unrolled(k, "choice") {
+                            found = true;
+                            kids.push(Kid::Repeat(r));
+                            continue;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            kids.push(Kid::Same(k));
+        }
+        found
+    }
+
+    /// Whether group `n` has no attribute but a name no reference reads.
+    fn is_only_its_children(&self, n: NodeId) -> bool {
+        self.attrs(n).all(|a| {
+            self.attr_name(a).eq_ignore_ascii_case("name")
+                && self
+                    .literal(self.attr_children(a))
+                    .is_some_and(|name| !self.mentions_part(name.trim()))
+        })
+    }
+
     /// The literal text of `nodes`; None where they hold more.
-    fn literal(&self, nodes: &[NodeId]) -> Option<String> {
+    pub(super) fn literal(&self, nodes: &[NodeId]) -> Option<String> {
         nodes
             .iter()
             .map(|&k| (self.kind(k) == NodeKind::Text).then(|| self.str(k)))
             .collect()
     }
 
-    /// Repeat `n`'s choices and values, when both are written in it and
+    /// Repeat `n`'s choices (its `<tag>`s) and values, when both are written in it and
     /// nothing else is: no name that is read, by which an iteration could
     /// be, and nothing a copy could not hold.
-    fn unrolled(&self, n: NodeId) -> Option<Unrolled> {
+    pub(super) fn unrolled(&self, n: NodeId, tag: &str) -> Option<Unrolled> {
         let sequence = self.str(n) == "repeatForSequence";
         let (mut value_name, mut index_name) = (None, None);
         for a in self.attrs(n) {
@@ -169,7 +197,7 @@ impl Dast {
         for &k in self.children(n) {
             match self.kind(k) {
                 NodeKind::Text if self.str(k).trim().is_empty() => {}
-                NodeKind::Element if self.str(k) == "choice" => choices.push(k),
+                NodeKind::Element if self.str(k) == tag => choices.push(k),
                 // The parser's own, for the names in the repeat.
                 NodeKind::Element if self.str(k) == "_repeatSetup" => {}
                 _ => return None,
@@ -456,7 +484,7 @@ impl Dast {
                         true => chars.next_back(),
                         false => chars.next(),
                     };
-                    c.is_none_or(|c| c.is_whitespace() || "=<>(),+-".contains(c))
+                    c.is_none_or(|c| c.is_whitespace() || "=<>(),+-*/".contains(c))
                 }
             })
         };
@@ -470,12 +498,45 @@ impl Dast {
     /// answer with content beside its awards ([`Dast::answer_runs`]). The
     /// version hash stays the document's.
     pub(crate) fn write_choice_repeats(&mut self) {
+        // First, so that an answer's content is told from its awards.
+        let held = self.held_awards();
+        if !held.is_empty() {
+            let mut picks = 0;
+            self.write_again(&mut |w| {
+                for lifted in &held {
+                    w.lift_awards(lifted, &mut picks);
+                }
+            });
+        }
         let found = self.choice_repeats();
         let maths = self.math_cases();
         let runs = self.answer_runs();
         if found.is_empty() && maths.is_empty() && runs.is_empty() {
             return;
         }
+        self.write_again(&mut |w| {
+            for (n, kids) in &found {
+                let mut written = Vec::new();
+                for kid in kids {
+                    match kid {
+                        Kid::Same(k) => written.push(*k),
+                        Kid::Repeat(r) => w.unrolled(r, &mut written),
+                    }
+                }
+                w.b.set_children(*n, &written);
+            }
+            for (n, cases) in &maths {
+                w.math_of_cases(*n, cases);
+            }
+            for runs in &runs {
+                w.answer_of_runs(runs);
+            }
+        });
+    }
+
+    /// Lets `write` write nodes after the document's, and change its
+    /// elements' children to them.
+    fn write_again(&mut self, write: &mut dyn FnMut(&mut Copier)) {
         if self.document.is_none() {
             self.document = Some(DocumentPart {
                 nodes: self.len(),
@@ -484,39 +545,17 @@ impl Dast {
             });
         }
         let source = self.clone();
-        let first = NodeId::from_index(self.len());
+        // Those written before, by an earlier call, are the first of them.
+        let (first, of) = match source.choice_copies() {
+            Some(c) => (c.first, c.of.clone()),
+            None => (NodeId::from_index(self.len()), Vec::new()),
+        };
         let mut w = Copier {
             d: &source,
             b: DastWriter::resume(std::mem::take(self)),
-            of: Vec::new(),
+            of,
         };
-        for (n, kids) in found {
-            let mut written = Vec::new();
-            for kid in kids {
-                match kid {
-                    Kid::Same(k) => written.push(k),
-                    Kid::Repeat(r) => {
-                        for (k, &value) in r.values.iter().enumerate() {
-                            let it = Iteration {
-                                value: r.value_name.map(|name| (name, value)),
-                                index: r.index_name.map(|name| (name, (k + 1) as f64)),
-                            };
-                            for &c in &r.choices {
-                                let c = w.node(c, &it, false);
-                                written.push(c);
-                            }
-                        }
-                    }
-                }
-            }
-            w.b.set_children(n, &written);
-        }
-        for (n, cases) in &maths {
-            w.math_of_cases(*n, cases);
-        }
-        for runs in &runs {
-            w.answer_of_runs(runs);
-        }
+        write(&mut w);
         let of = w.of;
         *self = w.b.dast;
         self.rare_mut().choice_copies = Some(Box::new(ChoiceCopies { first, of }));
@@ -535,6 +574,30 @@ impl Copier<'_> {
     /// Node `n` again, in iteration `it`; `text` where an attribute or an
     /// index holds it, so that a value there is its text.
     pub(super) fn node(&mut self, n: NodeId, it: &Iteration, text: bool) -> NodeId {
+        self.node_with(n, it, text, None)
+    }
+
+    /// `r`'s choices, once for each of its values, added to `written`.
+    pub(super) fn unrolled(&mut self, r: &Unrolled, written: &mut Vec<NodeId>) {
+        for (k, &value) in r.values.iter().enumerate() {
+            let it = Iteration {
+                value: r.value_name.map(|name| (name, value)),
+                index: r.index_name.map(|name| (name, (k + 1) as f64)),
+            };
+            for &c in &r.choices {
+                written.push(self.node(c, &it, false));
+            }
+        }
+    }
+
+    /// As [`Copier::node`], an element with one more attribute.
+    pub(super) fn node_with(
+        &mut self,
+        n: NodeId,
+        it: &Iteration,
+        text: bool,
+        more: Option<(StrId, Vec<NodeId>)>,
+    ) -> NodeId {
         let d = self.d;
         let written = match d.kind(n) {
             NodeKind::Element => {
@@ -550,6 +613,7 @@ impl Copier<'_> {
                         let kids = kids.iter().map(|&k| self.node(k, it, true)).collect();
                         (d.attr_name_id(a), kids)
                     })
+                    .chain(more)
                     .collect();
                 // A text that is a choice's is as if typed in it, so that
                 // a `<sort>` of the choices reads it.
@@ -593,7 +657,11 @@ impl Copier<'_> {
 
     /// Records that `written`, the last node, is of `n`.
     pub(super) fn wrote(&mut self, written: NodeId, n: NodeId) -> NodeId {
-        self.of.push(n);
+        let of = match self.d.choice_copies() {
+            Some(c) => c.original(n).unwrap_or(n),
+            None => n,
+        };
+        self.of.push(of);
         self.b.set_source_doc(written, self.d.source_doc(n));
         written
     }

@@ -106,10 +106,10 @@ impl<'c> Builder<'c> {
                 let (target, _) = self.resolve(p, scope)?;
                 match target {
                     Resolved::Missing => self.missing_slot(),
-                    target => {
-                        let c = self.single_component(target, p)?;
-                        self.slot(c, k as usize)
-                    }
+                    target => match self.extended_component(target, p, scope)? {
+                        Some(c) => self.slot(c, k as usize),
+                        None => self.missing_slot(),
+                    },
                 }
             }
         })
@@ -861,6 +861,80 @@ impl<'c> Builder<'c> {
         Ok(vec![s])
     }
 
+    /// Echo row `op` of what `target` is: what the element writes, else its
+    /// referent's; of whichever an index from a value names, that one's.
+    /// None where nothing writes it. `depth` bounds a chain of extends.
+    fn echo_slot(
+        &mut self,
+        target: Resolved,
+        op: u8,
+        plan: RefId,
+        scope: ScopeId,
+        depth: usize,
+    ) -> Result<Option<SlotId>> {
+        let (index, items) = match target {
+            _ if depth > 64 => return Ok(None),
+            Resolved::Chosen { index, items } => (index, items),
+            Resolved::Comp(c) => {
+                let node = self.components.dast_node[c.index()];
+                if let Some(&port) = self.compiled.plans.echoes.get(&(node, op)) {
+                    return Ok(Some(self.slot(c, port.index())));
+                }
+                match self.stand_in_index.get(&c) {
+                    Some(&index) => {
+                        let of = self.stand_ins[&c].iter();
+                        (index, of.map(|&m| Resolved::Comp(m)).collect())
+                    }
+                    None => {
+                        let next = match self.components.referent[c.index()] {
+                            CompIdx::NONE => self.written_extend_referent(c),
+                            r => Some(r),
+                        };
+                        return match next {
+                            Some(r) => {
+                                self.echo_slot(Resolved::Comp(r), op, plan, scope, depth + 1)
+                            }
+                            None => Ok(None),
+                        };
+                    }
+                }
+            }
+            _ => return Ok(None),
+        };
+        let mut each = Vec::with_capacity(items.len());
+        for item in items {
+            let item = match item {
+                Resolved::Iter(..) => Resolved::Comp(self.single_component(item, plan)?),
+                item => item,
+            };
+            each.push(self.echo_slot(item, op, plan, scope, depth + 1)?);
+        }
+        if each.iter().all(Option::is_none) {
+            return Ok(None);
+        }
+        let each: Vec<SlotId> = (each.into_iter())
+            .map(|s| s.unwrap_or_else(|| self.echo_default(op)))
+            .collect();
+        Ok(Some(self.choose_over(index, &each, false, scope)))
+    }
+
+    /// Echo row `op`'s default.
+    fn echo_default(&mut self, op: u8) -> SlotId {
+        let Some(&v) = self.compiled.plans.echo_defaults.get(&op) else {
+            return self.missing_slot();
+        };
+        let slot = self.const_slot(v);
+        let held = match crate::components::derived::holds(op) {
+            2 => ValueType::Text,
+            _ => ValueType::Number,
+        };
+        self.derived.insert(slot, held);
+        if held != ValueType::Number {
+            self.typed_slots.push((slot, held));
+        }
+        slot
+    }
+
     /// `port_targets` before a text or LaTeX after the prop.
     pub(in crate::build) fn value_targets(
         &mut self,
@@ -876,35 +950,10 @@ impl<'c> Builder<'c> {
             && let Some((op, _)) = sel.derived()
             && crate::components::derived::echo_of(op).is_some()
         {
-            let mut at = match target {
-                Resolved::Comp(c) => Some(c),
-                _ => None,
+            let slot = match self.echo_slot(target, op, plan, scope, 0)? {
+                Some(slot) => slot,
+                None => self.echo_default(op),
             };
-            for _ in 0..64 {
-                let Some(c) = at else { break };
-                let node = self.components.dast_node[c.index()];
-                if let Some(&port) = self.compiled.plans.echoes.get(&(node, op)) {
-                    let slot = self.slot(c, port.index());
-                    let piece = self.piece_of(op, slot, plan, scope)?;
-                    return Ok(vec![piece.unwrap_or(slot)]);
-                }
-                at = match self.components.referent[c.index()] {
-                    CompIdx::NONE => self.written_extend_referent(c),
-                    r => Some(r),
-                };
-            }
-            let Some(&v) = self.compiled.plans.echo_defaults.get(&op) else {
-                return Ok(vec![self.missing_slot()]);
-            };
-            let slot = self.const_slot(v);
-            let held = match crate::components::derived::holds(op) {
-                2 => ValueType::Text,
-                _ => ValueType::Number,
-            };
-            self.derived.insert(slot, held);
-            if held != ValueType::Number {
-                self.typed_slots.push((slot, held));
-            }
             let piece = self.piece_of(op, slot, plan, scope)?;
             return Ok(vec![piece.unwrap_or(slot)]);
         }

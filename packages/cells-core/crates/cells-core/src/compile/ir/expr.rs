@@ -996,11 +996,15 @@ pub(crate) fn tokenize_with(
             }
             if scientific && matches!(chars.get(i), Some('e' | 'E')) {
                 let sign = usize::from(matches!(chars.get(i + 1), Some('+' | '-')));
-                if chars.get(i + 1 + sign).is_some_and(char::is_ascii_digit) {
-                    i += 1 + sign;
-                    while chars.get(i).is_some_and(char::is_ascii_digit) {
-                        i += 1;
-                    }
+                let mut end = i + 1 + sign;
+                let digits = end;
+                while chars.get(end).is_some_and(char::is_ascii_digit) {
+                    end += 1;
+                }
+                // Not where a letter follows, as the engine reads it:
+                // `2E3x` is `2 E3x`.
+                if end > digits && !chars.get(end).is_some_and(|c| c.is_alphabetic()) {
+                    i = end;
                 }
             }
             let s: String = chars[start..i].iter().collect();

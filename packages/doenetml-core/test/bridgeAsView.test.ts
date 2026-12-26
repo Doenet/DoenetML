@@ -1916,7 +1916,6 @@ describe("step 3 components", () => {
             { label: "2.", firstChildListItemAlignment: "none" },
         ]);
         expect(props("ol")).toMatchObject({
-            listDepth: { Ol: 1 },
             level: 1,
             marker: "",
         });
@@ -3625,6 +3624,7 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
 <cobwebPolyline function="$f" initialPoint="(2,0)" numPoints="$n"/>
 </graph>
 <graph><cobwebPolyline function="$f" initialPoint="(2,0)" numPoints="2" draggable="false"/></graph>
+<graph><cobwebPolyline function="$f" initialPoint="(2,0)" numPoints="2" verticesDraggable="false"/></graph>
 <numberInput name="n" value="2"/>`);
         const cobweb = props("cobwebPolyline");
         expect(cobweb.numericalVertices).toEqual([
@@ -3660,6 +3660,16 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
             1,
         );
         expect(changed(payload, "cobwebPolyline", 1)).toBeUndefined();
+        // Nor one whose vertices may not be, though it still reads as
+        // draggable, as the current core's.
+        expect(props("cobwebPolyline", 2).draggable).toBe(true);
+        payload = send(
+            "cobwebPolyline",
+            "movePolyline",
+            { pointCoords: { 1: [2, 1] } },
+            2,
+        );
+        expect(changed(payload, "cobwebPolyline", 2)).toBeUndefined();
     });
 
     it("drags a point attracted to a union of constraints, and one held in a region or a half-plane", async () => {

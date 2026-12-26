@@ -1572,6 +1572,8 @@ impl<'a> Planning<'a> {
             || self.rd.pieces_count(&self.ar, q).is_some()
             // A point's coordinates, as many as it has (`$P.xs`, #2989).
             || self.rd.names_live_coordinates(&self.ar, t, q)
+            // A list input's entries, as many as were entered.
+            || self.rd.names_list_input(&self.ar, t, q)
         {
             return true;
         }
@@ -1968,6 +1970,9 @@ impl<'a> Planning<'a> {
                                 {
                                     k
                                 }
+                                // A group that holds nothing is no item
+                                // (LISTS-2.4).
+                                Splice::Value if self.empty_group(t, *q) => 0,
                                 Splice::Value => one(*q, visiting),
                                 Splice::Nothing => 1,
                                 Splice::Entries(k) => k,
@@ -2531,8 +2536,8 @@ impl<'a> Planning<'a> {
     }
 
     /// Whether reference `p`, planned from template `t`, names a `<group>`
-    /// holding several components (no list).
-    pub(super) fn names_group_of_several(&self, t: TemplateId, p: RefId) -> bool {
+    /// holding several components (no list), or one with no value.
+    pub(super) fn names_group_kept(&self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some()
             || !plan.entries.is_empty()
@@ -2544,10 +2549,11 @@ impl<'a> Planning<'a> {
             return false;
         };
         let rt = self.rd.template_up(t, plan.hops);
-        matches!(
-            self.group_holds(rt, self.rd.referent_row(rt, x)),
-            Some(GroupItem::Several { collection: false })
-        )
+        match self.group_holds(rt, self.rd.referent_row(rt, x)) {
+            Some(GroupItem::Several { collection }) => !collection,
+            Some(GroupItem::One(_)) => self.rd.kept_whole(rt, x),
+            None => false,
+        }
     }
 
     /// How many components the `<group>` of several that reference `p`
@@ -4189,7 +4195,7 @@ fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
 
 /// The tag element `row` is written as: a rebuilt copy's, its source's;
 /// None for one the compiler made.
-fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
+pub(super) fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
     let node = if row.source != NodeId::NONE {
         row.source
     } else {

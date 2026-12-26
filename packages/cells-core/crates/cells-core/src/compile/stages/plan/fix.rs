@@ -296,10 +296,11 @@ impl<'a> Planning<'a> {
                 } else {
                     flag
                 };
-                made.push((
-                    pi,
-                    before..self.tables[t.index()].plans[e.index()].props.len(),
-                ));
+                let after = self.tables[t.index()].plans[e.index()].props.len();
+                // Most flags are made of none.
+                if after > before {
+                    made.push((pi, before..after));
+                }
                 let held = match &flag {
                     _ if !holds => None,
                     f if is_constant(f, 0.0) => None,
@@ -830,10 +831,19 @@ impl<'a> Planning<'a> {
                             && self.rd.own_row(ht, x).component_type.is_graphical())
                     }) && any
                 });
-        if graphical
+        // What a collect gathers is held as its source is, or as the collect
+        // is, whatever its type (`collect_flags`).
+        let gathered = matches!(
+            whole.steps.last(),
+            Some(Step::Item(Collection::Gathered, _))
+        ) && whole.entries.is_empty()
+            && !of_prop
+            && self.rd.dast.writes_attr(name);
+        if (graphical || gathered)
             && (!whole.entries.is_empty()
                 || whole.steps.iter().any(|s| matches!(s, Step::Item(..))))
             && (component_item
+                || gathered
                 || self
                     .rd
                     .static_target(&self.ar, t, holder)
@@ -913,8 +923,32 @@ impl<'a> Planning<'a> {
     fn generated_entries(&self, t: TemplateId, e: ElemId, k: usize) -> bool {
         let row = self.rd.referent_row(t, e);
         generated(row.component_type, k)
+            && !self.is_authored_list(t, e)
             && (row.node == NodeId::NONE || self.rd.dast.attr(row.node, HOLD_PROPS[k]).is_none())
             && self.rd.nearest_attr(t, e, HOLD_PROPS[k], true).is_none()
+    }
+
+    /// Whether element `e` of template `t` is a list an author writes, one
+    /// of a live length among them, or extends one: its entries are the
+    /// author's, and a write to one lands where it comes from, which holds
+    /// itself (INHERITANCE-2.3).
+    fn is_authored_list(&self, t: TemplateId, e: ElemId) -> bool {
+        use crate::components::values::list::{is_list, is_typed_list};
+        let (mut t, mut e) = (t, e);
+        for _ in 0..32 {
+            let row = self.rd.referent_row(t, e);
+            if let Some(p) = row.extend {
+                let Some(of) = self.rd.static_target(&self.ar, t, p) else {
+                    return false;
+                };
+                (t, e) = of;
+                continue;
+            }
+            return super::lists::tag_of(self.rd.dast, row)
+                .and_then(ComponentType::from_tag)
+                .is_some_and(|ty| is_list(ty) || is_typed_list(ty) || ty.lists_points());
+        }
+        false
     }
 
     /// Whether the original of a clone, which `p` names, writes attribute

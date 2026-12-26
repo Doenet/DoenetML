@@ -56,7 +56,7 @@ impl View {
             return true;
         }
         let mut seen = 0;
-        let mut r = doc.components.referent(c);
+        let mut r = doc.referent(c);
         while let Some(x) = r {
             let mut at = Some(x);
             while let Some(a) = at {
@@ -70,7 +70,7 @@ impl View {
             if seen > doc.n_components() {
                 return false;
             }
-            r = doc.components.referent(x);
+            r = doc.referent(x);
         }
         false
     }
@@ -140,6 +140,5 @@ pub(super) fn reveals_on_request(doc: &Document, c: CompIdx) -> bool {
 /// Whether `c` is what a reference to a prop made (`$h.title`): no node of
 /// its own and no referent.
 fn made_by_reference(doc: &Document, c: CompIdx) -> bool {
-    doc.components.referent(c).is_none()
-        && doc.components.dast_node[c.index()] == crate::dast::NodeId::NONE
+    doc.referent(c).is_none() && doc.components.dast_node[c.index()] == crate::dast::NodeId::NONE
 }

@@ -949,7 +949,7 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
             .filter(|l| !l.is_empty())
             .unwrap_or_else(|| name_as_label(doc, c));
     }
-    if let Some(referent) = doc.components.referent(c) {
+    if let Some(referent) = doc.referent(c) {
         return label_of(r, referent);
     }
     // The input an answer makes (no source of its own) shows the answer's
@@ -998,7 +998,7 @@ fn label_source(doc: &Document, c: CompIdx) -> Option<CompIdx> {
         || doc
             .setting_written(c, "labelIsName")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
-        || doc.components.referent(c).is_some()
+        || doc.referent(c).is_some()
     {
         return None;
     }
@@ -1108,7 +1108,7 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
             name = own.trim().to_string();
             break;
         }
-        k = doc.components.referent(at);
+        k = doc.referent(at);
     }
     crate::program::text_ops::name_as_label(&name)
 }
@@ -1118,7 +1118,7 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
 fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let own = own_short_description(r, c);
     let doc = r.doc;
-    match doc.components.referent(c) {
+    match doc.referent(c) {
         Some(referent)
             if own.is_empty() && doc.component_type(referent) == doc.component_type(c) =>
         {
@@ -1202,7 +1202,7 @@ pub(crate) fn choice_source(doc: &Document, c: CompIdx) -> CompIdx {
         if !children_of_type(doc, at, "choice").is_empty() {
             return at;
         }
-        match doc.components.referent(at) {
+        match doc.referent(at) {
             Some(r) if is_tag(doc, r, "choiceInput") && r != at => at = r,
             _ => return at,
         }

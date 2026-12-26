@@ -723,9 +723,7 @@ impl Document {
     pub(crate) fn input_attr(&self, input: CompIdx, name: &str) -> Option<String> {
         let ty = self.component_type(input);
         std::iter::successors(Some(input), |&c| {
-            self.components
-                .referent(c)
-                .filter(|&r| self.component_type(r) == ty)
+            self.referent(c).filter(|&r| self.component_type(r) == ty)
         })
         .find_map(|c| self.attr_text(c, name))
     }
@@ -906,7 +904,7 @@ impl Document {
     pub(crate) fn number_shown_math(&self, c: CompIdx, v: f64) -> Option<Handle> {
         let h = crate::program::symbolic_handle(v)?;
         let mut root = c;
-        while let Some(r) = self.components.referent(root) {
+        while let Some(r) = self.referent(root) {
             root = r;
         }
         let written = self.components.dast_node[root.index()] != NodeId::NONE;

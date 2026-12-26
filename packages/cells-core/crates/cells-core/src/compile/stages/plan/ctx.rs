@@ -46,6 +46,22 @@ struct Base {
     subtree: HashSet<NodeId>,
 }
 
+/// `node`, and every node under it, its attributes' too, added to `out`.
+pub(super) fn nodes_under(d: &crate::dast::Dast, node: NodeId, out: &mut HashSet<NodeId>) {
+    let mut stack = vec![node];
+    while let Some(n) = stack.pop() {
+        if !out.insert(n) {
+            continue;
+        }
+        stack.extend(d.children(n).iter().copied());
+        if d.kind(n) == NodeKind::Element {
+            for a in d.attrs(n) {
+                stack.extend(d.attr_children(a).iter().copied());
+            }
+        }
+    }
+}
+
 impl<'c, 'a> PlanCtx<'c, 'a> {
     pub(super) fn new(
         p: &'c mut Planning<'a>,
@@ -59,20 +75,8 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
             let Elem {
                 node, name_scope, ..
             } = *p.rd.referent_row(t, b);
-            let d = p.rd.dast;
             let mut subtree = HashSet::default();
-            let mut stack = vec![node];
-            while let Some(n) = stack.pop() {
-                if !subtree.insert(n) {
-                    continue;
-                }
-                stack.extend(d.children(n).iter().copied());
-                if d.kind(n) == NodeKind::Element {
-                    for a in d.attrs(n) {
-                        stack.extend(d.attr_children(a).iter().copied());
-                    }
-                }
-            }
+            nodes_under(p.rd.dast, node, &mut subtree);
             Base {
                 node,
                 scope: name_scope,
@@ -618,6 +622,8 @@ impl<'a> PlanCtx<'_, 'a> {
         show: impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Option<Source>> {
         let scope = self.scope_for(&v.nodes);
+        let copied =
+            (self.referents.iter()).any(|b| v.nodes.first().is_some_and(|n| b.subtree.contains(n)));
         let d = self.p.rd.dast;
         let mut parts = Vec::with_capacity(v.nodes.len());
         for &n in v.nodes.iter() {
@@ -626,7 +632,10 @@ impl<'a> PlanCtx<'_, 'a> {
                     Source::Leaf(Leaf::GivenText(Some(self.p.ar.intern_literal(d, d.str(n)))))
                 }
                 NodeKind::Macro => {
-                    let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, n)?;
+                    let mut p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, n)?;
+                    if copied {
+                        p = self.p.of_the_copy((self.t, self.e), p);
+                    }
                     // A group of several is its content (PLACEMENT-1.1).
                     if self.group_parts(p, wiring, &show, &mut parts) {
                         continue;
@@ -771,9 +780,17 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The element child built for node `n` (a `<text>`'s element child,
     /// [`Flags::joins_elements`](crate::components::Flags::joins_elements)).
+    /// In a copy, the clone of the one built for it (#4438).
     fn built_child(&self, n: NodeId) -> Option<ElemId> {
+        let written = |k| {
+            let row = self.p.rd.own_row(self.t, k);
+            match row.cloned {
+                true => self.p.rd.source_node(&self.p.clones, self.t, k),
+                false => row.node,
+            }
+        };
         self.elem().children.iter().find_map(|ch| match *ch {
-            Child::Elem(k) if self.p.rd.own_row(self.t, k).node == n => Some(k),
+            Child::Elem(k) if written(k) == n => Some(k),
             _ => None,
         })
     }
@@ -2012,6 +2029,30 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         runs
+    }
+
+    /// The error of a choice input with a `<module>` or a `<group>` still among its choices,
+    /// alone or in a `<shuffle>` or a `<sort>`. A group that is only what it
+    /// holds, the load has written in its place.
+    pub(crate) fn grouped_choices(&self) -> Option<Error> {
+        let d = self.p.rd.dast;
+        let is =
+            |k: NodeId, tags: &[&str]| d.kind(k) == NodeKind::Element && tags.contains(&d.str(k));
+        let nodes = self.p.choice_input_nodes(self.t, self.e);
+        nodes
+            .iter()
+            .flat_map(|&n| d.children(n))
+            .any(|&k| {
+                is(k, &["group", "module"])
+                    || is(k, &["shuffle", "sort"])
+                        && d.children(k).iter().any(|&c| is(c, &["group", "module"]))
+            })
+            .then(|| {
+                Error::Unsupported(
+                    "a <module> among the choices of a <choiceInput>, or a <group> in a <shuffle> or a <sort> of them, or with attributes or a name that is read"
+                        .into(),
+                )
+            })
     }
 
     /// Each `<conditionalContent>` among a choice input's `<choice>`s
@@ -3546,22 +3587,8 @@ impl<'a> PlanCtx<'_, 'a> {
         } else {
             nodes
         };
-        let Some(a) = d.attr(node, "referencesAreFunctionSymbols") else {
-            return Vec::new();
-        };
-        let listed: Vec<String> = d
-            .attr_children(a)
-            .iter()
-            .filter(|&&n| d.kind(n) == NodeKind::Macro)
-            .map(|&n| spell_math(d, &[n]))
-            .collect();
-        spliced(d, nodes)
-            .iter()
-            .filter(|&&n| d.kind(n) == NodeKind::Macro)
-            .enumerate()
-            .filter(|&(_, &n)| listed.contains(&spell_math(d, &[n])))
-            .map(|(i, _)| i as u32)
-            .collect()
+        d.attr(node, "referencesAreFunctionSymbols")
+            .map_or_else(Vec::new, |a| self.p.rd.references_listed(a, nodes))
     }
 
     /// The text attribute `name` holds as it reads the element's math
@@ -4258,9 +4285,9 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether reference `p` names a `<group>` holding several components,
-    /// kept whole where components are listed (LISTS-2.5, LISTS-2.11).
-    pub(crate) fn names_group_of_several(&self, p: RefId) -> bool {
-        self.p.names_group_of_several(self.t, p)
+    /// or one a value can't be read of, kept whole where components are listed (LISTS-2.5, LISTS-2.11).
+    pub(crate) fn names_group_kept(&self, p: RefId) -> bool {
+        self.p.names_group_kept(self.t, p)
     }
 
     /// How many components the `<group>` of several reference `p` names,
@@ -4529,7 +4556,23 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         };
         let t = self.p.rd.template_up(self.t, r.hops);
+        let (t, last) = self.written_at(t, last);
         Some(self.p.rd.referent_row(t, last))
+    }
+
+    /// Where element `e` of template `t` is written: a clone an unlinked
+    /// copy holds, as what it was cloned from is (#4438).
+    fn written_at(&self, mut t: TemplateId, mut e: ElemId) -> (TemplateId, ElemId) {
+        while let row = self.p.rd.referent_row(t, e)
+            && row.node == NodeId::NONE
+            && row.cloned
+            && row.copy.unlinked()
+            && let Some((of, _)) = self.p.clones.origin(t, e)
+            && of != (t, e)
+        {
+            (t, e) = of;
+        }
+        (t, e)
     }
 
     /// The plain text element `p` names writes as its content
@@ -4568,6 +4611,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return false;
         };
         let rt = self.p.rd.template_up(self.t, r.hops);
+        let (rt, scope) = self.written_at(rt, scope);
         self.p
             .rd
             .content_one_number(rt, scope, row.node, numbers, 8)
@@ -6518,6 +6562,16 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_with(node, code, message, args)
     }
 
+    /// Whether math text `id`, one [`Self::math_read_with`] recorded, is
+    /// math that parses.
+    pub(crate) fn math_parses(&self, id: ExprId) -> bool {
+        self.p.ar.sym_text.get(&id).is_none_or(|sym| {
+            let engine = &mut crate::sym::Engine::new();
+            let d = self.p.rd.dast;
+            sym.parse_tree::<RefId>(d, engine).is_ok() || sym.parse_constant(d, engine).is_ok()
+        })
+    }
+
     /// [`Self::warn_with`], about the element's attribute `attr`: a
     /// viewer marks the attribute, not the element.
     pub(crate) fn warn_at_attribute(
@@ -6708,6 +6762,10 @@ impl<'a> PlanCtx<'_, 'a> {
                     plans, opts: None, ..
                 } if plans.is_empty() => Some(text.spell(self.p.rd.dast)),
                 SymText::Spelled(text) => Some(text.clone()),
+                // Read with settings, a number is one still: `3` with
+                // `splitSymbols="false"`, not `2E3` read as 2000.
+                text if text.plans().is_empty() => Some(text.spell(self.p.rd.dast))
+                    .filter(|t| crate::compile::ir::expr::number_as_math(t.trim()).is_some()),
                 _ => None,
             },
             _ => None,
@@ -7262,9 +7320,14 @@ impl<'a> PlanCtx<'_, 'a> {
                 let scope = self.p.rd.child_scope(t, e);
                 let node = self.p.rd.ref_children(t)[id.index()].node;
                 let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
-                if self.p.ar.refs[p.index()].prop.is_some()
-                    || !self.reference_type(p)?.is_some_and(holds_math)
-                {
+                let plan = &self.p.ar.refs[p.index()];
+                // A property or an entry that is one math (`$P.x`, `$l[1]`)
+                // too, a selection of one, and a point, its coordinates.
+                let whole = plan.prop.is_none() && plan.entries.is_empty();
+                let one = whole && self.reference_type(p)?.is_some_and(holds_math)
+                    || matches!(self.ref_kind(p), Some(ValueKind::Math | ValueKind::Number))
+                        && self.list_as_one_value(p).is_none();
+                if !one && self.ref_kind(p) != Some(ValueKind::Point) {
                     return Ok(None);
                 }
                 p

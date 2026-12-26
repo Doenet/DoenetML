@@ -80,6 +80,23 @@ spec! {
         expect { "h.selectedValue" = "last" }
     }
 
+    // PLACEMENT-1.2: a group is what it holds.
+    case "a group's choices are the input's, in its place" {
+        doenet r#"<choiceInput name="ci"><choice>owl</choice><group name="g"><label>l</label><choice name="c">cat</choice><group><choice>dog</choice></group></group><choice>ant</choice></choiceInput>
+                  <text name="t">$ci.choiceTexts|$ci.label</text>"#;
+        expect { "t.value" = "owl, cat, dog, ant|l", "ci.numChoices" = 4 }
+        request { "ci.selectedIndex" = 2 }
+        expect { "ci.selectedValue" = "cat", "c.selected" = 1.0 }
+    }
+
+    // One that does more than hold them is no choice of its own.
+    case "a group with an attribute, one in a shuffle and a module among the choices are refused" {
+        doenet r#"<choiceInput><label>l</label><choice>owl</choice><group hide><choice>cat</choice></group></choiceInput>
+                  <choiceInput><label>l</label><shuffle><choice>owl</choice><group><choice>cat</choice><choice>dog</choice></group></shuffle></choiceInput>
+                  <choiceInput><label>l</label><module><choice>cat</choice></module></choiceInput>"#;
+        diagnostics["cells-unsupported", "cells-unsupported", "cells-unsupported"]
+    }
+
     // choiceInput.choice-reference, #4574: a bare `$c` of a choice is
     // whether it was submitted.
     case "a bare reference to a choice among the choices adds none, with a warning" {
@@ -321,5 +338,14 @@ spec! {
                   <answer copy="$a" name="b"/><text name="t">$b.submittedResponse</text>"#;
         act("b", "submitAnswer")
         expect { "b.numSubmissions" = 1, "a.numSubmissions" = 0, "b.credit" = 0, "t.value" = "" }
+    }
+
+    // #3984: a place for each value chosen.
+    case "the values chosen are the targets of an indexOf" {
+        doenet r#"<choiceInput name="ci" selectMultiple><label>l</label><choice preSelect>cat</choice><choice>dog</choice><choice preSelect>cow</choice></choiceInput>
+                  <text name="t"><indexOf type="text" target="$ci.selectedValues">$ci.choiceTexts</indexOf>|<indexOf type="text" target="$ci">dog cow</indexOf></text>"#;
+        expect { "t.value" = "1, 3|0, 2" }
+        request { "ci.selectedIndex" = 2 }
+        expect { "t.value" = "2, 3|1, 2" }
     }
 }

@@ -755,7 +755,7 @@ impl Outlining<'_> {
     /// of those its DoenetML fixes.
     fn surely_iterates(&self, st: TemplateId, x: ElemId, k: i64) -> bool {
         self.rd()
-            .written_iterations(st, x)
+            .iterations_at_load(st, x)
             .is_some_and(|n| (1..=n).contains(&k))
     }
 
@@ -2870,8 +2870,8 @@ impl Outlining<'_> {
     }
 
     /// Whether a reference to iteration `it` is a group copying it: one
-    /// holding other than one component, or one that is a container with
-    /// no value to read (a `<p>`) or a repeat, whose components it shows.
+    /// holding other than one component, or one with text beside it, or one
+    /// that is a container with no value to read (a `<p>`) or a repeat, whose components it shows.
     fn copied_whole(&self, it: TemplateId) -> bool {
         let mut held = self.outlined(it).children.iter().filter_map(|c| match c {
             Child::Elem(x) => Some(&self.outlined(it).elems[x.index()]),
@@ -2880,6 +2880,15 @@ impl Outlining<'_> {
         let (Some(el), None) = (held.next(), held.next()) else {
             return true;
         };
+        // Text or a reference beside it is shown too.
+        let beside = self.outlined(it).children.iter().any(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            Child::Macro(_) => true,
+            Child::Elem(_) => false,
+        });
+        if beside {
+            return true;
+        }
         let ty = el.component_type;
         matches!(el.body, Body::Repeat { .. })
             || (matches!(el.body, Body::Plain)
@@ -3290,6 +3299,130 @@ impl Outlining<'_> {
             if waiting.is_empty() || waiting.len() == before {
                 break;
             }
+        }
+    }
+
+    /// Each unlinked copy of a value written with components in it (`<list
+    /// copy="$l"/>` of a list holding a `<math>`, a `<number>` of a formula
+    /// around one): a container's copy, its children clones of the
+    /// source's, which are its own (COPIES-1.1, #4438). Whether one names
+    /// nothing made yet (`copy="$h.P"` of a `P` in a copied graph `h`), to
+    /// find once the copies found are made.
+    pub(super) fn find_copies_of_values(&mut self) -> bool {
+        let d = self.dast;
+        let mut found = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                if el.node == NodeId::NONE
+                    || el.cloned
+                    || !el.copy.unlinked()
+                    || el.clones_pending
+                    || self
+                        .ref_copies
+                        .contains(&(TemplateId::from_index(ti), ElemId::from_index(ei)))
+                    || d.kind(el.node) != NodeKind::Element
+                    || el.component_type.container()
+                    || !matches!(el.body, Body::Plain)
+                {
+                    continue;
+                }
+                // An answer's parts are planned by it, from what its award
+                // copies; content a copy writes replaces its source's.
+                if !el.component_type.is_input()
+                    && !el.component_type.def().flags.owned
+                    && el.children.is_empty()
+                    && let Some(a) = d.attr_peek(el.node, "extend")
+                    && let Some(m) = self.rd().single_macro(a)
+                {
+                    let (t, e) = (TemplateId::from_index(ti), ElemId::from_index(ei));
+                    found.push((t, e, el.name_scope, m));
+                }
+            }
+        }
+        if found.is_empty() {
+            return false;
+        }
+        let whole = self.lists_written_whole();
+        let mut waits = false;
+        for (t, e, scope, m) in found {
+            let Some((rt, r)) = self.whole_target(t, scope, m) else {
+                waits = true;
+                continue;
+            };
+            if (rt, r) == (t, e) {
+                continue;
+            }
+            self.copy_value(&whole, (t, e), (rt, r), 0);
+        }
+        waits
+    }
+
+    /// Make `at`, a copy of value `of`, or a bare extend of one that is
+    /// copied, a container's copy, where `of` holds components
+    /// ([`Self::find_copies_of_values`]): whether it is one.
+    fn copy_value(
+        &mut self,
+        whole: &[(TemplateId, ElemId)],
+        at @ (t, e): (TemplateId, ElemId),
+        of @ (rt, r): (TemplateId, ElemId),
+        depth: usize,
+    ) -> bool {
+        let (own, source) = (
+            &self.outlined(t).elems[e.index()],
+            &self.outlined(rt).elems[r.index()],
+        );
+        if own.clones_pending {
+            return true;
+        }
+        if own.planned_as != source.planned_as || !matches!(source.body, Body::Plain) || depth > 16
+        {
+            return false;
+        }
+        let holds = (source.children.iter()).any(|c| matches!(c, Child::Elem(_)));
+        // An extend of one shows its source's: the copy's are clones of
+        // clones, through it.
+        let through = || {
+            let d = self.dast;
+            let node = Some(source.node).filter(|&n| n != NodeId::NONE)?;
+            let a = d.attr_peek(node, "extend").filter(|_| !source.cloned)?;
+            Some((source.name_scope, self.rd().single_macro(a)?))
+        };
+        let copies = match through() {
+            _ if source.clones_pending => true,
+            Some((scope, m)) if !holds => (self.whole_target(rt, scope, m))
+                .filter(|&x| x != of)
+                .is_some_and(|x| self.copy_value(whole, of, x, depth + 1)),
+            // One whose whole content is one list written as a whole,
+            // itself or its copy, is that list, its count its own to
+            // keep (`settle_held_copy`).
+            _ => {
+                holds
+                    && self
+                        .one_list_in(rt, r)
+                        .is_none_or(|x| !whole.contains(&(rt, x)) && !whole.contains(&at))
+            }
+        };
+        if copies {
+            self.ref_copies.insert(at);
+            self.container_copies.push(at);
+            self.outlined_mut(t).elems[e.index()].clones_pending = true;
+        }
+        copies
+    }
+
+    /// The one list that is the whole content of `e`, through any that hold
+    /// one again.
+    fn one_list_in(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let list = crate::components::values::list::holds_sources;
+        let el = &self.outlined(t).elems[e.index()];
+        match el.children[..] {
+            [Child::Elem(x)]
+                if list(el.component_type)
+                    && list(self.outlined(t).elems[x.index()].component_type) =>
+            {
+                Some(self.one_list_in(t, x).unwrap_or(x))
+            }
+            _ => None,
         }
     }
 

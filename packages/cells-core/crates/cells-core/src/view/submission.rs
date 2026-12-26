@@ -227,7 +227,7 @@ impl Document {
                 }
                 // Choices written in the answer itself are recorded as of
                 // the type of one, as that core does.
-                let written = std::iter::successors(Some(input), |&c| self.components.referent(c))
+                let written = std::iter::successors(Some(input), |&c| self.referent(c))
                     .any(|c| self.components.dast_node[c.index()] != NodeId::NONE);
                 let (values, texts): (Vec<Value>, Vec<String>) = chosen.into_iter().unzip();
                 let kind = if written {

@@ -115,6 +115,10 @@ pub struct ComponentTable {
     /// names (`<math>$r[$i]</math>` of a repeat): it shows by the settings
     /// of the one there now (VALUES-2.1).
     pub settings_by_cell: crate::fx::HashMap<CompIdx, ChosenSettings>,
+    /// Each stand-in for whichever component index cells give an `extend`
+    /// names (`<point extend="$r[$i].A"/>`): a reference to the one there
+    /// now ([`Document::referent`]).
+    pub chosen: crate::fx::HashMap<CompIdx, ChosenSettings>,
     /// Each `$ref` child that names its referent's own value by a prop
     /// (`$P.coords`), shown as the referent is: a value, drawn though the
     /// referent is hidden (#3944).
@@ -805,6 +809,10 @@ impl Document {
     }
 
     fn push_text(&self, c: CompIdx, out: &mut String) {
+        if self.extends_none(c) {
+            out.push('＿');
+            return;
+        }
         let cells = self.comp_cells(c);
         let value = |pi: usize| cells.get(pi).map(|cell| self.cells[cell.index()]);
         let ty = self.component_type(c);
@@ -858,7 +866,7 @@ impl Document {
             let start = ty.prop_defs().len() + n;
             let order = cells.get(start..start + n).unwrap_or(&[]);
             // A block among them turns the commas off (LISTS-2.1).
-            let block = kids.iter().any(|&k| self.component_type(k).is_block());
+            let block = kids.iter().any(|&k| self.shows_block(k));
             for (i, cell) in order.iter().enumerate() {
                 let at = self.cells[cell.index()];
                 let Some(&k) = (at >= 1.0).then(|| kids.get(at as usize - 1)).flatten() else {
@@ -1223,8 +1231,7 @@ impl Document {
                 // A hidden item is skipped (LISTS-1.1, ADR 0071).
                 Child::Component(k) if self.hidden_value(k) => continue,
                 Child::Component(k) => {
-                    let kt = self.component_type(k);
-                    block |= kt.is_block();
+                    block |= self.shows_block(k);
                     let scope = per_scope.then(|| self.components.scope[k.index()]);
                     (self.rendered_text(k), scope)
                 }
@@ -1279,16 +1286,8 @@ impl Document {
                     String::new()
                 }
                 Child::Component(k) => {
-                    let kt = self.component_type(k);
                     let text = self.rendered_text(k);
-                    block |= !text.trim().is_empty()
-                        && if kt.structure_kind().is_some()
-                            || kt.plays(crate::components::Role::ItemList)
-                        {
-                            self.holds_block(k)
-                        } else {
-                            kt.is_block()
-                        };
+                    block |= !text.trim().is_empty() && self.shows_block(k);
                     text
                 }
             });
@@ -1302,20 +1301,25 @@ impl Document {
         crate::program::texts::join_listed(&parts, out);
     }
 
-    /// Whether structure `c` (a repeat in a list) shows a block among its
-    /// children, or those of a structure there.
-    fn holds_block(&self, c: CompIdx) -> bool {
-        self.children(c).any(|ch| match ch {
-            Child::Component(k) => {
-                let ty = self.component_type(k);
-                if ty.structure_kind().is_some() {
-                    self.holds_block(k)
-                } else {
-                    ty.is_block()
+    /// Whether item `c` of a list is a block, or a composite that shows
+    /// one: a repeat, a group or a chosen case in it (LISTS-2.1).
+    fn shows_block(&self, c: CompIdx) -> bool {
+        let ty = self.component_type(c);
+        if ty.structure_kind().is_none() && !ty.plays(crate::components::Role::ItemList) {
+            return ty.is_block();
+        }
+        ty.gate_prop()
+            .and_then(|active| self.comp_cells(c).get(active))
+            .is_none_or(|cell| self.cells[cell.index()] == 1.0)
+            && self.children(c).any(|ch| match ch {
+                Child::Component(k) => {
+                    !self.never_rendered(k)
+                        && !self.hidden_value(k)
+                        && self.revealed(k) == crate::document::Revealed::Shown
+                        && self.shows_block(k)
                 }
-            }
-            Child::Text(_) => false,
-        })
+                Child::Text(_) => false,
+            })
     }
 
     fn push_children_text(&self, c: CompIdx, out: &mut String) {

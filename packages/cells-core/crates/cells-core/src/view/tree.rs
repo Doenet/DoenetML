@@ -151,7 +151,7 @@ impl View {
                 is(ty, WRAPPED) && !in_graph && !is_feedback(doc, c) && author_named(doc, c);
             // A text that copies a `<label>` holding markup.
             let label_copied = (tag == "text" && !in_graph)
-                .then(|| doc.components.referent(c))
+                .then(|| doc.referent(c))
                 .flatten()
                 .filter(|&k| {
                     is_tag(doc, k, "label")
@@ -507,6 +507,15 @@ impl View {
         if hidden_by_hide(r, k) {
             return;
         }
+        if doc.extends_none(k) {
+            for cell in doc.setting_reads(k) {
+                r.follow(cell);
+            }
+            if !child_in_graph(doc, owner, r.in_graph) {
+                out.push(FlatDastContent::Text(super::read::BLANK.into()));
+            }
+            return;
+        }
         if self.withholds(doc, k) {
             return;
         }
@@ -727,6 +736,10 @@ impl View {
         let block = items.iter().flatten().any(|e| match e {
             FlatDastContent::Element(e) => self.component_of(e.id).is_some_and(|c| {
                 let ty = doc.component_type(c);
+                // A composite in a span of its own holds what it shows.
+                if is(ty, WRAPPED) && !crate::view::elements::is_feedback(doc, c) {
+                    return self.shows_block(r, c);
+                }
                 // Shapes, drawn only in a graph, show nothing in text to
                 // put a comma between.
                 is(ty, BLOCK | UNLISTED)
@@ -742,6 +755,25 @@ impl View {
             }
             out.extend(item);
         }
+    }
+
+    /// Whether composite `c` shows a block among what it holds, or what a
+    /// composite in it does: it turns the commas off of a list that `c` is
+    /// an item of (LISTS-2.1).
+    fn shows_block(&self, r: &mut Reader<'_>, c: CompIdx) -> bool {
+        let doc = r.doc;
+        doc.component_children(c).any(|k| {
+            let ty = doc.component_type(k);
+            if !is(ty, BLOCK | UNLISTED | TRANSPARENT)
+                || hidden_by_hide(r, k)
+                || self.withholds(doc, k)
+                || (ty.tag() == "case" && r.num(k, "active") != 1.0)
+                || r.revealed(k) == Revealed::Hidden
+            {
+                return false;
+            }
+            is(ty, BLOCK | UNLISTED) || self.shows_block(r, k)
+        })
     }
 
     /// Whether `part`, what child `c` put in a list, is `c`'s own span
@@ -911,7 +943,7 @@ fn dast_node_of(doc: &Document, c: CompIdx) -> Option<u32> {
         if let Some(&node) = doc.components.ref_node.get(&at) {
             return Some(doc.original_node(node).index() as u32);
         }
-        at = doc.components.referent(at)?;
+        at = doc.referent(at)?;
     }
     None
 }

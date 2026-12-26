@@ -649,10 +649,15 @@ impl Record {
             }
         }
         if rw.same_template() {
-            // The components written in a list that is copied are the
-            // copy's clones of them (#4438).
-            if let Content::List(pieces) = &mut self.children.content {
-                rebase_pieces(pieces, rw);
+            // Its text's nodes are read where they are written; a sole
+            // reference and a list's items name the copy's own (#4438).
+            match &mut self.children.content {
+                Content::List(pieces) => rebase_pieces(pieces, rw),
+                Content::Value(ValueChildren {
+                    value: ChildValue::Reference(p),
+                    ..
+                }) => rw.reference(p),
+                _ => {}
             }
             return Lost::default();
         }
@@ -1094,28 +1099,6 @@ impl Reader<'_> {
         a: AttrId,
     ) -> bool {
         self.attr_text(a).is_none() && self.literal_count(ar, t, scope, a, "maxNumber").is_err()
-    }
-
-    /// The component the reference `m` names, read from `scope`, and the
-    /// template it is in (one around `t`, for a name outside a branch or
-    /// an iteration): each part of its path a name, looked up in turn.
-    fn literal_target(
-        &self,
-        t: TemplateId,
-        scope: ElemId,
-        m: NodeId,
-    ) -> Option<(TemplateId, ElemId)> {
-        let path = self.dast.macro_path(m);
-        let (&first, rest) = path.split_first()?;
-        let (hops, mut at) = self.lookup(t, scope, first).ok()??;
-        let t = self.template_up(t, hops);
-        for &part in rest {
-            let (0, next) = self.lookup(t, at, part).ok()?? else {
-                return None;
-            };
-            at = next;
-        }
-        Some((t, at))
     }
 
     /// The text of component `at`, which a literal attribute reads as a
