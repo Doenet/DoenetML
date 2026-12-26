@@ -951,6 +951,11 @@ impl ElemWiring {
             .collect()
     }
 
+    /// Each source planned.
+    pub(in crate::compile) fn sources_mut(&mut self) -> impl Iterator<Item = &mut Source> {
+        self.props.iter_mut().flatten()
+    }
+
     pub(crate) fn finish(mut self) -> (Vec<Source>, ListLen) {
         // A capped list whose planner sets no hide sequence (a selection
         // of a literal count, ADR 0129): each row hidden with the list.

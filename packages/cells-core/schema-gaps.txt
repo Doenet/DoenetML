@@ -104,7 +104,6 @@ cobwebPolyline@vertices            #2866  accepted: inert on the current core, w
 codeEditor.height                  #2866
 codeEditor.width                   #2866
 collect@maxNumber                  #2866
-cobwebPolyline@verticesDraggable   #2866  waits on the bridge: it gates a cobweb's drag by draggable alone
 controlVectors@asList              #2866  accepted: a list setting that changes no curve on the current core
 controlVectors@maxNumber           #2866  accepted: a list setting that changes no curve on the current core
 controlVectors@unordered           #2866  accepted: a list setting that changes no curve on the current core
