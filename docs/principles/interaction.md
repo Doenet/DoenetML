@@ -8392,7 +8392,7 @@ steps:
               - { name: q, shows: "[3, 3 + 1] [3, 4] [c, c] [( 3, 3 + 1 )]" }
 expectedFailures:
     cells:
-        ref: "#3328, #3978"
+        ref: "#3328, #4865"
         reason: "the last write wins in the lists of maths and of texts; the input bound to the math has a warning at load and takes no entry"
         fails:
             - "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"mi\\\" bindValueTo=\\\"$n\\\"/>\": a request on 'mi.value' is refused: the value it would write, 'w.value', reaches it along more than one path, so the request could not land where it asks"
