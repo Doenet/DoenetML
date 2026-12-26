@@ -8352,10 +8352,9 @@ expectedFailures:
             - "unexpected info doenet-i0013"
             - "unexpected info doenet-i0064"
     cells:
-        ref: "#3796, #3798"
-        reason: "a repeat inside a math is refused: an error box; and a sequence's parameter invalid for now gives no info"
+        ref: "#3798"
+        reason: "a sequence's parameter invalid for now gives no info"
         fails:
-            - "shows"
             - "no info at"
 ```
 
@@ -9837,7 +9836,7 @@ expectedFailures:
             - 'after step 2 (click): no info at "$pl[3]"'
     cells:
         ref: "#4697"
-        reason: "a label's forObject naming an entry of a list by an index is refused, so the legend draws nothing"
+        reason: "a label for an entry of a list whose length can change is refused (cells-unsupported)"
         fails:
             - 'after the load: no info at "$pl[3]"'
             - 'after step 1 (click): renders lg: entries has 0 entries'
@@ -10450,7 +10449,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: $ch3.text is'
-            - 'after the load: $ch9.text is'
             - 'after the load: $ch14.text is'
             - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hidden"'
@@ -10500,7 +10498,6 @@ expectedFailures:
         reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
         fails:
             - 'after the load (variant 2): shows'
-            - 'after the load (variant 2): $ch12.text is'
             - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hide"'
             - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hidden"'
 ```

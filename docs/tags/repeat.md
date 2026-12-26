@@ -892,12 +892,6 @@ expectedFailures:
         reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it"
         fails:
             - 'after step 1 (click): Error: "Ps[2].P" does not resolve'
-    cells:
-        ref: "#3817"
-        reason: "a click of the point doesn't count for $Ps[2]: 1 0 0"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case
@@ -920,11 +914,6 @@ expectedFailures:
     js:
         ref: "#3876"
         reason: "with a label the repeat is built as components, and a click of the point doesn't count for $Ps[2]: 1 0"
-        fails:
-            - "after step 1 (click): shows"
-    cells:
-        ref: "#3817"
-        reason: "a click of the point doesn't count for $Ps[2]: 1 0"
         fails:
             - "after step 1 (click): shows"
 ```
@@ -1509,14 +1498,6 @@ expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning at the binding to a generated value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding from outside the repeat to a generated value: the refuse analysis can't tell an iteration (`$r[2]`) from one past the end (`$r[3]`), so it warns at neither; the input snaps back silently"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'

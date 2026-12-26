@@ -865,7 +865,7 @@ impl<'c> Builder<'c> {
             // A case is a copy of its element, not outlined again, but in
             // an extend of the conditional.
             Some(def)
-                if def.follows.is_some() && (def.follow_held || row.source == NodeId::NONE) =>
+                if def.follows.is_some() && (def.follow_held || row.source() == NodeId::NONE) =>
             {
                 None
             }
@@ -873,7 +873,7 @@ impl<'c> Builder<'c> {
                 let bare = row.node != NodeId::NONE
                     && self.compiled.dast.kind(row.node) == crate::dast::NodeKind::Macro;
                 row.extend.filter(|_| {
-                    row.source != NodeId::NONE
+                    row.source() != NodeId::NONE
                         && !row.cloned
                         && (row.copy != crate::dast::CopyKind::Copy || bare)
                 })
