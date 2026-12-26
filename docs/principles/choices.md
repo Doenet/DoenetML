@@ -2959,19 +2959,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$c2.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$c3.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$c4.x\"/>"'
-    cells:
-        ref: "#4597"
-        reason: "a list made from the name is e0065 at the tag with a warning at the reference, not the every-branch error"
-        fails:
-            - 'after the load: no error at "$c1.x"'
-            - 'after the load: no error at "$c2.x"'
-            - 'after the load: no error at "$c3.x"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$c1.x\"/>"'
-            - 'after the load: unexpected warning doenet-w0213 at "$c1.x"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$c2.x\"/>"'
-            - 'after the load: unexpected warning doenet-w0213 at "$c2.x"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$c3.x\"/>"'
-            - 'after the load: unexpected warning doenet-w0213 at "$c3.x"'
 ```
 
 ```yaml case
@@ -5584,8 +5571,8 @@ steps:
       expect: { shows: "[true] (1, 2) |2|" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "an index after a <conditionalContent> is an error (cells-not-indexable)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "no info at an index into a conditional showing nothing: diagnostics are of the compile stage only"
         fails:
             - 'after the load: no info at "$cc[2]"'
 ```

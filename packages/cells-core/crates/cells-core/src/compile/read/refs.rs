@@ -1428,6 +1428,34 @@ impl<'a> SourceReader<'a> {
         Ok(None)
     }
 
+    /// Whether interface path `path` of choice `cid`, whose last name is
+    /// `name`, names a component in every branch, in one of them through a
+    /// value that extends the one holding it (`$cc.Q.h` of `<list name="Q"
+    /// extend="$m"/>`, #4437): an element made for the path reads it.
+    pub(in crate::compile) fn names_in_what_is_extended(
+        &self,
+        ar: &Arenas,
+        cid: ChoiceId,
+        path: &[NameId],
+        name: StrId,
+    ) -> bool {
+        let Some((_, up)) = path.split_last().filter(|(_, up)| !up.is_empty()) else {
+            return false;
+        };
+        let mut extended = false;
+        self.choice(cid).branches.iter().all(|&b| {
+            if matches!(self.names().at_path(b, path), NameHit::One(_)) {
+                return true;
+            }
+            let NameHit::One(x) = self.names().at_path(b, up) else {
+                return false;
+            };
+            let found = matches!(self.extended_child_named(ar, b, x, name), Ok(Some(_)));
+            extended |= found;
+            found
+        }) && extended
+    }
+
     /// How many entries element `e` of template `t` is written with, a
     /// clone as its original ([`Self::written_entries`]).
     fn entries_of_original(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Result<Option<usize>> {
@@ -1454,7 +1482,12 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Option<(TemplateId, ElemId)>> {
         let el = self.elem(t, e);
         let original = match el.extend {
-            Some(p) => self.static_target(ar, t, p),
+            // A clone in a copy of a choice reads its original through the
+            // branch it is in.
+            Some(p) => match ar.refs[p.index()].steps[..] {
+                [.., Step::InOption(b), Step::Elem(x)] if el.cloned => Some((b, x)),
+                _ => self.static_target(ar, t, p),
+            },
             // Not wired yet (outlining plans references before it wires
             // extends): the name the attribute is written with.
             None => {
