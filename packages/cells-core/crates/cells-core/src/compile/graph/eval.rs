@@ -832,10 +832,26 @@ fn check_draw_indexes(
                 .any(|a| c.dast.attr_peek(node, a).is_some());
         if drawn
             && k.is_constant(live)
-            && let Range::Span(_, most) = k.range(live)
-            && at as f64 > most
+            && let Range::Span(least, most) = k.range(live)
         {
-            past.push((p, at, node, Holds::Items(most.max(0.0) as usize)));
+            if at as f64 > most {
+                past.push((p, at, node, Holds::Items(most.max(0.0) as usize)));
+            } else if at as f64 > least
+                && matches!(
+                    g.scope_leaves.get(&k.named(live)),
+                    Some(ScopeLeaf::IterIndex(_))
+                )
+            {
+                // As many as the iteration's index: past the count of the
+                // first ones, for any seed (DIAGNOSTICS-2.2).
+                let m = c.plans.refs[p.index()].node;
+                let written = c.dast.macro_written(m);
+                let message = format!(
+                    "'${written}' names nothing in the iterations whose count is less than {at}: it shows a blank there"
+                );
+                k.warnings
+                    .push(Diagnostic::info("doenet-i0054", Some(m), message));
+            }
         }
     }
     for (p, at, of, has) in past {
