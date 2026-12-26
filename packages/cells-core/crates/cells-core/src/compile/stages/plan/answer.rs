@@ -4123,22 +4123,17 @@ impl<'a> Planning<'a> {
                     .find(|&el| d.attr_peek(el, "credit").is_some())
                     .unwrap_or(NodeId::NONE);
                 let tag = d.str(at).to_string();
-                let mut warning = crate::diagnostics::Diagnostic::warning(
-                    "doenet-w0271",
-                    Some(at),
-                    format!(
-                        "The `credit` `{value}` is not a number, so this `<{tag}>` gives no credit. Write a number from 0 to 1."
-                    ),
-                );
-                warning.attribute = Some("credit".to_string());
-                warning.args =
-                    crate::diagnostics::texts(vec![("value", value), ("componentType", tag)]);
+                let warning = crate::diagnostics::credit_not_a_number(at, tag, value);
                 self.ar.warnings.push(warning);
                 Source::given(0.0)
             }
             Some(c) => {
-                self.rd
-                    .plan_value(&mut self.ar, t, a, "credit", d.attr_children(c), None)?
+                let nodes = d.attr_children(c);
+                let v = (self.rd).plan_value(&mut self.ar, t, a, "credit", nodes, None)?;
+                if let Some(&at) = els.iter().find(|&&el| d.attr_peek(el, "credit").is_some()) {
+                    self.rd.warn_credit_of_blank(&mut self.ar, t, at, &v);
+                }
+                v
             }
             None => Source::given(1.0),
         })
@@ -4388,7 +4383,15 @@ impl<'a> Planning<'a> {
         };
         let props = match kind {
             Some(ValueKind::Number | ValueKind::Boolean) => response::Props {
-                response: Source::reference(p),
+                // A boolean with no value is false (VALUES-1.3).
+                response: if kind == Some(ValueKind::Boolean) {
+                    Source::op(
+                        OpSpec::Truthy,
+                        vec![Arg::Ref(p, crate::compile::ir::Sel::Whole)],
+                    )
+                } else {
+                    Source::reference(p)
+                },
                 // Nothing submitted yet: the missing value, shown blank.
                 submitted: Source::given(crate::program::MISSING),
                 value: Source::own(at.submitted),

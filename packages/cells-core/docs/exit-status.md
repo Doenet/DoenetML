@@ -61,6 +61,11 @@ in [known-tip-reds.md](known-tip-reds.md).
   is the same. On `9cebb1b9a` no event of any kind differs.
 - **Reloads:** 29 marked cases name a failure at a reload. None fails only there: each fails before the
   reload too. Five of the six cases named here on 12-23 pass now (S).
+- **Saving** (stream 7, on `858d81688` with the fixes of #4420 and #4515): the unmarked cells cases with
+  steps, about 2,090, run again with a save and reload after the load and after each step. No value is
+  lost or changed; 6 lose the info a click gave, which belongs to the click, and 1 has an unentered edit
+  that the reload enters (SAVING-2.4). Not covered: about 55 cases with unentered edits, waits or style
+  overrides, and the cases with a cells marker.
 - **Clean slate:** decided (2026-12-16). Nothing to check.
 
 ## 5. No known crash from author input: fail
@@ -94,7 +99,8 @@ W's evidence is in
 
 - **Against `main`** (`7f1a486ff`, CI, `a3e1c630b`): breadth 1.22 times, refs-10000 1.17. The gate allows 1.2.
 - **Against checkpoint B** (`511379c74`, local, `9cebb1b9a`): up to 1.11 times, within every limit.
-- **Largest known cause:** `10ee12bf5` resolves each reference four times, 7.9% more instructions for a
-  load of breadth-1000. Its stream has been told.
-- **Allocations:** since checkpoint C, breadth makes 1 more for each element on `9cebb1b9a` and 7 more on
-  `792d016ca`. None is recorded as accepted.
+- **The largest cause is fixed:** `10ee12bf5` resolved each reference four times; `f58e07eda` ends it. On
+  `0cf531a9f` breadth-1000 takes 1.12 times `main`'s instructions, where `75c29d1c4` took 1.22. CI's gate
+  hasn't confirmed it yet.
+- **Allocations:** since checkpoint C, breadth makes 1 more for each element (`9905df262`, #4819), not
+  accepted. The 6 more of `10ee12bf5` are gone.

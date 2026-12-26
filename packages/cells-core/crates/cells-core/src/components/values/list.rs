@@ -136,10 +136,12 @@ pub(crate) fn is_settled_list(ty: ComponentType) -> bool {
 /// Whether `ty` is a typed list to an author, laid out any way: of a count
 /// the DoenetML gives, or only the run.
 pub(crate) fn is_typed_list(ty: ComponentType) -> bool {
-    TYPES
-        .iter()
-        .filter_map(|&(_, t)| t)
-        .any(|listed| ty == listed || laid_out_otherwise(ty, listed))
+    // Itself, or laid out otherwise ([`laid_out_otherwise`]): the same tag.
+    let tag = ty.def().tags.first();
+    tag.is_some()
+        && (TYPES.iter())
+            .filter_map(|&(_, t)| t)
+            .any(|listed| listed == ty || listed.def().tags.first() == tag)
 }
 
 /// Whether `name`, read on a list, names nothing (LISTS-2.3): the list's

@@ -300,7 +300,7 @@ impl Planning<'_> {
         };
         let mut counted = self.ar.refs[p.index()].clone();
         if inside {
-            counted = self.one_down(&counted);
+            counted = self.ar.one_down(&counted);
             counted.node = NodeId::NONE;
         }
         counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(count))));
@@ -426,7 +426,7 @@ impl Planning<'_> {
                     terms.extend(lens_before.iter().map(|&l| IndexTerm::Cell(l, true)));
                     let base = self.ar.refs[p.index()].clone();
                     let spelled = display_of(self.rd.dast, &base);
-                    let mut plan = self.one_down(&base);
+                    let mut plan = self.ar.one_down(&base);
                     let index = IndexPlan { terms };
                     match self.live_sequence(t, p) {
                         Some((_, vty)) => {

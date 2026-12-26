@@ -340,7 +340,7 @@ pub(crate) mod proof {
             // items (a literal on is refused, the planner's).
             asList: LiteralFlag,
             weight: Value,
-            aggregateScores: LiteralFlag,
+            aggregateScores: OptFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
             // Read by the answers in it (`nearest_attr`, #3221).
@@ -428,7 +428,7 @@ pub(crate) mod proof {
             sectionNumber: Source::constant(crate::program::MISSING).into(),
             title: title.into(),
             weightWritten: weight_written,
-            aggregateScores: Wire::constant(f64::from(aggregate)),
+            aggregateScores: aggregate,
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),

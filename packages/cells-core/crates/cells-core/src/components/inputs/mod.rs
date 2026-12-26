@@ -77,6 +77,30 @@ pub(crate) fn literal_math(
     }
 }
 
+/// What the literal math of attribute `attr` read as `opts` say gave: math
+/// that doesn't parse is a warning at the attribute, and `blank`, so that
+/// the input is there to enter in (VALUES-1.2, DIAGNOSTICS-2.2). What the
+/// build doesn't read (LaTeX with other options) stays refused.
+pub(crate) fn blank_on_bad_math<T>(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    attr: &str,
+    opts: &crate::sym::ParseOpts,
+    read: crate::error::Result<T>,
+    blank: T,
+) -> crate::error::Result<T> {
+    let plain = crate::sym::ParseOpts {
+        latex: opts.latex,
+        ..Default::default()
+    };
+    match read {
+        Err(error @ crate::error::Error::BadMath { .. }) if !opts.latex || *opts == plain => {
+            ctx.warn_at_attribute(attr, error.code(), &error.to_string(), &error.args());
+            Ok(blank)
+        }
+        read => read,
+    }
+}
+
 /// `focusChanged`: the reader's focus entering (`1`) or leaving (`0`) an
 /// input, written to its `focused` as the current core writes it, and
 /// never saved. Nothing waits on it: it is no act (ACTIONS-2.1).

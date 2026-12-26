@@ -48,7 +48,7 @@ mod vector_math;
 mod written;
 
 pub(in crate::compile) use super::ir::expr::spelled;
-pub(in crate::compile) use answer::{AnswerType, AwardForm, ValueKey};
+pub(in crate::compile) use answer::{AnswerType, AwardForm, TEXT_READS, ValueKey};
 pub(in crate::compile) use flat_path::Place;
 pub(crate) use maths::Numbers;
 pub(in crate::compile) use maths::{

@@ -2,6 +2,8 @@ with selectMultiple, an entry written replaces the choice it held: cells 70 · e
 a text written to its value chooses the choice it names: cells 54 · essential 16 · constant 24 · instrs 14 · components 7
 none chosen at first; a request naming a choice lands: cells 33 · essential 6 · constant 20 · instrs 7 · components 6
 a sort and a shuffle among the choices order them: cells 66 · essential 13 · constant 38 · instrs 15 · components 12
+a group's choices are the input's, in its place: cells 43 · essential 7 · constant 28 · instrs 8 · components 8
+a group with an attribute, one in a shuffle and a module among the choices are refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 4
 a bare reference to a choice among the choices adds none, with a warning: cells 36 · essential 7 · constant 23 · instrs 6 · components 8
 a request naming no choice is refused: cells 33 · essential 6 · constant 20 · instrs 7 · components 6
 an infinite request is dropped: cells 33 · essential 6 · constant 20 · instrs 7 · components 6
@@ -25,3 +27,4 @@ choiceMaths entries are maths, a blank for a choice with none: cells 51 · essen
 a choice input of math choices is the math chosen, written by equality: cells 105 · essential 23 · constant 49 · instrs 33 · components 21
 labelPosition on a list of buttons is a warning: cells 33 · essential 8 · constant 15 · instrs 10 · components 7
 a copied answer of several choices selects several: cells 160 · essential 38 · constant 42 · instrs 72 · components 12
+the values chosen are the targets of an indexOf: cells 799 · essential 11 · constant 55 · instrs 730 · components 73

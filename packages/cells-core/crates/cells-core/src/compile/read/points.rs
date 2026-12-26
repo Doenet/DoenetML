@@ -1729,6 +1729,25 @@ impl<'a> SourceReader<'a> {
         self.live_points_within(ar, t, p, 0)
     }
 
+    /// Whether reference `p` of template `t` names whole, by a path of
+    /// names alone, a repeat each iteration of which is one point.
+    pub(in crate::compile) fn names_repeat_of_points(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            && self.static_target(ar, t, p).is_some_and(|(rt, x)| {
+                let point = crate::components::Role::ListPoint.ty();
+                self.point_per_iteration(rt, x, point).is_some()
+            })
+    }
+
     /// Whether sort or shuffle `e` of template `t`, of points alone, orders
     /// a list of them of a live length.
     fn orders_live_points(&self, ar: &Arenas, t: TemplateId, e: ElemId, depth: usize) -> bool {

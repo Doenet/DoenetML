@@ -171,7 +171,8 @@ impl SourceReader<'_> {
         nodes: &[NodeId],
         read: MathRead,
     ) -> Result<MathText> {
-        let (toks, macros) = self.tokenize_math_as(nodes, true)?;
+        let scientific = read.opts.as_ref().is_some_and(|o| o.scientific);
+        let (toks, macros) = self.tokenize_math_with(nodes, true, scientific)?;
         Ok(MathText {
             toks,
             macros,
@@ -1452,11 +1453,28 @@ impl SourceReader<'_> {
             return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
         }
         let mut entries = Vec::with_capacity(parts.len());
+        // The references in the entries before.
+        let mut before = 0;
         for part in &parts {
             let id = self.parse_tokens(ar, part, mt.src())?;
             // A symbolic entry is read by its text, spelled as the compile
-            // reads it.
-            ar.sym_text.insert(id, SymText::Spelled(spelled(part)));
+            // reads it, with the math's settings; its references that are
+            // function symbols by their place in it.
+            let text = spelled(part);
+            let named = (part.iter())
+                .filter(|tok| matches!(tok, Token::Cell(_)))
+                .count() as u32;
+            let text = match mt.read.as_ref().and_then(|r| r.opts.clone()) {
+                Some(mut opts) => {
+                    opts.ref_functions = (opts.ref_functions.iter())
+                        .filter_map(|&i| i.checked_sub(before).filter(|&i| i < named))
+                        .collect();
+                    SymText::SpelledAs(text, Box::new(opts))
+                }
+                None => SymText::Spelled(text),
+            };
+            before += named;
+            ar.sym_text.insert(id, text);
             entries.push(id);
         }
         if !expr::names_anything(mt.tokens()) {
@@ -2007,6 +2025,59 @@ impl SourceReader<'_> {
         let node = self.outlined(t).ref_children[id.index()].node;
         let q = self.plan_ref(ar, t, x, node).ok()?;
         (ar.refs[q.index()].hops == 0).then_some(q)
+    }
+
+    /// Reference `p` of template `t`, or, where it names a group that holds
+    /// one reference and nothing else, that reference as read from `t`, and
+    /// so on through the groups it names. A response not made yet is the
+    /// error; another reference in error leaves the group.
+    pub(in crate::compile) fn through_groups_of_a_ref(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        mut p: RefId,
+    ) -> Result<RefId> {
+        for _ in 0..64 {
+            let plan = &ar.refs[p.index()];
+            let hops = plan.hops;
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                break;
+            }
+            let Some(&Step::Elem(mut x)) = plan.steps.last() else {
+                break;
+            };
+            if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+                break;
+            }
+            let rt = self.template_up(t, hops);
+            // A group of one stands for it.
+            while let Some(k) = self.one_held(rt, x) {
+                x = k;
+            }
+            let el = &self.outlined(rt).elems[x.index()];
+            if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+                break;
+            }
+            let mut kids = el.children.iter().filter(|c| match c {
+                Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
+                _ => true,
+            });
+            let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+                break;
+            };
+            let node = self.outlined(rt).ref_children[id.index()].node;
+            p = match self.plan_ref(ar, rt, x, node) {
+                Ok(q) if hops == 0 => q,
+                Ok(q) => {
+                    let mut plan = ar.refs[q.index()].clone();
+                    plan.hops += hops;
+                    ar.push_ref(plan)
+                }
+                Err(error @ Error::NoResponse(_)) => return Err(error),
+                Err(_) => break,
+            };
+        }
+        Ok(p)
     }
 
     /// Reference `p`, planned from `t`, naming a repeat bare whose

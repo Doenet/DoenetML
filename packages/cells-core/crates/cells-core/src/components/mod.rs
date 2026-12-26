@@ -66,10 +66,16 @@ pub const COMPARE_ATTRS: &[&str] = &[
 pub enum SentIfGiven {
     /// Unless it is the constant given, its default, or missing.
     Unless(f64),
+    /// Where it is computed: a constant one is read as it is written.
+    Computed,
 }
 
 /// What [`ComponentType::sent_if_given`] answers of any prop it is some of.
-const SENT_IF_GIVEN: [SentIfGiven; 2] = [SentIfGiven::Unless(0.0), SentIfGiven::Unless(1.0)];
+const SENT_IF_GIVEN: [SentIfGiven; 3] = [
+    SentIfGiven::Unless(0.0),
+    SentIfGiven::Unless(1.0),
+    SentIfGiven::Computed,
+];
 
 impl SentIfGiven {
     /// Whether the prop is an output where it is the constant `value`
@@ -78,6 +84,7 @@ impl SentIfGiven {
         match (self, value) {
             (_, None) => true,
             (SentIfGiven::Unless(default), Some(v)) => !v.is_nan() && v != default,
+            (SentIfGiven::Computed, Some(_)) => false,
         }
     }
 }
@@ -1726,8 +1733,8 @@ impl ComponentType {
     /// Every load asks it of every prop of every drawn element, and the
     /// answer is the type's alone, so each type's is found once.
     pub fn sent_if_given(self, pi: usize) -> Option<SentIfGiven> {
-        /// The props of a type sent unless 0, and unless 1, by bit.
-        static TABLE: std::sync::OnceLock<[[u128; 2]; ComponentType::ALL.len()]> =
+        /// The props of a type sent as each of [`SENT_IF_GIVEN`], by bit.
+        static TABLE: std::sync::OnceLock<[[u128; SENT_IF_GIVEN.len()]; ComponentType::ALL.len()]> =
             std::sync::OnceLock::new();
         if pi >= 128 {
             return self.finds_sent_if_given(pi);
@@ -1735,18 +1742,18 @@ impl ComponentType {
         let table = TABLE.get_or_init(|| {
             std::array::from_fn(|t| {
                 let ty = ComponentType::ALL[t];
-                let mut sent = [0; 2];
+                let mut sent = [0; SENT_IF_GIVEN.len()];
                 for pi in 0..ty.prop_defs().len().min(128) {
                     if let Some(when) = ty.finds_sent_if_given(pi) {
                         let k = SENT_IF_GIVEN.iter().position(|&w| w == when);
-                        sent[k.expect("one of the two")] |= 1 << pi;
+                        sent[k.expect("one of them")] |= 1 << pi;
                     }
                 }
                 sent
             })
         });
         let sent = &table[self as usize];
-        (0..2)
+        (0..sent.len())
             .find(|&k| sent[k] >> pi & 1 == 1)
             .map(|k| SENT_IF_GIVEN[k])
     }
@@ -1757,6 +1764,14 @@ impl ComponentType {
         // rendered there, so its `hide` is no display setting's output.
         if self.def().flags.value_in_text && self.prop_index("hide") == Some(pi) {
             return Some(SentIfGiven::Unless(0.0));
+        }
+        // Nor are the settings its numbers are rounded by there
+        // (`displayDigits="$n+1"`).
+        if self.def().flags.value_in_text
+            && let Some(def) = self.prop_defs().get(pi)
+            && crate::document::DISPLAY_SETTINGS.contains(&def.name)
+        {
+            return Some(SentIfGiven::Computed);
         }
         self.anchor_props()?;
         if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
@@ -3475,14 +3490,17 @@ mod tests {
         // follows a value (#3380).
         // `live_cap_from`: a cobweb's fewer places (row 246).
         // `conditional_shown`: a text reads a conditional a reference names.
+        // `weight_unused_while_zero`: a weight its section doesn't carry
+        // (#3010).
         // `live_cap_up_to`: a sampler holds more than an operator reads (#4348).
         // `is_a_list_given`: a list given to a function is its items, none
         // for an empty one (#4581).
         // `ref_written_items`: an update of a list of points with a sum of a
         // reference, whose count is fixed (#4389).
+        // `made_from`, `made_from_text`: an angle made from a value (#4515).
         // `never_shows`: a conditional whose conditions are written false
         // gives a function no input (#4581).
-        const PLAN_CTX_METHODS: usize = 287;
+        const PLAN_CTX_METHODS: usize = 293;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

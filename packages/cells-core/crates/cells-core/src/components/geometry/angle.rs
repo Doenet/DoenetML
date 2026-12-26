@@ -180,6 +180,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             None,
         )
     };
+    // One made from a value that measures no angle is missing
+    // (REFERENCES-2.2, #4515).
+    let made_from = ctx.made_from(attrs.children.as_deref().unwrap_or(&[]));
+    if let Some(p) = made_from {
+        info_no_measure(ctx, p);
+    }
+    let post = |simplify: bool| match (made_from.is_some(), simplify) {
+        (true, simplify) => Post::Measure { simplify },
+        (false, true) => Post::Simplify,
+        (false, false) => Post::None,
+    };
     // The other unit's expression: the engine's conversion, simplified.
     let (own_expr, other_expr) = match expr {
         Some((id, kind)) => {
@@ -191,8 +202,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 }
             });
             (
-                kind.expr(Some(id), Post::None),
-                kind.expr(Some(other), Post::Simplify),
+                kind.expr(Some(id), post(false)),
+                kind.expr(Some(other), post(true)),
             )
         }
         None => (Wire::absent(), Wire::absent()),
@@ -250,6 +261,50 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         y2,
     });
     Ok(wiring)
+}
+
+/// `doenet-i0053` at an angle made from `p`, a math or a text written as
+/// what measures no angle (`(1,2)`): decided at the load (REFERENCES-2.2).
+fn info_no_measure(ctx: &mut PlanCtx<'_, '_>, p: RefId) {
+    let Some(text) = ctx.made_from_text(p) else {
+        return;
+    };
+    let value = text.trim();
+    if !has_entries(value) {
+        return;
+    }
+    let tag = ComponentType::Angle.tag();
+    let source = ctx.ref_written(p);
+    let message = format!(
+        "A `<{tag}>` can't be made from `{source}` while its value, {value}, isn't the measure of an angle, so it is missing until it is."
+    );
+    let args = [
+        ("componentType", tag.to_string()),
+        ("valueCheck", "measure".to_string()),
+        ("value", value.to_string()),
+        ("source", source),
+        ("sourceType", "math".to_string()),
+    ];
+    ctx.info_at_attribute(None, "doenet-i0053", &message, &args);
+}
+
+/// Whether `text` is one value of entries or an interval, all of it in one
+/// pair of brackets: `(1,2)`, `(1,2]`, `{1}`, not `(1,2)+(3,4)` or `(1)`.
+fn has_entries(text: &str) -> bool {
+    let (mut depth, mut commas) = (0, 0);
+    let last = text.chars().count();
+    for (i, c) in text.chars().enumerate() {
+        match c {
+            '(' | '[' | '{' | '⟨' => depth += 1,
+            ')' | ']' | '}' | '⟩' => depth -= 1,
+            ',' if depth == 1 => commas += 1,
+            _ => {}
+        }
+        if depth == 0 && i + 1 < last {
+            return false;
+        }
+    }
+    commas > 0 || text.starts_with('{')
 }
 
 /// What `betweenLines` makes of an angle's points, as the current core

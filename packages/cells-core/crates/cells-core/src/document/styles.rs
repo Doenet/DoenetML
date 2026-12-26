@@ -132,7 +132,7 @@ impl Document {
                     .is_some_and(|list| self.component_type(list).entry_row().is_some());
             (row && self.component_type(of) == self.component_type(c)).then_some(of)
         };
-        self.components.referent(c).or_else(named)
+        self.referent(c).or_else(named)
     }
 
     /// Whether `c`'s node writes a `styleNumber` that is no literal.
@@ -330,7 +330,7 @@ impl Document {
             {
                 return Some(h.to_string());
             }
-            k = self.components.referent(r);
+            k = self.referent(r);
         }
         None
     }
@@ -405,7 +405,7 @@ impl Document {
                     }
                     break;
                 }
-                k = self.components.referent(r);
+                k = self.referent(r);
             }
         }
         over.derive_missing_words();

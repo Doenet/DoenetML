@@ -960,6 +960,13 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     if from == ComponentType::Latex && is_a(to, ComponentType::Text) {
         return read(Some("value"));
     }
+    // An angle's measure is no tuple of coordinates and no matrix, which
+    // are maths elsewhere (REFERENCES-2.2, #4515).
+    if to == ComponentType::Angle && matches!(from, ComponentType::Coords | ComponentType::Matrix) {
+        return ExtendAs::NotA(Some(format!(
+            "An angle is made only from its measure, a math, a number or a text: to show it as it is, write ${referent}"
+        )));
+    }
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),
         Fit::StandsIn { prop, then } if then.is_none_or(Conversion::is_built) => read(Some(prop)),
@@ -1041,7 +1048,9 @@ fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<Stri
 pub(crate) fn chosen_by_index(ty: ComponentType) -> bool {
     !(ty.is_input() && ty.def().children.built())
         && ty.copyable()
-        && (ty.list_entry().is_some() || ty.typing().is_some_and(|t| t.kind != TypeKind::Content))
+        && (ty.list_entry().is_some()
+            || ty.plays(crate::components::Role::MathValue)
+            || ty.typing().is_some_and(|t| t.kind != TypeKind::Content))
 }
 
 /// Whether `sel` reads a list, or one of its sequences, whole: of the item
