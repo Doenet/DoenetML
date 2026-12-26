@@ -2623,6 +2623,7 @@ impl<'c> Stamp<'c> {
                     GraphOp::Spec(OpSpec::Sym(
                         SymKind::Entry
                         | SymKind::EntryInside { .. }
+                        | SymKind::ListItem
                         | SymKind::CoordEntry
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. },

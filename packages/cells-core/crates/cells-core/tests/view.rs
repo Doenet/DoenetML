@@ -4081,6 +4081,53 @@ fn a_point_in_a_label_is_sent_as_its_coordinates_latex() {
     assert_eq!(p["labelHasLatex"], Value::Bool(true));
 }
 
+/// It was refused for a list a repeat gives entries to, whether or not its
+/// length can change, and drew nothing, without a word, for an entry whose
+/// index a value gives (#4697).
+#[test]
+fn a_legend_label_for_an_entry_of_a_list_is_for_the_point_drawn_there() {
+    let live =
+        r#"<repeatForSequence length="$n" valueName="v"><point>($v,1)</point></repeatForSequence>"#;
+    let fixed = r#"<repeat for="1 2" valueName="v"><point>($v,1)</point></repeat>"#;
+    let source = |list: &str, index: &str| {
+        format!(
+            r#"<mathInput name="n" prefill="2"/><graph><list name="l" type="point">{list}</list>
+<list name="c" extend="$l"/><legend name="lg"><label forObject="${index}">it</label></legend></graph>"#
+        )
+    };
+    let entries = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let lg = props(element(&root, &view, doc, "lg"));
+        lg["legendElements"].as_array().unwrap().len()
+    };
+    let refused = |doc: &Document| {
+        (doc.diagnostics().iter()).any(|d| d.kind == cells_core::DiagnosticKind::Error)
+    };
+    let point = "<point>(9,9)</point>";
+    for (list, index, at) in [
+        (live.to_string(), "l[3]", [0, 1, 0]),
+        (live.to_string(), "c[3]", [0, 1, 0]),
+        (live.to_string(), "l[2]", [1, 1, 1]),
+        (format!("{point}{live}"), "l[4]", [0, 1, 0]),
+        (format!("{live}{live}"), "l[5]", [0, 1, 0]),
+        (fixed.to_string(), "l[2]", [1, 1, 1]),
+    ] {
+        let mut doc = load(&source(&list, index)).unwrap();
+        assert!(!refused(&doc), "{list} {index}");
+        let drawn = [2.0, 3.0, 2.0].map(|value| {
+            let cell = doc.cell("n", "value").unwrap();
+            doc.request(&[Request { cell, value }]);
+            entries(&doc)
+        });
+        assert_eq!(drawn, at, "{list} {index}");
+    }
+    for list in [live, point] {
+        let doc = load(&source(list, "l[$n]")).unwrap();
+        assert!(refused(&doc), "{list}");
+        assert_eq!(entries(&doc), 0, "{list}");
+    }
+}
+
 /// A `<label forObject>` in a legend labels the object's entry there, not
 /// the object: it isn't drawn beside the object too, as the current core's
 /// legend alone reads `forObject`.
@@ -6176,6 +6223,36 @@ fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
         .collect();
     found.sort();
     assert_eq!(found, ["b, c", "e, f", "f(a, b)", "red, green"]);
+}
+
+/// So it is at a reference that shows a list of a `<setup>` or a choice
+/// input's `choiceTexts`, naming no tag, and at a list made from one; none
+/// in a list shown without commas (LISTS-1.8, #4653).
+#[test]
+fn a_text_entry_holding_a_comma_is_an_info_where_a_reference_shows_its_list() {
+    let doc = load(
+        r#"<setup><list name="l" type="text"><text>a, b</text> c</list></setup>
+        <p>$l[1].text</p><p>$l</p>
+        <choiceInput name="ci"><choice>d, e</choice><choice>c</choice></choiceInput>
+        <p>$ci.choiceTexts</p><p><list extend="$ci.choiceTexts"/></p>
+        <p><list type="text" name="w">f <text>g, h</text></list></p><p>$w</p>
+        <p><list type="text" displayWithCommas="false"><text>i, j</text></list></p>
+        <p><list name="u" extend="$u"/></p>"#,
+    )
+    .unwrap();
+    let found: Vec<String> = (doc.diagnostics().iter())
+        .filter(|d| d.code == "doenet-i0065")
+        .map(|d| d.message.split(" holds").next().unwrap_or("").to_string())
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "The entry `a, b` of this list",
+            "The entry `d, e` of this list",
+            "The entry `d, e` of this `<list>`",
+            "The entry `g, h` of this `<list>`",
+        ]
+    );
 }
 
 /// A repeat whose `for` names a component in error (a collect with no

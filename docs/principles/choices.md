@@ -486,14 +486,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="$i" to="$i"/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3012"
-        reason: 'an index in from and to: "its sequence can be empty", an error in each iteration'
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<selectFromSequence from=\"$i\"'
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i\"'
 ```
 
 ```yaml case
