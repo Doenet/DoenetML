@@ -649,6 +649,7 @@ steps:
     - { do: typeMath, name: m, value: "3", expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$col[$m].xs[$n]"/>' }] } }
     - { do: typeMath, name: m, value: "1", expect: { showsOf: [{ name: p, shows: "-5|-5" }] } }
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$col[$m].xs[$n]"/>' }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "9|9" }] } }
     - { do: typeMath, name: n, value: "", expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$col[$m].xs[$n]"/>' }] } }
 expectedFailures:
     js:
@@ -757,7 +758,7 @@ steps:
     - { do: typeMath, name: pn, value: "2", expect: { showsOf: [{ name: p, shows: "(4, 5)|(7, 2)|(7, 2)|7" }] } }
     - { do: typeMath, name: cn, value: "3", expect: { showsOf: [{ name: p, shows: "(4, 5)|(7, 2)|(7, 2)|＿" }], diagnostics: [{ level: info, marks: '$r[$tn].l.points[$pn].xs[$cn]' }] } }
     - { do: typeMath, name: cn, value: "2", expect: { showsOf: [{ name: p, shows: "(4, 5)|(7, 2)|(7, 2)|2" }] } }
-    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "(4, 5)|(7, 2)|(7, 2)|2" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "(4, 5)|(7, 2)|(7, 2)|2" }, { name: n, shows: "[3]" }] } }
     - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }], diagnostics: [{ level: info, marks: '$r[$tn].P' }, { level: info, marks: '$r[$tn].Q' }, { level: info, marks: '$r[$tn].l.points[$pn]' }, { level: info, marks: '$r[$tn].l.points[$pn].xs[$cn]' }] } }
     - { do: typeMath, name: tn, value: "1", expect: { showsOf: [{ name: p, shows: "(2, 3)|(5, 0)|(5, 0)|0" }] } }
 expectedFailures:
