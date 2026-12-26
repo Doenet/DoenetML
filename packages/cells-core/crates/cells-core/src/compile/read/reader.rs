@@ -115,6 +115,13 @@ pub(in crate::compile) struct Arenas {
     /// A graphical object's `styleNumber` given by a reference, as the
     /// style walk found it: its node, its template and the reference.
     pub(in crate::compile) style_refs: Vec<(NodeId, TemplateId, RefId)>,
+    /// The maths whose text holds a blank (`()`, `8/`), which are no
+    /// number.
+    pub(in crate::compile) blank_maths: HashSet<(TemplateId, ElemId)>,
+    /// The containers that write a `weight` and take their
+    /// `aggregateScores` from a reference alone, with that reference: one
+    /// the DoenetML gives as false leaves the weight unused (#3010).
+    pub(in crate::compile) weight_refs: Vec<(NodeId, TemplateId, RefId)>,
     /// The style numbers given by a value the DoenetML gives as 0 unless
     /// something writes it (`<number>0</number>`), which the compile warns
     /// about once the check finds nothing does (ADR 0126, decision 5).

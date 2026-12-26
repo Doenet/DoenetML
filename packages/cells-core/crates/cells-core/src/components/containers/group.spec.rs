@@ -67,4 +67,16 @@ spec! {
                   <group extend="$r[$k]" name="h"/>"#;
         diagnostics["doenet-i0054"]
     }
+
+    // It stands for the reference it holds (LISTS-2.4, #3714).
+    case "a value made from a group of one reference is made from what that names" {
+        doenet r#"<setup><point name="P">(3,4)</point><group name="g">$P.x</group><group name="h">$g</group></setup>
+                  <math name="m" extend="$g"/>
+                  <section><number name="n" extend="$h"/></section>
+                  <text name="t">$m</text>"#;
+        diagnostics[]
+        expect { "t.value" = "3", "n.value" = 3 }
+        request { "P.x" = 5 }
+        expect { "t.value" = "5", "n.value" = 5 }
+    }
 }

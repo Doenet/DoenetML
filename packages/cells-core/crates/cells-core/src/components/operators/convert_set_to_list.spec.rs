@@ -50,4 +50,17 @@ spec! {
                   <convertSetToList name="n" simplify="numbers">{1+1+x, c}</convertSetToList>"#;
         expect { "s.expr" = "2 x, 2 x", "e.expr" = "x^2 + 2 x + 1, x^2 + 2 x + 1", "n.expr" = "x + 2, c" }
     }
+
+    // It compares as a `<list unordered>` does (#4722).
+    case "it compares in any order, as an award too" {
+        doenet r#"<convertSetToList name="c">{1,2,3}</convertSetToList>
+                  <convertSetToList name="d" extend="$c"/>
+                  <boolean name="t">$d = <list>3 2 1</list></boolean>
+                  <boolean name="f">$c = <list>3 2</list></boolean>
+                  <answer name="a"><mathInput list prefill="3,2,1"/><award>$c</award></answer>
+                  <answer name="o"><mathInput list prefill="3,2,1"/><award unorderedCompare="false">$c</award></answer>"#;
+        act("a", "submitAnswer")
+        act("o", "submitAnswer")
+        expect { "t.value" = 1, "f.value" = 0, "a.creditAchieved" = 1, "o.creditAchieved" = 0 }
+    }
 }
