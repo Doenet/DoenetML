@@ -2888,43 +2888,57 @@ impl<'c> Builder<'c> {
         let inst = self.instances[self.comp_instance[comp.index()].index()];
         let tpl = &self.compiled.plans.templates[inst.template.index()];
         let plan = tpl.plan(inst.elem);
-        let (from, extend) = (plan.from, plan.extend);
         let mut kids = Vec::new();
-        let (mut items, mut of) = (Vec::new(), None);
-        if let Some(from) = from {
-            of = self.compiled.plans.refs[from.index()].prop.map(|rp| rp.of);
-            items = self.resolve_items(from, inst.scope)?;
-        } else if let Some(p) = extend {
-            let (target, _) = self.resolve(p, inst.scope)?;
-            // The points of whichever an index from a value names are by
-            // their coordinates; an index past the count copies nothing.
-            let chosen = matches!(target, Resolved::Chosen { .. });
-            let w = self.extended_component(target, p, inst.scope)?;
-            match w {
-                Some(w) if chosen => {
-                    let (shape, n) = (self.components.shape(w), self.slots().n_public(w));
-                    let at = |k, j| shape.list_slot(n, k, j).map(|pi| self.slot(w, pi));
-                    items = (1..=shape.list_len(n))
-                        .filter_map(|k| Some([at(k, 0)?, at(k, 1)?]))
-                        .collect();
-                }
-                w => {
-                    kids = self.children_copied(comp, w.unwrap_or(CompIdx::NONE), inst.scope);
+        match (plan.from, plan.extend) {
+            (Some(from), _) => {
+                let of = self.compiled.plans.refs[from.index()].prop.map(|rp| rp.of);
+                let items = self.resolve_items(from, inst.scope)?;
+                for [x, y] in items {
+                    let pt = self.listed_point(comp, [x, y], inst.scope);
+                    if let Some(of) = of {
+                        self.count_coords(pt, [x, y], of, inst.scope);
+                    }
+                    kids.push(ChildEntry::comp(pt));
                 }
             }
-        }
-        for xy in items {
-            let ty = Role::ListPoint.ty();
-            let n = ty.prop_defs().len();
-            let pt = self.new_component(ty, StrId::NONE, comp, NodeId::NONE, inst.scope, n);
-            self.made_point(pt, &xy);
-            if let Some(of) = of {
-                self.count_coords(pt, xy, of, inst.scope);
+            (_, Some(p)) => {
+                let (target, _) = self.resolve(p, inst.scope)?;
+                // An index past the count copies nothing.
+                let referent = match target {
+                    Resolved::Missing => CompIdx::NONE,
+                    // The points of whichever an index from a value names,
+                    // by their coordinates.
+                    target @ Resolved::Chosen { .. } => {
+                        if let Some(w) = self.extended_component(target, p, inst.scope)? {
+                            let (shape, n) = (self.components.shape(w), self.slots().n_public(w));
+                            for k in 1..=shape.list_len(n) {
+                                let at = |j| shape.list_slot(n, k, j).map(|pi| self.slot(w, pi));
+                                if let (Some(x), Some(y)) = (at(0), at(1)) {
+                                    let pt = self.listed_point(comp, [x, y], inst.scope);
+                                    kids.push(ChildEntry::comp(pt));
+                                }
+                            }
+                        }
+                        self.set_children(comp, &kids);
+                        return Ok(());
+                    }
+                    target => self.single_component(target, p)?,
+                };
+                kids = self.children_copied(comp, referent, inst.scope);
             }
-            kids.push(ChildEntry::comp(pt));
+            _ => {}
         }
         self.set_children(comp, &kids);
         Ok(())
+    }
+
+    /// A point list's child `(x, y)`, made for `comp`.
+    fn listed_point(&mut self, comp: CompIdx, xy: [SlotId; 2], scope: ScopeId) -> CompIdx {
+        let ty = Role::ListPoint.ty();
+        let n = ty.prop_defs().len();
+        let pt = self.new_component(ty, StrId::NONE, comp, NodeId::NONE, scope, n);
+        self.made_point(pt, &xy);
+        pt
     }
 
     /// Copies of the children of `referent`, as `comp`'s.
