@@ -60,7 +60,7 @@ containers! {
 
     /// `<solution>`: a block the reader reveals; `open` is its own state
     /// (0 or 1). The sections inside it are numbered among themselves.
-    solution: ["solution"] with [navigation] {
+    solution: ["solution"] with [navigation, solution] {
         props {
             open: attr(0.0) { interactive, rendered },
         }
@@ -162,7 +162,7 @@ containers! {
     /// `<givenAnswer>`: a `<solution>` the reader reveals under the name
     /// "Answer" (the current core's `GivenAnswer` extends `Solution`);
     /// `open` is its own state (0 or 1).
-    given_answer: ["givenAnswer"] with [navigation] {
+    given_answer: ["givenAnswer"] with [navigation, solution] {
         props {
             open: attr(0.0) { interactive, rendered },
         }
