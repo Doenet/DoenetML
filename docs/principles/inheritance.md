@@ -3992,6 +3992,616 @@ steps:
     - { do: typeMath, name: free, value: "2", expect: { shows: "1, 3, 6 [3] [2] 1, 3, 6|2" } }
 ```
 
+```yaml case
+name: 'a repeatForSequence''s value and index take a drag with fixed="false" on it, and what is computed from them follows'
+doenetML: |
+    <setup><function name="f" variables="t">t^2/2</function></setup>
+    <graph>
+      <repeatForSequence name="r1" from="1" to="3" valueName="v" fixed="false"><point name="P">($v,1)</point></repeatForSequence>
+      <repeatForSequence name="r2" from="1" to="3" valueName="v" fixed="false"><point name="P">($v,$$f($v))</point></repeatForSequence>
+      <repeatForSequence name="r3" from="1" to="3" valueName="v" fixed="false"><point name="P">($v,$v^2/2)</point></repeatForSequence>
+      <repeatForSequence name="r4" from="1" to="3" valueName="v" fixed="false"><point name="P">($v+1,1)</point></repeatForSequence>
+      <repeatForSequence name="r5" from="1" to="3" indexName="i" fixed="false"><point name="P">($i,1)</point></repeatForSequence>
+      <repeatForSequence name="r6" from="1" to="3" valueName="v" indexName="i" fixed="false"><point name="P">($v,$i)</point></repeatForSequence>
+    </graph>
+    <p>$r1[1].P $r1[2].P $r1[3].P $r2[1].P $r2[2].P $r2[3].P $r3[1].P $r3[2].P $r3[3].P $r4[1].P $r4[2].P $r4[3].P $r5[1].P $r5[2].P $r5[3].P $r6[1].P $r6[2].P $r6[3].P</p>
+expect:
+    renders:
+        r1[1].P: { coords: [1, 1] }
+        r1[2].P: { coords: [2, 1] }
+        r1[3].P: { coords: [3, 1] }
+        r2[1].P: { coords: [1, 0.5] }
+        r2[2].P: { coords: [2, 2] }
+        r2[3].P: { coords: [3, 4.5] }
+        r3[1].P: { coords: [1, 0.5] }
+        r3[2].P: { coords: [2, 2] }
+        r3[3].P: { coords: [3, 4.5] }
+        r4[1].P: { coords: [2, 1] }
+        r4[2].P: { coords: [3, 1] }
+        r4[3].P: { coords: [4, 1] }
+        r5[1].P: { coords: [1, 1] }
+        r5[2].P: { coords: [2, 1] }
+        r5[3].P: { coords: [3, 1] }
+        r6[1].P: { coords: [1, 1] }
+        r6[2].P: { coords: [2, 2] }
+        r6[3].P: { coords: [3, 3] }
+steps:
+    - do: drag
+      name: r1[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r1[1].P: { coords: [1, 1] }
+              r1[2].P: { coords: [7, 8] }
+              r1[3].P: { coords: [3, 1] }
+    - do: drag
+      name: r2[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r2[1].P: { coords: [1, 0.5] }
+              r2[2].P: { coords: [7, 24.5] }
+              r2[3].P: { coords: [3, 4.5] }
+    - do: drag
+      name: r3[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r3[1].P: { coords: [1, 0.5] }
+              r3[2].P: { coords: [7, 24.5] }
+              r3[3].P: { coords: [3, 4.5] }
+    - do: drag
+      name: r4[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r4[1].P: { coords: [2, 1] }
+              r4[2].P: { coords: [7, 8] }
+              r4[3].P: { coords: [4, 1] }
+    - do: drag
+      name: r5[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r5[1].P: { coords: [1, 1] }
+              r5[2].P: { coords: [7, 8] }
+              r5[3].P: { coords: [3, 1] }
+    - do: drag
+      name: r6[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r6[1].P: { coords: [1, 1] }
+              r6[2].P: { coords: [7, 8] }
+              r6[3].P: { coords: [3, 3] }
+expectedFailures:
+    cells:
+        ref: "#4847"
+        reason: "fixed=\"false\" is ignored: the value or index takes no change"
+        fails:
+            - 'after step 1 (drag): renders r1[2].P: coords is'
+            - 'after step 2 (drag): renders r2[2].P: coords is'
+            - 'after step 3 (drag): renders r3[2].P: coords is'
+            - 'after step 4 (drag): renders r4[2].P: coords is'
+            - 'after step 5 (drag): renders r5[2].P: coords is'
+            - 'after step 6 (drag): renders r6[2].P: coords is'
+```
+
+```yaml case
+name: 'a repeatForSequence''s value and index take a drag in a group with fixed="false"'
+doenetML: |
+    <setup><function name="f" variables="t">t^2/2</function></setup>
+    <graph>
+      <group fixed="false"><repeatForSequence name="r1" from="1" to="3" valueName="v"><point name="P">($v,1)</point></repeatForSequence></group>
+      <group fixed="false"><repeatForSequence name="r2" from="1" to="3" valueName="v"><point name="P">($v,$$f($v))</point></repeatForSequence></group>
+      <group fixed="false"><repeatForSequence name="r3" from="1" to="3" valueName="v"><point name="P">($v,$v^2/2)</point></repeatForSequence></group>
+      <group fixed="false"><repeatForSequence name="r4" from="1" to="3" valueName="v"><point name="P">($v+1,1)</point></repeatForSequence></group>
+      <group fixed="false"><repeatForSequence name="r5" from="1" to="3" indexName="i"><point name="P">($i,1)</point></repeatForSequence></group>
+      <group fixed="false"><repeatForSequence name="r6" from="1" to="3" valueName="v" indexName="i"><point name="P">($v,$i)</point></repeatForSequence></group>
+    </graph>
+    <p>$r1[1].P $r1[2].P $r1[3].P $r2[1].P $r2[2].P $r2[3].P $r3[1].P $r3[2].P $r3[3].P $r4[1].P $r4[2].P $r4[3].P $r5[1].P $r5[2].P $r5[3].P $r6[1].P $r6[2].P $r6[3].P</p>
+expect:
+    renders:
+        r1[1].P: { coords: [1, 1] }
+        r1[2].P: { coords: [2, 1] }
+        r1[3].P: { coords: [3, 1] }
+        r2[1].P: { coords: [1, 0.5] }
+        r2[2].P: { coords: [2, 2] }
+        r2[3].P: { coords: [3, 4.5] }
+        r3[1].P: { coords: [1, 0.5] }
+        r3[2].P: { coords: [2, 2] }
+        r3[3].P: { coords: [3, 4.5] }
+        r4[1].P: { coords: [2, 1] }
+        r4[2].P: { coords: [3, 1] }
+        r4[3].P: { coords: [4, 1] }
+        r5[1].P: { coords: [1, 1] }
+        r5[2].P: { coords: [2, 1] }
+        r5[3].P: { coords: [3, 1] }
+        r6[1].P: { coords: [1, 1] }
+        r6[2].P: { coords: [2, 2] }
+        r6[3].P: { coords: [3, 3] }
+steps:
+    - do: drag
+      name: r1[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r1[1].P: { coords: [1, 1] }
+              r1[2].P: { coords: [7, 8] }
+              r1[3].P: { coords: [3, 1] }
+    - do: drag
+      name: r2[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r2[1].P: { coords: [1, 0.5] }
+              r2[2].P: { coords: [7, 24.5] }
+              r2[3].P: { coords: [3, 4.5] }
+    - do: drag
+      name: r3[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r3[1].P: { coords: [1, 0.5] }
+              r3[2].P: { coords: [7, 24.5] }
+              r3[3].P: { coords: [3, 4.5] }
+    - do: drag
+      name: r4[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r4[1].P: { coords: [2, 1] }
+              r4[2].P: { coords: [7, 8] }
+              r4[3].P: { coords: [4, 1] }
+    - do: drag
+      name: r5[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r5[1].P: { coords: [1, 1] }
+              r5[2].P: { coords: [7, 8] }
+              r5[3].P: { coords: [3, 1] }
+    - do: drag
+      name: r6[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r6[1].P: { coords: [1, 1] }
+              r6[2].P: { coords: [7, 8] }
+              r6[3].P: { coords: [3, 3] }
+expectedFailures:
+    cells:
+        ref: "#4847"
+        reason: "fixed=\"false\" is ignored: the value or index takes no change"
+        fails:
+            - 'after step 1 (drag): renders r1[2].P: coords is'
+            - 'after step 2 (drag): renders r2[2].P: coords is'
+            - 'after step 3 (drag): renders r3[2].P: coords is'
+            - 'after step 4 (drag): renders r4[2].P: coords is'
+            - 'after step 5 (drag): renders r5[2].P: coords is'
+            - 'after step 6 (drag): renders r6[2].P: coords is'
+```
+
+```yaml case
+name: 'a repeatForSequence''s value and index are fixed: a drag moves only the coordinates that don''t read them'
+doenetML: |
+    <setup><function name="f" variables="t">t^2/2</function></setup>
+    <graph>
+      <repeatForSequence name="r1" from="1" to="3" valueName="v"><point name="P">($v,1)</point></repeatForSequence>
+      <repeatForSequence name="r2" from="1" to="3" indexName="i"><point name="P">($i,1)</point></repeatForSequence>
+      <repeatForSequence name="r3" from="1" to="3" valueName="v"><point name="P">($v,$$f($v))</point></repeatForSequence>
+    </graph>
+    <p>$r1[1].P $r1[2].P $r1[3].P $r2[1].P $r2[2].P $r2[3].P $r3[1].P $r3[2].P $r3[3].P</p>
+expect:
+    renders:
+        r1[1].P: { coords: [1, 1] }
+        r1[2].P: { coords: [2, 1] }
+        r1[3].P: { coords: [3, 1] }
+        r2[1].P: { coords: [1, 1] }
+        r2[2].P: { coords: [2, 1] }
+        r2[3].P: { coords: [3, 1] }
+        r3[1].P: { coords: [1, 0.5] }
+        r3[2].P: { coords: [2, 2] }
+        r3[3].P: { coords: [3, 4.5] }
+steps:
+    - do: drag
+      name: r1[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r1[1].P: { coords: [1, 1] }
+              r1[2].P: { coords: [2, 8] }
+              r1[3].P: { coords: [3, 1] }
+    - do: drag
+      name: r2[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r2[1].P: { coords: [1, 1] }
+              r2[2].P: { coords: [2, 8] }
+              r2[3].P: { coords: [3, 1] }
+    - do: drag
+      name: r3[2].P
+      to: [7, 8]
+      expect:
+          renders:
+              r3[1].P: { coords: [1, 0.5] }
+              r3[2].P: { coords: [2, 2] }
+              r3[3].P: { coords: [3, 4.5] }
+```
+
+```yaml case
+name: 'a repeat''s index takes a drag with fixed="false", and its value only where its for does'
+doenetML: |
+    <setup><sequence name="q" from="1" to="3"/><sequence name="w" from="1" to="3" fixed="false"/></setup>
+    <graph>
+      <repeat name="a" for="$q" valueName="v" indexName="i" fixed="false"><point name="P">($i,$v)</point></repeat>
+      <group fixed="false"><repeat name="b" for="$q" valueName="v" indexName="i"><point name="P">($i,$v)</point></repeat></group>
+      <repeat name="c" for="$w" valueName="v"><point name="P">($v,1)</point></repeat>
+      <repeat name="d" for="$q" valueName="v" fixed="false"><point name="P">($v,1)</point></repeat>
+      <group fixed="false"><repeat name="e" for="$q" valueName="v"><point name="P">($v,1)</point></repeat></group>
+    </graph>
+    <p name="p">$q; $w</p>
+    <p>$a[1].P $a[2].P $a[3].P $b[1].P $b[2].P $b[3].P $c[1].P $c[2].P $c[3].P $d[1].P $d[2].P $d[3].P $e[1].P $e[2].P $e[3].P</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1, 2, 3; 1, 2, 3" }
+steps:
+    - do: drag
+      name: a[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "1, 2, 3; 1, 2, 3" }
+          renders:
+              a[2].P: { coords: [7, 2] }
+    - do: drag
+      name: b[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "1, 2, 3; 1, 2, 3" }
+          renders:
+              b[2].P: { coords: [7, 2] }
+    - do: drag
+      name: c[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "1, 2, 3; 1, 7, 3" }
+          renders:
+              c[2].P: { coords: [7, 8] }
+    - do: drag
+      name: d[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "1, 2, 3; 1, 7, 3" }
+          renders:
+              d[2].P: { coords: [2, 8] }
+    - do: drag
+      name: e[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "1, 2, 3; 1, 7, 3" }
+          renders:
+              e[2].P: { coords: [2, 8] }
+expectedFailures:
+    cells:
+        ref: "#4847"
+        reason: "fixed=\"false\" is ignored: the value or index takes no change"
+        fails:
+            - 'after step 1 (drag): renders a[2].P: coords is'
+            - 'after step 2 (drag): renders b[2].P: coords is'
+```
+
+```yaml case
+name: 'a number, math or letters value takes what is typed into an input with fixed="false"'
+doenetML: |
+    <p name="p1"><repeatForSequence name="r1" from="1" to="3" valueName="v" fixed="false"><math>$v+1</math></repeatForSequence></p>
+    <p name="p2"><group fixed="false"><repeatForSequence name="r2" from="1" to="3" valueName="v"><math>$v+1</math></repeatForSequence></group></p>
+    <p name="p3"><repeatForSequence name="r3" type="math" from="x" step="y" length="3" valueName="v" fixed="false"><math>$v</math></repeatForSequence></p>
+    <p name="p4"><group fixed="false"><repeatForSequence name="r4" type="math" from="x" step="y" length="3" valueName="v"><math>$v</math></repeatForSequence></group></p>
+    <p name="p5"><repeatForSequence name="r5" type="letters" from="a" to="c" valueName="v" fixed="false"><text>$v</text></repeatForSequence></p>
+    <p name="p6"><group fixed="false"><repeatForSequence name="r6" type="letters" from="a" to="c" valueName="v"><text>$v</text></repeatForSequence></group></p>
+    <mathInput name="i1" bindValueTo="$r1[2]"/><mathInput name="i2" bindValueTo="$r2[2]"/><mathInput name="i3" bindValueTo="$r3[2]"/><mathInput name="i4" bindValueTo="$r4[2]"/><textInput name="i5" bindValueTo="$r5[2]"/><textInput name="i6" bindValueTo="$r6[2]"/>
+expect:
+    showsOf:
+        - { name: p1, shows: "1 + 1, 2 + 1, 3 + 1" }
+        - { name: p2, shows: "1 + 1, 2 + 1, 3 + 1" }
+        - { name: p3, shows: "x, x + y, x + 2 y" }
+        - { name: p4, shows: "x, x + y, x + 2 y" }
+        - { name: p5, shows: "a, b, c" }
+        - { name: p6, shows: "a, b, c" }
+steps:
+    - do: typeMath
+      name: i1
+      value: "8"
+      expect:
+          showsOf:
+              - { name: p1, shows: "1 + 1, 7 + 1, 3 + 1" }
+    - do: typeMath
+      name: i2
+      value: "8"
+      expect:
+          showsOf:
+              - { name: p2, shows: "1 + 1, 7 + 1, 3 + 1" }
+    - do: typeMath
+      name: i3
+      value: z
+      expect:
+          showsOf:
+              - { name: p3, shows: "x, z, x + 2 y" }
+    - do: typeMath
+      name: i4
+      value: z
+      expect:
+          showsOf:
+              - { name: p4, shows: "x, z, x + 2 y" }
+    - do: typeText
+      name: i5
+      value: zz
+      expect:
+          showsOf:
+              - { name: p5, shows: "a, zz, c" }
+    - do: typeText
+      name: i6
+      value: zz
+      expect:
+          showsOf:
+              - { name: p6, shows: "a, zz, c" }
+expectedFailures:
+    cells:
+        ref: "#4847"
+        reason: "fixed=\"false\" is ignored: the value or index takes no change"
+        fails:
+            - 'after step 1 (typeMath): p1 shows'
+            - 'after step 2 (typeMath): p2 shows'
+            - 'after step 4 (typeMath): p4 shows'
+            - 'after step 6 (typeText): p6 shows'
+            - "after a save and reload: <span> (<p> (<document> (the document's child 1)'s child 5)'s child 1)'s child 3 is {\"element\":\"math\",\"props\":{\"latex\":\"x + y\",\"renderMode\":\"inline\"},\"children\":[]}, was {\"element\":\"math\",\"props\":{\"latex\":\"z\",\"renderMode\":\"inline\"},\"children\":[]}"
+```
+
+```yaml case
+name: 'fixed="false" on what a repeatForSequence repeats doesn''t unfix its value'
+doenetML: |
+    <graph>
+      <repeatForSequence name="r1" from="1" to="3" valueName="v"><point name="P" fixed="false">($v,1)</point></repeatForSequence>
+      <group fixed="false"><repeatForSequence name="r2" from="1" to="3" valueName="v"><point name="P" fixed="true">($v,1)</point></repeatForSequence></group>
+      <group fixed="false"><repeatForSequence name="r3" from="1" to="3" valueName="v"><point name="P">($v,1)</point></repeatForSequence></group>
+    </graph>
+    <p name="p"><repeatForSequence name="r4" from="1" to="3" valueName="v"><math fixed="false">$v+1</math></repeatForSequence></p>
+    <mathInput name="mi" bindValueTo="$r4[2]"/>
+    <p>$r1[1].P $r1[2].P $r1[3].P $r2[1].P $r2[2].P $r2[3].P $r3[1].P $r3[2].P $r3[3].P</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1 + 1, 2 + 1, 3 + 1" }
+steps:
+    - do: drag
+      name: r1[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "1 + 1, 2 + 1, 3 + 1" }
+          renders:
+              r1[1].P: { coords: [1, 1] }
+              r1[2].P: { coords: [2, 8] }
+              r1[3].P: { coords: [3, 1] }
+    - do: drag
+      name: r2[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "1 + 1, 2 + 1, 3 + 1" }
+          renders:
+              r2[1].P: { coords: [1, 1] }
+              r2[2].P: { coords: [2, 1] }
+              r2[3].P: { coords: [3, 1] }
+    - do: drag
+      name: r3[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "1 + 1, 2 + 1, 3 + 1" }
+          renders:
+              r3[1].P: { coords: [1, 1] }
+              r3[2].P: { coords: [7, 8] }
+              r3[3].P: { coords: [3, 1] }
+    - do: typeMath
+      name: mi
+      value: "8"
+      expect:
+          showsOf:
+              - { name: p, shows: "1 + 1, 2 + 1, 3 + 1" }
+expectedFailures:
+    cells:
+        ref: "#4847"
+        reason: "fixed=\"false\" is ignored: the value or index takes no change"
+        fails:
+            - 'after step 3 (drag): renders r3[2].P: coords is'
+```
+
+```yaml case
+name: 'the numbers a selectRandomNumbers, sampleRandomNumbers, selectPrimeNumbers or samplePrimeNumbers picks take a drag with fixed="false"'
+doenetML: |
+    <p><selectRandomNumbers name="a1" fixed="false"/>
+      <selectRandomNumbers name="a2" type="gaussian" fixed="false"/>
+      <selectRandomNumbers name="a3" from="0" to="10" numToSelect="2" fixed="false"/>
+      <sampleRandomNumbers name="a4" from="0" to="10" fixed="false"/>
+      <sampleRandomNumbers name="a5" from="0" to="10" numSamples="2" fixed="false"/>
+      <selectPrimeNumbers name="a6" to="20" fixed="false"/>
+      <samplePrimeNumbers name="a7" to="20" fixed="false"/></p>
+    <graph>
+      <point name="P1">($a1,2)</point>
+      <point name="P2">($a2,2)</point>
+      <point name="P3">($a3)</point>
+      <point name="P4">($a4,2)</point>
+      <point name="P5">($a5)</point>
+      <point name="P6">($a6,2)</point>
+      <point name="P7">($a7,2)</point>
+      <point name="free">(0,0)</point>
+    </graph>
+expect:
+    renders:
+        free: { coords: [0, 0] }
+steps:
+    - do: drag
+      name: P1
+      to: [7, 8]
+      expect:
+          renders:
+              P1: { coords: [7, 8] }
+    - do: drag
+      name: P2
+      to: [7, 8]
+      expect:
+          renders:
+              P2: { coords: [7, 8] }
+    - do: drag
+      name: P3
+      to: [7, 8]
+      expect:
+          renders:
+              P3: { coords: [7, 8] }
+    - do: drag
+      name: P4
+      to: [7, 8]
+      expect:
+          renders:
+              P4: { coords: [7, 8] }
+    - do: drag
+      name: P5
+      to: [7, 8]
+      expect:
+          renders:
+              P5: { coords: [7, 8] }
+    - do: drag
+      name: P6
+      to: [7, 8]
+      expect:
+          renders:
+              P6: { coords: [7, 8] }
+    - do: drag
+      name: P7
+      to: [7, 8]
+      expect:
+          renders:
+              P7: { coords: [7, 8] }
+expectedFailures:
+    cells:
+        ref: "#4848"
+        reason: "fixed=\"false\" is ignored: the numbers take no drag"
+        fails:
+            - 'after step 1 (drag): renders P1: coords is'
+            - 'after step 2 (drag): renders P2: coords is'
+            - 'after step 3 (drag): renders P3: coords is'
+            - 'after step 4 (drag): renders P4: coords is'
+            - 'after step 5 (drag): renders P5: coords is'
+            - 'after step 6 (drag): renders P6: coords is'
+            - 'after step 7 (drag): renders P7: coords is'
+```
+
+```yaml case
+name: 'what a selectFromSequence or a select picks, and a sequence''s entries, take a drag with fixed="false"'
+doenetML: |
+    <p><selectFromSequence name="a1" from="1" to="10" fixed="false"/>
+      <selectFromSequence name="a2" from="1" to="10" numToSelect="2" fixed="false"/>
+      <selectFromSequence name="a3" from="1" to="10" numToSelect="2" fixed="false"/>
+      <select name="a4" fixed="false">1 2 3</select>
+      <select name="a5" type="number" fixed="false">1 2 3</select>
+      <sequence name="a6" from="1" to="3" fixed="false"/>
+      <sequence name="a7" from="1" to="2" fixed="false"/></p>
+    <graph>
+      <point name="P1">($a1,2)</point>
+      <point name="P2">($a2[1],$a2[2])</point>
+      <point name="P3">($a3)</point>
+      <point name="P4">($a4,2)</point>
+      <point name="P5">($a5,2)</point>
+      <point name="P6">($a6[2],2)</point>
+      <point name="P7">($a7)</point>
+      <point name="free">(0,0)</point>
+    </graph>
+expect:
+    renders:
+        free: { coords: [0, 0] }
+steps:
+    - do: drag
+      name: P1
+      to: [7, 8]
+      expect:
+          renders:
+              P1: { coords: [7, 8] }
+    - do: drag
+      name: P2
+      to: [7, 8]
+      expect:
+          renders:
+              P2: { coords: [7, 8] }
+    - do: drag
+      name: P3
+      to: [7, 8]
+      expect:
+          renders:
+              P3: { coords: [7, 8] }
+    - do: drag
+      name: P4
+      to: [7, 8]
+      expect:
+          renders:
+              P4: { coords: [7, 8] }
+    - do: drag
+      name: P5
+      to: [7, 8]
+      expect:
+          renders:
+              P5: { coords: [7, 8] }
+    - do: drag
+      name: P6
+      to: [7, 8]
+      expect:
+          renders:
+              P6: { coords: [7, 8] }
+    - do: drag
+      name: P7
+      to: [7, 8]
+      expect:
+          renders:
+              P7: { coords: [7, 8] }
+expectedFailures:
+    cells:
+        ref: "#4849, #3892, #3799"
+        reason: "a point written as `($a)` of two picks is an arity error; fixed=\"false\" is ignored"
+        fails:
+            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
+            - "after step 1 (drag): unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
+            - "after step 2 (drag): unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
+            - 'after step 3 (drag): Error: no drag for a <_error>'
+```
+
+```yaml case
+name: 'a sampler with fixed="false" in each iteration of a repeat takes a drag there alone'
+doenetML: |
+    <graph><repeatForSequence name="r" from="1" to="3" valueName="v"><selectRandomNumbers name="a" from="1" to="1" fixed="false"/><point name="P">($a,$v)</point></repeatForSequence></graph>
+    <p name="p">$r[1].P $r[2].P $r[3].P</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(1, 1) (1, 2) (1, 3)" }
+steps:
+    - do: drag
+      name: r[2].P
+      to: [7, 8]
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 1) (7, 2) (1, 3)" }
+expectedFailures:
+    cells:
+        ref: "#4848"
+        reason: "fixed=\"false\" is ignored: the number takes no drag"
+        fails:
+            - 'after step 1 (drag): p shows'
+```
+
 ### INHERITANCE-1.15: a reader's style overrides win over the author's palette and style definitions, and a change to them shows at once
 
 **Rule.** A reader can ask, through the page that shows the document, for styles they tell apart

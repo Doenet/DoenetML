@@ -708,6 +708,88 @@ steps:
               P: { coords: [3, 4] }
 ```
 
+```yaml case
+name: a value or index written by a drag is kept through a reload
+doenetML: |
+    <setup><function name="f" variables="t">t^2/2</function></setup>
+    <graph>
+      <repeatForSequence name="r1" from="1" to="3" valueName="v" fixed="false"><point name="P">($v,$$f($v))</point></repeatForSequence>
+      <repeatForSequence name="r2" from="1" to="3" indexName="i" fixed="false"><point name="P">($i,10)</point></repeatForSequence>
+      <group fixed="false"><repeatForSequence name="r3" from="1" to="3" valueName="v"><point name="P">($v,$$f($v))</point></repeatForSequence></group>
+      <group fixed="false"><repeatForSequence name="r4" from="1" to="3" indexName="i"><point name="P">($i,10)</point></repeatForSequence></group>
+    </graph>
+    <p>$r1[1].P $r1[2].P $r1[3].P $r2[1].P $r2[2].P $r2[3].P $r3[1].P $r3[2].P $r3[3].P $r4[1].P $r4[2].P $r4[3].P</p>
+expect:
+    renders:
+        r1[1].P: { coords: [1, 0.5] }
+        r1[2].P: { coords: [2, 2] }
+        r1[3].P: { coords: [3, 4.5] }
+        r2[1].P: { coords: [1, 10] }
+        r2[2].P: { coords: [2, 10] }
+        r2[3].P: { coords: [3, 10] }
+steps:
+    - do: drag
+      name: r1[2].P
+      to: [4, 0]
+      expect:
+          renders:
+              r1[1].P: { coords: [1, 0.5] }
+              r1[2].P: { coords: [4, 8] }
+              r1[3].P: { coords: [3, 4.5] }
+    - do: drag
+      name: r2[3].P
+      to: [6, 10]
+      expect:
+          renders:
+              r2[1].P: { coords: [1, 10] }
+              r2[2].P: { coords: [2, 10] }
+              r2[3].P: { coords: [6, 10] }
+    - do: drag
+      name: r3[2].P
+      to: [4, 0]
+      expect:
+          renders:
+              r3[1].P: { coords: [1, 0.5] }
+              r3[2].P: { coords: [4, 8] }
+              r3[3].P: { coords: [3, 4.5] }
+    - do: drag
+      name: r4[3].P
+      to: [6, 10]
+      expect:
+          renders:
+              r4[1].P: { coords: [1, 10] }
+              r4[2].P: { coords: [2, 10] }
+              r4[3].P: { coords: [6, 10] }
+    - do: reload
+      expect:
+          renders:
+              r1[1].P: { coords: [1, 0.5] }
+              r1[2].P: { coords: [4, 8] }
+              r1[3].P: { coords: [3, 4.5] }
+              r2[1].P: { coords: [1, 10] }
+              r2[2].P: { coords: [2, 10] }
+              r2[3].P: { coords: [6, 10] }
+              r3[1].P: { coords: [1, 0.5] }
+              r3[2].P: { coords: [4, 8] }
+              r3[3].P: { coords: [3, 4.5] }
+              r4[1].P: { coords: [1, 10] }
+              r4[2].P: { coords: [2, 10] }
+              r4[3].P: { coords: [6, 10] }
+expectedFailures:
+    cells:
+        ref: "#4847"
+        reason: "fixed=\"false\" is ignored: the value or index takes no change"
+        fails:
+            - 'after step 1 (drag): renders r1[2].P: coords is'
+            - 'after step 2 (drag): renders r2[3].P: coords is'
+            - 'after step 3 (drag): renders r3[2].P: coords is'
+            - 'after step 4 (drag): renders r4[3].P: coords is'
+            - 'after step 5 (reload): renders r1[2].P: coords is'
+            - 'after step 5 (reload): renders r2[3].P: coords is'
+            - 'after step 5 (reload): renders r3[2].P: coords is'
+            - 'after step 5 (reload): renders r4[3].P: coords is'
+```
+
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
 
 **Rule.** An `extend` of an input, or any other reference that is the same component again, shares
