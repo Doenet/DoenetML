@@ -7,8 +7,10 @@ it says, `function.formula`, and under it the cases that check it, run on the Ja
 the cells core. The statements are grouped under headings that carry no id. What every tag shares
 (a reference, an extend that writes its own attributes, a reload, being drawn in its style with its
 label) is stated by the principles; a statement here names the principle, and its cases check only
-what is particular to a function. A function of several inputs or outputs, its extrema, its
-derivative, one interpolated through points and the function operators are not stated here yet.
+what is particular to a function. A function of several inputs or outputs is not stated here yet.
+Its derivative and the function operators have specs of their own
+([`<derivative>`](derivative.md), [`<clampFunction>`](clampFunction.md),
+[`<wrapFunctionPeriodic>`](wrapFunctionPeriodic.md)).
 
 A result reads as the principle cases do: `shows` is what the document shows, a graph the kinds it
 draws, `[graph: curve]`; `renders` is what a function in a graph is drawn as (its label, its style,
@@ -319,7 +321,10 @@ formula, whatever the domain. An empty interval (`(2,1)`) is defined nowhere. A 
 a reference to an `<interval>` is that interval (ATTRIBUTES-1.2), and an end written from a
 reference is computed again when it changes (VALUES-1.1). An extend that writes `domain` has its
 own, and its source keeps its own (REFERENCES-1.5). In a graph the curve is drawn over its domain
-only.
+only. The domain applies wherever the function is evaluated: an evaluation in a `<math>`,
+and one in another function's formula, inside a `<math>` there too, is a blank outside it, held
+as a part of what it is in (VALUES-2.3): `$$f(x)+1` of a function `f` on `(0,2]` is `＿ + 1` at
+3.
 
 ```yaml case
 name: a closed interval, its ends and outside it
@@ -448,6 +453,41 @@ expect:
         f: { extent: null, passesThrough: [[15, null]] }
         g: { extent: null, passesThrough: [[1.5, null]] }
         h: { extent: [3, null], passesThrough: [[4, 64], [8, null]] }
+```
+
+```yaml case
+principle: [VALUES-1.2, VALUES-2.3]
+name: the domain applies inside a math, and in a function whose formula evaluates the function, inside a math too
+doenetML: |
+    <setup><function name="f" domain="(0,2]">x^2</function>
+    <function name="fa">$$f(x)</function><function name="fxp1">$$f(x+1)</function><function name="fp1">$$f(x)+1</function><function name="fp1a">$$f(x)+<math>1</math></function><function name="fxp1p1">$$f(x+1)+1</function><function name="fm"><math>$$f(x)</math></function><function name="fp1m"><math>$$f(x)+1</math></function></setup>
+    <p name="p1"><math>$$f(3)</math>|<math>$$f(1)</math>|<math>$$f(3)+1</math></p>
+    <p name="p2">$$fa(0) $$fa(1) $$fa(2) $$fa(3)|$$fxp1(0) $$fxp1(1) $$fxp1(2) $$fxp1(3)|$$fp1(0) $$fp1(1) $$fp1(2) $$fp1(3)</p>
+    <p name="p3">$$fp1a(0) $$fp1a(1) $$fp1a(2) $$fp1a(3)|$$fxp1p1(0) $$fxp1p1(1) $$fxp1p1(2) $$fxp1p1(3)</p>
+    <p name="p4">$$fm(0) $$fm(1) $$fm(2) $$fm(3)|$$fp1m(0) $$fp1m(1) $$fp1m(2) $$fp1m(3)</p>
+    <p name="p5"><evaluate function="$fa" input="3"/>|<evaluate function="$fm" input="0"/>|<evaluate function="$fp1m" input="3"/></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "＿|1|＿ + 1" }
+        - { name: p2, shows: "＿ 1 4 ＿|1 4 ＿ ＿|＿ + 1 2 5 ＿ + 1" }
+        - { name: p3, shows: "＿ + 1 2 5 ＿ + 1|2 5 ＿ + 1 ＿ + 1" }
+        - { name: p4, shows: "＿ 1 4 ＿|＿ + 1 2 5 ＿ + 1" }
+        - { name: p5, shows: "＿|＿|＿ + 1" }
+expectedFailures:
+    js:
+        ref: "#4842"
+        reason: "the domain is ignored inside a math in a formula"
+        fails:
+            - "after the load: p4 shows"
+            - "after the load: p5 shows"
+    cells:
+        ref: "#4843"
+        reason: "the domain is ignored in a formula"
+        fails:
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
+            - "after the load: p5 shows"
 ```
 
 ### function.domain-invalid: a domain that isn't an interval is an error, and the function is defined everywhere
@@ -745,6 +785,53 @@ expect:
         - { name: p, shows: "2 9" }
 ```
 
+## Interpolation and extrema
+
+### function.interpolated: with no formula, `through`, `minima` and `maxima` give points it passes through
+
+**Statement.** A function with no formula, written with `through`, `minima` or `maxima`, each a
+list of points, is not the function 0 (function.formula) but a function of its variable that
+passes through each point written, with a local minimum at each point of `minima` and a local
+maximum at each point of `maxima`. With one point of `minima` alone it is the parabola with its
+vertex there, `minima="(3,4)"` taking the values of `(x-3)^2+4`, and with one point of `maxima`
+alone the parabola opening down, `maxima="(-1,2)"` those of `-(x+1)^2+2`. What it is between the
+points otherwise is not stated.
+
+```yaml case
+name: a parabola through one extremum, and a function through points and extrema
+doenetML: |
+    <setup>
+      <function name="f" minima="(3,4)"/>
+      <function name="g" maxima="(-1,2)"/>
+      <function name="h" minima="(3,4)" through="(-1,5) (4,2)" maxima="(1,0)"/>
+    </setup>
+    <p name="p">$$f(1) $$f(3) $$g(0) $$g(-1)|$$h(-1) $$h(1) $$h(3) $$h(4)</p>
+expect:
+    showsOf:
+        - { name: p, shows: "8 4 1 2|5 0 4 2" }
+```
+
+### function.extrema: `minima` and `maxima` are its local extrema, as points
+
+**Statement.** `$f.minima` lists a function's local minima, each a point `(x, y)`, in the order of
+their `x`, and `$f.numMinima` counts them; `$f.maxima` and `$f.numMaxima` are its local maxima. They
+are computed again when its formula changes (VALUES-1.1).
+
+```yaml case
+name: the extrema of a formula and of a function through points
+doenetML: |
+    <setup>
+      <function name="f">x^3-3x</function>
+      <function name="g" through="(0,0) (1,1) (2,0)"/>
+    </setup>
+    <p name="p">$f.numMinima $f.minima|$f.numMaxima $f.maxima|$g.numMaxima $g.maxima</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1 ( 1, -2 )|1 ( -1, 2 )|1 ( 1, 1 )" }
+    references:
+        - { ref: "$f.minima[1]", value: "(1,-2)" }
+```
+
 ## Open items
 
 - **Several intervals as the domain of a function of one variable** (`domain="(0,1) (2,3)"`): not
@@ -759,5 +846,10 @@ expect:
 - **An evaluation with no argument, `$$f()`**: not stated (open: needs a decision).
 - **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
 - **Dragging a function's curve**: not stated.
-- **Several inputs or outputs, extrema, derivatives, interpolation through points, the function
-  operators, and `<piecewiseFunction>` itself**: later specs.
+- **A function interpolated through two points with the same `x`** (`through="(3,4) (3,5)"`):
+  not stated. The JavaScript core gives `NaN`, with a warning; the cells core a blank, with none.
+- **A function made from an interpolated function with another variable** (`<function
+  variable="y">$f</function>` of `<function name="f" minima="(3,4)"/>`): not stated. The JavaScript
+  core makes it the same function of `y`; the cells core a blank.
+- **Several inputs or outputs, and `<piecewiseFunction>` itself**: later specs. Derivatives and
+  the function operators have their own specs.
