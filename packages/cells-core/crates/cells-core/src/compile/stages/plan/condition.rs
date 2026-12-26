@@ -1512,7 +1512,16 @@ impl<'a> Planning<'a> {
         let mut sym = String::new();
         for &n in nodes {
             match d.kind(n) {
-                NodeKind::Text => sym.push_str(d.str(n)),
+                NodeKind::Text => {
+                    // The author's own word is no reference's leaf.
+                    if let Some(word) = crate::sym::engine::reserved_leaf(d.str(n)) {
+                        return Err(Error::BadMath {
+                            text: MathSrc(nodes).text(d),
+                            reason: crate::sym::engine::reserved_leaf_reason(word),
+                        });
+                    }
+                    sym.push_str(d.str(n));
+                }
                 NodeKind::Macro | NodeKind::Element => {
                     let p = self
                         .rd

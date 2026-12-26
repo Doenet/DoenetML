@@ -79,7 +79,10 @@ component! {
 }
 
 /// `coprime` beside one number drawn (#3933).
-const COPRIME_ONE: &str = "cells-coprime-one";
+pub(crate) const COPRIME_ONE: (&str, &str) = (
+    "cells-coprime-one",
+    "`coprime` is ignored, because only one number is selected.",
+);
 
 /// What decides its draw: every parameter of the sequence, how many it
 /// draws and whether one may come twice. Not the order it shows them in,
@@ -215,12 +218,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // One number drawn has no factor in common with another: `coprime`
     // does nothing, a warning at it (#3933).
     if coprime && live.is_none() && n <= 1 {
-        ctx.warn_at_attribute(
-            "coprime",
-            COPRIME_ONE,
-            "`coprime` is ignored, because only one number is selected.",
-            &[],
-        );
+        ctx.warn_at_attribute("coprime", COPRIME_ONE.0, COPRIME_ONE.1, &[]);
         coprime = false;
     }
     // With a count read from elsewhere, whether its values can be
