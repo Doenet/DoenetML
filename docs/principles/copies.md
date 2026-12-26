@@ -820,6 +820,258 @@ steps:
     - { do: reload, expect: { shows: "[false] false [] false [5] false [6]" } }
 ```
 
+```yaml case
+name: a copy and a copyWithState, made later, of a name in the first case and of an input in it, keep the case they were made from and what is typed in them, whichever case is shown, through reloads
+principle: [COPIES-1.2, SAVING-2.1]
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$n = 1"><p name="p">one: <mathInput name="a"/></p></case><else><p name="p">other: <mathInput name="a"/></p></else></conditionalContent>
+    <booleanInput name="b"/>
+    <conditionalContent><case condition="$b"><p copy="$cc.p" name="pc"/><p copyWithState="$cc.p" name="pw"/><p name="d"><mathInput copy="$cc.p.a" name="dc"/>|<mathInput copyWithState="$cc.p.a" name="dw"/></p></case></conditionalContent>
+expect: { showsOf: [{ name: cc.p, shows: "one: []" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: cc.p, shows: "one: []" }, { name: pc, shows: "one: []" }, { name: pw, shows: "one: []" }, { name: d, shows: "[]|[]" }] } }
+    - { do: typeMath, name: pc.a, value: "5", expect: { showsOf: [{ name: pc, shows: "one: [5]" }, { name: pw, shows: "one: []" }] } }
+    - { do: typeMath, name: pw.a, value: "6", expect: { showsOf: [{ name: pc, shows: "one: [5]" }, { name: pw, shows: "one: [6]" }] } }
+    - { do: typeMath, name: dc, value: "7", expect: { showsOf: [{ name: d, shows: "[7]|[]" }] } }
+    - { do: typeMath, name: dw, value: "8", expect: { showsOf: [{ name: cc.p, shows: "one: []" }, { name: pc, shows: "one: [5]" }, { name: pw, shows: "one: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: cc.p, shows: "other: []" }, { name: pc, shows: "one: [5]" }, { name: pw, shows: "one: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: cc.p, shows: "other: []" }, { name: pc, shows: "one: [5]" }, { name: pw, shows: "one: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: cc.p, shows: "one: []" }, { name: pc, shows: "one: [5]" }, { name: pw, shows: "one: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: cc.p, shows: "one: []" }, { name: pc, shows: "one: [5]" }, { name: pw, shows: "one: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: cc.p, shows: "other: []" }, { name: pc, shows: "one: [5]" }, { name: pw, shows: "one: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: cc.p, shows: "other: []" }, { name: pc, shows: "one: [5]" }, { name: pw, shows: "one: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "a copy of a name every case of a conditional writes, itself written in a case of another conditional, is refused, so nothing in it can be typed in"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput copy=\"$cc.p.a\" name=\"dc\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput copyWithState=\"$cc.p.a\" name=\"dw\"/>"'
+            - 'after step 1 (setBoolean): pc shows'
+            - 'after step 1 (setBoolean): pw shows'
+            - 'after step 1 (setBoolean): d shows'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<mathInput copy=\"$cc.p.a\" name=\"dc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<mathInput copyWithState=\"$cc.p.a\" name=\"dw\"/>"'
+            - 'after step 2 (typeMath): Error: "pc.a" does not resolve: notFound'
+```
+
+```yaml case
+name: a copy and a copyWithState, made later, of a name in the else and of an input in it, keep the case they were made from and what is typed in them, whichever case is shown, through reloads
+principle: [COPIES-1.2, SAVING-2.1]
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$n = 1"><p name="p">one: <mathInput name="a"/></p></case><else><p name="p">other: <mathInput name="a"/></p></else></conditionalContent>
+    <booleanInput name="b"/>
+    <conditionalContent><case condition="$b"><p copy="$cc.p" name="pc"/><p copyWithState="$cc.p" name="pw"/><p name="d"><mathInput copy="$cc.p.a" name="dc"/>|<mathInput copyWithState="$cc.p.a" name="dw"/></p></case></conditionalContent>
+expect: { showsOf: [{ name: cc.p, shows: "one: []" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: cc.p, shows: "other: []" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: cc.p, shows: "other: []" }, { name: pc, shows: "other: []" }, { name: pw, shows: "other: []" }, { name: d, shows: "[]|[]" }] } }
+    - { do: typeMath, name: pc.a, value: "5", expect: { showsOf: [{ name: pc, shows: "other: [5]" }, { name: pw, shows: "other: []" }] } }
+    - { do: typeMath, name: pw.a, value: "6", expect: { showsOf: [{ name: pc, shows: "other: [5]" }, { name: pw, shows: "other: [6]" }] } }
+    - { do: typeMath, name: dc, value: "7", expect: { showsOf: [{ name: d, shows: "[7]|[]" }] } }
+    - { do: typeMath, name: dw, value: "8", expect: { showsOf: [{ name: cc.p, shows: "other: []" }, { name: pc, shows: "other: [5]" }, { name: pw, shows: "other: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: cc.p, shows: "one: []" }, { name: pc, shows: "other: [5]" }, { name: pw, shows: "other: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: cc.p, shows: "one: []" }, { name: pc, shows: "other: [5]" }, { name: pw, shows: "other: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: cc.p, shows: "other: []" }, { name: pc, shows: "other: [5]" }, { name: pw, shows: "other: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: cc.p, shows: "other: []" }, { name: pc, shows: "other: [5]" }, { name: pw, shows: "other: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: cc.p, shows: "one: []" }, { name: pc, shows: "other: [5]" }, { name: pw, shows: "other: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: cc.p, shows: "one: []" }, { name: pc, shows: "other: [5]" }, { name: pw, shows: "other: [6]" }, { name: d, shows: "[7]|[8]" }] } }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "a copy of a name every case of a conditional writes, itself written in a case of another conditional, is refused, so nothing in it can be typed in"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput copy=\"$cc.p.a\" name=\"dc\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput copyWithState=\"$cc.p.a\" name=\"dw\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<mathInput copy=\"$cc.p.a\" name=\"dc\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<mathInput copyWithState=\"$cc.p.a\" name=\"dw\"/>"'
+            - 'after step 2 (setBoolean): pc shows'
+            - 'after step 2 (setBoolean): pw shows'
+            - 'after step 2 (setBoolean): d shows'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<mathInput copy=\"$cc.p.a\" name=\"dc\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<mathInput copyWithState=\"$cc.p.a\" name=\"dw\"/>"'
+            - 'after step 3 (typeMath): Error: "pc.a" does not resolve: notFound'
+```
+
+```yaml case
+name: a group made by copy and one by copyWithState from a conditional with an else keep the case they were made from and what is typed in them, through a reload
+principle: [COPIES-1.2, SAVING-2.1]
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$n = 1"><p name="p">one: <mathInput name="a"/></p></case><else><p name="p">other: <mathInput name="a"/></p></else></conditionalContent>
+    <group copy="$cc" name="gc"/><group copyWithState="$cc" name="gw"/>
+expect: { shows: "[1] one: [] one: [] one: []" }
+steps:
+    - { do: typeMath, name: gc.a, value: "5", expect: { shows: "[1] one: [] one: [5] one: []" } }
+    - { do: typeMath, name: gw.a, value: "6", expect: { shows: "[1] one: [] one: [5] one: [6]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] other: [] one: [5] one: [6]" } }
+    - { do: reload, expect: { shows: "[2] other: [] one: [5] one: [6]" } }
+```
+
+```yaml case
+name: a copy and a copyWithState of a name in the one case of a conditional keep what they were made from and what is typed in them while the case isn't shown, through reloads
+principle: [COPIES-1.2, SAVING-2.1]
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <conditionalContent name="cc"><case condition="$b"><p name="p">one: <mathInput name="a"/></p></case></conditionalContent>
+    <p copy="$cc.p" name="pc"/><p copyWithState="$cc.p" name="pw"/>
+expect: { shows: "[true] one: [] one: [] one: []" }
+steps:
+    - { do: typeMath, name: pc.a, value: "5", expect: { shows: "[true] one: [] one: [5] one: []" } }
+    - { do: typeMath, name: pw.a, value: "6", expect: { shows: "[true] one: [] one: [5] one: [6]" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] one: [5] one: [6]" } }
+    - { do: reload, expect: { shows: "[false] one: [5] one: [6]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] one: [] one: [5] one: [6]" } }
+    - { do: reload, expect: { shows: "[true] one: [] one: [5] one: [6]" } }
+expectedFailures:
+    cells:
+        ref: "#4776, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an info at each tag made from what the case holds, as there is no else; the spec cases disagree on it"
+        fails:
+            - 'after the load: unexpected info doenet-i0055 at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after the load: unexpected info doenet-i0055 at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0055 at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0055 at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0055 at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0055 at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after step 4 (reload): unexpected info doenet-i0055 at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after step 4 (reload): unexpected info doenet-i0055 at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after step 5 (setBoolean): unexpected info doenet-i0055 at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after step 5 (setBoolean): unexpected info doenet-i0055 at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after step 6 (reload): unexpected info doenet-i0055 at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after step 6 (reload): unexpected info doenet-i0055 at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+```
+
+```yaml case
+name: a copy and a copyWithState of a name in a case, in a case switched away and back after the source's changed, keep the case they were made from and what is typed in them, through a reload
+principle: [COPIES-1.2, SAVING-1.1]
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$n = 1"><p name="p">one: <mathInput name="a"/></p></case><else><p name="p">other: <mathInput name="a"/></p></else></conditionalContent>
+    <booleanInput name="b" prefill="true"/>
+    <conditionalContent name="o"><case condition="$b"><p copy="$cc.p" name="pc"/><p copyWithState="$cc.p" name="pw"/></case><else><p>none</p></else></conditionalContent>
+expect: { shows: "[1] one: [] [true] one: [] one: []" }
+steps:
+    - { do: typeMath, name: o.pc.a, value: "5", expect: { shows: "[1] one: [] [true] one: [5] one: []" } }
+    - { do: typeMath, name: o.pw.a, value: "6", expect: { shows: "[1] one: [] [true] one: [5] one: [6]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] other: [] [true] one: [5] one: [6]" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[2] other: [] [false] none" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[2] other: [] [true] one: [5] one: [6]" } }
+    - { do: reload, expect: { shows: "[2] other: [] [true] one: [5] one: [6]" } }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "a copy of a name every case of a conditional writes, itself written in a case of another conditional, is refused, so nothing in it can be typed in"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"pc\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<p copyWithState=\"$cc.p\" name=\"pw\"/>"'
+            - 'after step 1 (typeMath): Error: "o.pc.a" does not resolve: notFound'
+```
+
+```yaml case
+name: a copy and a copyWithState, made later, of a name in a case of a conditional's extend keep the case they were made from and what is typed in them, through reloads
+principle: [COPIES-1.2, SAVING-2.1]
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$n = 1"><p name="p">one: <mathInput name="a"/></p></case><else><p name="p">other: <mathInput name="a"/></p></else></conditionalContent>
+    <conditionalContent extend="$cc" name="e"/>
+    <booleanInput name="b"/>
+    <conditionalContent><case condition="$b"><p copy="$e.p" name="pc"/><p copyWithState="$e.p" name="pw"/></case></conditionalContent>
+expect: { shows: "[1] one: [] one: [] [false]" }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[1] one: [] one: [] [true] one: [] one: []" } }
+    - { do: typeMath, name: pc.a, value: "5", expect: { shows: "[1] one: [] one: [] [true] one: [5] one: []" } }
+    - { do: typeMath, name: pw.a, value: "6", expect: { shows: "[1] one: [] one: [] [true] one: [5] one: [6]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] other: [] other: [] [true] one: [5] one: [6]" } }
+    - { do: reload, expect: { shows: "[2] other: [] other: [] [true] one: [5] one: [6]" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] one: [] one: [] [true] one: [5] one: [6]" } }
+    - { do: reload, expect: { shows: "[1] one: [] one: [] [true] one: [5] one: [6]" } }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "a copy of a name every case of a conditional writes, itself written in a case of another conditional, is refused, so nothing in it can be typed in"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"pc\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<p copyWithState=\"$e.p\" name=\"pw\"/>"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"pc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copyWithState=\"$e.p\" name=\"pw\"/>"'
+            - 'after step 2 (typeMath): Error: "pc.a" does not resolve: notFound'
+```
+
+```yaml case
+name: copies of a name in a group in a case, through the group and past it, keep the case they were made from, through a reload
+principle: SAVING-2.1
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$n = 1"><group name="g"><text name="x">one</text></group></case><else><group name="g"><text name="x">other</text></group></else></conditionalContent>
+    <p name="p"><text copy="$cc.g.x"/>|<text copy="$cc.x"/></p>
+expect: { shows: "[1] one one|one" }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] other one|one" } }
+    - { do: reload, expect: { shows: "[2] other one|one" } }
+```
+
+```yaml case
+name: a copy of a name in a conditional nested in another's case keeps both cases, through reloads in which the inner one isn't there
+principle: SAVING-2.1
+doenetML: |
+    <mathInput name="n" prefill="1"/><mathInput name="m" prefill="1"/>
+    <conditionalContent name="o"><case condition="$n = 1"><conditionalContent name="i"><case condition="$m = 1"><text name="t">one one</text></case><else><text name="t">one other</text></else></conditionalContent></case><else><text name="t">other</text></else></conditionalContent>
+    <p name="p"><text copy="$o.t"/></p><booleanInput name="b"/>
+    <p name="q"><conditionalContent><case condition="$b"><text copy="$o.t"/></case></conditionalContent></p>
+expect: { shows: "[1] [1] one one one one [false]" }
+steps:
+    - { do: typeMath, name: m, value: "2", expect: { shows: "[1] [2] one other one one [false]" } }
+    - { do: reload, expect: { shows: "[1] [2] one other one one [false]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[1] [2] one other one one [true] one other" } }
+    - { do: typeMath, name: m, value: "1", expect: { shows: "[1] [1] one one one one [true] one other" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [1] other one one [true] one other" } }
+    - { do: reload, expect: { shows: "[2] [1] other one one [true] one other" } }
+expectedFailures:
+    cells:
+        ref: "#4598, #3840"
+        reason: "a name a nested conditional holds isn't counted for the case holding it, and a copy of it written in a case of another conditional is refused"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0093 at "$o.t"'
+            - 'after the load: unexpected error cells-unsupported at "<text copy=\"$o.t\"/>"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error doenet-e0093 at "$o.t"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<text copy=\"$o.t\"/>"'
+            - 'after step 2 (reload): shows'
+            - 'after step 2 (reload): unexpected error doenet-e0093 at "$o.t"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<text copy=\"$o.t\"/>"'
+            - 'after step 3 (setBoolean): shows'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0093 at "$o.t"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<text copy=\"$o.t\"/>"'
+            - 'after step 4 (typeMath): shows'
+            - 'after step 4 (typeMath): unexpected error doenet-e0093 at "$o.t"'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<text copy=\"$o.t\"/>"'
+            - 'after step 5 (typeMath): shows'
+            - 'after step 5 (typeMath): unexpected error doenet-e0093 at "$o.t"'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "<text copy=\"$o.t\"/>"'
+            - 'after step 6 (reload): shows'
+            - 'after step 6 (reload): unexpected error doenet-e0093 at "$o.t"'
+            - 'after step 6 (reload): unexpected error cells-unsupported at "<text copy=\"$o.t\"/>"'
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
@@ -1449,6 +1701,240 @@ expectedFailures:
         fails:
             - 'after step 2 (setBoolean): shows'
             - 'after step 3 (reload): shows'
+```
+
+```yaml case
+name: a copyWithState of an input as a math, or of a paragraph holding one, keeps what it was made with, and one whose fixed is a reference follows it, through a reload
+doenetML: |
+    <mathInput name="mi" prefill="1"/><booleanInput name="bi"/>
+    <p name="p"><math copyWithState="$mi"/></p>
+    <math name="m" fixed="$bi">x</math> <math copyWithState="$m" name="cm"/>
+    <p name="q"><mathInput name="i" prefill="2"/></p><p copyWithState="$q" name="cq"/>
+    <mathInput name="o" prefill="7"/><p><math copyWithState="$o"/></p>
+expect: { shows: "[1] [false] 1 x x [2] [2] [7] 7", references: [{ ref: $cm.fixed, value: false }] }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[5] [false] 1 x x [2] [2] [7] 7" } }
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "[5] [true] 1 x x [2] [2] [7] 7", references: [{ ref: $cm.fixed, value: true }] } }
+    - { do: typeMath, name: q.i, value: "9", expect: { shows: "[5] [true] 1 x x [9] [2] [7] 7" } }
+    - { do: reload, expect: { shows: "[5] [true] 1 x x [9] [2] [7] 7", references: [{ ref: $cm.fixed, value: true }] } }
+```
+
+```yaml case
+name: a copyWithState in a case switched away and back keeps the value it was made with, whether or not a reload came between
+doenetML: |
+    <booleanInput name="b" prefill="true"/><mathInput name="mi" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><math copyWithState="$mi" name="c"/></case><else><text>none</text></else></conditionalContent>
+expect: { shows: "[true] [1] 1" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[true] [5] 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [5] none" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [5] none" } }
+    - { do: reload, expect: { shows: "[false] [5] none" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] 1" } }
+```
+
+```yaml case
+name: a group copied with state from a conditional shown or not shown at load keeps what it was made with, or nothing, as each is hidden and shown, through reloads
+principle: SAVING-2.1
+doenetML: |
+    <booleanInput name="b" prefill="true"/><conditionalContent name="cc" condition="$b"><mathInput name="a" prefill="1"/></conditionalContent>
+    <p name="p">c:<group copyWithState="$cc" name="c"/></p>
+    <booleanInput name="b2"/><conditionalContent name="cc2" condition="$b2"><mathInput name="a" prefill="2"/></conditionalContent>
+    <p name="p2">d:<group copyWithState="$cc2" name="c2"/></p>
+expect: { shows: "[true] [1] c:[1] [false] d:" }
+steps:
+    - { do: typeMath, name: cc.a, value: "5", expect: { shows: "[true] [5] c:[1] [false] d:" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] c:[1] [false] d:" } }
+    - { do: setBoolean, name: b2, value: true, expect: { shows: "[false] c:[1] [true] [2] d:" } }
+    - { do: reload, expect: { shows: "[false] c:[1] [true] [2] d:" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] c:[1] [true] [2] d:" } }
+    - { do: reload, expect: { shows: "[true] [5] c:[1] [true] [2] d:" } }
+```
+
+```yaml case
+name: a group copied with state from a conditional's first case keeps that case and what was typed in it, not what its source got later, through a reload in each case
+principle: SAVING-2.1
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <conditionalContent name="cc"><case condition="$b"><mathInput name="a" prefill="1"/></case><else><textInput name="t" prefill="hi"/></else></conditionalContent>
+    <group copyWithState="$cc" name="c"/>
+expect: { shows: "[true] [1] [1]" }
+steps:
+    - { do: typeMath, name: c.a, value: "7", expect: { shows: "[true] [1] [7]" } }
+    - { do: typeMath, name: cc.a, value: "5", expect: { shows: "[true] [5] [7]" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [hi] [7]" } }
+    - { do: reload, expect: { shows: "[false] [hi] [7]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [7]" } }
+    - { do: reload, expect: { shows: "[true] [5] [7]" } }
+```
+
+```yaml case
+name: a point copied with state from a math keeps the value it was made from when the math is a point no more, its case is switched away and back, and through a reload
+principle: [COPIES-2.2, SAVING-2.1]
+doenetML: |
+    <math name="m">x</math><mathInput name="mi" bindValueTo="$m"/><booleanInput name="b"/>
+    <p name="p"><conditionalContent><case condition="$b"><point copyWithState="$m"/></case><else>none</else></conditionalContent></p>
+expect: { showsOf: [{ name: p, shows: "none" }] }
+steps:
+    - { do: typeMath, name: mi, value: "(1,2)", expect: { showsOf: [{ name: p, shows: "none" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+    - { do: typeMath, name: mi, value: "y", expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "none" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+expectedFailures:
+    cells:
+        ref: "#4957"
+        reason: "a point copied from a math whose tuple is known only as the document runs is missing, with an info, whatever the math holds"
+        fails:
+            - 'after the load: unexpected info doenet-i0053 at "$m"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0053 at "$m"'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0053 at "$m"'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 3 (typeMath): unexpected info doenet-i0053 at "$m"'
+            - 'after step 4 (reload): p shows'
+            - 'after step 4 (reload): unexpected info doenet-i0053 at "$m"'
+            - 'after step 5 (setBoolean): unexpected info doenet-i0053 at "$m"'
+            - 'after step 6 (setBoolean): p shows'
+            - 'after step 6 (setBoolean): unexpected info doenet-i0053 at "$m"'
+```
+
+```yaml case
+name: a point copied with state from what a conditional shows keeps the math it was made from as the case changes, through a reload
+principle: [COPIES-2.2, SAVING-2.1]
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <conditionalContent name="cc"><case condition="$b"><math>(5,6)</math></case><else><math>hi</math></else></conditionalContent>
+    <p name="p"><point copyWithState="$cc"/></p>
+expect: { shows: "[true] (5, 6) (5, 6)" }
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] h i (5, 6)" } }
+    - { do: reload, expect: { shows: "[false] h i (5, 6)" } }
+expectedFailures:
+    cells:
+        ref: "#4957"
+        reason: "a point copied from a conditional is missing, with an info, though the case shown holds a tuple"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected info doenet-i0053 at "$cc"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0053 at "$cc"'
+            - 'after step 2 (reload): shows'
+            - 'after step 2 (reload): unexpected info doenet-i0053 at "$cc"'
+```
+
+```yaml case
+name: a point copied with state from a math input keeps the value it was made from when the input holds a point no more, through a reload
+principle: [COPIES-2.2, SAVING-2.1]
+doenetML: |
+    <mathInput name="mi" prefill="x"/><booleanInput name="b"/>
+    <p name="p"><conditionalContent><case condition="$b"><point copyWithState="$mi"/></case></conditionalContent></p>
+expect: { showsOf: [{ name: p, shows: "" }] }
+steps:
+    - { do: typeMath, name: mi, value: "(1,2)", expect: { showsOf: [{ name: p, shows: "" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+    - { do: typeMath, name: mi, value: "y", expect: { shows: "[y] [true] (1, 2)" } }
+    - { do: reload, expect: { shows: "[y] [true] (1, 2)" } }
+expectedFailures:
+    cells:
+        ref: "#4480"
+        reason: "a point made from a math input is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "<point copyWithState=\"$mi\"/>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<point copyWithState=\"$mi\"/>"'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<point copyWithState=\"$mi\"/>"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<point copyWithState=\"$mi\"/>"'
+            - 'after step 4 (reload): shows'
+            - 'after step 4 (reload): unexpected error cells-unsupported at "<point copyWithState=\"$mi\"/>"'
+```
+
+```yaml case
+name: a group copied with state from a conditional, in a case switched away and back after the conditional's case changed, keeps the case it was made from and what was typed in it
+principle: SAVING-1.1
+doenetML: |
+    <booleanInput name="c" prefill="true"/><booleanInput name="o" prefill="true"/>
+    <conditionalContent name="cc"><case condition="$c"><mathInput name="a" prefill="1"/></case><else><textInput name="t" prefill="hi"/></else></conditionalContent>
+    <p name="q"><conditionalContent name="outer"><case condition="$o"><group copyWithState="$cc" name="g"/></case><else>no group</else></conditionalContent></p>
+expect: { shows: "[true] [true] [1] [1]" }
+steps:
+    - { do: typeMath, name: outer.g.a, value: "7", expect: { shows: "[true] [true] [1] [7]" } }
+    - { do: setBoolean, name: c, value: false, expect: { shows: "[false] [true] [hi] [7]" } }
+    - { do: setBoolean, name: o, value: false, expect: { shows: "[false] [false] [hi] no group" } }
+    - { do: setBoolean, name: o, value: true, expect: { shows: "[false] [true] [hi] [7]" } }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "a group copied from a conditional, itself written in a case of another, is refused, so nothing in it can be typed in"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<group copyWithState=\"$cc\" name=\"g\"/>"'
+            - 'after step 1 (typeMath): Error: "outer.g.a" does not resolve: notFound'
+```
+
+```yaml case
+name: a copyWithState of a point written with or without coordinates, or of a text, made at load keeps them through a reload, though its source was dragged or typed into
+doenetML: |
+    <graph><point name="P">(1,2)</point><point copyWithState="$P" name="Q"/><point name="A"/><point copyWithState="$A" name="B"/></graph>
+    <text name="t">hi</text> <textInput bindValueTo="$t" name="ti"/> <text copyWithState="$t" name="t2"/>
+expect: { shows: "[graph] hi [hi] hi" }
+steps:
+    - { do: drag, name: P, to: [3, 4], expect: { renders: { P: { coords: [3, 4] }, Q: { coords: [1, 2] } } } }
+    - { do: drag, name: A, to: [5, 6], expect: { renders: { A: { coords: [5, 6] }, B: { coords: [0, 0] } } } }
+    - { do: typeText, name: ti, value: yo, expect: { shows: "[graph] yo [yo] hi" } }
+    - { do: reload, expect: { shows: "[graph] yo [yo] hi", renders: { P: { coords: [3, 4] }, Q: { coords: [1, 2] }, A: { coords: [5, 6] }, B: { coords: [0, 0] } } } }
+```
+
+```yaml case
+name: a copyWithState made at load of a text whose hide is written false, or of a paragraph holding one, stays shown through a reload, though the reader hid its source
+doenetML: |
+    <p name="s"><text name="t" hide="false">a</text>|</p><p name="c"><text copyWithState="$t"/>|</p>
+    <p name="p"><text name="i" hide="false">b</text>|</p><p copyWithState="$p" name="cp"/>
+    <booleanInput name="b1" bindValueTo="$t.hide"/><booleanInput name="b2" bindValueTo="$p.i.hide"/>
+expect: { shows: "a| a| b| b| [false] [false]" }
+steps:
+    - { do: setBoolean, name: b1, value: true, expect: { shows: "| a| b| b| [true] [false]" } }
+    - { do: setBoolean, name: b2, value: true, expect: { shows: "| a| | b| [true] [true]" } }
+    - { do: reload, expect: { shows: "| a| | b| [true] [true]" } }
+expectedFailures:
+    cells:
+        ref: "#4958"
+        reason: "a copyWithState made at the load follows its source's hide"
+        fails:
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 3 (reload): shows'
+```
+
+```yaml case
+name: where the reader dragged an entry of a sort copied with state as texts is kept, as a repeat before it grows, through a reload
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <repeatForSequence length="$n"><math>1</math><math>2</math></repeatForSequence>
+    <graph><sort name="s" type="number">3 1 2</sort></graph>
+    <graph><sort copyWithState="$s" type="text" name="c"/></graph>
+expect: { references: [{ ref: "$c[1]", value: "1" }] }
+steps:
+    - { do: drag, name: "c[1]", to: [5, 7], expect: { references: [{ ref: "$c[1].anchor", value: "(5,7)" }] } }
+    - { do: typeMath, name: n, value: "4", expect: &m { references: [{ ref: "$c[1]", value: "1" }, { ref: "$c[2]", value: "2" }, { ref: "$c[3]", value: "3" }, { ref: "$c[1].anchor", value: "(5,7)" }, { ref: "$c[2].anchor", value: "(0,0)" }, { ref: "$c[3].anchor", value: "(0,0)" }] } }
+    - { do: reload, expect: *m }
+expectedFailures:
+    cells:
+        ref: "#4378"
+        reason: "a property after an index into a list is refused, so an entry's anchor can't be read"
+        fails:
+            - 'after step 1 (drag): $c[1].anchor is'
+            - 'after step 2 (typeMath): $c[1].anchor is'
+            - 'after step 2 (typeMath): $c[2].anchor is'
+            - 'after step 2 (typeMath): $c[3].anchor is'
+            - 'after step 3 (reload): $c[1].anchor is'
+            - 'after step 3 (reload): $c[2].anchor is'
+            - 'after step 3 (reload): $c[3].anchor is'
 ```
 
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
@@ -2209,6 +2695,44 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
 ```
 
+```yaml case
+name: an attribute reading a point through the graph's own name reads the copy's point in a copy of the graph
+doenetML: |
+    <graph name="P"><point name="h">(1,2)</point><point name="q" x="$P.h.x" y="3"/></graph>
+    <graph name="C" copy="$P"/>
+expect: { renders: { P.q: { coords: [1, 3] }, C.q: { coords: [1, 3] } } }
+steps:
+    - { do: drag, name: C.h, to: [5, 6], expect: { renders: { P.h: { coords: [1, 2] }, P.q: { coords: [1, 3] }, C.h: { coords: [5, 6] }, C.q: { coords: [5, 3] } } } }
+```
+
+```yaml case
+name: a property of the copied section read through its own name is the copy's, its number and a title written on it
+doenetML: |
+    <section name="P"><title>t</title><p name="q">$P.sectionNumber $P.title</p></section>
+    <section name="C" copy="$P"><title>u</title></section>
+expect: { showsOf: [{ name: P.q, shows: "1 t" }, { name: C.q, shows: "2 u" }] }
+```
+
+```yaml case
+name: in a copy of an extend, and a copy of that, a reference through the source's own name is to the copy's input
+doenetML: |
+    <section name="A"><number name="n">1</number><group name="g"><mathInput name="x" prefill="5"/><p name="p">$g.x $n</p></group></section>
+    <section name="B"><number name="n">2</number><group name="gB" extend="$A.g"/></section>
+    <section name="D"><number name="n">4</number><group name="gD" copy="$B.gB"/></section>
+    <section name="E"><number name="n">6</number><group name="gE" copy="$D.gD"/></section>
+expect: { shows: "1 [5] 5 1 2 [5] 5 1 4 [5] 5 1 6 [5] 5 1" }
+steps:
+    - { do: typeMath, name: D.gD.x, value: "7", expect: { shows: "1 [5] 5 1 2 [5] 5 1 4 [7] 7 1 6 [5] 5 1" } }
+    - { do: typeMath, name: E.gE.x, value: "8", expect: { shows: "1 [5] 5 1 2 [5] 5 1 4 [7] 7 1 6 [8] 8 1" } }
+expectedFailures:
+    cells:
+        ref: "#4955"
+        reason: "in a copy of an extend, a reference in a paragraph reads the source's input, not the copy's"
+        fails:
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+```
+
 ### COPIES-1.6: references to outside the copied part keep their referents
 
 **Rule.** A reference in copied content whose referent is outside the copied part keeps that
@@ -2343,6 +2867,354 @@ expectedFailures:
             - 'after the load: shows'
             - 'after step 1 (setBoolean): shows'
             - 'after step 2 (reload): shows'
+```
+
+```yaml case
+name: chains of copies, and of extends and copies, of a group or a paragraph keep the referent of the first at each depth, and follow it
+doenetML: |
+    <section name="A"><mathInput name="n" prefill="1"/><group name="g"><p name="p">$n</p></group><p name="q">$n</p></section>
+    <section name="B"><number name="n">2</number><group name="g" extend="$A.g"/><p name="q" extend="$A.q"/><group name="h" copy="$A.g"/></section>
+    <section name="C"><number name="n">3</number><group name="g" extend="$B.g"/><group name="h" copy="$B.h"/></section>
+    <section name="D"><number name="n">4</number><group name="g" copy="$C.g"/><p name="q" copy="$B.q"/><group name="h" copy="$C.h"/></section>
+    <section name="E"><number name="n">5</number><group name="g" copy="$D.g"/></section>
+    <section name="F"><number name="n">6</number><group name="g" copy="$E.g"/><group name="g2" extend="$E.g"/></section>
+    <section name="G"><number name="n">7</number><group name="g" copy="$B.g"/></section>
+    <section name="H"><number name="n">8</number><group name="g" copy="$G.g"/><group name="g2" extend="$H.g"/></section>
+    <section name="U"><group name="g" copy="$B.g"/><group name="h" copy="$D.h"/></section>
+expect: { shows: "[1] 1 1 2 1 1 1 3 1 1 4 1 1 1 5 1 6 1 1 7 1 8 1 1 1 1" }
+steps:
+    - { do: typeMath, name: A.n, value: "x", expect: { shows: "[x] x x 2 x x x 3 x x 4 x x x 5 x 6 x x 7 x 8 x x x x" } }
+```
+
+```yaml case
+name: a copy of what an iteration holds keeps that iteration's value, and follows what else it refers to
+doenetML: |
+    <mathInput name="m" prefill="1"/>
+    <repeat name="r" for="5 6 7" valueName="i"><p name="p">$i $m</p></repeat>
+    <p name="c" copy="$r[2].p"/>
+expect: { showsOf: [{ name: c, shows: "6 1" }] }
+steps:
+    - { do: typeMath, name: m, value: "8", expect: { showsOf: [{ name: c, shows: "6 8" }] } }
+```
+
+```yaml case
+name: a copy of an extend or of a list's entry keeps the referent of the display settings and the fixed it takes, where its own section has that name too and where it doesn't
+doenetML: |
+    <section name="A">
+        <setup><number name="d">2</number><boolean name="b">true</boolean></setup>
+        <p name="p"><math name="m">1.23456</math>|<math name="r" extend="$m" displayDigits="$d"/></p>
+        <list name="l" type="math" fixed="$b" displayDigits="$d">1.23456 2.3456789</list>
+    </section>
+    <section name="T">
+        <setup><number name="d">5</number><boolean name="b">false</boolean></setup>
+        <p name="p"><math name="r" copy="$A.r"/>|<math name="e" copy="$A.l[2]"/></p>
+    </section>
+    <section name="U"><p name="p"><math name="r" copy="$A.r"/>|<math name="e" copy="$A.l[2]"/></p></section>
+expect:
+    showsOf: [{ name: A.p, shows: "1.23|1.2" }, { name: T.p, shows: "1.2|2.3" }, { name: U.p, shows: "1.2|2.3" }]
+    references:
+        - { ref: $T.e.fixed, value: true }
+        - { ref: $U.e.fixed, value: true }
+```
+
+```yaml case
+name: a copy of a math's value keeps the referent of the math's simplify, where its own section has that name too and where it doesn't
+doenetML: |
+    <section name="A"><setup><text name="s">full</text></setup><math name="m" simplify="$s">x+x</math></section>
+    <section name="T"><setup><text name="s">none</text></setup><p name="p"><math name="c" copy="$A.m.value"/>|<math copy="$A.m.value">y+y</math></p></section>
+    <section name="U"><p name="p"><math name="c" copy="$A.m.value"/>|<math copy="$A.m.value">y+y</math></p></section>
+expect:
+    showsOf: [{ name: T.p, shows: "2 x|2 y" }, { name: U.p, shows: "2 x|2 y" }]
+    references: [{ ref: $T.c.simplify, value: full }, { ref: $U.c.simplify, value: full }]
+expectedFailures:
+    cells:
+        ref: "#3010, #4554"
+        reason: "simplify written as a reference is an error on a math, and simplify is no property of one"
+        fails:
+            - 'after the load: T.p shows'
+            - 'after the load: U.p shows'
+            - 'after the load: $T.c.simplify is'
+            - 'after the load: $U.c.simplify is'
+            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$s\""'
+```
+
+```yaml case
+name: a copy, made as its case is first shown, of a group or of an extend of it keeps its referents, through a reload
+doenetML: |
+    <section name="A"><mathInput name="n" prefill="1"/><group name="g"><p name="p">$n</p></group></section>
+    <section name="B"><mathInput name="n" prefill="2"/><group name="g" extend="$A.g"/></section>
+    <section name="T"><mathInput name="n" prefill="4"/><booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="g" copy="$A.g"/><group name="h" copy="$B.g"/></case></conditionalContent></section>
+    <section name="U"><booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="g" copy="$A.g"/></case></conditionalContent></section>
+expect: { shows: "[1] 1 [2] 1 [4] [false] [false]" }
+steps:
+    - { do: setBoolean, name: T.b, value: true, expect: { shows: "[1] 1 [2] 1 [4] [true] 1 1 [false]" } }
+    - { do: setBoolean, name: U.b, value: true, expect: { shows: "[1] 1 [2] 1 [4] [true] 1 1 [true] 1" } }
+    - { do: typeMath, name: A.n, value: "3", expect: { shows: "[3] 3 [2] 3 [4] [true] 3 3 [true] 3" } }
+    - { do: reload, expect: { shows: "[3] 3 [2] 3 [4] [true] 3 3 [true] 3" } }
+```
+
+```yaml case
+name: copies of an extend of a graph keep the referent of an attribute of the extend's source
+doenetML: |
+    <section name="A"><number name="m">-3</number><graph name="G0" decorative/><graph name="G" copy="$G0" xMin="$m"/></section>
+    <section name="B"><number name="m">-5</number><graph name="G" extend="$A.G"/></section>
+    <section name="C"><number name="m">-7</number><graph name="G" copy="$B.G"/></section>
+    <section name="D"><graph name="G" copy="$B.G"/></section>
+expect: { renders: { A.G: { xMin: -3 }, B.G: { xMin: -3 }, C.G: { xMin: -3 }, D.G: { xMin: -3 } } }
+```
+
+```yaml case
+name: a copy of part of an extend, and a copy of that, keep a referent elsewhere in the extend
+doenetML: |
+    <section name="A"><number name="n">1</number><group name="g"><mathInput name="x" prefill="7"/><p name="p">$x $n</p></group></section>
+    <section name="B"><number name="n">2</number><number name="x">8</number><group name="g" extend="$A.g"/></section>
+    <section name="C"><number name="n">3</number><number name="x">9</number><p name="p" copy="$B.g.p"/><p name="p2" copy="$C.p"/></section>
+expect: { shows: "1 [7] 7 1 2 8 [7] 7 1 3 9 7 1 7 1" }
+steps:
+    - { do: typeMath, name: B.g.x, value: "5", expect: { shows: "1 [5] 5 1 2 8 [5] 5 1 3 9 5 1 5 1" } }
+```
+
+```yaml case
+name: chains of extends and copies of a group keep the source's referents in a repeat, a conditional and a select in it
+doenetML: |
+    <section name="A"><number name="n">1</number><booleanInput name="b"/>
+      <group name="g"><repeat name="r" for="1 2" valueName="v"><p name="p">$v $n</p></repeat><conditionalContent name="cc"><case condition="$b"><p name="p">yes $n</p></case><else><p name="p">no $n</p></else></conditionalContent><select name="s"><option><p name="p">a $n</p></option></select></group>
+    </section>
+    <section name="B"><number name="n">2</number><group name="g" extend="$A.g"/></section>
+    <section name="C"><number name="n">3</number><group name="g" extend="$B.g"/></section>
+    <section name="D"><number name="n">4</number><group name="g" copy="$C.g"/></section>
+    <section name="E"><number name="n">5</number><group name="g" copy="$D.g"/><group name="h" extend="$E.g"/><group name="k" copy="$E.h"/></section>
+    <section name="U"><group name="g" copy="$B.g"/></section>
+expect: { showsOf: [{ name: "B.g.r[2].p", shows: "2 1" }, { name: B.g.cc.p, shows: "no 1" }, { name: B.g.s.p, shows: "a 1" }, { name: "C.g.r[2].p", shows: "2 1" }, { name: C.g.cc.p, shows: "no 1" }, { name: C.g.s.p, shows: "a 1" }, { name: "D.g.r[2].p", shows: "2 1" }, { name: D.g.cc.p, shows: "no 1" }, { name: D.g.s.p, shows: "a 1" }, { name: "E.g.r[2].p", shows: "2 1" }, { name: E.g.cc.p, shows: "no 1" }, { name: E.g.s.p, shows: "a 1" }, { name: "E.h.r[2].p", shows: "2 1" }, { name: E.h.cc.p, shows: "no 1" }, { name: E.h.s.p, shows: "a 1" }, { name: "E.k.r[2].p", shows: "2 1" }, { name: E.k.cc.p, shows: "no 1" }, { name: E.k.s.p, shows: "a 1" }, { name: "U.g.r[2].p", shows: "2 1" }, { name: U.g.cc.p, shows: "no 1" }, { name: U.g.s.p, shows: "a 1" }] }
+steps:
+    - { do: setBoolean, name: A.b, value: true, expect: { showsOf: [{ name: "B.g.r[2].p", shows: "2 1" }, { name: B.g.cc.p, shows: "yes 1" }, { name: B.g.s.p, shows: "a 1" }, { name: "C.g.r[2].p", shows: "2 1" }, { name: C.g.cc.p, shows: "yes 1" }, { name: C.g.s.p, shows: "a 1" }, { name: "D.g.r[2].p", shows: "2 1" }, { name: D.g.cc.p, shows: "yes 1" }, { name: D.g.s.p, shows: "a 1" }, { name: "E.g.r[2].p", shows: "2 1" }, { name: E.g.cc.p, shows: "yes 1" }, { name: E.g.s.p, shows: "a 1" }, { name: "E.h.r[2].p", shows: "2 1" }, { name: E.h.cc.p, shows: "yes 1" }, { name: E.h.s.p, shows: "a 1" }, { name: "E.k.r[2].p", shows: "2 1" }, { name: E.k.cc.p, shows: "yes 1" }, { name: E.k.s.p, shows: "a 1" }, { name: "U.g.r[2].p", shows: "2 1" }, { name: U.g.cc.p, shows: "yes 1" }, { name: U.g.s.p, shows: "a 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#4953"
+        reason: "in an extend or a copy of a group, a reference in a repeat, a select or a conditional is to the nearest component of its name where the extend or copy is written, and is an error where none is nearest"
+        fails:
+            - 'after the load: B.g.r[2].p shows'
+            - 'after the load: B.g.cc.p shows'
+            - 'after the load: B.g.s.p shows'
+            - 'after the load: C.g.r[2].p shows'
+            - 'after the load: C.g.cc.p shows'
+            - 'after the load: C.g.s.p shows'
+            - 'after the load: D.g.r[2].p shows'
+            - 'after the load: D.g.cc.p shows'
+            - 'after the load: D.g.s.p shows'
+            - 'after the load: E.g.r[2].p shows'
+            - 'after the load: E.g.cc.p shows'
+            - 'after the load: E.g.s.p shows'
+            - 'after the load: E.h.r[2].p shows'
+            - 'after the load: E.h.cc.p shows'
+            - 'after the load: E.h.s.p shows'
+            - 'after the load: E.k.r[2].p shows'
+            - 'after the load: E.k.cc.p shows'
+            - 'after the load: E.k.s.p shows'
+            - 'after the load: U.g.r[2].p shows'
+            - 'after the load: U.g.cc.p shows'
+            - 'after the load: U.g.s.p shows'
+            - 'after the load: unexpected error doenet-w0105 at "$n"'
+            - 'after step 1 (setBoolean): B.g.r[2].p shows'
+            - 'after step 1 (setBoolean): B.g.cc.p shows'
+            - 'after step 1 (setBoolean): B.g.s.p shows'
+            - 'after step 1 (setBoolean): C.g.r[2].p shows'
+            - 'after step 1 (setBoolean): C.g.cc.p shows'
+            - 'after step 1 (setBoolean): C.g.s.p shows'
+            - 'after step 1 (setBoolean): D.g.r[2].p shows'
+            - 'after step 1 (setBoolean): D.g.cc.p shows'
+            - 'after step 1 (setBoolean): D.g.s.p shows'
+            - 'after step 1 (setBoolean): E.g.r[2].p shows'
+            - 'after step 1 (setBoolean): E.g.cc.p shows'
+            - 'after step 1 (setBoolean): E.g.s.p shows'
+            - 'after step 1 (setBoolean): E.h.r[2].p shows'
+            - 'after step 1 (setBoolean): E.h.cc.p shows'
+            - 'after step 1 (setBoolean): E.h.s.p shows'
+            - 'after step 1 (setBoolean): E.k.r[2].p shows'
+            - 'after step 1 (setBoolean): E.k.cc.p shows'
+            - 'after step 1 (setBoolean): E.k.s.p shows'
+            - 'after step 1 (setBoolean): U.g.r[2].p shows'
+            - 'after step 1 (setBoolean): U.g.cc.p shows'
+            - 'after step 1 (setBoolean): U.g.s.p shows'
+            - 'after step 1 (setBoolean): unexpected error doenet-w0105 at "$n"'
+```
+
+```yaml case
+name: a copy of an extend of a repeat, a select or a conditional keeps the source's referents, also with an attribute on the extend and in a copied paragraph, as the case switches
+doenetML: |
+    <section name="A"><number name="n">1</number><booleanInput name="b"/><group name="g"><text>c $n</text></group><repeat name="r" for="5 6" valueName="v"><text>$v $n</text></repeat><select name="s"><option><text>a $n</text></option></select><conditionalContent name="cc"><case condition="$b"><text>yes $n</text></case><else><text>no $n</text></else></conditionalContent></section>
+    <section name="B"><number name="n">2</number><p name="pr"><repeat name="r" extend="$A.r"/>|<repeat name="r2" extend="$A.r" styleNumber="2"/></p><p name="ps"><select name="s" extend="$A.s"/>|<select name="s2" extend="$A.s" styleNumber="2"/></p><p name="pcc"><conditionalContent name="cc" extend="$A.cc"/>|<conditionalContent name="cc2" extend="$A.cc" styleNumber="2"/></p></section>
+    <section name="D"><number name="n">4</number><p name="p"><repeat copy="$B.r"/>|<repeat copy="$B.r2"/>|<select copy="$B.s"/>|<select copy="$B.s2"/>|<conditionalContent copy="$B.cc"/>|<conditionalContent copy="$B.cc2"/>|</p><p name="qr" copy="$B.pr"/><p name="qs" copy="$B.ps"/><p name="qcc" copy="$B.pcc"/></section>
+    <section name="U"><p name="p"><repeat copy="$B.r"/>|<repeat copy="$B.r2"/>|<select copy="$B.s"/>|<select copy="$B.s2"/>|<conditionalContent copy="$B.cc"/>|<conditionalContent copy="$B.cc2"/>|</p></section>
+expect: { showsOf: [{ name: B.pr, shows: "5 1, 6 1|5 1, 6 1" }, { name: B.ps, shows: "a 1|a 1" }, { name: B.pcc, shows: "no 1|no 1" }, { name: D.p, shows: "5 1, 6 1|5 1, 6 1|a 1|a 1|no 1|no 1|" }, { name: D.qr, shows: "5 1, 6 1|5 1, 6 1" }, { name: D.qs, shows: "a 1|a 1" }, { name: D.qcc, shows: "no 1|no 1" }, { name: U.p, shows: "5 1, 6 1|5 1, 6 1|a 1|a 1|no 1|no 1|" }] }
+steps:
+    - { do: setBoolean, name: A.b, value: true, expect: { showsOf: [{ name: B.pr, shows: "5 1, 6 1|5 1, 6 1" }, { name: B.ps, shows: "a 1|a 1" }, { name: B.pcc, shows: "yes 1|yes 1" }, { name: D.p, shows: "5 1, 6 1|5 1, 6 1|a 1|a 1|yes 1|yes 1|" }, { name: D.qr, shows: "5 1, 6 1|5 1, 6 1" }, { name: D.qs, shows: "a 1|a 1" }, { name: D.qcc, shows: "yes 1|yes 1" }, { name: U.p, shows: "5 1, 6 1|5 1, 6 1|a 1|a 1|yes 1|yes 1|" }] } }
+expectedFailures:
+    cells:
+        ref: "#4953, #4949"
+        reason: "in a copied repeat, select or conditional a reference is to the nearest component of its name where the copy is written, and is an error where none is nearest"
+        fails:
+            - 'after the load: B.pr shows'
+            - 'after the load: B.ps shows'
+            - 'after the load: B.pcc shows'
+            - 'after the load: D.p shows'
+            - 'after the load: D.qr shows'
+            - 'after the load: D.qs shows'
+            - 'after the load: D.qcc shows'
+            - 'after the load: U.p shows'
+            - 'after the load: unexpected error doenet-w0105 at "$n"'
+            - 'after step 1 (setBoolean): B.pr shows'
+            - 'after step 1 (setBoolean): B.ps shows'
+            - 'after step 1 (setBoolean): B.pcc shows'
+            - 'after step 1 (setBoolean): D.p shows'
+            - 'after step 1 (setBoolean): D.qr shows'
+            - 'after step 1 (setBoolean): D.qs shows'
+            - 'after step 1 (setBoolean): D.qcc shows'
+            - 'after step 1 (setBoolean): U.p shows'
+            - 'after step 1 (setBoolean): unexpected error doenet-w0105 at "$n"'
+```
+
+```yaml case
+name: a copy of an extend of a collect keeps the source's referents, also with an attribute on the extend and in a copied paragraph
+doenetML: |
+    <section name="A"><number name="n">1</number><booleanInput name="b"/><group name="g"><text>c $n</text></group><collect name="c" componentType="text" from="$g"/></section>
+    <section name="B"><number name="n">2</number><p name="pc"><collect name="c" extend="$A.c"/>|<collect name="c2" extend="$A.c" styleNumber="2"/></p></section>
+    <section name="D"><number name="n">4</number><p name="p"><collect copy="$B.c"/>|<collect copy="$B.c2"/>|</p><p name="qc" copy="$B.pc"/></section>
+    <section name="U"><p name="p"><collect copy="$B.c"/>|<collect copy="$B.c2"/>|</p></section>
+expect: { showsOf: [{ name: B.pc, shows: "c 1|c 1" }, { name: D.p, shows: "c 1|c 1|" }, { name: D.qc, shows: "c 1|c 1" }, { name: U.p, shows: "c 1|c 1|" }] }
+expectedFailures:
+    cells:
+        ref: "#4954"
+        reason: "the document doesn't load: a copied paragraph holds an extend of a collect"
+        fails:
+            - 'does not load: Error: <collect> needs a ''from'' reference and a ''componentType'''
+```
+
+```yaml case
+name: a copy or an extend of a collect, a sort or a shuffle that a group's extend holds shows that list, a shuffle's copyWithState in its order
+principle: [REFERENCES-1.9, COPIES-1.3]
+doenetML: |
+    <section name="A"><number name="n">1</number><group name="g">
+      <group name="h"><text>c $n</text><text>d</text></group>
+      <collect name="x" componentType="text" from="$h"/>
+      <sort name="s"><number>3</number><number>$n</number></sort>
+      <shuffle name="sh"><number>5</number><number>6</number><number>7</number><number>8</number><number>9</number></shuffle>
+    </group></section>
+    <section name="B"><number name="n">2</number><group name="gB" extend="$A.g"/></section>
+    <section name="D"><number name="n">4</number>
+      <p name="p1"><collect copy="$B.gB.x"/>|<collect copy="$A.g.x"/>|$B.gB.x|<collect extend="$B.gB.x"/>|<collect name="y" copy="$B.gB.x"/>|<collect copy="$y"/>|<collect copy="$B.gB.x" maxNumber="1"/></p>
+      <p name="p2"><sort copy="$B.gB.s"/>|<sort extend="$B.gB.s"/></p>
+      <p name="p3">$B.gB.sh</p><p name="p4"><shuffle copyWithState="$B.gB.sh"/></p><p name="p5"><shuffle extend="$B.gB.sh"/></p><p name="p6">$A.g.sh</p>
+    </section>
+    <section name="U"><p name="p1"><collect copy="$B.gB.x"/>|<collect extend="$B.gB.x"/></p></section>
+expect:
+    showsOf:
+        - { name: D.p1, shows: "c 1, d|c 1, d|c 1, d|c 1, d|c 1, d|c 1, d|c 1" }
+        - { name: D.p2, shows: "1, 3|1, 3" }
+        - { name: D.p3, shows: "«a»" }
+        - { name: D.p4, shows: "«a»" }
+        - { name: D.p5, shows: "«a»" }
+        - { name: D.p6, shows: "«a»" }
+        - { name: U.p1, shows: "c 1, d|c 1, d" }
+expectedFailures:
+    cells:
+        ref: "#4755"
+        reason: "a copy or an extend of a collect is refused, as if it had no from and no componentType"
+        fails:
+            - 'after the load: D.p1 shows'
+            - 'after the load: U.p1 shows'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$A.g.x\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$B.gB.x\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect name=\"y\" copy=\"$B.gB.x\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$y\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\" maxNumber=\"1\"/>"'
+```
+
+```yaml case
+name: a copy and an extend of a collect that a group's extend holds follow what it collects as that grows, empties and comes back
+doenetML: |
+    <mathInput name="mi" prefill="2"/>
+    <section name="A"><group name="g">
+      <group name="h"><repeatForSequence length="$mi" valueName="v"><text>t$v</text></repeatForSequence></group>
+      <collect name="x" componentType="text" from="$h"/>
+    </group></section>
+    <section name="B"><group name="gB" extend="$A.g"/></section>
+    <p name="p"><collect copy="$B.gB.x"/>|<collect copy="$B.gB.x" maxNumber="1"/>|<collect extend="$B.gB.x"/></p>
+expect: { showsOf: [{ name: p, shows: "t1, t2|t1|t1, t2" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "t1, t2, t3|t1|t1, t2, t3" }] } }
+    - { do: typeMath, name: mi, value: "0", expect: { showsOf: [{ name: p, shows: "||" }] } }
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "t1|t1|t1" }] } }
+expectedFailures:
+    cells:
+        ref: "#4755"
+        reason: "a copy or an extend of a collect is refused, as if it had no from and no componentType"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\" maxNumber=\"1\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$B.gB.x\"/>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\" maxNumber=\"1\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-bad-collect at "<collect extend=\"$B.gB.x\"/>"'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\" maxNumber=\"1\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-bad-collect at "<collect extend=\"$B.gB.x\"/>"'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 3 (typeMath): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\" maxNumber=\"1\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-bad-collect at "<collect extend=\"$B.gB.x\"/>"'
+```
+
+```yaml case
+name: an extend of a module has the module's attributes, and a copy of what it holds, or of the extend, keeps them and the source's referents
+principle: PLACEMENT-1.3
+doenetML: |
+    <section name="A"><number name="n">1</number><module name="m"><moduleAttributes><number name="a">10</number></moduleAttributes><p name="p">$a $n</p></module></section>
+    <section name="B"><number name="n">2</number><number name="a">20</number><module name="mc" copy="$A.m" a="30"/><module name="me" extend="$mc"/><module name="me2" extend="$A.m"/></section>
+    <section name="C"><number name="n">3</number><number name="a">21</number><p name="pc" copy="$B.me.p"/><p name="pc2" copy="$B.me2.p"/><p name="pa">$B.me.a $B.me2.a <number extend="$B.me.a"/></p><module name="mce" copy="$B.me" a="40"/></section>
+expect:
+    showsOf:
+        - { name: B.me.p, shows: "30 1" }
+        - { name: B.me2.p, shows: "10 1" }
+        - { name: C.pc, shows: "30 1" }
+        - { name: C.pc2, shows: "10 1" }
+        - { name: C.pa, shows: "30 10 30" }
+        - { name: C.mce.p, shows: "40 1" }
+expectedFailures:
+    cells:
+        ref: "#4956"
+        reason: "a copy of an extend of a module ignores the attribute written on it"
+        fails:
+            - 'after the load: C.mce.p shows'
+```
+
+```yaml case
+name: a copy, a copyWithState and an extend of a collect hold the inputs collected, and what is typed in any of them reaches the source, through a reload
+principle: [REFERENCES-1.9, SAVING-2.2]
+doenetML: |
+    <section name="s"><mathInput name="i"/></section>
+    <collect name="col" componentType="mathInput" from="$s"/>
+    <p name="p"><collect copy="$col" name="c"/>|<collect copyWithState="$col" name="w"/>|<collect extend="$col" name="e"/></p>
+expect: { shows: "[] [] []|[]|[]" }
+steps:
+    - { do: typeMath, name: "c[1]", value: "x+1", expect: { shows: "[x+1] [x+1] [x+1]|[x+1]|[x+1]" } }
+    - { do: typeMath, name: "w[1]", value: "z", expect: { shows: "[z] [z] [z]|[z]|[z]" } }
+    - { do: typeMath, name: "e[1]", value: "y", expect: { shows: "[y] [y] [y]|[y]|[y]" } }
+    - { do: reload, expect: { shows: "[y] [y] [y]|[y]|[y]" } }
+expectedFailures:
+    cells:
+        ref: "#4755"
+        reason: "a copy or an extend of a collect is refused, as if it had no from and no componentType, so nothing can be typed in them"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$col\" name=\"c\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copyWithState=\"$col\" name=\"w\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$col\" name=\"e\"/>"'
+            - 'after step 1 (typeMath): Error: "c[1]" does not resolve: notFound'
 ```
 
 ### COPIES-1.7: to start from another component's current value, use `initialValue` or copy its value
@@ -3617,6 +4489,49 @@ expect:
         - { level: error, marks: <point copy="$t"/>, code: doenet-e0065 }
 ```
 
+```yaml case
+name: a point copied with state from a math that is no tuple is missing, with an info, and stays so when the math becomes one, through a reload
+principle: [REFERENCES-2.2, COPIES-1.2]
+doenetML: |
+    <math name="m">x</math><mathInput name="mi" bindValueTo="$m"/><booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b"><math>(3,4)</math></case><else><math>hi</math></else></conditionalContent>
+    <p name="p"><point copyWithState="$m"/>|<point copyWithState="$cc"/></p>
+expect: &e { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: <point copyWithState="$m"/> }, { level: info, marks: <point copyWithState="$cc"/> }] }
+steps:
+    - { do: typeMath, name: mi, value: "(7,8)", expect: *e }
+    - { do: setBoolean, name: b, value: true, expect: *e }
+    - { do: reload, expect: *e }
+expectedFailures:
+    cells:
+        ref: "#4957"
+        reason: "the info is at the reference, not at the tag that is missing"
+        fails:
+            - 'after the load: no info at "<point copyWithState=\"$m\"/>"'
+            - 'after the load: no info at "<point copyWithState=\"$cc\"/>"'
+            - 'after the load: unexpected info doenet-i0053 at "$m"'
+            - 'after the load: unexpected info doenet-i0053 at "$cc"'
+            - 'after step 1 (typeMath): no info at "<point copyWithState=\"$m\"/>"'
+            - 'after step 1 (typeMath): no info at "<point copyWithState=\"$cc\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0053 at "$m"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0053 at "$cc"'
+            - 'after step 2 (setBoolean): no info at "<point copyWithState=\"$m\"/>"'
+            - 'after step 2 (setBoolean): no info at "<point copyWithState=\"$cc\"/>"'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0053 at "$m"'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0053 at "$cc"'
+            - 'after step 3 (reload): no info at "<point copyWithState=\"$m\"/>"'
+            - 'after step 3 (reload): no info at "<point copyWithState=\"$cc\"/>"'
+            - 'after step 3 (reload): unexpected info doenet-i0053 at "$m"'
+            - 'after step 3 (reload): unexpected info doenet-i0053 at "$cc"'
+    js:
+        ref: "#3235"
+        reason: "a missing point's text is that of an empty point, (0, 0)"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 3 (reload): p shows'
+```
+
 ### COPIES-2.3: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has an alternative spelling (`displayDigits`/`displayDecimals`,
@@ -3740,6 +4655,19 @@ expectedFailures:
             - 'after the load: q shows'
             - 'after step 3 (load): q shows'
             - 'after step 3 (load): unexpected error cells-unknown-prop at "$c.numItems"'
+```
+
+```yaml case
+name: a conditional copied from one that each case of another names is an error at load, by copy or copyWithState, the same after the case changes and a reload
+principle: REFERENCES-2.2
+doenetML: |
+    <booleanInput name="a" prefill="true"/><booleanInput name="b" prefill="true"/>
+    <conditionalContent name="o"><case condition="$a"><conditionalContent name="i"><case condition="$b"><p name="p">one</p></case><else><p name="p">two</p></else></conditionalContent></case><else><conditionalContent name="i"><case condition="$b"><p name="p">e1</p></case><else><p name="p">e2</p></else></conditionalContent></else></conditionalContent>
+    <p name="q"><conditionalContent copy="$o.i"/>|<conditionalContent copyWithState="$o.i"/></p>
+expect: { shows: "[true] [true] one ⟦⟧|⟦⟧", diagnostics: &d [{ level: error, marks: <conditionalContent copy="$o.i"/> }, { level: error, marks: <conditionalContent copyWithState="$o.i"/> }] }
+steps:
+    - { do: setBoolean, name: a, value: false, expect: { shows: "[false] [true] e1 ⟦⟧|⟦⟧", diagnostics: *d } }
+    - { do: reload, expect: { shows: "[false] [true] e1 ⟦⟧|⟦⟧", diagnostics: *d } }
 ```
 
 ## Tier 3

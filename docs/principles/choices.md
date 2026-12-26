@@ -5682,6 +5682,32 @@ steps:
               - { level: error, marks: '$s[1].x', code: doenet-e0095 }
 ```
 
+```yaml case
+name: a text copied from a name in a group in a case that the else's group lacks is an error, the same after the case changes and a reload
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$n = 1"><group name="g"><text name="x">one</text> <text name="y">only one</text></group></case><else><group name="g"><text name="x">other</text></group></else></conditionalContent>
+    <p name="q"><text copy="$cc.y"/></p>
+expect: &e { showsOf: [{ name: q, shows: "＿ ⟦⟧" }], diagnostics: [{ level: error, marks: $cc.y, code: doenet-e0093 }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: *e }
+    - { do: reload, expect: *e }
+expectedFailures:
+    js:
+        ref: "#3886, #2674"
+        reason: "the error is at the whole tag, not at the reference, and only its box is shown, without the blank"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "$cc.y"'
+            - 'after the load: unexpected error doenet-e0093 at "<text copy=\"$cc.y\"/>"'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 1 (typeMath): no error at "$cc.y"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0093 at "<text copy=\"$cc.y\"/>"'
+            - 'after step 2 (reload): q shows'
+            - 'after step 2 (reload): no error at "$cc.y"'
+            - 'after step 2 (reload): unexpected error doenet-e0093 at "<text copy=\"$cc.y\"/>"'
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with
