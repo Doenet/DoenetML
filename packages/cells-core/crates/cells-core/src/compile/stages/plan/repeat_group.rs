@@ -64,7 +64,7 @@ impl Planning<'_> {
 
     /// The one repeat-like element with a body of its own that `<group>`
     /// `g` of template `t` holds, beside blank text and a `<setup>`.
-    fn group_of_one_repeat(&self, t: TemplateId, g: ElemId) -> Option<ElemId> {
+    pub(super) fn group_of_one_repeat(&self, t: TemplateId, g: ElemId) -> Option<ElemId> {
         let mut one = None;
         for c in &self.rd.referent_row(t, g).children {
             match *c {
@@ -76,10 +76,9 @@ impl Planning<'_> {
         }
         let x = one?;
         let ty = self.rd.referent_row(t, x).component_type;
-        let has_body = self
-            .rd
-            .body_rows(t, x)
-            .is_some_and(|(_, rows)| rows.iter().any(|r| r.node != NodeId::NONE));
+        let has_body = self.rd.one_per_iteration(t, x).is_some()
+            || (self.rd.body_rows(t, x))
+                .is_some_and(|(_, rows)| rows.iter().any(|r| r.node != NodeId::NONE));
         (matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. })) && has_body).then_some(x)
     }
 
@@ -247,6 +246,6 @@ impl Planning<'_> {
 
 /// Whether row `el` is a `<group>` that is no choice: a container whose
 /// children are its items.
-fn is_plain_group(el: &Elem) -> bool {
+pub(super) fn is_plain_group(el: &Elem) -> bool {
     el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)
 }
