@@ -191,7 +191,8 @@ pub(crate) struct TemplateOp {
     /// A lowered math's expression, made only while its value, the
     /// operator's first input before the leaves, is missing (ADR 0046).
     pub(crate) blank: bool,
-    /// The text is one reference alone: it writes nothing through.
+    /// The text is one reference alone, no [`SymText::Piece`]: it writes
+    /// nothing through.
     pub(crate) lone: bool,
 }
 
@@ -1174,7 +1175,7 @@ impl<'c> Stamp<'c> {
                     let tpl = &self.c.plans.templates[t.index()];
                     for k in &tpl.row(e).children {
                         if let Child::Elem(x) = *k
-                            && tpl.row(x).value
+                            && tpl.row(x).is_value()
                         {
                             parent.insert(Comp::Elem(t, x), at[&c]);
                         }
@@ -2477,7 +2478,7 @@ impl<'c> Stamp<'c> {
                     let drawn: Vec<Child> = row
                         .children
                         .iter()
-                        .filter(|k| !matches!(**k, Child::Elem(x) if tpl.row(x).value))
+                        .filter(|k| !matches!(**k, Child::Elem(x) if tpl.row(x).is_value()))
                         .cloned()
                         .collect();
                     self.child_comps(t, &drawn)

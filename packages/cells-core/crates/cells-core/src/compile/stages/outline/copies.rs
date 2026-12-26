@@ -387,10 +387,12 @@ impl Outlining<'_> {
                 }
             }
         };
-        // A copy of an extend of a list copies the list (COPIES-2.1).
+        // A copy of an extend of a list copies the list (COPIES-2.1), and
+        // one of an extend of a choice input its choices.
+        let ty = self.outlined(t).elems[e.index()].component_type;
         let (rt, r) = match r != ROOT_SCOPE
             && self.outlined(t).elems[e.index()].copy.unlinked()
-            && (self.outlined(t).elems[e.index()].component_type).lists_entries()
+            && (ty.lists_entries() || crate::components::is_choice_input(ty))
         {
             true => self.list_extended(rt, r),
             false => (rt, r),
@@ -536,8 +538,8 @@ impl Outlining<'_> {
     fn group_made_a_choice(&self, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         matches!(el.body, Body::Choice(_))
-            && el.source != NodeId::NONE
-            && el.source != el.node
+            && el.source() != NodeId::NONE
+            && el.source() != el.node
             && el.node != NodeId::NONE
             && self.dast.kind(el.node) == NodeKind::Element
             && self.dast.str(el.node) == "group"
@@ -1399,7 +1401,7 @@ impl Outlining<'_> {
                     // #3868) is rebuilt again from the same DoenetML.
                     let rebuilt = repeat
                         && super::repeat_copies::rebuilt_on_copy(component_type)
-                        && (el.extend.is_none() || el.source != NodeId::NONE);
+                        && (el.extend.is_none() || el.source() != NodeId::NONE);
                     // A choice's cases are its body, not its children: a
                     // conditional is rebuilt where its clone stands, as a
                     // repeat is (#3839); a select would draw again.
@@ -1462,7 +1464,7 @@ impl Outlining<'_> {
                         el.extend = Some(ep);
                         el.cloned = true;
                         el.copy = copy;
-                        el.source = written;
+                        el.set_source(written);
                     }
                     self.work.clones.of.insert((t, ne), ((ft, c), root));
                     self.work
@@ -1513,7 +1515,7 @@ impl Outlining<'_> {
                         {
                             let el = &mut self.outlined_mut(t).elems[ne.index()];
                             el.cloned = false;
-                            el.source = source;
+                            el.set_source(source);
                             el.body = collect_body;
                         }
                         self.work.clones.of.remove(&(t, ne));
@@ -1527,7 +1529,7 @@ impl Outlining<'_> {
                         {
                             let el = &mut self.outlined_mut(t).elems[ne.index()];
                             el.cloned = false;
-                            el.source = source;
+                            el.set_source(source);
                             el.extend = None;
                         }
                         self.work.clones.of.remove(&(t, ne));
@@ -1560,10 +1562,22 @@ impl Outlining<'_> {
                         {
                             let el = &mut self.outlined_mut(t).elems[ne.index()];
                             el.cloned = false;
-                            el.source = source;
+                            el.set_source(source);
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
+                        // One that shows an award's feedback has no cases
+                        // written: the clone shows the same.
+                        let shown = (self.outlined(ft).elems[c.index()].extend)
+                            .filter(|q| !copy.unlinked() && self.ar.refs[q.index()].prop.is_some());
+                        if let Some(q) = shown {
+                            let rd = Reader::new(self.dast, &self.settled);
+                            let q = path.map_or(q, |p| rd.rebase_ref_through(&mut self.ar, p, q));
+                            self.add_prop_choice(t, ne, q)?;
+                            self.work.to_plan.push((t, ne));
+                            out.push(Child::Elem(ne));
+                            continue;
+                        }
                         self.add_choice_again(t, ne, source, (ft, c), ep)?;
                         // An extend's cases' components are its original's
                         // (ADR 0140 decision 3, #3868).
@@ -1573,6 +1587,14 @@ impl Outlining<'_> {
                         {
                             self.link_rebuilt_branches(ep, own, src);
                         }
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
+                    }
+                    // One whose content its module's attribute writes is
+                    // none of its original's (ADR 0117).
+                    if self.add_given_children(t, ne) {
+                        self.work.clones.of.remove(&(t, ne));
                         self.work.to_plan.push((t, ne));
                         out.push(Child::Elem(ne));
                         continue;
@@ -1597,8 +1619,11 @@ impl Outlining<'_> {
                     if self.outlined(t).elems[root.index()].copy.unlinked() || ft != t =>
                 {
                     let RefChild {
-                        node, has_index, ..
+                        node,
+                        has_index,
+                        owner: written_in,
                     } = self.outlined(ft).ref_children[id.index()];
+                    let through = self.extends_between(ft, from, written_in);
                     let tpl = self.outlined_mut(t);
                     let nid = RefChildId::from_index(tpl.ref_children.len());
                     tpl.ref_children.push(RefChild {
@@ -1611,12 +1636,45 @@ impl Outlining<'_> {
                         .clones
                         .ref_children
                         .insert((t, nid), ((ft, id), root));
+                    if !through.is_empty() {
+                        (self.work.clones.ref_children_through).insert((t, nid), through);
+                    }
                     out.push(Child::Macro(nid));
                 }
                 other => out.push(other),
             }
         }
         Ok(out)
+    }
+
+    /// The extends in template `t` through which element `at` holds a `$ref`
+    /// child written in `owner`, the nearest first: an extend holds its
+    /// referent's child itself. None when `at` is `owner`.
+    fn extends_between(&self, t: TemplateId, at: ElemId, owner: Option<ElemId>) -> Vec<ElemId> {
+        let clones = &self.work.clones;
+        let mut through = Vec::new();
+        let mut at = at;
+        while at != ROOT_SCOPE && Some(at) != owner {
+            let (extend, original) = match clones.of.get(&(t, at)) {
+                Some(&((ft, original), root)) if ft == t => (root, original),
+                Some(_) => break,
+                None => {
+                    let referent = (self.outlined(t).elems[at.index()].extend)
+                        .and_then(|p| self.rd().plan_elem_target(&self.ar, t, p));
+                    match referent {
+                        Some(r) if r != at => (at, r),
+                        _ => break,
+                    }
+                }
+            };
+            if clones.maps.get(&(t, extend)).is_none_or(|m| m.unlinked) || through.contains(&extend)
+            {
+                break;
+            }
+            through.push(extend);
+            at = original;
+        }
+        through
     }
 
     /// The text element `re` of template `rt` holds, written in the source
@@ -2330,6 +2388,13 @@ impl Outlining<'_> {
                 r.hops = 0;
                 self.outlined_mut(t).elems[e.index()].extend = Some(p);
                 return Ok(Some(p));
+            }
+            // Choices of maths and of texts together are texts (TYPES-2.1,
+            // COPIES-1.10).
+            if let Some(ty) = crate::components::of_both(rt, component_type) {
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.component_type = ty;
+                el.planned_as = ty;
             }
             let made = crate::components::types::extend_as(rt, component_type, &referent);
             if matches!(

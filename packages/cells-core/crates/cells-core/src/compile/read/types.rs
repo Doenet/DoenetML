@@ -52,7 +52,7 @@ impl SourceReader<'_> {
     fn written_node(&self, ar: &Arenas, mut t: TemplateId, mut e: ElemId) -> Option<NodeId> {
         for _ in 0..16 {
             let el = self.elem(t, e);
-            if let Some(n) = [el.node, el.source]
+            if let Some(n) = [el.node, el.source()]
                 .into_iter()
                 .find(|&n| n != NodeId::NONE)
             {

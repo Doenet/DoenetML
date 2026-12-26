@@ -207,9 +207,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0013; the maintainer's decision). The value is not covered by it: a <point> from a <mathInput> whose value turns into no pair is drawn with NaN coordinates (#3163)"
+        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0013; the maintainer's decision)."
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<point name=\"P\" extend=\"$mi\"/>"'
 ```
 
@@ -322,12 +321,6 @@ expectedFailures:
         ref: "#3235, #4473"
         reason: "the flat document shows the missing point as (0, 0), and a text holding its coordinate shows 0"
         fails:
-            - "after the load: p shows"
-    cells:
-        ref: "#4480"
-        reason: "a point from a math input is refused"
-        fails:
-            - 'after the load: no info at "<point name=\"P\" extend=\"$mi\"/>"'
             - "after the load: p shows"
 ```
 

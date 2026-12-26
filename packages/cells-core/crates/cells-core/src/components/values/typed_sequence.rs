@@ -92,10 +92,13 @@ impl crate::components::ComponentType {
     }
 
     /// Whether a copy of one of type `self` may be one of type `other`:
-    /// the same, or both a `<repeatForSequence>`, which the attributes a
-    /// copy writes lay out another way. Its planner gives every port.
+    /// the same, both a `<repeatForSequence>`, which the attributes a
+    /// copy writes lay out another way, or both a choice input, which the
+    /// choices a copy adds make one of texts (#4426). Its planner gives
+    /// every port.
     pub(crate) fn same_tag_as(self, other: Self) -> bool {
-        self == other || self.repeats_sequence() && other.repeats_sequence()
+        crate::components::one_tag(self, other)
+            || self.repeats_sequence() && other.repeats_sequence()
     }
 
     /// Whether this is the `<repeatForSequence>` whose values are counted

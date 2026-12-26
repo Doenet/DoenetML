@@ -1781,11 +1781,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::Spreadsheet], "rowHeaders", "true"),
     echo(&[ComponentType::Spreadsheet], "fixedRowsTop", "0"),
     echo(&[ComponentType::Spreadsheet], "fixedColumnsLeft", "0"),
-    echo(
-        &[ComponentType::SubsetOfRealsInput, ComponentType::TextInput],
-        "prefill",
-        "",
-    ),
+    echo(&[ComponentType::SubsetOfRealsInput], "prefill", ""),
     // The layer it is drawn on, 0 by default (a legend's 1): a graphical
     // object's an integer, 0 where what is written is no number; a value's
     // a number. The view keeps sending the attribute as written.
