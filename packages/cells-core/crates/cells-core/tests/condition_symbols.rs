@@ -7,6 +7,7 @@ use common::text;
 
 #[test]
 fn symbols_and_factorials_are_read_in_conditions() {
+    let escaped = |c: &str| c.replace('<', "&lt;");
     for (condition, holds) in [
         ("$n ≥ 3", true),
         ("$n ≤ 2", false),
@@ -28,12 +29,30 @@ fn symbols_and_factorials_are_read_in_conditions() {
         ("$b and !$b", false),
         ("!$n! = 6", false),
         ("!($n = 2)", true),
+        ("|$n| = 3", true),
+        ("|$n - 5| > 1", true),
+        ("|$n - 5| > 2", false),
+        ("|-$n|+1 = 4", true),
+        ("|$n| = 4 or |$n - 5| = 2", true),
+        ("|$n| = 4 || |$n - 5| = 2", true),
+        ("($n = 4 | $n = 3)", true),
+        ("|1 + |1 - $n|| = 3", true),
+        ("$n · 2 = 6", true),
+        ("$n × 2 = 7", false),
+        ("$b ∧ $n = 3", true),
+        ("$n = 4 ∨ $b", true),
+        ("¬$b", false),
     ] {
         let src = format!(
-            r#"<setup><number name="n">3</number><text name="t">hi</text><boolean name="b">true</boolean></setup><p name="p"><boolean>{condition}</boolean></p>"#
+            r#"<setup><number name="n">3</number><text name="t">hi</text><boolean name="b">true</boolean></setup><p name="p"><boolean>{condition}</boolean>|<conditionalContent condition="{condition}">yes</conditionalContent></p>"#,
+            condition = escaped(condition)
         );
         for doc in [load(&src).unwrap(), load_unpruned(&src).unwrap()] {
-            assert_eq!(text(&doc, "p"), holds.to_string(), "{condition}");
+            assert_eq!(
+                text(&doc, "p"),
+                if holds { "true|yes" } else { "false|" },
+                "{condition}"
+            );
             assert!(
                 doc.diagnostics().is_empty(),
                 "{condition}: {:?}",

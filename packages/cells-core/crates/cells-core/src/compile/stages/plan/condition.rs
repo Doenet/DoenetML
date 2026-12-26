@@ -200,7 +200,10 @@ impl<'a> Planning<'a> {
         let was = std::mem::replace(&mut self.ar.booleans_in_math, true);
         let r = self.rd.math_tokens(&mut self.ar, t, scope, nodes);
         self.ar.booleans_in_math = was;
-        r
+        r.map(|(mut toks, src)| {
+            expr::absolute_bars(&mut toks);
+            (toks, src)
+        })
     }
 
     /// What each reference among `toks` reads, where the templates tell.
@@ -1062,7 +1065,7 @@ impl<'a> Planning<'a> {
         if let Some(port) = self.plan_text_condition(t, scope, nodes, compare, wiring)? {
             return Ok(port);
         }
-        let unread: Result<Port> = match self.condition_tokens(t, scope, nodes) {
+        match self.condition_tokens(t, scope, nodes) {
             Ok((toks, src)) => {
                 let (unordered, unordered_by_value) = match compare.ordered {
                     true => Default::default(),
@@ -1084,24 +1087,12 @@ impl<'a> Planning<'a> {
                     kinds,
                     counting: false,
                 };
-                let read = p.or(self, wiring).and_then(|port| match toks.get(p.pos) {
-                    None => Ok(port),
-                    Some(tok) => Err(p.err(format!("unexpected {tok:?}"))),
-                });
-                match read {
-                    // `|` is read as `or`; where that fails, the bars may be
-                    // an absolute value's (`|$m| = 3`), the engine's to read.
-                    Err(Error::BadMath { text, reason })
-                        if toks.iter().any(|t| matches!(t, Token::Op('|'))) =>
-                    {
-                        Err(Error::BadMath { text, reason })
-                    }
-                    other => return other,
+                let port = p.or(self, wiring)?;
+                if p.pos != toks.len() {
+                    return Err(p.err(format!("unexpected {:?}", toks[p.pos])));
                 }
+                Ok(port)
             }
-            Err(e) => Err(e),
-        };
-        match unread {
             Err(Error::BadMath { text, reason }) => {
                 let sym = self.sym_spelling(t, scope, nodes)?;
                 let Some((lhs, rhs, negate)) = split_equality(&sym) else {
@@ -1116,7 +1107,7 @@ impl<'a> Planning<'a> {
                     eq
                 })
             }
-            other => other,
+            Err(e) => Err(e),
         }
     }
 
