@@ -603,3 +603,45 @@ fn an_entry_of_a_simplified_tuple_is_simplified() {
         assert_eq!(text(&doc, "p"), shown, "{typed}");
     }
 }
+
+/// The same number entered another way is shown the new way: `0.5` over
+/// `1/2`, in a point's coordinate, a math and a tuple's entry; and a double
+/// negative stays one in a tuple's entry, as in a math.
+#[test]
+fn a_number_entered_another_way_is_shown_that_way() {
+    let entered = |source: &str, entries: &[(&str, &str)]| {
+        let mut doc = load(source).unwrap();
+        let i = doc.resolve_path("i").unwrap();
+        for &(latex, shown) in entries {
+            // As a viewer types it: the edit, then Enter.
+            let h = doc.parse_math_latex_for(i, latex).unwrap();
+            doc.act(i, "updateImmediateValue", &[h]);
+            doc.act(i, "updateValue", &[]);
+            assert_eq!(text(&doc, "p"), shown, "{latex} in {source}");
+        }
+        let mut again = load(source).unwrap();
+        again.restore_state(&doc.save_state()).unwrap();
+        assert_eq!(text(&again, "p"), text(&doc, "p"), "{source}, restored");
+    };
+    entered(
+        r#"<graph><point name="P">(3,2)</point></graph><mathInput name="i">$P.x</mathInput><p name="p">$P|$P.x|<number>$P.x</number></p>"#,
+        &[
+            (r"\frac{2}{4}", "(1/2, 2)|1/2|0.5"),
+            ("0.5", "(0.5, 2)|0.5|0.5"),
+            (r"\frac{1}{2}", "(1/2, 2)|1/2|0.5"),
+            ("0.5", "(0.5, 2)|0.5|0.5"),
+        ],
+    );
+    entered(
+        r#"<math name="m">3</math><mathInput name="i">$m</mathInput><p name="p">$m</p>"#,
+        &[(r"\frac{2}{4}", "2/4"), ("0.5", "0.5"), ("-(-2)", "-(-2)")],
+    );
+    entered(
+        r#"<math name="m">(3,2)</math><mathInput name="i">$m.x</mathInput><p name="p">$m|$m.x</p>"#,
+        &[
+            (r"\frac{2}{4}", "(2/4, 2)|2/4"),
+            ("0.5", "(0.5, 2)|0.5"),
+            ("-(-2)", "(-(-2), 2)|-(-2)"),
+        ],
+    );
+}

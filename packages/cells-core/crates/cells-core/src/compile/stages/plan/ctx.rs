@@ -4285,9 +4285,9 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether reference `p` names a `<group>` holding several components,
-    /// kept whole where components are listed (LISTS-2.5, LISTS-2.11).
-    pub(crate) fn names_group_of_several(&self, p: RefId) -> bool {
-        self.p.names_group_of_several(self.t, p)
+    /// or one a value can't be read of, kept whole where components are listed (LISTS-2.5, LISTS-2.11).
+    pub(crate) fn names_group_kept(&self, p: RefId) -> bool {
+        self.p.names_group_kept(self.t, p)
     }
 
     /// How many components the `<group>` of several reference `p` names,
@@ -7362,9 +7362,14 @@ impl<'a> PlanCtx<'_, 'a> {
                 let scope = self.p.rd.child_scope(t, e);
                 let node = self.p.rd.ref_children(t)[id.index()].node;
                 let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
-                if self.p.ar.refs[p.index()].prop.is_some()
-                    || !self.reference_type(p)?.is_some_and(holds_math)
-                {
+                let plan = &self.p.ar.refs[p.index()];
+                // A property or an entry that is one math (`$P.x`, `$l[1]`)
+                // too, a selection of one, and a point, its coordinates.
+                let whole = plan.prop.is_none() && plan.entries.is_empty();
+                let one = whole && self.reference_type(p)?.is_some_and(holds_math)
+                    || matches!(self.ref_kind(p), Some(ValueKind::Math | ValueKind::Number))
+                        && self.list_as_one_value(p).is_none();
+                if !one && self.ref_kind(p) != Some(ValueKind::Point) {
                     return Ok(None);
                 }
                 p

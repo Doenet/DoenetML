@@ -283,8 +283,7 @@ fn a_choice_in_a_when_is_what_it_shows() {
 
 /// Responses of two types whose places a select or a repeat leaves to the
 /// run are an error where they are read together (TYPES-2.3); a conditional
-/// with an else fixes them. An award in a conditional in an answer is still
-/// refused, not ignored.
+/// with an else fixes them.
 #[test]
 fn marked_responses_of_two_types_are_undecided_after_a_select_or_a_repeat() {
     let select = "<select><option><text isResponse>t</text></option><option><text isResponse>t</text></option></select> = t";
@@ -319,8 +318,21 @@ fn marked_responses_of_two_types_are_undecided_after_a_select_or_a_repeat() {
             doc.diagnostics()
         );
     }
-    let doc = load(r#"<answer name="a"><conditionalContent condition="true"><award><math>1</math></award></conditionalContent></answer>"#).unwrap();
-    assert!((doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"));
+}
+
+/// An award a conditional in an answer holds is the answer's while its case
+/// is shown (#3709).
+#[test]
+fn an_award_in_a_conditional_is_the_answers_while_shown() {
+    for (b, credit) in [("true", "1"), ("false", "0")] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="{b}"/><answer name="a"><mathInput name="mi" prefill="1"/><conditionalContent condition="$b"><award><math>1</math></award></conditionalContent></answer><p name="p">$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), credit, "{b}");
+    }
 }
 
 /// The input an answer's conditional holds, one in each case: what is in
