@@ -135,7 +135,7 @@ spec! {
                   <angle name="d" extend="$s"/><angle name="e">$m</angle>"#;
         expect {
             "a.radiansExpr" = "＿", "a.degreesExpr" = "＿", "b.radiansExpr" = "＿", "c.radiansExpr" = "＿",
-            "d.radiansExpr" = "1 (x + 1)", "e.radiansExpr" = "(1, 2)",
+            "d.radiansExpr" = "x + 1", "e.radiansExpr" = "(1, 2)",
         }
         diagnostics["doenet-i0053", "doenet-i0053", "doenet-i0053"]
     }

@@ -937,10 +937,9 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
         return ExtendAs::Copy;
     }
     // A choice input of maths and one of texts are one tag, which
-    // outlining settles by its choices (#3731): one made from the other,
-    // with choices of its own, isn't made yet (#4426).
-    if super::is_choice_input(from) && super::is_choice_input(to) {
-        return ExtendAs::NotBuilt;
+    // outlining settles by its choices (#3731).
+    if super::one_tag(from, to) {
+        return ExtendAs::Copy;
     }
     let (Some(have), Some(want)) = (AuthorType::of(from), AuthorType::of(to)) else {
         return ExtendAs::Copy;

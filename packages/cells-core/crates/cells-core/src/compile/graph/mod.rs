@@ -191,7 +191,8 @@ pub(crate) struct TemplateOp {
     /// A lowered math's expression, made only while its value, the
     /// operator's first input before the leaves, is missing (ADR 0046).
     pub(crate) blank: bool,
-    /// The text is one reference alone: it writes nothing through.
+    /// The text is one reference alone, no [`SymText::Piece`]: it writes
+    /// nothing through.
     pub(crate) lone: bool,
 }
 
@@ -2497,6 +2498,24 @@ impl<'c> Stamp<'c> {
         let mut all = self.root_children(t);
         all.retain(|&c| !self.component_type(c).is_aside());
         all
+    }
+
+    /// Whether the wrapper `c`, a case of it for a conditional, holds text,
+    /// which its component's value alone would leave out (`2<math>x</math>`).
+    fn holds_text_beside(&self, c: Comp) -> bool {
+        let plans = &self.c.plans;
+        let Comp::Elem(t, e) = c else { return false };
+        let row = plans.templates[t.index()].row(e);
+        let text = |held: &[Child]| {
+            held.iter().any(
+                |k| matches!(k, Child::Text(s) if !self.c.dast.strings.get(*s).trim().is_empty()),
+            )
+        };
+        match row.body {
+            Body::Choice(cid) => (plans.choices[cid.index()].branches.iter())
+                .any(|b| text(&plans.templates[b.index()].children)),
+            _ => text(&row.children),
+        }
     }
 
     /// Component `c`'s children but the setups, which are no components of

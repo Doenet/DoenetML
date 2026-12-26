@@ -68,6 +68,13 @@ component! {
 /// `Document::linked` reads.
 pub(crate) const FOR_OBJECT: u16 = attr::forObject.index() as u16;
 
+/// Whether attribute `attr` of a `ty` says which object a label is for. One
+/// for an object that isn't there (`$r[3]` of a repeat of two) is linked to
+/// itself, which is drawn as no object.
+pub(crate) fn is_for_object(ty: crate::components::ComponentType, attr: u16) -> bool {
+    ty == crate::components::ComponentType::Label && attr == FOR_OBJECT
+}
+
 /// Whether attribute `name` of a component of type `ty` names the input it
 /// labels (a label's `for`), which planning checks names one (#4128).
 pub(crate) fn labels_by(ty: crate::components::ComponentType, name: &str) -> bool {

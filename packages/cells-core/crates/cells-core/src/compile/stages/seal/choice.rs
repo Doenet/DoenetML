@@ -549,7 +549,19 @@ impl Seal<'_> {
     /// typed list's, a repeat's iteration's one component's, a select of
     /// several's options' one component's, joined. None for what is no
     /// collection.
-    fn collection_item(&self, mut t: TemplateId, mut x: ElemId) -> Option<ComponentType> {
+    fn collection_item(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+        self.collection_item_within(t, x, 16)
+    }
+
+    /// [`Self::collection_item`], through at most `depth` choices: one
+    /// whose option names it (`<option><group>$s</group></option>`) is a
+    /// collection of nothing, its loop reported where it is checked.
+    fn collection_item_within(
+        &self,
+        mut t: TemplateId,
+        mut x: ElemId,
+        depth: u32,
+    ) -> Option<ComponentType> {
         // A group of one component, or of one `$ref` to an element
         // (`<group>$ml</group>`): the collection it holds or names (ADR
         // 0143, decision 2).
@@ -611,7 +623,9 @@ impl Seal<'_> {
                     .branches
                     .iter()
                     .map(|&o| match one_each {
-                        true => (self.one_shown(o)).and_then(|(b, y)| self.collection_item(b, y)),
+                        true => (self.one_shown(o))
+                            .filter(|_| depth > 0)
+                            .and_then(|(b, y)| self.collection_item_within(b, y, depth - 1)),
                         false => one(o),
                     })
                     .collect::<Option<_>>()?;

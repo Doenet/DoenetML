@@ -48,6 +48,15 @@ impl Kind {
     }
 }
 
+/// Added to a point's [`code`] where it is past the end of the list of a
+/// live length it is an entry of: no point is given there.
+pub(crate) const NO_POINT: f64 = 32.0;
+
+/// Whether a code has [`NO_POINT`].
+pub(crate) fn no_point(code: f64) -> bool {
+    code.is_finite() && code as i64 & 32 != 0
+}
+
 /// The code of a given point's kind and which of its `x`, `y` and slope
 /// are given, a constant of an `Interpolate` instruction's inputs.
 pub(crate) const fn code(kind: Kind, x: bool, y: bool, slope: bool) -> f64 {
@@ -652,10 +661,12 @@ pub(crate) const PIECE_OUT: usize = 5;
 /// coefficients ([`Engine::interpolate`]).
 pub(crate) const HEAD_OUT: usize = 3;
 
-/// The most pieces a spline through `n` prescribed points has: each adds
-/// itself and at most two points before it, and the ends one each.
-pub(crate) const fn max_pieces(n: usize) -> usize {
-    3 * n + 1
+/// The most pieces a spline through `n` prescribed points, `extrema` of
+/// them maxima, minima or extrema, has: with any of those each point adds
+/// itself and at most two points before it, else itself alone, and the
+/// ends one each.
+pub(crate) const fn max_pieces(n: usize, extrema: usize) -> usize {
+    if extrema == 0 { n + 1 } else { 3 * n + 1 }
 }
 
 impl Engine {

@@ -1349,7 +1349,7 @@ impl Outlining<'_> {
         let el = &self.outlined(t).elems[e.index()];
         // A clone's (in a container shown again) is its original's.
         let own = if el.node == NodeId::NONE {
-            el.source
+            el.source()
         } else {
             el.node
         };

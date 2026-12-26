@@ -2363,6 +2363,41 @@ fn a_legend_takes_the_labels_a_repeat_makes() {
     assert_eq!(labels, ["curve 1", "curve 2"]);
 }
 
+/// It took the style of the first object no other label had, as one that
+/// names none does.
+#[test]
+fn a_legend_label_for_an_iteration_is_for_the_object_it_makes() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/><graph>
+<repeatForSequence name="r" length="$n" valueName="v"><point styleNumber="$v">($v,1)</point></repeatForSequence>
+<legend name="lg"><label forObject="$r[3]">third</label></legend>
+</graph>"#,
+    )
+    .unwrap();
+    let entries = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let lg = props(element(&root, &view, doc, "lg"));
+        let entries = lg["legendElements"].as_array().unwrap();
+        (entries.iter())
+            .map(|e| e["markerColor"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(entries(&doc), [Value::Null; 0]);
+    let third = {
+        let doc = load(
+            r#"<graph><point styleNumber="3">(1,1)</point><legend name="lg"><label>third</label></legend></graph>"#,
+        )
+        .unwrap();
+        entries(&doc)
+    };
+    assert_eq!(third.len(), 1);
+    for (n, drawn) in [(3.0, third), (2.0, Vec::new())] {
+        let cell = doc.cell("n", "value").unwrap();
+        doc.request(&[Request { cell, value: n }]);
+        assert_eq!(entries(&doc), drawn, "{n}");
+    }
+}
+
 #[test]
 fn a_label_that_labels_nothing_shows_its_text_where_it_is_written() {
     let text_at_top = |source: &str| {
