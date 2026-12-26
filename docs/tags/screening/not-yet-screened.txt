@@ -118,7 +118,6 @@ tagSpecific/listOfObjects.test.ts
 tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/lorem.test.ts
 tagSpecific/matrix.test.ts
-tagSpecific/matrixinput.test.ts
 tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
 tagSpecific/parabola.test.ts
