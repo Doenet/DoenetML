@@ -122,7 +122,7 @@ impl Dast {
     }
 
     /// The tags of what composite `n` shows, through the composites in it.
-    fn shown_in<'d>(&'d self, n: NodeId, out: &mut Vec<&'d str>) {
+    pub(super) fn shown_in<'d>(&'d self, n: NodeId, out: &mut Vec<&'d str>) {
         for &k in self.children(n) {
             if self.kind(k) != NodeKind::Element {
                 continue;

@@ -89,3 +89,18 @@ fn a_tuple_and_a_list_read_with_the_settings() {
         &[],
     );
 }
+
+/// Words a list reads as symbols are no products to tell of.
+#[test]
+fn whole_words_in_a_list_give_no_hint() {
+    let hints = |source: &str| -> Vec<String> {
+        let doc = load(source).unwrap();
+        doc.diagnostics()
+            .iter()
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    assert!(hints(r#"<list splitSymbols="false">xy yz</list>"#).is_empty());
+    assert_eq!(hints("<list>xy yz</list>"), ["doenet-i0062"]);
+    assert_eq!(hints("<list splitSymbols>xy yz</list>"), ["doenet-i0062"]);
+}

@@ -137,3 +137,8 @@ an evaluation of a function is an answer's or an award's content: cells 77 · es
 a when evaluates a function: cells 90 · essential 22 · constant 30 · instrs 36 · components 19
 a text never equals a math: cells 43 · essential 12 · constant 19 · instrs 11 · components 7
 an answer that can't be built earns nothing, so its document has not full credit: cells 63 · essential 13 · constant 34 · instrs 14 · components 5
+an award a repeat holds is the answer's, with its value in it: cells 114 · essential 25 · constant 38 · instrs 49 · components 24
+an award a case holds is the answer's while the case is shown, as of a submission: cells 89 · essential 15 · constant 25 · instrs 48 · components 8
+an award in the option picked is the answer's, and an extend's: cells 66 · essential 12 · constant 24 · instrs 28 · components 19
+an award whose place is not known at load is refused, not left unread: cells 23 · essential 7 · constant 12 · instrs 4 · components 3
+a text and a math with nothing that compares them are false, and no warning: cells 59 · essential 19 · constant 21 · instrs 18 · components 10
