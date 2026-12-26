@@ -636,12 +636,7 @@ impl Outlining<'_> {
             }
             return Err(not_a_repeat());
         };
-        if super::choice::dynamic_path(&self.ar.refs[p.index()])
-            && let Body::Repeat { template } = self.outlined(rt).elems[re.index()].body
-            && self.holds_a_select(template)
-        {
-            return Err(self.draws_by_index(p));
-        }
+        self.refuse_draws_by_index(p, &self.outlined(rt).elems[re.index()].body)?;
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
         // An extend is the same repeat again (REFERENCES-1.9): what would
         // make other iterations, an attribute that decides them or

@@ -1249,46 +1249,44 @@ impl<'c> Stamp<'c> {
     pub(super) fn expand_point_list(&mut self, t: TemplateId, e: ElemId) {
         let plan = self.c.plans.templates[t.index()].plan(e);
         let mut kids = Vec::new();
-        match (plan.from, plan.extend) {
-            (Some(from), _) => {
-                let (items, label) = self.resolve_items(from, t);
-                for [x, y] in items {
-                    let ty = Role::ListPoint.ty();
-                    let pt = self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias);
-                    self.made_point(pt, &[x, y], &label);
-                    if let Some(rp) = self.c.plans.refs[from.index()].prop {
-                        self.count_coords(pt, rp.of, t);
-                    }
-                    kids.push(Comp::Made(pt));
+        let (mut items, mut of, mut label) = (Vec::new(), None, Label::new());
+        if let Some(from) = plan.from {
+            of = self.c.plans.refs[from.index()].prop.map(|rp| rp.of);
+            (items, label) = self.resolve_items(from, t);
+        } else if let Some(p) = plan.extend {
+            let (at, _, read) = self.resolve(p, t);
+            let chosen = matches!(at, At::Chosen { .. });
+            let referent = match at {
+                At::Missing => None,
+                at => self.extended_component(at, p, t, &read),
+            };
+            match referent {
+                // The points of whichever an index from a value names, by
+                // their coordinates.
+                Some(w) if chosen => {
+                    let (shape, n) = (self.shape(w), self.n_public(w));
+                    let at = |k, j| shape.list_slot(n, k, j).map(|pi| self.slot(w, pi));
+                    items = (1..=shape.list_len(n))
+                        .map(|k| [at(k, 0), at(k, 1)])
+                        .collect();
+                    label = read;
                 }
-            }
-            (_, Some(p)) => {
-                let (at, _, label) = self.resolve(p, t);
-                let referent = match at {
-                    At::Missing => None,
-                    at @ At::Chosen { .. } => {
-                        if let Some(w) = self.extended_component(at, p, t, &label) {
-                            let (shape, n) = (self.shape(w), self.n_public(w));
-                            for k in 1..=shape.list_len(n) {
-                                let at = |j| shape.list_slot(n, k, j).map(|pi| self.slot(w, pi));
-                                let xy = [at(0), at(1)];
-                                let ty = Role::ListPoint.ty();
-                                let pt = self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias);
-                                self.made_point(pt, &xy, &label);
-                                kids.push(Comp::Made(pt));
-                            }
-                        }
-                        None
-                    }
-                    at => self.single_component(at),
-                };
-                if let Some(referent) = referent {
+                Some(referent) => {
                     for orig in self.children(referent) {
                         kids.push(self.copy_of(orig, t));
                     }
                 }
+                None => {}
             }
-            _ => {}
+        }
+        for xy in items {
+            let ty = Role::ListPoint.ty();
+            let pt = self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias);
+            self.made_point(pt, &xy, &label);
+            if let Some(of) = of {
+                self.count_coords(pt, of, t);
+            }
+            kids.push(Comp::Made(pt));
         }
         self.elem_children.insert((t, e), kids);
     }

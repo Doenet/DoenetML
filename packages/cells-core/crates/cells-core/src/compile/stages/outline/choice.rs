@@ -1459,9 +1459,7 @@ impl Outlining<'_> {
                 return Err(Error::Cycle(self.rd().elem_label(rt, re)));
             }
             let reactive = self.settled.choices[cid.index()].reactive;
-            if dynamic_path(&self.ar.refs[p.index()]) && self.choice_draws(cid) {
-                return Err(self.draws_by_index(p));
-            }
+            self.refuse_draws_by_index(p, &Body::Choice(cid))?;
             // A copy with state keeps the draw: options of its own would
             // draw again (COPIES-1.3).
             if !reactive && self.outlined(t).elems[e.index()].copy == CopyKind::CopyWithState {
@@ -2006,30 +2004,31 @@ impl Outlining<'_> {
         }
     }
 
-    /// The error of an extend, planned as `p`, by an index a value gives
-    /// of what picks as the document loads, or holds what does: only the
-    /// picks of what it names then would be made.
-    pub(super) fn draws_by_index(&self, p: RefId) -> Error {
+    /// Refuses an extend, planned as `p`, by an index a value gives of what
+    /// picks as the document loads, or holds what does in its `body`: only
+    /// the picks of what it names then would be made.
+    pub(super) fn refuse_draws_by_index(&self, p: RefId, body: &Body) -> Result<()> {
+        if !dynamic_path(&self.ar.refs[p.index()]) || !self.draws(body) {
+            return Ok(());
+        }
         let written = self.ar.ref_display(self.dast, p);
-        Error::Unsupported(format!(
+        Err(Error::Unsupported(format!(
             "a <select>, or what holds one, extended by an index that changes ('${written}')"
-        ))
+        )))
     }
 
-    /// Whether template `t` holds a select, in a repeat or a case of its
-    /// own too.
-    pub(super) fn holds_a_select(&self, t: TemplateId) -> bool {
-        (self.outlined(t).elems.iter()).any(|el| match el.body {
+    /// Whether `body` is a select's, or holds one in a repeat or a case of
+    /// its own.
+    fn draws(&self, body: &Body) -> bool {
+        let held = |&t: &TemplateId| self.outlined(t).elems.iter().any(|el| self.draws(&el.body));
+        match body {
             Body::Plain | Body::Collect { .. } => false,
-            Body::Repeat { template } => self.holds_a_select(template),
-            Body::Choice(c) => self.choice_draws(c),
-        })
-    }
-
-    /// Whether choice `c` is a select, or holds one in a case.
-    pub(super) fn choice_draws(&self, c: ChoiceId) -> bool {
-        let def = &self.settled.choices[c.index()];
-        !def.reactive || def.branches.iter().any(|&b| self.holds_a_select(b))
+            Body::Repeat { template } => held(template),
+            Body::Choice(c) => {
+                let def = &self.settled.choices[c.index()];
+                !def.reactive || def.branches.iter().any(held)
+            }
+        }
     }
 
     /// Links body `ys`, shown again from body `xs`, which `at` names from
@@ -2199,7 +2198,7 @@ impl Outlining<'_> {
 
 /// Whether path `p` has an index a value gives, which names no one
 /// component to link to.
-pub(super) fn dynamic_path(p: &RefPlan) -> bool {
+fn dynamic_path(p: &RefPlan) -> bool {
     p.steps.iter().any(|s| match s {
         Step::Iter(ix) | Step::Item(_, ix) => {
             ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
