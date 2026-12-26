@@ -6563,12 +6563,11 @@ expectedFailures:
             - 'no info at "$mi"'
             - 'no warning at "<sum>$mi</sum>"'
     cells:
-        ref: "#4458, #4315"
-        reason: "a list input in a math outside brackets is its items with no warning, and in brackets it shows no brackets"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "whether a list input is empty is a runtime fact; diagnostics are the compile's, so there is no info and no warning"
         fails:
             - 'no info at "$mi"'
             - 'no warning at "<sum>$mi</sum>"'
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
