@@ -197,7 +197,7 @@ impl Dast {
     }
 
     /// The name element `n` writes, as text.
-    pub(super) fn written_name(&self, n: NodeId) -> Option<&str> {
+    pub(crate) fn written_name(&self, n: NodeId) -> Option<&str> {
         self.word(n, "name")
     }
 

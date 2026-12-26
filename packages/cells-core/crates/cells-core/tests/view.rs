@@ -6143,6 +6143,36 @@ fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
     assert_eq!(found, ["b, c", "e, f", "f(a, b)", "red, green"]);
 }
 
+/// So it is at a reference that shows a list of a `<setup>` or a choice
+/// input's `choiceTexts`, naming no tag, and at a list made from one; none
+/// in a list shown without commas (LISTS-1.8, #4653).
+#[test]
+fn a_text_entry_holding_a_comma_is_an_info_where_a_reference_shows_its_list() {
+    let doc = load(
+        r#"<setup><list name="l" type="text"><text>a, b</text> c</list></setup>
+        <p>$l[1].text</p><p>$l</p>
+        <choiceInput name="ci"><choice>d, e</choice><choice>c</choice></choiceInput>
+        <p>$ci.choiceTexts</p><p><list extend="$ci.choiceTexts"/></p>
+        <p><list type="text" name="w">f <text>g, h</text></list></p><p>$w</p>
+        <p><list type="text" displayWithCommas="false"><text>i, j</text></list></p>
+        <p><list name="u" extend="$u"/></p>"#,
+    )
+    .unwrap();
+    let found: Vec<String> = (doc.diagnostics().iter())
+        .filter(|d| d.code == "doenet-i0065")
+        .map(|d| d.message.split(" holds").next().unwrap_or("").to_string())
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "The entry `a, b` of this list",
+            "The entry `d, e` of this list",
+            "The entry `d, e` of this `<list>`",
+            "The entry `g, h` of this `<list>`",
+        ]
+    );
+}
+
 /// A repeat whose `for` names a component in error (a collect with no
 /// componentType) makes no iterations: the error is the collect's alone,
 /// reported once at its cause (DIAGNOSTICS-2.5), not refused again at the

@@ -84,8 +84,10 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
 /// a `<list type="text">` (`f(a, b)`), and a `<text>` of literal text in a
 /// list of texts or one typed by what is written in it (a `<list>`, a
 /// `<sort>`, a `<shuffle>`): one info each, at the outermost list, which a
-/// list written in another shows as its entries. None in a `<setup>`,
-/// never shown, nor in a list written `asList="false"`. An entry whose
+/// list written in another shows as its entries. A list made from another
+/// (`extend`) has that one's. One in a `<setup>`, not shown there, has its
+/// info where a reference shows it, as a choice input's `choiceTexts` do.
+/// None in a list shown without commas. An entry whose
 /// text only the run knows (a reference) has none here: diagnostics are
 /// the compile stage's.
 fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
@@ -127,7 +129,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             .then(|| kids.iter().map(|&c| d.str(c)).collect::<String>())
             .map(|s| s.trim().to_string())
     }
-    fn entries(d: &Dast, n: NodeId, texts: Texts, out: &mut Vec<String>) {
+    fn entries(d: &Dast, n: NodeId, texts: Texts, deep: u8, out: &mut Vec<String>) {
         for &c in d.children(n) {
             match d.kind(c) {
                 NodeKind::Text if texts == Texts::Pieces => {
@@ -146,58 +148,111 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                 }
                 NodeKind::Element => {
                     if let Some(inner) = texts_of(d, c)
-                        && !as_list_false(d, c)
+                        && !without_commas(d, c)
                     {
-                        entries(d, c, inner, out);
+                        entries(d, c, inner, deep, out);
                     }
                 }
                 _ => {}
             }
         }
+        if let Some(a) = d.attr_peek(n, "extend")
+            && let &[m] = d.attr_children(a)
+            && texts != Texts::None
+        {
+            named_entries(d, m, false, deep + 1, out);
+        }
     }
-    fn as_list_false(d: &Dast, n: NodeId) -> bool {
-        d.attr_peek(n, "asList").is_some_and(|a| {
-            d.attr_children(a)
-                .iter()
-                .filter(|&&c| d.kind(c) == NodeKind::Text)
-                .map(|&c| d.str(c))
-                .collect::<String>()
-                .trim()
-                .eq_ignore_ascii_case("false")
+    /// The entries of the list that reference `m` names, or of a choice
+    /// input's `choiceTexts`; with `setup`, only of a list in a `<setup>`.
+    fn named_entries(d: &Dast, m: NodeId, setup: bool, deep: u8, out: &mut Vec<String>) {
+        // A list made from itself ends (its error is another check's).
+        if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) || deep > 8 {
+            return;
+        }
+        let word = |i: usize| d.macro_path(m).get(i).map(|&s| d.strings.get(s).trim());
+        let elements = || NodeId::below(d.len()).filter(|&n| d.kind(n) == NodeKind::Element);
+        let mut named = elements().filter(|&n| d.written_name(n) == word(0));
+        let (Some(x), None) = (named.next(), named.next()) else {
+            return;
+        };
+        match word(1) {
+            None if let Some(texts) = texts_of(d, x)
+                && !without_commas(d, x)
+                && (!setup
+                    || elements().any(|s| d.str(s) == "setup" && d.children(s).contains(&x))) =>
+            {
+                entries(d, x, texts, deep, out);
+            }
+            Some("choiceTexts") if d.macro_path(m).len() == 2 && d.str(x) == "choiceInput" => {
+                let choices = d.children(x).iter().copied();
+                out.extend(
+                    choices
+                        .filter(|&c| d.kind(c) == NodeKind::Element && d.str(c) == "choice")
+                        .filter_map(|c| literal_text(d, c))
+                        .filter(|text| text.contains(',')),
+                );
+            }
+            _ => {}
+        }
+    }
+    fn without_commas(d: &Dast, n: NodeId) -> bool {
+        ["asList", "displayWithCommas"].iter().any(|name| {
+            d.attr_peek(n, name).is_some_and(|a| {
+                d.attr_children(a)
+                    .iter()
+                    .filter(|&&c| d.kind(c) == NodeKind::Text)
+                    .map(|&c| d.str(c))
+                    .collect::<String>()
+                    .trim()
+                    .eq_ignore_ascii_case("false")
+            })
         })
     }
+    /// An info at `at` for each of `found`, once: `tag` the list's, as the
+    /// parser left it (a retired `<textList>` is a `<list>`), or none.
+    fn tell(at: NodeId, tag: Option<&str>, found: Vec<String>, out: &mut Vec<Diagnostic>) {
+        let mut seen = crate::fx::HashSet::default();
+        for entry in found {
+            if !seen.insert(entry.clone()) {
+                continue;
+            }
+            let list = tag.map_or("this list".to_string(), |tag| format!("this `<{tag}>`"));
+            let mut i = Diagnostic::info(
+                "doenet-i0065",
+                Some(at),
+                format!(
+                    "The entry `{entry}` of {list} holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole."
+                ),
+            );
+            i.args.insert("entry", entry.into());
+            i.args
+                .insert("component", tag.unwrap_or("none").to_string().into());
+            out.push(i);
+        }
+    }
     fn walk(d: &Dast, n: NodeId, shown: &crate::fx::HashSet<NodeId>, out: &mut Vec<Diagnostic>) {
+        // A reference in a container shows what it names.
+        let shows = ComponentType::from_tag(d.str(n)).is_none_or(|ty| ty.container());
         for &c in d.children(n) {
+            if shows && d.kind(c) == NodeKind::Macro {
+                let mut found = Vec::new();
+                named_entries(d, c, true, 0, &mut found);
+                tell(c, None, found, out);
+            }
             if d.kind(c) != NodeKind::Element || shown.contains(&c) {
                 continue;
             }
-            // As the parser left it: a retired `<textList>` is a `<list>`.
             let tag = d.str(c);
             if tag == "setup" {
                 continue;
             }
             match texts_of(d, c) {
                 Some(texts) => {
-                    if as_list_false(d, c) {
-                        continue;
-                    }
-                    let mut found = Vec::new();
-                    entries(d, c, texts, &mut found);
-                    let mut seen = crate::fx::HashSet::default();
-                    for entry in found {
-                        if !seen.insert(entry.clone()) {
-                            continue;
-                        }
-                        let mut i = Diagnostic::info(
-                            "doenet-i0065",
-                            Some(c),
-                            format!(
-                                "The entry `{entry}` of this `<{tag}>` holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole."
-                            ),
-                        );
-                        i.args.insert("entry", entry.into());
-                        i.args.insert("component", tag.to_string().into());
-                        out.push(i);
+                    if !without_commas(d, c) {
+                        let mut found = Vec::new();
+                        entries(d, c, texts, 0, &mut found);
+                        tell(c, Some(tag), found, out);
                     }
                 }
                 None => walk(d, c, shown, out),
@@ -206,7 +261,8 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
     }
     // Cheap first: no list of texts, nothing to walk.
     if !NodeId::below(d.len()).any(|n| {
-        d.kind(n) == NodeKind::Element && matches!(texts_of(d, n), Some(t) if t != Texts::None)
+        d.kind(n) == NodeKind::Element
+            && (matches!(texts_of(d, n), Some(t) if t != Texts::None) || d.str(n) == "choiceInput")
     }) {
         return Vec::new();
     }

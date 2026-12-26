@@ -26,6 +26,8 @@ a numToSelect from another selection draws as many: cells 109 · essential 0 · 
 a numToSelect past the cap is refused: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 a numToSelect past what the sequence holds is refused: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 coprime beside one number drawn does nothing, a warning at it (#3933): cells 12 · essential 0 · constant 12 · instrs 0 · components 3
+coprime beside a computed count of one does nothing, a warning at it: cells 109 · essential 0 · constant 109 · instrs 0 · components 36
+a sequence from an index to itself is never empty: cells 27 · essential 0 · constant 27 · instrs 0 · components 12
 a computed numToSelect of one read whole in math is its one value: cells 116 · essential 0 · constant 116 · instrs 0 · components 38
 a computed numToSelect of two read whole in math is a list of two: cells 112 · essential 0 · constant 112 · instrs 0 · components 37
 a selection of letters read whole in a comparison is its letter: cells 14 · essential 0 · constant 14 · instrs 0 · components 4
