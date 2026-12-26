@@ -1037,3 +1037,44 @@ fn with_nothing_chosen_the_value_is_a_blank() {
         }
     }
 }
+
+/// Its values are maths when every choice holds one math, a reference to one
+/// too, in a `<shuffle>` or made by a repeat (TYPES-2.1, #3731): read as
+/// maths, not as the text shown, which may not parse (`x²`).
+#[test]
+fn choices_that_reference_maths_have_math_values() {
+    let pre = r#"<math name="m">x^2</math><mathInput name="mi" prefill="x^2"/><setup><list name="l" type="math">x^2 b</list><point name="P">(x^2,2)</point><choiceInput name="cj" preselectChoice="1"><choice>$m</choice></choiceInput><section name="s"><math name="k">x^2</math></section><select name="sel" type="math">x^2</select></setup>"#;
+    for choices in [
+        "<choice>$m</choice><choice><number>1</number></choice>",
+        "<choice>$mi</choice>",
+        "<choice>$mi.value</choice>",
+        "<choice>$P.x</choice>",
+        "<choice>$l[1]</choice>",
+        "<choice>$s.k</choice>",
+        "<choice>$cj</choice>",
+        "<choice>$sel</choice>",
+        "<shuffle><choice>$m</choice><choice><math>x^2</math></choice></shuffle>",
+        r#"<repeat for="$l" valueName="v"><choice>$v</choice></repeat>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"{pre}<choiceInput name="ci">{choices}</choiceInput><p name="p">$ci|<math simplify>2$ci+1</math>|<boolean>$ci=$m</boolean></p>"#
+        ))
+        .unwrap();
+        common::set(&mut doc, "ci", "selectedIndex", 1.0);
+        assert_eq!(common::text(&doc, "p"), "x²|2 x² + 1|true", "{choices}");
+    }
+    // In each iteration of a repeat, by what the repeat calls its value.
+    let mut doc = load(
+        r#"<math name="m">x^2</math><repeat name="r" for="x^2 y" type="math" valueName="v"><choiceInput name="ci"><choice>$v</choice></choiceInput></repeat><p name="p"><math>$r[1].ci</math>|<boolean>$r[1].ci=$m</boolean></p>"#,
+    )
+    .unwrap();
+    common::set(&mut doc, "r[1].ci", "selectedIndex", 1.0);
+    assert_eq!(common::text(&doc, "p"), "x²|true");
+    // One that holds a text makes them texts.
+    let mut doc = load(
+        r#"<text name="t">x^2</text><choiceInput name="ci"><choice><math>x^2</math></choice><choice>$t</choice></choiceInput><p name="p">$ci</p>"#,
+    )
+    .unwrap();
+    common::set(&mut doc, "ci", "selectedIndex", 2.0);
+    assert_eq!(common::text(&doc, "p"), "x^2");
+}

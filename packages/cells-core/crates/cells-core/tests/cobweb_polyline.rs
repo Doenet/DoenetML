@@ -218,6 +218,9 @@ fn vertices_draggable_stops_a_vertexs_drag() {
     assert!(refused(&doc, "no"));
     assert!(!refused(&doc, "live"));
     let b = doc.cell("b", "value").unwrap();
-    doc.request(&[cells_core::Request { cell: b, value: 0.0 }]);
+    doc.request(&[cells_core::Request {
+        cell: b,
+        value: 0.0,
+    }]);
     assert!(refused(&doc, "live"));
 }

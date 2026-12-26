@@ -558,8 +558,15 @@ impl Engine {
 
     /// Store `e`, or find it: the handle of an equal expression already
     /// stored.
+    ///
+    /// Equal as written: `0.5` and the simplified `1/2` are one number, and
+    /// equal to the engine, but each is shown as it is, so what holds such a
+    /// number is kept under a key of its spelling too.
     pub(super) fn push(&mut self, e: Expr) -> Handle {
-        let key = self.hasher.hash_one(&e);
+        let mut key = self.hasher.hash_one(&e);
+        if !self.index.contains_key(&key) {
+            key = key.wrapping_add(spelling(&e));
+        }
         if let Some(&h) = self.index.get(&key) {
             if self.exprs[h.index()] == e {
                 self.pin(h);
@@ -668,7 +675,8 @@ impl Engine {
             }
             let i = base + k;
             let h = Handle::from_index(i);
-            let key = self.hasher.hash_one(&self.exprs[i]);
+            let e = &self.exprs[i];
+            let key = self.hasher.hash_one(e).wrapping_add(spelling(e));
             if self.index.get(&key) == Some(&h) {
                 self.index.remove(&key);
             }
@@ -3216,6 +3224,15 @@ impl Engine {
         }
     }
 
+    /// Whether `h` is a number written as one, `5` or `-5`, not `-(-5)`.
+    pub(crate) fn is_signed_number(&self, h: Handle) -> bool {
+        self.is_number(h)
+            && match &self.exprs[h.index()] {
+                Expr::Neg(x) => matches!(&**x, Expr::Num(n) if n.to_f64() >= 0.0),
+                _ => true,
+            }
+    }
+
     /// `h` with every number in it rounded to `digits` significant digits,
     /// after floating them as [`Engine::round_decimals`] does.
     pub fn round_digits(&mut self, h: Handle, digits: i32) -> Handle {
@@ -4513,5 +4530,18 @@ mod tests {
     fn unsupported_shapes_are_errors() {
         let mut e = Engine::new();
         assert!(e.parse_tree::<u32>("x = 2").is_err());
+    }
+}
+
+/// How the numbers of `e` that are no integers are written, decimals or
+/// fractions, in order: 0 where it has none.
+fn spelling(e: &Expr) -> u64 {
+    match e {
+        Expr::Num(Number::Rat(_, _, me::num::Spelling::Decimal)) => 0x9e37_79b9_7f4a_7c15,
+        Expr::Num(Number::Rat(..)) => 0xc2b2_ae3d_27d4_eb4f,
+        Expr::Num(_) | Expr::Sym(_) => 0,
+        _ => (e.children().into_iter()).fold(0, |all: u64, k| {
+            all.wrapping_mul(0x0100_0000_01b3).wrapping_add(spelling(k))
+        }),
     }
 }

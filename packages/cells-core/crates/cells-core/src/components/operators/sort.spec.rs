@@ -273,4 +273,12 @@ spec! {
                   <text name="a">$s</text><text name="b">$s[1]</text>"#;
         expect { "a.value" = "(1, 2, 7), (3, 4, 1)", "b.value" = "(1, 2, 7)" }
     }
+
+    // A group of one component that is no value is kept as a component
+    // (#3767), in the shuffle and in what extends it.
+    case "a shuffle of components, one in a group of its own" {
+        doenet r#"<shuffle name="s"><p>A</p><group><p><text name="q">B</text></p></group></shuffle>
+                  <shuffle name="u" extend="$s"/><text name="t">$q</text>"#;
+        expect { "t.value" = "B" }
+    }
 }
