@@ -3289,6 +3289,67 @@ expectedFailures:
 ```
 
 ```yaml case
+name: arithmetic on tuples written to a list of vectors, to an entry, to its tail or to the whole list, is written as the coordinates it gives
+doenetML: |
+    <p name="p"><list name="vl" type="vector">(1,2) (3,4,5)</list> | <list name="vlc"><vector>(1,2)</vector><vector>(3,4,5)</vector></list></p>
+    <p name="t">$vl[1].tail $vl[2].tail</p>
+    <updateValue name="u" target="$vl[1]" newValue="(1,1)+(2,2)"/>
+    <mathInput list name="iw">$vl</mathInput> <mathInput list name="iwc">$vlc</mathInput>
+    <mathInput name="iTail">$vl[1].tail</mathInput>
+expect:
+    showsOf:
+        - { name: p, shows: "(1, 2), (3, 4, 5) | (1, 2), (3, 4, 5)" }
+        - { name: t, shows: "(0, 0) (0, 0, 0)" }
+steps:
+    - do: click
+      name: u
+      expect:
+          showsOf:
+              - { name: p, shows: "(3, 3), (3, 4, 5) | (1, 2), (3, 4, 5)" }
+              - { name: t, shows: "(0, 0) (0, 0, 0)" }
+    - do: typeMath
+      name: iTail
+      value: "(1,1)+(2,2)"
+      expect:
+          showsOf:
+              - { name: p, shows: "(3, 3), (3, 4, 5) | (1, 2), (3, 4, 5)" }
+              - { name: t, shows: "(3, 3) (0, 0, 0)" }
+    - do: typeMath
+      name: iw
+      value: "2(1,1),(3,4,5)"
+      expect:
+          showsOf:
+              - { name: p, shows: "(2, 2), (3, 4, 5) | (1, 2), (3, 4, 5)" }
+    - do: typeMath
+      name: iwc
+      value: "(1,1)+(2,2),(3,4,5)"
+      expect:
+          showsOf:
+              - { name: p, shows: "(2, 2), (3, 4, 5) | (3, 3), (3, 4, 5)" }
+expectedFailures:
+    cells:
+        ref: "#4857, #2989, #4850"
+        reason: "a sum or a multiple of tuples is refused, or a blank in a list input; a list of tags of different dimensions drops a third coordinate; an input bound to the tail takes nothing"
+        fails:
+            - 'after the load: unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
+            - 'after step 1 (click): p shows'
+            - 'after step 1 (click): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$vl[1]\" newValue=\"(1,1)+(2,2)\"/>"'
+            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): t shows'
+            - 'after step 2 (typeMath): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$vl[1]\" newValue=\"(1,1)+(2,2)\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 3 (typeMath): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$vl[1]\" newValue=\"(1,1)+(2,2)\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
+            - 'after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
+```
+
+```yaml case
 name: 'an entry of a list of points, one of two coordinates and one of three, keeps its point''s dimension'
 doenetML: |
     <graph name="g">
@@ -3554,7 +3615,7 @@ expectedFailures:
             - "after the load: unexpected error cells-bad-math at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": cannot parse math 'l': a reference inside math names values of different shapes"
             - "after the load: unexpected error cells-bad-math at \"<mathInput name=\\\"i2\\\">$l[2]</mathInput>\": cannot parse math 'l': a reference inside math names values of different shapes"
             - "after the load: unexpected error cells-bad-math at \"<updateValue name=\\\"u1\\\" target=\\\"$l[1]\\\" newValue=\\\"(9,9)\\\"/>\": cannot parse math 'l': a reference inside math names values of different shapes"
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValu'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -3991,6 +4052,7 @@ doenetML: |
     <p name="p"><list name="l" type="point">(1,2) (3,4)</list></p>
     <updateValue name="u3" target="$l" newValue="(1,2,3) (4,5,6)"/>
     <updateValue name="uMixed" target="$l" newValue="(7,8,9) (1,1) 2"/>
+    <mathInput name="nv" prefill="(5,5)"/><updateValue name="u1Two" target="$l[1]" newValue="$nv"/>
     <mathInput list name="mi">$l</mathInput>
     <mathInput name="i1">$l[1]</mathInput>
 expect:
@@ -4035,6 +4097,13 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(1, 2, 3), (3, 4, 5)" }
+    - do: click
+      name: u1Two
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 2, 3), (3, 4, 5)" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1Two" target="$l[1]" newValue="$nv"/>' }
 expectedFailures:
     cells:
         ref: "#4850"
@@ -4048,6 +4117,7 @@ expectedFailures:
             - "after step 5 (reload): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
             - "after step 6 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
             - "after step 7 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
+            - 'after step 8 (click): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"i1\">$l[1]</mathInput>"'
 ```
 
 ```yaml case
@@ -4056,6 +4126,7 @@ doenetML: |
     <p name="p"><list name="l" type="vector">(1,2) (3,4)</list></p>
     <updateValue name="u3" target="$l" newValue="(1,2,3) (4,5,6)"/>
     <updateValue name="uMixed" target="$l" newValue="(7,8,9) (1,1) 2"/>
+    <mathInput name="nv" prefill="(5,5)"/><updateValue name="u1Two" target="$l[1]" newValue="$nv"/>
     <mathInput list name="mi">$l</mathInput>
     <mathInput name="i1">$l[1]</mathInput>
 expect:
@@ -4100,6 +4171,13 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(1, 2, 3), (3, 4, 5)" }
+    - do: click
+      name: u1Two
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 2, 3), (3, 4, 5)" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1Two" target="$l[1]" newValue="$nv"/>' }
 expectedFailures:
     cells:
         ref: "#4850"
@@ -4113,6 +4191,7 @@ expectedFailures:
             - "after step 5 (reload): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
             - "after step 6 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
             - "after step 7 (typeMath): unexpected warning cells-request-reaches-its-source-twice at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": a request on 'i1.value' is refused: the value it would write, 'l.expr', reaches it along more than one path, so the request could not land where it asks"
+            - 'after step 8 (click): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"i1\">$l[1]</mathInput>"'
 ```
 
 ```yaml case
@@ -4136,11 +4215,11 @@ doenetML: |
     </p>
     <updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>
     <updateValue name="s1" target="$l1" newValue="(7,8) (5,6)"/>
-    <updateValue name="s2" target="$l2" newValue="(7,8) (5,6)"/>
-    <updateValue name="s3" target="$l3" newValue="(7,8) (5,6)"/>
-    <updateValue name="s4" target="$l4" newValue="(7,8) (5,6)"/>
-    <updateValue name="s5" target="$l5" newValue="(7,8) (5,6)"/>
-    <updateValue name="s6" target="$l6" newValue="(7,8) (5,6)"/>
+    <updateValue name="s2" target="$l2" newValue="(7,9) (5,7)"/>
+    <updateValue name="s3" target="$l3" newValue="(6,8) (4,6)"/>
+    <updateValue name="s4" target="$l4" newValue="(4,8) (4,7)"/>
+    <updateValue name="s5" target="$l5" newValue="(2,8) (3,7)"/>
+    <updateValue name="s6" target="$l6" newValue="(2,9) (3,9)"/>
     <mathInput list name="i1">$l1</mathInput>
     <mathInput list name="i2">$l2</mathInput>
     <mathInput list name="i3">$l3</mathInput>
@@ -4326,7 +4405,7 @@ steps:
       name: s2
       expect:
           showsOf:
-              - { name: p, shows: "(7, 8), (5, 6) | (7, 8), (5, 6) | (1, 2), (3, 4) | (1, 2), (5, 6) | (7, 8), (5, 6) | (7, 8), (5, 6)" }
+              - { name: p, shows: "(7, 9), (5, 6) | (7, 9), (5, 7) | (1, 2), (3, 4) | (1, 2), (5, 6) | (7, 9), (5, 6) | (7, 9), (5, 6)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
           diagnostics:
               - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
@@ -4345,7 +4424,7 @@ steps:
       name: s3
       expect:
           showsOf:
-              - { name: p, shows: "(7, 8), (5, 6) | (7, 8), (5, 6) | (7, 8), (5, 6) | (1, 2), (5, 6) | (7, 8), (5, 6) | (7, 8), (5, 6)" }
+              - { name: p, shows: "(7, 9), (5, 6) | (7, 9), (5, 7) | (6, 8), (4, 6) | (1, 2), (5, 6) | (7, 9), (5, 6) | (7, 9), (5, 6)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
           diagnostics:
               - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
@@ -4364,7 +4443,45 @@ steps:
       name: s4
       expect:
           showsOf:
-              - { name: p, shows: "(7, 8), (5, 6) | (7, 8), (5, 6) | (7, 8), (5, 6) | (7, 8), (5, 6) | (7, 8), (5, 6) | (7, 8), (5, 6)" }
+              - { name: p, shows: "(7, 9), (4, 7) | (7, 9), (5, 7) | (6, 8), (4, 6) | (4, 8), (4, 7) | (7, 9), (4, 7) | (7, 9), (4, 7)" }
+              - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+    - do: click
+      name: s5
+      expect:
+          showsOf:
+              - { name: p, shows: "(2, 8), (3, 7) | (2, 8), (5, 7) | (6, 8), (4, 6) | (4, 8), (3, 7) | (2, 8), (3, 7) | (2, 8), (3, 7)" }
+              - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+    - do: click
+      name: s6
+      expect:
+          showsOf:
+              - { name: p, shows: "(2, 9), (3, 9) | (2, 9), (5, 7) | (6, 8), (4, 6) | (4, 8), (3, 9) | (2, 9), (3, 9) | (2, 9), (3, 9)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
           diagnostics:
               - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
@@ -4528,6 +4645,30 @@ expectedFailures:
             - 'after step 11 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'after step 11 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'after step 11 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 12 (click): b shows'
+            - 'after step 12 (click): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 12 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 12 (click): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 12 (click): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 12 (click): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 12 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 12 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 12 (click): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 12 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 12 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 12 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 13 (click): b shows'
+            - 'after step 13 (click): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 13 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 13 (click): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 13 (click): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 13 (click): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 13 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 13 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 13 (click): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 13 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 13 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after step 13 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
     cells:
         ref: "#4106"
         reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input"
@@ -4556,11 +4697,11 @@ expectedFailures:
             - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b6\\\" target=\\\"$l6\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
             - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a4\\\" target=\\\"$l4\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
             - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s1\\\" target=\\\"$l1\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s2\\\" target=\\\"$l2\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s3\\\" target=\\\"$l3\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s4\\\" target=\\\"$l4\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s5\\\" target=\\\"$l5\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s6\\\" target=\\\"$l6\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"s2\" target=\"$l2\" newValue=\"(7,9) (5,7)\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"s3\" target=\"$l3\" newValue=\"(6,8) (4,6)\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"s4\" target=\"$l4\" newValue=\"(4,8) (4,7)\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"s5\" target=\"$l5\" newValue=\"(2,8) (3,7)\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"s6\" target=\"$l6\" newValue=\"(2,9) (3,9)\"/>"'
             - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i1\\\">$l1</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
             - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i2\\\">$l2</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
             - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i3\\\">$l3</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
@@ -4592,18 +4733,18 @@ expectedFailures:
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b6\\\" target=\\\"$l6\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a4\\\" target=\\\"$l4\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s1\\\" target=\\\"$l1\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s2\\\" target=\\\"$l2\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s3\\\" target=\\\"$l3\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s4\\\" target=\\\"$l4\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s5\\\" target=\\\"$l5\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s6\\\" target=\\\"$l6\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
+            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"s2\" target=\"$l2\" newValue=\"(7,9) (5,7)\"/>"'
+            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"s3\" target=\"$l3\" newValue=\"(6,8) (4,6)\"/>"'
+            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"s4\" target=\"$l4\" newValue=\"(4,8) (4,7)\"/>"'
+            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"s5\" target=\"$l5\" newValue=\"(2,8) (3,7)\"/>"'
+            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"s6\" target=\"$l6\" newValue=\"(2,9) (3,9)\"/>"'
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i1\\\">$l1</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i2\\\">$l2</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i3\\\">$l3</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i4\\\">$l4</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i5\\\">$l5</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i6\\\">$l6</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValu'
+            - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -4723,7 +4864,7 @@ expectedFailures:
             - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s2\\\" target=\\\"$l2\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
             - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i1\\\">$l1</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
             - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i2\\\">$l2</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValu'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -5628,7 +5769,7 @@ expect:
         - { name: k, shows: "(1, 1)" }
     diagnostics:
         - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
-        - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>' }
+        - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>', quotes: ["entry 1"] }
 steps:
     - do: drag
       name: X
@@ -5639,7 +5780,7 @@ steps:
               - { name: b, shows: "⟦⟧ ⟦⟧" }
           diagnostics:
               - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
-              - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>' }
+              - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>', quotes: ["entry 1"] }
     - do: click
       name: uWhole
       expect:
@@ -5648,7 +5789,7 @@ steps:
               - { name: b, shows: "⟦⟧ ⟦⟧" }
           diagnostics:
               - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
-              - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>' }
+              - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>', quotes: ["entry 1"] }
 expectedFailures:
     js:
         ref: "#4120"
@@ -5700,7 +5841,7 @@ expect:
         - { name: k, shows: "(1, 1)" }
     diagnostics:
         - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
-        - { level: error, marks: '<updateValue name="uRefs" target="$l" newValue="(1,1) (2,2,2) 3"/>' }
+        - { level: error, marks: '<updateValue name="uRefs" target="$l" newValue="(1,1) (2,2,2) 3"/>', quotes: ["entry 1"] }
         - { level: error, marks: '<updateValue name="uWhole" target="$l" newValue="(1,2) (3,4,5)"/>' }
 steps:
     - do: drag
@@ -5712,7 +5853,7 @@ steps:
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧" }
           diagnostics:
               - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
-              - { level: error, marks: '<updateValue name="uRefs" target="$l" newValue="(1,1) (2,2,2) 3"/>' }
+              - { level: error, marks: '<updateValue name="uRefs" target="$l" newValue="(1,1) (2,2,2) 3"/>', quotes: ["entry 1"] }
               - { level: error, marks: '<updateValue name="uWhole" target="$l" newValue="(1,2) (3,4,5)"/>' }
 expectedFailures:
     js:
@@ -5734,9 +5875,11 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: k shows'
             - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
+            - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
             - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>\": prop 'coords' of <pointList> expects 2 cell(s) but the reference supplies 1"
             - "after the load: unexpected error cells-boxed-referent at \"<constrainTo>$l</constrainTo>\": '$l' names a component with an error of its own, so this cannot be planned from it"
             - "after the load: unexpected error doenet-e0064 at \"<point name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<point>` can't be made from `$l[2]` (a `<list>`): that is"
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
             - 'after step 1 (drag): Error: no drag for a <_error>'
 ```
 
@@ -5746,7 +5889,7 @@ doenetML: |
     <setup><vector name="A">(7,8,9)</vector><vector name="B">(1,1)</vector><vector name="C">2</vector></setup>
     <graph>
       <list type="vector" name="l">(7,8,9) (1,1) (2)</list>
-      <point name="K">(1.1,1.4)<constrainTo>$l</constrainTo></point>
+      <point name="K">(1.3,0.9)<constrainTo>$l</constrainTo></point>
     </graph>
     <setup><list type="vector" name="r">$A $B $C</list></setup>
     <graph><vector name="X" extend="$l[2]"/></graph>
@@ -5760,7 +5903,7 @@ expect:
         - { name: k, shows: "(1, 1)" }
     diagnostics:
         - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
-        - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>' }
+        - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>', quotes: ["entry 1"] }
 steps:
     - do: drag
       name: X
@@ -5772,7 +5915,7 @@ steps:
               - { name: b, shows: "⟦⟧ ⟦⟧" }
           diagnostics:
               - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
-              - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>' }
+              - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>', quotes: ["entry 1"] }
     - do: click
       name: uWhole
       expect:
@@ -5781,7 +5924,7 @@ steps:
               - { name: b, shows: "⟦⟧ ⟦⟧" }
           diagnostics:
               - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
-              - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>' }
+              - { level: error, marks: '<updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/>', quotes: ["entry 1"] }
 expectedFailures:
     js:
         ref: "#4120"
@@ -5822,7 +5965,7 @@ doenetML: |
     <setup><vector name="A">(7,8,9)</vector><vector name="B">(1,1)</vector><vector name="C">2</vector></setup>
     <graph>
       <list name="l"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>
-      <point name="K">(1.1,1.4)<constrainTo>$l</constrainTo></point>
+      <point name="K">(1.3,0.9)<constrainTo>$l</constrainTo></point>
     </graph>
     <graph><vector name="X" extend="$l[2]"/></graph>
     <p name="p">$l | $X | $X.numDimensions</p><p name="k">$K</p>
@@ -5834,7 +5977,7 @@ expect:
         - { name: k, shows: "(1, 1)" }
     diagnostics:
         - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
-        - { level: error, marks: '<updateValue name="uRefs" target="$l" newValue="(1,1) (2,2,2) 3"/>' }
+        - { level: error, marks: '<updateValue name="uRefs" target="$l" newValue="(1,1) (2,2,2) 3"/>', quotes: ["entry 1"] }
         - { level: error, marks: '<updateValue name="uWhole" target="$l" newValue="(1,2) (3,4,5)"/>' }
 steps:
     - do: drag
@@ -5847,7 +5990,7 @@ steps:
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧" }
           diagnostics:
               - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
-              - { level: error, marks: '<updateValue name="uRefs" target="$l" newValue="(1,1) (2,2,2) 3"/>' }
+              - { level: error, marks: '<updateValue name="uRefs" target="$l" newValue="(1,1) (2,2,2) 3"/>', quotes: ["entry 1"] }
               - { level: error, marks: '<updateValue name="uWhole" target="$l" newValue="(1,2) (3,4,5)"/>' }
 expectedFailures:
     js:
@@ -5869,9 +6012,11 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: k shows'
             - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
+            - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
             - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
             - "after the load: unexpected error cells-boxed-referent at \"<constrainTo>$l</constrainTo>\": '$l' names a component with an error of its own, so this cannot be planned from it"
             - "after the load: unexpected error doenet-e0064 at \"<vector name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<vector>` can't be made from `$l[2]` (a `<list>`): that is"
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
             - 'after step 1 (drag): Error: a <_error> has no part head to drag'
 ```
 
@@ -5888,6 +6033,9 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "(7, 8, 9), (1, 1), 2 | (7, 8, 9), (1, 1), 2 | (7, 8, 9), (1, 1), 2 | (7, 8, 9), (1, 1), 2" }
+    renders:
+        l1[2]: { coords: [1, 1] }
+        l3[2]: { tail: [0, 0], head: [1, 1] }
 steps:
     - do: drag
       name: l1[2]
@@ -5920,6 +6068,8 @@ expectedFailures:
         ref: "#3316"
         reason: "the case runner's reference to an entry of the list names nothing in the headless adapter"
         fails:
+            - 'after the load: renders l1[2]: it does not resolve'
+            - 'after the load: renders l3[2]: it does not resolve'
             - 'after step 1 (drag): Error: "l1[2]" does not resolve: notFound'
     cells:
         ref: "#2989, #4856"
@@ -5946,11 +6096,12 @@ doenetML: |
       <vector name="v5" x="3">$Q</vector>
       <vector name="v6"><point extend="$Q"/></vector>
     </graph>
-    <p name="pv">$v1 $v2 $v3 $v4 $v5 $v6</p>
+    <p name="pv">$v1 $v2 $v3 $v4 $v5 $v6</p><p name="pe">$v6.tail $v6.head</p>
 expect:
     showsOf:
         - { name: p, shows: "(1, 2) 1" }
         - { name: pv, shows: "(1, 2) (1, 2, 7) (1, 2, 7) (1, 0, 7) (3, 2) (1, 2)" }
+        - { name: pe, shows: "(0, 0) (1, 2)" }
 steps:
     - do: drag
       name: v1
@@ -5992,6 +6143,15 @@ steps:
           showsOf:
               - { name: p, shows: "(2, 3) 4" }
               - { name: pv, shows: "(2, 3) (2, 3, 7) (2, 3, 7) (4, 6, 7) (3, 3) (2, 3)" }
+              - { name: pe, shows: "(1, 1) (3, 4)" }
+    - do: drag
+      name: v5
+      part: head
+      to: [6, 9]
+      expect:
+          showsOf:
+              - { name: p, shows: "(2, 9) 4" }
+              - { name: pv, shows: "(2, 9) (2, 9, 7) (2, 9, 7) (4, 6, 7) (6, 9) (2, 9)" }
 expectedFailures:
     cells:
         ref: "#2989"

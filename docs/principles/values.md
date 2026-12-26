@@ -2773,8 +2773,8 @@ steps:
               - { level: info, marks: '<point name="Z" x="3" z="7">$ml[$i]</point>' }
 expectedFailures:
     cells:
-        ref: "#4608, #4853, #4642"
-        reason: "no info at the tag; y is blank, not 0; an info at `$ml[$i]` that it names nothing for some values"
+        ref: "#4608, #4853, #3949"
+        reason: "no info at the tag; y is blank, not 0; the info that `$ml[$i]` can name nothing is decided at compile and stays"
         fails:
             - 'after the load: p shows'
             - 'after the load: no info at "<point name=\"P\" x=\"3\">$ml[$i]</point>"'
@@ -2859,8 +2859,8 @@ steps:
               - { level: info, marks: '<vector name="Z" x="3" z="7">$ml[$i]</vector>' }
 expectedFailures:
     cells:
-        ref: "#4608, #4853, #4642"
-        reason: "no info at the tag; y is blank, not 0; an info at `$ml[$i]` that it names nothing for some values"
+        ref: "#4608, #4853, #3949"
+        reason: "no info at the tag; y is blank, not 0; the info that `$ml[$i]` can name nothing is decided at compile and stays"
         fails:
             - 'after the load: p shows'
             - 'after the load: no info at "<vector name=\"P\" x=\"3\">$ml[$i]</vector>"'

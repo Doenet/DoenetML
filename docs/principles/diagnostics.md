@@ -2154,7 +2154,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3327, #4853"
-        reason: "an array from an input is read as coordinates, with no info; the warning beside x and y is that they override it, naming only x"
+        reason: "an array from an input is read as coordinates, with no info; beside x and y there is a second warning, that they override the content, naming only x"
         fails:
             - 'after the load: p shows'
             - 'after the load: no info at "<point name=\"E\">$mi</point>"'
@@ -2218,66 +2218,62 @@ expect:
 name: 'an array among a shape''s points, in a list or as an attribute, is a warning at what is written, naming the array and the tuple'
 doenetML: |
     <graph>
-      <lineSegment name="l" endpoints="[3,4] (1,2)"/>
-      <polygon name="g" vertices="(1,2) [5,6] (7,8)"/>
-      <list name="pl" type="point">[3,4] (1,2)</list>
-      <list name="vl" type="vector">[3,4] (1,2)</list>
-      <point name="P">[3,4]</point>
-      <ray name="r" endpoint="[3,4]" through="(1,2)"/>
-      <circle name="c" center="[3,4]"/>
+      <lineSegment name="l" endpoints="[3, 4] (1,2)"/>
+      <polygon name="g" vertices="(1,2) [5, 6] (7,8)"/>
+      <list name="pl" type="point">[3, 4] (1,2)</list>
+      <list name="vl" type="vector">[3, 4] (1,2)</list>
+      <point name="P">[3, 4]</point>
+      <ray name="r" endpoint="[3, 4]" through="(1,2)"/>
+      <circle name="c" center="[3, 4]"/>
     </graph>
-    <p name="p">$pl | $vl</p>
+    <p name="p">$pl | $vl | $l.endpoints[1].x $l.endpoints[2]</p>
 expect:
     showsOf:
-        - { name: p, shows: "＿, (1, 2) | ＿, (1, 2)" }
+        - { name: p, shows: "＿, (1, 2) | ＿, (1, 2) | ＿ (1, 2)" }
     diagnostics:
-        - { level: warning, marks: 'endpoints="[3,4] (1,2)"', quotes: ["[3, 4]", "(3, 4)"] }
-        - { level: warning, marks: 'vertices="(1,2) [5,6] (7,8)"', quotes: ["[5, 6]", "(5, 6)"] }
-        - { level: warning, marks: '<list name="pl" type="point">[3,4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
-        - { level: warning, marks: '<list name="vl" type="vector">[3,4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
-        - { level: warning, marks: '<point name="P">[3,4]</point>', quotes: ["[3, 4]", "(3, 4)"] }
-        - { level: warning, marks: 'center="[3,4]"', quotes: ["[3, 4]", "(3, 4)"] }
-        - { level: warning, marks: 'endpoint="[3,4]"', quotes: ["[3, 4]", "(3, 4)"] }
+        - { level: warning, marks: 'endpoints="[3, 4] (1,2)"', quotes: ["[3, 4]", "(3, 4)"] }
+        - { level: warning, marks: 'vertices="(1,2) [5, 6] (7,8)"', quotes: ["[5, 6]", "(5, 6)"] }
+        - { level: warning, marks: '<list name="pl" type="point">[3, 4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
+        - { level: warning, marks: '<list name="vl" type="vector">[3, 4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
+        - { level: warning, marks: '<point name="P">[3, 4]</point>', quotes: ["[3, 4]", "(3, 4)"] }
+        - { level: warning, marks: 'center="[3, 4]"', quotes: ["[3, 4]", "(3, 4)"] }
+        - { level: warning, marks: 'endpoint="[3, 4]"', quotes: ["[3, 4]", "(3, 4)"] }
 steps:
     - do: reload
       expect:
           showsOf:
-              - { name: p, shows: "＿, (1, 2) | ＿, (1, 2)" }
+              - { name: p, shows: "＿, (1, 2) | ＿, (1, 2) | ＿ (1, 2)" }
           diagnostics:
-              - { level: warning, marks: 'endpoints="[3,4] (1,2)"', quotes: ["[3, 4]", "(3, 4)"] }
-              - { level: warning, marks: 'vertices="(1,2) [5,6] (7,8)"', quotes: ["[5, 6]", "(5, 6)"] }
-              - { level: warning, marks: '<list name="pl" type="point">[3,4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
-              - { level: warning, marks: '<list name="vl" type="vector">[3,4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
-              - { level: warning, marks: '<point name="P">[3,4]</point>', quotes: ["[3, 4]", "(3, 4)"] }
-              - { level: warning, marks: 'center="[3,4]"', quotes: ["[3, 4]", "(3, 4)"] }
-              - { level: warning, marks: 'endpoint="[3,4]"', quotes: ["[3, 4]", "(3, 4)"] }
+              - { level: warning, marks: 'endpoints="[3, 4] (1,2)"', quotes: ["[3, 4]", "(3, 4)"] }
+              - { level: warning, marks: 'vertices="(1,2) [5, 6] (7,8)"', quotes: ["[5, 6]", "(5, 6)"] }
+              - { level: warning, marks: '<list name="pl" type="point">[3, 4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
+              - { level: warning, marks: '<list name="vl" type="vector">[3, 4] (1,2)</list>', quotes: ["[3, 4]", "(3, 4)"] }
+              - { level: warning, marks: '<point name="P">[3, 4]</point>', quotes: ["[3, 4]", "(3, 4)"] }
+              - { level: warning, marks: 'center="[3, 4]"', quotes: ["[3, 4]", "(3, 4)"] }
+              - { level: warning, marks: 'endpoint="[3, 4]"', quotes: ["[3, 4]", "(3, 4)"] }
 expectedFailures:
     cells:
         ref: "#3327, #3445"
-        reason: "an array is read as a point, with no warning, and is an error in a list of points"
+        reason: "an array is read as a point, with no warning; it is an error in a list of points, and an info in a list of vectors"
         fails:
             - 'after the load: p shows'
-            - 'after the load: no warning at "endpoints=\"[3,4] (1,2)\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'after the load: no warning at "vertices=\"(1,2) [5,6] (7,8)\"" quoting ["[5, 6]","(5, 6)"]'
-            - 'after the load: no warning at "<list name=\"pl\" type=\"point\">[3,4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
-            - 'after the load: no warning at "<list name=\"vl\" type=\"vector\">[3,4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
-            - 'after the load: no warning at "<point name=\"P\">[3,4]</point>" quoting ["[3, 4]","(3, 4)"]'
-            - 'after the load: no warning at "center=\"[3,4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'after the load: no warning at "endpoint=\"[3,4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - "after the load: unexpected error cells-bad-math at \"<list name=\\\"pl\\\" type=\\\"point\\\">[3,4] (1,2)</list>\": cannot parse math '[3,4]': a point list's entry is a pair, `(a, b)`"
-            - "after the load: unexpected info doenet-i0053 at \"<list name=\\\"vl\\\" type=\\\"vector\\\">[3,4] (1,2)</list>\": An entry of this list, [3,4], is an array, which isn't coordinates, so the vector it gives is blank. For coordinates, write a tuple in parentheses."
-            - "after the load: unexpected warning doenet-i0053 at \"<point name=\\\"P\\\">[3,4]</point>\": This `<point>` reads [3,4], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4)."
+            - 'after the load: no warning at "endpoints=\"[3, 4] (1,2)\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after the load: no warning at "vertices=\"(1,2) [5, 6] (7,8)\"" quoting ["[5, 6]","(5, 6)"]'
+            - 'after the load: no warning at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
+            - 'after the load: no warning at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
+            - 'after the load: no warning at "center=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after the load: no warning at "endpoint=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>"'
+            - 'after the load: unexpected info doenet-i0053 at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>"'
             - 'after step 1 (reload): p shows'
-            - 'after step 1 (reload): no warning at "endpoints=\"[3,4] (1,2)\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'after step 1 (reload): no warning at "vertices=\"(1,2) [5,6] (7,8)\"" quoting ["[5, 6]","(5, 6)"]'
-            - 'after step 1 (reload): no warning at "<list name=\"pl\" type=\"point\">[3,4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
-            - 'after step 1 (reload): no warning at "<list name=\"vl\" type=\"vector\">[3,4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
-            - 'after step 1 (reload): no warning at "<point name=\"P\">[3,4]</point>" quoting ["[3, 4]","(3, 4)"]'
-            - 'after step 1 (reload): no warning at "center=\"[3,4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'after step 1 (reload): no warning at "endpoint=\"[3,4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - "after step 1 (reload): unexpected error cells-bad-math at \"<list name=\\\"pl\\\" type=\\\"point\\\">[3,4] (1,2)</list>\": cannot parse math '[3,4]': a point list's entry is a pair, `(a, b)`"
-            - "after step 1 (reload): unexpected info doenet-i0053 at \"<list name=\\\"vl\\\" type=\\\"vector\\\">[3,4] (1,2)</list>\": An entry of this list, [3,4], is an array, which isn't coordinates, so the vector it gives is blank. For coordinates, write a tuple in parentheses."
-            - "after step 1 (reload): unexpected warning doenet-i0053 at \"<point name=\\\"P\\\">[3,4]</point>\": This `<point>` reads [3,4], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4)."
+            - 'after step 1 (reload): no warning at "endpoints=\"[3, 4] (1,2)\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after step 1 (reload): no warning at "vertices=\"(1,2) [5, 6] (7,8)\"" quoting ["[5, 6]","(5, 6)"]'
+            - 'after step 1 (reload): no warning at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
+            - 'after step 1 (reload): no warning at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
+            - 'after step 1 (reload): no warning at "center=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after step 1 (reload): no warning at "endpoint=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'after step 1 (reload): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>"'
+            - 'after step 1 (reload): unexpected info doenet-i0053 at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>"'
 ```
 
 ### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote its cause, once
