@@ -5818,31 +5818,31 @@ impl<'a> SourceReader<'a> {
                                 prop = Some(prop_of(hsel));
                                 break;
                             }
-                            // A selection that picks one is no collection and
-                            // has no count (CHOICES-1.8).
                             let sel = sel.filter(|_| {
-                                component_type.canonical_prop(name) != "numItems"
-                                    || !self.selects_one(cur_t, e)
-                            });
-                            // An attribute the core reads is no property
-                            // (LISTS-2.3).
-                            let sel = sel.filter(|_| {
-                                component_type
-                                    .prop_index(component_type.canonical_prop(name))
-                                    .is_none_or(|i| !component_type.prop_defs()[i].unnamed)
-                            });
-                            // A list's text and its older count name are no
-                            // props of it (LISTS-2.3).
-                            let sel = sel.filter(|_| {
-                                !(crate::components::values::list::is_typed_list(component_type)
-                                    && crate::components::values::list::names_nothing(name))
-                            });
-                            // The style number written on a collect is for
-                            // its entries, no property of it (LISTS-2.3,
-                            // #3850).
-                            let sel = sel.filter(|_| {
-                                !(component_type.gathers_components()
-                                    && component_type.canonical_prop(name) == "styleNumber")
+                                use crate::components::values::list::{
+                                    is_typed_list, names_nothing,
+                                };
+                                let own = component_type.canonical_prop(name);
+                                // A selection that picks one is no collection
+                                // and has no count (CHOICES-1.8).
+                                let uncounted = own == "numItems" && self.selects_one(cur_t, e);
+                                // An attribute the core reads is no property
+                                // (LISTS-2.3).
+                                let unnamed = || {
+                                    (component_type.prop_defs().iter())
+                                        .find(|p| p.name == own)
+                                        .is_some_and(|p| p.unnamed)
+                                };
+                                // A list's text and its older count name are
+                                // no props of it (LISTS-2.3).
+                                let of_no_list =
+                                    || names_nothing(name) && is_typed_list(component_type);
+                                // The style number written on a collect is
+                                // for its entries, no property of it
+                                // (LISTS-2.3, #3850).
+                                let for_entries =
+                                    || own == "styleNumber" && component_type.gathers_components();
+                                !(uncounted || unnamed() || of_no_list() || for_entries())
                             });
                             let Some(sel) = sel else {
                                 // What some branch lacks names nothing
