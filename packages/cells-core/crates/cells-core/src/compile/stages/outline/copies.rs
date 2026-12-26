@@ -536,8 +536,8 @@ impl Outlining<'_> {
     fn group_made_a_choice(&self, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         matches!(el.body, Body::Choice(_))
-            && el.source != NodeId::NONE
-            && el.source != el.node
+            && el.source() != NodeId::NONE
+            && el.source() != el.node
             && el.node != NodeId::NONE
             && self.dast.kind(el.node) == NodeKind::Element
             && self.dast.str(el.node) == "group"
@@ -1399,7 +1399,7 @@ impl Outlining<'_> {
                     // #3868) is rebuilt again from the same DoenetML.
                     let rebuilt = repeat
                         && super::repeat_copies::rebuilt_on_copy(component_type)
-                        && (el.extend.is_none() || el.source != NodeId::NONE);
+                        && (el.extend.is_none() || el.source() != NodeId::NONE);
                     // A choice's cases are its body, not its children: a
                     // conditional is rebuilt where its clone stands, as a
                     // repeat is (#3839); a select would draw again.
@@ -1445,6 +1445,7 @@ impl Outlining<'_> {
                     )?;
                     self.clone_stops.insert((t, ne), stop);
                     let ep = self.reference_to_original(ft, c, path);
+                    self.refuse_draws_by_index(ep, &self.outlined(ft).elems[c.index()].body)?;
                     let copy = self.outlined(t).elems[root.index()].copy;
                     // A clone in an answer copy that writes content of its
                     // own is read as its original's DoenetML, beside that
@@ -1461,7 +1462,7 @@ impl Outlining<'_> {
                         el.extend = Some(ep);
                         el.cloned = true;
                         el.copy = copy;
-                        el.source = written;
+                        el.set_source(written);
                     }
                     self.work.clones.of.insert((t, ne), ((ft, c), root));
                     self.work
@@ -1512,7 +1513,7 @@ impl Outlining<'_> {
                         {
                             let el = &mut self.outlined_mut(t).elems[ne.index()];
                             el.cloned = false;
-                            el.source = source;
+                            el.set_source(source);
                             el.body = collect_body;
                         }
                         self.work.clones.of.remove(&(t, ne));
@@ -1526,7 +1527,7 @@ impl Outlining<'_> {
                         {
                             let el = &mut self.outlined_mut(t).elems[ne.index()];
                             el.cloned = false;
-                            el.source = source;
+                            el.set_source(source);
                             el.extend = None;
                         }
                         self.work.clones.of.remove(&(t, ne));
@@ -1559,7 +1560,7 @@ impl Outlining<'_> {
                         {
                             let el = &mut self.outlined_mut(t).elems[ne.index()];
                             el.cloned = false;
-                            el.source = source;
+                            el.set_source(source);
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);

@@ -5,10 +5,48 @@
 use crate::compile::*;
 use crate::components::Collection;
 
-crate::index::index_type! {
-    /// A reference plan, indexing the compile's reference plans. A compiled
-    /// math's `$ref` leaves are these, until a build binds them to slots.
-    pub(crate) struct RefId;
+/// A reference plan, indexing the compile's reference plans. A compiled
+/// math's `$ref` leaves are these, until a build binds them to slots.
+///
+/// An index type like those of [`crate::index`], held as its number plus
+/// one, so an `Option` of it is no wider: every element holds one.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) struct RefId(std::num::NonZeroU32);
+
+impl RefId {
+    /// No position: a sentinel for "none", never an index.
+    pub(crate) const NONE: RefId = RefId(std::num::NonZeroU32::MAX);
+
+    /// The index of raw number `i`; [`NONE`](Self::NONE) for the largest
+    /// two.
+    #[inline(always)]
+    pub(crate) fn new(i: u32) -> RefId {
+        RefId(std::num::NonZeroU32::MIN.saturating_add(i))
+    }
+
+    /// The index at position `i`. Panics if `i` does not fit.
+    #[inline(always)]
+    pub(crate) fn from_index(i: usize) -> RefId {
+        RefId::new(u32::try_from(i).expect("RefId out of range"))
+    }
+
+    /// The position, to index the list with.
+    #[inline(always)]
+    pub(crate) fn index(self) -> usize {
+        self.get() as usize
+    }
+
+    /// The raw number.
+    #[inline(always)]
+    pub(crate) fn get(self) -> u32 {
+        self.0.get() - 1
+    }
+}
+
+impl std::fmt::Debug for RefId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&self.get(), f)
+    }
 }
 
 impl crate::sym::Leaf for RefId {

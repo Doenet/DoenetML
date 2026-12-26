@@ -1665,7 +1665,7 @@ impl<'c> Builder<'c> {
             // An element written where its parent reads a value (ADR 0113)
             // is a component of it, never among the children it draws.
             if let Child::Elem(x) = *ch
-                && self.compiled.plans.templates[t.index()].row(x).value
+                && self.compiled.plans.templates[t.index()].row(x).is_value()
             {
                 let k = self.scope_comps[scope.index()][x.index()];
                 if k != CompIdx::NONE {
@@ -2203,7 +2203,7 @@ impl<'c> Builder<'c> {
                         rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
                     }) =>
             {
-                self.chosen_component(index, items, plan, idx, scope)?
+                self.chosen_component(index, items, plan, idx, scope, None)?
             }
             target => target,
         };
@@ -2907,16 +2907,7 @@ impl<'c> Builder<'c> {
                 let of = self.compiled.plans.refs[from.index()].prop.map(|rp| rp.of);
                 let items = self.resolve_items(from, inst.scope)?;
                 for [x, y] in items {
-                    let n = Role::ListPoint.ty().prop_defs().len();
-                    let pt = self.new_component(
-                        Role::ListPoint.ty(),
-                        StrId::NONE,
-                        comp,
-                        NodeId::NONE,
-                        inst.scope,
-                        n,
-                    );
-                    self.made_point(pt, &[x, y]);
+                    let pt = self.listed_point(comp, [x, y], inst.scope);
                     if let Some(of) = of {
                         self.count_coords(pt, [x, y], of, inst.scope);
                     }
@@ -2928,6 +2919,22 @@ impl<'c> Builder<'c> {
                 // An index past the count copies nothing.
                 let referent = match target {
                     Resolved::Missing => CompIdx::NONE,
+                    // The points of whichever an index from a value names,
+                    // by their coordinates.
+                    target @ Resolved::Chosen { .. } => {
+                        if let Some(w) = self.extended_component(target, p, inst.scope)? {
+                            let (shape, n) = (self.components.shape(w), self.slots().n_public(w));
+                            for k in 1..=shape.list_len(n) {
+                                let at = |j| shape.list_slot(n, k, j).map(|pi| self.slot(w, pi));
+                                if let (Some(x), Some(y)) = (at(0), at(1)) {
+                                    let pt = self.listed_point(comp, [x, y], inst.scope);
+                                    kids.push(ChildEntry::comp(pt));
+                                }
+                            }
+                        }
+                        self.set_children(comp, &kids);
+                        return Ok(());
+                    }
                     target => self.single_component(target, p)?,
                 };
                 kids = self.children_copied(comp, referent, inst.scope);
@@ -2936,6 +2943,15 @@ impl<'c> Builder<'c> {
         }
         self.set_children(comp, &kids);
         Ok(())
+    }
+
+    /// A point list's child `(x, y)`, made for `comp`.
+    fn listed_point(&mut self, comp: CompIdx, xy: [SlotId; 2], scope: ScopeId) -> CompIdx {
+        let ty = Role::ListPoint.ty();
+        let n = ty.prop_defs().len();
+        let pt = self.new_component(ty, StrId::NONE, comp, NodeId::NONE, scope, n);
+        self.made_point(pt, &xy);
+        pt
     }
 
     /// Copies of the children of `referent`, as `comp`'s.
@@ -3277,7 +3293,7 @@ impl<'c> Builder<'c> {
         // the type it names, not the root's that stands in (#3811).
         self.place_early(referent)?;
         let rk = self.components.component_type[referent.index()];
-        if rk != component_type {
+        if !rk.same_tag_as(component_type) {
             return Err(Error::ExtendTypeMismatch {
                 referent: self.compiled.ref_written(p),
                 referent_type: rk.tag().into(),

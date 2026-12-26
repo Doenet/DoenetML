@@ -416,7 +416,7 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     }
     for p in t.prop_defs() {
         match p.from {
-            PropFrom::Attribute | PropFrom::AttributeOr { .. } => {
+            PropFrom::Attribute => {
                 add(p.attr.unwrap_or(p.name), None);
             }
             // A hold flag (`fixed`, `fixLocation`) is its own attribute
@@ -490,7 +490,9 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     }
     for &name in PRESENTATION_ATTRS {
         // A graphical object's label is a `<label>` child (#4060).
-        if name == "label" && t.is_graphical() {
+        if name == "label" && t.is_graphical()
+            || crate::components::derived::ignores_setting(t, name)
+        {
             continue;
         }
         add(name, None);

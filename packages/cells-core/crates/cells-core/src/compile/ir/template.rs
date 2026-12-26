@@ -119,18 +119,105 @@ pub(crate) struct Elem {
     /// A container copy whose clones are not made yet. False once
     /// outlining is done.
     pub(crate) clones_pending: bool,
-    /// Written where its parent reads a value (ADR 0113): a component of
-    /// it, read as a reference to it is, and never among the children it
-    /// draws.
-    pub(crate) value: bool,
-    /// The value of a repeat's iteration, which `valueName` names.
-    pub(crate) iteration_value: bool,
+    /// Whether it is written where its parent reads a value, or is an
+    /// iteration's ([`Elem::is_value`], [`Elem::is_iteration_value`]).
+    marks: u8,
+    /// What it is rebuilt from ([`Elem::source`]); `None` for most.
+    made_of: Option<Box<MadeOf>>,
+}
+
+/// What an element is rebuilt from, behind one pointer, as few elements
+/// are: every element of a load holds an [`Elem`], so its size is the
+/// load's.
+#[derive(Debug, Clone)]
+struct MadeOf {
+    source: NodeId,
+    between: Vec<NodeId>,
+}
+
+/// A byte more would make it 72, for each element of a document.
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(std::mem::size_of::<Elem>() == 64);
+
+/// The marks of [`Elem::is_value`] and [`Elem::is_iteration_value`].
+const VALUE: u8 = 1;
+const ITERATION_VALUE: u8 = 2;
+
+impl Elem {
+    /// An element as outlining first makes it: of node `node`, with no
+    /// children, made from nothing.
+    pub(crate) fn new(
+        node: NodeId,
+        component_type: ComponentType,
+        name: StrId,
+        name_scope: ElemId,
+        copy: CopyKind,
+    ) -> Elem {
+        Elem {
+            node,
+            component_type,
+            name,
+            name_scope,
+            children: Vec::new(),
+            extend: None,
+            cloned: false,
+            copy,
+            planned_as: component_type,
+            body: Body::Plain,
+            clones_pending: false,
+            marks: 0,
+            made_of: None,
+        }
+    }
+
+    /// Whether it is written where its parent reads a value (ADR 0113): a
+    /// component of it, read as a reference to it is, and never among the
+    /// children it draws.
+    pub(crate) fn is_value(&self) -> bool {
+        self.marks & VALUE != 0
+    }
+
+    /// Marks it as [one](Self::is_value).
+    pub(crate) fn mark_value(&mut self) {
+        self.marks |= VALUE;
+    }
+
+    /// Whether it is the value of a repeat's iteration, which `valueName`
+    /// names.
+    pub(crate) fn is_iteration_value(&self) -> bool {
+        self.marks & ITERATION_VALUE != 0
+    }
+
+    /// Marks it as [one](Self::is_iteration_value).
+    pub(crate) fn mark_iteration_value(&mut self) {
+        self.marks |= ITERATION_VALUE;
+    }
+
     /// For a repeat rebuilt from another's DoenetML (COPIES-1.10: a copy of
     /// a repeat, `copy="$r"` or a bare `$r`), that repeat's node: its body
     /// is outlined from that node's children, and an attribute the element
     /// does not write is read from it ([`Elem::attr_node`]). `NONE`
     /// otherwise.
-    pub(crate) source: NodeId,
+    pub(crate) fn source(&self) -> NodeId {
+        self.made_of.as_ref().map_or(NodeId::NONE, |m| m.source)
+    }
+
+    /// For a copy of a copy, the elements of the copies between it and
+    /// [`Self::source`], the nearest first: what they write comes before
+    /// what the source does.
+    pub(crate) fn between(&self) -> &[NodeId] {
+        self.made_of.as_ref().map_or(&[], |m| &m.between)
+    }
+
+    /// Makes `source` its [`source`](Self::source), with no copy between.
+    pub(crate) fn set_source(&mut self, source: NodeId) {
+        self.set_source_through(source, Vec::new());
+    }
+
+    /// Makes `source` its source, through the copies `between`.
+    pub(crate) fn set_source_through(&mut self, source: NodeId, between: Vec<NodeId>) {
+        self.made_of = (source != NodeId::NONE).then(|| Box::new(MadeOf { source, between }));
+    }
 }
 
 impl Elem {
@@ -142,7 +229,7 @@ impl Elem {
         self.component_type.plays(crate::components::Role::Index)
             && self.written() == NodeId::NONE
             && !self.cloned
-            && !self.iteration_value
+            && !self.is_iteration_value()
             && self.extend.is_none()
     }
 
@@ -154,18 +241,23 @@ impl Elem {
         if self.node != NodeId::NONE {
             self.node
         } else {
-            self.source
+            self.source()
         }
     }
 
     /// The node attribute `attr` of the element is read from: its own,
     /// unless it does not write it and it is rebuilt from a repeat's
-    /// DoenetML ([`Elem::source`]), then that repeat's.
+    /// DoenetML ([`Elem::source`]), then that of the nearest copy between
+    /// them that writes it, else that repeat's.
     pub(crate) fn attr_node(&self, dast: &Dast, attr: &str) -> NodeId {
-        if self.source != NodeId::NONE
+        if self.source() != NodeId::NONE
             && (self.node == NodeId::NONE || dast.attr_peek(self.node, attr).is_none())
         {
-            self.source
+            let writes = |&&n: &&NodeId| dast.attr_peek(n, attr).is_some();
+            self.between()
+                .iter()
+                .find(writes)
+                .map_or(self.source(), |&n| n)
         } else {
             self.node
         }
@@ -175,7 +267,7 @@ impl Elem {
     /// container (`Outlining::settle_clones`), from its source's DoenetML.
     pub(crate) fn list_whole_again(&self) -> bool {
         self.node == NodeId::NONE
-            && self.source != NodeId::NONE
+            && self.source() != NodeId::NONE
             && self.extend.is_none()
             && super::record::is_list_whole(self.component_type)
     }
@@ -192,12 +284,11 @@ impl Elem {
             extend: None,
             cloned: self.cloned,
             copy: self.copy,
-            source: self.source,
             planned_as: self.planned_as,
             body: Body::Plain,
             clones_pending: false,
-            value: self.value,
-            iteration_value: self.iteration_value,
+            marks: self.marks,
+            made_of: self.made_of.clone(),
         }
     }
 }

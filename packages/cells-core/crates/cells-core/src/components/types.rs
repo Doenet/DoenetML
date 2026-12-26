@@ -555,7 +555,7 @@ impl ComponentType {
 
             // Typed from what is written in it.
             Group | Select | ConditionalContent | Case | Collect | RepeatFor
-            | RepeatForSequence | RepeatForTypedSequence | RepeatForStructuralSequence | Sequence
+            | RepeatForSequence | RepeatForTypedSequence | RepeatForLetterSequence | RepeatForMathSequence | Sequence
             | AddedChildren
             | SelectFromSequence | Sort
             | Shuffle | Response => ByElement,
@@ -932,7 +932,8 @@ pub enum ExtendAs {
 /// `$x` written.
 pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> ExtendAs {
     // A referent boxed by an error of its own is the box's to report.
-    if from == to || from.plays(super::Role::Refused) {
+    // Every `<repeatForSequence>` is one tag, whatever its values.
+    if from.same_tag_as(to) || from.plays(super::Role::Refused) {
         return ExtendAs::Copy;
     }
     // A choice input of maths and one of texts are one tag, which

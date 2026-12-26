@@ -76,6 +76,14 @@ pub(crate) fn take_out_invalid(d: &mut Dast) {
                 d.take_out(n, a, why);
             }
         }
+        // With all four, `from`, `to` and `step` decide (#3802).
+        if ["from", "to", "step"]
+            .iter()
+            .all(|name| d.attr_peek(n, name).is_some())
+            && let Some(a) = d.attr_peek(n, "length")
+        {
+            d.take_out(n, a, Rejected::Overspecified);
+        }
     }
 }
 

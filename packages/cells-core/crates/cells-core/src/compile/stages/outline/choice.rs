@@ -307,8 +307,8 @@ impl Outlining<'_> {
                 let ty = Role::CaseCondition.ty();
                 let x = self.push_elem(t, NodeId::NONE, ty, name, e)?;
                 let told = &mut self.outlined_mut(t).elems[x.index()];
-                told.value = true;
-                told.source = n;
+                told.mark_value();
+                told.set_source(n);
                 self.work.to_plan.push((t, x));
             }
         }
@@ -459,7 +459,7 @@ impl Outlining<'_> {
                 let x = self.add_synthetic(sub, ty, StrId::NONE);
                 // Read as the math it is written in reads its text: that
                 // element's attributes (`format`, `simplify`).
-                self.outlined_mut(sub).elems[x.index()].source = owner;
+                self.outlined_mut(sub).elems[x.index()].set_source(owner);
                 self.work.math_texts.push(((sub, x), mt));
                 self.work.to_plan.push((sub, x));
                 self.outlined_mut(sub).children = vec![Child::Elem(x)];
@@ -473,7 +473,7 @@ impl Outlining<'_> {
                 {
                     let el = &mut self.outlined_mut(sub).elems[x.index()];
                     el.children = kids;
-                    el.source = options[k];
+                    el.set_source(options[k]);
                 }
                 self.work.to_plan.push((sub, x));
                 self.outlined_mut(sub).children = vec![Child::Elem(x)];
@@ -1356,13 +1356,13 @@ impl Outlining<'_> {
         {
             let el = &mut self.outlined_mut(sub).elems[x.index()];
             el.extend = Some(q);
-            el.source = own;
+            el.set_source(own);
         }
         self.work.to_plan.push((sub, x));
         self.outlined_mut(sub).children = vec![Child::Elem(x)];
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
-            el.source = own;
+            el.set_source(own);
             el.extend = Some(p);
         }
         let id = self.settled.choices.len();
@@ -1459,6 +1459,7 @@ impl Outlining<'_> {
                 return Err(Error::Cycle(self.rd().elem_label(rt, re)));
             }
             let reactive = self.settled.choices[cid.index()].reactive;
+            self.refuse_draws_by_index(p, &Body::Choice(cid))?;
             // A copy with state keeps the draw: options of its own would
             // draw again (COPIES-1.3).
             if !reactive && self.outlined(t).elems[e.index()].copy == CopyKind::CopyWithState {
@@ -1498,7 +1499,7 @@ impl Outlining<'_> {
                     "a copy of a <{tag}> whose <setup> holds more than maths, numbers, texts and booleans"
                 )));
             }
-            self.outlined_mut(t).elems[e.index()].source = source;
+            self.outlined_mut(t).elems[e.index()].set_source(source);
             self.outlined_mut(t).elems[e.index()].extend = Some(p);
             self.outlined_again(t, e, (rt, re));
             let was = std::mem::replace(&mut self.no_branch_names, true);
@@ -1635,7 +1636,7 @@ impl Outlining<'_> {
         };
         self.settled.outlined_from.insert((t, e), at);
         let el = &self.outlined(t).elems[e.index()];
-        let key = (t, el.name_scope, el.source);
+        let key = (t, el.name_scope, el.source());
         self.settled.attrs_outlined_from.insert(key, at);
     }
 
@@ -1666,7 +1667,7 @@ impl Outlining<'_> {
     fn read_through(&mut self, t: TemplateId, e: ElemId, p: RefId, anew: bool) {
         let plan = &self.ar.refs[p.index()];
         let el = &self.outlined(t).elems[e.index()];
-        let (scope, source) = (el.name_scope, el.source);
+        let (scope, source) = (el.name_scope, el.source());
         let bodies = match el.body {
             Body::Choice(cid) => self.settled.choices[cid.index()].branches.clone(),
             Body::Repeat { template } => vec![template],
@@ -1970,9 +1971,7 @@ impl Outlining<'_> {
     /// one: one state, and a write to either is the source's.
     pub(super) fn link_rebuilt_branches(&mut self, p: RefId, own: ChoiceId, src: ChoiceId) {
         let base = self.ar.refs[p.index()].clone();
-        if !dynamic_path(&base) {
-            self.link_branches(&base, own, src);
-        }
+        self.link_branches(&base, own, src);
     }
 
     /// [`Self::link_rebuilt_branches`], the source choice named by `base`
@@ -1997,13 +1996,38 @@ impl Outlining<'_> {
                     terms: vec![IndexTerm::Iter(0)],
                 }
             };
-            let mut at = base.clone();
-            at.hops += 1;
-            at.steps = base.steps.iter().map(|s| s.shifted(1)).collect();
+            let mut at = self.ar.one_down(base);
             at.steps
                 .push(Step::Item(crate::components::Collection::Picks, pick));
             at.steps.push(Step::InOption(xs));
             self.link_body(&at, ys, xs, "(the choice's branch)");
+        }
+    }
+
+    /// Refuses an extend, planned as `p`, by an index a value gives of what
+    /// picks as the document loads, or holds what does in its `body`: only
+    /// the picks of what it names then would be made.
+    pub(super) fn refuse_draws_by_index(&self, p: RefId, body: &Body) -> Result<()> {
+        if !dynamic_path(&self.ar.refs[p.index()]) || !self.draws(body) {
+            return Ok(());
+        }
+        let written = self.ar.ref_display(self.dast, p);
+        Err(Error::Unsupported(format!(
+            "a <select>, or what holds one, extended by an index that changes ('${written}')"
+        )))
+    }
+
+    /// Whether `body` is a select's, or holds one in a repeat or a case of
+    /// its own.
+    fn draws(&self, body: &Body) -> bool {
+        let held = |&t: &TemplateId| self.outlined(t).elems.iter().any(|el| self.draws(&el.body));
+        match body {
+            Body::Plain | Body::Collect { .. } => false,
+            Body::Repeat { template } => held(template),
+            Body::Choice(c) => {
+                let def = &self.settled.choices[c.index()];
+                !def.reactive || def.branches.iter().any(held)
+            }
         }
     }
 
@@ -2040,9 +2064,7 @@ impl Outlining<'_> {
             match (&row.body, &self.outlined(xs).elems[x.index()].body) {
                 (Body::Plain, Body::Plain) => {}
                 (&Body::Repeat { template: yb }, &Body::Repeat { template: xb }) => {
-                    let mut inner = plan.clone();
-                    inner.hops += 1;
-                    inner.steps = plan.steps.iter().map(|s| s.shifted(1)).collect();
+                    let mut inner = self.ar.one_down(&plan);
                     inner.steps.push(Step::Iter(IndexPlan {
                         terms: vec![IndexTerm::Iter(0)],
                     }));
@@ -2176,7 +2198,7 @@ impl Outlining<'_> {
 
 /// Whether path `p` has an index a value gives, which names no one
 /// component to link to.
-pub(super) fn dynamic_path(p: &RefPlan) -> bool {
+fn dynamic_path(p: &RefPlan) -> bool {
     p.steps.iter().any(|s| match s {
         Step::Iter(ix) | Step::Item(_, ix) => {
             ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))

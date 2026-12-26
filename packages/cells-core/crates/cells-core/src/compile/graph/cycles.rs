@@ -224,7 +224,7 @@ pub(crate) fn check_component_orders(
     g: &TemplateGraph,
     c: CompiledRef<'_>,
 ) -> std::result::Result<(), Failure> {
-    let orders = |k: Comp| match k {
+    let orders_itself = |k: Comp| match k {
         Comp::Elem(t, e) => {
             let tpl = &c.plans.templates[t.index()];
             tpl.plan(e).keeps_children
@@ -233,6 +233,14 @@ pub(crate) fn check_component_orders(
                     .is_some()
         }
         Comp::Made(_) => false,
+    };
+    // So is whichever of several an index from a value names.
+    let orders = |k: Comp| match k {
+        Comp::Made(m) => match &g.made[m as usize].kind {
+            MadeKind::StandIn { members } => members.iter().all(|&m| orders_itself(m)),
+            _ => false,
+        },
+        k => orders_itself(k),
     };
     let shows = |k: Comp| match k {
         Comp::Elem(t, e) => {
@@ -782,7 +790,7 @@ fn loop_references(
         // conditional) is marked where its original is written: the
         // references there are the ones on the loop (#3015, #4346).
         let node = match row.node {
-            NodeId::NONE if row.source != NodeId::NONE => row.source,
+            NodeId::NONE if row.source() != NodeId::NONE => row.source(),
             NodeId::NONE => continue,
             node => {
                 if Some(node) != named {

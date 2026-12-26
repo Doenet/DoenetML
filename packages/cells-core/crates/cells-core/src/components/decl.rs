@@ -1740,12 +1740,6 @@ pub enum PropFrom {
         /// Its inputs, in order.
         args: Args,
     },
-    /// Value given by the attribute if present, else an alias of the
-    /// component's own prop at `alias`.
-    AttributeOr {
-        /// The table position of the prop aliased without the attribute.
-        alias: u8,
-    },
     /// Set by the type's planner (its `component!` block names it), which
     /// reads the whole element: a circle's center from whichever of
     /// `center`, `radius` and `through` the author gave.

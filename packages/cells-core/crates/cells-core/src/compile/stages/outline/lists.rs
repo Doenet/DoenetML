@@ -413,8 +413,8 @@ impl Outlining<'_> {
             matches!(row.body, Body::Repeat { .. } | Body::Collect { .. }) && !over_value
         };
         let el = &self.outlined(t).elems[e.index()];
-        let node = if el.source != NodeId::NONE {
-            el.source
+        let node = if el.source() != NodeId::NONE {
+            el.source()
         } else {
             el.node
         };

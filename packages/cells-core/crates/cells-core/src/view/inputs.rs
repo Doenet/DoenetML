@@ -341,8 +341,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             r.doc.display_plain_text(cell, &display),
             r.doc.display_latex(cell, &in_box),
         ),
-        // NaN shows an empty box, unless `hideNaN` is false (#2996).
-        _ if value.is_nan() && !super::graph::flag_or(r.doc, c, "hideNaN", true) => {
+        // NaN shows an empty box, unless `hideNaN` is false (#2996); the
+        // blank shows one whatever it is.
+        _ if value.is_nan()
+            && !crate::program::is_missing(value)
+            && !super::graph::flag_or(r.doc, c, "hideNaN", true) =>
+        {
             ("NaN".to_string(), "NaN".to_string())
         }
         _ if value.is_nan() => (String::new(), String::new()),
