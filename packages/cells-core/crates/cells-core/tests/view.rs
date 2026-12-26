@@ -4081,6 +4081,53 @@ fn a_point_in_a_label_is_sent_as_its_coordinates_latex() {
     assert_eq!(p["labelHasLatex"], Value::Bool(true));
 }
 
+/// It was refused for a list a repeat gives entries to, whether or not its
+/// length can change, and drew nothing, without a word, for an entry whose
+/// index a value gives (#4697).
+#[test]
+fn a_legend_label_for_an_entry_of_a_list_is_for_the_point_drawn_there() {
+    let live =
+        r#"<repeatForSequence length="$n" valueName="v"><point>($v,1)</point></repeatForSequence>"#;
+    let fixed = r#"<repeat for="1 2" valueName="v"><point>($v,1)</point></repeat>"#;
+    let source = |list: &str, index: &str| {
+        format!(
+            r#"<mathInput name="n" prefill="2"/><graph><list name="l" type="point">{list}</list>
+<list name="c" extend="$l"/><legend name="lg"><label forObject="${index}">it</label></legend></graph>"#
+        )
+    };
+    let entries = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let lg = props(element(&root, &view, doc, "lg"));
+        lg["legendElements"].as_array().unwrap().len()
+    };
+    let refused = |doc: &Document| {
+        (doc.diagnostics().iter()).any(|d| d.kind == cells_core::DiagnosticKind::Error)
+    };
+    let point = "<point>(9,9)</point>";
+    for (list, index, at) in [
+        (live.to_string(), "l[3]", [0, 1, 0]),
+        (live.to_string(), "c[3]", [0, 1, 0]),
+        (live.to_string(), "l[2]", [1, 1, 1]),
+        (format!("{point}{live}"), "l[4]", [0, 1, 0]),
+        (format!("{live}{live}"), "l[5]", [0, 1, 0]),
+        (fixed.to_string(), "l[2]", [1, 1, 1]),
+    ] {
+        let mut doc = load(&source(&list, index)).unwrap();
+        assert!(!refused(&doc), "{list} {index}");
+        let drawn = [2.0, 3.0, 2.0].map(|value| {
+            let cell = doc.cell("n", "value").unwrap();
+            doc.request(&[Request { cell, value }]);
+            entries(&doc)
+        });
+        assert_eq!(drawn, at, "{list} {index}");
+    }
+    for list in [live, point] {
+        let doc = load(&source(list, "l[$n]")).unwrap();
+        assert!(refused(&doc), "{list}");
+        assert_eq!(entries(&doc), 0, "{list}");
+    }
+}
+
 /// A `<label forObject>` in a legend labels the object's entry there, not
 /// the object: it isn't drawn beside the object too, as the current core's
 /// legend alone reads `forObject`.
