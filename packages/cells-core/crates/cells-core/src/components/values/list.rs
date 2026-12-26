@@ -16,9 +16,16 @@ component! {
     tags: ["list"],
     flags: [copyable],
     settle: ListByEntry(settled),
-    // Whether a renderer shows the entries separated by commas, as every
-    // list it may settle as reads.
-    presentation { asList }
+    // Whether a renderer shows the entries separated by commas, and how its
+    // numbers show, as every list it may settle as reads.
+    presentation {
+        asList,
+        displayDigits,
+        displayDecimals,
+        displaySmallAsZero,
+        padZeros,
+        avoidScientificNotation,
+    }
     attributes {
         // The entry type, a literal tag name (TYPES-2.5).
         r#type: Text,

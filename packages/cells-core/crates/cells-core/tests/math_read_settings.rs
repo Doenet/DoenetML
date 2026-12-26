@@ -104,3 +104,24 @@ fn whole_words_in_a_list_give_no_hint() {
     assert_eq!(hints("<list>xy yz</list>"), ["doenet-i0062"]);
     assert_eq!(hints("<list splitSymbols>xy yz</list>"), ["doenet-i0062"]);
 }
+
+/// How a number shows, written on a container, which doesn't pass it down
+/// yet (#3214): an error there, not silently ignored.
+#[test]
+fn a_container_refuses_a_display_setting() {
+    for tag in ["section", "p", "div", "problem", "group", "text", "m"] {
+        let doc = load(&format!(r#"<{tag} displayDigits="2">3</{tag}>"#)).unwrap();
+        let codes: Vec<&str> = doc.diagnostics().iter().map(|d| &*d.code).collect();
+        assert!(
+            codes.contains(&"cells-unsupported-attribute"),
+            "<{tag}>: {codes:?}"
+        );
+    }
+    for taken in [
+        r#"<number displayDigits="2">3.14159</number>"#,
+        r#"<list displayDigits="2">3.14159 2</list>"#,
+        r#"<list type="math" displayDigits="2">x 2</list>"#,
+    ] {
+        assert!(load(taken).unwrap().diagnostics().is_empty(), "{taken}");
+    }
+}
