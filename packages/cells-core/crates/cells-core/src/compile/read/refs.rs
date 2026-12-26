@@ -8030,7 +8030,7 @@ impl<'a> SourceReader<'a> {
         (def.reactive
             && no_else
             && def.branches.len() == 1
-            && self.one_elem(def.branches[0]).is_some())
+            && self.only_elem(def.branches[0]).is_some())
         .then_some((cid, true))
     }
 
@@ -8051,7 +8051,7 @@ impl<'a> SourceReader<'a> {
             return None;
         }
         let mut types = def.branches.iter().map(|&b| {
-            self.one_elem(b)
+            self.only_elem(b)
                 .map(|x| self.outlined(b).elems[x.index()].component_type)
         });
         let first = types.next()??;

@@ -120,6 +120,9 @@ pub(crate) enum SymText {
     },
     /// One reference's leaf alone.
     Leaf(RefId),
+    /// One reference's leaf alone, a value of a repeat's `for` read as math
+    /// beside others: a change to the value goes through it.
+    Piece(RefId),
     /// Text the compile spelled already (a condition's operand).
     Spelled(String),
     /// Spelled text read with options (a math list's entry mixing text
@@ -135,7 +138,7 @@ impl SymText {
     pub(crate) fn plans(&self) -> Vec<RefId> {
         match self {
             SymText::Nodes { plans, .. } => plans.to_vec(),
-            SymText::Leaf(p) => vec![*p],
+            SymText::Leaf(p) | SymText::Piece(p) => vec![*p],
             SymText::Spelled(text) | SymText::SpelledAs(text, _) => text
                 .split(|c: char| !c.is_ascii_alphanumeric())
                 .filter_map(|w| w.strip_prefix("cellN").or_else(|| w.strip_prefix("cellM")))
@@ -169,7 +172,7 @@ impl SymText {
                 }
                 text
             }
-            SymText::Leaf(p) => leaf(*p),
+            SymText::Leaf(p) | SymText::Piece(p) => leaf(*p),
             SymText::Spelled(text) | SymText::SpelledAs(text, _) => text.clone(),
         }
     }

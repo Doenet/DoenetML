@@ -398,9 +398,10 @@ impl Share<'_> {
             None => String::new(),
             // A text two maths read by different settings is two maths
             // (#4049).
-            Some(SymText::Leaf(p)) => {
+            Some(text @ (SymText::Leaf(p) | SymText::Piece(p))) => {
                 let read = self.c.text_reads.get(p);
-                format!("\u{1}{}{read:?}", self.refs.class(&self.c.refs, *p))
+                let piece = matches!(text, SymText::Piece(_));
+                format!("\u{1}{}{read:?}{piece}", self.refs.class(&self.c.refs, *p))
             }
             Some(SymText::Spelled(s)) => format!("\u{2}{s}"),
             Some(SymText::SpelledAs(s, opts)) => format!("\u{2}{s}\u{3}{opts:?}"),
