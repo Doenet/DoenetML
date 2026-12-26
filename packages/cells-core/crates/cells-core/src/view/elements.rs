@@ -1324,8 +1324,7 @@ fn answer_of(r: &Reader<'_>, c: CompIdx) -> Option<CompIdx> {
     if doc.components.dast_node[c.index()] != crate::dast::NodeId::NONE {
         return None;
     }
-    doc.components
-        .referent(c)
+    doc.referent(c)
         .filter(|&a| doc.component_type(a).tag() == "answer")
 }
 

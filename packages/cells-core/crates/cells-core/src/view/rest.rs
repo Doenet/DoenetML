@@ -151,8 +151,13 @@ fn chart_drawing(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             out.insert(tag.into(), text.into());
         }
     }
+    // Its title, none where its last `<title>` is hidden on its own
+    // account, as the current core's (`hiddenIgnoreParent`).
+    let hidden_title = held_of_type(r.doc, c, "title")
+        .last()
+        .is_some_and(|&k| super::read::hidden_by_hide(r, k));
     let title = r.text(c, "title");
-    if !title.is_empty() {
+    if !title.is_empty() && !hidden_title {
         out.insert("title".into(), title.into());
     }
 }
@@ -220,7 +225,7 @@ pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
         if own.is_some() {
             break own;
         }
-        match doc.components.referent(at) {
+        match doc.referent(at) {
             Some(referent) => at = referent,
             None => break None,
         }
@@ -237,7 +242,7 @@ pub(crate) fn described_text(r: &mut Reader<'_>, k: CompIdx) -> String {
     // Its value, where it holds more than text or extends another: its
     // children as text, as the current core writes them (`x²`,
     // CORE-REQUESTS row 181).
-    let composed = doc.components.referent(k).is_some()
+    let composed = doc.referent(k).is_some()
         || doc
             .children(k)
             .any(|ch| matches!(ch, crate::document::Child::Component(_)));
@@ -263,7 +268,7 @@ pub(crate) fn shown_text(r: &mut Reader<'_>, k: CompIdx) -> String {
         for &cell in doc.comp_cells(c) {
             r.follow(cell);
         }
-        if let Some(referent) = doc.components.referent(c) {
+        if let Some(referent) = doc.referent(c) {
             stack.push(referent);
         }
         for child in doc.children(c) {

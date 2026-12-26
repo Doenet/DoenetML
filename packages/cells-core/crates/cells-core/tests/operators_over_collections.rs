@@ -656,3 +656,53 @@ fn a_list_input_s_entries_are_an_operator_s_items() {
         assert_eq!(errors(&doc), Vec::<String>::new(), "{op}");
     }
 }
+
+/// What an operator makes of a list input's entries is a list of as many,
+/// to what reads it whole in turn; past them a sum of maths is blank.
+#[test]
+fn a_list_of_a_list_input_s_entries_has_as_many() {
+    for (op, shows) in [
+        (
+            r#"<sort name="s">$ml</sort>|<count>$s</count>"#,
+            ["1, 3, 5|3", "3, x|2", "|0", "2, 4, 9, 9|4"],
+        ),
+        (
+            r#"<list name="s">$ml 4</list>|<count>$s</count>|<sort>$s</sort>|$s[2]"#,
+            [
+                "5, 3, 1, 4|4|1, 3, 4, 5|3",
+                "3, x, 4|3|3, 4, x|x",
+                "4|1|4|＿",
+                "2, 9, 9, 4, 4|5|2, 4, 4, 9, 9|9",
+            ],
+        ),
+        (
+            r#"<cumulativeSum name="s">$ml</cumulativeSum>|<count>$s</count>|$s[4]"#,
+            [
+                "5, 8, 9|3|＿",
+                "3, 3 + x|2|＿",
+                "|0|＿",
+                "2, 11, 20, 24|4|24",
+            ],
+        ),
+        (
+            r#"<tally name="s">$ml</tally>|<count>$s</count>|$s.categories"#,
+            [
+                "1, 1, 1|3|1, 3, 5",
+                "1, 1|2|3, x",
+                "|0|",
+                "1, 1, 2|3|2, 4, 9",
+            ],
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="ml" list prefill="5,3,1"/><p name="p">{op}</p>"#
+        ))
+        .unwrap();
+        let mut out = vec![common::text(&doc, "p")];
+        for typed in ["3,x", "", "2,9,9,4"] {
+            type_into(&mut doc, "ml", typed);
+            out.push(common::text(&doc, "p"));
+        }
+        assert_eq!(out, shows, "{op}");
+    }
+}

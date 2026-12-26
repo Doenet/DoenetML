@@ -71,8 +71,9 @@ impl ItemCtx<'_> {
     pub(crate) fn source_item(&mut self, name: &str) -> Option<Source> {
         let (source, depth) = self.maker_source?;
         let mut plan = self.ar.refs[source.index()].clone();
-        plan.hops += depth;
-        plan.steps = plan.steps.iter().map(|s| s.shifted(depth)).collect();
+        for _ in 0..depth {
+            plan = self.ar.one_down(&plan);
+        }
         for level in (0..depth).rev() {
             plan.steps.push(Step::Iter(IndexPlan {
                 terms: vec![IndexTerm::Iter(level)],
