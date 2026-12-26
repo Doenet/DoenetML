@@ -11,8 +11,8 @@ under it the cases that check it, run on the JavaScript core and the cells core.
 **Statement.** In a document in English, an intComma shows its number with a comma between each
 group of three digits of its whole part, counted from the point: `1234567` is `1,234,567`. The digits after the point are kept
 as written, and a minus sign stays in front (`-1234.5` is `-1,234.5`). A number below a thousand is
-unchanged, a blank stays a blank, and one with no content shows nothing. Around another tag or a
-reference, it groups the number that gives, as that tag rounds it
+unchanged, a blank stays a blank, and an intComma with no content shows nothing. Around another tag
+or a reference, it groups the number that gives, as that tag rounds it
 (`<intComma><round>1234.567</round></intComma>` is `1,235`).
 
 ```yaml case

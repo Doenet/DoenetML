@@ -18,8 +18,8 @@ tags don't follow its category here; tags written on a `describe` aren't read.
 
 The tests are about what an `extend` and a bare reference share with what they name: attributes and
 labels along a chain of extends, names reached through an extend, children added to one, and indices
-and properties after a name. None of it belongs to one tag, so the cases are under the principles. A
-few tests pin what was decided otherwise since they were written; their rows say so.
+and properties after a name. Little of it belongs to one tag, so most cases are under the principles.
+Some tests pin what was decided otherwise since they were written; their rows say so.
 
 ## [`extend_references.test.ts`](../../../packages/doenetml-worker-javascript/src/test/copying/extend_references.test.ts)
 
@@ -49,7 +49,7 @@ few tests pin what was decided otherwise since they were written; their rows say
 | 2413 | fixed and fixLocation are propagated from shadow source, even with prop | principle case | `INHERITANCE-1.5: fixed and fixLocation of a point are its extend's, and those of a tag made from its coordinate` | `fixed` and `fixLocation` read on a point, its extend and a tag made from its coordinate. | internal |
 | 2474 | extending repetitively | principle case | `REFERENCES-1.10: points of one name in two graphs, reached through three extends of each graph, stay apart as either is dragged` | Two points of one name, reached through extends of their graphs, and extends of those, each dragged from the source and from extends at several depths. |  |
 | 2981 | references to parent | principle case | `REFERENCES-1.4: a problem that reads its own credit and another problem's answer, and its extend, share answers, right and wrong` | Two problems that read their own and each other's credit, and an extend of each, answered from the source and from the extend. | NAMES-1.2, internal |
-| 3230 | extend repeat | principle case | `REFERENCES-1.10: what is typed in an iteration's input is the same in a repeat, its extend and that extend's extend, an added iteration's too` | Typed in the source's and in an extend's iterations; the case adds an iteration. |  |
+| 3230 | extend repeat | principle case | `REFERENCES-1.10: what is typed in an iteration's input is the same in a repeat, its extend and that extend's extend, an added iteration's too` | Typed in an iteration of the source and of each of its extends, one of them added by the input. |  |
 | 3254 | extend repeatForSequence | principle case | `REFERENCES-1.10: what is typed in an iteration's input is the same in a repeatForSequence, its extend and that extend's extend, an added iteration's too` | 3230 with a `<repeatForSequence>`. |  |
 | 3277 | extend wraps to match specified type | principle case | `REFERENCES-2.2: a coords or a math made from a point, or from its coords, is its coordinates, letters too; a number made from a math input follows it, and is NaN for a letter` | The value of a point, of its coords and of a math input, read as another tag: letters are `NaN` in a `<number>` (VALUES-1.1). | REFERENCES-2.2 |
 | 3352 | a tag whose extend names nothing is the error, children and all (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5) | principle case | `DIAGNOSTICS-2.7: a graph made from a reference that names nothing is a blank with its box after it, whatever is written in it, and a name in it is missing` | The test pins the graph as its error box alone, reversed on purpose: it is a blank with the box after it (DIAGNOSTICS-2.7). | DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, changed, internal |

@@ -729,7 +729,7 @@ steps:
 expectedFailures:
     js:
         ref: "#2852"
-        reason: "the info from an empty index stays after the index names something"
+        reason: "an empty index has a second info at a tag, and an info that the property isn't found stays after the index names something"
         fails:
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$col[$ln].points[$pn][$cn]\"/>"'
             - 'after step 6 (typeMath): unexpected info doenet-i0018 at "$col[$ln].points[$pn][$cn]"'
