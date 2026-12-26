@@ -99,8 +99,7 @@ fn one_each(record: &Record, n: usize) -> Option<usize> {
 /// for text that is no math, or a blank.
 fn math_key(text: &str, opts: Option<&crate::sym::ParseOpts>) -> Option<Written> {
     let mut engine = crate::sym::Engine::new();
-    let tree = engine.parse_tree_as::<u32>(text.trim(), opts).ok()?;
-    let h = engine.import(&tree);
+    let h = engine.parse_as(text.trim(), opts).ok()?;
     if engine.is_blank(h) {
         return None;
     }
