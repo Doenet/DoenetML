@@ -451,11 +451,13 @@ impl Outlining<'_> {
             // (CORE-REQUESTS row 176).
             // So is a choice input's values chosen, of several (#3691).
             // And a text's items, words or characters (#2988), and a
-            // point's coordinates the source doesn't count (#2989).
+            // point's coordinates the source doesn't count (#2989), and what
+            // a list input holds.
             if self.names_live_iterates(t, p)
                 || self.rd().live_sequence(&self.ar, t, p).is_some()
                 || self.rd().pieces_count(&self.ar, p).is_some()
                 || self.rd().names_live_coordinates(&self.ar, t, p)
+                || written.len() > 1 && self.rd().names_list_input(&self.ar, t, p)
             {
                 capped = true;
                 continue;

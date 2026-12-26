@@ -6,7 +6,8 @@
 //! where its `valueName` was, as if the author had. So is one over a list
 //! whose length is written (`for="$l"`), each value the reference to its
 //! entry (`$l[2]`). Any other stays a repeat, which the choice input
-//! refuses.
+//! refuses. What a plain `<group>` among the choices holds is written in its
+//! place too; one with attributes, or a name that is read, is refused.
 
 use super::{Dast, DastWriter, DocumentPart, NodeId, NodeKind, StrId};
 
@@ -63,8 +64,7 @@ struct Unrolled {
     values: Vec<Value>,
 }
 
-/// One child of a choice input, or of a `<shuffle>`, `<sort>` or `<group>`
-/// in it.
+/// One child of a choice input, or of a `<shuffle>` or `<sort>` in it.
 enum Kid {
     Same(NodeId),
     Repeat(Unrolled),
@@ -104,29 +104,55 @@ impl Dast {
     }
 
     fn repeats_in(&self, n: NodeId, out: &mut Vec<(NodeId, Vec<Kid>)>) {
-        let mut found = false;
-        let kids: Vec<Kid> = self
-            .children(n)
-            .iter()
-            .map(|&k| {
-                if self.kind(k) == NodeKind::Element {
-                    match self.str(k) {
-                        "shuffle" | "sort" | "group" => self.repeats_in(k, out),
-                        "repeat" | "repeatForSequence" => {
-                            if let Some(r) = self.unrolled(k) {
-                                found = true;
-                                return Kid::Repeat(r);
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                Kid::Same(k)
-            })
-            .collect();
-        if found {
+        let mut kids = Vec::new();
+        if self.kids_in(n, self.str(n) == "choiceInput", &mut kids, out) {
             out.push((n, kids));
         }
+    }
+
+    /// Adds what `n` holds to `kids`: a repeat written out and, where
+    /// `ungroup`, what a `<group>` holds in its place (PLACEMENT-1.2).
+    /// Whether there is one of either.
+    fn kids_in(
+        &self,
+        n: NodeId,
+        ungroup: bool,
+        kids: &mut Vec<Kid>,
+        out: &mut Vec<(NodeId, Vec<Kid>)>,
+    ) -> bool {
+        let mut found = false;
+        for &k in self.children(n) {
+            if self.kind(k) == NodeKind::Element {
+                match self.str(k) {
+                    "group" if ungroup && self.is_only_its_children(k) => {
+                        self.kids_in(k, true, kids, out);
+                        found = true;
+                        continue;
+                    }
+                    "shuffle" | "sort" | "group" => self.repeats_in(k, out),
+                    "repeat" | "repeatForSequence" => {
+                        if let Some(r) = self.unrolled(k) {
+                            found = true;
+                            kids.push(Kid::Repeat(r));
+                            continue;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            kids.push(Kid::Same(k));
+        }
+        found
+    }
+
+    /// Whether group `n` has no attribute but a name no reference reads.
+    fn is_only_its_children(&self, n: NodeId) -> bool {
+        self.attrs(n).all(|a| {
+            self.attr_name(a).eq_ignore_ascii_case("name")
+                && self
+                    .literal(self.attr_children(a))
+                    .is_some_and(|name| !self.mentions_part(name.trim()))
+        })
     }
 
     /// The literal text of `nodes`; None where they hold more.

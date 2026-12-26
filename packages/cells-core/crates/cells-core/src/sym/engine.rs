@@ -3047,6 +3047,15 @@ impl Engine {
         self.fraction_of(n, d)
     }
 
+    /// `h`, or the blank where it is a value of entries or an interval,
+    /// which measures no angle.
+    pub fn as_measure(&mut self, h: Handle) -> Handle {
+        match &self.exprs[h.index()] {
+            Expr::Seq(..) | Expr::Interval { .. } | Expr::Matrix(..) => self.push(Expr::Blank),
+            _ => h,
+        }
+    }
+
     /// Whether `h` may be nothing at all: the blank, or one cell's number,
     /// which may be.
     pub(crate) fn may_be_nothing(&self, h: Handle) -> bool {

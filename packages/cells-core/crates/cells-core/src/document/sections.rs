@@ -172,7 +172,7 @@ impl Document {
     /// copy of either is as what it copies (ADR 0056).
     fn is_for_answer(&self, input: CompIdx, answer: CompIdx) -> bool {
         let node = |c: CompIdx| {
-            std::iter::successors(Some(c), |&c| self.components.referent(c))
+            std::iter::successors(Some(c), |&c| self.referent(c))
                 .map(|c| self.components.dast_node[c.index()])
                 .find(|&n| n != NodeId::NONE)
         };
@@ -401,7 +401,7 @@ impl Document {
     /// of its own (in an iteration), reads: the one its referent's reads,
     /// as the answer shows it where it does.
     fn referents_input(&self, answer: CompIdx, k: usize) -> Option<CompIdx> {
-        let source = self.components.referent(answer)?;
+        let source = self.referent(answer)?;
         if source == answer || self.component_type(source) != self.component_type(answer) {
             return None;
         }
@@ -412,7 +412,7 @@ impl Document {
         }
         let input = recorded.get(k)?.1?;
         let own = self.children(answer).find_map(|c| match c {
-            Child::Component(c) if self.components.referent(c) == Some(input) => Some(c),
+            Child::Component(c) if self.referent(c) == Some(input) => Some(c),
             _ => None,
         });
         Some(own.unwrap_or(input))

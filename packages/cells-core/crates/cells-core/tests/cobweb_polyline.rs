@@ -197,3 +197,27 @@ fn an_implies_reads_a_live_list_as_its_items() {
         );
     }
 }
+
+/// `verticesDraggable` is a cobweb's own flag, `draggable` by default, as
+/// the current core's: false refuses a vertex's drag, the cobweb still
+/// reading as draggable, and an input may turn it off.
+#[test]
+fn vertices_draggable_stops_a_vertexs_drag() {
+    let mut doc = load(
+        r#"<booleanInput name="b" prefill="true"/><function name="f">x^2/3</function>
+           <graph><cobwebPolyline name="no" function="$f" initialPoint="(1,0)" numPoints="3" verticesDraggable="false"/>
+           <cobwebPolyline name="yes" function="$f" initialPoint="(1,0)" numPoints="3" draggable="false" verticesDraggable/>
+           <cobwebPolyline name="live" function="$f" initialPoint="(1,0)" numPoints="3" verticesDraggable="$b"/></graph>
+           <p name="p">$no.draggable $no.verticesDraggable $yes.draggable $yes.verticesDraggable $live.verticesDraggable</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "true false false true true");
+    let refused = |doc: &cells_core::Document, name: &str| {
+        doc.is_drag_refused(doc.resolve_path(name).unwrap(), "vertices", true, true)
+    };
+    assert!(refused(&doc, "no"));
+    assert!(!refused(&doc, "live"));
+    let b = doc.cell("b", "value").unwrap();
+    doc.request(&[cells_core::Request { cell: b, value: 0.0 }]);
+    assert!(refused(&doc, "live"));
+}

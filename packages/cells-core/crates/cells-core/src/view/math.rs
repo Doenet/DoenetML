@@ -57,7 +57,7 @@ fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
         return false;
     };
     let mut root = c;
-    while let Some(r) = doc.components.referent(root) {
+    while let Some(r) = doc.referent(root) {
         root = r;
     }
     if doc.written_tag(root) == Some("number") {

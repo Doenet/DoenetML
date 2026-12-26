@@ -1606,13 +1606,6 @@ doenetML: |
     <video name="v" youtube="tJ4ypc5L6uU" />
     <answer type=" videoWatched " video="$v" />
 expect: { shows: "[answer] Video credit achieved: 0%" }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: 'an answer type=" videoWatched " is cells-unsupported'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer type=\" videoWatched \" video=\"'
 ```
 
 ```yaml case
@@ -1640,12 +1633,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <number>$b</number> }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: "w0203 at the reference beside the w0205"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "$b'
 ```
 
 ```yaml case
@@ -2083,17 +2070,11 @@ steps:
       expect: { shows: "[false] [answer] 0", diagnostics: [*info] }
 expectedFailures:
     cells:
-        ref: "#3010"
-        reason: "aggregateScores given by a reference is cells-unsupported, and the section is boxed"
+        ref: "#3949"
+        reason: "diagnostics are decided at load (ADR 0013), so a weight an input leaves unused gets none"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
-            - 'after the load: unexpected error cells-unsupported at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
-            - "after step 2 (setBoolean): shows"
             - 'after step 2 (setBoolean): no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
 ```
 
 ```yaml case
@@ -2107,14 +2088,6 @@ expect:
     shows: "false [answer] 0"
     diagnostics:
         - { level: warning, marks: <section name="s" weight="3" aggregateScores="$agg"><answer>x</answer></section>, code: doenet-w0254 }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "aggregateScores given by a reference is cells-unsupported, and the section is boxed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
-            - 'after the load: unexpected error cells-unsupported at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
 ```
 
 ```yaml case

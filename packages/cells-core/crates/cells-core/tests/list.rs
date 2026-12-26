@@ -1436,3 +1436,74 @@ fn a_list_input_bound_to_a_collection_is_a_list_of_its_items() {
     common::type_into(&mut doc, "i", "8, 9");
     assert_eq!(common::text(&doc, "p"), "1, 4, 2, 4");
 }
+
+/// A list input bound to a list whose length a value gives holds its live
+/// entries, and one of as many writes each (INTERACTION-1.7).
+#[test]
+fn a_list_input_bound_to_a_list_of_a_live_length_writes_each_entry() {
+    let n = r#"<mathInput name="n" prefill="2"/>"#;
+    let r = r#"<setup><repeatForSequence name="r" to="$n" valueName="v"><math>x+$v</math></repeatForSequence></setup>"#;
+    let mj = r#"<mathInput list name="mj" prefill="1, 2"/>"#;
+    let i = r#"<mathInput list name="i">$w</mathInput>"#;
+    for (list, before, after) in [
+        (
+            "<list name=\"w\" type=\"math\">1 $mj</list>",
+            "1, 1, 2|1, 1, 2|1, 2",
+            "4, 5, 6|4, 5, 6|5, 6",
+        ),
+        (
+            "<list name=\"w\">$mj 1</list>",
+            "1, 2, 1|1, 2, 1|1, 2",
+            "4, 5, 6|4, 5, 6|4, 5",
+        ),
+        (
+            "<list name=\"w\">y $r</list>",
+            "y, x + 1, x + 2|y, x + 1, x + 2|1, 2",
+            "4, x + 1, x + 2|4, x + 1, x + 2|1, 2",
+        ),
+    ] {
+        let mut doc = load(&format!(r#"{n}{r}{mj}{list}{i}<p name="p">$w|$i|$mj</p>"#)).unwrap();
+        assert_eq!(common::text(&doc, "p"), before, "{list}");
+        // Of another count, it is refused.
+        common::type_into(&mut doc, "i", "7, 8");
+        assert_eq!(common::text(&doc, "p"), before, "{list}");
+        common::type_into(&mut doc, "i", "4, 5, 6");
+        assert_eq!(common::text(&doc, "p"), after, "{list}");
+    }
+}
+
+/// A group that holds nothing is no item, and a list input bound to a list
+/// of them holds none, not a number that is none (LISTS-2.4, ACTIONS-1.4).
+#[test]
+fn a_list_input_bound_to_a_list_of_empty_groups_is_empty() {
+    for list in [
+        r#"<list name="g" type="math"><group/></list>"#,
+        r#"<list name="g" type="number"><group/><group/></list>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"{list}<mathInput list name="i">$g</mathInput><p name="p">$g|$i|$g.numItems|$i.numDimensions</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), "||0|0", "{list}");
+        common::type_into(&mut doc, "i", "7, 8");
+        assert_eq!(common::text(&doc, "p"), "||0|0", "{list}");
+    }
+}
+
+/// One bound to a list as long as what a conditional shows writes an entry
+/// of as many to it (#4273).
+#[test]
+fn a_list_input_bound_to_a_list_with_a_conditional_writes_what_it_shows() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><list name="l" type="number"><conditionalContent><case condition="$b"><number>1</number></case></conditionalContent><number>5</number></list><mathInput list name="i">$l</mathInput><p name="p">$l|$i</p>"#,
+    )
+    .unwrap();
+    let mut seen = vec![common::text(&doc, "p")];
+    common::type_into(&mut doc, "i", "8, 9");
+    seen.push(common::text(&doc, "p"));
+    common::type_into(&mut doc, "i", "7");
+    seen.push(common::text(&doc, "p"));
+    common::set(&mut doc, "b", "value", 1.0);
+    seen.push(common::text(&doc, "p"));
+    assert_eq!(seen, ["5|5", "5|5", "7|7", "1, 7|1, 7"]);
+}

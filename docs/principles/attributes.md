@@ -271,14 +271,6 @@ steps:
     - { do: drag, name: t, to: [3, -5], expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [1, 2] } } } }
     - { do: reload, expect: { renders: { t: { anchor: [3, -5] }, m: { anchor: [4, -6] }, c: { anchor: [1, 2] } } } }
     - { do: drag, name: c, to: [6, 7], expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [6, 7] } } } }
-expectedFailures:
-    cells:
-        ref: "#4420"
-        reason: "the copy shares its source's anchor"
-        fails:
-            - "after step 2 (drag): renders c: anchor"
-            - "after step 3 (reload): renders c: anchor"
-            - "after step 4 (drag): renders t: anchor"
 ```
 
 ```yaml case

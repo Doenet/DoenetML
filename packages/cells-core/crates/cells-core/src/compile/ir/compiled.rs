@@ -169,6 +169,9 @@ pub(crate) struct GatheredCount {
 /// decides it, a warning, when nothing writes that value.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct StyleZero {
+    /// Whether it is a container's `aggregateScores` instead, whose
+    /// `weight` the 0 leaves unused.
+    pub(crate) weight: bool,
     /// The object's node, where the warning is.
     pub(crate) node: crate::dast::NodeId,
     /// The value's template, element and port.
@@ -274,20 +277,27 @@ impl Plans {
 
     /// Whether element `e` of template `t` is a copy of a type with a list
     /// whose referent is an item a collect gathers (a repeat's item over a
-    /// `<collect>` of circles) by a position known as it is built (not a
-    /// cell's): its ports are its referent's, known once the collects have
+    /// `<collect>` of circles): its ports are its referent's, known once the collects have
     /// gathered, so it is placed after them, where the others are placed
     /// before (CORE-REQUESTS row 193). The template
     /// graph and the build ask the same.
     pub(crate) fn copies_gathered(&self, t: TemplateId, e: ElemId) -> bool {
         let plan = self.templates[t.index()].plan(e);
-        plan.list == ListLen::AsReferent
-            && plan.extend.is_some_and(|p| {
-                self.refs[p.index()]
-                    .steps
-                    .iter()
-                    .any(|s| matches!(s, Step::Item(crate::components::Collection::Gathered, ip) if !ip.is_dynamic()))
-            })
+        plan.list == ListLen::AsReferent && plan.extend.is_some_and(|p| self.names_gathered(p))
+    }
+
+    /// Whether reference `p` goes through an item a collect gathers.
+    pub(crate) fn names_gathered(&self, p: RefId) -> bool {
+        let gathered =
+            |s: &Step| matches!(s, Step::Item(crate::components::Collection::Gathered, _));
+        self.refs[p.index()].steps.iter().any(gathered)
+    }
+
+    /// Whether reference `p` names an echo ([`crate::components::derived::echo_of`]),
+    /// which is read through the extends of what it names.
+    pub(crate) fn names_echo(&self, p: RefId) -> bool {
+        let op = (self.refs[p.index()].prop.as_ref()).and_then(|r| r.sel.derived());
+        op.is_some_and(|(op, _)| crate::components::derived::echo_of(op).is_some())
     }
 
     /// Where a collect's copy of element `source` takes the collect's
