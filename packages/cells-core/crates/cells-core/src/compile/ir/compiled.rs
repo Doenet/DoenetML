@@ -293,6 +293,14 @@ impl Plans {
         self.refs[p.index()].steps.iter().any(gathered)
     }
 
+    /// The type of the element whose `extend` is planned as `p`. Asked once
+    /// for each that names a component by an index from a value.
+    pub(crate) fn extended_as(&self, p: RefId) -> Option<ComponentType> {
+        (self.templates.iter().flat_map(|t| &t.elems))
+            .find(|el| el.extend == Some(p))
+            .map(|el| el.component_type)
+    }
+
     /// Whether reference `p` names an echo ([`crate::components::derived::echo_of`]),
     /// which is read through the extends of what it names.
     pub(crate) fn names_echo(&self, p: RefId) -> bool {

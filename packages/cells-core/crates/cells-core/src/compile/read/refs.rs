@@ -1271,7 +1271,7 @@ impl<'a> SourceReader<'a> {
     #[allow(clippy::type_complexity)]
     fn name_in_source_iteration(
         &self,
-        ar: &Arenas,
+        ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
         m: NodeId,
@@ -1363,8 +1363,12 @@ impl<'a> SourceReader<'a> {
             }
             for &(i, it) in iterations.iter().rev() {
                 if let Some(x) = self.child_named(it, ROOT_SCOPE, name)? {
-                    let steps = plan.steps[..=i].iter().map(|s| s.shifted(hops)).collect();
-                    return Ok(Some((hops + plan.hops, steps, it, x)));
+                    let mut path = plan.clone();
+                    path.steps.truncate(i + 1);
+                    for _ in 0..hops {
+                        path = ar.one_down(&path);
+                    }
+                    return Ok(Some((path.hops, path.steps, it, x)));
                 }
             }
         }

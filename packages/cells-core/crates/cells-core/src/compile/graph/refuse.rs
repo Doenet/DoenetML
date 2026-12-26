@@ -614,15 +614,7 @@ pub(crate) fn refuse_warnings(
         // with no inverse this core knows (a line's equation, #4102) is
         // the warning its press gives.
         if by_action {
-            // A slot no target fills is a blank constant, and one an index
-            // chooses among such (`<updateValue extend="$r[$i].u"/>`) none.
-            let blank = |n: GraphNode| {
-                cells.producer(n).is_none() && cells.constant(n).is_some_and(f64::is_nan)
-            };
-            let unfilled = cells.producer(cell).is_some_and(|p| {
-                matches!(&g.defs[p.index()], Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))))
-                    && cells.inputs(p).skip(1).all(blank)
-            });
+            let unfilled = unfilled(g, &cells, cell, 8);
             if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. })
                 && !own_hold
                 && !unfilled
@@ -901,6 +893,23 @@ fn is_coordinate(g: &TemplateGraph, (ci, pi): (usize, usize)) -> bool {
 /// slider's.
 fn binds(ty: crate::components::ComponentType, pi: usize) -> bool {
     ty.prop_defs().get(pi).is_some_and(|d| d.bind.is_some())
+}
+
+/// Whether `n` is what an index chooses among an action's slots no target
+/// fills, each a blank constant (`<updateValue extend="$r[$i].u"/>`), up to
+/// `depth` choices deep.
+fn unfilled(g: &TemplateGraph, cells: &Cells<'_>, n: GraphNode, depth: u32) -> bool {
+    let Some(p) = cells.producer(n) else {
+        return false;
+    };
+    let chosen = matches!(&g.defs[p.index()], Def::Op(op)
+        if matches!(**op, GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))));
+    chosen
+        && depth > 0
+        && cells.inputs(p).skip(1).all(|n| match cells.producer(n) {
+            None => cells.constant(n).is_some_and(f64::is_nan),
+            Some(_) => unfilled(g, cells, n, depth - 1),
+        })
 }
 
 /// Whether `def` computes one value from several with no way back to any:

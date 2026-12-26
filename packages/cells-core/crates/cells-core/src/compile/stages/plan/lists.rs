@@ -3018,6 +3018,16 @@ impl<'a> Planning<'a> {
         self.shown_by_within(t, p, 0)
     }
 
+    /// The display settings the component `p` names, of type `ty`, holds.
+    pub(super) fn settings_held(&mut self, p: RefId, ty: ComponentType) -> [Option<Setting>; 6] {
+        crate::document::DISPLAY_SETTINGS.map(|name| {
+            let at = ty.prop_index(name)?;
+            let mut held = self.ar.refs[p.index()].clone();
+            held.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+            Some(Setting::Of(self.ar.push_ref(held)))
+        })
+    }
+
     fn shown_by_within(&mut self, t: TemplateId, p: RefId, depth: u8) -> Option<ShownBy> {
         // No more than a chain of references a cycle would not end.
         if depth > 16 {
@@ -3080,14 +3090,7 @@ impl<'a> Planning<'a> {
                     text.display = RefDisplay::Prop(Box::new(text.display), "text");
                     return Some(ShownBy::Text(self.ar.push_ref(text)));
                 }
-                return Some(ShownBy::Settings(crate::document::DISPLAY_SETTINGS.map(
-                    |name| {
-                        let at = ty.prop_index(name)?;
-                        let mut held = plan.clone();
-                        held.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
-                        Some(Setting::Of(self.ar.push_ref(held)))
-                    },
-                )));
+                return Some(ShownBy::Settings(self.settings_held(p, ty)));
             }
             return self.settings_written(t, owner).map(ShownBy::Settings);
         };

@@ -1693,8 +1693,16 @@ impl Outlining<'_> {
     /// `hide`, where its holder only shows it: the list or an item of it
     /// that is hidden is not shown there (LISTS-1.5), which the list's one
     /// value can't say.
+    ///
+    /// So is a bare reference to a function in a `<piecewiseFunction>`
+    /// (#4296): a piece, as `<function extend="$f"/>` is.
     pub(super) fn make_drawn_refs(&mut self) {
         for (t, id) in std::mem::take(&mut self.work.macros) {
+            if let Some((holder, p, ty)) = self.piece_ref(t, id) {
+                let e = self.make_drawn(t, Some(holder), p, ty);
+                self.replace_ref_child(t, id, e);
+                continue;
+            }
             let holds = |kids: &[Child]| {
                 kids.iter()
                     .any(|c| matches!(c, Child::Macro(k) if *k == id))
@@ -1742,6 +1750,39 @@ impl Outlining<'_> {
                 self.work.macros.push((t, id));
             }
         }
+    }
+
+    /// The function `$ref` child `id` of template `t` names whole, when it
+    /// is a piece of a piecewise function, with that one and its type.
+    fn piece_ref(
+        &mut self,
+        t: TemplateId,
+        id: RefChildId,
+    ) -> Option<(ElemId, RefId, ComponentType)> {
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        let holder = owner?;
+        let of = self.outlined(t).elems[holder.index()].component_type;
+        if !of.plays(Role::PiecewiseFunction) || self.boxes.prior.contains(&m) {
+            return None;
+        }
+        let scope = self.rd().child_scope(t, holder);
+        let n = self.ar.refs.len();
+        let found = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .and_then(|p| {
+                let plan = &self.ar.refs[p.index()];
+                if plan.prop.is_some() || !plan.entries.is_empty() {
+                    return None;
+                }
+                let (rt, r) = self.rd().static_target(&self.ar, t, p)?;
+                let ty = self.outlined(rt).elems[r.index()].component_type;
+                ty.is_function().then_some((p, ty))
+            });
+        if found.is_none() {
+            self.ar.truncate_refs(n);
+        }
+        found.map(|(p, ty)| (holder, p, ty))
     }
 
     /// What `$ref` child `id` of template `t` names and is drawn as, when

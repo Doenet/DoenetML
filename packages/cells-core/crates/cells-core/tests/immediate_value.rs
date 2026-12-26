@@ -329,3 +329,144 @@ fn an_edit_goes_on_while_its_input_is_in_sight() {
     assert_eq!(common::text(&doc, "p"), "1");
     assert_eq!(common::text(&doc, "n"), "4");
 }
+
+/// So is one typed over the value a bound input shows, which is not the
+/// input's own: what it is bound to takes the entry.
+#[test]
+fn an_edit_typed_over_a_bound_value_is_entered_on_reload() {
+    let src = r#"<number name="n">1</number><math name="e">x</math><text name="s">a</text>
+                 <mathInput name="i">$n</mathInput><mathInput name="j">$e</mathInput><textInput name="ti">$s</textInput>
+                 <p name="p">$n $e $s</p>"#;
+    let mut doc = load(src).unwrap();
+    type_math(&mut doc, "i", "4");
+    type_math(&mut doc, "j", "y+z");
+    type_text(&mut doc, "ti", "b");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    for k in 0..5 {
+        fresh.parse_math(&format!("q{k}+r")).unwrap();
+    }
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh, "p"), "4 y + z b", "{saved}");
+}
+
+/// Hidden or disabled, an input bound to a number enters its edit too; one
+/// that is no number is refused, and a number of -1 is no sign of an edit.
+#[test]
+fn an_edit_over_a_bound_number_is_entered_out_of_sight() {
+    for out in ["hide", "disabled"] {
+        let src = format!(
+            r#"<number name="n">-1</number><booleanInput name="b"/><mathInput name="i" {out}="$b">$n</mathInput><p name="p">$n</p><text name="t">$i.immediateValue</text>"#
+        );
+        let mut doc = load(&src).unwrap();
+        assert_eq!(text(&doc, "t", "value"), "-1");
+        doc.request(&[common::req(&doc, "b", "value", 1.0)]);
+        doc.request(&[common::req(&doc, "b", "value", 0.0)]);
+        assert_eq!(shown(&doc, "p"), "-1");
+        type_math(&mut doc, "i", "7/2");
+        assert_eq!(shown(&doc, "p"), "-1");
+        doc.request(&[common::req(&doc, "b", "value", 1.0)]);
+        assert_eq!(shown(&doc, "p"), "3.5");
+        doc.request(&[common::req(&doc, "b", "value", 0.0)]);
+        type_math(&mut doc, "i", "x");
+        enter(&mut doc, "i");
+        assert_eq!(shown(&doc, "p"), "3.5");
+        assert_eq!(text(&doc, "t", "value"), "3.5");
+    }
+}
+
+/// An edit a change from elsewhere replaced is not entered over the new
+/// number (INTERACTION-1.8).
+#[test]
+fn a_replaced_edit_over_a_bound_number_is_dropped() {
+    let src = r#"<number name="n">1</number><mathInput name="i">$n</mathInput><p name="p">$n</p>"#;
+    let mut doc = load(src).unwrap();
+    type_math(&mut doc, "i", "4");
+    doc.request(&[common::req(&doc, "n", "value", 2.0)]);
+    let saved = doc.save_state();
+    enter(&mut doc, "i");
+    assert_eq!(shown(&doc, "p"), "2");
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh, "p"), "2");
+}
+
+/// An entry equal to the prefill an input follows is an entry at a reload
+/// too: the input follows it no more (INTERACTION-1.8). A blank entry over
+/// a number is the blank.
+#[test]
+fn an_edit_equal_to_the_prefill_or_blank_is_entered_on_reload() {
+    let src = r#"<mathInput name="a" prefill="1"/><mathInput name="b" prefill="$a"/><textInput name="s" prefill="x"/><textInput name="t" prefill="$s"/>
+        <number name="n">3</number><mathInput name="i">$n</mathInput><p name="p">$b $t</p><p name="q">$n</p>"#;
+    let mut doc = load(src).unwrap();
+    type_math(&mut doc, "b", "1");
+    type_text(&mut doc, "t", "x");
+    type_math(&mut doc, "i", "");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    type_math(&mut fresh, "a", "5");
+    enter(&mut fresh, "a");
+    type_text(&mut fresh, "s", "y");
+    enter(&mut fresh, "s");
+    assert_eq!(shown(&fresh, "p"), "1 x");
+    enter(&mut doc, "i");
+    assert_eq!(
+        (shown(&fresh, "q"), shown(&doc, "q")),
+        ("3".into(), "3".into())
+    );
+}
+
+/// So is one in an iteration the reader's own count makes, and one in a
+/// later iteration of a fixed repeat.
+#[test]
+fn an_edit_in_a_later_iteration_is_entered_on_reload() {
+    for (n, k) in [("2", "2"), ("$n", "2")] {
+        let src = format!(
+            r#"<mathInput name="n" prefill="1"/><repeatForSequence name="r" length="{n}"><mathInput name="i"/><textInput name="ti"/><p name="p">$i $ti</p></repeatForSequence>"#
+        );
+        let mut doc = load(&src).unwrap();
+        type_math(&mut doc, "n", "2");
+        enter(&mut doc, "n");
+        for k in 1..=2 {
+            type_math(&mut doc, &format!("r[{k}].i"), &format!("x+{k}"));
+            type_text(&mut doc, &format!("r[{k}].ti"), &format!("t{k}"));
+        }
+        let saved = doc.save_state();
+        let mut fresh = load(&src).unwrap();
+        fresh.restore_state(&saved).unwrap();
+        assert_eq!(shown(&fresh, &format!("r[{k}].p")), "x + 2 t2", "{saved}");
+        assert_eq!(shown(&fresh, "r[1].p"), "x + 1 t1", "{saved}");
+    }
+}
+
+/// One in an iteration that isn't there after the reload waits, shown
+/// nowhere, and is saved again as it was; the iteration, once back, has it.
+#[test]
+fn an_edit_in_an_iteration_that_is_gone_waits_through_a_reload() {
+    let src = r#"<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n"><mathInput name="i"/><p name="p">$i</p></repeatForSequence><p name="q">$r[2].i $r[2].i.immediateValue</p>"#;
+    let mut doc = load(src).unwrap();
+    type_math(&mut doc, "r[2].i", "x+2");
+    type_math(&mut doc, "n", "1");
+    enter(&mut doc, "n");
+    let saved = doc.save_state();
+    assert!(saved.contains("immediateEdit"), "{saved}");
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh, "q"), shown(&doc, "q"));
+    assert!(!shown(&fresh, "q").contains('x'));
+    let entries = |s: &str| {
+        let v: serde_json::Value = serde_json::from_str(s).unwrap();
+        let mut e: Vec<String> = (v["state"].as_array().unwrap().iter())
+            .map(|e| e.to_string())
+            .filter(|e| e.contains("immediateEdit") || e.contains("immediateBase"))
+            .filter(|e| !e.starts_with("[[],"))
+            .collect();
+        e.sort();
+        e
+    };
+    assert_eq!(entries(&fresh.save_state()), entries(&saved));
+    type_math(&mut fresh, "n", "2");
+    enter(&mut fresh, "n");
+    assert_eq!(shown(&fresh, "r[2].p"), "x + 2");
+}

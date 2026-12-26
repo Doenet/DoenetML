@@ -2053,22 +2053,28 @@ impl Reader<'_> {
                             .is_some_and(|ty| !ty.trim().eq_ignore_ascii_case("number"));
                 let scientific = || {
                     use crate::components::{ComponentType as C, types::PropType};
-                    C::from_tag(d.str(node))
-                        .and_then(|ty| ty.prop_type(decl.name))
-                        .is_some_and(|ty| matches!(ty, PropType::Is(C::Number | C::Integer)))
-                        .then(|| crate::compile::read::scientific_literal(&self.attr_text(a)?))
-                        .flatten()
+                    // Few are written so: looked at first.
+                    crate::compile::read::scientific_literal(&self.attr_text(a)?).filter(|_| {
+                        C::from_tag(d.str(node))
+                            .and_then(|ty| ty.prop_type(decl.name))
+                            .is_some_and(|ty| matches!(ty, PropType::Is(C::Number | C::Integer)))
+                    })
                 };
                 // A sampler's `type` is its distribution, not what its
                 // `from` holds.
-                let of_letters_or_maths = as_held
-                    && d.attr_peek(node, "type")
-                        .and_then(|a| self.attr_text(a))
-                        .is_some_and(|ty| {
-                            let ty = ty.trim();
-                            ty.eq_ignore_ascii_case("letters") || ty.eq_ignore_ascii_case("math")
-                        });
-                let r = if !of_letters_or_maths && let Some(v) = scientific() {
+                let of_letters_or_maths = || {
+                    as_held
+                        && d.attr_peek(node, "type")
+                            .and_then(|a| self.attr_text(a))
+                            .is_some_and(|ty| {
+                                let ty = ty.trim();
+                                ty.eq_ignore_ascii_case("letters")
+                                    || ty.eq_ignore_ascii_case("math")
+                            })
+                };
+                let r = if let Some(v) = scientific()
+                    && !of_letters_or_maths()
+                {
                     Ok(Source::given(v))
                 } else if as_held {
                     self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))

@@ -208,6 +208,15 @@ pub(crate) fn is_complex_constant(text: &str) -> bool {
         .is_some_and(|z| z.re.is_finite() && z.im.is_finite() && real(Some(z)).is_nan())
 }
 
+/// The real number expression `e` is; NaN for any other, one with a blank
+/// included.
+pub(crate) fn real_number(e: &Expr) -> f64 {
+    if has_blank(e) {
+        return f64::NAN;
+    }
+    real(evaluate_to_constant(e))
+}
+
 /// The math crate's value of closed expression `e`, but for one holding an
 /// `exp` it can't certify in bounded time ([`exp_below_floor`], #4213):
 /// that one's value is the `f64` walk's, which reads it as 0 against
@@ -780,9 +789,8 @@ impl Engine {
         }
         let x = match self.convert_text(text) {
             _ if reserved_leaf(text).is_some() => f64::NAN,
-            Ok(Expr::Blank) | Err(_) => f64::NAN,
-            Ok(e) if has_blank(&e) => f64::NAN,
-            Ok(e) => real(evaluate_to_constant(&e)),
+            Err(_) => f64::NAN,
+            Ok(e) => real_number(&e),
         };
         if x.is_nan() {
             crate::program::MISSING
@@ -4413,6 +4421,19 @@ fn with_decimals(e: &Expr) -> Expr {
     }
 }
 
+/// How the numbers of `e` that are no integers are written, decimals or
+/// fractions, in order: 0 where it has none.
+fn spelling(e: &Expr) -> u64 {
+    match e {
+        Expr::Num(Number::Rat(_, _, me::num::Spelling::Decimal)) => 0x9e37_79b9_7f4a_7c15,
+        Expr::Num(Number::Rat(..)) => 0xc2b2_ae3d_27d4_eb4f,
+        Expr::Num(_) | Expr::Sym(_) => 0,
+        _ => (e.children().into_iter()).fold(0, |all: u64, k| {
+            all.wrapping_mul(0x0100_0000_01b3).wrapping_add(spelling(k))
+        }),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4530,18 +4551,5 @@ mod tests {
     fn unsupported_shapes_are_errors() {
         let mut e = Engine::new();
         assert!(e.parse_tree::<u32>("x = 2").is_err());
-    }
-}
-
-/// How the numbers of `e` that are no integers are written, decimals or
-/// fractions, in order: 0 where it has none.
-fn spelling(e: &Expr) -> u64 {
-    match e {
-        Expr::Num(Number::Rat(_, _, me::num::Spelling::Decimal)) => 0x9e37_79b9_7f4a_7c15,
-        Expr::Num(Number::Rat(..)) => 0xc2b2_ae3d_27d4_eb4f,
-        Expr::Num(_) | Expr::Sym(_) => 0,
-        _ => (e.children().into_iter()).fold(0, |all: u64, k| {
-            all.wrapping_mul(0x0100_0000_01b3).wrapping_add(spelling(k))
-        }),
     }
 }
