@@ -1577,6 +1577,14 @@ impl Outlining<'_> {
                         out.push(Child::Elem(ne));
                         continue;
                     }
+                    // One whose content its module's attribute writes is
+                    // none of its original's (ADR 0117).
+                    if self.add_given_children(t, ne) {
+                        self.work.clones.of.remove(&(t, ne));
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
+                    }
                     let copied = [copied, &[(c, ne)]].concat();
                     let sub = self.clone_children(t, ft, c, ne, &copied, ne)?;
                     self.outlined_mut(t).elems[ne.index()].children = sub;
@@ -1597,8 +1605,11 @@ impl Outlining<'_> {
                     if self.outlined(t).elems[root.index()].copy.unlinked() || ft != t =>
                 {
                     let RefChild {
-                        node, has_index, ..
+                        node,
+                        has_index,
+                        owner: written_in,
                     } = self.outlined(ft).ref_children[id.index()];
+                    let through = self.extends_between(ft, from, written_in);
                     let tpl = self.outlined_mut(t);
                     let nid = RefChildId::from_index(tpl.ref_children.len());
                     tpl.ref_children.push(RefChild {
@@ -1611,12 +1622,45 @@ impl Outlining<'_> {
                         .clones
                         .ref_children
                         .insert((t, nid), ((ft, id), root));
+                    if !through.is_empty() {
+                        (self.work.clones.ref_children_through).insert((t, nid), through);
+                    }
                     out.push(Child::Macro(nid));
                 }
                 other => out.push(other),
             }
         }
         Ok(out)
+    }
+
+    /// The extends in template `t` through which element `at` holds a `$ref`
+    /// child written in `owner`, the nearest first: an extend holds its
+    /// referent's child itself. None when `at` is `owner`.
+    fn extends_between(&self, t: TemplateId, at: ElemId, owner: Option<ElemId>) -> Vec<ElemId> {
+        let clones = &self.work.clones;
+        let mut through = Vec::new();
+        let mut at = at;
+        while at != ROOT_SCOPE && Some(at) != owner {
+            let (extend, original) = match clones.of.get(&(t, at)) {
+                Some(&((ft, original), root)) if ft == t => (root, original),
+                Some(_) => break,
+                None => {
+                    let referent = (self.outlined(t).elems[at.index()].extend)
+                        .and_then(|p| self.rd().plan_elem_target(&self.ar, t, p));
+                    match referent {
+                        Some(r) if r != at => (at, r),
+                        _ => break,
+                    }
+                }
+            };
+            if clones.maps.get(&(t, extend)).is_none_or(|m| m.unlinked) || through.contains(&extend)
+            {
+                break;
+            }
+            through.push(extend);
+            at = original;
+        }
+        through
     }
 
     /// The text element `re` of template `rt` holds, written in the source

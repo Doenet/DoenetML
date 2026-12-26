@@ -37,6 +37,10 @@ pub(in crate::compile) struct Clones {
     /// container copy it belongs to.
     pub(in crate::compile) ref_children:
         HashMap<(TemplateId, RefChildId), ((TemplateId, RefChildId), ElemId)>,
+    /// Of those, each cloned from an extend, which holds its referent's
+    /// child itself: the extends between that child and the clone, the one
+    /// nearest the clone first.
+    pub(in crate::compile) ref_children_through: HashMap<(TemplateId, RefChildId), Vec<ElemId>>,
     /// Each repeat rebuilt in a copied container in place of a clone of
     /// it (COPIES-1.10), by (template, element): the container copy it
     /// belongs to.
@@ -95,6 +99,9 @@ impl Clones {
         let mut at = (t, id);
         while let Some(&(from, root)) = self.ref_children.get(&at) {
             maps.push(&self.maps[&(at.0, root)]);
+            for &extend in self.ref_children_through.get(&at).into_iter().flatten() {
+                maps.extend(self.maps.get(&(from.0, extend)));
+            }
             at = from;
         }
         maps.reverse();
@@ -200,6 +207,10 @@ pub(in crate::compile) struct Settled {
     /// group extends by a cell (`$r[$k]`, #3811), each planned as one
     /// written with `extend` is.
     pub(in crate::compile) branch_prop_elems: HashSet<(TemplateId, ElemId)>,
+    /// By (template, element), a component read as its text (a `<label>`)
+    /// whose children a module's attribute writes (ADR 0117): the scope
+    /// they are read in.
+    pub(in crate::compile) given_children: HashMap<(TemplateId, ElemId), ElemId>,
     /// Whether every answer's children are outlined, the responses it
     /// records among them: before, a reference to an answer's one
     /// response can't yet tell whether it is the answer's own.
