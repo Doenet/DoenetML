@@ -871,14 +871,24 @@ impl<'a> Planning<'a> {
     }
 
     /// Each port of planned element `e` that reads reference `p`, a seed of
-    /// what it reads: a copy holds what it is made with (COPIES-1.5).
+    /// what it reads: a copy holds what it is made with (COPIES-1.5). Not
+    /// how it is held or shown, which follows as written (LISTS-1.4).
     pub(super) fn seed_what_reads(&mut self, t: TemplateId, e: ElemId, p: RefId) {
         let node = self.ar.refs[p.index()].node;
         let names = |q: RefId| q == p || self.ar.refs[q.index()].node == node;
         let of = |a: &Arg| matches!(*a, Arg::Ref(q, _) if names(q));
+        let defs = self.rd.own_row(t, e).component_type.prop_defs();
         let props = &mut self.tables[t.index()].plans[e.index()].props;
         let n = props.len();
         for k in 0..n {
+            if defs.get(k).is_some_and(|def| {
+                matches!(
+                    def.from,
+                    PropFrom::Display | PropFrom::Hold | PropFrom::Style
+                )
+            }) {
+                continue;
+            }
             let reads = match &props[k] {
                 Source::Flow(Flow::Alias(a)) => of(a),
                 Source::Flow(Flow::Op(_, args)) => args.iter().any(of),
@@ -2304,8 +2314,10 @@ impl<'a> Planning<'a> {
             // are written (COPIES-1.5).
             if record.has_content() {
                 theirs = match ty.def().extend_value {
-                    // A vector's displacement.
-                    Some(ExtendValue::Attr(name)) => theirs.without(ty, &[name, "xs"]),
+                    // A vector's displacement, whole or by coordinate.
+                    Some(ExtendValue::Attr(name)) => {
+                        theirs.without(ty, &[name, "xs", "x", "y", "z"])
+                    }
                     _ => theirs.without(ty, ty.def().value_attributes),
                 };
             }
