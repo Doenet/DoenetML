@@ -792,7 +792,7 @@ steps:
 expectedFailures:
     js:
         ref: "#2845"
-        reason: "the core has no displayWithCommas, so there are no commas and it is an error"
+        reason: "the core has no displayWithCommas, so there are no commas beside the text and it is an error"
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
@@ -4294,12 +4294,12 @@ expectedFailures:
 name: an index after a group of text and a reference to a sequence is an error, however many terms there are
 doenetML: |
     <mathInput name="n" prefill="1"/><setup><sequence name="s" length="$n"/></setup>
-    <p><group name="g">-6 $s-8</group></p><p name="q">$g[3]</p>
-expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: &e [{ level: error, marks: "$g[3]" }] }
+    <p name="p"><group name="g">-6 $s-8</group></p><p name="q">$g[3]</p>
+expect: { showsOf: [{ name: p, shows: "-6 1-8" }, { name: q, shows: "⟦⟧" }], diagnostics: &e [{ level: error, marks: "$g[3]" }] }
 steps:
-    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: *e } }
-    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: *e } }
-    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: *e } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "-6 1, 2-8" }, { name: q, shows: "⟦⟧" }], diagnostics: *e } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "-6 -8" }, { name: q, shows: "⟦⟧" }], diagnostics: *e } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "-6 1, 2-8" }, { name: q, shows: "⟦⟧" }], diagnostics: *e } }
 expectedFailures:
     js:
         ref: "#2674"

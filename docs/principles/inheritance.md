@@ -2950,10 +2950,12 @@ steps:
 ```yaml case
 name: fixed and fixLocation of a point are its extend's, and those of a tag made from its coordinate
 doenetML: |
-    <setup><point fixed fixLocation name="P">(1,2)</point></setup>
-    <p><point extend="$P" name="P2"/> <math extend="$P.x" name="Px"/></p>
+    <setup><point fixed fixLocation name="P">(1,2)</point><point fixed name="F">(1,2)</point><point fixLocation name="L">(1,2)</point></setup>
+    <p><point extend="$P" name="P2"/> <math extend="$P.x" name="Px"/> <point extend="$F" name="F2"/> <math extend="$F.x" name="Fx"/> <point extend="$L" name="L2"/> <math extend="$L.x" name="Lx"/></p>
     <p name="q">$P.fixed $P2.fixed $Px.fixed|$P.fixLocation $P2.fixLocation $Px.fixLocation</p>
-expect: { showsOf: [{ name: q, shows: "true true true|true true true" }] }
+    <p name="f">$F.fixed $F2.fixed $Fx.fixed|$F.fixLocation $F2.fixLocation $Fx.fixLocation</p>
+    <p name="l">$L.fixed $L2.fixed $Lx.fixed|$L.fixLocation $L2.fixLocation $Lx.fixLocation</p>
+expect: { showsOf: [{ name: q, shows: "true true true|true true true" }, { name: f, shows: "true true true|false false false" }, { name: l, shows: "false false false|true true true" }] }
 ```
 
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's

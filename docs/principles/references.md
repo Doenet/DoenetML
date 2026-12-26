@@ -598,12 +598,13 @@ doenetML: |
     <p name="a2"><text><math extend="$m"/>!</text>|<text><number extend="$n"/>!</text>|<text><text extend="$t"/>!</text>|<text><boolean extend="$b"/>!</text>|<text><math extend="$P.x"/>!</text></p>
     <p name="v"><text>$m.value!</text>|<text>$n.value!</text></p>
     <p name="v2"><text><math extend="$m.value"/>!</text>|<text><number extend="$n.value"/>!</text></p>
-expect: { showsOf: [{ name: a, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: a2, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: v, shows: "1.2346!|1.2346!" }, { name: v2, shows: "1.2346!|1.2346!" }] }
+    <p name="k">[$t]</p>
+expect: { showsOf: [{ name: k, shows: "[hi]" }, { name: a, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: a2, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: v, shows: "1.2346!|1.2346!" }, { name: v2, shows: "1.2346!|1.2346!" }] }
 steps:
     - do: setBoolean
       name: h
       value: true
-      expect: { showsOf: [{ name: a, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: a2, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: v, shows: "1.2346!|1.2346!" }, { name: v2, shows: "1.2346!|1.2346!" }] }
+      expect: { showsOf: [{ name: k, shows: "[]" }, { name: a, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: a2, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: v, shows: "1.2346!|1.2346!" }, { name: v2, shows: "1.2346!|1.2346!" }] }
 expectedFailures:
     cells:
         ref: "#4915"
@@ -624,12 +625,13 @@ doenetML: |
     <p name="a2"><math><math extend="$m"/>+1</math>|<math><number extend="$n"/>+1</math>|<math><text extend="$t"/>+1</math>|<math><math extend="$m.value"/>+1</math>|<math><number extend="$n.value"/>+1</math>|<math><math extend="$P.x"/>+1</math></p>
     <p name="b1"><math>$b+1</math></p>
     <p name="b2"><math><boolean extend="$b"/>+1</math></p>
-expect: { showsOf: [{ name: a, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: a2, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: b1, shows: "＿ + 1" }, { name: b2, shows: "＿ + 1" }], diagnostics: [{ level: warning, marks: "$b" }, { level: warning, marks: '<boolean extend="$b"/>' }] }
+    <p name="k">[$t]</p>
+expect: { showsOf: [{ name: k, shows: "[hi]" }, { name: a, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: a2, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: b1, shows: "＿ + 1" }, { name: b2, shows: "＿ + 1" }], diagnostics: [{ level: warning, marks: "$b" }, { level: warning, marks: '<boolean extend="$b"/>' }] }
 steps:
     - do: setBoolean
       name: h
       value: true
-      expect: { showsOf: [{ name: a, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: a2, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: b1, shows: "＿ + 1" }, { name: b2, shows: "＿ + 1" }], diagnostics: [{ level: warning, marks: "$b" }, { level: warning, marks: '<boolean extend="$b"/>' }] }
+      expect: { showsOf: [{ name: k, shows: "[]" }, { name: a, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: a2, shows: "1.23 + 1|1.23 + 1|h i + 1|1.23 + 1|1.23 + 1|1 + 1" }, { name: b1, shows: "＿ + 1" }, { name: b2, shows: "＿ + 1" }], diagnostics: [{ level: warning, marks: "$b" }, { level: warning, marks: '<boolean extend="$b"/>' }] }
 ```
 
 ```yaml case
@@ -2553,7 +2555,7 @@ steps:
 expectedFailures:
     js:
         ref: "#3235, #2852"
-        reason: "a missing point is the origin with an empty label where it is read, and an info that the property isn't found is at it once the index has been past the end"
+        reason: "a missing point is the origin with an empty label where it is read, with its info twice, and an info that the property isn't found is at the point once an index names one again"
         fails:
             - 'after step 2 (typeMath): p shows'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<point name=\"P\" extend=\"$r.vertices[$i]\"><label><m>V_$i</m></label></point>"'

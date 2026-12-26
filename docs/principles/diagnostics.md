@@ -3716,8 +3716,9 @@ doenetML: |
     <graph><line name="l" through="(7,8) (9,10)"/></graph><setup><list name="pl" extend="$l.points"/></setup>
     <p name="p">$l.points[0][1]|$l.points[1][0]|$l.points[1][3]|$l.points[3][1]|$l.points[1].xs[3]|$l.points[1].xs[3].latex|$l.points[3].bad|$l.points[3].xs[1]|$l.points[1].bad.latex</p>
     <p name="q">$pl.coords|$pl.x|$pl.bad|$pl.xs[1]|$l.points.coords.latex|$l.points.x.latex|$l.points.bad.latex|$l.points.xs[1].latex</p>
+    <p name="r">$l.points[1].x</p>
 expect:
-    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    showsOf: [{ name: r, shows: "7" }, { name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
     diagnostics: &errors
         - { level: error, marks: "$l.points[0][1]" }
         - { level: error, marks: "$l.points[1][0]" }
@@ -3741,12 +3742,12 @@ steps:
       name: l
       to: [[9, 11], [11, 13]]
       expect:
-          showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+          showsOf: [{ name: r, shows: "9" }, { name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
           diagnostics: *errors
 expectedFailures:
     js:
         ref: "#2674, #2852"
-        reason: "each is a warning, or an info, and a blank, except a name or an index after the list"
+        reason: "each is a blank with no box, and not an error but a warning, or nothing where an index is past the end; a name or an index right after the list made from the points is an error, with no box"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
@@ -3837,7 +3838,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2674, #2852, #3235"
-        reason: "each is a warning, or silent, and a NaN, an empty text or an empty list with no box"
+        reason: "each is a warning or an info at the tag, or silent, not an error, and a NaN, a blank, an empty text or an empty list with no box"
         fails:
             - 'after the load: a shows'
             - 'after the load: b shows'
@@ -3896,8 +3897,8 @@ expect:
         - { level: error, marks: $p.badProp, code: doenet-e0106 }
 expectedFailures:
     js:
-        ref: "#2674"
-        reason: "the error box is alone, with no blank before it, and marks the whole tag"
+        ref: "#2674, #3886"
+        reason: "the error box is alone, with no blank before it, and the error marks the whole tag"
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "$p.badProp"'

@@ -382,8 +382,8 @@ An index selects:
 - **never a container's children.** `$q[1]` of a `<p>` names nothing; name the child and write
   `$q.m`.
 
-A reference ends where what follows can't go on its path, a name after a dot or an index in
-brackets, and what follows is text: `$P.` is P then a period, and `$P.1` is P then `.1`.
+A name after a dot, or an index in brackets, goes on a reference's path. The reference ends where
+neither follows, and the rest is text: `$P.` is P then a period, and `$P.1` is P then `.1`.
 Parentheses mark where a reference ends: `$(P.x)` is `$P.x`, and `$(P).x` is P then `.x`. They
 hold a path alone: `$(P.)` isn't one, and is text as written, and `$(P.1)` names nothing, an error.
 A tag in brackets right after `$(…)` is text too, with a warning that says to write the index inside
@@ -437,7 +437,8 @@ the iteration, not by its value), #4545 (the cells core refuses a second index i
 #4546 (an index after an entry of a list of points is a silent blank), #4547 (an index into one
 value is ignored), #4549 (an entry of a matrix input takes no change), #4551 (an index after an
 answer's one response is refused), #4572 (a `<callAction>` that moves a point, named through an
-extend or a copy too, is a warning, `w0102`).
+extend or a copy too, is a warning, `w0102`), #4895 (a child whose name is also a property's isn't
+found by a bare reference through an extend or a copy).
 
 **Cases.**
 
