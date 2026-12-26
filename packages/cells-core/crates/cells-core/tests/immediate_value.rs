@@ -329,3 +329,90 @@ fn an_edit_goes_on_while_its_input_is_in_sight() {
     assert_eq!(common::text(&doc, "p"), "1");
     assert_eq!(common::text(&doc, "n"), "4");
 }
+
+/// So is one typed over the value a bound input shows, which is not the
+/// input's own: what it is bound to takes the entry.
+#[test]
+fn an_edit_typed_over_a_bound_value_is_entered_on_reload() {
+    let src = r#"<number name="n">1</number><math name="e">x</math><text name="s">a</text>
+                 <mathInput name="i">$n</mathInput><mathInput name="j">$e</mathInput><textInput name="ti">$s</textInput>
+                 <p name="p">$n $e $s</p>"#;
+    let mut doc = load(src).unwrap();
+    type_math(&mut doc, "i", "4");
+    type_math(&mut doc, "j", "y+z");
+    type_text(&mut doc, "ti", "b");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    for k in 0..5 {
+        fresh.parse_math(&format!("q{k}+r")).unwrap();
+    }
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh, "p"), "4 y + z b", "{saved}");
+}
+
+/// Hidden or disabled, an input bound to a number enters its edit too; one
+/// that is no number is refused, and a number of -1 is no sign of an edit.
+#[test]
+fn an_edit_over_a_bound_number_is_entered_out_of_sight() {
+    for out in ["hide", "disabled"] {
+        let src = format!(
+            r#"<number name="n">-1</number><booleanInput name="b"/><mathInput name="i" {out}="$b">$n</mathInput><p name="p">$n</p><text name="t">$i.immediateValue</text>"#
+        );
+        let mut doc = load(&src).unwrap();
+        assert_eq!(text(&doc, "t", "value"), "-1");
+        doc.request(&[common::req(&doc, "b", "value", 1.0)]);
+        doc.request(&[common::req(&doc, "b", "value", 0.0)]);
+        assert_eq!(shown(&doc, "p"), "-1");
+        type_math(&mut doc, "i", "7/2");
+        assert_eq!(shown(&doc, "p"), "-1");
+        doc.request(&[common::req(&doc, "b", "value", 1.0)]);
+        assert_eq!(shown(&doc, "p"), "3.5");
+        doc.request(&[common::req(&doc, "b", "value", 0.0)]);
+        type_math(&mut doc, "i", "x");
+        enter(&mut doc, "i");
+        assert_eq!(shown(&doc, "p"), "3.5");
+        assert_eq!(text(&doc, "t", "value"), "3.5");
+    }
+}
+
+/// An edit a change from elsewhere replaced is not entered over the new
+/// number (INTERACTION-1.8).
+#[test]
+fn a_replaced_edit_over_a_bound_number_is_dropped() {
+    let src = r#"<number name="n">1</number><mathInput name="i">$n</mathInput><p name="p">$n</p>"#;
+    let mut doc = load(src).unwrap();
+    type_math(&mut doc, "i", "4");
+    doc.request(&[common::req(&doc, "n", "value", 2.0)]);
+    let saved = doc.save_state();
+    enter(&mut doc, "i");
+    assert_eq!(shown(&doc, "p"), "2");
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh, "p"), "2");
+}
+
+/// An entry equal to the prefill an input follows is an entry at a reload
+/// too: the input follows it no more (INTERACTION-1.8). A blank entry over
+/// a number is the blank.
+#[test]
+fn an_edit_equal_to_the_prefill_or_blank_is_entered_on_reload() {
+    let src = r#"<mathInput name="a" prefill="1"/><mathInput name="b" prefill="$a"/><textInput name="s" prefill="x"/><textInput name="t" prefill="$s"/>
+        <number name="n">3</number><mathInput name="i">$n</mathInput><p name="p">$b $t</p><p name="q">$n</p>"#;
+    let mut doc = load(src).unwrap();
+    type_math(&mut doc, "b", "1");
+    type_text(&mut doc, "t", "x");
+    type_math(&mut doc, "i", "");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    type_math(&mut fresh, "a", "5");
+    enter(&mut fresh, "a");
+    type_text(&mut fresh, "s", "y");
+    enter(&mut fresh, "s");
+    assert_eq!(shown(&fresh, "p"), "1 x");
+    enter(&mut doc, "i");
+    assert_eq!(
+        (shown(&fresh, "q"), shown(&doc, "q")),
+        ("3".into(), "3".into())
+    );
+}

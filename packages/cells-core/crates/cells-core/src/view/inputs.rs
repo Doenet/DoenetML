@@ -301,10 +301,22 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         show_blanks: false,
         ..display
     };
-    let editing = prop_cell(r.doc, c, "immediateValue").filter(|&cell| {
-        let v = r.cell(cell);
-        !v.is_nan() && v.to_bits() != handle.to_bits()
-    });
+    let editing = if expr
+        .is_some_and(|k| r.doc.value_types.get(k.index()) == Some(&crate::program::ValueType::Math))
+    {
+        prop_cell(r.doc, c, "immediateValue").filter(|&cell| {
+            let v = r.cell(cell);
+            !v.is_nan() && v.to_bits() != handle.to_bits()
+        })
+    } else {
+        // Bound to a number: the edit, while it is over that number.
+        prop_cell(r.doc, c, "immediateBase")
+            .filter(|&cell| {
+                let base = r.cell(cell);
+                base == value || (base.is_nan() && value.is_nan())
+            })
+            .and_then(|_| prop_cell(r.doc, c, "immediateEdit"))
+    };
     let (text, latex) = match (&typing, expr) {
         _ if prefill_latex.is_some() => {
             let l = prefill_latex.clone().unwrap_or_default();

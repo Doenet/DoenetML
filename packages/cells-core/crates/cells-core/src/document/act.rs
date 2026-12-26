@@ -11,6 +11,7 @@
 
 use crate::fx::{HashMap, HashSet};
 use crate::order::InOrder as _;
+use crate::program::ValueType;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -35,6 +36,11 @@ pub(crate) type Key = (NodeId, ScopeId, u64);
 /// `<triggerSet>` naming a `<callAction>`...): a chain that deep is a
 /// cycle, and stops.
 pub(crate) const MAX_ACTION_DEPTH: u32 = 16;
+
+/// The base of an input's edit when it has none: no value is it, neither
+/// an id nor a handle, nor a number an input bound to one shows. A whole
+/// number, which saved state gives back exactly.
+pub(crate) const NO_EDIT: f64 = -9_007_199_254_740_991.0;
 
 /// What an action function reads of the built document: one component's
 /// props, children and target, and another component's action. It writes
@@ -1310,7 +1316,7 @@ impl Document {
     }
 
     /// Enter every edit of a state just restored (SAVING-2.4). Each saved
-    /// was over its input's value, a replaced one's base being -1, and that
+    /// was over its input's value, a replaced one's base being `NO_EDIT`, and that
     /// value may have an id of its own in this session: its base is the
     /// value now.
     pub(super) fn enter_restored_edits(&mut self) {
@@ -1323,7 +1329,7 @@ impl Document {
 
     /// Of `inputs`, drop each edit typed over a value that is no longer the
     /// input's: a change from elsewhere replaced it, and it is gone whatever
-    /// the value becomes after (INTERACTION-1.8, #4434). Its base is -1,
+    /// the value becomes after (INTERACTION-1.8, #4434). Its base is `NO_EDIT`,
     /// which no value is, as an entry leaves it. Nothing reads the
     /// difference now: the input shows its value since the change.
     ///
@@ -1334,11 +1340,9 @@ impl Document {
         let mut kept = false;
         for &c in inputs {
             let ty = self.component_type(c);
-            let entered = ty.prop_index("expr").or_else(|| ty.prop_index("value"));
-            let cells = self.comp_cells(c);
-            let cell = |i: Option<usize>| i.and_then(|i| cells.get(i)).copied();
-            let (Some(base), Some(value)) = (cell(ty.prop_index("immediateBase")), cell(entered))
-            else {
+            let base =
+                (ty.prop_index("immediateBase")).and_then(|i| self.comp_cells(c).get(i).copied());
+            let (Some(base), Some(value)) = (base, self.typed_over(c)) else {
                 continue;
             };
             let at = |cell: CellIdx| self.cells.get(cell.index()).copied();
@@ -1352,13 +1356,13 @@ impl Document {
                         && (math(a) == math(b) || math(a).is_none() || math(b).is_none()))
             };
             if let (Some(over), Some(now)) = (at(base), at(value))
-                && over != -1.0
+                && over != NO_EDIT
                 && self.is_essential(base)
-                && !same(over, now)
+                && over.to_bits() != now.to_bits()
             {
-                let again = restored || self.same_content(base, value);
+                let again = restored || same(over, now) || self.same_content(base, value);
                 kept |= again;
-                self.built.cells[base.index()] = if again { now } else { -1.0 };
+                self.built.cells[base.index()] = if again { now } else { NO_EDIT };
             }
         }
         // Each edit kept shows again.
@@ -1409,6 +1413,16 @@ impl Document {
         false
     }
 
+    /// The cell an edit in input `c` is typed over: its `expr`, a math
+    /// input's, or its `value`, where it has none or is bound to a number.
+    fn typed_over(&self, c: CompIdx) -> Option<CellIdx> {
+        let (ty, cells) = (self.component_type(c), self.comp_cells(c));
+        let cell = |name| cells.get(ty.prop_index(name)?).copied();
+        cell("expr")
+            .filter(|e| self.value_types.get(e.index()) == Some(&crate::program::ValueType::Math))
+            .or_else(|| cell("value"))
+    }
+
     /// Whether input `c` has an edit not entered: its type keeps one
     /// (`immediateEdit`, `immediateBase`) and enters it (`updateValue`),
     /// the edit was typed over what it enters it into (its `expr`, a math
@@ -1417,11 +1431,10 @@ impl Document {
     /// pruned load).
     fn edit_pending(&self, c: CompIdx) -> bool {
         let ty = self.component_type(c);
-        let entered = ty.prop_index("expr").or_else(|| ty.prop_index("value"));
         let (Some(edit), Some(base), Some(value)) = (
             ty.prop_index("immediateEdit"),
             ty.prop_index("immediateBase"),
-            entered,
+            self.typed_over(c),
         ) else {
             return false;
         };
@@ -1429,18 +1442,27 @@ impl Document {
             return false;
         }
         let cells = self.comp_cells(c);
-        let (Some(&edit), Some(&base), Some(&value)) =
-            (cells.get(edit), cells.get(base), cells.get(value))
-        else {
+        let (Some(&edit), Some(&base)) = (cells.get(edit), cells.get(base)) else {
             return false;
         };
         let bits = |cell: crate::CellIdx| self.cells.get(cell.index()).map(|v| v.to_bits());
         if bits(base) != bits(value) {
             return false;
         }
+        // An edit equal to the value is an entry where the input follows its
+        // `prefill`: it follows it no more (INTERACTION-1.8).
+        let follows = (ty.prop_index("prefill"))
+            .and_then(|i| self.cells.get(cells.get(i)?.index()))
+            .is_some_and(|v| !v.is_nan());
+        let types = |t| self.value_types.get(value.index()) == Some(&t);
+        // An expression over the number a math input is bound to: entering
+        // it reads its number.
+        if follows || (types(ValueType::Number) && ty.prop_index("expr").is_some()) {
+            return true;
+        }
         // A text by its content: a typed text has an id of its own (ADR
         // 0121).
-        if self.value_types.get(value.index()) == Some(&crate::program::ValueType::Text) {
+        if types(ValueType::Text) {
             return self.text_value(edit) != self.text_value(value);
         }
         bits(edit) != bits(value)

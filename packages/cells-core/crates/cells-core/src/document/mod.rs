@@ -45,6 +45,7 @@ mod variants;
 mod visibility;
 
 pub use act::ActionView;
+pub(crate) use act::NO_EDIT;
 pub use cascade::Revealed;
 pub use error_boxes::{BoxPlace, ErrorBox, RebuildBox};
 pub use list_items::LeadChild;
