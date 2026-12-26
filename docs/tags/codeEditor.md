@@ -157,8 +157,9 @@ expect: { showsOf: [{ name: p, shows: "apple|apple|false false false bottom|true
 name: initialOpenTab in any letter case, first by default
 doenetML: |
     <codeEditor name="a"/><codeEditor name="b" initialOpenTab="NONE"/><codeEditor name="c" initialOpenTab="Warnings"/><codeEditor name="d" initialOpenTab="help"/>
-    <p name="p">$a.initialOpenTab $b.initialOpenTab $c.initialOpenTab $d.initialOpenTab</p>
-expect: { showsOf: [{ name: p, shows: "first none warnings help" }] }
+    <codeEditor name="e" initialOpenTab="ERRORS"/><codeEditor name="f" initialOpenTab="First"/><codeEditor name="g" initialOpenTab="info"/><codeEditor name="h" initialOpenTab="accessibility"/><codeEditor name="i" initialOpenTab="responses"/>
+    <p name="p">$a.initialOpenTab $b.initialOpenTab $c.initialOpenTab $d.initialOpenTab $e.initialOpenTab $f.initialOpenTab $g.initialOpenTab $h.initialOpenTab $i.initialOpenTab</p>
+expect: { showsOf: [{ name: p, shows: "first none warnings help errors first info accessibility responses" }] }
 ```
 
 ```yaml case

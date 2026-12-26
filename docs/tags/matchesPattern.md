@@ -158,6 +158,7 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "false|false|false" }] }
 steps:
     - { do: typeMath, name: e, value: "\\pi x+\\pi", expect: { showsOf: [{ name: p, shows: "true|true|true" }] } }
+    - { do: typeMath, name: e, value: "ex+e", expect: { showsOf: [{ name: p, shows: "true|true|true" }] } }
     - { do: typeMath, name: e, value: "ix+i", expect: { showsOf: [{ name: p, shows: "false|true|true" }] } }
     - { do: typeMath, name: e, value: "3x+3", expect: { showsOf: [{ name: p, shows: "true|false|true" }] } }
     - { do: typeMath, name: e, value: "qx+q", expect: { showsOf: [{ name: p, shows: "false|true|false" }] } }
@@ -233,11 +234,13 @@ doenetML: |
     <p name="p1"><matchesPattern name="m1" pattern="$pat" parameters="b,a">$e</matchesPattern> $m1.patternMatches|<matchesPattern name="m2" pattern="$pat" parameters="a b">$e</matchesPattern> $m2.patternMatches</p>
     <p name="p2"><matchesPattern name="c" pattern="ax+b" parameters="a b a">3x+5</matchesPattern> $c.patternMatches|$c.numMatches</p>
     <p name="p3"><matchesPattern name="s" pattern="x+x_1 x" parameters="x x_1">q+rq</matchesPattern> $s.patternMatches|<matchesPattern pattern="x+x_1 x" parameters="x x_1">q+rs</matchesPattern></p>
+    <p name="p4"><matchesPattern name="t" pattern="x_1+x_2 x_1" parameters="x_1 x_2">q+rq</matchesPattern> $t.patternMatches|<matchesPattern pattern="x_1+x_2 x_1" parameters="x_1 x_2">q+rs</matchesPattern></p>
 expect:
     showsOf:
         - { name: p1, shows: "true y, x|true x, y" }
         - { name: p2, shows: "true 3, 5|2" }
         - { name: p3, shows: "true q, r|false" }
+        - { name: p4, shows: "true q, r|false" }
 ```
 
 ```yaml case
