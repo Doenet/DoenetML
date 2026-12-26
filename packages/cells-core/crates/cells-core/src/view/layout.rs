@@ -834,7 +834,7 @@ pub(crate) fn spreadsheet_props(
         if own_grid.is_some() {
             break;
         }
-        at = doc.components.referent(k);
+        at = doc.referent(k);
     }
     if let Some(sheet) = own_grid {
         for (i, row) in children_of_type(doc, sheet, "_spreadsheetRow")

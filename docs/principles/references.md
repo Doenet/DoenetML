@@ -184,14 +184,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
-        reason: "an input extend through an index is refused"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<mathInput extend=\"$r[$i].mi\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput extend=\"$r[$i].mi\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<mathInput extend=\"$r[$i].mi\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<mathInput extend=\"$r[$i].mi\"/>"'
 ```
 
 ```yaml case
@@ -3260,7 +3256,7 @@ value), #2646 (a composite holding a reference whose type the DoenetML doesn't d
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
 judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
 integer), #4511 (the cells core refuses a math from a function, and a math or a text from an `<m>`),
-#4515 (and makes an angle from coords or a tuple), #4520 (and refuses a number copied from a text),
+#4520 (and refuses a number copied from a text),
 #4522 (the JavaScript core makes a number from a list of one entry),
 #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's categories shows a
 tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>` with no `<else>`),
@@ -3837,16 +3833,6 @@ expect:
         - { level: error, marks: <angle extend="$l"/> }
 steps:
     - { do: reload, expect: { showsOf: [{ name: q, shows: "＿" }], diagnostics: *a } }
-expectedFailures:
-    cells:
-        ref: "#4515"
-        reason: "an angle from coords or a matrix is made, with no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<angle extend=\"$c\"/>"'
-            - 'after the load: no error at "<angle extend=\"$M\"/>"'
-            - 'after step 1 (reload): no error at "<angle extend=\"$c\"/>"'
-            - 'after step 1 (reload): no error at "<angle extend=\"$M\"/>"'
 ```
 
 ```yaml case
@@ -3872,16 +3858,6 @@ expect:
         - { level: info, marks: <angle extend="$m2"/> }
         - { level: info, marks: <angle extend="$m3"/> }
         - { level: info, marks: <angle extend="$t"/> }
-expectedFailures:
-    cells:
-        ref: "#4515"
-        reason: "the angle holds the tuple, the vector or the interval, with no info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<angle extend=\"$m1\"/>"'
-            - 'after the load: no info at "<angle extend=\"$m2\"/>"'
-            - 'after the load: no info at "<angle extend=\"$m3\"/>"'
-            - 'after the load: no info at "<angle extend=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -4966,24 +4942,12 @@ doenetML: |
     <math name="m" splitSymbols="false" functionSymbols="h">xy + h(x)</math>
     <p><math extend="$m"/>|<math extend="$m" splitSymbols="true"/>|<math extend="$m" functionSymbols="g"/>|<math extend="$m.value"/></p>
 expect: { shows: '\operatorname{xy} + h(x) \operatorname{xy} + h(x)|x y + h(x)|\operatorname{xy} + h x|\operatorname{xy} + h(x)' }
-expectedFailures:
-    cells:
-        ref: "#3472"
-        reason: "an extend keeps the source's reading, whatever splitSymbols it writes"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: functionSymbols and splitSymbols written on an extend of a math that writes neither
 doenetML: <setup><math name="m">f(x)+h(x)</math><math name="w">xyz</math></setup><p><math extend="$m" functionSymbols="h"/>|<math extend="$w" splitSymbols="false"/></p>
 expect: { shows: 'f x + h(x)|\operatorname{xyz}' }
-expectedFailures:
-    cells:
-        ref: "#3472"
-        reason: "an extend keeps the source's reading, whatever it writes"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

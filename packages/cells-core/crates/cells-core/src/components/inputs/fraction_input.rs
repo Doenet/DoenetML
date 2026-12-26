@@ -144,8 +144,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.parseScientificNotation,
     );
     let (num_prefill, den_prefill) = (
-        box_prefill(ctx, attrs.prefillNumerator.as_ref(), &opts)?,
-        box_prefill(ctx, attrs.prefillDenominator.as_ref(), &opts)?,
+        box_prefill(
+            ctx,
+            "prefillNumerator",
+            attrs.prefillNumerator.as_ref(),
+            &opts,
+        )?,
+        box_prefill(
+            ctx,
+            "prefillDenominator",
+            attrs.prefillDenominator.as_ref(),
+            &opts,
+        )?,
     );
     // A prefill a document reads, as written; none read, none planned.
     let read_prefill = |name: &str, a, prefill: &Prefill| {
@@ -218,9 +228,10 @@ enum Prefill {
     Followed(ExprId),
 }
 
-/// A box's prefill, read as `opts` say.
+/// A box's prefill, the attribute `name`, read as `opts` say.
 fn box_prefill(
     ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
     prefill: Option<&ValueChildren>,
     opts: &crate::sym::ParseOpts,
 ) -> Result<Prefill> {
@@ -245,12 +256,13 @@ fn box_prefill(
     if text.is_empty() {
         return Ok(Prefill::Written(None));
     }
-    super::literal_math(text, opts)
-        .map(|tree| Prefill::Written(Some(tree)))
+    let read = super::literal_math(text, opts)
+        .map(Some)
         .map_err(|reason| Error::BadMath {
             text: text.into(),
             reason,
-        })
+        });
+    super::blank_on_bad_math(ctx, name, opts, read, None).map(Prefill::Written)
 }
 
 /// An owned box: an unbound math input whose expression starts as its

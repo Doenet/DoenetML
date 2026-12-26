@@ -67,8 +67,7 @@ SAVING-2.1, INHERITANCE-1.7.
 
 **Status.** Known violations: #2580 (an `<award copy>` whose source isn't known at load, or written
 in an `<answer copy>`, still gets the input an answer adds), #3885 (a copy made as its source's case
-changes, written before the source, is made from the case shown before the change), #4420 (the cells
-core: a copied `<text>` or `<math>` in a graph shares its source's anchor).
+changes, written before the source, is made from the case shown before the change).
 
 **Cases.**
 
@@ -760,13 +759,57 @@ steps:
     - { do: typeMath, name: mp, value: "(7,8)", expect: { shows: "q, r a, z (1, 2), (7, 8) [q][r][z][(7, 8)] [false] x, y" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "q, r a, z (1, 2), (7, 8) [q][r][z][(7, 8)] [true] q, r | a, z | (1, 2), (7, 8) x, y" } }
     - { do: reload, expect: { shows: "q, r a, z (1, 2), (7, 8) [q][r][z][(7, 8)] [true] q, r | a, z | (1, 2), (7, 8) x, y" } }
-expectedFailures:
-    cells:
-        ref: "#4439"
-        reason: "a copyWithState of a list of maths or of texts made after the load shows nothing"
-        fails:
-            - "after step 5 (setBoolean): shows"
-            - "after step 6 (reload): shows"
+```
+
+```yaml case
+principle: COPIES-1.1
+name: a value typed into a value inside a copy of a point, a math, a text or a number stays with the copy, through a reload, and its source keeps its own
+doenetML: |
+    <graph><point name="P">(<number name="n">5</number>, 2)</point><point name="Q" copy="$P"/></graph>
+    <p><math name="m"><math name="h">x</math>+1</math> <math name="mc" copy="$m"/></p>
+    <p><text name="t"><text name="w">so</text> it is</text> <text name="tc" copy="$t"/></p>
+    <mathInput name="iQ" bindValueTo="$Q.n"/><mathInput name="im" bindValueTo="$mc.h"/><textInput name="it" bindValueTo="$tc.w"/>
+    <p>$P $Q</p>
+expect: { shows: "[graph: point, point] x + 1 x + 1 so it is so it is [5][x][so] (5, 2) (5, 2)" }
+steps:
+    - { do: typeMath, name: iQ, value: "7", expect: { shows: "[graph: point, point] x + 1 x + 1 so it is so it is [7][x][so] (5, 2) (7, 2)" } }
+    - { do: typeMath, name: im, value: "y", expect: { shows: "[graph: point, point] x + 1 y + 1 so it is so it is [7][y][so] (5, 2) (7, 2)" } }
+    - { do: typeText, name: it, value: "as", expect: { shows: "[graph: point, point] x + 1 y + 1 so it is as it is [7][y][as] (5, 2) (7, 2)" } }
+    - { do: reload, expect: { shows: "[graph: point, point] x + 1 y + 1 so it is as it is [7][y][as] (5, 2) (7, 2)" } }
+```
+
+```yaml case
+principle: COPIES-1.1
+name: a copy of a point or a number inside a copied graph or paragraph is linked to neither the copied one nor the source, and follows what the copied one names, through a reload
+doenetML: |
+    <graph name="g"><point name="P">(1,2)</point></graph>
+    <graph name="g2" copy="$g"/>
+    <p name="p"><number name="z">4</number> <number name="n">$z+1</number></p>
+    <p name="p2" copy="$p"/>
+    <graph><point name="Q" copy="$g2.P"/></graph>
+    <p><number name="nc" copy="$p2.n"/></p>
+    <mathInput name="iz" bindValueTo="$p2.z"/>
+    <p>$g.P $g2.P $Q</p>
+expect: { shows: "[graph: point] [graph: point] 4 5 4 5 [graph: point] 5 [4] (1, 2) (1, 2) (1, 2)" }
+steps:
+    - { do: drag, name: Q, to: [3, 4], expect: { shows: "[graph: point] [graph: point] 4 5 4 5 [graph: point] 5 [4] (1, 2) (1, 2) (3, 4)" } }
+    - { do: typeMath, name: iz, value: "9", expect: { shows: "[graph: point] [graph: point] 4 5 9 10 [graph: point] 10 [9] (1, 2) (1, 2) (3, 4)" } }
+    - { do: reload, expect: { shows: "[graph: point] [graph: point] 4 5 9 10 [graph: point] 10 [9] (1, 2) (1, 2) (3, 4)" } }
+```
+
+```yaml case
+principle: COPIES-1.2
+name: a copyWithState of an extend of a point made after the reader dragged the point starts where it is, and stays there, through a reload
+doenetML: |
+    <graph><point name="P">(1,2)</point><point name="E" extend="$P"/></graph>
+    <booleanInput name="b"/>
+    <conditionalContent condition="$b"><p><point copyWithState="$E"/></p></conditionalContent>
+expect: { shows: "[graph: point, point] [false]" }
+steps:
+    - { do: drag, name: P, to: [5, 6], expect: { shows: "[graph: point, point] [false]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[graph: point, point] [true] (5, 6)" } }
+    - { do: drag, name: P, to: [7, 8], expect: { shows: "[graph: point, point] [true] (5, 6)" } }
+    - { do: reload, expect: { shows: "[graph: point, point] [true] (5, 6)" } }
 ```
 
 ```yaml case
@@ -798,8 +841,8 @@ steps:
     - { do: reload, expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
 expectedFailures:
     cells:
-        ref: "#4439, #3462, #4467"
-        reason: "a copyWithState of an extend of a polygon's vertices follows a later drag, and the lists made after the change show nothing"
+        ref: "#4439, #2989, #4467"
+        reason: "a copyWithState of an extend of a list starts an entry written as text from what was written, not from what was typed into it; a point has no xs property; and one of an extend of a polygon's vertices follows a later drag"
         fails:
             - "after step 5 (setBoolean): shows"
             - "after step 6 (typeMath): shows"

@@ -222,8 +222,8 @@ fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) -> bool {
     true
 }
 
-/// The items of the repeat or the sequence of values `p` names whole, as one
-/// math: their list, run backward a value of as many items written item by
+/// The items of the repeat, the sequence of values or the list of a live
+/// length `p` names whole, as one math: their list, run backward a value of as many items written item by
 /// item. None for anything else.
 fn collection_items(
     ctx: &mut PlanCtx<'_, '_>,
@@ -232,8 +232,13 @@ fn collection_items(
 ) -> Result<Option<Source>> {
     // Its count is a byte.
     let cap = ctx.live_cap().min(255);
-    let Some((count, items, _)) = ctx.collect_value_items(p, cap) else {
-        return Ok(None);
+    let (count, items) = match ctx.collect_value_items(p, cap) {
+        Some((count, items, _)) => (wiring.hidden(Source::reference(count)), items),
+        // A list whose length a value gives (`<list>1 $r</list>`).
+        None => match ctx.names_capped(p).and_then(|_| ctx.capped_items(p, cap)) {
+            Some((count, items)) => (count.port(wiring), items),
+            None => return Ok(None),
+        },
     };
     let entries: Vec<ListEntry> = items.into_iter().map(ListEntry::Ref).collect();
     if entries.len() > 255 {
@@ -241,7 +246,6 @@ fn collection_items(
             "a list input bound to more than 255 items".into(),
         ));
     }
-    let count = wiring.hidden(Source::reference(count));
     wiring.caps(count, entries.len(), 255);
     let mut ports = vec![count];
     for entry in &entries {
@@ -828,10 +832,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
                     return Ok(wiring);
                 }
-                return Err(Error::BadMath {
+                let error = Error::BadMath {
                     text: text.into(),
                     reason,
-                });
+                };
+                if name.is_empty() {
+                    return Err(error);
+                }
+                // Of a list input, a list of none (`mathInput.list`).
+                let none = matches!(attrs.list, Some(Some(true)))
+                    .then(|| crate::sym::Tree::Shape(crate::sym::Shape::List, Vec::new()));
+                super::blank_on_bad_math(ctx, name, &opts, Err(error), none)?
             }
         }
     };
@@ -1004,6 +1015,9 @@ fn read_nodes_at_load(
     given: GivenId,
 ) -> Option<Wire> {
     let id = ctx.math_read_with(nodes, opts).ok()?;
+    if !ctx.math_parses(id) {
+        return None;
+    }
     let port = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
     Some(Wire::seeded(given, Arg::Own(port)))
 }

@@ -872,7 +872,7 @@ impl Engine {
         self.push(e)
     }
 
-    fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
+    pub(super) fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
         }
@@ -3045,6 +3045,15 @@ impl Engine {
         }
         let (n, d) = self.fraction_parts(h);
         self.fraction_of(n, d)
+    }
+
+    /// `h`, or the blank where it is a value of entries or an interval,
+    /// which measures no angle.
+    pub fn as_measure(&mut self, h: Handle) -> Handle {
+        match &self.exprs[h.index()] {
+            Expr::Seq(..) | Expr::Interval { .. } | Expr::Matrix(..) => self.push(Expr::Blank),
+            _ => h,
+        }
     }
 
     /// Whether `h` may be nothing at all: the blank, or one cell's number,
