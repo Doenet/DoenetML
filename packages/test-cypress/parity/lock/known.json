@@ -379,7 +379,13 @@
         },
         "lock-b25302c6d2": {
             "origin": "cypress/tagSpecific/matrixinput.cy.js:10",
-            "known": []
+            "known": [
+                {
+                    "diff": "pixels",
+                    "issue": 3960,
+                    "note": "CI only: 0.123% of pixels differ on the CI runner (984x165, all in the math; #4042 job 160786933257 on 20eccfcf73); identical in local lock runs (a12f82f64, 20eccfcf73)"
+                }
+            ]
         },
         "lock-b770a95efd": {
             "origin": "docs/guides/accessible-activities.mdx:179",
