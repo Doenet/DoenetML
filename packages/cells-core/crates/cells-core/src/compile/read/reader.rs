@@ -115,6 +115,13 @@ pub(in crate::compile) struct Arenas {
     /// A graphical object's `styleNumber` given by a reference, as the
     /// style walk found it: its node, its template and the reference.
     pub(in crate::compile) style_refs: Vec<(NodeId, TemplateId, RefId)>,
+    /// The maths whose text holds a blank (`()`, `8/`), which are no
+    /// number.
+    pub(in crate::compile) blank_maths: HashSet<(TemplateId, ElemId)>,
+    /// The containers that write a `weight` and take their
+    /// `aggregateScores` from a reference alone, with that reference: one
+    /// the DoenetML gives as false leaves the weight unused (#3010).
+    pub(in crate::compile) weight_refs: Vec<(NodeId, TemplateId, RefId)>,
     /// The style numbers given by a value the DoenetML gives as 0 unless
     /// something writes it (`<number>0</number>`), which the compile warns
     /// about once the check finds nothing does (ADR 0126, decision 5).
@@ -247,6 +254,39 @@ fn at_written(node: NodeId) -> Option<NodeId> {
 }
 
 impl Arenas {
+    /// `base` as read from the body of a repeat, one template down: its
+    /// indices' references and iteration positions likewise.
+    pub(in crate::compile) fn one_down(&mut self, base: &RefPlan) -> RefPlan {
+        let mut plan = base.clone();
+        plan.hops += 1;
+        plan.steps = plan.steps.iter().map(|s| s.shifted(1)).collect();
+        for step in &mut plan.steps {
+            if let Step::Iter(index) | Step::Item(_, index) = step {
+                self.index_one_down(index);
+            }
+        }
+        for entry in &mut plan.entries {
+            for term in &mut entry.index.terms {
+                if let IndexTerm::Iter(k) = term {
+                    *k += 1;
+                }
+            }
+            self.index_one_down(&mut entry.index);
+        }
+        plan
+    }
+
+    /// The references among `index`'s terms, each [`Self::one_down`].
+    fn index_one_down(&mut self, index: &mut IndexPlan) {
+        for term in &mut index.terms {
+            if let IndexTerm::Cell(q, _) = term {
+                let cell = self.refs[q.index()].clone();
+                let cell = self.one_down(&cell);
+                *q = self.push_ref(cell);
+            }
+        }
+    }
+
     /// Arenas to plan a reference in apart from the document's, whose plan
     /// is read and dropped. They start with the document's references: an
     /// element's `extend` names one of them by its place.

@@ -271,29 +271,38 @@ impl Seal<'_> {
         // (doenet-e0065): its props alias the other's by position and are
         // not checked.
         #[cfg(debug_assertions)]
-        let refused = |t: TemplateId, e: ElemId| -> bool {
-            let Some(p) = self.templates[t.index()].elems[e.index()].extend else {
-                return false;
-            };
-            let plan = &self.ar.refs[p.index()];
-            let Some(&Step::Elem(x)) = plan.steps.last() else {
-                return false;
-            };
-            if !plan.entries.is_empty() || plan.steps.iter().any(|s| !matches!(s, Step::Elem(_))) {
-                return false;
-            }
-            let mut rt = t;
-            for _ in 0..plan.hops {
-                match self.templates[rt.index()].parent {
-                    Some((up, _)) => rt = up,
-                    None => return false,
-                }
-            }
+        let refused = |mut t: TemplateId, mut e: ElemId| -> bool {
             let own = self.templates[t.index()].elems[e.index()].component_type;
-            self.templates[rt.index()]
-                .elems
-                .get(x.index())
-                .is_some_and(|el| matches!(el.body, Body::Choice(_)) || el.component_type != own)
+            // What extends it in turn (`$y`) aliases the same props. A
+            // chain that loops is an error of its own.
+            for _ in 0..64 {
+                let Some(p) = self.templates[t.index()].elems[e.index()].extend else {
+                    return false;
+                };
+                let plan = &self.ar.refs[p.index()];
+                let Some(&Step::Elem(x)) = plan.steps.last() else {
+                    return false;
+                };
+                if !plan.entries.is_empty()
+                    || plan.steps.iter().any(|s| !matches!(s, Step::Elem(_)))
+                {
+                    return false;
+                }
+                for _ in 0..plan.hops {
+                    match self.templates[t.index()].parent {
+                        Some((up, _)) => t = up,
+                        None => return false,
+                    }
+                }
+                let Some(el) = self.templates[t.index()].elems.get(x.index()) else {
+                    return false;
+                };
+                if matches!(el.body, Body::Choice(_)) || el.component_type != own {
+                    return true;
+                }
+                e = x;
+            }
+            false
         };
         // A reference to an element boxed after it was planned (a cell
         // with a reference in a layout attribute, ADR 0089) reads the

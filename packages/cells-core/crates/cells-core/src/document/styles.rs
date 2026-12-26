@@ -94,7 +94,7 @@ impl Document {
                         return (v, reads);
                     }
                 }
-                k = self.components.referent(r);
+                k = self.referent(r);
             }
             at = self.parent(p);
         }
@@ -113,7 +113,7 @@ impl Document {
                 if self.attr_text(r, "styleNumber").is_some() || self.references_style(r) {
                     return true;
                 }
-                k = self.components.referent(r);
+                k = self.referent(r);
             }
             at = self.parent(p);
         }
@@ -315,7 +315,7 @@ impl Document {
             {
                 return Some(h.to_string());
             }
-            k = self.components.referent(r);
+            k = self.referent(r);
         }
         None
     }
@@ -390,7 +390,7 @@ impl Document {
                     }
                     break;
                 }
-                k = self.components.referent(r);
+                k = self.referent(r);
             }
         }
         over.derive_missing_words();

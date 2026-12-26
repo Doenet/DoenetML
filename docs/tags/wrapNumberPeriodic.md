@@ -96,14 +96,6 @@ expectedFailures:
             - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"10\" upperValue=\"0\">5</wrapNumberPeriodic>"'
             - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"10\">5</wrapNumberPeriodic>"'
             - 'after the load: no error at "<wrapNumberPeriodic upperValue=\"-1\">5</wrapNumberPeriodic>"'
-    cells:
-        ref: "#4751"
-        reason: "no error, and a number (5, 5, -1) in place of the box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"10\" upperValue=\"0\">5</wrapNumberPeriodic>"'
-            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"10\">5</wrapNumberPeriodic>"'
-            - 'after the load: no error at "<wrapNumberPeriodic upperValue=\"-1\">5</wrapNumberPeriodic>"'
 ```
 
 ```yaml case
@@ -119,14 +111,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4750"
-        reason: "no error, and the bound (3, 1, 0) in place of the box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"3\" upperValue=\"3\">5</wrapNumberPeriodic>"'
-            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"1\">5</wrapNumberPeriodic>"'
-            - 'after the load: no error at "<wrapNumberPeriodic upperValue=\"0\">5</wrapNumberPeriodic>"'
-    cells:
-        ref: "#4751"
         reason: "no error, and the bound (3, 1, 0) in place of the box"
         fails:
             - "after the load: shows"

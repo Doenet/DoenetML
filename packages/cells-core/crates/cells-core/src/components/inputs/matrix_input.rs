@@ -322,9 +322,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let prefill = match followed {
         Some(_) => None,
-        None => given_math(attrs.prefill.as_ref(), &opts, "prefill")?,
+        None => given_math(ctx, attrs.prefill.as_ref(), &opts, "prefill")?,
     };
-    let default_entry = given_math(attrs.defaultEntry.as_ref(), &opts, "defaultEntry")?;
+    let default_entry = given_math(ctx, attrs.defaultEntry.as_ref(), &opts, "defaultEntry")?;
     // The size the author gave, else the prefill's, the student's to
     // change; one that is no whole number counts none.
     let prefill_size = prefill.as_ref().map_or((1, 1), |tree| {
@@ -401,6 +401,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// A prefill or default entry: literal math, read as `opts` say
 /// (`boxes_reading`), as a constant expression; none when not given.
 fn given_math(
+    ctx: &mut PlanCtx<'_, '_>,
     v: Option<&ValueChildren>,
     opts: &crate::sym::ParseOpts,
     name: &str,
@@ -417,12 +418,10 @@ fn given_math(
     if text.is_empty() {
         return Ok(None);
     }
-    super::literal_math(&text, opts)
+    let read = super::literal_math(&text, opts)
         .map(Some)
-        .map_err(|reason| Error::BadMath {
-            text: text.clone(),
-            reason,
-        })
+        .map_err(|reason| Error::BadMath { text, reason });
+    super::blank_on_bad_math(ctx, name, opts, read, None)
 }
 
 /// A row of an unbound grid: its count of columns, and what its boxes

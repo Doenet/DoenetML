@@ -67,8 +67,7 @@ SAVING-2.1, INHERITANCE-1.7.
 
 **Status.** Known violations: #2580 (an `<award copy>` whose source isn't known at load, or written
 in an `<answer copy>`, still gets the input an answer adds), #3885 (a copy made as its source's case
-changes, written before the source, is made from the case shown before the change), #4420 (the cells
-core: a copied `<text>` or `<math>` in a graph shares its source's anchor).
+changes, written before the source, is made from the case shown before the change).
 
 **Cases.**
 

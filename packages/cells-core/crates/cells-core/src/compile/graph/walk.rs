@@ -447,7 +447,7 @@ impl<'c> Stamp<'c> {
             return At::Missing;
         };
         let members: Vec<Comp> = members.into_iter().flatten().collect();
-        let w = self.stand_in(self.component_type(first), t, members, c);
+        let w = self.stand_in(self.component_type(first), t, members, Some(c));
         self.stand_in_sources(w, None);
         self.picks.insert(cid, w);
         At::Comp(Comp::Made(w))
@@ -480,6 +480,33 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// The component `at`, which the `extend` planned as `p` names from
+    /// template `t`, is; by an index from a value, a stand-in for whichever
+    /// item it is, as the build has it.
+    pub(super) fn extended_component(
+        &mut self,
+        at: At,
+        p: RefId,
+        t: TemplateId,
+        label: &Label,
+    ) -> Option<Comp> {
+        if !matches!(at, At::Chosen { .. }) {
+            return self.single_component(at);
+        }
+        if let Some(&w) = self.extend_stand_ins.get(&(p, t)) {
+            return w;
+        }
+        let w = match self.chosen_component(at, label, t, None) {
+            At::Missing => None,
+            at => self.single_component(at),
+        };
+        self.extend_stand_ins.insert((p, t), w);
+        if self.stand_ins_done {
+            self.index_stand_in_sources();
+        }
+        w
+    }
+
     /// The stand-in for whichever of the items of `at`, a `Chosen` read
     /// from template `t` with `label`, its index names, made for `owner`;
     /// `at` itself where the build makes none (`chosen_component` there).
@@ -488,7 +515,7 @@ impl<'c> Stamp<'c> {
         at: At,
         label: &Label,
         t: TemplateId,
-        owner: Comp,
+        owner: Option<Comp>,
     ) -> At {
         let At::Chosen {
             index,
@@ -511,7 +538,8 @@ impl<'c> Stamp<'c> {
         }
         let ty = members.first().map(|&m| self.component_type(m));
         let Some(ty) = ty.filter(|&ty| {
-            crate::components::types::chosen_by_index(ty)
+            // An `extend`'s holds what it shows itself.
+            (owner.is_none() || crate::components::types::chosen_by_index(ty))
                 && members.iter().all(|&m| self.component_type(m) == ty)
         }) else {
             return At::Chosen {
@@ -532,7 +560,7 @@ impl<'c> Stamp<'c> {
                 let longest = lens.iter().copied().max().unwrap_or(0);
                 let n = ty.prop_defs().len() + ty.list_props(longest);
                 let w = self.make(ty, t, n, MadeKind::StandIn { members });
-                self.g.made[w as usize].owner = Some(owner);
+                self.g.made[w as usize].owner = owner;
                 w
             }
             None if same && lens.iter().all(|&n| n == lens[0]) => {
@@ -876,7 +904,7 @@ impl<'c> Stamp<'c> {
             && let Some((op, _)) = sel.derived()
             && crate::components::derived::echo_of(op).is_some()
         {
-            let node = self.echo_node(at, op, 0);
+            let node = self.echo_node(at, t, op, 0);
             if let Some(piece) = self.piece_of(op, node, p, &label, t) {
                 return (vec![Some(piece)], Label::new());
             }
@@ -1117,8 +1145,37 @@ impl<'c> Stamp<'c> {
     /// Echo row `op` of what `at` stands at: the hidden port holding what
     /// the element writes, else its extend referent's echo, else the
     /// row's default (ADR 0124, 0127). `depth` bounds a chain of extends.
-    fn echo_node(&mut self, at: At, op: u8, depth: usize) -> GraphNode {
-        let At::Comp(c @ Comp::Elem(t, e)) = at else {
+    fn echo_node(&mut self, at: At, from: TemplateId, op: u8, depth: usize) -> GraphNode {
+        let c @ Comp::Elem(t, e) = (match at {
+            At::Comp(mut c) => {
+                // What a collect gathers, as the one it is a copy of.
+                while let Some(&of) = self.copy_origin.get(&c) {
+                    c = of;
+                }
+                c
+            }
+            // Of whichever an index from a value names.
+            At::Chosen {
+                index,
+                label,
+                items,
+            } if depth < 64 => {
+                let each: Vec<GraphNode> = (items.into_iter())
+                    .map(|item| {
+                        let one = match item {
+                            At::Iter(_) => {
+                                self.single_component(item).map_or(At::Missing, At::Comp)
+                            }
+                            item => item,
+                        };
+                        self.echo_node(one, from, op, depth + 1)
+                    })
+                    .collect();
+                let index = self.or_missing(index);
+                return self.choose_over(index, &label, &each, &[], false, from);
+            }
+            _ => return self.echo_default(op),
+        }) else {
             return self.echo_default(op);
         };
         let row = self.c.plans.templates[t.index()].row(e);
@@ -1131,7 +1188,7 @@ impl<'c> Stamp<'c> {
                 let walking = self.walking;
                 let (referent, _, _) = self.resolve(p, t);
                 self.walking = walking;
-                self.echo_node(referent, op, depth + 1)
+                self.echo_node(referent, t, op, depth + 1)
             }
             _ => self.echo_default(op),
         }

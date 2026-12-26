@@ -439,11 +439,13 @@ impl Outlining<'_> {
             // (CORE-REQUESTS row 176).
             // So is a choice input's values chosen, of several (#3691).
             // And a text's items, words or characters (#2988), and a
-            // point's coordinates the source doesn't count (#2989).
+            // point's coordinates the source doesn't count (#2989), and what
+            // a list input holds.
             if self.names_live_iterates(t, p)
                 || self.rd().live_sequence(&self.ar, t, p).is_some()
                 || self.rd().pieces_count(&self.ar, p).is_some()
                 || self.rd().names_live_coordinates(&self.ar, t, p)
+                || written.len() > 1 && self.rd().names_list_input(&self.ar, t, p)
             {
                 capped = true;
                 continue;
@@ -499,8 +501,8 @@ impl Outlining<'_> {
                 || self.shows_live_list(rt, x);
         }
         // One collection, written last: its items the list's last live
-        // entries. One elsewhere, or several, stay as they were read
-        // (one value each), not refused.
+        // entries. One elsewhere, or several, are read so where what follows
+        // one moves up to its count (`packs`).
         // A list of a repeat written as its `extend` alone: the reference
         // is all it holds (#3015).
         let as_content = written.is_empty()
@@ -528,8 +530,8 @@ impl Outlining<'_> {
             _ => false,
         };
         capped
-            || live_nodes.len() == 1
-                && (packs || as_content || written.last() == live_nodes.first())
+            || packs && !live_nodes.is_empty()
+            || live_nodes.len() == 1 && (as_content || written.last() == live_nodes.first())
     }
 
     /// Whether element `x` of template `t` is a conditional one of whose

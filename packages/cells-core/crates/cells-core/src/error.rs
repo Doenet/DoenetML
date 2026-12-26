@@ -450,6 +450,18 @@ pub enum Error {
         /// Its upper bound, as a number.
         upper: String,
     },
+    /// A `<wrapNumberPeriodic>` whose `lowerValue` is not below its
+    /// `upperValue`, as the DoenetML shows them: no period to wrap into, so
+    /// it is not made (wrapNumberPeriodic.impossible, DIAGNOSTICS-1.2).
+    #[error(
+        "<wrapNumberPeriodic> lowerValue={lower} is not below upperValue={upper}, so nothing can be wrapped between them"
+    )]
+    WrapEmptyRange {
+        /// Its lower bound, as a number.
+        lower: String,
+        /// Its upper bound, as a number.
+        upper: String,
+    },
     /// A slider whose literal `from` is above its literal `to`: it takes
     /// no value, so it is not made (#4261, DIAGNOSTICS-1.2).
     #[error("<slider> from=\"{from}\" is above to=\"{to}\", so it takes no value")]
@@ -1131,6 +1143,8 @@ impl From<serde_json::Error> for Error {
 pub enum Wanted {
     /// A number not below 0.
     NotNegative,
+    /// A number above 0.
+    Positive,
     /// Letters, as a sequence of them starts or ends with.
     Letters,
     /// A whole number from the first to the second.
@@ -1148,6 +1162,7 @@ impl Wanted {
     pub(crate) fn key(self) -> &'static str {
         match self {
             Wanted::NotNegative => "notNegative",
+            Wanted::Positive => "positive",
             Wanted::Letters => "letters",
             Wanted::Whole(..) => "whole",
             Wanted::Place => "place",
@@ -1161,6 +1176,7 @@ impl std::fmt::Display for Wanted {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Wanted::NotNegative => "a number 0 or more",
+            Wanted::Positive => "a number above 0",
             Wanted::Letters => "letters, such as `a` or `AB`",
             Wanted::Whole(least, most) => {
                 return write!(f, "a whole number from {least} to {most}");

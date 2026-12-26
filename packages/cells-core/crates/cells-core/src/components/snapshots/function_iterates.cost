@@ -5,6 +5,6 @@ a function of several variables iterates a tuple: cells 43 · essential 0 · con
 its lists are the iterates' values, with the initial value first in one: cells 20 · essential 1 · constant 12 · instrs 7 · components 7
 the iterates of a function of several variables are tuples: cells 27 · essential 0 · constant 22 · instrs 3 · components 5
 an index picks an iterate, and a sum of them is a number: cells 43 · essential 1 · constant 19 · instrs 23 · components 13
-a typed list of its iterates has one entry per iterate: cells 56 · essential 0 · constant 33 · instrs 23 · components 19
+a typed list of its iterates has one entry per iterate: cells 55 · essential 0 · constant 32 · instrs 23 · components 19
 forceNumeric is accepted: cells 31 · essential 0 · constant 16 · instrs 15 · components 7
 its iterates are its allIterates too: cells 35 · essential 0 · constant 17 · instrs 18 · components 7

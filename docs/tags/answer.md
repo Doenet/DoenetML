@@ -4558,14 +4558,11 @@ expectedFailures:
             - "after step 6 (submit): shows"
     cells:
         ref: "#2990"
-        reason: "the answers are refused, not made without the attribute"
+        reason: "the case shows no error box, where DIAGNOSTICS-1.2 has one follow a tag whose attribute is in error"
         fails:
             - "after the load: shows"
-            - 'no error at "splitSymbols=\"$split\"'
-            - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"a\">'
-            - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"b\">'
-            - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"c\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - "after step 6 (submit): shows"
+            - "after step 13 (submit): shows"
 ```
 
 ```yaml case
@@ -4621,12 +4618,11 @@ expectedFailures:
             - "after step 12 (submit): shows"
     cells:
         ref: "#3749"
-        reason: "an award's splitSymbols is refused, and parseScientificNotation isn't read on an answer (#2986) or an award"
+        reason: "the case shows no error box, where DIAGNOSTICS-1.2 has one follow a tag whose attribute is in error"
         fails:
             - "after the load: shows"
-            - 'no error at "splitSymbols=\"$split\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><award splitSymbols=\"$split\">'
-            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - "after step 6 (submit): shows"
+            - "after step 12 (submit): shows"
 ```
 
 ```yaml case
@@ -4864,11 +4860,6 @@ expectedFailures:
             - 'no warning at "$z'
             - 'no warning at "credit=\"$z\"'
             - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
-    cells:
-        ref: "#3701"
-        reason: "a blank credit gives no warning (#3734)"
-        fails:
-            - 'no warning at "credit=\"$z\"'
 ```
 
 ## C. Responses and submission
@@ -5609,20 +5600,6 @@ steps:
     - { do: typeMath, name: cc.mi2, value: y, expect: {} }
     - { do: submit, name: a, expect: { shows: "[true] [x] [y] [answer] x y | x y 1" } }
     - { do: setBoolean, name: bi, value: false, expect: { shows: "[false] [u] [v] [answer] u v | x y 1" } }
-expectedFailures:
-    cells:
-        ref: "#3681"
-        reason: "a field through the conditionalContent names nothing"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.cc.mi1'
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.cc.mi2'
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cc.mi1'
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cc.mi2'
-            - "after step 1 (submit): shows"
-            - "after step 2 (setBoolean): shows"
-            - "after step 5 (submit): shows"
-            - "after step 6 (setBoolean): shows"
 ```
 
 ```yaml case

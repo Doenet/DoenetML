@@ -589,9 +589,54 @@ spec! {
         expect { "pr.creditAchieved" = 0.5, "doc.creditAchieved" = 0.5 }
     }
 
-    case "refused: a flag given by a reference" {
-        doenet r#"<booleanInput name="b"><label>b</label></booleanInput><section aggregateScores="$b"/>"#;
-        diagnostics["cells-unsupported"]
+    // While it does not aggregate, what it holds counts on its own, and
+    // the section weighs nothing (ANSWERS-1.5, #3010).
+    case "aggregateScores by a reference follows it, nested and in a case" {
+        doenet r#"<booleanInput name="on"/><booleanInput name="in"/><booleanInput name="there" prefill="true"/>
+                  <problem name="pr">
+                    <conditionalContent name="cc" condition="$there"><section name="s" weight="3" aggregateScores="$on">
+                      <aside name="t" weight="5" aggregateScores="$in">
+                        <answer name="a"><mathInput name="m"/>x</answer><answer>y</answer>
+                      </aside>
+                      <answer>w</answer>
+                    </section></conditionalContent>
+                    <answer>z</answer>
+                  </problem>"#;
+        diagnostics []
+        request { "pr.cc.s.t.m.expr" = "x" }
+        act("pr.cc.s.t.a", "submitAnswer")
+        // One answer of four.
+        expect { "pr.creditAchieved" = 0.25, "pr.cc.s.weight" = 0, "pr.cc.s.t.weight" = 0 }
+        // One of the section's three, which weighs 3 beside the answer's 1.
+        request { "on.value" = 1 }
+        expect { "pr.creditAchieved" = 0.25, "pr.cc.s.weight" = 3,
+                 "pr.cc.s.creditAchieved" = 0.3333333333333333 }
+        // Half of the aside's 5, of 6, times 3 of 4.
+        request { "in.value" = 1 }
+        expect { "pr.creditAchieved" = 0.3125, "pr.cc.s.t.weight" = 5, "pr.cc.s.aggregateScores" = 1 }
+        // Half of the aside's 5, of 7.
+        request { "on.value" = 0 }
+        expect { "pr.creditAchieved" = 0.35714285714285715, "pr.cc.s.weight" = 0 }
+        request { "there.value" = 0 }
+        expect { "pr.creditAchieved" = 0 }
+    }
+
+    // A weight the DoenetML leaves unused is a warning, whatever a
+    // reference to it says it with; one an input decides is not.
+    case "an extend of a section takes its aggregateScores by a reference" {
+        doenet r#"<booleanInput name="on"/><section name="s" weight="3" aggregateScores="$on"><answer>x</answer></section>
+                  <section name="u" extend="$s"/><section name="w" extend="$s" weight="2"/>"#;
+        diagnostics []
+        expect { "u.weight" = 0, "w.weight" = 0 }
+        request { "on.value" = 1 }
+        expect { "u.weight" = 3, "w.weight" = 2, "u.aggregateScores" = 1 }
+    }
+
+    case "a weight unused by an aggregateScores that references a fixed false" {
+        doenet r#"<setup><boolean name="b">false</boolean></setup><booleanInput name="i"/>
+                  <section aggregateScores="$b" weight="2"/><p aggregateScores="$b" weight="2"/>
+                  <section aggregateScores="$i" weight="2"/><section aggregateScores="$b"/>"#;
+        diagnostics["doenet-w0254", "doenet-w0254"]
     }
 
     // Whether its heading bar shows credit: its own, else the nearest

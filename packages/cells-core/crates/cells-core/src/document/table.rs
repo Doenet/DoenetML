@@ -115,6 +115,10 @@ pub struct ComponentTable {
     /// names (`<math>$r[$i]</math>` of a repeat): it shows by the settings
     /// of the one there now (VALUES-2.1).
     pub settings_by_cell: crate::fx::HashMap<CompIdx, ChosenSettings>,
+    /// Each stand-in for whichever component index cells give an `extend`
+    /// names (`<point extend="$r[$i].A"/>`): a reference to the one there
+    /// now ([`Document::referent`]).
+    pub chosen: crate::fx::HashMap<CompIdx, ChosenSettings>,
     /// Each `$ref` child that names its referent's own value by a prop
     /// (`$P.coords`), shown as the referent is: a value, drawn though the
     /// referent is hidden (#3944).
@@ -805,6 +809,10 @@ impl Document {
     }
 
     fn push_text(&self, c: CompIdx, out: &mut String) {
+        if self.extends_none(c) {
+            out.push('＿');
+            return;
+        }
         let cells = self.comp_cells(c);
         let value = |pi: usize| cells.get(pi).map(|cell| self.cells[cell.index()]);
         let ty = self.component_type(c);

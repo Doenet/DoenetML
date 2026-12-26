@@ -1689,6 +1689,16 @@ impl<'a> Planning<'a> {
                 self.tables[t.index()].plans[e.index()].props = props;
                 return Ok(());
             }
+            // One with a setting that is computed holds it in a port of its
+            // own: it is a math of its source, which writes through to it.
+            if display.len() == own_attrs.len()
+                && self.computes_a_setting(el, &own_attrs)
+                && matches!(ty.def().extend_value, Some(ExtendValue::Expr(_)))
+            {
+                let props = self.extended_expr(t, e, p)?;
+                self.tables[t.index()].plans[e.index()].props = props;
+                return Ok(());
+            }
             if display.len() == own_attrs.len() {
                 self.plan_bare_copy(t, e);
                 let props = &mut self.tables[t.index()].plans[e.index()].props;
@@ -1932,6 +1942,18 @@ impl<'a> Planning<'a> {
             }
         }
         Ok(())
+    }
+
+    /// Whether one of `attrs`, settings element `el` writes, is computed
+    /// (`hide="$n=4"`, `displayDigits="$n+1"`): made in ports of its own,
+    /// which a bare copy, made of its referent's ports, has none of.
+    fn computes_a_setting(&self, el: NodeId, attrs: &[String]) -> bool {
+        let d = self.rd.dast;
+        attrs.iter().any(|name| {
+            d.attr_peek(el, name).is_some_and(|a| {
+                self.rd.attr_text(a).is_none() && self.rd.single_macro(a).is_none()
+            })
+        })
     }
 
     /// Whether `wiring`, a `<math>`'s, is of a tuple: a cell an entry, or

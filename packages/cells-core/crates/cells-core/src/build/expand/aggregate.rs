@@ -38,7 +38,7 @@ impl<'c> Builder<'c> {
             if let Some(Scored::Aggregates { .. }) =
                 self.components.component_type[c.index()].scored()
             {
-                if self.aggregates_scores(c) {
+                if self.aggregates_scores(c).ever() {
                     self.credit(c);
                 } else {
                     self.untracked_credit(c);
