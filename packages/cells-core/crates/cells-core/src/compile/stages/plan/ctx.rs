@@ -4427,7 +4427,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// holding a reference or an element, for none, or `p` naming no
     /// element so.
     pub(crate) fn ref_written_content(&self, p: RefId) -> Option<(String, Box<[NodeId]>)> {
-        let node = self.ref_written_row(p)?.node;
+        self.written_content_of(self.ref_written_row(p)?)
+    }
+
+    /// The content of element `row`, where it is text alone, as
+    /// [`Self::ref_written_content`]'s.
+    fn written_content_of(&self, row: &Elem) -> Option<(String, Box<[NodeId]>)> {
+        let node = row.node;
         let d = self.p.rd.dast;
         if node == NodeId::NONE {
             return None;
@@ -6247,6 +6253,27 @@ impl<'a> PlanCtx<'_, 'a> {
     /// takes where it writes none of its own.
     pub(crate) fn extends(&self) -> bool {
         self.elem().extend.is_some()
+    }
+
+    /// The reference the element extends, when `nodes`, its content, is that
+    /// reference alone: it is made from a value (REFERENCES-2.2).
+    pub(crate) fn made_from(&self, nodes: &[NodeId]) -> Option<RefId> {
+        let p = self.elem().extend?;
+        let node = self.p.ar.refs[p.index()].node;
+        (node != NodeId::NONE && nodes == [node]).then_some(p)
+    }
+
+    /// The text that reference `p` of [`Self::made_from`] names a component
+    /// of, where that component writes text alone; none where the author
+    /// wrote a property of it or an entry.
+    pub(crate) fn made_from_text(&self, p: RefId) -> Option<String> {
+        let r = &self.p.ar.refs[p.index()];
+        let whole = r.entries.is_empty() && matches!(r.display, RefDisplay::Prop(..));
+        let Some(&Step::Elem(x)) = r.steps.last().filter(|_| whole) else {
+            return None;
+        };
+        let row = (self.p.rd).referent_row(self.p.rd.template_up(self.t, r.hops), x);
+        self.written_content_of(row).map(|(text, _)| text)
     }
 
     /// The reference the element extends, as written, when it is an
