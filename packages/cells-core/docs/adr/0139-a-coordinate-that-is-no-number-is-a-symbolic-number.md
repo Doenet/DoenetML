@@ -210,3 +210,13 @@ direction puts the second point by a symbolic first one as math too
 (`symbolic_polar`). A line whose slope is a symbol is blank: the current
 core's has blanks in its equation, and what an equation with symbols means
 is open (#4066). `tests/line.rs` pins it.
+
+## Amendment (2026-12-25): arithmetic a coordinate is written with
+
+`<point>($P.x+1, 3)</point>` with `P` at `(a, 2)` was `(＿, 3)`: the build
+took the coordinate for a number, since `$P.x` is a number cell. It is now
+read as one that names a math is (`Plans::coord_maths`): its number, or its
+math where that is none. Which references may hold a symbolic number is told
+from how their cells are planned (`Plans::symbol_from`), followed through
+what passes one on or computes with one (an alias, a copy, a constraint, a
+segment's midpoint), so a coordinate of numbers alone costs what it did.

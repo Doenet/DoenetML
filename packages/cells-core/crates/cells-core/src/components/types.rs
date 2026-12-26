@@ -821,6 +821,16 @@ pub fn join_lists(types: &[ComponentType]) -> Option<ComponentType> {
 }
 
 impl ComponentType {
+    /// Whether a component of the type takes a child `<{tag}>` that
+    /// describes it, a `<shortDescription>` or a `<title>`: what an author
+    /// who writes it as an attribute is told to write.
+    pub(crate) fn takes_child(self, tag: &str) -> bool {
+        match tag {
+            "shortDescription" => self.def().needs.is_some(),
+            _ => self.prop_index(tag).is_some(),
+        }
+    }
+
     /// Whether prop `name` is a whole number (`numItems`), which no display
     /// setting rounds.
     pub(crate) fn is_whole_number_prop(self, name: &str) -> bool {

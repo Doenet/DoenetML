@@ -587,12 +587,23 @@ impl Outlining<'_> {
             let Ok(q) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
                 return false;
             };
+            if rd.names_list_input(&self.ar, t, q) || rd.counted_entries(&self.ar, t, q).is_some() {
+                return true;
+            }
             let plan = &self.ar.refs[q.index()];
             if plan.prop.is_some() || !plan.entries.is_empty() {
                 return false;
             }
             let ty = match rd.static_target(&self.ar, t, q) {
-                Some((rt, re)) => Some(self.outlined(rt).elems[re.index()].component_type),
+                Some((rt, re)) => {
+                    let el = &self.outlined(rt).elems[re.index()];
+                    if matches!(el.body, Body::Collect { .. })
+                        || is_plain_group(el) && self.group_of_one_repeat(rt, re).is_some()
+                    {
+                        return true;
+                    }
+                    Some(el.component_type)
+                }
                 // One list by an index (`$c[$i]`).
                 None => rd.ref_target_type(&self.ar, t, q).ok().flatten(),
             };
@@ -757,9 +768,10 @@ impl Outlining<'_> {
             return;
         };
         let item = self.outlined(bt).elems[x.index()].component_type;
-        if item
-            .typing()
-            .is_none_or(|ty| ty.kind == crate::components::types::TypeKind::Content)
+        if kind_of(item).is_none()
+            && item
+                .typing()
+                .is_none_or(|ty| ty.kind == crate::components::types::TypeKind::Content)
         {
             return;
         }
@@ -1234,15 +1246,14 @@ impl Outlining<'_> {
     }
 
     /// Whether repeat-like element `e` of template `t` has a body of its
-    /// own, elements written in it: its iterations are components, not
-    /// the numbers it counts.
+    /// own, elements written in it or its bare value: its iterations are
+    /// components, not the numbers it counts.
     fn repeat_has_body(&self, t: TemplateId, e: ElemId) -> bool {
         match self.outlined(t).elems[e.index()].body {
-            Body::Repeat { template } => self
-                .outlined(template)
-                .elems
-                .iter()
-                .any(|x| x.node != NodeId::NONE),
+            Body::Repeat { template } => {
+                (self.outlined(template).elems.iter()).any(|x| x.node != NodeId::NONE)
+                    || self.rd().one_per_iteration(t, e).is_some()
+            }
             _ => false,
         }
     }
@@ -1415,6 +1426,17 @@ impl Outlining<'_> {
             return self.group_item_tys(rt, re, out);
         }
         let rd = Reader::new(self.dast, &self.settled);
+        // A repeat of one component each, or a collect: what they are.
+        if self.ar.refs[q.index()].prop.is_none()
+            && self.ar.refs[q.index()].entries.is_empty()
+            && let Some((rt, re)) = rd.static_target(&self.ar, t, q)
+        {
+            let item = self.collected_type(rt, re);
+            if let Some(ty) = item.and_then(item_ty) {
+                out.push(ty);
+                return true;
+            }
+        }
         // A point's coordinates (`$P.xs`), each a math.
         if rd.names_parts(&self.ar, q) {
             out.push(ItemTy::Value(crate::components::EntryKind::Math));
@@ -1437,6 +1459,17 @@ impl Outlining<'_> {
                 None => false,
             },
         }
+    }
+
+    /// The type of the items of element `x` of template `t` when it is a
+    /// repeat whose iterations each hold one component, or a collect.
+    fn collected_type(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+        if let Body::Collect { component_type } = self.outlined(t).elems[x.index()].body {
+            return Some(component_type);
+        }
+        let rd = Reader::new(self.dast, &self.settled);
+        let (bt, one) = rd.one_per_iteration(t, x)?;
+        Some(self.outlined(bt).elems[one.index()].component_type)
     }
 
     /// Whether element `x` of template `t` is a `<list>` written with
@@ -1476,7 +1509,10 @@ impl Outlining<'_> {
             [Child::Elem(x)] if is_plain_group(&self.outlined(t).elems[x.index()]) => {
                 self.group_item_tys(t, x, out)
             }
-            [Child::Elem(x)] => match item_ty(self.outlined(t).elems[x.index()].component_type) {
+            [Child::Elem(x)] => match (self.collected_type(t, x))
+                .or_else(|| Some(self.outlined(t).elems[x.index()].component_type))
+                .and_then(item_ty)
+            {
                 Some(ty) => {
                     out.push(ty);
                     true
