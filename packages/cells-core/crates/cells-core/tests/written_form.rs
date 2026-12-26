@@ -227,7 +227,7 @@ fn a_tuple_holds_its_entries_as_written() {
         ("<math>(e^$n, 1)</math>", "(e², 1)"),
         (
             r#"<group name="g"><math>x</math> y</group> <math>(2$g, 1)</math>"#,
-            "x y (2 x, 1)",
+            "x y (2 x y, 1)",
         ),
         (
             r#"<math>($M, 2$M)</math><mathInput name="M" prefill="x+1"/>"#,

@@ -56,7 +56,8 @@ pub(in crate::build) enum PlannedOp {
         template: SymTemplateId,
         post: Post,
         blank: bool,
-        /// The template is one leaf alone: it writes nothing through.
+        /// The template is one leaf alone, no [`SymText::Piece`]: it writes
+        /// nothing through.
         lone: bool,
     },
 }
@@ -1829,8 +1830,8 @@ impl<'c> Builder<'c> {
     /// (ADR 0040, 0042), resolved in its instance's scope to the component
     /// table's links. An entry of a list with rows (`$l[2]`) names its row
     /// (ADR 0041, decision 4); a reference to anything else but one
-    /// component (an iteration, an entry by a cell, an entry past the
-    /// end) names none.
+    /// component (an iteration of several, an entry by a cell, an entry past
+    /// the end) names none.
     /// The components that write none of what they act on, for
     /// [`Self::take_targets`].
     fn resolve_links(&mut self) -> Vec<(CompIdx, u16)> {
@@ -1850,15 +1851,29 @@ impl<'c> Builder<'c> {
                 without.push((inst.comp, attr));
             }
             for &(attr, p) in links {
-                let Ok((Resolved::Comp(c), prop)) = self.resolve(p, inst.scope) else {
-                    continue;
-                };
-                let target = match &self.compiled.plans.refs[p.index()].entries[..] {
-                    [] => Some(c),
-                    [only] => self.entry_row_of(c, prop, &only.index, inst.scope),
+                let target = match self.resolve(p, inst.scope) {
+                    Ok((Resolved::Comp(c), prop)) => {
+                        match &self.compiled.plans.refs[p.index()].entries[..] {
+                            [] => Some(c),
+                            [only] => self.entry_row_of(c, prop, &only.index, inst.scope),
+                            _ => None,
+                        }
+                    }
+                    // An iteration of one component names it.
+                    Ok((Resolved::Iter(r, s), None)) => match self.iteration_components(r, s)[..] {
+                        [one] => Some(one),
+                        _ => None,
+                    },
                     _ => None,
                 };
-                if let Some(target) = target {
+                // A label for an object that isn't there is for none, not
+                // as one that names none: it names itself.
+                let ty = self.components.component_type[inst.comp.index()];
+                let itself = || {
+                    crate::components::containers::label::is_for_object(ty, attr)
+                        .then_some(inst.comp)
+                };
+                if let Some(target) = target.or_else(itself) {
                     self.components.links.push((inst.comp, attr, target));
                 }
             }

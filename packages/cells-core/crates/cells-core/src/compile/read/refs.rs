@@ -1126,7 +1126,17 @@ impl<'a> SourceReader<'a> {
                 }
                 // Inside a component, a descendant of its name comes before
                 // it (NAMES-1.2).
-                match names.at_id(t, a, id) {
+                let hit = names.at_id(t, a, id);
+                // In the body of a copy of a repeat, the iteration names of
+                // what `m` is written in.
+                let hit = match m {
+                    Some(m) if a == ROOT_SCOPE => match self.settled.copy_names.get(&t) {
+                        Some(of_copy) => of_copy.seen(m, id, hit),
+                        None => hit,
+                    },
+                    _ => hit,
+                };
+                match hit {
                     NameHit::One(e)
                         if in_written
                             && a != from
@@ -1287,9 +1297,9 @@ impl<'a> SourceReader<'a> {
         }
         let written_in_copy = |up| {
             settled
-                .copy_written
+                .copy_names
                 .get(&up)
-                .is_some_and(|(macros, _)| macros.contains(&m))
+                .is_some_and(|names| names.written_in_copy(m))
         };
         let of_attr = settled
             .attr_owner
@@ -3872,17 +3882,6 @@ impl<'a> SourceReader<'a> {
             Some((_, _, it, _)) => *it,
             None => self.template_up(t, hops),
         };
-        // A child written in a copy of a repeat doesn't see the iteration
-        // names the copy takes from its source (NAMES-1.4).
-        if from.is_none()
-            && self
-                .settled
-                .copy_written
-                .get(&cur_t)
-                .is_some_and(|(macros, src)| macros.contains(&m) && src.contains(&e0))
-        {
-            return Err(Error::UnknownName(d.strings.get(names[0]).into()));
-        }
         // A case's name alone names nothing: it is no component
         // (REFERENCES-1.9), whatever it tells about its condition.
         if names.len() == 1
@@ -8031,7 +8030,7 @@ impl<'a> SourceReader<'a> {
         (def.reactive
             && no_else
             && def.branches.len() == 1
-            && self.one_elem(def.branches[0]).is_some())
+            && self.only_elem(def.branches[0]).is_some())
         .then_some((cid, true))
     }
 
@@ -8052,7 +8051,7 @@ impl<'a> SourceReader<'a> {
             return None;
         }
         let mut types = def.branches.iter().map(|&b| {
-            self.one_elem(b)
+            self.only_elem(b)
                 .map(|x| self.outlined(b).elems[x.index()].component_type)
         });
         let first = types.next()??;
