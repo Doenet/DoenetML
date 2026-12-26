@@ -38,7 +38,8 @@ component! {
     /// the segments watched (`segments`, merged as they come, a second's
     /// gap closed), `secondsWatched` and `fractionWatched` (1 when what
     /// is left is within the player's error). Its player's actions write
-    /// them; each is saved with the page.
+    /// them; each is saved with the page. Only a segment watched is an act
+    /// that something waits on (`triggerWith`), as in the current core.
     tags: ["video"],
     flags: [copyable],
     needs: ShortDescription,
@@ -69,16 +70,16 @@ component! {
         source: Text,
     }
     actions {
-        recordVideoReady: ready,
-        recordVideoStarted: started,
+        recordVideoReady: ready [Edit],
+        recordVideoStarted: started [Edit],
         recordVideoWatched: watched,
-        recordVideoPaused: paused,
-        recordVideoCompleted: paused,
-        recordVideoSkipped: skipped,
-        recordVideoSourceChanged: source_changed,
-        playVideo: play,
-        pauseVideo: pause,
-        setTime: set_time,
+        recordVideoPaused: paused [Edit],
+        recordVideoCompleted: paused [Edit],
+        recordVideoSkipped: skipped [Edit],
+        recordVideoSourceChanged: source_changed [Edit],
+        playVideo: play [Edit],
+        pauseVideo: pause [Edit],
+        setTime: set_time [Edit],
     }
     // Its player's reports, saved with the page.
     params { WATCH }

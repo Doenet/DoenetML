@@ -175,7 +175,7 @@ const RESOLVE_FAILURES: &[Findings] = &[
         <numberInput name="k" value="1"/>
         <number name="y" extend="$r[$k]"/>"#,
         &[
-            "the `<number>` made from `$r[$k]` can't be built: unsupported: '$r' names a component by a cell, which only a value can be read through: name a prop of it",
+            "'$r[$k]' names nothing for some values of '$k', which a reader enters: it shows a blank then",
         ],
     ),
     (

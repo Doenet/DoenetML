@@ -125,7 +125,12 @@ impl Document {
     /// shadow their owner's settings (ADR 0107).
     /// `reads` takes the cells that say which operand a sort's entry is.
     fn settings_chain(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Vec<CompIdx> {
-        self.settings_chain_within(c, reads, &mut Vec::new())
+        let chain = self.settings_chain_within(c, reads, &mut Vec::new());
+        if !self.components.chosen.is_empty() {
+            let chosen = chain.iter().filter_map(|k| self.components.chosen.get(k));
+            reads.extend(chosen.flat_map(|c| &c.index).map(|&(cell, _)| cell));
+        }
+        chain
     }
 
     /// [`Self::settings_chain`] of `c`, asked for those of `within`: one
@@ -145,7 +150,7 @@ impl Document {
             let mut k = start;
             while let Some(at) = k {
                 chain.push(at);
-                k = self.components.referent(at);
+                k = self.referent(at);
             }
         };
         match self.entry_list(c) {
@@ -200,7 +205,7 @@ impl Document {
                     from_each(Some(around), &mut chain);
                 }
                 for &row in &rows {
-                    from_each(self.components.referent(row), &mut chain);
+                    from_each(self.referent(row), &mut chain);
                 }
                 // One a component named whole in the list gives (`$r` of a
                 // repeat): what that component's entry shows by.
@@ -226,10 +231,10 @@ impl Document {
                 while let Some(mut at) = k {
                     chain.push(at);
                     let lists = self.lists_around(at);
-                    if let Some(of) = self.components.referent(at)
+                    if let Some(of) = self.referent(at)
                         && let Some(&list) = lists.first()
-                        && self.components.referent(list).is_some()
-                        && self.lists_around(of).first() == self.components.referent(list).as_ref()
+                        && self.referent(list).is_some()
+                        && self.lists_around(of).first() == self.referent(list).as_ref()
                     {
                         chain.push(of);
                         at = of;
@@ -245,7 +250,7 @@ impl Document {
                     {
                         chain.extend(self.settings_chain_within(source, reads, within));
                     }
-                    k = self.components.referent(at);
+                    k = self.referent(at);
                 }
                 // An iterate shows as its `<functionIterates>` says.
                 let of = chain.iter().find_map(|&at| {
@@ -290,16 +295,8 @@ impl Document {
                 return Some(owner);
             }
             let chosen = shown.settings_by_cell.get(at)?;
-            let mut k = chosen.base as f64;
-            for &(cell, neg) in &chosen.index {
-                reads.push(cell);
-                let v = self.cells[cell.index()];
-                k += if neg { -v } else { v };
-            }
-            if k < 1.0 || k.fract() != 0.0 {
-                return None;
-            }
-            chosen.of.get(k as usize - 1).copied().flatten()
+            reads.extend(chosen.index.iter().map(|&(cell, _)| cell));
+            self.chosen_now(chosen)
         });
         // Its own chain, which goes on where it is itself an entry of a list
         // or a copy of a prop (`$ev.number` of an item of a repeat over a
@@ -309,6 +306,39 @@ impl Document {
         }
         within.pop();
         chain
+    }
+
+    /// What the index cells of `chosen` name now.
+    fn chosen_now(&self, chosen: &ChosenSettings) -> Option<CompIdx> {
+        let mut k = chosen.base as f64;
+        for &(cell, neg) in &chosen.index {
+            let v = self.cells[cell.index()];
+            k += if neg { -v } else { v };
+        }
+        if k < 1.0 || k.fract() != 0.0 {
+            return None;
+        }
+        chosen.of.get(k as usize - 1).copied().flatten()
+    }
+
+    /// The component `c` is a reference to, if it is one: of what an index
+    /// from a value chooses, the one it names now.
+    pub fn referent(&self, c: CompIdx) -> Option<CompIdx> {
+        (self.components.referent(c)).or_else(|| self.chosen_now(self.components.chosen.get(&c)?))
+    }
+
+    /// Whether `c`, content or an input, extends what an index from a value
+    /// names, which is nothing now: missing, whatever it adds
+    /// (REFERENCES-1.1). One that is a value is a blank of its own.
+    pub(crate) fn extends_none(&self, c: CompIdx) -> bool {
+        !self.components.chosen.is_empty()
+            && (self.components.referent(c))
+                .and_then(|r| self.components.chosen.get(&r))
+                .is_some_and(|chosen| {
+                    let ty = self.component_type(c);
+                    (ty.is_input() || !crate::components::types::chosen_by_index(ty))
+                        && self.chosen_now(chosen).is_none()
+                })
     }
 
     /// Where entry `row` of a list is an item of a list or a sequence
@@ -372,7 +402,7 @@ impl Document {
     /// own type (as the bridge's `copiedRow` reads it).
     pub(crate) fn copied_row(&self, c: CompIdx) -> Option<CompIdx> {
         let p = self.parent(c)?;
-        let rp = self.components.referent(p)?;
+        let rp = self.referent(p)?;
         if self.component_type(rp) != self.component_type(p) {
             return None;
         }
@@ -405,7 +435,6 @@ impl Document {
             // An item of a list that is a joined one again: as that one's.
             let ty = self.component_type(list);
             let of = self
-                .components
                 .referent(list)
                 .or_else(|| self.components.settings_from.get(&list).copied())
                 .filter(|&of| is_over_value(ty) && self.component_type(of) == ty)?;
@@ -530,13 +559,12 @@ impl Document {
                 // an input, `<text extend="$t.value"/>`), not an extend of
                 // it: shown wherever it is (INHERITANCE-1.5).
                 None if self
-                    .components
                     .referent(at)
                     .is_some_and(|r| self.component_type(r) != self.component_type(at)) =>
                 {
                     return false;
                 }
-                None => k = self.components.referent(at),
+                None => k = self.referent(at),
             }
         }
         false
@@ -555,7 +583,7 @@ impl Document {
             if self.attr_text(at, "hide").is_some() {
                 return false;
             }
-            let Some(of) = self.components.referent(at) else {
+            let Some(of) = self.referent(at) else {
                 return false;
             };
             if self.parent(of).is_some_and(|p| {
@@ -591,10 +619,19 @@ impl Document {
     /// Whether `cell`, prop `pi` of `k`, is its referent's, where `k` is
     /// what a collect gathered or is made from it: its source gives that
     /// setting, after the collect does (LISTS-1.5, #3851), not `k`.
+    /// What stands for whichever an index chooses gives none of its own.
     fn shares_gathered(&self, k: CompIdx, pi: usize, cell: CellIdx) -> bool {
-        let same = self.components.referent(k).is_some_and(|of| {
+        if self.components.chosen.contains_key(&k) {
+            return true;
+        }
+        let bits = |c: CellIdx| self.cells[c.index()].to_bits();
+        let same = self.referent(k).is_some_and(|of| {
             self.component_type(of) == self.component_type(k)
-                && self.comp_cells(of).get(pi) == Some(&cell)
+                && self.comp_cells(of).get(pi).is_some_and(|&theirs| {
+                    // A constant may have a cell each.
+                    let constant = theirs.index().max(cell.index()) < self.n_const;
+                    theirs == cell || constant && bits(theirs) == bits(cell)
+                })
         });
         let mut at = same.then_some(k);
         while let Some(c) = at {
@@ -604,7 +641,7 @@ impl Document {
             {
                 return true;
             }
-            at = self.components.referent(c);
+            at = self.referent(c);
         }
         false
     }

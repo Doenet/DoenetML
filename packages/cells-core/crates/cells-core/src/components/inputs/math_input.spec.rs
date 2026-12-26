@@ -351,4 +351,17 @@ spec! {
         request { "j.expr" = "7" }
         expect { "s.value" = "x, x, 7" }
     }
+
+    // VALUES-1.2, DIAGNOSTICS-2.2: the reader still has a box to enter in.
+    case "a prefill that is no math is a warning, and the input blank" {
+        doenet r#"<mathInput name="a" prefill="("><label>l</label></mathInput>
+                  <mathInput name="b" format="latex" prefill="\frac{1"><label>l</label></mathInput>
+                  <mathInput name="c" list prefill="(,1"><label>l</label></mathInput>
+                  <mathInput name="d" prefill=")"><label>l</label></mathInput>
+                  <text name="t">$a|$b|$c|$d.prefill|$d</text>"#;
+        diagnostics["cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math"]
+        expect { "t.value" = "\u{ff3f}|\u{ff3f}||\u{ff3f}|\u{ff3f}" }
+        request { "a.expr" = "3" }
+        expect { "a.value" = 3 }
+    }
 }

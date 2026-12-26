@@ -30,3 +30,4 @@ bound to a boolean, or starting as one, it is a blank with a warning: cells 47 �
 bound to a point over a number, an entry that is no number is refused whole: cells 48 · essential 20 · constant 14 · instrs 14 · components 7
 bound to a coordinate on a grid, an entry that is no number is taken: cells 35 · essential 8 · constant 14 · instrs 9 · components 4
 bound to an extend or a copy of a math that is a number, an entry is written: cells 38 · essential 14 · constant 13 · instrs 11 · components 7
+a prefill that is no math is a warning, and the input blank: cells 73 · essential 32 · constant 16 · instrs 25 · components 10

@@ -831,10 +831,19 @@ impl<'a> Planning<'a> {
                             && self.rd.own_row(ht, x).component_type.is_graphical())
                     }) && any
                 });
-        if graphical
+        // What a collect gathers is held as its source is, or as the collect
+        // is, whatever its type (`collect_flags`).
+        let gathered = matches!(
+            whole.steps.last(),
+            Some(Step::Item(Collection::Gathered, _))
+        ) && whole.entries.is_empty()
+            && !of_prop
+            && self.rd.dast.writes_attr(name);
+        if (graphical || gathered)
             && (!whole.entries.is_empty()
                 || whole.steps.iter().any(|s| matches!(s, Step::Item(..))))
             && (component_item
+                || gathered
                 || self
                     .rd
                     .static_target(&self.ar, t, holder)

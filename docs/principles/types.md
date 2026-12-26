@@ -254,14 +254,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1|1" }], diagnostics: &d [{ level: error, marks: '<point extend="$n.value"/>', code: doenet-e0065 }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#3714"
-        reason: "a math made from a group holding one math is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -560,14 +552,6 @@ doenetML: |
 expect: { shows: "[answer] ＿ ＿" }
 steps:
     - { do: typeMath, name: mi, value: y, expect: { shows: "[answer] y y" } }
-expectedFailures:
-    cells:
-        ref: "#3714"
-        reason: "a math made with extend from a group is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0065 at "<math extend=\"$g\"/>": cannot extend a <'
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -628,8 +612,8 @@ steps:
     - { do: submit, name: a4, expect: { showsOf: [{ name: p, shows: "false | ＿" }] } }
 expectedFailures:
     cells:
-        ref: "#4372, #3680"
-        reason: "a boolean response is a number, a blank that is NaN after a reload (#4372), and a considerAsResponses holding a polygon is refused (#3680)"
+        ref: "#3680"
+        reason: "a considerAsResponses holding a polygon is refused"
         fails:
             - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
@@ -673,12 +657,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 2 (submit): p shows"
-    cells:
-        ref: "#4338"
-        reason: "a number response that is NaN is recorded as a blank: a saved state keeps the two alike"
-        fails:
-            - "after step 2 (submit): p shows"
-            - "after step 4 (submit): p shows"
 ```
 
 ```yaml case

@@ -178,3 +178,42 @@ fn an_anchor_from_a_math_input_is_its_tuple() {
         assert_eq!(doc.value(n, "anchorY"), Some(7.0), "{n}");
     }
 }
+
+/// A copy has an anchor of its own (COPIES-1.1, #4420): a drag of either
+/// moves that one, through a reload. An extend's is its source's.
+#[test]
+fn a_drag_moves_a_copy_or_its_source_not_both() {
+    for tag in ["text", "math", "number"] {
+        let src = format!(
+            r#"<graph><{tag} name="t" anchor="(1,2)">3</{tag}></graph><graph><{tag} name="c" copy="$t"/><{tag} name="s" copyWithState="$t"/><{tag} name="e" extend="$t"/><{tag} name="ce" copy="$e"/></graph>"#
+        );
+        let mut doc = load(&src).unwrap();
+        let at = |doc: &Document, name: &str| {
+            ["anchorX", "anchorY"].map(|p| doc.value(name, p).unwrap())
+        };
+        common::move_points(&mut doc, "t", &[("anchorX", "anchorY")], &[(5.0, 6.0)]);
+        common::move_points(&mut doc, "c", &[("anchorX", "anchorY")], &[(7.0, 8.0)]);
+        let state = doc.save_state();
+        let mut again = load(&src).unwrap();
+        again.restore_state(&state).unwrap();
+        for doc in [&doc, &again] {
+            assert_eq!(at(doc, "t"), [5.0, 6.0], "{tag}");
+            assert_eq!(at(doc, "c"), [7.0, 8.0], "{tag}");
+            assert_eq!(at(doc, "s"), [1.0, 2.0], "{tag}");
+            assert_eq!(at(doc, "e"), [5.0, 6.0], "{tag}");
+            assert_eq!(at(doc, "ce"), [1.0, 2.0], "{tag}");
+        }
+    }
+}
+
+/// A copy follows a point its source's anchor names, as pasted.
+#[test]
+fn a_copy_of_one_anchored_at_a_point_is_at_the_point_too() {
+    let mut doc = load(
+        r#"<graph><point name="P">(3,4)</point><text name="t" anchor="$P">a</text></graph><graph><text name="c" copy="$t"/></graph>"#,
+    )
+    .unwrap();
+    common::move_point(&mut doc, "P", 5.0, 6.0);
+    assert_eq!(doc.value("c", "anchorX"), Some(5.0));
+    assert_eq!(doc.value("c", "anchorY"), Some(6.0));
+}

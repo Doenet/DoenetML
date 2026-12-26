@@ -1809,9 +1809,8 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
         let Some(target) = doc.components.linked(l, for_object).next() else {
             continue;
         };
-        let names = |k: CompIdx| {
-            std::iter::successors(Some(k), |&x| doc.components.referent(x)).any(|x| x == target)
-        };
+        let names =
+            |k: CompIdx| std::iter::successors(Some(k), |&x| doc.referent(x)).any(|x| x == target);
         let Some(i) = objects.iter().position(|&(k, _)| names(k)) else {
             continue;
         };

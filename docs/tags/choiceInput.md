@@ -174,18 +174,6 @@ steps:
       expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
     - do: reload
       expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
-expectedFailures:
-    cells:
-        ref: "#3984"
-        reason: "an indexOf whose target is a list is an arity error"
-        fails:
-            - 'unexpected error cells-arity-mismatch at "<indexOf type=\"text\" target=\"$ci.selectedValues\">'
-            - "after step 2 (choose) (variant 1): q shows"
-            - "after step 3 (reload) (variant 1): q shows"
-            - "after step 2 (choose) (variant 2): q shows"
-            - "after step 3 (reload) (variant 2): q shows"
-            - "after step 2 (choose) (variant 3): q shows"
-            - "after step 3 (reload) (variant 3): q shows"
 ```
 
 ```yaml case

@@ -203,12 +203,12 @@ impl ActionView<'_> {
     /// The component the component is a reference to or an extend of, if
     /// any.
     pub fn referent(&self) -> Option<CompIdx> {
-        self.doc.components.referent(self.comp)
+        self.doc.referent(self.comp)
     }
 
     /// The component `comp` is a reference to or an extend of, if any.
     pub fn referent_of(&self, comp: CompIdx) -> Option<CompIdx> {
-        self.doc.components.referent(comp)
+        self.doc.referent(comp)
     }
 
     /// The current values of named sequence `i` of another component,
@@ -1519,7 +1519,7 @@ impl Document {
             if self.written_tag(cur).is_some_and(|t| !t.is_empty()) {
                 return None;
             }
-            let next = self.components.referent(cur)?;
+            let next = self.referent(cur)?;
             if self.in_unlinked_copy(cur) {
                 return None;
             }

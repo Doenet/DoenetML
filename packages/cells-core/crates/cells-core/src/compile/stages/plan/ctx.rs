@@ -735,21 +735,15 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(Source::computed(OpSpec::Sym(join), parts))
     }
 
-    /// The text written after the one reference `v` begins with (`$n
-    /// mouse`), when that is all it holds.
-    pub(crate) fn text_after_one_reference(&self, v: &ValueChildren) -> Option<String> {
+    /// The text of `v`, each reference in it read as `stand_in`.
+    pub(crate) fn text_with_references_as(&self, v: &ValueChildren, stand_in: &str) -> String {
         let dast = self.p.rd.dast;
-        let mut nodes = v
-            .nodes
-            .iter()
-            .copied()
-            .skip_while(|&n| dast.kind(n) == NodeKind::Text && dast.str(n).trim().is_empty());
-        if dast.kind(nodes.next()?) != NodeKind::Macro {
-            return None;
-        }
-        nodes
-            .map(|n| (dast.kind(n) == NodeKind::Text).then(|| dast.str(n)))
-            .collect()
+        let piece = |&n: &NodeId| match dast.kind(n) {
+            NodeKind::Text => dast.str(n),
+            NodeKind::Macro => stand_in,
+            _ => "",
+        };
+        v.nodes.iter().map(piece).collect()
     }
 
     /// A reference to the one thing `v` holds, when that is a text written
@@ -2018,6 +2012,30 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         runs
+    }
+
+    /// The error of a choice input with a `<module>` or a `<group>` still among its choices,
+    /// alone or in a `<shuffle>` or a `<sort>`. A group that is only what it
+    /// holds, the load has written in its place.
+    pub(crate) fn grouped_choices(&self) -> Option<Error> {
+        let d = self.p.rd.dast;
+        let is =
+            |k: NodeId, tags: &[&str]| d.kind(k) == NodeKind::Element && tags.contains(&d.str(k));
+        let nodes = self.p.choice_input_nodes(self.t, self.e);
+        nodes
+            .iter()
+            .flat_map(|&n| d.children(n))
+            .any(|&k| {
+                is(k, &["group", "module"])
+                    || is(k, &["shuffle", "sort"])
+                        && d.children(k).iter().any(|&c| is(c, &["group", "module"]))
+            })
+            .then(|| {
+                Error::Unsupported(
+                    "a <module> among the choices of a <choiceInput>, or a <group> in a <shuffle> or a <sort> of them, or with attributes or a name that is read"
+                        .into(),
+                )
+            })
     }
 
     /// Each `<conditionalContent>` among a choice input's `<choice>`s
@@ -4159,6 +4177,26 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.names_live_points(&self.p.ar, self.t, p)
     }
 
+    /// The points of the repeat `p` names whole, one an iteration, as
+    /// [`Self::capped_items`]: its count, and one to each of the first
+    /// `cap`, or as many as the DoenetML fixes. None for anything else, and
+    /// for one whose count is written, whose points are read as they are.
+    pub(crate) fn repeated_points(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(LiveCount, Vec<RefId>)> {
+        if !(self.p.rd).names_repeat_of_points(&self.p.ar, self.t, p)
+            || self.p.repeat_point_refs(self.t, p).is_some()
+        {
+            return None;
+        }
+        let count = self.items_count(p)?;
+        let n = (self.written_items(p)).map_or(cap, |n| n.min(cap));
+        let (_, items) = self.p.first_repeat_objects(self.t, p, n)?;
+        Some((LiveCount::of(count), items))
+    }
+
     /// Record which of the element's `n` entries, from its children
     /// `pieces`, are its element children as they stand, each its own
     /// row (ADR 0041, decision 4): a value list's, whose entries are its
@@ -4413,7 +4451,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// holding a reference or an element, for none, or `p` naming no
     /// element so.
     pub(crate) fn ref_written_content(&self, p: RefId) -> Option<(String, Box<[NodeId]>)> {
-        let node = self.ref_written_row(p)?.node;
+        self.written_content_of(self.ref_written_row(p)?)
+    }
+
+    /// The content of element `row`, where it is text alone, as
+    /// [`Self::ref_written_content`]'s.
+    fn written_content_of(&self, row: &Elem) -> Option<(String, Box<[NodeId]>)> {
+        let node = row.node;
         let d = self.p.rd.dast;
         if node == NodeId::NONE {
             return None;
@@ -6235,6 +6279,27 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem().extend.is_some()
     }
 
+    /// The reference the element extends, when `nodes`, its content, is that
+    /// reference alone: it is made from a value (REFERENCES-2.2).
+    pub(crate) fn made_from(&self, nodes: &[NodeId]) -> Option<RefId> {
+        let p = self.elem().extend?;
+        let node = self.p.ar.refs[p.index()].node;
+        (node != NodeId::NONE && nodes == [node]).then_some(p)
+    }
+
+    /// The text that reference `p` of [`Self::made_from`] names a component
+    /// of, where that component writes text alone; none where the author
+    /// wrote a property of it or an entry.
+    pub(crate) fn made_from_text(&self, p: RefId) -> Option<String> {
+        let r = &self.p.ar.refs[p.index()];
+        let whole = r.entries.is_empty() && matches!(r.display, RefDisplay::Prop(..));
+        let Some(&Step::Elem(x)) = r.steps.last().filter(|_| whole) else {
+            return None;
+        };
+        let row = (self.p.rd).referent_row(self.p.rd.template_up(self.t, r.hops), x);
+        self.written_content_of(row).map(|(text, _)| text)
+    }
+
     /// The reference the element extends, as written, when it is an
     /// `extend` written in the source.
     pub(crate) fn extend_shown(&self) -> Option<String> {
@@ -6452,6 +6517,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn(node, code, message)
     }
 
+    /// Its `weight`, when it writes one, is unused while `aggregate`, its
+    /// `aggregateScores`, is 0: a warning once what that references is
+    /// known, where it is one reference (`Planning::warn_weight_unused`).
+    pub(crate) fn weight_unused_while_zero(&mut self, aggregate: &Source) {
+        if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = *aggregate
+            && self.written_attr_nodes("weight").is_some()
+        {
+            let at = (self.node(), self.t, p);
+            self.p.ar.weight_refs.push(at);
+        }
+    }
+
     /// [`Self::warn`], with the values that fill the coded message's
     /// blanks, by name.
     pub(crate) fn warn_with(
@@ -6463,6 +6540,16 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.node();
         let args = args.to_vec();
         self.p.ar.warn_with(node, code, message, args)
+    }
+
+    /// Whether math text `id`, one [`Self::math_read_with`] recorded, is
+    /// math that parses.
+    pub(crate) fn math_parses(&self, id: ExprId) -> bool {
+        self.p.ar.sym_text.get(&id).is_none_or(|sym| {
+            let engine = &mut crate::sym::Engine::new();
+            let d = self.p.rd.dast;
+            sym.parse_tree::<RefId>(d, engine).is_ok() || sym.parse_constant(d, engine).is_ok()
+        })
     }
 
     /// [`Self::warn_with`], about the element's attribute `attr`: a
