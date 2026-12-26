@@ -91,6 +91,7 @@ impl LiteralAttrs {
                     || writes("bindValueTo")
                     || dast.children(n).iter().any(|&c| match dast.kind(c) {
                         NodeKind::Text => !dast.str(c).trim().is_empty(),
+                        NodeKind::Element => !matches!(dast.str(c), "label" | "shortDescription"),
                         kind => kind == NodeKind::Macro,
                     }))
             {

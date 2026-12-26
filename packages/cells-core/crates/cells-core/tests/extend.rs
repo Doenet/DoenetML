@@ -586,14 +586,15 @@ fn an_extend_of_an_extend_reads_the_first_referents_value() {
         ("text", "hi", "hi"),
         ("boolean", "true", "true"),
     ] {
-        for (b, c) in [
-            (r#" displayDecimals="5""#, r#" label="q""#),
-            (r#" displayDecimals="5""#, ""),
-            ("", r#" label="q""#),
-        ] {
+        // How a number shows is an error on a tag that shows none (#3214).
+        let (own, last) = match tag {
+            "text" | "boolean" => (r#" styleNumber="2""#, r#"styleNumber="3""#),
+            _ => (r#" displayDecimals="5""#, r#"displayDigits="2""#),
+        };
+        for (b, c) in [(own, r#" label="q""#), (own, ""), ("", r#" label="q""#)] {
             let src = format!(
                 r#"<{tag} name="a">{value}</{tag}><{tag} extend="$a" name="b"{b}/><{tag} extend="$b" name="c"{c}/>
-                   <{tag} extend="$c" name="d" displayDigits="2"/><p name="p">$b; $c; $d</p>"#
+                   <{tag} extend="$c" name="d" {last}/><p name="p">$b; $c; $d</p>"#
             );
             let doc = load(&src).unwrap();
             assert!(
