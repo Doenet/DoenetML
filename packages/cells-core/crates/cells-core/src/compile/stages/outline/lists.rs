@@ -207,8 +207,13 @@ impl Outlining<'_> {
             let settled = results[k].take().expect("each list settled");
             // One made from a name that is of unlike lists in the cases
             // (`<list extend="$cc.x"/>`) is that error, as an item is.
+            // It is the reference's, and the compile runs again with that
+            // naming nothing.
             let settled = match self.extends_unlike_cases(node, &refs[k]) {
-                Some(error) => Err(error),
+                Some(error) => {
+                    self.boxes.fail(error.clone(), Some(node));
+                    Err(error)
+                }
                 None => settled,
             };
             match settled {
