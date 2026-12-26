@@ -2428,9 +2428,12 @@ impl Reader<'_> {
                 ar.evaluated = decl.name == "function" && d.str(node) == "evaluate";
                 let p = self.plan_ref(ar, t, scope, m);
                 ar.evaluated = false;
-                let p = p?;
+                let mut p = p?;
                 if decl.name == "bindValueTo" {
                     self.name_chosen(ar, t, p);
+                    // The value a conditional shows, as content that names
+                    // one reads.
+                    p = self.shown_by_choice(ar, t, p).unwrap_or(p);
                 }
                 AttrValue::Ref(p)
             }
