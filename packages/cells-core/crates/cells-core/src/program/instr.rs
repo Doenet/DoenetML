@@ -424,11 +424,13 @@ pub enum SymKind {
     /// [`INTERPOLATE_POINT_CELLS`] per point (its kind and which of its
     /// coordinates and slope are given, then its `x`, `y` and slope).
     /// Writes the pieces as one value (a list of tuples, for a reader),
-    /// then five cells per piece, as many as `3 n + 1`: its expression and
-    /// its domain, the rest left out.
+    /// then five cells per piece: its expression and its domain, the rest
+    /// left out.
     Interpolate {
         /// How many points are given.
         n: u8,
+        /// How many pieces it has cells for.
+        pieces: u8,
     },
     // A matrix input's grid (ADR 0045, ADR 0041 decision 8).
     /// The matrix of input 0 rows by input 1 columns whose entries, by
@@ -1832,10 +1834,9 @@ impl SymKind {
             SymKind::ParseLength | SymKind::OnFunction { .. } => 2,
             SymKind::MatchPattern { .. } => 2,
             SymKind::PeriodicSet { .. } => 3,
-            SymKind::Interpolate { n } => {
+            SymKind::Interpolate { pieces, .. } => {
                 crate::sym::interpolate::HEAD_OUT
-                    + crate::sym::interpolate::PIECE_OUT
-                        * crate::sym::interpolate::max_pieces(n as usize)
+                    + crate::sym::interpolate::PIECE_OUT * pieces as usize
             }
             _ => 1,
         }
@@ -2427,7 +2428,9 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => usize::MAX,
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
-            OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
+            OpSpec::Sym(SymKind::Interpolate { n, .. }) => {
+                3 + INTERPOLATE_POINT_CELLS * *n as usize
+            }
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
@@ -2812,7 +2815,7 @@ mod arity {
                 kind: 2,
                 uniform: false,
             }),
-            OpSpec::Sym(SymKind::Interpolate { n: 2 }),
+            OpSpec::Sym(SymKind::Interpolate { n: 2, pieces: 7 }),
             OpSpec::Sym(SymKind::Grid),
             OpSpec::Sym(SymKind::ListOfMath),
             OpSpec::Sym(SymKind::ListOfProducts { per: 2 }),

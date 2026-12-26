@@ -5614,6 +5614,48 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((LiveCount::of(count), items))
     }
 
+    /// The points of the list, repeat or collect of points `p` names whole,
+    /// a shape's (`$pg.vertices`) among them, each as a point: with a count
+    /// where only the run knows how many it has, the first `cap` of them.
+    /// None where `p` names one point.
+    pub(crate) fn listed_points(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Result<Option<(Option<LiveCount>, Vec<GivenPoint>)>> {
+        let live = if let Some(repeated) = self.repeated_points(p, cap) {
+            Some(repeated)
+        } else if self.names_live_points(p) {
+            self.capped_items(p, cap)
+        } else {
+            // A collect's, where its source doesn't count them (#3847).
+            let reader = self.node();
+            match (self.p.rd).collect_points(&mut self.p.ar, self.t, p, reader) {
+                crate::compile::read::CollectPoints::Live => {
+                    let count = self.items_count(p);
+                    let items = (1..=cap).map(|k| self.item_ref(p, k)).collect();
+                    count.map(LiveCount::of).zip(items)
+                }
+                _ => None,
+            }
+        };
+        if let Some((count, items)) = live {
+            let points = items.into_iter().map(GivenPoint::Ref).collect();
+            return Ok(Some((Some(count), points)));
+        }
+        let points = self.point_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+        Ok(match points[..] {
+            [GivenPoint::Ref(q)] if q == p => None,
+            _ => Some((None, points)),
+        })
+    }
+
+    /// Whether `p` names whole one math that is a list of points
+    /// (`$f.extrema`).
+    pub(crate) fn names_points_as_math(&self, p: RefId) -> bool {
+        self.p.rd.names_points_as_math(&self.p.ar, self.t, p)
+    }
+
     /// Whether `p` names whole, by a path of names alone, a collect of
     /// points (#3847), whose value is the list of them.
     pub(crate) fn names_points_collect(&self, p: RefId) -> bool {
