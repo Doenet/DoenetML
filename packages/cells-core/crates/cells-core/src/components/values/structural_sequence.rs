@@ -24,7 +24,7 @@ component! {
     tags: ["sequence"],
     // Its items follow its table alone (ADR 0091): a copy of what holds
     // it is cloned with a body of its own item (CORE-REQUESTS row 13).
-    flags: [internal, generated, derived_items],
+    flags: [internal, generated, derived_items, passes_disabled],
     structure: Repeat { count: numComponents },
     item: Number(item),
     props {
@@ -55,6 +55,9 @@ component! {
         // The list of its iterations' values: what a bare reference to it
         // reads where a value is read, as a repeat's (#3822, #4176).
         values: aggregate(Values { first: None }, Iterations) { unnamed, derived },
+        // Where each iteration of a repeat holds several, the list of
+        // their products: what a math reads of it (ADR 0136).
+        products: aggregate(Products, Iterations) { unnamed, derived },
     }
     alternate_names {
         // Its count, as a collection's is named (LISTS-2.3, #3003).
@@ -181,20 +184,50 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "<sequence> whose count follows a value, excluding more than {MAX_EXCLUDE} values"
         )));
     }
+    // Of literal parameters, all it counts is known now: a literal count
+    // is within what a choice or an index in an iteration may be.
+    let known = |s: &Source| match s {
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
+        _ => None,
+    };
+    let known_count = (given.iter().flatten().all(|s| known(s).is_some()) && exclude.is_empty())
+        .then(|| {
+            let [from, to, step, length] = given.each_ref().map(|s| s.as_ref().and_then(known));
+            crate::program::sequence_parameters(from, to, step, length)
+        })
+        .flatten()
+        .filter(|(from, step, n)| from.is_finite() && step.is_finite() && n.is_finite())
+        .map(|(_, _, n)| n.max(0.0));
     let mut mask = 0u8;
     let mut inputs = Vec::new();
+    let mut held_at = [None; 4];
     for (bit, source) in given.into_iter().enumerate() {
         if let Some(source) = source {
             mask |= 1 << bit;
-            inputs.push(wiring.hidden(source));
+            // Read as a number, as the excludes below are: a math's
+            // expression evaluated (`length="$v"` of a repeat's math).
+            let reference = matches!(source, Source::Flow(Flow::Alias(_)));
+            let held = wiring.hidden(source);
+            let held = match reference {
+                true => wiring.hidden(Source::value_of(held, held)),
+                false => held,
+            };
+            held_at[bit] = Some(held);
+            inputs.push(held);
         }
     }
     let at = Props::PORTS;
-    let [from, step, length] = ElemWiring::vector(
-        [at.from, at.step, at.length],
-        VecOp::SequenceParams { given: mask },
-        inputs,
-    );
+    let params = VecOp::SequenceParams { given: mask };
+    let [from, step, length] = if held_at[1].is_none() {
+        // With no `to`, neither `from` nor `step` depends on the length, so
+        // nothing in an iteration does: one a shorter length drops, and a
+        // longer one brings back, is as the reader left it.
+        let own = |k: usize| held_at[k].map_or_else(|| Wire::constant(1.0), Wire::own);
+        let counted = wiring.hidden_vector(params, inputs);
+        [own(0), own(2), Wire::own(counted[2])]
+    } else {
+        ElemWiring::vector([at.from, at.step, at.length], params, inputs)
+    };
     // Each read as a number: a math cell's expression evaluated (a math
     // list's entry), a number as it is.
     let mut exclude = exclude.into_iter().map(|source| {
@@ -233,12 +266,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         exclude8,
         exclude9,
         exclude10,
-        numComponents: Wire::computed(
-            OpSpec::Vec(VecOp::SequenceCount {
-                n_exclude: MAX_EXCLUDE as u8,
-            }),
-            counted,
-        ),
+        numComponents: match known_count {
+            Some(n) => Wire::constant(n),
+            None => Wire::computed(
+                OpSpec::Vec(VecOp::SequenceCount {
+                    n_exclude: MAX_EXCLUDE as u8,
+                }),
+                counted,
+            ),
+        },
         hide,
         lowercase,
     });
@@ -478,24 +514,32 @@ fn math_item(ctx: &mut ItemCtx<'_>) -> Vec<(Port, Wire)> {
     .collect()
 }
 
-/// A `<repeatForSequence>` of numbers whose `exclude` follows a value
-/// (`exclude="$ex"`, #3003): a structural sequence's parameters, excludes,
-/// count and item, with a repeat's template, tag and rendering, so its
-/// iterations are rebuilt as the count changes and each value is the
-/// `k`-th number left.
+/// A `<repeatForSequence>` of numbers: a structural sequence's parameters,
+/// excludes, count and item, with a repeat's template, tag and rendering,
+/// so it goes over the values a `<sequence>` with the same attributes has
+/// (#3793), and its iterations are rebuilt as the count changes.
 pub(crate) const REPEAT_FOR: ComponentDef = {
-    let base = crate::components::structure::repeat_for_sequence::DEFINITION;
-    let mut def = DEFINITION;
+    let mut def = repeat_for(DEFINITION);
+    def.flags.internal = false;
+    def
+};
+
+/// One of letters, or of maths, whose parameters follow a value (#3793):
+/// one with literal parameters is counted when compiled
+/// (`repeat_for_typed_sequence`).
+pub(crate) const REPEAT_FOR_LETTERS: ComponentDef = repeat_for(LETTERS);
+pub(crate) const REPEAT_FOR_MATHS: ComponentDef = repeat_for(MATHS);
+
+const fn repeat_for(mut def: ComponentDef) -> ComponentDef {
+    let base = crate::components::structure::repeat_for_typed_sequence::DEFINITION;
     def.tags = base.tags;
     def.children = base.children;
     def.renders = base.renders;
     // How many iterations it makes, as a repeat's are named.
     def.alternate_names = &[("numItems", "numComponents"), ("count", "numComponents")];
-    let mut flags = base.flags;
-    flags.internal = true;
-    def.flags = flags;
+    def.flags = base.flags;
     def
-};
+}
 
 /// The structural sequence of letters (ADR 0074): the same parameters and
 /// count as a sequence of numbers, its item a `<text>`, the letters of the
@@ -516,19 +560,24 @@ fn letters_item(ctx: &mut ItemCtx<'_>) -> Vec<(Port, Wire)> {
         .collect()
 }
 
-/// The `k`-th number left (`VecOp::SequenceEntry`), from the sequence's
-/// parameters and excludes, a hidden port of the item.
-fn entry(ctx: &mut ItemCtx<'_>) -> Port {
+/// What entry `k` is read from: its place, the sequence's `from` and `step`
+/// and its excludes. The length, which only says how many there are, is the
+/// longest any has: read as it is, an iteration a shorter one drops would
+/// lose its value first, and what a reader did with it be undone.
+fn entry_args(ctx: &mut ItemCtx<'_>) -> Vec<Port> {
     let at = Props::PORTS;
-    let mut args = vec![
-        ctx.index(),
-        ctx.owner(at.from),
-        ctx.owner(at.step),
-        ctx.owner(at.length),
-    ];
+    let longest = ctx.constant(crate::limits::MAX_COMPONENTS as f64);
+    let mut args = vec![ctx.index(), ctx.owner(at.from), ctx.owner(at.step), longest];
     for x in excludes() {
         args.push(ctx.owner(x));
     }
+    args
+}
+
+/// The `k`-th number left (`VecOp::SequenceEntry`), from the sequence's
+/// parameters and excludes, a hidden port of the item.
+fn entry(ctx: &mut ItemCtx<'_>) -> Port {
+    let args = entry_args(ctx);
     ctx.computed(
         OpSpec::Vec(VecOp::SequenceEntry {
             n_exclude: MAX_EXCLUDE as u8,
@@ -541,15 +590,7 @@ fn entry(ctx: &mut ItemCtx<'_>) -> Port {
 /// (`VecOp::SequenceEntry`), from the sequence's parameters and excludes.
 fn item(ctx: &mut ItemCtx<'_>) -> prop::number::Planned {
     let at = Props::PORTS;
-    let mut args = vec![
-        ctx.index(),
-        ctx.owner(at.from),
-        ctx.owner(at.step),
-        ctx.owner(at.length),
-    ];
-    for x in excludes() {
-        args.push(ctx.owner(x));
-    }
+    let args = entry_args(ctx);
     let entry = OpSpec::Vec(VecOp::SequenceEntry {
         n_exclude: MAX_EXCLUDE as u8,
     });

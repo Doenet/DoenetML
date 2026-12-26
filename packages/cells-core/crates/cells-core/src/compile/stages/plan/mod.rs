@@ -1223,7 +1223,7 @@ impl<'a> Planning<'a> {
             // A planner's own props are its to plan; the attributes it
             // reads are read as numbers where they are parsed
             // (`plan_scalar`).
-            if !matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. }) {
+            if !matches!(def.from, PropFrom::Attribute) {
                 continue;
             }
             if !component_type

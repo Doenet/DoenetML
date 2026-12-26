@@ -28,10 +28,10 @@ a sort takes no write as a whole, an error at load: cells 16 · essential 0 · c
 a sum of two changeable values can't be an action's target: cells 9 · essential 0 · constant 9 · instrs 0 · components 5
 a newValue of another dimension than the target's written one is an error at load: cells 24 · essential 6 · constant 13 · instrs 2 · components 6
 a choice input target chooses by text, and a literal naming no choice is an error at load: cells 31 · essential 5 · constant 19 · instrs 7 · components 6
-a repeat's index and a repeatForSequence's value can't be an action's target: cells 66 · essential 3 · constant 57 · instrs 6 · components 37
+a repeat's index and a repeatForSequence's value can't be an action's target: cells 54 · essential 3 · constant 45 · instrs 6 · components 37
 a target never shown as written is an error at load: cells 22 · essential 4 · constant 15 · instrs 3 · components 10
-a wrapper of several can't be an action's target: cells 32 · essential 3 · constant 27 · instrs 2 · components 18
-a repeatForSequence's value an input is bound to can't be an action's target: cells 49 · essential 12 · constant 31 · instrs 6 · components 9
+a wrapper of several can't be an action's target: cells 22 · essential 3 · constant 17 · instrs 2 · components 18
+a repeatForSequence's value an input is bound to can't be an action's target: cells 40 · essential 12 · constant 22 · instrs 6 · components 9
 a new value reads points and a vector's props: cells 31 · essential 7 · constant 13 · instrs 11 · components 9
 a new value of points that its target can't hold is an error at load: cells 17 · essential 3 · constant 11 · instrs 3 · components 9
 a value of another type written into a text is its text: cells 30 · essential 1 · constant 29 · instrs 0 · components 9

@@ -2055,9 +2055,20 @@ impl Reader<'_> {
                 // sequence of letters or maths runs from, by and to, are no
                 // numbers: their planners read the text. A coordinate is
                 // the math it writes, below.
+                // A copy of a repeat that writes no `type` has its source's.
+                let typed = match d.attr_peek(node, "type") {
+                    None if d.copy_kind(node).is_some()
+                        && matches!(decl.name, "from" | "to" | "step") =>
+                    {
+                        (self.outlined(t).elems.iter())
+                            .find(|x| x.node == node && x.source != NodeId::NONE)
+                            .and_then(|x| d.attr_peek(x.attr_node(d, "type"), "type"))
+                    }
+                    written => written,
+                };
                 let as_held = matches!(decl.name, "target" | "x" | "y" | "z")
                     || matches!(decl.name, "from" | "to" | "step")
-                        && d.attr_peek(node, "type")
+                        && typed
                             .and_then(|a| self.attr_text(a))
                             .is_some_and(|ty| !ty.trim().eq_ignore_ascii_case("number"));
                 let scientific = || {
@@ -2071,12 +2082,10 @@ impl Reader<'_> {
                 // A sampler's `type` is its distribution, not what its
                 // `from` holds.
                 let of_letters_or_maths = as_held
-                    && d.attr_peek(node, "type")
-                        .and_then(|a| self.attr_text(a))
-                        .is_some_and(|ty| {
-                            let ty = ty.trim();
-                            ty.eq_ignore_ascii_case("letters") || ty.eq_ignore_ascii_case("math")
-                        });
+                    && typed.and_then(|a| self.attr_text(a)).is_some_and(|ty| {
+                        let ty = ty.trim();
+                        ty.eq_ignore_ascii_case("letters") || ty.eq_ignore_ascii_case("math")
+                    });
                 let r = if !of_letters_or_maths && let Some(v) = scientific() {
                     Ok(Source::given(v))
                 } else if as_held {

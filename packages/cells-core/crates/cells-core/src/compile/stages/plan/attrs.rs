@@ -89,7 +89,6 @@ impl<'a> Planning<'a> {
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
             let _p = crate::trace::tally(match def.from {
                 PropFrom::Attribute => "attribute",
-                PropFrom::AttributeOr { .. } => "attribute or",
                 PropFrom::Computed { .. } => "computed",
                 PropFrom::Children => "children",
                 PropFrom::ByPlanner => "by planner",
@@ -220,33 +219,6 @@ impl<'a> Planning<'a> {
                     }
                     None => default(def.default, pi),
                 },
-                (None, PropFrom::AttributeOr { alias }) => {
-                    let given = match site_attr(d, &sites, def.attr_name()) {
-                        Some((si, a)) => {
-                            let site = &sites[si];
-                            let node = self.rd.own_row(site.t, site.e).node;
-                            self.rd
-                                .plan_number_attr(&mut self.ar, site.t, site.scope, node, a)?
-                                .map(|v| (si, v))
-                        }
-                        None => None,
-                    };
-                    match given {
-                        Some((si, v)) => {
-                            let site = &sites[si];
-                            // A number, as the prop it stands in for is.
-                            let v = self.number_of_math_ref(site.t, v);
-                            self.read_at_site(site, v)
-                        }
-                        // Under `extend`, the referent's port, as any
-                        // prop without its attribute (ADR 0032): its
-                        // attribute, else its alias.
-                        None => match extend {
-                            Some(p) if !unlinked => Source::port_of(p, pi),
-                            _ => Source::own(Port::table(alias as usize)),
-                        },
-                    }
-                }
                 (None, PropFrom::Computed { .. }) if crate::compile::unread_derived(def) => {
                     Source::absent()
                 }
@@ -370,8 +342,7 @@ impl<'a> Planning<'a> {
                 };
                 let written = writes(def.bind)
                     || writes(def.attr)
-                    || (matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. })
-                        && writes(Some(def.attr_name())))
+                    || (matches!(def.from, PropFrom::Attribute) && writes(Some(def.attr_name())))
                     || (matches!(def.from, PropFrom::Children) && child_site == 0);
                 if !written && is_seeded_leaf(&source) {
                     Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(

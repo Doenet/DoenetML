@@ -131,6 +131,10 @@ pub(crate) struct Elem {
     /// does not write is read from it ([`Elem::attr_node`]). `NONE`
     /// otherwise.
     pub(crate) source: NodeId,
+    /// For a copy of a copy, the elements of the copies between it and
+    /// [`Self::source`], the nearest first: what they write comes before
+    /// what the source does. `None` when there are none.
+    pub(crate) copied_through: Option<Box<[NodeId]>>,
 }
 
 impl Elem {
@@ -160,12 +164,16 @@ impl Elem {
 
     /// The node attribute `attr` of the element is read from: its own,
     /// unless it does not write it and it is rebuilt from a repeat's
-    /// DoenetML ([`Elem::source`]), then that repeat's.
+    /// DoenetML ([`Elem::source`]), then that of the nearest copy between
+    /// them that writes it, else that repeat's.
     pub(crate) fn attr_node(&self, dast: &Dast, attr: &str) -> NodeId {
         if self.source != NodeId::NONE
             && (self.node == NodeId::NONE || dast.attr_peek(self.node, attr).is_none())
         {
-            self.source
+            let writes = |&&n: &&NodeId| dast.attr_peek(n, attr).is_some();
+            (self.copied_through.iter().flat_map(|c| c.iter()))
+                .find(writes)
+                .map_or(self.source, |&n| n)
         } else {
             self.node
         }
@@ -193,6 +201,7 @@ impl Elem {
             cloned: self.cloned,
             copy: self.copy,
             source: self.source,
+            copied_through: self.copied_through.clone(),
             planned_as: self.planned_as,
             body: Body::Plain,
             clones_pending: false,

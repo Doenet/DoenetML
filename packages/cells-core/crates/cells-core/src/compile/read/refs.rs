@@ -1181,7 +1181,11 @@ impl<'a> SourceReader<'a> {
         let d = self.dast;
         let el = &self.outlined(at.0).elems[at.1.index()];
         match m {
-            Some(m) => el.source != NodeId::NONE && d.holds(el.source, m),
+            Some(m) => {
+                let through = el.copied_through.iter().flat_map(|c| c.iter());
+                el.source != NodeId::NONE
+                    && (d.holds(el.source, m) || through.into_iter().any(|&n| d.holds(n, m)))
+            }
             None => {
                 start != at
                     && (el.node == NodeId::NONE

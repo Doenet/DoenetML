@@ -84,6 +84,8 @@ pub(crate) enum Rejected {
     Type,
     /// No boolean, where it takes one.
     Boolean,
+    /// Said by the attributes written beside it.
+    Overspecified,
 }
 
 /// What an element is made from its referent as (ADR 0056).

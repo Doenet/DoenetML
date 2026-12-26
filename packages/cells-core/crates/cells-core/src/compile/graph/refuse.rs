@@ -167,6 +167,8 @@ impl Graph for Cells<'_> {
     fn kind(&self, node: GraphNode) -> RefuseKind {
         match &self.g.defs[node.index()] {
             Def::Op(op) => match **op {
+                // A sequence's entry has no way back, as a scalar with none.
+                GraphOp::Spec(OpSpec::Vec(VecOp::SequenceEntry { .. })) => RefuseKind::Scalar,
                 GraphOp::Spec(OpSpec::Vec(_)) => RefuseKind::Vector,
                 GraphOp::Spec(OpSpec::Sym(_)) | GraphOp::Template(_) => RefuseKind::Symbolic,
                 GraphOp::Spec(_) => RefuseKind::Scalar,

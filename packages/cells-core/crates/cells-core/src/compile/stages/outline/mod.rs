@@ -728,6 +728,7 @@ impl<'a> Outlining<'a> {
             value: false,
             iteration_value: false,
             source: NodeId::NONE,
+            copied_through: None,
         });
         if let Some(id) = name_id {
             // Two siblings with one name are allowed: the name is ambiguous
@@ -1067,18 +1068,9 @@ impl<'a> Outlining<'a> {
                     })
             })
             .typed(typed);
-        // A sequence of numbers that excludes some, written literally, is
-        // counted when compiled (#3003).
-        let component_type = if typed == crate::components::values::typed_sequence::SeqKind::Number
-            && d.attr_peek(el, "exclude")
-                .is_some_and(|a| self.rd().attr_text(a).is_some())
-        {
-            component_type.excluding()
-        } else if typed == crate::components::values::typed_sequence::SeqKind::Number
-            && d.attr_peek(el, "exclude").is_some()
-        {
-            // One that follows a value: counted where it runs (#3003).
-            component_type.excluding_by_value()
+        let component_type = if component_type.repeats_sequence() {
+            self.rd()
+                .repeat_for_sequence_type(&|attr| d.attr_peek(el, attr))
         } else {
             component_type
         };

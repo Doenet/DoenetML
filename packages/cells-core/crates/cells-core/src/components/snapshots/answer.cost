@@ -75,7 +75,7 @@ an award extending one with a when is an error at it: cells 43 · essential 12 �
 an award extending another with content of its own is an error at it: cells 43 · essential 12 · constant 17 · instrs 13 · components 5
 referencesAreResponses may name a point: cells 49 · essential 14 · constant 19 · instrs 15 · components 7
 referencesAreResponses names an indexed reference a when reads: cells 97 · essential 29 · constant 28 · instrs 38 · components 23
-referencesAreResponses names a reference through an index from an input: cells 67 · essential 15 · constant 37 · instrs 14 · components 13
+referencesAreResponses names a reference through an index from an input: cells 57 · essential 15 · constant 27 · instrs 14 · components 13
 referencesAreResponses names an input a math extend in a when reads: cells 49 · essential 12 · constant 20 · instrs 16 · components 9
 a when beside other content is content, compared with neither of two inputs: cells 57 · essential 21 · constant 17 · instrs 18 · components 8
 content beside considerAsResponses of a forAnswer input is compared with none: cells 42 · essential 13 · constant 16 · instrs 12 · components 5
