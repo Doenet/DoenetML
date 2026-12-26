@@ -1643,6 +1643,22 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The tag reference `m` makes (its `extend`), which an error of what it
+    /// is made from is at (TYPES-2.3), or `m` itself.
+    fn made_from_or(&self, m: NodeId) -> NodeId {
+        let d = self.dast;
+        (0..d.len())
+            .map(NodeId::from_index)
+            .find(|&n| {
+                d.kind(n) == NodeKind::Element
+                    && d.attrs(n).any(|a| {
+                        crate::dast::is_extend_attr(d.attr_name(a))
+                            && d.attr_children(a).contains(&m)
+                    })
+            })
+            .unwrap_or(m)
+    }
+
     /// Reference `r`, written `m`, when it reads whole the responses of an
     /// answer whose response types what is written doesn't decide (bare,
     /// as its value, or `currentResponses` or `submittedResponses`): an
@@ -1696,7 +1712,7 @@ impl<'a> SourceReader<'a> {
         if reads_them && !names_it {
             return Err(Error::ResponseTypesUndecided {
                 written: format!("${}", d.macro_written(m)),
-                mark: m,
+                mark: self.made_from_or(m),
             });
         }
         Ok(())
@@ -11564,7 +11580,7 @@ impl SourceReader<'_> {
             if self.settled.undecided_responses.contains_key(&(t, e)) {
                 return Err(Error::ResponseTypesUndecided {
                     written: format!("${display}"),
-                    mark: display.1,
+                    mark: self.made_from_or(display.1),
                 });
             }
             // Those a repeat in its whens, or one it considers, makes, one

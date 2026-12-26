@@ -4238,9 +4238,9 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether reference `p` names a `<group>` holding several components,
-    /// kept whole where components are listed (LISTS-2.5, LISTS-2.11).
-    pub(crate) fn names_group_of_several(&self, p: RefId) -> bool {
-        self.p.names_group_of_several(self.t, p)
+    /// or one a value can't be read of, kept whole where components are listed (LISTS-2.5, LISTS-2.11).
+    pub(crate) fn names_group_kept(&self, p: RefId) -> bool {
+        self.p.names_group_kept(self.t, p)
     }
 
     /// How many components the `<group>` of several reference `p` names,
