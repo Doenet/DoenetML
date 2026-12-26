@@ -2906,19 +2906,6 @@ steps:
       expect:
           showsOf:
               - { name: v, shows: "(7, 7), (8, 8) | (1, 1), (2, 2) | (1, 1)" }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: 'unsupported: a <list type="vector">, so the point list set from one is blank and the other target is in error'
-        fails:
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$pl\\\" newValue=\\\"$vl0\\\"/>\""
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$vl\\\" newValue=\\\"$ml\\\"/>\""
-            - 'after step 1 (click): v shows "( 0, 0 ), ( 0, 0 ) | ( 5, 5 ), ( 0, 0 ) | ( 5, 5 )", expected "(7, 7)'
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$pl\\\" newValue=\\\"$vl0\\\"/>\""
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$vl\\\" newValue=\\\"$ml\\\"/>\""
-            - 'after step 2 (click): v shows "( 0, 0 ), ( 0, 0 ) | ( 5, 5 ), ( 0, 0 ) | ( 5, 5 )", expected "(7, 7)'
-            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$pl\\\" newValue=\\\"$vl0\\\"/>\""
-            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$vl\\\" newValue=\\\"$ml\\\"/>\""
 ```
 
 ```yaml case
@@ -2968,21 +2955,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"u4\"'
             - 'after step 2 (click): no error at "<updateValue name=\"u4\"'
             - 'after step 3 (click): no error at "<updateValue name=\"u4\"'
-    cells:
-        ref: "#4106"
-        reason: "a list of points from elsewhere as a target is an arity error"
-        fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u1\" target=\"$ple\" newValue=\"(5,6)\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u2\" target=\"$ple2\" newValue=\"(1,1) (2,2) (3,3)\"/>"'
-            - 'after step 1 (click): v shows "( 1, 2 ) | ( 1, 2 ) | ( 1, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 1, 2 ), ( 3, 4'
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
-            - 'after step 2 (click): v shows "( 1, 2 ) | ( 1, 2 ) | ( 1, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 1, 2 ), ( 3, 4'
-            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
-            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
-            - 'after step 3 (click): v shows "( 9, 2 ) | ( 9, 2 ) | ( 9, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 9, 2 ), ( 3, 4'
-            - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
-            - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
 ```
 
 ```yaml case
