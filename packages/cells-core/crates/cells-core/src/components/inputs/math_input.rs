@@ -286,11 +286,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(error) = ctx.input_as_content() {
         return Err(error);
     }
-    let defaults = Defaults {
-        digits: ctx.written_attr_nodes("displayDigits").is_none()
-            && ctx.written_attr_nodes("displayDecimals").is_none(),
-        small_as_zero: ctx.written_attr_nodes("displaySmallAsZero").is_none(),
-    };
+    let defaults = super::Defaults::of(ctx);
     let at = Props::PORTS;
     let mut attrs = Attrs::of(ctx.record());
     // How it reads math, where it writes none, is as the answer it is
@@ -310,6 +306,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let has_content = !matches!(attrs.children.value, ChildValue::Blank);
     if has_content {
         attrs.bindValueTo = None;
+    }
+    // What it is bound to, its content or its `prefill` is what it starts
+    // as, not its `prefillLatex`, as in the current core.
+    if has_content || attrs.bindValueTo.is_some() || attrs.prefill.is_some() {
+        attrs.prefillLatex = None;
     }
     let unbound = unbind_from_list(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
@@ -1257,10 +1258,7 @@ pub(crate) enum PrefillLatex {
 
 pub(crate) fn wiring_of(min_width: Texts, value: Wire, expr: Wire) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
-    let defaults = Defaults {
-        digits: true,
-        small_as_zero: true,
-    };
+    let defaults = super::Defaults::ALL;
     planned(&mut wiring, min_width, value, expr, defaults);
     wiring
 }
@@ -1304,27 +1302,16 @@ fn held_by_a_math(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
     }
 }
 
-/// Which of a math input's display settings take its own defaults, not
-/// written (#3630).
-#[derive(Clone, Copy)]
-struct Defaults {
-    /// 10 significant digits: neither `displayDigits` nor
-    /// `displayDecimals` written.
-    digits: bool,
-    /// No small number as zero: `displaySmallAsZero` not written.
-    small_as_zero: bool,
-}
-
-fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defaults: Defaults) {
+fn planned(
+    wiring: &mut ElemWiring,
+    texts: Texts,
+    value: Wire,
+    expr: Wire,
+    defaults: super::Defaults,
+) {
     let at = Props::PORTS;
     // What a reference to its value shows too (#3630).
-    if defaults.digits {
-        wiring.set_planned([(at.displayDigits, Wire::constant(10.0))]);
-    }
-    // No small number shown as zero, unlike a math's default (#3630).
-    if defaults.small_as_zero {
-        wiring.set_planned([(at.displaySmallAsZero, Wire::constant(0.0))]);
-    }
+    defaults.plan(wiring, at.displayDigits, at.displaySmallAsZero);
     // 2 (the edit) while it was typed over the current expression, else 1:
     // a blank expression is NaN, the base an edit typed into it NaN too
     // (CORE-REQUESTS row 39).
