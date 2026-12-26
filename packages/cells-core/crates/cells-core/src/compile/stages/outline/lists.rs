@@ -628,6 +628,9 @@ impl Outlining<'_> {
             text.push_str(d.str(c));
         }
         match list::hint(&text) {
+            // Each a symbol, where the list says so (#2986).
+            Some(Hint::Words(_))
+                if (self.rd().list_read_opts(node, NodeId::NONE)).is_some_and(|o| o.no_split) => {}
             Some(Hint::Words(w)) => {
                 self.ar.warn_with(
                     node,
