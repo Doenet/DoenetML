@@ -1078,3 +1078,60 @@ fn choices_that_reference_maths_have_math_values() {
     common::set(&mut doc, "ci", "selectedIndex", 2.0);
     assert_eq!(common::text(&doc, "p"), "x^2");
 }
+
+/// A copy of a choice input has its choices, whether what it copies is
+/// written with them or is an extend of what is, chosen as the copy says:
+/// one or several; and with choices of maths and of texts together, its
+/// values are texts (COPIES-1.10, #4426).
+#[test]
+fn a_copy_of_a_choice_input_chooses_among_its_own_choices() {
+    let texts = "<choice>cat</choice><choice preSelect>dog</choice>";
+    let maths = "<choice><math>x</math></choice><choice preSelect><math>y</math></choice>";
+    for (source, rest, before, after) in [
+        (
+            texts,
+            r#"<choiceInput name="b" copy="$ci"/>"#,
+            "dog|cat, dog",
+            "cat|cat, dog",
+        ),
+        (
+            texts,
+            r#"<choiceInput name="c" extend="$ci"/><choiceInput name="b" copy="$c"/>"#,
+            "dog|cat, dog",
+            "cat|cat, dog",
+        ),
+        (
+            texts,
+            r#"<choiceInput name="b" copy="$ci" selectMultiple/>"#,
+            "dog|cat, dog",
+            "cat|cat, dog",
+        ),
+        (
+            texts,
+            r#"<choiceInput name="b" copyWithState="$ci" selectMultiple/>"#,
+            "dog|cat, dog",
+            "cat|cat, dog",
+        ),
+        (
+            maths,
+            r#"<choiceInput name="b" copy="$ci"><choice>cow</choice></choiceInput>"#,
+            "y|x, y, cow",
+            "x|x, y, cow",
+        ),
+        (
+            texts,
+            r#"<choiceInput name="b" copy="$ci"><choice><math>x</math></choice></choiceInput>"#,
+            "dog|cat, dog, x",
+            "cat|cat, dog, x",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<choiceInput name="ci">{source}</choiceInput>{rest}<p name="p">$b.selectedValue|$b.choiceTexts</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), before, "{rest}");
+        let b = doc.resolve_path("b").unwrap();
+        doc.act(b, "updateSelectedIndices", &[1.0]);
+        assert_eq!(common::text(&doc, "p"), after, "{rest}");
+    }
+}

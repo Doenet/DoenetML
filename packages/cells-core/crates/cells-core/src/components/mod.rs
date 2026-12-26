@@ -221,6 +221,18 @@ pub(crate) fn is_choice_input(ty: ComponentType) -> bool {
     ty.plays(Role::ImplicitChoiceInput) || ty == ComponentType::MathChoiceInput
 }
 
+/// Whether one of type `a` and one of type `b` are of one tag, so one is
+/// made from the other: of one type, or both choice inputs (#4426).
+pub(crate) fn one_tag(a: ComponentType, b: ComponentType) -> bool {
+    a == b || is_choice_input(a) && is_choice_input(b)
+}
+
+/// What one of a type `a` made from one of another type `b` of its tag is:
+/// a choice input of texts, with choices of maths and of texts (TYPES-2.1).
+pub(crate) fn of_both(a: ComponentType, b: ComponentType) -> Option<ComponentType> {
+    (a != b && one_tag(a, b)).then_some(ComponentType::ChoiceInput)
+}
+
 /// Whether a type's display settings have defaults of its own, not a
 /// math's (10 digits, no small number as zero): the math inputs. A reader
 /// holding one takes none of them, only those it writes (#3630).
