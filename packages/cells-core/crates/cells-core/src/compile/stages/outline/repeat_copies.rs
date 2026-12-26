@@ -694,9 +694,9 @@ impl Outlining<'_> {
             let row = &self.outlined(rt).elems[re.index()];
             let copy = Some(row.node)
                 .filter(|&n| n != NodeId::NONE && n != source && d.kind(n) == NodeKind::Element);
-            let further = row.copied_through.iter().flat_map(|c| c.iter().copied());
+            let further = row.between().iter().copied();
             let all: Vec<NodeId> = copy.into_iter().chain(further).collect();
-            (!all.is_empty()).then(|| all.into())
+            (!all.is_empty()).then(|| Box::new(crate::compile::ir::CopiedThrough(all)))
         };
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
@@ -734,9 +734,8 @@ impl Outlining<'_> {
         {
             self.settled.bodies_from_iterations.insert(sub, p);
             let scope = self.outlined(t).elems[e.index()].name_scope;
-            let between = self.outlined(t).elems[e.index()].copied_through.clone();
-            let nodes = between.iter().flat_map(|b| b.iter().copied());
-            for owner in nodes.chain([source]) {
+            let between = self.outlined(t).elems[e.index()].between().to_vec();
+            for owner in between.into_iter().chain([source]) {
                 self.settled
                     .attrs_from_iterations
                     .entry((t, scope, owner))
@@ -780,8 +779,8 @@ impl Outlining<'_> {
             let mut kids = self.add_children(sub, None, ROOT_SCOPE, d.children(source), keep);
             // A copy of a copy: the children written inside each copy on
             // the way, the nearest the source first (COPIES-1.10).
-            let between = self.outlined(t).elems[e.index()].copied_through.clone();
-            for &n in between.iter().flat_map(|b| b.iter()).rev() {
+            let between = self.outlined(t).elems[e.index()].between().to_vec();
+            for &n in between.iter().rev() {
                 kids.extend(self.add_children(sub, None, ROOT_SCOPE, d.children(n), keep));
             }
             // The children written inside the copy, added to every

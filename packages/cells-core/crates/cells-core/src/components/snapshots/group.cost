@@ -3,6 +3,6 @@ rendered is a condition: the children while it holds: cells 17 · essential 3 ·
 asList is displayWithCommas, deprecated: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
 asList beside displayWithCommas is ignored: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
 a group holding one reference stands for what it names: cells 109 · essential 12 · constant 84 · instrs 13 · components 31
-a group extending an iteration copies it and reads its value and index: cells 44 · essential 0 · constant 30 · instrs 14 · components 15
-a group extending an iteration by an index a reader changes follows it: cells 36 · essential 7 · constant 24 · instrs 5 · components 11
+a group extending an iteration copies it and reads its value and index: cells 41 · essential 0 · constant 27 · instrs 14 · components 15
+a group extending an iteration by an index a reader changes follows it: cells 32 · essential 7 · constant 20 · instrs 5 · components 11
 a value made from a group of one reference is made from what that names: cells 19 · essential 3 · constant 14 · instrs 2 · components 12

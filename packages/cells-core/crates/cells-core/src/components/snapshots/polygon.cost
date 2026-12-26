@@ -2,7 +2,7 @@ a polygon holds the vertices given, and nothing past them: cells 30 · essential
 a whole-shape drag moves every vertex by the same shift: cells 32 · essential 12 · constant 18 · instrs 1 · components 3
 twenty vertices, past the old cap of sixteen: cells 64 · essential 44 · constant 18 · instrs 1 · components 3
 a vertex from the others, by index and by coordinate name: cells 34 · essential 10 · constant 18 · instrs 5 · components 3
-over a repeat's points, one vertex per iteration (ADR 0075): cells 39 · essential 5 · constant 24 · instrs 8 · components 22
+over a repeat's points, one vertex per iteration (ADR 0075): cells 39 · essential 5 · constant 27 · instrs 5 · components 22
 a bare copy holds its referent's vertices: cells 32 · essential 10 · constant 20 · instrs 1 · components 4
 the center is the vertices' mean, and a request on it translates them: cells 32 · essential 12 · constant 18 · instrs 1 · components 3
 a center request moves the points the vertices are: cells 32 · essential 10 · constant 20 · instrs 1 · components 4

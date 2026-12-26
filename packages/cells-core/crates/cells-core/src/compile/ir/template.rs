@@ -134,7 +134,19 @@ pub(crate) struct Elem {
     /// For a copy of a copy, the elements of the copies between it and
     /// [`Self::source`], the nearest first: what they write comes before
     /// what the source does. `None` when there are none.
-    pub(crate) copied_through: Option<Box<[NodeId]>>,
+    pub(crate) copied_through: Option<Box<CopiedThrough>>,
+}
+
+/// [`Elem::copied_through`], behind one pointer: few elements have any.
+#[derive(Debug, Clone)]
+pub(crate) struct CopiedThrough(pub(crate) Vec<NodeId>);
+
+impl Elem {
+    /// The elements of the copies between it and its source, the nearest
+    /// first.
+    pub(crate) fn between(&self) -> &[NodeId] {
+        self.copied_through.as_ref().map_or(&[], |c| &c.0)
+    }
 }
 
 impl Elem {
@@ -171,7 +183,8 @@ impl Elem {
             && (self.node == NodeId::NONE || dast.attr_peek(self.node, attr).is_none())
         {
             let writes = |&&n: &&NodeId| dast.attr_peek(n, attr).is_some();
-            (self.copied_through.iter().flat_map(|c| c.iter()))
+            self.between()
+                .iter()
                 .find(writes)
                 .map_or(self.source, |&n| n)
         } else {

@@ -28,19 +28,19 @@ component! {
     structure: Repeat { count: numComponents },
     item: Number(item),
     props {
-        from: by_planner,
-        step: by_planner,
-        length: by_planner,
-        exclude1: by_planner,
-        exclude2: by_planner,
-        exclude3: by_planner,
-        exclude4: by_planner,
-        exclude5: by_planner,
-        exclude6: by_planner,
-        exclude7: by_planner,
-        exclude8: by_planner,
-        exclude9: by_planner,
-        exclude10: by_planner,
+        from: by_planner { unnamed },
+        step: by_planner { unnamed },
+        length: by_planner { unnamed },
+        exclude1: by_planner { unnamed },
+        exclude2: by_planner { unnamed },
+        exclude3: by_planner { unnamed },
+        exclude4: by_planner { unnamed },
+        exclude5: by_planner { unnamed },
+        exclude6: by_planner { unnamed },
+        exclude7: by_planner { unnamed },
+        exclude8: by_planner { unnamed },
+        exclude9: by_planner { unnamed },
+        exclude10: by_planner { unnamed },
         numComponents: by_planner { rendered },
         hide: by_planner { rendered },
         // How its numbers show, as a static one's (ADR 0058, #2866).
@@ -51,7 +51,7 @@ component! {
         avoidScientificNotation: display { unnamed },
         displayBlanks: display { unnamed },
         // 1 when a sequence of letters shows them in lower case (ADR 0074).
-        lowercase: by_planner,
+        lowercase: by_planner { unnamed },
         // The list of its iterations' values: what a bare reference to it
         // reads where a value is read, as a repeat's (#3822, #4176).
         values: aggregate(Values { first: None }, Iterations) { unnamed, derived },
@@ -217,17 +217,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     }
     let at = Props::PORTS;
-    let params = VecOp::SequenceParams { given: mask };
-    let [from, step, length] = if held_at[1].is_none() {
-        // With no `to`, neither `from` nor `step` depends on the length, so
-        // nothing in an iteration does: one a shorter length drops, and a
-        // longer one brings back, is as the reader left it.
-        let own = |k: usize| held_at[k].map_or_else(|| Wire::constant(1.0), Wire::own);
-        let counted = wiring.hidden_vector(params, inputs);
-        [own(0), own(2), Wire::own(counted[2])]
-    } else {
-        ElemWiring::vector([at.from, at.step, at.length], params, inputs)
+    // Each is what is written, or its default, where the others don't give
+    // it, so what an iteration reads of it follows nothing else: a shorter
+    // length undoes nothing a reader did in one it drops, and a write
+    // through an entry's product goes to the other factor.
+    let counted = wiring.hidden_vector(VecOp::SequenceParams { given: mask }, inputs);
+    let [from_at, to_at, step_at, length_at] = held_at;
+    let own = |held: Option<Port>, given_by_others: bool, k: usize| match held {
+        Some(held) => Wire::own(held),
+        None if given_by_others => Wire::own(counted[k]),
+        None => Wire::constant(1.0),
     };
+    let from = own(from_at, to_at.is_some(), 0);
+    let to_gives_step = from_at.is_some() && to_at.is_some() && length_at.is_some();
+    let step = own(step_at, to_gives_step, 1);
+    let length = Wire::own(counted[2]);
     // Each read as a number: a math cell's expression evaluated (a math
     // list's entry), a number as it is.
     let mut exclude = exclude.into_iter().map(|source| {
