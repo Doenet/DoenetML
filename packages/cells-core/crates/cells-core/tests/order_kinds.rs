@@ -118,7 +118,7 @@ fn a_chart_is_labeled_by_a_tally_s_categories() {
 fn live_maths_and_texts_are_ordered_and_searched() {
     let maths = r#"<tally name="t">y x^2 y</tally>"#;
     let texts = r#"<tally name="t" type="text">b a b c</tally>"#;
-    let powers = r#"<integer name="n">3</integer><repeatForSequence name="r" from="1" to="$n" valueName="v"><math>x+$v</math></repeatForSequence>"#;
+    let powers = r#"<integer name="n">3</integer><repeatForSequence hide name="r" from="1" to="$n" valueName="v"><math>x+$v</math></repeatForSequence>"#;
     for (before, body, shows) in [
         (
             maths,
@@ -156,7 +156,7 @@ fn live_maths_and_texts_are_ordered_and_searched() {
 fn live_maths_follow_their_count() {
     let mut doc = load(
         r#"<mathInput name="n" prefill="2"/>
-        <repeatForSequence name="r" from="1" to="$n" valueName="v"><math>x+$v</math></repeatForSequence>
+        <repeatForSequence hide name="r" from="1" to="$n" valueName="v"><math>x+$v</math></repeatForSequence>
         <p name="p"><sort name="s">$r</sort>|<indexOf target="x+4">$r</indexOf>|<count>$s</count>|<shuffle name="h">$r <math/></shuffle> $h.numItems</p>"#,
     )
     .unwrap();
