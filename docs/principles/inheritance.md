@@ -2947,6 +2947,15 @@ steps:
     - { do: typeMath, name: free, value: "5", expect: { shows: "[1] [2] [3] [5]" } }
 ```
 
+```yaml case
+name: fixed and fixLocation of a point are its extend's, and those of a tag made from its coordinate
+doenetML: |
+    <setup><point fixed fixLocation name="P">(1,2)</point></setup>
+    <p><point extend="$P" name="P2"/> <math extend="$P.x" name="Px"/></p>
+    <p name="q">$P.fixed $P2.fixed $Px.fixed|$P.fixLocation $P2.fixLocation $Px.fixLocation</p>
+expect: { showsOf: [{ name: q, shows: "true true true|true true true" }] }
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -5100,6 +5109,31 @@ expectedFailures:
             - "after the load: w6 shows"
 ```
 
+```yaml case
+name: a hidden text stays hidden read through extends of the paragraph it is in, one of them with hide="false", until the tag reading it writes hide="false"
+doenetML: |
+    <p name="a">A: <text name="t" hide>secret</text></p>
+    <p name="b" extend="$a"/>
+    <p name="c" extend="$a" hide="false"/>
+    <p name="q">[$a.t][$b.t][$c.t]</p>
+    <p name="r">[<text extend="$a.t"/>][<text extend="$b.t"/>][<text extend="$c.t"/>]</p>
+    <p name="s">[<text extend="$a.t" hide="false"/>][<text extend="$b.t" hide="false"/>][<text extend="$c.t" hide="false"/>]</p>
+expect: { showsOf: [{ name: a, shows: "A:" }, { name: b, shows: "A:" }, { name: c, shows: "A:" }, { name: q, shows: "[][][]" }, { name: r, shows: "[][][]" }, { name: s, shows: "[secret][secret][secret]" }] }
+```
+
+```yaml case
+name: a hide written on an extend, reading an input, hides that extend alone as the input changes
+doenetML: |
+    <text name="t">hello</text><booleanInput name="h1"/><booleanInput name="h2" prefill="true"/>
+    <p name="p">[<text extend="$t" hide="$h1"/>][<text extend="$t" hide="$h2"/>][$t]</p>
+expect: { showsOf: [{ name: p, shows: "[hello][][hello]" }] }
+steps:
+    - { do: setBoolean, name: h1, value: true, expect: { showsOf: [{ name: p, shows: "[][][hello]" }] } }
+    - { do: setBoolean, name: h2, value: false, expect: { showsOf: [{ name: p, shows: "[][hello][hello]" }] } }
+    - { do: setBoolean, name: h1, value: false, expect: { showsOf: [{ name: p, shows: "[hello][hello][hello]" }] } }
+    - { do: setBoolean, name: h2, value: true, expect: { showsOf: [{ name: p, shows: "[hello][][hello]" }] } }
+```
+
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
 
 **Rule.** `copy="$x"` takes exactly the attributes written on `x`, with references in them still
@@ -6028,6 +6062,16 @@ expectedFailures:
         reason: "an updateValue has no label property, and a math in a button's label is shown as its LaTeX"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: along a chain of extends, the last label or labelIsName written is the label, whichever of the two each link wrote
+principle: [REFERENCES-1.5, REFERENCES-1.7]
+doenetML: |
+    <graph><point name="A" labelIsName>(1,2)</point><point name="B" extend="$A"/><point name="C" extend="$B" labelIsName/><point name="D" extend="$C"/><point name="E" extend="$D"><label>x</label></point><point name="F" extend="$E"/><point name="G" extend="$F" labelIsName/><point name="H" extend="$G"/></graph>
+    <graph><point name="K"><label>k</label>(1,2)</point><point name="L" extend="$K" labelIsName/><point name="M" extend="$L"/><point name="N" extend="$M"><label>n</label></point><point name="O" extend="$N" labelIsName/></graph>
+expect:
+    renders: { A: { label: A }, B: { label: A }, C: { label: C }, D: { label: C }, E: { label: x }, F: { label: x }, G: { label: G }, H: { label: G }, K: { label: k }, L: { label: L }, M: { label: L }, N: { label: n }, O: { label: O } }
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

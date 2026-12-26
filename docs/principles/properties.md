@@ -162,6 +162,16 @@ expectedFailures:
             - "after the load: r shows"
 ```
 
+```yaml case
+name: a boolean, a text and a coords made from a property, one of them hidden, and tags made from those, show the property
+doenetML: |
+    <math name="x" displayBlanks="false" hide>x</math>
+    <point name="A" labelIsName>(1,2)</point><point name="A2" extend="$A"/>
+    <p name="p"><boolean extend="$x.displayBlanks"/>|<text name="f" extend="$x.format"/>|<text name="h" extend="$x.format" hide/>|<text extend="$f" hide/>|<text extend="$h"/>|$x.format</p>
+    <p name="q"><coords name="c" extend="$A.coords"/>|<text extend="$c.latex"/>|<coords name="d" extend="$A2.coords"/>|<text extend="$d.latex"/></p>
+expect: { showsOf: [{ name: p, shows: "false|text||||text" }, { name: q, shows: "(1, 2)|\\left( 1, 2 \\right)|(1, 2)|\\left( 1, 2 \\right)" }] }
+```
+
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
 
 **Rule.** A value written to `$x.prop`, from an input bound to it or by a drag, changes x so that
@@ -772,6 +782,19 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$P.xs[$n].bad"'
             - 'after the load: unexpected warning doenet-w0104 at "$P.xs[$n].Latex"'
             - 'after the load: unexpected warning doenet-w0104 at "$l.points[$n].bad"'
+```
+
+```yaml case
+name: an index into a line's points, then a name, a coordinate by index, or a property of that, follow the line as it is dragged
+doenetML: |
+    <graph><line name="l" through="(4,3) (5,6)"/><line name="k" through="(1/2,3) (5,6)"/></graph>
+    <p name="p">$l.points[1].coords|$l.points[1].x|$l.points[1].y|$l.points[1].xs[1]|$l.points[1].xs[2]|$l.points[1][1]|$l.points[1][2]</p>
+    <p name="q">$l.points[2].coords|$l.points[2].x|$l.points[2].y|$l.points[2].xs[1]|$l.points[2].xs[2]|$l.points[2][1]|$l.points[2][2]</p>
+    <p name="r">$k.points[1].coords.latex|$k.points[1].x.latex|$k.points[1].y.latex|$k.points[1].xs[1].latex|$k.points[1].xs[2].latex</p>
+expect: { showsOf: [{ name: p, shows: "(4, 3)|4|3|4|3|4|3" }, { name: q, shows: "(5, 6)|5|6|5|6|5|6" }, { name: r, shows: "\\left( \\frac{1}{2}, 3 \\right)|\\frac{1}{2}|3|\\frac{1}{2}|3" }] }
+steps:
+    - { do: drag, name: l, to: [[7, 1], [8, 4]], expect: { showsOf: [{ name: p, shows: "(7, 1)|7|1|7|1|7|1" }, { name: q, shows: "(8, 4)|8|4|8|4|8|4" }] } }
+    - { do: drag, name: k, to: [[2, 8], [6.5, 11]], expect: { showsOf: [{ name: r, shows: "\\left( 2, 8 \\right)|2|8|2|8" }] } }
 ```
 
 ### PROPERTIES-1.5: an entry of a property is reached by an index, not by a name of its own

@@ -3426,6 +3426,20 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] (1, 2, z) [(1, 2, z)] (1, 2, z) [(1, 2, z)]" } }
 ```
 
+```yaml case
+name: a point written from an extend's coordinates, swapped, passes a drag back to the source, and a drag of either reaches all three
+doenetML: |
+    <graph><point name="p1">(1,2)</point></graph>
+    <graph><point name="p2" extend="$p1"/></graph>
+    <graph><point name="p3">(<math extend="$p2.y"/>,<math extend="$p2.x"/>)</point></graph>
+expect: { renders: { p1: { coords: [1, 2] }, p2: { coords: [1, 2] }, p3: { coords: [2, 1] } } }
+steps:
+    - { do: drag, name: p1, to: [-3, 5], expect: { renders: { p1: { coords: [-3, 5] }, p2: { coords: [-3, 5] }, p3: { coords: [5, -3] } } } }
+    - { do: drag, name: p2, to: [6, -9], expect: { renders: { p1: { coords: [6, -9] }, p2: { coords: [6, -9] }, p3: { coords: [-9, 6] } } } }
+    - { do: drag, name: p3, to: [-2, -7], expect: { renders: { p1: { coords: [-7, -2] }, p2: { coords: [-7, -2] }, p3: { coords: [-2, -7] } } } }
+    - { do: reload, expect: { renders: { p1: { coords: [-7, -2] }, p2: { coords: [-7, -2] }, p3: { coords: [-2, -7] } } } }
+```
+
 ### INTERACTION-2.2: what doesn't run backward snaps back
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,

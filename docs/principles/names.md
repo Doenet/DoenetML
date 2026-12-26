@@ -506,6 +506,79 @@ expect: { shows: "(1, 0), (2, 0) 2" }
 ```
 
 ```yaml case
+name: a child whose name is also a property's is what its name reaches, in the paragraph, its extend and its copy, bare as on a tag
+doenetML: |
+    <p name="a"><text name="hidden">one</text> <text name="fixed">two</text></p><p name="b" extend="$a"/><p name="c" copy="$a"/>
+    <p name="q">$a.hidden $a.fixed|$b.hidden $b.fixed|$c.hidden $c.fixed</p>
+    <p name="r"><text extend="$a.hidden"/>|<text extend="$b.hidden"/>|<text extend="$c.hidden"/></p>
+expect: { showsOf: [{ name: q, shows: "one two|one two|one two" }, { name: r, shows: "one|one|one" }] }
+expectedFailures:
+    js:
+        ref: "#4895"
+        reason: "through an extend or a copy, a bare reference reads a child's name that is also a property's as naming nothing"
+        fails:
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: a point extending the entry of a collect an input picks, and an extend of its graph, move the collected point the input picks
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <graph name="g1"><point name="A">(1,2)</point><point name="B">(3,4)</point></graph>
+    <graph><collect name="col" componentType="point" from="$g1"/></graph>
+    <graph name="g2"><point name="C" extend="$col[$n]"/></graph>
+    <graph name="g3" extend="$g2"/>
+    <p name="p"><group name="x"><math extend="$col[$n].x"/></group>|<group extend="$x"/></p>
+expect: { showsOf: [{ name: p, shows: "1|1" }], renders: { g2.C: { coords: [1, 2] }, g3.C: { coords: [1, 2] } } }
+steps:
+    - { do: drag, name: g2.C, to: [9, -5], expect: { showsOf: [{ name: p, shows: "9|9" }], renders: { A: { coords: [9, -5] }, B: { coords: [3, 4] }, g3.C: { coords: [9, -5] } } } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "3|3" }], renders: { g2.C: { coords: [3, 4] }, g3.C: { coords: [3, 4] } } } }
+    - { do: drag, name: g3.C, to: [0, 8], expect: { showsOf: [{ name: p, shows: "0|0" }], renders: { A: { coords: [9, -5] }, B: { coords: [0, 8] }, g2.C: { coords: [0, 8] } } } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "＿|＿" }], renders: { A: { coords: [9, -5] }, B: { coords: [0, 8] } }, diagnostics: [{ level: info, marks: '<point name="C" extend="$col[$n]"/>' }, { level: info, marks: '<math extend="$col[$n].x"/>' }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "9|9" }], renders: { g2.C: { coords: [9, -5] }, g3.C: { coords: [9, -5] } } } }
+expectedFailures:
+    cells:
+        ref: "#4422, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a point extending an indexed entry of a collect isn't made, and the info at an index from an input is decided at compile and stays"
+        fails:
+            - 'after the load: renders g2.C: it is'
+            - 'after the load: renders g3.C: it is'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"C\" extend=\"$col[$n]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$col[$n].x\"/>"'
+            - 'after step 1 (drag): Error: no drag for a <_error>'
+```
+
+```yaml case
+name: two indices from inputs, into a collect and into the coordinates of the point picked, are followed by a tag in a group and by the group's extend
+doenetML: |
+    <mathInput name="m" prefill="1"/><mathInput name="n" prefill="1"/>
+    <graph name="g1"><point name="A">(1,2)</point><point name="B">(3,4)</point></graph>
+    <setup><collect name="col" componentType="point" from="$g1"/></setup>
+    <p name="p"><group name="x"><math extend="$col[$m].xs[$n]"/></group>|<group extend="$x"/></p>
+expect: { showsOf: [{ name: p, shows: "1|1" }] }
+steps:
+    - { do: drag, name: A, to: [9, -5], expect: { showsOf: [{ name: p, shows: "9|9" }] } }
+    - { do: typeMath, name: m, value: "2", expect: { showsOf: [{ name: p, shows: "3|3" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "4|4" }] } }
+    - { do: drag, name: B, to: [0, 8], expect: { showsOf: [{ name: p, shows: "8|8" }] } }
+    - { do: typeMath, name: m, value: "3", expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$col[$m].xs[$n]"/>' }] } }
+    - { do: typeMath, name: m, value: "1", expect: { showsOf: [{ name: p, shows: "-5|-5" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$col[$m].xs[$n]"/>' }] } }
+    - { do: typeMath, name: n, value: "", expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$col[$m].xs[$n]"/>' }] } }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past a point's coordinates has no info"
+        fails:
+            - 'after step 7 (typeMath): no info at "<math extend=\"$col[$m].xs[$n]\"/>"'
+    cells:
+        ref: "#4901"
+        reason: "a tag made from a coordinate, by an input, of the entry of a collect an input picks is refused, and the document with it in an extended group doesn't load"
+        fails:
+            - 'does not load: Error: ''$col.xs'' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed'
+```
+
+```yaml case
 # Pinning: as decided on #3792, an index in a template that names nothing in some iterations only is a
 # blank there with no diagnostic, since the reference names something in the others; both cores agree.
 name: in a repeat, an index into a scalar value is a blank in that iteration

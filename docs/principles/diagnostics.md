@@ -2885,6 +2885,22 @@ expectedFailures:
             - "after the load: q shows"
 ```
 
+```yaml case
+name: a reference that names nothing, in a paragraph, a text, a math and a boolean, is an error at each reference
+doenetML: |
+    <p name="p">a $invalid b <text>or $invisible in text</text>.</p>
+    <p name="q">c <math>$bad + $nothing</math></p>
+    <p name="r">d <boolean>not ($missing = x)</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "a ⟦e0104⟧ b or ＿ in text ⟦e0104⟧." }, { name: q, shows: "c ＿ + ＿ ⟦e0104⟧⟦e0104⟧" }, { name: r, shows: "d true ⟦e0104⟧" }]
+    diagnostics:
+        - { level: error, marks: $invalid, code: doenet-e0104 }
+        - { level: error, marks: $invisible, code: doenet-e0104 }
+        - { level: error, marks: $bad, code: doenet-e0104 }
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+        - { level: error, marks: $missing, code: doenet-e0104 }
+```
+
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
@@ -3622,6 +3638,124 @@ expectedFailures:
             - "after step 4 (load): p shows"
             - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
             - 'after step 4 (load): unexpected warning doenet-w0181 at "$c[3]": `$c[3]`: the `<collect>` has only 2 items.'
+```
+
+```yaml case
+name: a graph made from a reference that names nothing is a blank with its box after it, whatever is written in it, and a name in it is missing
+doenetML: <graph extend="$nothing"><point name="P">(1,2)</point></graph><p name="p">[<math extend="$P"/>]</p>
+expect:
+    shows: ＿ ⟦e0104⟧ [＿]
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the error box is alone, with no blank before it"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#4900"
+        reason: "the graph is made with what is written in it, and the reference is a warning"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: an index into a line's points that names nothing, alone or with a name after it, and a point's property after the line's points or a list made from them, are errors, before and after the line is dragged
+doenetML: |
+    <graph><line name="l" through="(7,8) (9,10)"/></graph><setup><list name="pl" extend="$l.points"/></setup>
+    <p name="p">$l.points[0][1]|$l.points[1][0]|$l.points[1][3]|$l.points[3][1]|$l.points[1].xs[3]|$l.points[1].xs[3].latex|$l.points[3].bad|$l.points[3].xs[1]|$l.points[1].bad.latex</p>
+    <p name="q">$pl.coords|$pl.x|$pl.bad|$pl.xs[1]|$l.points.coords.latex|$l.points.x.latex|$l.points.bad.latex|$l.points.xs[1].latex</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics: &errors
+        - { level: error, marks: "$l.points[0][1]" }
+        - { level: error, marks: "$l.points[1][0]" }
+        - { level: error, marks: "$l.points[1][3]" }
+        - { level: error, marks: "$l.points[3][1]" }
+        - { level: error, marks: "$l.points[1].xs[3]" }
+        - { level: error, marks: "$l.points[1].xs[3].latex" }
+        - { level: error, marks: "$l.points[3].bad" }
+        - { level: error, marks: "$l.points[3].xs[1]" }
+        - { level: error, marks: "$l.points[1].bad.latex" }
+        - { level: error, marks: "$pl.coords" }
+        - { level: error, marks: "$pl.x" }
+        - { level: error, marks: "$pl.bad" }
+        - { level: error, marks: "$pl.xs[1]" }
+        - { level: error, marks: "$l.points.coords.latex" }
+        - { level: error, marks: "$l.points.x.latex" }
+        - { level: error, marks: "$l.points.bad.latex" }
+        - { level: error, marks: "$l.points.xs[1].latex" }
+steps:
+    - do: drag
+      name: l
+      to: [[9, 11], [11, 13]]
+      expect:
+          showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+          diagnostics: *errors
+expectedFailures:
+    js:
+        ref: "#2674, #2852"
+        reason: "each is a warning, or an info, and a blank, except a name or an index after the list"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "$l.points[0][1]"'
+            - 'after the load: no error at "$l.points[1][0]"'
+            - 'after the load: no error at "$l.points[1][3]"'
+            - 'after the load: no error at "$l.points[3][1]"'
+            - 'after the load: no error at "$l.points[1].xs[3]"'
+            - 'after the load: no error at "$l.points[1].xs[3].latex"'
+            - 'after the load: no error at "$l.points[3].bad"'
+            - 'after the load: no error at "$l.points[3].xs[1]"'
+            - 'after the load: no error at "$l.points[1].bad.latex"'
+            - 'after the load: no error at "$l.points.coords.latex"'
+            - 'after the load: no error at "$l.points.x.latex"'
+            - 'after the load: no error at "$l.points.bad.latex"'
+            - 'after the load: no error at "$l.points.xs[1].latex"'
+            - 'after the load: unexpected warning doenet-w0200 at "$l.points.coords.latex"'
+            - 'after the load: unexpected warning doenet-w0200 at "$l.points.x.latex"'
+            - 'after the load: unexpected warning doenet-w0200 at "$l.points.bad.latex"'
+            - 'after the load: unexpected warning doenet-w0200 at "$l.points.xs[1].latex"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l.points[3].bad"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l.points[1].bad.latex"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l.points[0][1]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l.points[1][0]"'
+            - 'after step 1 (drag): p shows'
+            - 'after step 1 (drag): q shows'
+            - 'after step 1 (drag): no error at "$l.points[0][1]"'
+            - 'after step 1 (drag): no error at "$l.points[1][0]"'
+            - 'after step 1 (drag): no error at "$l.points[1][3]"'
+            - 'after step 1 (drag): no error at "$l.points[3][1]"'
+            - 'after step 1 (drag): no error at "$l.points[1].xs[3]"'
+            - 'after step 1 (drag): no error at "$l.points[1].xs[3].latex"'
+            - 'after step 1 (drag): no error at "$l.points[3].bad"'
+            - 'after step 1 (drag): no error at "$l.points[3].xs[1]"'
+            - 'after step 1 (drag): no error at "$l.points[1].bad.latex"'
+            - 'after step 1 (drag): no error at "$l.points.coords.latex"'
+            - 'after step 1 (drag): no error at "$l.points.x.latex"'
+            - 'after step 1 (drag): no error at "$l.points.bad.latex"'
+            - 'after step 1 (drag): no error at "$l.points.xs[1].latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0200 at "$l.points.coords.latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0200 at "$l.points.x.latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0200 at "$l.points.bad.latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0200 at "$l.points.xs[1].latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[3].bad"'
+            - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[1].bad.latex"'
+            - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[0][1]"'
+            - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[1][0]"'
+    cells:
+        ref: "#3075"
+        reason: "an index past a point's coordinates is a blank with no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$l.points[1][3]"'
+            - 'after the load: no error at "$l.points[1].xs[3]"'
+            - 'after the load: no error at "$l.points[1].xs[3].latex"'
+            - 'after step 1 (drag): p shows'
+            - 'after step 1 (drag): no error at "$l.points[1][3]"'
+            - 'after step 1 (drag): no error at "$l.points[1].xs[3]"'
+            - 'after step 1 (drag): no error at "$l.points[1].xs[3].latex"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning

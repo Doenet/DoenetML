@@ -800,6 +800,34 @@ steps:
       expect: { shows: "[3] |«a», |«b», |«c»" }
 ```
 
+```yaml case
+name: a math made from a point of an iteration, in an m, is blank while the iteration is withheld, and comes back where the point was dragged
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <graph><repeatForSequence name="r" from="1" to="$n" valueName="i"><point name="A">(<number copy="$i"/>,1)</point></repeatForSequence></graph>
+    <p name="p"><m>A_1 = <math extend="$r[1].A" displayDigits="3"/></m>|<m>A_2 = <math extend="$r[2].A" displayDigits="3"/></m></p>
+expect: { showsOf: [{ name: p, shows: "A_1 = ＿|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[1].A" displayDigits="3"/>' }, { level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }] }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "A_1 = (1, 1)|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }] } }
+    - { do: drag, name: "r[1].A", to: [-3, 7], expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "A_1 = ＿|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[1].A" displayDigits="3"/>' }, { level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = (2, 1)" }] } }
+    - { do: drag, name: "r[2].A", to: [5, 9], expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = (5, 9)" }] } }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index past an end that can change is decided at compile and stays; the case expects it to go"
+        fails:
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
+            - 'after step 2 (drag): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
+            - 'after step 6 (drag): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
+            - 'after step 6 (drag): unexpected info doenet-i0054 at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
+```
+
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load
 
 **Rule.** The items of a `for` are found as a `<sort>`'s are (LISTS-2.5): literal text is cut into
