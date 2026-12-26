@@ -83,7 +83,8 @@ expectedFailures:
 
 - **A term that becomes 0**: not stated. `<setSmallToZero threshold="0.1">0.05 x + 0.2</setSmallToZero>`
   is `0.2` on the JavaScript core, the zero term dropped, and `0 x + 0.2` on the cells core. Each
-  core gives what it gives for any expression: `x + 10^(-20) y + 3` is `x + 3`, or `x + 0 y + 3`.
+  core does the same in any expression: `x + 10^(-20) y + 3` is `x + 3` on the JavaScript core and
+  `x + 0 y + 3` on the cells core.
 - **Writing back**: not stated. An input bound to a setSmallToZero, typed `0.002` with threshold
   `0.01`, writes `0.002` to its source on the JavaScript core, so the setSmallToZero and the input
   show `0`; the cells core refuses the change. Applied twice it gives what it gave once, as the

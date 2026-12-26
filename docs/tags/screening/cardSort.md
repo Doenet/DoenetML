@@ -59,7 +59,9 @@ markup on `an element's id in the page's markup`.
 
 ## [`utils/cardSort.test.ts`](../../../packages/doenetml-worker-javascript/src/test/utils/cardSort.test.ts)
 
-Every test here calls the grading function directly and is tagged `internal` on its `describe`, which isn't read. A test that checks what a reader earns or sees is sorted by that; inputs no document can give are the JavaScript core's internals.
+Every test here calls the grading function directly and is tagged `internal` on its `describe`,
+which isn't read. A test that checks what a reader earns or sees is sorted by that; inputs no
+document can give are the JavaScript core's internals.
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |

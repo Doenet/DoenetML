@@ -305,8 +305,8 @@ expectedFailures:
   core marks the whole problem for each. The cells core marks an empty block at the block, a nested
   `<anyOrder>` at the problem (the JavaScript core at the outer `<anyOrder>`), and gives no warning
   for an `indent` past `maxIndent`, for two blocks with the same content, or for a long block in a
-  horizontal problem (#4928). A distractor in an `<anyOrder>` and an
-  `<anyOrder>` of one block are marked at the problem on both. No case checks these six.
+  horizontal problem (#4928). A distractor in an `<anyOrder>` and an `<anyOrder>` of one block are
+  marked at the problem on both. No case checks these six.
 - **A problem with no short description and no label**: not stated. DIAGNOSTICS-1.3 doesn't list a
   `<parsons>`. The JavaScript core reports one (`doenet-a0003`, at `<parsons`), the cells core
   doesn't.

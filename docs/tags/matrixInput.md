@@ -27,10 +27,11 @@ is stated by the principles; a statement here names the principle:
 No step of a case types into a matrix input's box yet (the format feature
 `a step for <matrixInput>`), so the cases fill its boxes by `prefill`, by what it is bound to, and
 by `numRows`, `numColumns` and `defaultEntry`. The size controls, the buttons that add or remove a
-row or a column, set `numRows` or `numColumns`, as an `<updateValue>` of `$mi.numRows` does, and
-the cases resize the input that way. A result reads as the principle cases do: `shows` is what the
-document shows, where a matrix input is `[]`, since it draws nothing `shows` reads, and its value
-is shown as a matrix, `\begin{bmatrix} a & b \end{bmatrix}`, a blank as `＿`.
+row or a column, set `numRows` or `numColumns`, as an `<updateValue>` of `$mi.numRows` does
+(whether they also mark `valueChanged` is an open item), and the cases resize the input that way.
+A result reads as the principle cases do: `shows` is what the document shows, where a matrix input
+is `[]`, since it draws nothing `shows` reads, and its value is shown as a matrix,
+`\begin{bmatrix} a & b \end{bmatrix}`, a blank as `＿`.
 
 ## The value
 
@@ -381,11 +382,11 @@ steps:
 **Statement.** A matrix input bound to a math (INTERACTION-1.1), by `bindValueTo` or a reference
 child, shows the math's entries as a prefill would be shown: a matrix as it is, a tuple or a
 vector as a column, its transpose as a row, anything else in one box. Its size is the math's:
-`numRows`, `numColumns` and `prefill` aren't used. It follows the math as it
-changes. Adding or removing a row or a column changes the math's size, as a math takes a value of
-another size (INTERACTION-1.6): a tuple stays a tuple while it has one column, its transpose while
-it has one row, and becomes a matrix otherwise, a new entry blank when `defaultEntry` isn't written. A matrix input bound to another
-one resizes that one.
+`numRows`, `numColumns` and `prefill` aren't used. It follows the math as it changes. Adding or
+removing a row or a column changes the math's size, as a math takes a value of another size
+(INTERACTION-1.6): a tuple stays a tuple while it has one column, its transpose while it has one
+row, and becomes a matrix otherwise, a new entry blank when `defaultEntry` isn't written. A matrix
+input bound to another one resizes that one.
 
 ```yaml case
 name: bound to a math input, its boxes are the tuple's entries, and a resize makes the tuple longer or a matrix
@@ -1025,7 +1026,7 @@ expect:
 
 ## Errors
 
-### matrixInput.size-attribute: a size that isn't a whole number is an error at the attribute
+### matrixInput.size-attribute: a size that is no number, or negative, is an error at the attribute
 
 **Statement.** `numRows` or `numColumns` written as text that isn't a number, or as a negative
 number, is an error at the attribute: the input is made as if it weren't written, and an error box
@@ -1071,8 +1072,10 @@ expectedFailures:
 - **Typing into a box**, its `immediateValue` before the entry and `valueChanged` after it: not
   checked; no step types into a matrix input's box (`a step for <matrixInput>`).
 - **Whether the reader's own resize marks `valueChanged`**: not stated. The size controls set
-  `numRows` or `numColumns`, which is not typing in a box; the JavaScript core marks
-  `valueChanged` and `immediateValueChanged` at any resize, an `<updateValue>`'s too.
+  `numRows` or `numColumns`, which is not typing in a box. Both cores mark `valueChanged` and
+  `immediateValueChanged` when the size controls add a row or a column. At an `<updateValue>` of
+  its size the JavaScript core marks both too, and the cells core neither, as
+  matrixInput.properties states (#3631). No step of a case uses the size controls.
 - **Whether a resize of a matrix input bound to a `<vector>` or a `<matrix>` is reported**: not
   stated. What it shows is stated (matrixInput.bound-fixed-size). With
   `<vector name="v">(5,6)</vector><matrixInput name="mv" bindValueTo="$v"/>`, setting
@@ -1097,4 +1100,6 @@ expectedFailures:
 - **`padZeros` and `avoidScientificNotation`** on its value: not stated. With
   `prefill="0.0000000007"`, the JavaScript core shows `0.0000000007000000000`, the cells core
   `0.000000000700`.
+- **A size that isn't a whole number**: not stated. Both cores round it, with no diagnostic:
+  `numRows="2.5"` is `3` and `numColumns="1.4"` is `1`.
 - **`minComponentWidth`**, the least width of each box: not stated.
