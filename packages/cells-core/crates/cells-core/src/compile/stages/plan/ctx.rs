@@ -3587,22 +3587,8 @@ impl<'a> PlanCtx<'_, 'a> {
         } else {
             nodes
         };
-        let Some(a) = d.attr(node, "referencesAreFunctionSymbols") else {
-            return Vec::new();
-        };
-        let listed: Vec<String> = d
-            .attr_children(a)
-            .iter()
-            .filter(|&&n| d.kind(n) == NodeKind::Macro)
-            .map(|&n| spell_math(d, &[n]))
-            .collect();
-        spliced(d, nodes)
-            .iter()
-            .filter(|&&n| d.kind(n) == NodeKind::Macro)
-            .enumerate()
-            .filter(|&(_, &n)| listed.contains(&spell_math(d, &[n])))
-            .map(|(i, _)| i as u32)
-            .collect()
+        d.attr(node, "referencesAreFunctionSymbols")
+            .map_or_else(Vec::new, |a| self.p.rd.references_listed(a, nodes))
     }
 
     /// The text attribute `name` holds as it reads the element's math
@@ -6776,6 +6762,10 @@ impl<'a> PlanCtx<'_, 'a> {
                     plans, opts: None, ..
                 } if plans.is_empty() => Some(text.spell(self.p.rd.dast)),
                 SymText::Spelled(text) => Some(text.clone()),
+                // Read with settings, a number is one still: `3` with
+                // `splitSymbols="false"`, not `2E3` read as 2000.
+                text if text.plans().is_empty() => Some(text.spell(self.p.rd.dast))
+                    .filter(|t| crate::compile::ir::expr::number_as_math(t.trim()).is_some()),
                 _ => None,
             },
             _ => None,
