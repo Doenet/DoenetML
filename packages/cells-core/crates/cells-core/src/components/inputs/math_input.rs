@@ -1622,6 +1622,12 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         let number = typed.map_or(crate::program::MISSING, crate::sym::engine::real_number);
         if typed.is_none() || !number.is_nan() {
             out.push(view.request(at.value, number));
+        }
+        // The number it shows, entered again, triggers nothing
+        // (ACTIONS-1.1); one refused is an entry, as in any math input.
+        if number == over {
+            out.truncate(1);
+        } else {
             out.push(view.request(at.valueChanged, 1.0));
         }
         return out;
@@ -1633,15 +1639,13 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     // An entry equal to the value changes nothing, but is an entry: an
     // input following its prefill (one whose `prefill` is planned) follows
     // it no more (INTERACTION-1.8), as the write lands in what it holds
-    // (`VecOp::Follow`). Any other has nothing to do, and triggers nothing.
+    // (`VecOp::Follow`). Any other's edit is done with, and triggers nothing.
     if edit.to_bits() == expr.to_bits() {
-        if view.value(at.prefill).is_nan() {
-            return Vec::new();
+        let mut out = vec![view.request(at.immediateBase, NO_EDIT)];
+        if !view.value(at.prefill).is_nan() {
+            out.push(view.request(at.expr, edit));
         }
-        return vec![
-            view.request(at.expr, edit),
-            view.request(at.immediateBase, NO_EDIT),
-        ];
+        return out;
     }
     // The edit is done with: its base is `NO_EDIT`, which no value is (as at
     // load), so `immediateValue` is `expr` again: the edit where the
