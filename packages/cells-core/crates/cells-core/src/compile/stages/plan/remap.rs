@@ -258,6 +258,10 @@ impl<'a> Remap<'a> {
                 let q = self.reference(ar, p);
                 (q != p).then_some(SymText::Leaf(q))
             }
+            SymText::Piece(p) => {
+                let q = self.reference(ar, p);
+                (q != p).then_some(SymText::Piece(q))
+            }
             SymText::Spelled(text) => self.spelled(ar, &text).map(SymText::Spelled),
             SymText::SpelledAs(text, opts) => self
                 .spelled(ar, &text)

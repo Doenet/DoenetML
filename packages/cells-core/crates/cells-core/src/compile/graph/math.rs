@@ -321,6 +321,8 @@ impl<'c> Stamp<'c> {
             math,
             shaped,
             blank: false,
+            lone: matches!(self.c.plans.arena.get(id), Expr::Cell(_))
+                && !matches!(self.c.plans.sym_text.get(&id), Some(SymText::Piece(_))),
         });
         Def::op(GraphOp::Template(template), leaves)
     }
@@ -782,6 +784,7 @@ impl<'c> Stamp<'c> {
             math,
             shaped,
             blank: value.is_some(),
+            lone: false,
         });
         Def::op(GraphOp::Template(template), leaves)
     }

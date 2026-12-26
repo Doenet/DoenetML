@@ -716,7 +716,7 @@ impl Planning<'_> {
         let p = match source {
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => *p,
             Source::Flow(Flow::SymExpr(id, Post::None)) => match self.ar.sym_text.get(id)? {
-                SymText::Leaf(p) => *p,
+                SymText::Piece(p) => *p,
                 _ => return None,
             },
             _ => return None,
@@ -781,7 +781,7 @@ impl Planning<'_> {
             return Source::reference(p);
         }
         let id = self.ar.arena.push(Expr::Cell(p));
-        self.ar.sym_text.insert(id, SymText::Leaf(p));
+        self.ar.sym_text.insert(id, SymText::Piece(p));
         Source::sym_expr(id, Post::None)
     }
 
