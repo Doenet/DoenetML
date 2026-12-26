@@ -382,12 +382,14 @@ fn common(name: &str) -> Option<PropType> {
     let sorted = SORTED.get_or_init(|| {
         let mut v = COMMON.to_vec();
         // The first of a name, as `find` read it.
-        v.order_by_key(|&(n, _)| n);
+        // By length first, which settles most comparisons of the search
+        // without reading the names.
+        v.order_by_key(|&(n, _)| (n.len(), n));
         v.dedup_by_key(|&mut (n, _)| n);
         v
     });
     sorted
-        .binary_search_by(|&(n, _)| n.cmp(name))
+        .binary_search_by(|&(n, _)| n.len().cmp(&name.len()).then_with(|| n.cmp(name)))
         .ok()
         .map(|i| sorted[i].1)
 }
@@ -1403,24 +1405,6 @@ impl ComponentType {
             Case => &[("active", Is(Boolean))],
             AddedChildren => &[("numAdded", Is(Integer))],
             CaseCondition => &[("conditionSatisfied", Is(Boolean))],
-            RepeatForSequence => &[
-                ("from", Is(Number)),
-                ("to", Is(Number)),
-                ("step", Is(Number)),
-                ("nineSteps", Is(Number)),
-                ("tenth", Is(Number)),
-                ("maxNumber", Is(Integer)),
-                ("span", Is(Number)),
-                ("spanSteps", Is(Number)),
-                ("spanStepsEps", Is(Number)),
-                ("lengthFromTo", Is(Integer)),
-                ("lengthLess1", Is(Number)),
-                ("lengthRounded", Is(Integer)),
-                ("lengthNonNeg", Is(Integer)),
-                ("lengthUpToMax", Is(Integer)),
-                ("values", Is(Math)),
-                ("products", Is(Math)),
-            ],
             FunctionIterates => &[
                 ("numIterates", Is(Integer)),
                 ("numIteratesRounded", Is(Integer)),
@@ -1443,7 +1427,9 @@ impl ComponentType {
             StructuralSequence
             | StructuralLetterSequence
             | StructuralMathSequence
-            | RepeatForStructuralSequence => &[
+            | RepeatForSequence
+            | RepeatForLetterSequence
+            | RepeatForMathSequence => &[
                 // Numbers, letters or maths, by its `type` (ADR 0074).
                 ("from", ByElement),
                 ("step", ByElement),
@@ -1458,8 +1444,10 @@ impl ComponentType {
                 ("exclude9", ByElement),
                 ("exclude10", ByElement),
                 ("lowercase", Is(Boolean)),
-                // The list of its iterations' values, as a repeat's (#4176).
+                // The list of its iterations' values, as a repeat's (#4176),
+                // and of their products.
                 ("values", Is(Math)),
+                ("products", Is(Math)),
             ],
             SelectFromSequence => &[("value", ByElement)],
             // The order its items are shown in (ADR 0053).

@@ -912,6 +912,13 @@ impl Document {
                 .collect();
             let mut first = true;
             for (k, entry) in entries.chunks(shape.width().max(1)).take(live).enumerate() {
+                // A hidden entry is skipped, whatever hides it (LISTS-1.5).
+                if rows
+                    .get(k)
+                    .is_some_and(|&row| crate::view::read::hides(self, row))
+                {
+                    continue;
+                }
                 let cell = entry[0];
                 let v = self.cells[cell.index()];
                 let display = || self.display_settings(rows.get(k).copied().unwrap_or(c)).0;

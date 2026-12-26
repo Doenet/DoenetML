@@ -1,5 +1,5 @@
 a case tells whether its condition holds, shown or not: cells 48 · essential 7 · constant 15 · instrs 26 · components 8
-a case's condition is told in each iteration, and in a copy of what holds it: cells 92 · essential 9 · constant 54 · instrs 29 · components 20
+a case's condition is told in each iteration, and in a copy of what holds it: cells 79 · essential 9 · constant 41 · instrs 29 · components 20
 a case's name alone is still an unknown reference: cells 37 · essential 7 · constant 16 · instrs 14 · components 8
 an else has no condition to tell: cells 18 · essential 0 · constant 18 · instrs 0 · components 6
 a name two branches share is neither's: cells 18 · essential 0 · constant 18 · instrs 0 · components 6

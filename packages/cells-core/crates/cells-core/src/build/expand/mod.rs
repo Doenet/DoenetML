@@ -3293,7 +3293,7 @@ impl<'c> Builder<'c> {
         // the type it names, not the root's that stands in (#3811).
         self.place_early(referent)?;
         let rk = self.components.component_type[referent.index()];
-        if rk != component_type {
+        if !rk.same_tag_as(component_type) {
             return Err(Error::ExtendTypeMismatch {
                 referent: self.compiled.ref_written(p),
                 referent_type: rk.tag().into(),
