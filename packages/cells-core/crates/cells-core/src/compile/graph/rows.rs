@@ -112,7 +112,7 @@ impl<'c> Stamp<'c> {
             if self.component_type(of) != ty {
                 continue;
             }
-            if let Some(pi) = ty.style_prop() {
+            for pi in ty.row_settings() {
                 let (s, from) = (self.slot(row, pi), self.slot(of, pi));
                 self.set(s, Def::Alias(from));
             }
@@ -272,6 +272,8 @@ impl<'c> Stamp<'c> {
                     } else {
                         Def::Const(Known::of(2.0))
                     }
+                } else if let Some(v) = row.point_row_default(pi) {
+                    Def::Const(Known::of(v))
                 } else {
                     Def::Alias(self.missing())
                 };

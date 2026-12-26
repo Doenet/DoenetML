@@ -298,6 +298,13 @@ pub(crate) fn entry_ports(
                 let message = ctx.boolean_as_number(*q);
                 ctx.type_mix(Some(*q), &message)
             }
+            // A point is its coordinates, a tuple.
+            ListEntry::Ref(_)
+                if ctx.entry_kind(entry) == Some(ValueKind::Point)
+                    && let Some(id) = ctx.entry_math(entry) =>
+            {
+                Source::Flow(Flow::MathEntry(id))
+            }
             ListEntry::Ref(q) => Source::reference(*q),
             other => {
                 let id = ctx

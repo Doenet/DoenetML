@@ -141,7 +141,7 @@ spec! {
                   <mathInput name="mi" bindValueTo="$n[2]"><label>m</label></mathInput>"#;
         expect {
             "s.numbers" = [2, 3], "s.numComponents" = 2,
-            "n.numbers" = [4, 5, 6], "own.numComponents" = 1, "own.number1" = 7,
+            "n.numbers" = [4, 5, 6], "own.numbers" = [2, 3, 7],
         }
         request { "mi.value" = 9 }
         expect { "l.numbers" = [4, 9, 6] }
@@ -171,5 +171,14 @@ spec! {
         expect {
             "c.value" = 3, "undo.numbers" = [3, 8, 1], "sorted.numbers" = [1, 3, 5, 8, 9],
         }
+    }
+
+    // Before its own entries (REFERENCES-1.6, REFERENCES-1.9).
+    case "a list made from a property that lists adds to its entries" {
+        doenet r#"<matrix name="A">(1,2,3) (4,5,6)</matrix><list name="m" extend="$A.matrixSize"/>
+                  <list name="n" extend="$m">9</list><list name="o" extend="$A.matrixSize">9</list>
+                  <list name="p" extend="$m" maxNumber="1"/>
+                  <text name="t">$n; $o; $o[3]; $p; $n.numItems, $o.numItems, $p.numItems</text>"#;
+        expect { "t.value" = "1, 1, 9; 1, 1, 9; 9; 1; 3, 3, 1" }
     }
 }

@@ -593,6 +593,17 @@ impl<'a> Planning<'a> {
                 props
             }
             Some(ExtendValue::Expr(_)) => self.extended_expr(t, e, p)?,
+            // The points of a list the source counts, as those of one
+            // written with the reference: every reader finds them there. So
+            // are those of one with entries or a `maxNumber` of its own,
+            // refused where only a value says how many the source has.
+            Some(ExtendValue::List)
+                if matches!(self.rd.array_items_of_plan(&self.ar, t, p), Ok(Some(_)))
+                    || self.adds_or_cuts_entries(t, e) =>
+            {
+                self.count_known(t, p)?;
+                return self.plan_extend_prop_as_children(t, e, p);
+            }
             // Its points are the list's, synthesized when built; its own
             // props are none.
             Some(ExtendValue::List) => {
@@ -842,12 +853,39 @@ impl<'a> Planning<'a> {
         self.plan_prop_as_children(t, e, p).map(|_| ())
     }
 
-    /// [`Self::plan_extend_prop_as_children`], giving the references to
-    /// the parts of a combined prop it made its entries (none for one
-    /// reference child).
-    fn plan_prop_as_children(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Vec<RefId>> {
-        let component_type = self.rd.own_row(t, e).component_type;
-        let kind = component_type.def().children.kind;
+    /// An error where prop `p` of template `t`, which a list of points that
+    /// adds entries or cuts them stands on, is points only a value counts.
+    fn count_known(&self, t: TemplateId, p: RefId) -> Result<()> {
+        match self.rd.array_items_of_plan(&self.ar, t, p) {
+            Ok(Some(_)) => Ok(()),
+            _ => Err(Error::Unsupported(format!(
+                "entries or a `maxNumber` on a list extending '${}', whose length a value gives",
+                self.ar.ref_display(self.rd.dast, p)
+            ))),
+        }
+    }
+
+    /// Whether list `e` of template `t` writes entries or a `maxNumber`.
+    pub(super) fn adds_or_cuts_entries(&self, t: TemplateId, e: ElemId) -> bool {
+        let node = self.rd.own_row(t, e).node;
+        node != NodeId::NONE
+            && (self.rd.dast.attr_peek(node, "maxNumber").is_some() || self.writes_content(node))
+    }
+
+    /// `record`, element `e`'s of template `t`, with what prop `p`, which it
+    /// extends, gives as its children, of kind `kind`: before the entries it
+    /// writes, where it is a list (REFERENCES-1.6, REFERENCES-1.9), else
+    /// where it writes none. With the references to the parts of a combined
+    /// prop made its entries (none for one reference child).
+    fn with_extended_prop(
+        &mut self,
+        (t, e): (TemplateId, ElemId),
+        p: RefId,
+        kind: ChildrenKind,
+        record: record::Record,
+    ) -> Option<(record::Record, Vec<RefId>)> {
+        let adds = self.rd.own_row(t, e).component_type.lists_entries()
+            && self.rd.module_attr(&self.ar, t, e).is_none();
         // A combined prop of a list (`$A.matrixSize`, `$v.displacement`)
         // is a fixed sequence of cells: an entry each, each a reference to
         // its part.
@@ -862,27 +900,46 @@ impl<'a> Planning<'a> {
         {
             parts.truncate(n);
         }
+        if parts.is_empty() {
+            let node = self.ar.refs[p.index()].node;
+            let record = match kind {
+                ChildrenKind::List if adds => {
+                    record.with_entries_first(vec![record::ListPiece::Reference(p)])
+                }
+                _ => record.given_child_reference(p, node, kind)?,
+            };
+            return Some((record, Vec::new()));
+        }
+        let mut made = Vec::new();
+        let pieces = parts
+            .into_iter()
+            .map(|pi| {
+                let mut part = self.ar.refs[p.index()].clone();
+                let rp = part.prop.expect("a combined prop");
+                part.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(pi.into()))));
+                let q = self.ar.push_ref(part);
+                made.push(q);
+                record::ListPiece::Reference(q)
+            })
+            .collect();
+        let record = match adds {
+            true => record.with_entries_first(pieces),
+            false => record.given_children(pieces),
+        };
+        Some((record, made))
+    }
+
+    /// [`Self::plan_extend_prop_as_children`], giving the references to
+    /// the parts of a combined prop it made its entries (none for one
+    /// reference child).
+    fn plan_prop_as_children(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Vec<RefId>> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let kind = component_type.def().children.kind;
         let record = self.parsed.record(t, e)?;
         let writes = record.child_math().is_some();
-        let mut made = Vec::new();
-        let record = if parts.is_empty() {
-            record.given_child_reference(p, self.ar.refs[p.index()].node, kind)
-        } else {
-            let pieces = parts
-                .into_iter()
-                .map(|pi| {
-                    let mut part = self.ar.refs[p.index()].clone();
-                    let rp = part.prop.expect("a combined prop");
-                    part.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(pi.into()))));
-                    let q = self.ar.push_ref(part);
-                    made.push(q);
-                    record::ListPiece::Reference(q)
-                })
-                .collect();
-            Some(record.given_children(pieces))
-        };
-        let mut record =
-            record.ok_or_else(|| Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p)))?;
+        let (mut record, made) = self
+            .with_extended_prop((t, e), p, kind, record)
+            .ok_or_else(|| Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p)))?;
         // The symbol its source is written in is its own, where it writes
         // none: an extend of an input in `t` is in `t`.
         if let Some(q) = self.symbol_of_extended(p)
@@ -2048,6 +2105,23 @@ impl<'a> Planning<'a> {
             // A referent whose record did not parse is boxed by its
             // own error; the copy is boxed as its reader (ADR 0027).
             let mut theirs = self.parsed.record(rt, re).map_err(|_| boxed(self))?;
+            // A list made from a property holds its entries, then its own.
+            let row = self.rd.own_row(rt, re);
+            if row.component_type.lists_entries()
+                && row.component_type.def().children.kind == ChildrenKind::List
+                && let Some(q) = row
+                    .extend
+                    .filter(|q| self.ar.refs[q.index()].prop.is_some())
+            {
+                if row.component_type.lists_points() {
+                    self.count_known(rt, q)?;
+                }
+                if let Some((with, _)) =
+                    self.with_extended_prop((rt, re), q, ChildrenKind::List, theirs.clone())
+                {
+                    theirs = with;
+                }
+            }
             for &l in links.iter().rev() {
                 let lost;
                 (theirs, lost) = match (self.copy_map(l.at), l.path) {
@@ -2156,7 +2230,7 @@ impl<'a> Planning<'a> {
 
     /// Whether element node `el` writes content of its own: a child that
     /// is neither presentation nor a comment.
-    fn writes_content(&self, el: NodeId) -> bool {
+    pub(super) fn writes_content(&self, el: NodeId) -> bool {
         let d = self.rd.dast;
         !d.children(el).iter().all(|&n| self.rd.is_not_content(n))
     }

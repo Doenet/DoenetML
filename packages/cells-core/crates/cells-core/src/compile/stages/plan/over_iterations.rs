@@ -24,6 +24,14 @@ impl Planning<'_> {
         };
         let item_ty = item.ty;
         let source = self.over_iterations_source(t, e)?;
+        // Entries of its own beside those it extends have no iteration.
+        let row = self.rd.own_row(t, e);
+        if row.extend.is_some() && row.node != NodeId::NONE && self.writes_content(row.node) {
+            return Err(Error::Unsupported(format!(
+                "entries added to '${}', a list whose length a value gives",
+                self.ar.ref_display(self.rd.dast, source)
+            )));
+        }
         let (st, se) = self
             .rd
             .static_target(&self.ar, t, source)

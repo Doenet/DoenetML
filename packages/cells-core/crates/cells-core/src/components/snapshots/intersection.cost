@@ -1,14 +1,14 @@
-two lines: none when they coincide or are parallel: cells 40 · essential 12 · constant 23 · instrs 3 · components 10
-segments: none when one stops short: cells 40 · essential 12 · constant 23 · instrs 3 · components 8
-hidden by the author: cells 42 · essential 15 · constant 21 · instrs 4 · components 7
-hidden by the author, in text: cells 45 · essential 15 · constant 24 · instrs 4 · components 8
-a line and a circle: two points, one where tangent: cells 58 · essential 17 · constant 27 · instrs 10 · components 11
-two circles: none when they share a center: cells 43 · essential 10 · constant 22 · instrs 7 · components 9
-two polygons: the edges' crossings, each once: cells 110 · essential 14 · constant 41 · instrs 28 · components 17
-a polygon and a circle: cells 71 · essential 13 · constant 30 · instrs 15 · components 11
-a line and a regular polygon (CORE-REQUESTS row 231): cells 74 · essential 9 · constant 37 · instrs 12 · components 11
-a regular polygon through whose vertices a line goes, with a circle, and with another: cells 229 · essential 23 · constant 81 · instrs 60 · components 40
-a polyline and a circle, and a polyline and a line: its last vertex is not joined to its first (CORE-REQUESTS row 231): cells 89 · essential 20 · constant 31 · instrs 19 · components 14
+two lines: none when they coincide or are parallel: cells 43 · essential 12 · constant 26 · instrs 3 · components 10
+segments: none when one stops short: cells 43 · essential 12 · constant 26 · instrs 3 · components 8
+hidden by the author: cells 45 · essential 15 · constant 24 · instrs 4 · components 7
+hidden by the author, in text: cells 48 · essential 15 · constant 27 · instrs 4 · components 8
+a line and a circle: two points, one where tangent: cells 64 · essential 17 · constant 33 · instrs 10 · components 11
+two circles: none when they share a center: cells 49 · essential 10 · constant 28 · instrs 7 · components 9
+two polygons: the edges' crossings, each once: cells 146 · essential 14 · constant 77 · instrs 28 · components 17
+a polygon and a circle: cells 89 · essential 13 · constant 48 · instrs 15 · components 11
+a line and a regular polygon (CORE-REQUESTS row 231): cells 80 · essential 9 · constant 43 · instrs 12 · components 11
+a regular polygon through whose vertices a line goes, with a circle, and with another: cells 283 · essential 23 · constant 135 · instrs 60 · components 40
+a polyline and a circle, and a polyline and a line: its last vertex is not joined to its first (CORE-REQUESTS row 231): cells 107 · essential 20 · constant 49 · instrs 19 · components 14
 one item or none: nothing: cells 27 · essential 8 · constant 19 · instrs 0 · components 5
 three lines: a warning: cells 35 · essential 16 · constant 19 · instrs 0 · components 6
 a point: a warning: cells 31 · essential 10 · constant 21 · instrs 0 · components 5

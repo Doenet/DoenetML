@@ -1912,11 +1912,24 @@ impl<'a> Planning<'a> {
             // A copy with no children of its own has its referent's.
             ([], Some(q)) => match self.splice_within(t, q, visiting, points) {
                 Splice::Entries(n) => Some(n),
+                // A shape's points (`extend="$pg.vertices"`), as many as
+                // its source counts.
+                Splice::Value if points && el.component_type.lists_points() => {
+                    self.rd.array_items_of_plan(&self.ar, t, q).ok()?
+                }
                 _ => None,
             },
             _ => {
+                // What a list extends of a property comes before its own.
+                let of_prop = (el.extend)
+                    .filter(|q| {
+                        self.ar.refs[q.index()].prop.is_some()
+                            && el.component_type.lists_entries()
+                            && self.rd.module_attr(&self.ar, t, x).is_none()
+                    })
+                    .map(ListPiece::Reference);
                 let mut n = 0;
-                for piece in pieces {
+                for piece in of_prop.iter().chain(pieces) {
                     n += match piece {
                         ListPiece::Text(_) | ListPiece::Math(_) => 1,
                         ListPiece::Reference(q) | ListPiece::Element(q) => {
@@ -1956,8 +1969,9 @@ impl<'a> Planning<'a> {
                 }
                 let less = el.component_type.list_from_children().unwrap_or(0);
                 // An extend of a list has its referent's entries before its
-                // own (REFERENCES-1.6); one of a prop has its own alone, and
-                // so does one a module's attribute gives (ADR 0117, #4206).
+                // own (REFERENCES-1.6), a property's counted above; one a
+                // module's attribute gives has its own alone (ADR 0117,
+                // #4206).
                 match el.extend {
                     Some(q)
                         if self.ar.refs[q.index()].prop.is_none()

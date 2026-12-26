@@ -82,6 +82,17 @@ impl SentIfGiven {
     }
 }
 
+/// What a point a list of points gives takes, beside its style, from the
+/// point its reference names (`<list>$B</list>`), with what it is where the
+/// entry is written as coordinates; none for one left the missing value.
+pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 5] = [
+    ("draggable", Some(1.0)),
+    ("fixed", Some(0.0)),
+    ("fixLocation", Some(0.0)),
+    ("label", None),
+    ("labelPosition", None),
+];
+
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
 /// planner, or the element is refused.
@@ -2168,6 +2179,30 @@ impl ComponentType {
     /// refused box).
     pub fn style_prop(self) -> Option<usize> {
         self.hold_prop(0).map(|pi| pi - 1)
+    }
+
+    /// Whether it is a list of points' row: a point, whose draws and drags
+    /// follow the settings of [`POINT_ROW_SETTINGS`].
+    fn is_point_row(self) -> bool {
+        self.entry_ports().len() == 2 && self.prop_index("headX").is_none()
+    }
+
+    /// What a row made for a point written as coordinates has for prop
+    /// `pi`, a setting; none for any other prop or type.
+    pub(crate) fn point_row_default(self, pi: usize) -> Option<f64> {
+        let name = self.prop_defs()[pi].name;
+        let of = POINT_ROW_SETTINGS.iter().find(|(n, _)| *n == name);
+        of.filter(|_| self.is_point_row())?.1
+    }
+
+    /// The props a row takes from the component of its type its reference
+    /// names: its style, and a point's settings.
+    pub(crate) fn row_settings(self) -> impl Iterator<Item = usize> {
+        let of_point = POINT_ROW_SETTINGS
+            .iter()
+            .filter(move |_| self.is_point_row());
+        let settings = of_point.filter_map(move |(name, _)| self.prop_index(name));
+        self.style_prop().into_iter().chain(settings)
     }
 
     /// Whether the style number every type has is the type's

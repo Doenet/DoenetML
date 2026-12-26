@@ -294,6 +294,8 @@ pub(crate) struct ElemPlan {
     /// `<shuffle>` of components, which are its children, written or
     /// copied (LISTS-2.5).
     pub(crate) keeps_children: bool,
+    /// A list of points that writes entries or a `maxNumber` of its own.
+    pub(crate) adds_or_cuts: bool,
     /// What a bare reference to it reads as, where its tag doesn't say:
     /// an answer's submitted response, typed by its kind (#4016). With
     /// `several_responses`, a bare reference is refused instead.
@@ -325,10 +327,12 @@ impl ElemPlan {
     /// children of the point list it copies; else its entries are its
     /// own, each a row (ADR 0041, decision 4). A copy, `copy` the kind the
     /// element is, holds the points it was planned with as its own: what
-    /// changes one doesn't reach its source (COPIES-1.1).
+    /// changes one doesn't reach its source (COPIES-1.1). So does an extend
+    /// that adds entries or cuts them (REFERENCES-1.6), whose are not its
+    /// source's.
     pub(crate) fn points_from_elsewhere(&self, copy: crate::dast::CopyKind) -> bool {
-        let holds = copy.unlinked() && self.list.count().is_some();
-        self.from.is_some() || self.extend.is_some() && !holds
+        let own = (copy.unlinked() || self.adds_or_cuts) && self.list.count().is_some();
+        self.from.is_some() || self.extend.is_some() && !own
     }
 
     /// The plan of a box, and of an element not planned: nothing.
@@ -342,6 +346,7 @@ impl ElemPlan {
         links: Vec::new(),
         entry_elems: Vec::new(),
         keeps_children: false,
+        adds_or_cuts: false,
         reads_as: None,
         several_responses: false,
     };

@@ -1162,7 +1162,10 @@ impl<'a> Planning<'a> {
         }
         let capped = wiring.capped().to_vec();
         let (props, list) = wiring.finish();
+        let adds_or_cuts =
+            self.rd.own_row(t, e).component_type.lists_points() && self.adds_or_cuts_entries(t, e);
         let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.adds_or_cuts = adds_or_cuts;
         plan.set_capped(capped);
         plan.props = props;
         plan.list = list;

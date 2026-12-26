@@ -8144,17 +8144,32 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether node `m`, written in element `e` of template `t`, is a list
-    /// or a name of one, whole: a list, a sequence, a repeat or a collect.
+    /// or a name of one, whole: a list, of points too, a sequence, a repeat
+    /// or a collect; or a shape's points (`$pg.vertices`).
     fn writes_a_list(&self, t: TemplateId, e: ElemId, m: NodeId) -> bool {
         let d = self.dast;
         let at = match d.kind(m) {
-            NodeKind::Macro if !d.macro_has_index(m) => match d.macro_path(m) {
-                &[name] => match self.lookup(t, e, name) {
-                    Ok(Some((hops, x))) => Some((self.template_up(t, hops), x)),
-                    _ => None,
-                },
-                _ => None,
-            },
+            NodeKind::Macro if !d.macro_has_index(m) => {
+                let path = d.macro_path(m);
+                let Ok(Some((hops, mut x))) = self.lookup(t, e, path[0]) else {
+                    return false;
+                };
+                let xt = self.template_up(t, hops);
+                for (k, &name) in path.iter().enumerate().skip(1) {
+                    if let Ok(Some(within)) = self.child_named(xt, x, name) {
+                        x = within;
+                        continue;
+                    }
+                    return k + 1 == path.len()
+                        && self.outlined_elem(xt, x).is_ok_and(|el| {
+                            let ty = el.component_type;
+                            let sel = ty.resolve_prop(d.strings.get(name));
+                            sel == Some(PropSel::TableList)
+                                || ty.lists_points() && sel == Some(PropSel::At(PropAt::List))
+                        });
+                }
+                Some((xt, x))
+            }
             NodeKind::Element => self
                 .outlined(t)
                 .elems
@@ -8164,8 +8179,11 @@ impl<'a> SourceReader<'a> {
             _ => None,
         };
         at.is_some_and(|(xt, x)| {
-            self.outlined_elem(xt, x)
-                .is_ok_and(|el| super::values::is_a_list(el.component_type))
+            self.outlined_elem(xt, x).is_ok_and(|el| {
+                let ty = el.component_type;
+                super::values::is_a_list(ty)
+                    || ty.lists_points() && ty.default_sel() == Some(PropSel::At(PropAt::List))
+            })
         })
     }
 
