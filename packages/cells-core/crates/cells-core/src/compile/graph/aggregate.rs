@@ -46,6 +46,9 @@ impl<'c> Stamp<'c> {
             }
         }
         for (c, steps) in stepped {
+            if matches!(c, Comp::Made(_)) {
+                continue;
+            }
             self.credit(c);
             self.completed(c, &steps);
         }

@@ -994,12 +994,12 @@ pub(crate) fn fit_entry(
             let message = ctx.boolean_as_number(p);
             Some(ctx.type_mix(Some(p), &message))
         }
-        // A text is the number it writes, as math reads it, else missing
-        // (REFERENCES-2.2; ADR 0064 §3).
+        // A text is the number it writes, as math reads it, else NaN, as in
+        // a `<number>` (VALUES-2.8).
         (EntryKind::Number, ValueKind::Text) => {
             let held = wiring.hidden(Source::reference(p));
             let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber {
-                nan: false,
+                nan: true,
                 latex: false,
             });
             Some(Source::computed(op, vec![held]))

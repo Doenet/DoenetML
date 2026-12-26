@@ -158,7 +158,7 @@ fn a_tally_is_read_as_its_live_counts() {
         ("<number>$t.categories[1]</number>", "NaN"),
         (
             r#"<list type="number">$t.categories</list>"#,
-            "\u{ff3f}, \u{ff3f}, \u{ff3f}",
+            "NaN, NaN, NaN",
         ),
         (
             r#"<tally categories="apple, L.A., x y">$fruit <text>L.A.</text> <text>x y</text></tally>"#,

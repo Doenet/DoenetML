@@ -244,7 +244,8 @@ its own, one per principle code, so the switch is a rename
    `<integer>`, a number list's entry and `<number extend>` of a text or a
    `<textInput>` read it as the number it writes, as math reads text (VALUES-2.8:
    `1/2` is 0.5, `pi` is π, `1e3` no literal), and a text that
-   is no number as the missing value (REFERENCES-2.2), in the tick
+   is no number as NaN, a blank one as the missing value (VALUES-1.1,
+   VALUES-2.8; a list's entry too since 2026-12-26), in the tick
    (`SymKind::TextAsNumber`, `Engine::number_of_text`), so a text that
    changes is read again. Still refused: a text inside math text
    (`<number>$t + 1</number>`) and a math made from a text, which need a

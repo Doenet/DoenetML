@@ -766,6 +766,15 @@ impl ComponentType {
         role.ty() == self
     }
 
+    /// Whether a component of this type is a function: a `<function>`, a
+    /// derivative, a function operator or a piecewise function.
+    pub(crate) fn is_function(self) -> bool {
+        let has = |name: &str| self.prop_defs().iter().any(|d| d.name == name);
+        self.plays(Role::Function)
+            || self.plays(Role::PiecewiseFunction)
+            || (has("numOutputs") && (has("variablesExpr") || has("evalExpr")))
+    }
+
     /// The type's row in `COMPONENT_DEFS`.
     pub fn def(self) -> &'static ComponentDef {
         &COMPONENT_DEFS[self as usize]
@@ -3480,7 +3489,7 @@ mod tests {
         // `extended_value`, `first_of_tuple`, `starts_as`, `nothing_chosen`,
         // `names_entry_math`: a point or a vector made from a value is
         // missing, with an info, while that is no tuple (#4480).
-        const PLAN_CTX_METHODS: usize = 298;
+        const PLAN_CTX_METHODS: usize = 301;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

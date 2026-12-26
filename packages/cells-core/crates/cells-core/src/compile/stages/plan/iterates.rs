@@ -2136,9 +2136,8 @@ impl<'a> Planning<'a> {
             };
             let base = hidden.len();
             for ((&q, &ty), &place) in refs.iter().zip(&own_types).zip(&places) {
-                let mut r = self.ar.refs[q.index()].clone();
-                r.hops += 1;
-                r.steps = r.steps.iter().map(|s| s.shifted(1)).collect();
+                let r = self.ar.refs[q.index()].clone();
+                let mut r = self.ar.one_down(&r);
                 r.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(place))));
                 r.node = NodeId::NONE;
                 hidden.push(Source::reference(self.ar.push_ref(r)));

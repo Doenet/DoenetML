@@ -734,7 +734,7 @@ impl<'a> Planning<'a> {
     /// Whether reference `p`, which reads a prop, is written as the name of
     /// a component, whose value the prop is (`$t`, `$g.t`), not as a prop
     /// or an entry (`$t.value`, `$l[2]`).
-    fn names_a_component(&self, p: RefId) -> bool {
+    pub(super) fn names_a_component(&self, p: RefId) -> bool {
         let d = self.rd.dast;
         let plan = &self.ar.refs[p.index()];
         let Some(rp) = plan.prop else { return true };
