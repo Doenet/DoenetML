@@ -74,6 +74,10 @@ macro_rules! choice_input_component {
                 // none does, by which the view tells that its answer
                 // records the choice and not its place.
                 liveRanks: by_planner { private, read_by_action },
+                // With `selectMultiple`, which choice its `preselectChoice`
+                // names, by its place among the choices; absent otherwise
+                // (choiceInput.preselect).
+                preselected: by_planner { private },
                 // Whether a student changed it: the bridge writes 1 with a
                 // student's write (ADR 0094).
                 valueChanged: by_planner { interactive, boolean },
@@ -130,7 +134,7 @@ macro_rules! choice_input_component {
                 bindValueTo: Ref,
             }
             actions { updateSelectedIndices: select, focusChanged: crate::components::inputs::focus_changed [Edit] }
-            params { VALUE_CHANGED, FOCUSED }
+            params { VALUE_CHANGED, FOCUSED, CHOSEN }
             // Its choices are built as components, and counted here.
             children: Rendered {
                 choices: [Choice],
@@ -509,6 +513,17 @@ pub(crate) fn preselect_rank(record: &Record, place: usize) -> f64 {
         Some(m) if pre(m) => (choices[..place].iter().filter(|m| pre(m)).count()) as f64,
         _ => 0.0,
     }
+}
+
+/// Whether a choice input of record `record` selects several and starts
+/// with the choice its `preselectChoice` names, which its choices read
+/// (choiceInput.preselect).
+pub(crate) fn preselects_multiple(record: &Record) -> bool {
+    let attrs = Attrs::of(record);
+    selects_multiple(record)
+        && attrs.preselectChoice.is_some()
+        && attrs.bindValueTo.is_none()
+        && !(attrs.choices.iter()).any(|m| super::choice::Attrs::of(&m.record).preSelect)
 }
 
 /// Whether a choice input of record `record` gives partial credit with
@@ -1311,19 +1326,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 place,
             )))))
         });
+    let own_preselects = preselects_multiple(ctx.record()) && own_choices;
+    let preselected_choice: Wire = match &attrs.preselectChoice {
+        Some(s) if own_preselects => {
+            let place = wiring.hidden(s.clone());
+            // Of choices that come and go, each holds the rank of its place.
+            if live_choices.is_some() {
+                Wire::own(place)
+            } else {
+                Wire::own(choice_at(&mut wiring, place))
+            }
+        }
+        _ => Wire::absent(),
+    };
     let start: Wire = match (attrs.selectedIndex, preselected, attrs.preselectChoice) {
         (Some(s), _, _) => s.into(),
         (None, Some(j), _) => Source::given((j + 1) as f64).into(),
         (None, None, _) if first_shown_pre.is_some() => first_shown_pre.expect("checked"),
-        (
-            None,
-            None,
-            Some(Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))),
-        ) => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(
-            p,
-            crate::compile::ir::Sel::Whole,
-        ))))
-        .into(),
+        (None, None, Some(s)) if !multiple && !matches!(s, Source::Leaf(_)) => {
+            // Followed until the reader chooses, as a prefill is
+            // (INTERACTION-1.1).
+            let chosen = wiring.param(param::CHOSEN, 0.0);
+            let named = wiring.hidden(s);
+            let held = wiring.hidden_wire(Wire::given(GivenId::Children(0), 0.0));
+            Source::vector(VecOp::Follow, vec![chosen, named, held]).into()
+        }
         (None, None, Some(s)) => s.into(),
         (None, None, None) => Source::given(0.0).into(),
     };
@@ -1524,6 +1551,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         focused: Wire::param(param::FOCUSED, 0.0),
         boundChosen: bound_chosen,
         liveRanks: live_ranks,
+        preselected: preselected_choice,
         preliminaryIndex: match bound {
             _ if multiple => Wire::constant(0.0),
             Some(bound) => bound,
