@@ -1564,6 +1564,18 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
+                        // One that shows an award's feedback has no cases
+                        // written: the clone shows the same.
+                        let shown = (self.outlined(ft).elems[c.index()].extend)
+                            .filter(|q| !copy.unlinked() && self.ar.refs[q.index()].prop.is_some());
+                        if let Some(q) = shown {
+                            let rd = Reader::new(self.dast, &self.settled);
+                            let q = path.map_or(q, |p| rd.rebase_ref_through(&mut self.ar, p, q));
+                            self.add_prop_choice(t, ne, q)?;
+                            self.work.to_plan.push((t, ne));
+                            out.push(Child::Elem(ne));
+                            continue;
+                        }
                         self.add_choice_again(t, ne, source, (ft, c), ep)?;
                         // An extend's cases' components are its original's
                         // (ADR 0140 decision 3, #3868).
