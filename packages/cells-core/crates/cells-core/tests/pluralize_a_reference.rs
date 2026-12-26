@@ -56,3 +56,22 @@ fn a_plural_form_and_a_number_given() {
         &[("1", "two mouse"), ("5", "two mice")],
     );
 }
+
+#[test]
+fn a_reference_among_several_words_or_alone() {
+    shows(
+        "<pluralize>there are $n big dog in the house and $one cat</pluralize>",
+        "there are 3 big dogs in the house and 1 cat",
+        &[("1", "there are 1 big dog in the house and 1 cat")],
+    );
+    shows(
+        r#"<text name="t">$n goose</text><pluralize>$t</pluralize>"#,
+        "3 goose3 geese",
+        &[("1", "1 goose1 goose")],
+    );
+    shows(
+        r#"<pluralize basedOnNumber="$n">$a big dog</pluralize>"#,
+        "two big dogs",
+        &[("1", "two big dog")],
+    );
+}

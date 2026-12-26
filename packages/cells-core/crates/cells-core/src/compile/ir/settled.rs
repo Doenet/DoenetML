@@ -373,6 +373,10 @@ pub(in crate::compile) struct Settled {
     /// goes over when they hold several components each (CHOICES-1.5): a
     /// name after its item (`$d.P`) is checked against every one.
     pub(in crate::compile) record_sets: HashMap<TemplateId, RecordSet>,
+    /// The names of the document's selects: a reference whose path ends in
+    /// none of them names no select, and isn't resolved to see (`$a.value`
+    /// is most of them).
+    pub(in crate::compile) select_names: crate::fx::HashSet<Box<str>>,
     /// By a `<select>` whose count only the check knows, the repeat over its
     /// picks outlining made beside it, which a list reads for it (#4531).
     pub(in crate::compile) pick_repeats: crate::fx::HashMap<(TemplateId, ElemId), ElemId>,
