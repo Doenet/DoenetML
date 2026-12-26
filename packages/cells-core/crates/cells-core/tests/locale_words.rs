@@ -55,3 +55,25 @@ fn with_no_words_they_are_english() {
         "Check Work|Submit Response|Go|Table 1|Figure 2"
     );
 }
+
+/// An `<intComma>` groups its digits as the host's samples do (#3005), and
+/// as English does without any.
+#[test]
+fn an_int_comma_groups_as_the_language_does() {
+    let doc = r#"<number name="n">-1234.5</number><p name="p"><intComma>25236501.35</intComma> <intComma>$n</intComma> <intComma>007 m</intComma></p>"#;
+    for (samples, shown) in [
+        (None, "25,236,501.35 -1,234.5 007 m"),
+        (
+            Some("1.111.111,1\n-1.111.111,1"),
+            "25.236.501,35 -1.234,5 007 m",
+        ),
+        (
+            Some("11,11,111.1\n-11,11,111.1"),
+            "2,52,36,501.35 -1,234.5 007 m",
+        ),
+    ] {
+        let words = samples.map(|s| ("number-samples".to_string(), s.to_string()));
+        let doc = load(doc, Words::new(words));
+        assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), shown);
+    }
+}

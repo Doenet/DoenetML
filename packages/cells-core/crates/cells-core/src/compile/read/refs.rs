@@ -5815,7 +5815,7 @@ impl<'a> SourceReader<'a> {
                             // coordinates either.
                             if sel.is_none()
                                 && named_entry(name).is_some()
-                                && self.holds_no_coordinates(cur_t, e)
+                                && self.holds_no_coordinates(ar, cur_t, e)
                             {
                                 return Err(Error::UnknownProp {
                                     name: self.elem_label(cur_t, e),
@@ -8345,36 +8345,70 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether element `e` of template `t` is a math written as text that is
-    /// a matrix in LaTeX, or an array (`[1, 2]`), and nothing else: a value
-    /// with entries that are no coordinates (LISTS-1.3, #3241).
-    fn holds_no_coordinates(&self, t: TemplateId, e: ElemId) -> bool {
-        let el = self.elem(t, e);
+    /// a matrix in LaTeX, an array (`[1, 2]`), or an interval (`(1, 2]`, or a
+    /// pair with `createIntervals`), and nothing else: a value with entries
+    /// that are no coordinates (LISTS-1.3, #3241).
+    /// One made from another (`extend="$m"`) with no text of its own holds
+    /// the other's, read with the settings each writes.
+    fn holds_no_coordinates(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
         let d = self.dast;
-        if el.node == NodeId::NONE
-            || el.cloned
-            || el.extend.is_some()
-            || el.component_type != el.planned_as
-            || el.component_type.handle_sel().is_none()
-        {
+        let own = |t, e| {
+            let el = self.elem(t, e);
+            (el.node != NodeId::NONE
+                && !el.cloned
+                && el.component_type == el.planned_as
+                && el.component_type.handle_sel().is_some())
+            .then_some(el.node)
+        };
+        let Some(mut node) = own(t, e) else {
             return false;
+        };
+        let (mut intervals, mut vectors, mut latex) = (None, None, false);
+        let mut at = (t, e);
+        for _ in 0..16 {
+            let flag = |name| (d.attr_peek(node, name)).map(|_| self.attr_flag(node, name));
+            intervals = intervals.or_else(|| flag("createIntervals"));
+            vectors = vectors.or_else(|| flag("createVectors"));
+            latex |= d.attr_peek(node, "format").is_some();
+            if !d.children(node).is_empty() {
+                break;
+            }
+            let Ok(Some(original)) = self.extended_original(ar, at.0, at.1) else {
+                return false;
+            };
+            at = original;
+            match own(at.0, at.1) {
+                Some(n) => node = n,
+                None => return false,
+            }
         }
-        let children = d.children(el.node);
+        let children = d.children(node);
         if children.iter().any(|&c| d.kind(c) != NodeKind::Text) {
             return false;
         }
         let text: String = children.iter().map(|&c| d.str(c)).collect();
         let text = text.trim();
         // One environment, from its beginning to the text's end.
-        if d.attr_peek(el.node, "format").is_some() {
+        if latex {
             return text
                 .strip_prefix("\\begin{")
                 .and_then(|rest| rest.split_once("matrix}"))
                 .and_then(|(kind, rest)| rest.strip_suffix(&format!("\\end{{{kind}matrix}}")))
                 .is_some_and(|inside| !inside.contains("\\begin{"));
         }
-        text.strip_prefix('[')
-            .and_then(|rest| rest.strip_suffix(']'))
-            .is_some_and(|inside| !inside.contains(['[', ']', '(', ')']))
+        let Some(inside) = text
+            .strip_prefix(['[', '('])
+            .and_then(|rest| rest.strip_suffix([']', ')']))
+            .filter(|inside| !inside.contains(['[', ']', '(', ')', '{', '}']))
+        else {
+            return false;
+        };
+        let pair = inside.matches(',').count() == 1;
+        match (text.starts_with('['), text.ends_with(']')) {
+            (true, true) => true,
+            (false, false) => pair && intervals == Some(true) && vectors != Some(true),
+            _ => pair,
+        }
     }
 
     /// Whether element `e` of template `t` orders its operands (a `<sort>`,
