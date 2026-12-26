@@ -612,8 +612,8 @@ steps:
     - { do: submit, name: a4, expect: { showsOf: [{ name: p, shows: "false | ＿" }] } }
 expectedFailures:
     cells:
-        ref: "#4372, #3680"
-        reason: "a boolean response is a number, a blank that is NaN after a reload (#4372), and a considerAsResponses holding a polygon is refused (#3680)"
+        ref: "#3680"
+        reason: "a considerAsResponses holding a polygon is refused"
         fails:
             - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
@@ -657,12 +657,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 2 (submit): p shows"
-    cells:
-        ref: "#4338"
-        reason: "a number response that is NaN is recorded as a blank: a saved state keeps the two alike"
-        fails:
-            - "after step 2 (submit): p shows"
-            - "after step 4 (submit): p shows"
 ```
 
 ```yaml case

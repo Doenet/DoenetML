@@ -894,7 +894,7 @@ impl Outlining<'_> {
             follow_held: false,
             by_iteration: false,
         });
-        self.outlined_mut(t).elems[ne.index()].body = Body::Choice(ChoiceId::from_index(id));
+        self.set_choice(t, ne, ChoiceId::from_index(id));
         self.register_branch_names(t, ne, &branches, e);
         self.work.to_plan.push((t, ne));
         let el = &mut self.outlined_mut(t).elems[e.index()];
@@ -1095,7 +1095,7 @@ impl Outlining<'_> {
             follow_held: held,
             by_iteration: false,
         });
-        self.outlined_mut(t).elems[ne.index()].body = Body::Choice(ChoiceId::from_index(id));
+        self.set_choice(t, ne, ChoiceId::from_index(id));
         self.register_branch_names(t, ne, &branches, e);
         self.work.to_plan.push((t, ne));
         Ok(ne)

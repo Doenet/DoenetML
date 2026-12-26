@@ -4383,7 +4383,15 @@ impl<'a> Planning<'a> {
         };
         let props = match kind {
             Some(ValueKind::Number | ValueKind::Boolean) => response::Props {
-                response: Source::reference(p),
+                // A boolean with no value is false (VALUES-1.3).
+                response: if kind == Some(ValueKind::Boolean) {
+                    Source::op(
+                        OpSpec::Truthy,
+                        vec![Arg::Ref(p, crate::compile::ir::Sel::Whole)],
+                    )
+                } else {
+                    Source::reference(p)
+                },
                 // Nothing submitted yet: the missing value, shown blank.
                 submitted: Source::given(crate::program::MISSING),
                 value: Source::own(at.submitted),

@@ -7580,6 +7580,10 @@ impl<'a> SourceReader<'a> {
         }
         // One a path of names reaches (`$g.s`), as any reference is read.
         if names.len() > 1 {
+            let last = d.strings.get(names[names.len() - 1]);
+            if !self.settled.select_names.contains(last) {
+                return None;
+            }
             let n = ar.refs.len();
             let was = std::mem::replace(&mut ar.whole_select, true);
             let p = self.plan_ref_naming(ar, t, scope, m);

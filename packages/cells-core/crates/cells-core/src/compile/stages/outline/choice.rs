@@ -515,7 +515,7 @@ impl Outlining<'_> {
             follow_held: false,
             by_iteration: false,
         });
-        self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
+        self.set_choice(t, e, ChoiceId::from_index(id));
         Ok(())
     }
 
@@ -1385,7 +1385,7 @@ impl Outlining<'_> {
             follow_held: false,
             by_iteration: false,
         });
-        self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
+        self.set_choice(t, e, ChoiceId::from_index(id));
         Ok(())
     }
 
@@ -2121,6 +2121,17 @@ impl Outlining<'_> {
 }
 
 impl Outlining<'_> {
+    /// Make `cid` the choice of element `e`, and note a select's name, by
+    /// which a reference is found to name a select.
+    pub(super) fn set_choice(&mut self, t: TemplateId, e: ElemId, cid: ChoiceId) {
+        self.outlined_mut(t).elems[e.index()].body = Body::Choice(cid);
+        let name = self.outlined(t).elems[e.index()].name;
+        if !self.settled.choices[cid.index()].reactive && name != StrId::NONE {
+            let name = self.dast.strings.get(name).trim();
+            self.settled.select_names.insert(name.into());
+        }
+    }
+
     /// Make beside each `<select>` whose count only the check knows, its
     /// options each one component of one type, the repeat over its picks,
     /// which a list or an operator that names the select, or holds it,
