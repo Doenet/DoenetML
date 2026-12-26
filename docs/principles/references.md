@@ -258,6 +258,18 @@ expect:
 ```
 
 ```yaml case
+name: a math made from a math with a name, from an entry of a collect and from the entry's value has the value, and a point made from a point in a graph is a point
+doenetML: |
+    <math name="m">1.5</math><section name="s"><math renderMode="display">2</math></section>
+    <collect componentType="math" from="$s" name="c"/>
+    <p name="p">[<math name="named" extend="$m"/>] $named [<math extend="$c[1]"/>] [<math extend="$c[1].value"/>]</p>
+    <graph name="g"><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph>
+expect:
+    showsOf: [{ name: p, shows: "[1.5] 1.5 [2] [2]" }]
+    renders: { P: { kind: point, coords: [1, 2] }, Q: { kind: point, coords: [1, 2] } }
+```
+
+```yaml case
 name: each kind of tag made from what a case holds is missing, with an info, while the case isn't shown, unlike the tag written empty
 doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><number name="n">2</number><text name="t">a</text><boolean name="B">true</boolean><point name="P">(3,4)</point></case></conditionalContent></setup>

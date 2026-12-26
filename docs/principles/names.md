@@ -907,6 +907,31 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a number the DoenetML fixes, written as a tag between the brackets, past the end is a blank and a warning
+principle: [DIAGNOSTICS-2.2]
+doenetML: |
+    <setup><list name="l" type="number">10 20 30</list></setup>
+    <p name="p">$l[<number>10</number>]|$l[<number>3</number>]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|30" }]
+    diagnostics: [{ level: warning, marks: "$l[<number>10</number>]" }]
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no warning: an index past the end, decided by a value, is silent"
+        fails:
+            - 'after the load: no warning at "$l[<number>10</number>]"'
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "$l[<number>10</number>]"'
+            - 'after the load: unexpected error cells-bad-index at "$l[<number>10</number>]"'
+            - 'after the load: unexpected error cells-bad-index at "$l[<number>3</number>]"'
+```
+
+```yaml case
 name: a number written between the brackets follows the input it holds, and an index past the end is a blank until the input names an entry
 doenetML: |
     <setup><list name="l" type="number">100 300 200 50</list></setup><mathInput name="i" prefill="10"/>

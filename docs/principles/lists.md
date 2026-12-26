@@ -4299,6 +4299,7 @@ expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: &e [{ level: err
 steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: *e } }
     - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: *e } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: *e } }
 expectedFailures:
     js:
         ref: "#2674"
@@ -4313,6 +4314,9 @@ expectedFailures:
             - 'after step 2 (typeMath): q shows'
             - 'after step 2 (typeMath): no error at "$g[3]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
+            - 'after step 3 (typeMath): q shows'
+            - 'after step 3 (typeMath): no error at "$g[3]"'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
 ```
 
 ```yaml case
