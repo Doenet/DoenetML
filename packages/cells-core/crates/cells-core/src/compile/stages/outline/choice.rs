@@ -307,8 +307,8 @@ impl Outlining<'_> {
                 let ty = Role::CaseCondition.ty();
                 let x = self.push_elem(t, NodeId::NONE, ty, name, e)?;
                 let told = &mut self.outlined_mut(t).elems[x.index()];
-                told.value = true;
-                told.source = n;
+                told.mark_value();
+                told.set_source(n);
                 self.work.to_plan.push((t, x));
             }
         }
@@ -459,7 +459,7 @@ impl Outlining<'_> {
                 let x = self.add_synthetic(sub, ty, StrId::NONE);
                 // Read as the math it is written in reads its text: that
                 // element's attributes (`format`, `simplify`).
-                self.outlined_mut(sub).elems[x.index()].source = owner;
+                self.outlined_mut(sub).elems[x.index()].set_source(owner);
                 self.work.math_texts.push(((sub, x), mt));
                 self.work.to_plan.push((sub, x));
                 self.outlined_mut(sub).children = vec![Child::Elem(x)];
@@ -473,7 +473,7 @@ impl Outlining<'_> {
                 {
                     let el = &mut self.outlined_mut(sub).elems[x.index()];
                     el.children = kids;
-                    el.source = options[k];
+                    el.set_source(options[k]);
                 }
                 self.work.to_plan.push((sub, x));
                 self.outlined_mut(sub).children = vec![Child::Elem(x)];
@@ -1356,13 +1356,13 @@ impl Outlining<'_> {
         {
             let el = &mut self.outlined_mut(sub).elems[x.index()];
             el.extend = Some(q);
-            el.source = own;
+            el.set_source(own);
         }
         self.work.to_plan.push((sub, x));
         self.outlined_mut(sub).children = vec![Child::Elem(x)];
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
-            el.source = own;
+            el.set_source(own);
             el.extend = Some(p);
         }
         let id = self.settled.choices.len();
@@ -1499,7 +1499,7 @@ impl Outlining<'_> {
                     "a copy of a <{tag}> whose <setup> holds more than maths, numbers, texts and booleans"
                 )));
             }
-            self.outlined_mut(t).elems[e.index()].source = source;
+            self.outlined_mut(t).elems[e.index()].set_source(source);
             self.outlined_mut(t).elems[e.index()].extend = Some(p);
             self.outlined_again(t, e, (rt, re));
             let was = std::mem::replace(&mut self.no_branch_names, true);
@@ -1636,7 +1636,7 @@ impl Outlining<'_> {
         };
         self.settled.outlined_from.insert((t, e), at);
         let el = &self.outlined(t).elems[e.index()];
-        let key = (t, el.name_scope, el.source);
+        let key = (t, el.name_scope, el.source());
         self.settled.attrs_outlined_from.insert(key, at);
     }
 
@@ -1667,7 +1667,7 @@ impl Outlining<'_> {
     fn read_through(&mut self, t: TemplateId, e: ElemId, p: RefId, anew: bool) {
         let plan = &self.ar.refs[p.index()];
         let el = &self.outlined(t).elems[e.index()];
-        let (scope, source) = (el.name_scope, el.source);
+        let (scope, source) = (el.name_scope, el.source());
         let bodies = match el.body {
             Body::Choice(cid) => self.settled.choices[cid.index()].branches.clone(),
             Body::Repeat { template } => vec![template],

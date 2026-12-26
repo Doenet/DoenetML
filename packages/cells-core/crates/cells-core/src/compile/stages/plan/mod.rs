@@ -41,7 +41,7 @@ pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 use lists::Splice;
 pub(in crate::compile) use lists::is_value_list;
-pub(crate) use lists::{ListEntry, LiveCount, Setting, ShownBy};
+pub(crate) use lists::{ListEntry, LiveCount, Setting, ShownBy, WrittenText};
 pub(crate) use planner::Planner;
 pub(in crate::compile) use repeat_literal::{
     item_type, literal_for, one_value_kind, refs_for, refs_of_for,
@@ -865,7 +865,7 @@ impl<'a> Planning<'a> {
                 let macro_child = row.node != NodeId::NONE
                     && self.rd.dast.kind(row.node) == crate::dast::NodeKind::Macro;
                 if let Body::Choice(cid) = row.body
-                    && row.source != NodeId::NONE
+                    && row.source() != NodeId::NONE
                     && (row.copy != CopyKind::Copy && !row.copy.unlinked())
                     && !self.tables[t.index()].is_box(e)
                 {
@@ -880,7 +880,7 @@ impl<'a> Planning<'a> {
                     && self.rd.dast.kind(row.node) == crate::dast::NodeKind::Macro;
                 ((row.copy == CopyKind::Extend || bare)
                     && row.extend.is_some()
-                    && row.source != NodeId::NONE
+                    && row.source() != NodeId::NONE
                     && row.component_type.def().flags.rebuilt_on_copy
                     && !self.tables[t.index()].is_box(e))
                 .then_some((t, e, vec![template], bare))
@@ -912,7 +912,7 @@ impl<'a> Planning<'a> {
                         // its own (#3868).
                         let item = x.index() == 0
                             && row.node == NodeId::NONE
-                            && row.source == NodeId::NONE
+                            && row.source() == NodeId::NONE
                             && self.rd.template_parent(b).is_some_and(|(pt, pe)| {
                                 let owner = self.rd.own_row(pt, pe);
                                 matches!(owner.body, Body::Repeat { template } if template == b)
@@ -1974,7 +1974,7 @@ impl<'a> Planning<'a> {
         } = *self.rd.own_row(t, e);
         // One made again in a copied container reads its source's (#3868).
         let node = match node {
-            NodeId::NONE => self.rd.own_row(t, e).source,
+            NodeId::NONE => self.rd.own_row(t, e).source(),
             node => node,
         };
         // What it gathers from.
@@ -2060,7 +2060,7 @@ impl<'a> Planning<'a> {
     fn collect_hide(&mut self, t: TemplateId, e: ElemId) -> Source {
         let row = self.rd.own_row(t, e);
         let el = match row.node {
-            NodeId::NONE => row.source,
+            NodeId::NONE => row.source(),
             node => node,
         };
         if self.rd.dast.attr_peek(el, "hide").is_none() {
@@ -2279,7 +2279,7 @@ impl<'a> Planning<'a> {
             }
             // A conditional rebuilt in a copied container (#3839) is its
             // own, planned from its DoenetML where it stands.
-            if row.source != NodeId::NONE
+            if row.source() != NodeId::NONE
                 && matches!(row.body, Body::Choice(_) | Body::Collect { .. })
             {
                 return Ok(ElemShape::ByType(None));
@@ -2287,7 +2287,7 @@ impl<'a> Planning<'a> {
             // A case of text in a math, a math of its own read as the math
             // it is written in (CORE-REQUESTS row 14); or a list over a
             // value settled again in a copied container (`settle_clones`).
-            if row.source != NodeId::NONE
+            if row.source() != NodeId::NONE
                 && row.extend.is_none()
                 && (matches!(row.body, Body::Plain) || row.list_whole_again())
             {
@@ -2295,7 +2295,7 @@ impl<'a> Planning<'a> {
             }
             // The text a feedback extending a prop shows (`<feedback
             // extend="$aw.feedback"/>`, #3767): an extend of that prop.
-            if row.source != NodeId::NONE
+            if row.source() != NodeId::NONE
                 && let Some(p) = row.extend
                 && self.ar.refs[p.index()].prop.is_some()
                 && !matches!(row.body, Body::Choice(_))
@@ -2308,7 +2308,7 @@ impl<'a> Planning<'a> {
             if self.rd.rebuilt_counts_its_own(t, e) {
                 return Ok(ElemShape::ByType(None));
             }
-            if row.source != NodeId::NONE && row.extend.is_some() {
+            if row.source() != NodeId::NONE && row.extend.is_some() {
                 // A `<repeat for>` plans its item by its machinery, as a
                 // written extend of one does; any other aliases the
                 // repeat's table, its iteration names planned beside.
@@ -2334,7 +2334,7 @@ impl<'a> Planning<'a> {
         // referent's DoenetML (#3767): a choice of its own, planned by type.
         {
             let row = self.rd.own_row(t, e);
-            if row.source != NodeId::NONE && matches!(row.body, Body::Choice(_)) {
+            if row.source() != NodeId::NONE && matches!(row.body, Body::Choice(_)) {
                 // Its referent, a choice of its type, is what it extends:
                 // what withholds that (a feedback under exam flags)
                 // withholds it too (#3307). Not one extending a prop.

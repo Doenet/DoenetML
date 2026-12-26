@@ -902,7 +902,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // reference reads it here. What a reference shows again (`$g`, and
         // what the group holds) is written where its original is.
         if row.node == NodeId::NONE
-            && row.source == NodeId::NONE
+            && row.source() == NodeId::NONE
             && row.extend.is_none()
             && !row.cloned
         {
@@ -1975,7 +1975,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whether the element is written where its parent reads a value (ADR
     /// 0113): a `<math>` reading an `<m>` written in it, say.
     pub(crate) fn written_as_value(&self) -> bool {
-        self.elem().value
+        self.elem().is_value()
     }
 
     /// The runs of a choice input's `<choice>` children written in a
@@ -4588,15 +4588,21 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The plain text element `p` names writes as its content
     /// (`<number>1</number>` in a `<tally>`, or `$n` of one elsewhere),
     /// trimmed, empty for one that holds nothing, for a tag that writes
-    /// nothing else but a name: None for other content. Beside it, whether
-    /// it is a `<text>`, whose text is as written.
-    pub(crate) fn child_written_text(&self, p: RefId) -> Option<(bool, String)> {
+    /// nothing else but a name, and for a `<math>` how its text is read:
+    /// None for other content.
+    pub(crate) fn child_written_text(&self, p: RefId) -> Option<super::WrittenText> {
         let row = self.ref_written_row(p)?;
         let d = self.p.rd.dast;
         let node = row.node;
         if node == NodeId::NONE
             || !matches!(d.str(node), "number" | "math" | "text")
-            || d.attrs(node).any(|a| d.attr_name(a) != "name")
+            || d.attrs(node).any(|a| match d.attr_name(a) {
+                "name" => false,
+                "splitSymbols" | "functionSymbols" | "parseScientificNotation" => {
+                    d.str(node) != "math" || self.p.rd.attr_text(a).is_none()
+                }
+                _ => true,
+            })
         {
             return None;
         }
@@ -4604,7 +4610,15 @@ impl<'a> PlanCtx<'_, 'a> {
         kids.iter()
             .all(|&k| d.kind(k) == NodeKind::Text)
             .then(|| kids.iter().map(|&k| d.str(k)).collect::<String>())
-            .map(|text| (d.str(node) == "text", text.trim().to_string()))
+            .map(|text| super::WrittenText {
+                kind: match d.str(node) {
+                    "text" => ValueKind::Text,
+                    "math" => ValueKind::Math,
+                    _ => ValueKind::Number,
+                },
+                text: text.trim().to_string(),
+                opts: self.p.rd.list_read_opts(node, NodeId::NONE),
+            })
     }
 
     /// Whether the element reference `p` names by a path of names alone

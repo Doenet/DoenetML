@@ -64,6 +64,15 @@ pub(crate) enum ListEntry {
     Ref(RefId),
 }
 
+/// What a component writes as its content, plain text.
+pub(crate) struct WrittenText {
+    /// What it reads it as: a `<text>`'s is its value as written.
+    pub kind: ValueKind,
+    pub text: String,
+    /// How a `<math>`'s is read, where not as usual.
+    pub opts: Option<crate::sym::ParseOpts>,
+}
+
 /// How many items a collection an operator, a list or a text reads has,
 /// known only to the run.
 #[derive(Debug, Clone, Copy)]
@@ -4218,8 +4227,8 @@ fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
 /// The tag element `row` is written as: a rebuilt copy's, its source's;
 /// None for one the compiler made.
 pub(super) fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
-    let node = if row.source != NodeId::NONE {
-        row.source
+    let node = if row.source() != NodeId::NONE {
+        row.source()
     } else {
         row.node
     };

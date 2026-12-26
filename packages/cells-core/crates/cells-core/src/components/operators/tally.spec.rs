@@ -172,6 +172,24 @@ spec! {
         diagnostics["doenet-w0142"]
     }
 
+    case "a math a reference names as a category is that math, read back as it is" {
+        doenet r#"<math name="c">x+1</math><math name="w" splitSymbols="false">xy</math>
+                  <tally name="t" categories="$c x"><math>x+1</math><math>x</math></tally>
+                  <tally name="u" categories="$w"><math splitSymbols="false">xy</math><math>xy</math></tally>
+                  <tally name="v" categories="$c"><math>x + 1</math></tally>
+                  <text name="r">$v.categories[1]</text>"#;
+        expect { "t.numbers" = [1, 1], "u.numbers" = 1, "v.numbers" = 1, "r.value" = "x + 1" }
+        diagnostics["doenet-i0050"]
+    }
+
+    case "a written type converts the maths and the categories: the texts maths show" {
+        doenet r#"<math name="c">x+1</math>
+                  <tally name="t" type="text" categories="$c"><math>x+1</math></tally>
+                  <tally name="u" type="text" categories="x+1"><math>x+1</math></tally>"#;
+        expect { "t.numbers" = 1, "u.numbers" = 0 }
+        diagnostics["doenet-i0050"]
+    }
+
     case "numItems is how many counts it holds" {
         doenet r#"<tally name="t">1 4 1</tally><number name="n">$t.numItems</number>"#;
         expect { "n.value" = 2 }

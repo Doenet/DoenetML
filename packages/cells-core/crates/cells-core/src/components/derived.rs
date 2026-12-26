@@ -1781,11 +1781,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::Spreadsheet], "rowHeaders", "true"),
     echo(&[ComponentType::Spreadsheet], "fixedRowsTop", "0"),
     echo(&[ComponentType::Spreadsheet], "fixedColumnsLeft", "0"),
-    echo(
-        &[ComponentType::SubsetOfRealsInput, ComponentType::TextInput],
-        "prefill",
-        "",
-    ),
+    echo(&[ComponentType::SubsetOfRealsInput], "prefill", ""),
     // The layer it is drawn on, 0 by default (a legend's 1): a graphical
     // object's an integer, 0 where what is written is no number; a value's
     // a number. The view keeps sending the attribute as written.
@@ -2020,6 +2016,22 @@ pub(crate) fn drawn_as_written(ty: ComponentType, name: &str) -> bool {
         && !crate::components::containers::layout::lays_out(ty)
         && !(ty.prop_defs().iter()).any(|d| d.is_setting() && same_attr(d.name, name))
         && !echoes_of(ty).any(|(_, d)| same_attr(d.name, name))
+}
+
+/// Whether `name` is a number display setting that type `ty` neither has nor
+/// echoes: it shows nothing by it. A `<list>`, a `<sort>` and a `<shuffle>`
+/// show their entries by it; `<controlVectors>` takes it, as in the current
+/// core.
+pub(crate) fn ignores_setting(ty: ComponentType, name: &str) -> bool {
+    use ComponentType as T;
+    let takes = matches!(
+        ty,
+        T::UntypedList | T::Sort | T::Shuffle | T::ControlVectors
+    );
+    (crate::document::DISPLAY_SETTINGS.iter())
+        .filter(|_| !takes)
+        .find(|s| crate::dast::same_attr(s, name))
+        .is_some_and(|s| ty.prop_index(s).is_none() && !echoes_of(ty).any(|(_, d)| d.name == *s))
 }
 
 /// The rows that are echoes of `ty`, with their places.

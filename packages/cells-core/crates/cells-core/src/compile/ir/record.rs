@@ -818,7 +818,7 @@ impl Reader<'_> {
         // An option of text alone, named whole, is a `<text>` of its own
         // (`text_options_named_whole`): a type reading its children as a
         // value, which reads the option's.
-        let source = self.outlined(t).elems[e.index()].source;
+        let source = self.outlined(t).elems[e.index()].source();
         if node == NodeId::NONE
             && planned_as.def().children.kind == ChildrenKind::Value
             && source != NodeId::NONE
@@ -930,15 +930,15 @@ impl Reader<'_> {
         let el = &self.outlined(t).elems[e.index()];
         let d = self.dast;
         el.node == NodeId::NONE
-            && el.source != NodeId::NONE
+            && el.source() != NodeId::NONE
             && !el.cloned
             && el.copy == CopyKind::Copy
             && el.extend.is_some()
             && matches!(el.body, Body::Repeat { .. })
             && el.planned_as.def().machinery.is_none()
-            && d.kind(el.source) == NodeKind::Element
-            && d.extend_attr_count(el.source) == 0
-            && d.attrs(el.source).any(|a| self.attr_text(a).is_none())
+            && d.kind(el.source()) == NodeKind::Element
+            && d.extend_attr_count(el.source()) == 0
+            && d.attrs(el.source()).any(|a| self.attr_text(a).is_none())
     }
 
     /// The source node clone `e` is made from: its original's, followed
@@ -2055,7 +2055,7 @@ impl Reader<'_> {
                         && matches!(decl.name, "from" | "to" | "step") =>
                     {
                         (self.outlined(t).elems.iter())
-                            .find(|x| x.node == node && x.source != NodeId::NONE)
+                            .find(|x| x.node == node && x.source() != NodeId::NONE)
                             .and_then(|x| d.attr_peek(x.attr_node(d, "type"), "type"))
                     }
                     written => written,
