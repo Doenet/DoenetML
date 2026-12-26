@@ -105,10 +105,26 @@ fn a_copy_of_a_number_or_a_math_of_a_value_holds_it() {
 
 #[test]
 fn content_of_a_copy_replaces_the_coordinates_however_written() {
-    let src = r#"<setup><point name="a" x="4" y="7"/><point name="b" xs="4 7"/><point name="c" coords="(4,7)"/><vector name="v" displacement="(4,7)"/><vector name="w" xs="4 7"/></setup>
-        <p name="p"><point copy="$a">(8,9)</point>|<point copy="$a" y="1">(8,9)</point>|<point copy="$b">(8,9)</point>|<point copy="$c">(8,9)</point>|<vector copy="$v">(8,9)</vector>|<vector copy="$w">(8,9)</vector></p>"#;
+    let src = r#"<setup><point name="a" x="4" y="7"/><point name="b" xs="4 7"/><point name="c" coords="(4,7)"/><vector name="v" displacement="(4,7)"/><vector name="w" xs="4 7"/><vector name="z" x="4" y="7"/></setup>
+        <p name="p"><point copy="$a">(8,9)</point>|<point copy="$a" y="1">(8,9)</point>|<point copy="$b">(8,9)</point>|<point copy="$c">(8,9)</point>|<vector copy="$v">(8,9)</vector>|<vector copy="$w">(8,9)</vector>|<vector copy="$z" y="1">(8,9)</vector></p>"#;
     for doc in both(src) {
         assert_eq!(codes(&doc), Vec::<&str>::new());
-        assert_eq!(text(&doc, "p"), "(8, 9)|(8, 1)|(8, 9)|(8, 9)|(8, 9)|(8, 9)");
+        assert_eq!(
+            text(&doc, "p"),
+            "(8, 9)|(8, 1)|(8, 9)|(8, 9)|(8, 9)|(8, 9)|(8, 1)"
+        );
+    }
+}
+
+#[test]
+fn a_copy_of_an_extend_of_an_entry_is_held_as_its_source_says() {
+    let src = r#"<booleanInput name="b"/><graph name="g"><point name="A" fixed="$b">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/>
+        <graph><point name="E" extend="$c[1]"/><point name="U" copy="$E"/></graph><p name="p">$U.fixed|$U|$A</p>"#;
+    for mut doc in both(src) {
+        assert_eq!(text(&doc, "p"), "false|(1, 2)|(1, 2)");
+        set(&mut doc, "U", "x", 7.0);
+        assert_eq!(text(&doc, "p"), "false|(7, 2)|(1, 2)");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "true|(7, 2)|(1, 2)");
     }
 }
