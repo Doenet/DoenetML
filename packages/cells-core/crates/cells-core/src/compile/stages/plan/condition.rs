@@ -898,6 +898,14 @@ impl<'a> Planning<'a> {
                 let at = placeholders(spelled)
                     .map(|k| refs[k])
                     .find(|&m| d.kind(m) == NodeKind::Macro && self.reads_text(t, scope, m));
+                // Tags alone, with no word and no reference to a text among
+                // them: false, with nothing said, as the current core has it
+                // (#3715).
+                let words = (spelled.split('\u{0}').step_by(2)).any(|w| !w.trim().is_empty());
+                if !words && at.is_none() {
+                    let missing = Source::constant(crate::program::MISSING);
+                    return Ok(two_valued(wiring, missing));
+                }
                 let message = "a text beside other content is not true or false: to test one, write a comparison such as `$t = hello`";
                 let mix = mix_in(self, c.nodes, at, message);
                 return Ok(two_valued(wiring, mix));

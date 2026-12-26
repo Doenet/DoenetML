@@ -28,3 +28,4 @@ a list of points written in angle brackets and as a sum: cells 53 · essential 8
 a sort of points read in a text: cells 82 · essential 8 · constant 23 · instrs 49 · components 13
 a sort of a sort of points and a pair: cells 71 · essential 6 · constant 21 · instrs 41 · components 11
 a sort of points of three coordinates, one by an index: cells 38 · essential 6 · constant 13 · instrs 18 · components 8
+a shuffle of components, one in a group of its own: cells 22 · essential 0 · constant 22 · instrs 0 · components 12
