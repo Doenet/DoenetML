@@ -10,6 +10,7 @@
 //! references sit; each piece is [`spelled`] and parsed by the engine.
 
 use super::RefId;
+use crate::program::{nan_max, nan_min};
 pub(crate) use crate::sym::Bracketed;
 use crate::sym::{Brackets, Shape, Tree};
 
@@ -522,8 +523,9 @@ impl Func {
         match self {
             Func::Round => crate::program::round_to_decimals(x, 0.0),
             Func::Floor => crate::program::snap_to_integer(x, f64::floor),
-            Func::Min => args.iter().copied().reduce(f64::min).unwrap(),
-            Func::Max => args.iter().copied().reduce(f64::max).unwrap(),
+            // Not `f64::max`, which leaves a NaN out: `max(x, 6)` is no number.
+            Func::Min => args.iter().copied().reduce(nan_min).unwrap(),
+            Func::Max => args.iter().copied().reduce(nan_max).unwrap(),
             Func::Clamp => args[0].clamp(args[1], args[2]),
             Func::Mod => crate::program::modulo(args[0], args[1]),
             Func::Sqrt => x.sqrt(),

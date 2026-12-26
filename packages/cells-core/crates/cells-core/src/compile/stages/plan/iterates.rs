@@ -1180,6 +1180,10 @@ impl<'a> Planning<'a> {
         if let Some(error) = self.list_of_lists(t, fp) {
             return Err(error);
         }
+        // Over the list it is an item of: a cycle (NAMES-1.7, #4533).
+        if let Some(cycle) = self.reads_its_list(t, e, fp, self.ar.refs[fp.index()].node) {
+            return Err(cycle);
+        }
         let unsupported = || {
             Error::Unsupported(
                 "<repeat for> takes a list, a sequence, a sampler or a <functionIterates>' \

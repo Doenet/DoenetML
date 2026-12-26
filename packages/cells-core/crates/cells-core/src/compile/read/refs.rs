@@ -1126,7 +1126,17 @@ impl<'a> SourceReader<'a> {
                 }
                 // Inside a component, a descendant of its name comes before
                 // it (NAMES-1.2).
-                match names.at_id(t, a, id) {
+                let hit = names.at_id(t, a, id);
+                // In the body of a copy of a repeat, the iteration names of
+                // what `m` is written in.
+                let hit = match m {
+                    Some(m) if a == ROOT_SCOPE => match self.settled.copy_names.get(&t) {
+                        Some(of_copy) => of_copy.seen(m, id, hit),
+                        None => hit,
+                    },
+                    _ => hit,
+                };
+                match hit {
                     NameHit::One(e)
                         if in_written
                             && a != from
@@ -1287,9 +1297,9 @@ impl<'a> SourceReader<'a> {
         }
         let written_in_copy = |up| {
             settled
-                .copy_written
+                .copy_names
                 .get(&up)
-                .is_some_and(|(macros, _)| macros.contains(&m))
+                .is_some_and(|names| names.written_in_copy(m))
         };
         let of_attr = settled
             .attr_owner
@@ -3872,17 +3882,6 @@ impl<'a> SourceReader<'a> {
             Some((_, _, it, _)) => *it,
             None => self.template_up(t, hops),
         };
-        // A child written in a copy of a repeat doesn't see the iteration
-        // names the copy takes from its source (NAMES-1.4).
-        if from.is_none()
-            && self
-                .settled
-                .copy_written
-                .get(&cur_t)
-                .is_some_and(|(macros, src)| macros.contains(&m) && src.contains(&e0))
-        {
-            return Err(Error::UnknownName(d.strings.get(names[0]).into()));
-        }
         // A case's name alone names nothing: it is no component
         // (REFERENCES-1.9), whatever it tells about its condition.
         if names.len() == 1
@@ -8031,7 +8030,7 @@ impl<'a> SourceReader<'a> {
         (def.reactive
             && no_else
             && def.branches.len() == 1
-            && self.one_elem(def.branches[0]).is_some())
+            && self.only_elem(def.branches[0]).is_some())
         .then_some((cid, true))
     }
 
@@ -8052,7 +8051,7 @@ impl<'a> SourceReader<'a> {
             return None;
         }
         let mut types = def.branches.iter().map(|&b| {
-            self.one_elem(b)
+            self.only_elem(b)
                 .map(|x| self.outlined(b).elems[x.index()].component_type)
         });
         let first = types.next()??;
@@ -9957,11 +9956,23 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         x: ElemId,
     ) -> Option<ComponentType> {
+        self.collection_item_within(t, x, 16)
+    }
+
+    /// [`Self::collection_item`], through at most `depth` others: one that
+    /// names itself is a collection of nothing.
+    fn collection_item_within(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        depth: u32,
+    ) -> Option<ComponentType> {
+        let depth = depth.checked_sub(1)?;
         // A group holding one `$ref` to an element (`<group>$ml</group>`),
         // or the copy made for it: the collection it names.
         let named = |(rt, r)| {
-            self.collection_item(rt, r)
-                .or_else(|| self.shown_item(rt, r))
+            self.collection_item_within(rt, r, depth)
+                .or_else(|| self.shown_item(rt, r, depth))
         };
         if let Some(at) = self.lone_ref_elem(t, x) {
             return named(at);
@@ -9981,7 +9992,7 @@ impl<'a> SourceReader<'a> {
                 .iter()
                 .map(|c| match *c {
                     Child::Elem(k) => self
-                        .collection_item(t, k)
+                        .collection_item_within(t, k, depth)
                         .or_else(|| Some(self.outlined(t).elems[k.index()].component_type)),
                     _ => None,
                 })
@@ -10020,9 +10031,9 @@ impl<'a> SourceReader<'a> {
     /// The item type of the collections choice `x` of template `t` shows one
     /// of: a conditional, or a select of one pick, each of whose branches
     /// holds one, joined. A group of a reference to it holds that one.
-    fn shown_item(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+    fn shown_item(&self, t: TemplateId, x: ElemId, depth: u32) -> Option<ComponentType> {
         let types: Vec<ComponentType> = (self.one_shown_each(t, x)?.into_iter())
-            .map(|(b, y)| self.collection_item(b, y))
+            .map(|(b, y)| self.collection_item_within(b, y, depth))
             .collect::<Option<_>>()?;
         crate::components::types::join(&types)
     }
