@@ -361,7 +361,7 @@ impl<'a> Planning<'a> {
         };
         if !placeholders(spelled).any(|k| {
             let m = refs[k];
-            (self.rd.node_reads_text(t, scope, m) && !in_isblank(k))
+            (reads_text(self, t, scope, m) && !in_isblank(k))
                 || self.chosen_texts(t, scope, m).is_some()
         }) {
             return Ok(None);
@@ -504,7 +504,7 @@ impl<'a> Planning<'a> {
                         Some((p, true)) => Side::List(p, true),
                         // A text a response records, whose type alone may
                         // hold a list, is one too.
-                        _ if self.rd.node_reads_text(t, scope, n) => Side::One(n),
+                        _ if reads_text(self, t, scope, n) => Side::One(n),
                         Some((p, text)) => Side::List(p, text),
                         None => return Ok(None),
                     }
@@ -720,8 +720,7 @@ impl<'a> Planning<'a> {
                 {
                     return Ok(port);
                 }
-                let reads_text =
-                    placeholders(s).any(|k| self.rd.macro_reads_text(c.t, c.scope, c.refs[k]));
+                let reads_text = placeholders(s).any(|k| reads_text(self, c.t, c.scope, c.refs[k]));
                 if reads_text {
                     self.text_clause(c, s, wiring)
                 } else {
@@ -864,7 +863,7 @@ impl<'a> Planning<'a> {
                 let m = refs
                     .iter()
                     .copied()
-                    .find(|&m| self.rd.node_reads_text(t, scope, m))
+                    .find(|&m| reads_text(self, t, scope, m))
                     .expect("a text reference among them");
                 let message = format!(
                     "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
@@ -882,9 +881,9 @@ impl<'a> Planning<'a> {
                     w.ends_with("elementof") || w.contains("subset") || w.contains("superset")
                 });
             if !relates {
-                let at = placeholders(spelled).map(|k| refs[k]).find(|&m| {
-                    d.kind(m) == NodeKind::Macro && self.rd.node_reads_text(t, scope, m)
-                });
+                let at = placeholders(spelled)
+                    .map(|k| refs[k])
+                    .find(|&m| d.kind(m) == NodeKind::Macro && reads_text(self, t, scope, m));
                 let message = "a text beside other content is not true or false: to test one, write a comparison such as `$t = hello`";
                 let mix = mix_in(self, c.nodes, at, message);
                 return Ok(two_valued(wiring, mix));
@@ -900,7 +899,7 @@ impl<'a> Planning<'a> {
                 .and_then(|r| r.strip_suffix('\u{0}'))
                 .and_then(|k| k.parse::<usize>().ok())
                 .is_some_and(|k| {
-                    !self.rd.node_reads_text(t, scope, refs[k])
+                    !reads_text(self, t, scope, refs[k])
                         && self
                             .rd
                             .plan_value_ref(&mut self.ar, t, scope, refs[k], "a condition")
@@ -921,7 +920,7 @@ impl<'a> Planning<'a> {
                 .and_then(|r| r.strip_suffix('\u{0}'))
                 .and_then(|k| k.parse::<usize>().ok());
             match lone {
-                Some(k) if cp.rd.node_reads_text(t, scope, refs[k]) => {
+                Some(k) if reads_text(cp, t, scope, refs[k]) => {
                     let p = cp
                         .rd
                         .plan_value_ref(&mut cp.ar, t, scope, refs[k], "a condition")?;
@@ -932,7 +931,7 @@ impl<'a> Planning<'a> {
                 Some(_) => Err(refuse("a text value compared with a number")),
                 // Texts side by side: one text, joined as written.
                 None if s.contains('\u{0}') => {
-                    if !placeholders(s).all(|k| cp.rd.node_reads_text(t, scope, refs[k])) {
+                    if !placeholders(s).all(|k| reads_text(cp, t, scope, refs[k])) {
                         return Err(refuse("a text value inside a larger expression"));
                     }
                     let mut parts = Vec::new();
@@ -1580,6 +1579,16 @@ pub(super) struct RefKind {
 struct Operand {
     span: std::ops::Range<usize>,
     numeric: Option<Source>,
+}
+
+/// Whether node `n` of a condition reads a text value: as its names tell,
+/// or, a response of an answer (`$a.submittedResponse`), whose type no name
+/// tells, as the reference planned does (#4487).
+fn reads_text(cp: &mut Planning<'_>, t: TemplateId, scope: ElemId, n: NodeId) -> bool {
+    cp.rd.node_reads_text(t, scope, n)
+        || crate::compile::names_responses(cp.rd.dast, n)
+            && (cp.rd.plan_value_ref(&mut cp.ar, t, scope, n, "a condition"))
+                .is_ok_and(|p| cp.rd.ref_value_kind(&cp.ar, t, p) == Some(ValueKind::Text))
 }
 
 impl<'t> CondParser<'t> {
