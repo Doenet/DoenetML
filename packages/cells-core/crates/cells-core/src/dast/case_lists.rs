@@ -679,7 +679,10 @@ impl Dast {
                 // where no name reads the conditional, or each is a list to
                 // it already. Else it is refused where it is read.
                 if self.differ(&held) {
-                    if alone && choice != k {
+                    if alone
+                        && choice != k
+                        && !matches!(held[..], [(_, x)] if self.is_a_list(x, &named))
+                    {
                         continue;
                     }
                     if self.named_somewhere(choice)
@@ -721,13 +724,19 @@ impl Dast {
         })
     }
 
-    /// The tag of the value `x` is a reference to by its name.
+    /// The tag of the value `x` is a reference to by its name, that of an
+    /// input's among them.
     fn value_named(&self, x: NodeId, named: &[(&str, NodeId)]) -> Option<&'static str> {
         if self.kind(x) != NodeKind::Macro {
             return None;
         }
         let y = self.one_named(x, named)?;
-        VALUES[..4].iter().copied().find(|v| *v == self.str(y))
+        match self.str(y) {
+            "mathInput" if self.attr_peek(y, "list").is_none() => Some("math"),
+            "textInput" => Some("text"),
+            "booleanInput" => Some("boolean"),
+            tag => VALUES[..4].iter().copied().find(|v| *v == tag),
+        }
     }
 
     /// Whether `<conditionalContent>` `n` always shows a case: the parser
@@ -740,15 +749,20 @@ impl Dast {
         })
     }
 
-    /// Whether `x` is a value list, or a reference to one by its name.
+    /// Whether `x` is a value list, or a reference to one, or to a list
+    /// input, by its name.
     fn is_a_list(&self, x: NodeId, named: &[(&str, NodeId)]) -> bool {
         if self.kind(x) != NodeKind::Macro {
             return self.is_in(x, LISTS);
         }
         !self.macro_has_index(x)
-            && self
-                .those_named(x, named)
-                .is_some_and(|of| !of.is_empty() && of.iter().all(|&y| self.is_in(y, LISTS)))
+            && self.those_named(x, named).is_some_and(|of| {
+                !of.is_empty()
+                    && of.iter().all(|&y| {
+                        self.is_in(y, LISTS)
+                            || self.is_in(y, &["mathInput"]) && self.attr_peek(y, "list").is_some()
+                    })
+            })
     }
 
     /// Whether macro `m` may stand for a value or a list of values, by what

@@ -361,6 +361,7 @@ impl<'a> Outlining<'a> {
         self.make_case_lists(0);
         self.type_copies_of_substitutes();
         self.repeat_computed_picks();
+        self.wrap_indexed_refs(true);
         let waiting = self.work.macros.len();
         crate::trace::span("lists").run(|| self.settle_lists());
         self.drop_unlike_case_lists();
@@ -376,7 +377,7 @@ impl<'a> Outlining<'a> {
         self.wrap_bare_iterations();
         // A branch or an iteration holding one bare reference, reached into
         // by an index: the component it names, made there (#4584).
-        self.wrap_indexed_refs();
+        self.wrap_indexed_refs(false);
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("branch props").run(|| {
             self.make_inner_names(0);
@@ -417,7 +418,7 @@ impl<'a> Outlining<'a> {
         self.make_awaiting_container_refs();
         // The options a container copy was just made of (`<group
         // extend="$s"/>`), as those written.
-        self.wrap_indexed_refs();
+        self.wrap_indexed_refs(false);
         // And the choices those made.
         self.make_inner_names(with_props);
         self.make_branch_props(with_props);

@@ -92,9 +92,14 @@ component! {
 
 /// `value` aliases what a lone `$ref` child names, else what
 /// `bindValueTo` names (a child wins); otherwise it is an
-/// essential cell holding the id of its `prefill` text (or of "").
+/// essential cell holding the id of its `prefill` text (or of ""), as where
+/// what it names is in error.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
+    if matches!(attrs.children.value, ChildValue::Reference(p) if ctx.names_error(p)) {
+        attrs.children.value = ChildValue::Blank;
+    }
+    attrs.bindValueTo = attrs.bindValueTo.filter(|&p| !ctx.names_error(p));
     let element = attrs.children.element.is_some();
     // A prefill naming a value, which the input follows until a value is
     // written to it (#3649).
@@ -619,15 +624,14 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     }
     // An entry equal to the value changes nothing, but is an entry: an
     // input following its prefill follows it no more (INTERACTION-1.8),
-    // as the write lands in what it holds (`VecOp::Follow`).
+    // as the write lands in what it holds (`VecOp::Follow`). Any other's
+    // edit is done with, and triggers nothing.
     if view.text(at.immediateEdit) == view.text(at.value) {
-        if view.value(at.prefill).is_nan() {
-            return Vec::new();
+        let mut out = vec![view.request(at.immediateBase, NO_EDIT)];
+        if !view.value(at.prefill).is_nan() {
+            out.push(view.request(at.value, edit));
         }
-        return vec![
-            view.request(at.value, edit),
-            view.request(at.immediateBase, NO_EDIT),
-        ];
+        return out;
     }
     // The edit is done with: its base is `NO_EDIT`, which no value is (as at
     // load), so `immediateValue` is `value` again: the edit where the

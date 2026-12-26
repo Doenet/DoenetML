@@ -337,3 +337,116 @@ fn one_tuple_in_a_list_input_is_one_item() {
         assert_eq!(p(&doc), shows);
     }
 }
+
+/// An entry into a list of numbers lands whatever they are: none is taken
+/// for the handle of a math, a list among them, whose place it equals.
+#[test]
+fn an_entry_lands_whatever_number_it_replaces() {
+    for doenet in [
+        r#"<graph><circle name="c" radius="N"/></graph><mathInput list name="i" bindValueTo="$c.radius"/>"#,
+        r#"<mathInput name="k" prefill="1"/><repeatForSequence name="r" length="$k"><number>N</number></repeatForSequence><mathInput list name="i" bindValueTo="$r"/>"#,
+        r#"<number name="n">N</number><list name="w">$n</list><mathInput list name="i" bindValueTo="$w"/>"#,
+    ] {
+        for n in 0..12 {
+            let mut doc = load(&doenet.replace('N', &n.to_string())).unwrap();
+            let i = doc.resolve_path("i").unwrap();
+            let typed = doc.parse_math_for(i, "90").unwrap();
+            doc.act(i, "updateImmediateValue", &[typed]);
+            doc.act(i, "updateValue", &[]);
+            assert_eq!(doc.rendered_text(i), "90", "{n}: {doenet}");
+        }
+    }
+}
+
+/// What `$cc` names, a conditional whose case holds a bare reference, is
+/// that value while the case is shown and nothing while it isn't, an
+/// input's too: in a list, a sum, a sort, math and an input bound to it.
+#[test]
+fn a_reference_in_a_case_is_read_only_while_the_case_is_shown() {
+    let doenet = |held: &str, reader: &str| {
+        format!(
+            r#"<mathInput name="n" prefill="1"/><mathInput name="one" prefill="7"/><mathInput list name="mi" prefill="3, 4"/><textInput name="t" prefill="u"/><booleanInput name="b" prefill="true"/><setup><math name="m">x</math><list name="l">3 4</list></setup><conditionalContent name="cc"><case condition="$n=2">{held}</case></conditionalContent><p name="p">{reader}</p>"#
+        )
+    };
+    for (held, one) in [
+        ("$one", "7"),
+        ("$mi", "3, 4"),
+        ("$l", "3, 4"),
+        ("$t", "u"),
+        ("$b", "true"),
+        ("$m", "x"),
+    ] {
+        let bound = r#"<mathInput bindValueTo="$cc"/>"#;
+        let listed = r#"<mathInput list bindValueTo="$cc"/>"#;
+        for (reader, shown, hidden) in [
+            ("<list>$cc</list>", one.to_string(), ""),
+            ("<list>true $cc</list>", format!("true, {one}"), "true"),
+            ("<list type=\"math\">1 $cc</list>", format!("1, {one}"), "1"),
+            ("<sort>$cc</sort>", one.to_string(), ""),
+            ("<math>$cc</math>", one.to_string(), "＿"),
+            (bound, one.to_string(), "＿"),
+            (listed, one.to_string(), "＿"),
+        ] {
+            // Words and truth values are each read where they fit alone.
+            let fits = match held {
+                "$b" => reader.contains("true") || reader == "<list>$cc</list>",
+                "$t" => !reader.contains("true") && !reader.contains("type"),
+                "$l" => {
+                    !reader.contains("true") && !reader.contains("ath>") && !reader.contains("bind")
+                }
+                _ => !reader.contains("true"),
+            };
+            if !fits {
+                continue;
+            }
+            let mut doc = load(&doenet(held, reader)).unwrap();
+            let p = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+            assert_eq!(p(&doc), hidden, "{held} in {reader}, hidden");
+            set(&mut doc, "n", "value", 2.0);
+            assert_eq!(p(&doc), shown, "{held} in {reader}, shown");
+            set(&mut doc, "n", "value", 1.0);
+            assert_eq!(p(&doc), hidden, "{held} in {reader}, hidden again");
+        }
+    }
+}
+
+/// An entry into an input bound to a conditional reaches what its case
+/// names while the case is shown, and nothing while it isn't.
+#[test]
+fn an_input_bound_to_a_conditional_writes_only_the_case_shown() {
+    for list in ["", " list"] {
+        for cases in [
+            r#"<case condition="$n=2">$one</case>"#,
+            r#"<case condition="$n=2">$one</case><case condition="$n=3">$m</case>"#,
+            r#"<case condition="$n=2">$one</case><case condition="$n=3"><math>5</math></case>"#,
+        ] {
+            let mut doc = load(&format!(
+                r#"<setup><math name="m">x</math></setup><mathInput name="n" prefill="1"/><mathInput name="one" prefill="7"/><conditionalContent name="cc">{cases}</conditionalContent><mathInput name="i"{list} bindValueTo="$cc"/>"#
+            ))
+            .unwrap();
+            let enter = |doc: &mut Document| {
+                let i = doc.resolve_path("i").unwrap();
+                let typed = doc.parse_math_for(i, "8").unwrap();
+                doc.act(i, "updateImmediateValue", &[typed]);
+                doc.act(i, "updateValue", &[]);
+                (text(doc, "i"), text(doc, "one"))
+            };
+            assert_eq!(enter(&mut doc), ("＿".into(), "7".into()), "{list} {cases}");
+            set(&mut doc, "n", "value", 2.0);
+            assert_eq!(text(&doc, "i"), "7", "{list} {cases}");
+            assert_eq!(enter(&mut doc), ("8".into(), "8".into()), "{list} {cases}");
+        }
+    }
+}
+
+/// So does one bound to maths that are numbers, one in each case.
+#[test]
+fn a_list_input_bound_to_cases_of_numbers_is_the_one_shown() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="1"/><conditionalContent name="cc"><case condition="$n=2"><math>4</math></case><else><math>5</math></else></conditionalContent><mathInput name="i" list bindValueTo="$cc"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "i"), "5");
+    set(&mut doc, "n", "value", 2.0);
+    assert_eq!(text(&doc, "i"), "4");
+}
