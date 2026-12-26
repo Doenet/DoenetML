@@ -1176,6 +1176,18 @@ expect:
         - { level: error, marks: 'to="$b + 2"' }
 ```
 
+```yaml case
+name: a selection in a module that reads a point's coordinate is one error at it, however many copies the module has
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><module name="m"><moduleAttributes><integer name="k">2</integer></moduleAttributes><point name="P">($k, 0)</point><p name="p"><select numToSelect="$P.x" type="number">0 1 2 3 4 5 6 7 8 9</select></p></module></setup>
+    <module name="m1" copy="$m"/><module name="mw" copyWithState="$m1" k="4"/>
+expect:
+    showsOf: [{ name: m1.p, shows: "⟦⟧" }, { name: mw.p, shows: "⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: 'numToSelect="$P.x"', quotes: ["$P.x"] }
+```
+
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
 
 **Rule.** Selections that read each other form an order, and ranges flow forward through it: a

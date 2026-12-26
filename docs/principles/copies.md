@@ -467,6 +467,359 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0065 at "<substitute name=\"c3\" copy=\"$s\" type=\"text\" replacement=\"z\"/>"'
 ```
 
+```yaml case
+name: a copy of each tag that selects or shuffles chooses for itself, and a copyWithState keeps what its source chose, the same on another load and through a reload
+principle: [COPIES-1.3, CHOICES-1.6]
+variants: [1, 2, 3]
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p name="a0"><select name="a" type="number" numToSelect="5">0 1 2 3 4 5 6 7 8 9</select></p><p name="a1"><select copy="$a"/></p><p name="a2"><select copy="$a"/></p><p name="aw"><select copyWithState="$a"/></p>
+    <p name="b0"><selectFromSequence name="b" from="1" to="1000000" numToSelect="2"/></p><p name="b1"><selectFromSequence copy="$b"/></p><p name="b2"><selectFromSequence copy="$b"/></p><p name="bw"><selectFromSequence copyWithState="$b"/></p>
+    <p name="c0"><selectRandomNumbers name="c" numToSelect="2"/></p><p name="c1"><selectRandomNumbers copy="$c"/></p><p name="c2"><selectRandomNumbers copy="$c"/></p><p name="cw"><selectRandomNumbers copyWithState="$c"/></p>
+    <p name="d0"><selectPrimeNumbers name="d" to="100000" numToSelect="2"/></p><p name="d1"><selectPrimeNumbers copy="$d"/></p><p name="d2"><selectPrimeNumbers copy="$d"/></p><p name="dw"><selectPrimeNumbers copyWithState="$d"/></p>
+    <p name="e0"><shuffle name="e"><number>0</number><number>1</number><number>2</number><number>3</number><number>4</number><number>5</number><number>6</number><number>7</number><number>8</number><number>9</number></shuffle></p><p name="e1"><shuffle copy="$e"/></p><p name="e2"><shuffle copy="$e"/></p><p name="ew"><shuffle copyWithState="$e"/></p>
+expect:
+    showsOf: &chosen
+        - { name: a0, shows: "«a»" }
+        - { name: a1, shows: "«≠a»" }
+        - { name: a1, shows: "«a1»" }
+        - { name: a2, shows: "«≠a»" }
+        - { name: a2, shows: "«≠a1»" }
+        - { name: a2, shows: "«a2»" }
+        - { name: aw, shows: "«a»" }
+        - { name: b0, shows: "«b»" }
+        - { name: b1, shows: "«≠b»" }
+        - { name: b1, shows: "«b1»" }
+        - { name: b2, shows: "«≠b»" }
+        - { name: b2, shows: "«≠b1»" }
+        - { name: b2, shows: "«b2»" }
+        - { name: bw, shows: "«b»" }
+        - { name: c0, shows: "«c»" }
+        - { name: c1, shows: "«≠c»" }
+        - { name: c1, shows: "«c1»" }
+        - { name: c2, shows: "«≠c»" }
+        - { name: c2, shows: "«≠c1»" }
+        - { name: c2, shows: "«c2»" }
+        - { name: cw, shows: "«c»" }
+        - { name: d0, shows: "«d»" }
+        - { name: d1, shows: "«≠d»" }
+        - { name: d1, shows: "«d1»" }
+        - { name: d2, shows: "«≠d»" }
+        - { name: d2, shows: "«≠d1»" }
+        - { name: d2, shows: "«d2»" }
+        - { name: dw, shows: "«d»" }
+        - { name: e0, shows: "«e»" }
+        - { name: e1, shows: "«≠e»" }
+        - { name: e1, shows: "«e1»" }
+        - { name: e2, shows: "«≠e»" }
+        - { name: e2, shows: "«≠e1»" }
+        - { name: e2, shows: "«e2»" }
+        - { name: ew, shows: "«e»" }
+steps:
+    - { do: load, expect: { showsOf: *chosen } }
+    - { do: reload, expect: { showsOf: *chosen } }
+```
+
+```yaml case
+name: each copy of a shuffled choice input has an order of its own, and a copyWithState its source's, the same on another load and through a reload
+principle: [COPIES-1.3, CHOICES-1.6]
+variants: [1, 2, 3]
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup><choiceInput name="f" shuffleOrder><choice>0</choice><choice>1</choice><choice>2</choice><choice>3</choice><choice>4</choice><choice>5</choice><choice>6</choice><choice>7</choice><choice>8</choice><choice>9</choice></choiceInput><choiceInput name="g1" copy="$f"/><choiceInput name="g2" copy="$f"/><choiceInput name="gw" copyWithState="$f"/></setup>
+    <p name="f0">$f.choiceTexts</p><p name="f1">$g1.choiceTexts</p><p name="f2">$g2.choiceTexts</p><p name="fw">$gw.choiceTexts</p>
+expect:
+    showsOf: &chosen
+        - { name: f0, shows: "«f»" }
+        - { name: f1, shows: "«≠f»" }
+        - { name: f1, shows: "«f1»" }
+        - { name: f2, shows: "«≠f»" }
+        - { name: f2, shows: "«≠f1»" }
+        - { name: f2, shows: "«f2»" }
+        - { name: fw, shows: "«f»" }
+steps:
+    - { do: load, expect: { showsOf: *chosen } }
+    - { do: reload, expect: { showsOf: *chosen } }
+expectedFailures:
+    cells:
+        ref: "#4942"
+        reason: "the choiceTexts of a copy or a copyWithState of a choice input are NaN"
+        fails:
+            - 'after the load (variant 1): f2 shows'
+            - 'after the load (variant 1): fw shows'
+            - 'after step 1 (load) (variant 1): f2 shows'
+            - 'after step 1 (load) (variant 1): fw shows'
+            - 'after step 2 (reload) (variant 1): f2 shows'
+            - 'after step 2 (reload) (variant 1): fw shows'
+            - 'after the load (variant 2): f2 shows'
+            - 'after the load (variant 2): fw shows'
+            - 'after step 1 (load) (variant 2): f2 shows'
+            - 'after step 1 (load) (variant 2): fw shows'
+            - 'after step 2 (reload) (variant 2): f2 shows'
+            - 'after step 2 (reload) (variant 2): fw shows'
+            - 'after the load (variant 3): f2 shows'
+            - 'after the load (variant 3): fw shows'
+            - 'after step 1 (load) (variant 3): f2 shows'
+            - 'after step 1 (load) (variant 3): fw shows'
+            - 'after step 2 (reload) (variant 3): f2 shows'
+            - 'after step 2 (reload) (variant 3): fw shows'
+```
+
+```yaml case
+name: each copy of a sampler draws for itself, and a copyWithState keeps its source's draws, through a reload
+principle: COPIES-1.3
+variants: [1, 2, 3]
+doenetML: |
+    <p name="a0"><sampleRandomNumbers name="a" numSamples="2"/></p><p name="a1"><sampleRandomNumbers copy="$a"/></p><p name="a2"><sampleRandomNumbers copy="$a"/></p><p name="aw"><sampleRandomNumbers copyWithState="$a"/></p>
+    <p name="b0"><samplePrimeNumbers name="b" to="100000" numSamples="2"/></p><p name="b1"><samplePrimeNumbers copy="$b"/></p><p name="b2"><samplePrimeNumbers copy="$b"/></p><p name="bw"><samplePrimeNumbers copyWithState="$b"/></p>
+expect:
+    showsOf: &drawn
+        - { name: a0, shows: "«a»" }
+        - { name: a1, shows: "«≠a»" }
+        - { name: a1, shows: "«a1»" }
+        - { name: a2, shows: "«≠a»" }
+        - { name: a2, shows: "«≠a1»" }
+        - { name: a2, shows: "«a2»" }
+        - { name: aw, shows: "«a»" }
+        - { name: b0, shows: "«b»" }
+        - { name: b1, shows: "«≠b»" }
+        - { name: b1, shows: "«b1»" }
+        - { name: b2, shows: "«≠b»" }
+        - { name: b2, shows: "«≠b1»" }
+        - { name: b2, shows: "«b2»" }
+        - { name: bw, shows: "«b»" }
+steps:
+    - { do: reload, expect: { showsOf: *drawn } }
+```
+
+```yaml case
+name: made after the reader worked on their sources, a copy of an input or a point starts as written and a copyWithState where the reader left it, and what is typed in the copy stays its own, through a reload
+principle: COPIES-1.2
+doenetML: |
+    <mathInput name="mi" prefill="1"/><graph><point name="P">(1,2)</point></graph><booleanInput name="show"/>
+    <conditionalContent name="cc" condition="$show"><mathInput name="mic" copy="$mi"/><mathInput name="miw" copyWithState="$mi"/><graph><point name="Pc" copy="$P"/><point name="Pw" copyWithState="$P"/></graph><p name="p">$mic $miw $Pc $Pw</p></conditionalContent>
+expect: { shows: "[1] [graph: point] [false]" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[5] [graph: point] [false]" } }
+    - { do: drag, name: P, to: [7, 8], expect: { renders: { P: { coords: [7, 8] } } } }
+    - { do: setBoolean, name: show, value: true, expect: { shows: "[5] [graph: point] [true] [1] [5] [graph: point, point] 1 5 (1,2) (7,8)" } }
+    - { do: typeMath, name: cc.mic, value: "3", expect: { shows: "[5] [graph: point] [true] [3] [5] [graph: point, point] 3 5 (1,2) (7,8)" } }
+    - { do: reload, expect: { shows: "[5] [graph: point] [true] [3] [5] [graph: point, point] 3 5 (1,2) (7,8)" } }
+```
+
+```yaml case
+name: each copy of a module draws its own number, and a copyWithState of one keeps its
+principle: PLACEMENT-1.3
+doenetML: |
+    <setup><module name="m"><p name="v"><selectFromSequence from="1" to="1000000"/></p></module></setup>
+    <module name="a" copy="$m"/><module name="b" copy="$m"/><module name="c" copyWithState="$a"/>
+expect: { shows: "«a» «≠a» «a»" }
+```
+
+```yaml case
+name: a copy of a copyWithState of an input or a point, or of an extend of an input, starts as the source is written, through a reload
+principle: [COPIES-1.2, COPIES-2.1]
+doenetML: |
+    <mathInput name="mi" prefill="1"/><mathInput name="e" extend="$mi"/><graph><point name="P">(1,2)</point></graph><booleanInput name="show"/>
+    <conditionalContent condition="$show">
+        <setup><mathInput name="w" copyWithState="$mi"/><mathInput name="c" copy="$w"/><mathInput name="ec" copy="$e"/></setup>
+        <graph><point name="Pw" copyWithState="$P"/><point name="Pc" copy="$Pw"/></graph>
+        <p>$w $c|$ec|$Pw $Pc</p>
+    </conditionalContent>
+expect: { shows: "[1] [1] [graph: point] [false]" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[5] [5] [graph: point] [false]" } }
+    - { do: drag, name: P, to: [7, 8], expect: { renders: { P: { coords: [7, 8] } } } }
+    - { do: setBoolean, name: show, value: true, expect: { shows: "[5] [5] [graph: point] [true] [graph: point, point] 5 1|1|(7,8) (1,2)" } }
+    - { do: reload, expect: { shows: "[5] [5] [graph: point] [true] [graph: point, point] 5 1|1|(7,8) (1,2)" } }
+```
+
+```yaml case
+name: a copy of a copyWithState of a point written with a reference starts as written, and a copyWithState of one where the reader left the point, through a reload
+principle: COPIES-1.2
+doenetML: |
+    <setup><math name="a">1</math></setup><graph><point name="Q">($a,0)</point></graph><booleanInput name="show"/>
+    <conditionalContent condition="$show"><graph><point name="Qw" copyWithState="$Q"/><point name="Qc" copy="$Qw"/><point name="Qww" copyWithState="$Qw"/><point name="Qcww" copy="$Qww"/></graph><p>$Qw $Qc $Qww $Qcww</p></conditionalContent>
+expect: { shows: "[graph: point] [false]" }
+steps:
+    - { do: drag, name: Q, to: [1, 7], expect: { renders: { Q: { coords: [1, 7] } } } }
+    - { do: setBoolean, name: show, value: true, expect: { shows: "[graph: point] [true] [graph: point, point, point, point] (1,7) (1,0) (1,7) (1,0)" } }
+    - { do: reload, expect: { shows: "[graph: point] [true] [graph: point, point, point, point] (1,7) (1,0) (1,7) (1,0)" } }
+expectedFailures:
+    cells:
+        ref: "#4946"
+        reason: "a copy or a copyWithState, in a conditional, of a point written with a reference is at (0, 0)"
+        fails:
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 3 (reload): shows'
+```
+
+```yaml case
+name: a copy of an extend or of a copyWithState is shown as its source was written, though the reader hid the source, and a copyWithState of either is hidden, through a reload
+principle: [COPIES-1.2, COPIES-2.1]
+doenetML: |
+    <text name="t" hide="false">a</text><text name="e" extend="$t"/><booleanInput name="b" bindValueTo="$t.hide"/><booleanInput name="show"/>
+    <conditionalContent condition="$show"><p><text copy="$e"/>|<text copyWithState="$e"/>|<text name="w" copyWithState="$t"/>|<text copy="$w"/>|<text name="ww" copyWithState="$w"/>|<text copy="$ww"/></p></conditionalContent>
+expect: { shows: "a a [false] [false]" }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [false]" } }
+    - { do: setBoolean, name: show, value: true, expect: { shows: "[true] [true] a|||a||a" } }
+    - { do: reload, expect: { shows: "[true] [true] a|||a||a" } }
+expectedFailures:
+    cells:
+        ref: "#4947"
+        reason: "a copy takes the reader's change to its source's hide, so every copy is hidden"
+        fails:
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 3 (reload): shows'
+```
+
+```yaml case
+name: a copy of what an iteration holds, or of the repeat, made from a copyWithState of a repeat starts as written, through a reload
+principle: COPIES-1.2
+doenetML: |
+    <setup><repeatForSequence name="r" from="1" to="2" valueName="v"><mathInput name="mi" prefill="1"/><text name="t" hide="false">$v</text></repeatForSequence><repeat name="q" for="1 2" valueName="v"><mathInput name="mi" prefill="1"/><text name="t" hide="false">$v</text></repeat></setup>
+    <mathInput name="i1" bindValueTo="$r[1].mi"/><booleanInput name="b1" bindValueTo="$r[1].t.hide"/><mathInput name="i2" bindValueTo="$q[1].mi"/><booleanInput name="b2" bindValueTo="$q[1].t.hide"/><booleanInput name="show"/>
+    <conditionalContent condition="$show">
+        <p><repeatForSequence name="rw" copyWithState="$r"/>|<mathInput copy="$rw[1].mi"/><text copy="$rw[1].t"/>|<repeatForSequence copy="$rw"/></p>
+        <p><repeat name="qw" copyWithState="$q"/>|<mathInput copy="$qw[1].mi"/><text copy="$qw[1].t"/>|<repeat copy="$qw"/></p>
+    </conditionalContent>
+expect: { shows: "[1][false][1][false][false]" }
+steps:
+    - { do: typeMath, name: i1, value: "5", expect: { shows: "[5][false][1][false][false]" } }
+    - { do: typeMath, name: i2, value: "5", expect: { shows: "[5][false][5][false][false]" } }
+    - { do: setBoolean, name: b1, value: true, expect: { shows: "[5][true][5][false][false]" } }
+    - { do: setBoolean, name: b2, value: true, expect: { shows: "[5][true][5][true][false]" } }
+    - { do: setBoolean, name: show, value: true, expect: { shows: "[5][true][5][true][true] [5], [1]2|[1]1|[1]1, [1]2 [5], [1]2|[1]1|[1]1, [1]2" } }
+    - { do: reload, expect: { shows: "[5][true][5][true][true] [5], [1]2|[1]1|[1]1, [1]2 [5], [1]2|[1]1|[1]1, [1]2" } }
+expectedFailures:
+    cells:
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences); so is a copy of one, and what is copied from it is missing"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
+            - 'after step 3 (setBoolean): shows'
+            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
+            - 'after step 4 (setBoolean): shows'
+            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
+            - 'after step 5 (setBoolean): shows'
+            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
+            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
+            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
+            - 'after step 6 (reload): shows'
+            - 'after step 6 (reload): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after step 6 (reload): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
+            - 'after step 6 (reload): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
+            - 'after step 6 (reload): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
+```
+
+```yaml case
+name: a copy of a repeat or a repeatForSequence starts at the prefill and draws its own numbers, a copyWithState keeps what was typed and drawn, and each reads its values, through a reload
+principle: [COPIES-1.2, COPIES-1.3]
+doenetML: |
+    <repeatForSequence name="r" from="1" to="2" valueName="v"><mathInput name="mi" prefill="1"/><p name="s"><selectFromSequence to="1000000" numToSelect="3"/></p><p name="q"><setup><point name="Q">($v,0)</point></setup>$Q</p></repeatForSequence>
+    <repeat name="t" for="1 2" valueName="v"><mathInput name="mi" prefill="1"/><p name="s"><selectFromSequence to="1000000" numToSelect="3"/></p><p name="q"><setup><point name="Q">($v,0)</point></setup>$Q</p></repeat>
+    <booleanInput name="show"/>
+    <conditionalContent name="cc" condition="$show"><repeatForSequence name="rc" copy="$r"/><repeat name="tc" copy="$t"/><repeatForSequence name="rw" copyWithState="$r"/><repeat name="tw" copyWithState="$t"/></conditionalContent>
+expect: { shows: "[1] «a» (1,0) [1] «b» (2,0) [1] «c» (1,0) [1] «d» (2,0) [false]" }
+steps:
+    - { do: typeMath, name: "r[1].mi", value: "5", expect: { shows: "[5] «a» (1,0) [1] «b» (2,0) [1] «c» (1,0) [1] «d» (2,0) [false]" } }
+    - { do: typeMath, name: "t[1].mi", value: "6", expect: { shows: "[5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0) [false]" } }
+    - { do: setBoolean, name: show, value: true, expect: { shows: "[5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0) [true] [1] «≠a» (1,0) [1] «≠b» (2,0) [1] «≠c» (1,0) [1] «≠d» (2,0) [5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0)" } }
+    - { do: reload, expect: { shows: "[5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0) [true] [1] «≠a» (1,0) [1] «≠b» (2,0) [1] «≠c» (1,0) [1] «≠d» (2,0) [5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0)" } }
+expectedFailures:
+    cells:
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
+            - 'after step 3 (setBoolean): shows'
+            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
+            - 'after step 4 (reload): shows'
+            - 'after step 4 (reload): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
+            - 'after step 4 (reload): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
+```
+
+```yaml case
+name: a copy of a copyWithState of a module, or of an extend of one, chooses again by the attribute written on it, while a copyWithState or an extend of either keeps the source's choices, through a reload
+principle: [COPIES-1.3, COPIES-2.1]
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><module name="m"><moduleAttributes><integer name="k">2</integer></moduleAttributes><p name="p"><select name="s" numToSelect="$k" type="number">0 1 2 3 4 5 6 7 8 9</select></p></module></setup>
+    <module name="m1" copy="$m"/><module name="mw" copyWithState="$m1" k="4"/><module name="mc" copy="$mw" k="6"/><module name="mww" copyWithState="$mw"/><module name="mcww" copy="$mww" k="5"/>
+    <module name="me" extend="$mw"/><module name="ec" copy="$me" k="6"/><module name="ec2" copy="$ec" k="3"/><module name="mee" extend="$me"/><module name="mce" copy="$mee" k="7"/><module name="mwe" copyWithState="$me"/><module name="mcwe" copy="$mwe" k="5"/>
+    <p name="n">$m1.s.numItems $mc.s.numItems $mcww.s.numItems|$ec.s.numItems $ec2.s.numItems $mce.s.numItems $mcwe.s.numItems</p>
+expect: &again
+    showsOf:
+        - { name: m1.p, shows: "«a»" }
+        - { name: mw.p, shows: "«a»" }
+        - { name: mww.p, shows: "«a»" }
+        - { name: me.p, shows: "«a»" }
+        - { name: mee.p, shows: "«a»" }
+        - { name: mwe.p, shows: "«a»" }
+        - { name: n, shows: "2 6 5|6 3 7 5" }
+    diagnostics:
+        - { level: warning, marks: '<module name="mw" copyWithState="$m1" k="4"/>', quotes: ["`k`"] }
+steps:
+    - { do: reload, expect: *again }
+expectedFailures:
+    cells:
+        ref: "#4941"
+        reason: "a module attribute reaching a select is no warning on a copyWithState"
+        fails:
+            - 'after the load: no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
+            - 'after step 1 (reload): no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
+```
+
+```yaml case
+name: a copy and a copyWithState of a conditional decide their own case from what the source's condition reads, and each holds what is entered in each of its cases, through reloads
+principle: CHOICES-1.4
+doenetML: |
+    <booleanInput name="b"/>
+    <section name="s0"><p name="p"><conditionalContent name="cc"><case condition="$b">true <mathInput name="a"/></case><else>false <mathInput name="a"/></else></conditionalContent></p></section>
+    <section name="s1"><p name="p"><conditionalContent copy="$s0.cc" name="cc"/></p></section>
+    <section name="s2"><p name="p"><conditionalContent copyWithState="$s0.cc" name="cc"/></p></section>
+expect: { shows: "[false] false [] false [] false []" }
+steps:
+    - { do: typeMath, name: s1.cc.a, value: "5", expect: { shows: "[false] false [] false [5] false []" } }
+    - { do: typeMath, name: s2.cc.a, value: "6", expect: { shows: "[false] false [] false [5] false [6]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] true [] true [] true []" } }
+    - { do: typeMath, name: s1.cc.a, value: "7", expect: { shows: "[true] true [] true [7] true []" } }
+    - { do: typeMath, name: s2.cc.a, value: "8", expect: { shows: "[true] true [] true [7] true [8]" } }
+    - { do: reload, expect: { shows: "[true] true [] true [7] true [8]" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] false [] false [5] false [6]" } }
+    - { do: reload, expect: { shows: "[false] false [] false [5] false [6]" } }
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
@@ -1078,6 +1431,26 @@ expectedFailures:
             - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
 ```
 
+```yaml case
+name: a copyWithState of a copyWithState, or of an extend, of an input starts where the reader left the source, through a reload
+principle: COPIES-2.1
+doenetML: |
+    <mathInput name="mi" prefill="1"/><mathInput name="e" extend="$mi"/><booleanInput name="show"/>
+    <conditionalContent condition="$show"><setup><mathInput name="w" copyWithState="$mi"/><mathInput name="ww" copyWithState="$w"/><mathInput name="cww" copy="$ww"/><mathInput name="ew" copyWithState="$e"/></setup><p>$w $ww $cww $ew</p></conditionalContent>
+expect: { shows: "[1] [1] [false]" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[5] [5] [false]" } }
+    - { do: setBoolean, name: show, value: true, expect: { shows: "[5] [5] [true] 5 5 1 5" } }
+    - { do: reload, expect: { shows: "[5] [5] [true] 5 5 1 5" } }
+expectedFailures:
+    cells:
+        ref: "#4433"
+        reason: "a copyWithState of a copyWithState, or of an extend, of an input starts at the source's prefill"
+        fails:
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 3 (reload): shows'
+```
+
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
 
 **Rule.** The random choices of a `<select>`, `<selectFromSequence>`, `<shuffle>`, sampler or
@@ -1189,6 +1562,510 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="100" numToSelect="$k"/>
           code: doenet-i0023
+```
+
+```yaml case
+name: an attribute that decides what a sequence's selection, a sampler or a choice input chooses is an error on a copyWithState of it, and none on a copy
+doenetML: |
+    <p><selectFromSequence name="q" to="10"/> <sampleRandomNumbers name="r"/></p><choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+    <p name="p"><selectFromSequence copyWithState="$q" to="20"/>|<selectFromSequence copyWithState="$q" exclude="3"/>|<sampleRandomNumbers copyWithState="$r" numSamples="3"/>|<sampleRandomNumbers copyWithState="$r" type="gaussian"/>|<choiceInput copyWithState="$ci" shuffleOrder/></p>
+    <p name="c"><selectFromSequence copy="$q" to="20"/>|<selectFromSequence copy="$q" exclude="3"/>|<sampleRandomNumbers copy="$r" numSamples="3"/>|<sampleRandomNumbers copy="$r" type="gaussian"/>|<choiceInput copy="$ci" shuffleOrder/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: c, shows: "«i»|«j»|«k», «l», «m»|«n»|[]" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence copyWithState="$q" to="20"/>', quotes: ["`to`"] }
+        - { level: error, marks: '<selectFromSequence copyWithState="$q" exclude="3"/>', quotes: [exclude] }
+        - { level: error, marks: '<sampleRandomNumbers copyWithState="$r" numSamples="3"/>', quotes: [numSamples] }
+        - { level: error, marks: '<sampleRandomNumbers copyWithState="$r" type="gaussian"/>', quotes: ["`type`"] }
+        - { level: error, marks: '<choiceInput copyWithState="$ci" shuffleOrder/>', quotes: [shuffleOrder] }
+```
+
+```yaml case
+name: numToSelect and withReplacement are an error on a copyWithState of a select, the source's own number and a reference too, and none on a copy
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><number name="n">2</number></setup>
+    <p><select name="s" type="text" numToSelect="2">a b c</select> <select name="s1" type="text">a b c</select></p>
+    <p name="p"><select copyWithState="$s" numToSelect="3"/>|<select copyWithState="$s" numToSelect="2"/>|<select copyWithState="$s" numToSelect="$n"/>|<select copyWithState="$s1" withReplacement/></p>
+    <p name="c"><select copy="$s" numToSelect="3"/>|<select copy="$s" numToSelect="2"/>|<select copy="$s" numToSelect="$n"/>|<select copy="$s1" withReplacement/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: c, shows: "«a», «b», «c»|«d», «e»|«f», «g»|«h»" }
+    diagnostics:
+        - { level: error, marks: '<select copyWithState="$s" numToSelect="3"/>', quotes: [numToSelect] }
+        - { level: error, marks: '<select copyWithState="$s" numToSelect="2"/>', quotes: [numToSelect] }
+        - { level: error, marks: '<select copyWithState="$s" numToSelect="$n"/>', quotes: [numToSelect] }
+        - { level: error, marks: '<select copyWithState="$s1" withReplacement/>', quotes: [withReplacement] }
+expectedFailures:
+    cells:
+        ref: "#4941"
+        reason: "a copyWithState of a select takes numToSelect and withReplacement with no error and shows the source's picks"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"3\"/>"'
+            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"2\"/>"'
+            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"$n\"/>"'
+            - 'after the load: no error at "<select copyWithState=\"$s1\" withReplacement/>"'
+```
+
+```yaml case
+name: an option, a text or plain text added to a copyWithState of a select or a shuffle is an error, a space or a line break is not, and a copy takes each
+doenetML: |
+    <p><select name="s"><option>a</option><option>b</option></select> <shuffle name="t"><text>a</text><text>b</text></shuffle></p>
+    <p name="u0"><shuffle name="u">1 2 3</shuffle></p><p><shuffle name="v">a b c</shuffle></p><p name="w0"><select name="w">a b c</select></p>
+    <p name="p"><select copyWithState="$s"><option>c</option></select>|<shuffle copyWithState="$t"><text>c</text></shuffle>|<shuffle copyWithState="$u">4 5</shuffle>|<shuffle copyWithState="$v">d</shuffle>|<shuffle copyWithState="$t">c</shuffle>|<select copyWithState="$w">d e</select></p>
+    <p name="u1"><shuffle copyWithState="$u">
+    </shuffle></p><p name="w1"><select copyWithState="$w"> </select></p>
+    <p name="q"><select copy="$s"><option>c</option></select>|<shuffle copy="$t"><text>c</text></shuffle></p>
+expect:
+    showsOf:
+        - { name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: u0, shows: "«u»" }
+        - { name: u1, shows: "«u»" }
+        - { name: w0, shows: "«w»" }
+        - { name: w1, shows: "«w»" }
+        - { name: q, shows: "«x»|«y», «z», «zz»" }
+    diagnostics:
+        - { level: error, marks: '<select copyWithState="$s"><option>c</option></select>' }
+        - { level: error, marks: '<shuffle copyWithState="$t"><text>c</text></shuffle>' }
+        - { level: error, marks: '<shuffle copyWithState="$u">4 5</shuffle>' }
+        - { level: error, marks: '<shuffle copyWithState="$v">d</shuffle>' }
+        - { level: error, marks: '<shuffle copyWithState="$t">c</shuffle>' }
+        - { level: error, marks: '<select copyWithState="$w">d e</select>' }
+```
+
+```yaml case
+name: a copyWithState of a shuffled choice input takes a label and descriptions, and keeps its order
+doenetML: |
+    <choiceInput name="x" shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
+    <choiceInput name="w" copyWithState="$x"><label>Pick one</label><description><p>Some choices</p></description><shortDescription>choices</shortDescription></choiceInput>
+    <p name="p">$x.choiceTexts</p><p name="q">$w.choiceTexts</p><p name="r">$w.label</p>
+expect:
+    showsOf:
+        - { name: p, shows: "«o»" }
+        - { name: q, shows: "«o»" }
+        - { name: r, shows: "Pick one" }
+expectedFailures:
+    cells:
+        ref: "#4942"
+        reason: "the choiceTexts of a copyWithState of a choice input are NaN"
+        fails:
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: a choice added to a copyWithState of a shuffled choice input is an error, beside a label and written as a copy or an extend too, and none in a copy
+principle: ANSWERS-2.2
+doenetML: |
+    <choiceInput name="x" shuffleOrder><choice name="c">a</choice><choice>b</choice><choice>c</choice></choiceInput>
+    <choiceInput copyWithState="$x"><choice>d</choice></choiceInput>
+    <choiceInput copyWithState="$x"><label>Pick one</label><choice>d</choice></choiceInput>
+    <choiceInput copyWithState="$x"><label>Pick one</label><choice copy="$c"/></choiceInput>
+    <choiceInput copyWithState="$x"><label>Pick one</label><choice extend="$c"/></choiceInput>
+    <choiceInput copy="$x"><label>Pick one</label><choice>d</choice></choiceInput>
+expect:
+    shows: "[] ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ []"
+    diagnostics:
+        - { level: error, marks: '<choiceInput copyWithState="$x"><choice>d</choice></choiceInput>' }
+        - { level: error, marks: '<choiceInput copyWithState="$x"><label>Pick one</label><choice>d</choice></choiceInput>' }
+        - { level: error, marks: '<choiceInput copyWithState="$x"><label>Pick one</label><choice copy="$c"/></choiceInput>' }
+        - { level: error, marks: '<choiceInput copyWithState="$x"><label>Pick one</label><choice extend="$c"/></choiceInput>' }
+        - { level: error, marks: '<choice extend="$c"/>' }
+expectedFailures:
+    cells:
+        ref: "#4943"
+        reason: "a choice added to a copyWithState of a shuffled choice input is no error, and only the input is an error where the choice is an extend"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<choiceInput copyWithState=\"$x\"><choice>d</choice></choiceInput>"'
+            - 'after the load: no error at "<choiceInput copyWithState=\"$x\"><label>Pick one</label><choice>d</choice></choiceInput>"'
+            - 'after the load: no error at "<choiceInput copyWithState=\"$x\"><label>Pick one</label><choice copy=\"$c\"/></choiceInput>"'
+            - 'after the load: no error at "<choice extend=\"$c\"/>"'
+```
+
+```yaml case
+name: a choice added to a copyWithState of a choice input that doesn't shuffle, and hide on one of a select, are allowed
+principle: COPIES-1.10
+doenetML: |
+    <setup><choiceInput name="x"><choice>a</choice><choice>b</choice></choiceInput><choiceInput name="w" copyWithState="$x"><choice>c</choice></choiceInput></setup>
+    <p name="p">$w.choiceTexts</p><p><select name="s" type="number" numToSelect="2">1 2 3</select></p><p name="q">|<select copyWithState="$s" hide/>|</p>
+expect: { showsOf: [{ name: p, shows: "a, b, c" }, { name: q, shows: "||" }] }
+expectedFailures:
+    cells:
+        ref: "#4426"
+        reason: "a copyWithState with a choice written in it offers that choice alone, not the source's too"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a module attribute written on a copyWithState and reaching a choice inside, directly, through a number or as a range, is a warning and takes the written value while the choice stays; a copy chooses again, through a reload
+principle: PLACEMENT-1.3
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <module name="a"><moduleAttributes><integer name="k">2</integer></moduleAttributes><p name="p"><select name="s" numToSelect="$k" type="number">0 1 2 3 4 5 6 7 8 9</select></p><p name="q">$k $s.numItems</p></module>
+        <module name="b"><moduleAttributes><integer name="k">1</integer></moduleAttributes><integer name="n">$k+1</integer><p name="p"><select name="s" numToSelect="$n" type="number">0 1 2 3 4 5 6 7 8 9</select></p><p name="q">$k $s.numItems</p></module>
+        <module name="d"><moduleAttributes><integer name="k">1000000</integer></moduleAttributes><p name="p"><selectFromSequence name="s" from="1" to="$k" numToSelect="2"/></p><p name="q">$k $s.numItems</p></module>
+    </setup>
+    <module name="a1" copy="$a"/><module name="aw" copyWithState="$a1" k="4"/><module name="ac" copy="$a1" k="4"/>
+    <module name="b1" copy="$b"/><module name="bw" copyWithState="$b1" k="3"/><module name="bc" copy="$bw" k="3"/>
+    <module name="d1" copy="$d"/><module name="dw" copyWithState="$d1" k="3"/><module name="dc" copy="$dw" k="2"/>
+    <p name="t"><sum>$dc.s</sum></p>
+expect: &kept
+    showsOf:
+        - { name: a1.p, shows: "«a»" }
+        - { name: a1.q, shows: "2 2" }
+        - { name: aw.p, shows: "«a»" }
+        - { name: aw.q, shows: "4 2" }
+        - { name: ac.q, shows: "4 4" }
+        - { name: b1.p, shows: "«b»" }
+        - { name: b1.q, shows: "1 2" }
+        - { name: bw.p, shows: "«b»" }
+        - { name: bw.q, shows: "3 2" }
+        - { name: bc.q, shows: "3 4" }
+        - { name: d1.p, shows: "«d»" }
+        - { name: dw.p, shows: "«d»" }
+        - { name: dw.q, shows: "3 2" }
+        - { name: dc.q, shows: "2 2" }
+        - { name: t, shows: "3" }
+    diagnostics:
+        - { level: warning, marks: '<module name="aw" copyWithState="$a1" k="4"/>', quotes: ["`k`"] }
+        - { level: warning, marks: '<module name="bw" copyWithState="$b1" k="3"/>', quotes: ["`k`"] }
+        - { level: warning, marks: '<module name="dw" copyWithState="$d1" k="3"/>', quotes: ["`k`"] }
+steps:
+    - { do: reload, expect: *kept }
+expectedFailures:
+    cells:
+        ref: "#4941"
+        reason: "a module attribute reaching a select is no warning on a copyWithState, and the select's numItems is the written count"
+        fails:
+            - 'after the load: aw.q shows'
+            - 'after the load: bw.q shows'
+            - 'after the load: no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"4\"/>"'
+            - 'after the load: no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"3\"/>"'
+            - 'after step 1 (reload): aw.q shows'
+            - 'after step 1 (reload): bw.q shows'
+            - 'after step 1 (reload): no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"4\"/>"'
+            - 'after step 1 (reload): no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"3\"/>"'
+```
+
+```yaml case
+name: a module attribute written on a copyWithState and reaching a choice inside through an index is a warning, and the choice stays; a copy chooses again, through a reload
+principle: PLACEMENT-1.3
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <module name="c"><moduleAttributes><integer name="k">1</integer></moduleAttributes><list name="ns" type="number">2 3</list><p name="p"><select name="s" numToSelect="$ns[$k]" type="number">0 1 2 3 4 5 6 7 8 9</select></p><p name="q">$k $s.numItems</p></module>
+    </setup>
+    <module name="c1" copy="$c"/><module name="cw" copyWithState="$c1" k="2"/><module name="cd" copy="$cw" k="2"/>
+expect: &kept
+    showsOf:
+        - { name: c1.p, shows: "«c»" }
+        - { name: c1.q, shows: "1 2" }
+        - { name: cw.p, shows: "«c»" }
+        - { name: cw.q, shows: "2 2" }
+        - { name: cd.q, shows: "2 3" }
+    diagnostics:
+        - { level: warning, marks: '<module name="cw" copyWithState="$c1" k="2"/>', quotes: ["`k`"] }
+steps:
+    - { do: reload, expect: *kept }
+expectedFailures:
+    cells:
+        ref: "#4945"
+        reason: "the document doesn't load: an index into a list, reached by an attribute of a copyWithState of a module, is taken for a list a reader can change"
+        fails:
+            - 'does not load: Error: `numToSelect` of `<select>` reads ``, which reaches a `<numberList>` that a reader can'
+```
+
+```yaml case
+name: a module attribute written on a copyWithState and reaching a choice in an angle is a warning, and the angle stays
+principle: PLACEMENT-1.3
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><module name="m"><moduleAttributes><integer name="k">1000000</integer></moduleAttributes><angle name="a"><selectFromSequence from="4" to="$k"/></angle></module></setup>
+    <module name="m1" copy="$m"/><module name="mw" copyWithState="$m1" k="5"/>
+    <p name="p">$m1.a.radians</p><p name="q">$mw.a.radians</p>
+expect:
+    showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "«a»" }]
+    diagnostics:
+        - { level: warning, marks: '<module name="mw" copyWithState="$m1" k="5"/>', quotes: ["`k`"] }
+```
+
+```yaml case
+name: a list of numbers or maths given to a copyWithState of a module, and reaching what a choice of numbers inside leaves out, is a warning, and the choice stays, through a reload
+principle: PLACEMENT-1.3
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <module name="a"><moduleAttributes><list name="ex" type="number">2 3</list></moduleAttributes><p name="p"><selectPrimeNumbers to="30" numToSelect="4" exclude="$ex"/></p></module>
+        <module name="b"><moduleAttributes><list name="ex" type="math">2 3</list></moduleAttributes><p name="p"><selectFromSequence to="30" numToSelect="4" exclude="$ex"/></p></module>
+    </setup>
+    <module name="a1" copy="$a"/><module name="aw" copyWithState="$a1" ex="5 7 11 13 17"/>
+    <module name="b1" copy="$b"/><module name="bw" copyWithState="$b1" ex="5 7 11 13 17"/>
+expect: &left
+    showsOf:
+        - { name: a1.p, shows: "«a»" }
+        - { name: aw.p, shows: "«a»" }
+        - { name: b1.p, shows: "«b»" }
+        - { name: bw.p, shows: "«b»" }
+    diagnostics:
+        - { level: warning, marks: '<module name="aw" copyWithState="$a1" ex="5 7 11 13 17"/>', quotes: ["`ex`"] }
+        - { level: warning, marks: '<module name="bw" copyWithState="$b1" ex="5 7 11 13 17"/>', quotes: ["`ex`"] }
+steps:
+    - { do: reload, expect: *left }
+expectedFailures:
+    cells:
+        ref: "#4944"
+        reason: "the document doesn't load: a list given to a copied module as what a selection excludes is refused with an error about the number of cells"
+        fails:
+            - 'does not load: Error: prop ''args'' of <selectPrimeNumbers> expects 1 cell(s) but the reference supplies'
+```
+
+```yaml case
+name: a list given to a copyWithState of a module, and reaching what a choice of letters or maths inside leaves out, is a warning, and the choice stays, an entry holding a space too, through a reload
+principle: PLACEMENT-1.3
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <module name="c"><moduleAttributes><list name="ex" type="text">b c</list></moduleAttributes><p name="p"><selectFromSequence type="letters" from="a" to="z" numToSelect="4" exclude="$ex"/></p></module>
+        <module name="d"><moduleAttributes><list name="ex" type="math">2x</list></moduleAttributes><p name="p"><selectFromSequence type="math" from="x" step="x" length="5" numToSelect="4" exclude="$ex"/></p></module>
+        <module name="e"><moduleAttributes><list name="ex" type="text"><text>a b</text></list></moduleAttributes><p name="p"><selectFromSequence name="s" type="letters" from="a" to="e" numToSelect="5" exclude="$ex"/></p></module>
+    </setup>
+    <module name="c1" copy="$c"/><module name="cw" copyWithState="$c1" ex="d e f g h"/>
+    <module name="d1" copy="$d"/><module name="dw" copyWithState="$d1" ex="3x"/>
+    <module name="e1" copy="$e"/><module name="ew" copyWithState="$e1" ex="c"/>
+    <p name="t"><sort type="text">$e1.s</sort></p>
+expect: &left
+    showsOf:
+        - { name: c1.p, shows: "«c»" }
+        - { name: cw.p, shows: "«c»" }
+        - { name: d1.p, shows: "«d»" }
+        - { name: dw.p, shows: "«d»" }
+        - { name: e1.p, shows: "«e»" }
+        - { name: ew.p, shows: "«e»" }
+        - { name: t, shows: "a, b, c, d, e" }
+    diagnostics:
+        - { level: warning, marks: '<module name="cw" copyWithState="$c1" ex="d e f g h"/>', quotes: ["`ex`"] }
+        - { level: warning, marks: '<module name="dw" copyWithState="$d1" ex="3x"/>', quotes: ["`ex`"] }
+        - { level: warning, marks: '<module name="ew" copyWithState="$e1" ex="c"/>', quotes: ["`ex`"] }
+steps:
+    - { do: reload, expect: *left }
+expectedFailures:
+    cells:
+        ref: "#4944"
+        reason: "an exclude read from a list of texts or maths is refused, so the choice is an error box, its picks can't be read, and the copyWithState has no warning"
+        fails:
+            - 'after the load: t shows'
+            - 'after the load: no warning at "<module name=\"cw\" copyWithState=\"$c1\" ex=\"d e f g h\"/>"'
+            - 'after the load: no warning at "<module name=\"dw\" copyWithState=\"$d1\" ex=\"3x\"/>"'
+            - 'after the load: no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" numToSelect=\"4\" exclude=\"$ex\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" step=\"x\" length=\"5\" numToSelect=\"4\" exclude=\"$ex\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
+            - 'after step 1 (reload): t shows'
+            - 'after step 1 (reload): no warning at "<module name=\"cw\" copyWithState=\"$c1\" ex=\"d e f g h\"/>"'
+            - 'after step 1 (reload): no warning at "<module name=\"dw\" copyWithState=\"$d1\" ex=\"3x\"/>"'
+            - 'after step 1 (reload): no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" numToSelect=\"4\" exclude=\"$ex\"/>"'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" step=\"x\" length=\"5\" numToSelect=\"4\" exclude=\"$ex\"/>"'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
+```
+
+```yaml case
+name: a module attribute written on a copyWithState and reaching a select in a repeat inside is a warning, and each iteration's choice stays; a copy chooses again, through a reload
+principle: PLACEMENT-1.3
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <module name="a"><moduleAttributes><integer name="k">1</integer></moduleAttributes><p name="p"><repeatForSequence name="r" length="2"><select name="c" numToSelect="$k" type="number">0 1 2 3 4 5 6 7 8 9</select>;</repeatForSequence></p><p name="q">$k</p></module>
+        <module name="b"><moduleAttributes><integer name="k">1</integer></moduleAttributes><p name="p"><repeat name="r" for="a b" valueName="v"><select name="c" numToSelect="$k" type="number">0 1 2 3 4 5 6 7 8 9</select>;</repeat></p><p name="q">$k</p></module>
+    </setup>
+    <module name="a1" copy="$a"/><module name="aw" copyWithState="$a1" k="2"/><module name="ac" copy="$aw" k="3"/>
+    <module name="b1" copy="$b"/><module name="bw" copyWithState="$b1" k="2"/><module name="bc" copy="$bw" k="3"/>
+    <p name="t">$ac.r[1].c.numItems $ac.r[2].c.numItems $bc.r[1].c.numItems $bc.r[2].c.numItems</p>
+expect: &rep
+    showsOf:
+        - { name: a1.p, shows: "«a»" }
+        - { name: aw.p, shows: "«a»" }
+        - { name: b1.p, shows: "«b»" }
+        - { name: bw.p, shows: "«b»" }
+        - { name: aw.q, shows: "2" }
+        - { name: bw.q, shows: "2" }
+        - { name: t, shows: "3 3 3 3" }
+    diagnostics:
+        - { level: warning, marks: '<module name="aw" copyWithState="$a1" k="2"/>', quotes: ["`k`"] }
+        - { level: warning, marks: '<module name="bw" copyWithState="$b1" k="2"/>', quotes: ["`k`"] }
+steps:
+    - { do: reload, expect: *rep }
+expectedFailures:
+    cells:
+        ref: "#4941"
+        reason: "a module attribute reaching a select is no warning on a copyWithState"
+        fails:
+            - 'after the load: no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"2\"/>"'
+            - 'after the load: no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"2\"/>"'
+            - 'after step 1 (reload): no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"2\"/>"'
+            - 'after step 1 (reload): no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"2\"/>"'
+```
+
+```yaml case
+name: a module attribute written on a copyWithState and reaching a copy of a select in a repeat inside is a warning, and each iteration's choice stays; a copy chooses again, through a reload
+principle: PLACEMENT-1.3
+doenetML: |
+    <variantControl uniqueVariants="false"/><p><select name="s" type="number">0 1 2 3 4 5 6 7 8 9</select></p>
+    <setup>
+        <module name="c"><moduleAttributes><integer name="k">1</integer></moduleAttributes><p name="p"><repeatForSequence name="r" length="2"><select name="c" copy="$s" numToSelect="$k"/>;</repeatForSequence></p><p name="q">$k</p></module>
+        <module name="d"><moduleAttributes><integer name="k">1</integer></moduleAttributes><p name="p"><repeat name="r" for="a b" valueName="v"><select name="c" copy="$s" numToSelect="$k"/>;</repeat></p><p name="q">$k</p></module>
+    </setup>
+    <module name="c1" copy="$c"/><module name="cw" copyWithState="$c1" k="2"/><module name="cc" copy="$cw" k="3"/>
+    <module name="d1" copy="$d"/><module name="dw" copyWithState="$d1" k="2"/><module name="dc" copy="$dw" k="3"/>
+    <p name="t">$cc.r[1].c.numItems $cc.r[2].c.numItems $dc.r[1].c.numItems $dc.r[2].c.numItems</p>
+expect: &rep
+    showsOf:
+        - { name: c1.p, shows: "«c»" }
+        - { name: cw.p, shows: "«c»" }
+        - { name: d1.p, shows: "«d»" }
+        - { name: dw.p, shows: "«d»" }
+        - { name: cw.q, shows: "2" }
+        - { name: dw.q, shows: "2" }
+        - { name: t, shows: "3 3 3 3" }
+    diagnostics:
+        - { level: warning, marks: '<module name="cw" copyWithState="$c1" k="2"/>', quotes: ["`k`"] }
+        - { level: warning, marks: '<module name="dw" copyWithState="$d1" k="2"/>', quotes: ["`k`"] }
+steps:
+    - { do: reload, expect: *rep }
+expectedFailures:
+    cells:
+        ref: "#4950, #4941"
+        reason: "a copy of a select in a repeat is refused in a copy of what holds the repeat, so its count is a blank; and a module attribute reaching a select is no warning on a copyWithState"
+        fails:
+            - 'after the load: t shows'
+            - 'after the load: no warning at "<module name=\"cw\" copyWithState=\"$c1\" k=\"2\"/>"'
+            - 'after the load: no warning at "<module name=\"dw\" copyWithState=\"$d1\" k=\"2\"/>"'
+            - 'after the load: unexpected error cells-banned at "<select name=\"c\" copy=\"$s\" numToSelect=\"$k\"/>"'
+            - 'after step 1 (reload): t shows'
+            - 'after step 1 (reload): no warning at "<module name=\"cw\" copyWithState=\"$c1\" k=\"2\"/>"'
+            - 'after step 1 (reload): no warning at "<module name=\"dw\" copyWithState=\"$d1\" k=\"2\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<select name=\"c\" copy=\"$s\" numToSelect=\"$k\"/>"'
+```
+
+```yaml case
+name: a list of texts given to a copyWithState of a module, and reaching what a choice in a repeat inside leaves out, is a warning, and each iteration's choice stays, through a reload
+principle: PLACEMENT-1.3
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <module name="e"><moduleAttributes><list name="ex" type="text"><text>a b</text></list></moduleAttributes><p name="p"><repeatForSequence name="r" length="2"><selectFromSequence name="s" type="letters" from="a" to="e" numToSelect="5" exclude="$ex"/>;</repeatForSequence></p></module>
+        <module name="f"><moduleAttributes><list name="ex" type="text"><text>a b</text></list></moduleAttributes><p name="p"><repeat name="r" for="x y" valueName="v"><selectFromSequence name="s" type="letters" from="a" to="e" numToSelect="5" exclude="$ex"/>;</repeat></p></module>
+    </setup>
+    <module name="e1" copy="$e"/><module name="ew" copyWithState="$e1" ex="c"/>
+    <module name="f1" copy="$f"/><module name="fw" copyWithState="$f1" ex="c"/>
+    <p name="t">$e1.r[1].s.numItems $e1.r[2].s.numItems $f1.r[1].s.numItems $f1.r[2].s.numItems</p>
+expect: &rep
+    showsOf:
+        - { name: e1.p, shows: "«e»" }
+        - { name: ew.p, shows: "«e»" }
+        - { name: f1.p, shows: "«f»" }
+        - { name: fw.p, shows: "«f»" }
+        - { name: t, shows: "5 5 5 5" }
+    diagnostics:
+        - { level: warning, marks: '<module name="ew" copyWithState="$e1" ex="c"/>', quotes: ["`ex`"] }
+        - { level: warning, marks: '<module name="fw" copyWithState="$f1" ex="c"/>', quotes: ["`ex`"] }
+steps:
+    - { do: reload, expect: *rep }
+expectedFailures:
+    cells:
+        ref: "#4944"
+        reason: "an exclude read from a list of texts is refused, so the count of what is chosen is a blank, and the copyWithState has no warning"
+        fails:
+            - 'after the load: t shows'
+            - 'after the load: no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
+            - 'after the load: no warning at "<module name=\"fw\" copyWithState=\"$f1\" ex=\"c\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
+            - 'after step 1 (reload): t shows'
+            - 'after step 1 (reload): no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
+            - 'after step 1 (reload): no warning at "<module name=\"fw\" copyWithState=\"$f1\" ex=\"c\"/>"'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
+```
+
+```yaml case
+name: a copyWithState of a section keeps the choice in it whose range a group written later gives, picked once from that range, through a reload
+principle: CHOICES-2.7
+variants: [1, 2, 3]
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <section name="sec"><p name="p"><selectRandomNumbers name="s" from="$g.a" to="$g.b" numToSelect="2"/></p><p name="q"><selectFromSequence name="t" from="$g.a" to="$g.b" numToSelect="2"/></p></section>
+    <section name="sec2" copyWithState="$sec"/>
+    <setup><group name="g"><number name="a">11</number><number name="b">20</number></group></setup>
+    <p name="r">$sec.s.numItems $sec.t.numItems <boolean><min>$sec.s $sec.t</min> >= 11 and <max>$sec.s $sec.t</max> &lt;= 20</boolean></p>
+expect: &ranged
+    showsOf:
+        - { name: sec.p, shows: "«s»" }
+        - { name: sec.q, shows: "«t»" }
+        - { name: sec2.p, shows: "«s»" }
+        - { name: sec2.q, shows: "«t»" }
+        - { name: r, shows: "2 2 true" }
+steps:
+    - { do: reload, expect: *ranged }
+```
+
+```yaml case
+name: a copyWithState of a group keeps the choices of a chooser in it and of a copy of that chooser in it, which chose for itself
+variants: [1, 2, 3]
+doenetML: |
+    <group name="g"><p name="ps"><selectFromSequence name="s" to="1000000" numToSelect="3"/></p><p name="pc"><selectFromSequence copy="$s"/></p></group>
+    <group name="g2" copyWithState="$g"/>
+expect:
+    showsOf:
+        - { name: g.ps, shows: "«a»" }
+        - { name: g.pc, shows: "«≠a»" }
+        - { name: g.pc, shows: "«b»" }
+        - { name: g2.ps, shows: "«a»" }
+        - { name: g2.pc, shows: "«b»" }
+```
+
+```yaml case
+name: a copyWithState of a module holding a copy of a select whose count the module's attribute gives keeps its picks, with a warning, and a copy of it picks again, through a reload
+principle: PLACEMENT-1.3
+doenetML: |
+    <variantControl uniqueVariants="false"/><p><select name="s" type="number">0 1 2 3 4 5 6 7 8 9</select></p>
+    <setup><module name="m"><moduleAttributes><integer name="k">2</integer></moduleAttributes><p name="p"><select name="c" copy="$s" numToSelect="$k"/></p></module></setup>
+    <module name="m1" copy="$m"/><module name="mw" copyWithState="$m1" k="4"/><module name="mc" copy="$mw" k="5"/><module name="mww" copyWithState="$mw"/><module name="mcww" copy="$mww" k="3"/>
+    <p name="n">$m1.c.numItems $mc.c.numItems $mcww.c.numItems</p>
+expect: &pick
+    showsOf: [{ name: m1.p, shows: "«a»" }, { name: mw.p, shows: "«a»" }, { name: mww.p, shows: "«a»" }, { name: n, shows: "2 5 3" }]
+    diagnostics:
+        - { level: warning, marks: '<module name="mw" copyWithState="$m1" k="4"/>', quotes: ["`k`"] }
+steps:
+    - { do: reload, expect: *pick }
+expectedFailures:
+    cells:
+        ref: "#4941"
+        reason: "a module attribute reaching a select is no warning on a copyWithState"
+        fails:
+            - 'after the load: no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
+            - 'after step 1 (reload): no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
+```
+
+```yaml case
+name: a group holding a copy of a select picks again in a copy of the group and keeps its picks in a copyWithState, within groups too
+principle: COPIES-1.1
+doenetML: |
+    <variantControl uniqueVariants="false"/><p><select name="s" type="number">0 1 2 3 4 5 6 7 8 9</select></p>
+    <group name="g"><p name="p"><select name="c" copy="$s" numToSelect="5"/></p></group><group name="gc" copy="$g"/><group name="gw" copyWithState="$g"/>
+    <group name="h"><group><group><group><p name="p"><select name="c" copy="$s" numToSelect="5"/></p></group></group></group></group><group name="hc" copy="$h"/><group name="hw" copyWithState="$h"/>
+    <p name="n">$g.c.numItems $gc.c.numItems $h.c.numItems $hc.c.numItems</p>
+expect:
+    showsOf:
+        - { name: g.p, shows: "«a»" }
+        - { name: gc.p, shows: "«≠a»" }
+        - { name: gw.p, shows: "«a»" }
+        - { name: h.p, shows: "«b»" }
+        - { name: hc.p, shows: "«≠b»" }
+        - { name: hw.p, shows: "«b»" }
+        - { name: n, shows: "5 5 5 5" }
 ```
 
 ## References in a copy
@@ -1445,6 +2322,27 @@ expectedFailures:
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$l[$i]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
+```
+
+```yaml case
+name: a reference in a conditional copied into another section is to what it names in the source, in whichever case is shown, through a reload
+doenetML: |
+    <booleanInput name="b"/>
+    <section name="s0"><setup><number name="n">1</number></setup><p><conditionalContent name="cc"><case condition="$b">true $n</case><else>false $n</else></conditionalContent></p></section>
+    <section name="s1"><setup><number name="n">2</number></setup><p><conditionalContent copy="$s0.cc"/></p></section>
+    <section name="s2"><setup><number name="n">3</number></setup><p><conditionalContent copyWithState="$s0.cc"/></p></section>
+expect: { shows: "[false] false 1 false 1 false 1" }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] true 1 true 1 true 1" } }
+    - { do: reload, expect: { shows: "[true] true 1 true 1 true 1" } }
+expectedFailures:
+    cells:
+        ref: "#4949"
+        reason: "a reference in a copied conditional is to the nearest component of its name where the copy is written"
+        fails:
+            - 'after the load: shows'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 2 (reload): shows'
 ```
 
 ### COPIES-1.7: to start from another component's current value, use `initialValue` or copy its value
@@ -1770,6 +2668,61 @@ expectedFailures:
         fails:
             - 'after the load: q shows'
             - 'after the load: unexpected error cells-unsupported at "<vector name=\"c\" copy=\"$s[1]\"/>"'
+```
+
+```yaml case
+name: a copy of a property, of a tag made from one, or of an entry of a list keeps the value it was made with as the source changes, through a reload
+doenetML: |
+    <mathInput name="mi" prefill="1"/><setup><math name="v" extend="$mi.value"/></setup><p name="l"><list name="ml" type="math">1 2</list></p><mathInput name="mi2" bindValueTo="$ml[1]"/>
+    <p name="p"><math copy="$mi.value"/>|<math copy="$ml[1]"/>|<math copy="$v"/></p>
+expect: { showsOf: [{ name: p, shows: "1|1|1" }] }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "1|1|1" }], references: [{ ref: $v, value: 5 }] } }
+    - { do: typeMath, name: mi2, value: "6", expect: { showsOf: [{ name: l, shows: "6, 2" }, { name: p, shows: "1|1|1" }] } }
+    - { do: reload, expect: { showsOf: [{ name: l, shows: "6, 2" }, { name: p, shows: "1|1|1" }], references: [{ ref: $v, value: 5 }] } }
+expectedFailures:
+    cells:
+        ref: "#4418"
+        reason: "a copy of a math made from a property follows the property"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 3 (reload): p shows'
+```
+
+```yaml case
+name: a copy of a copyWithState of a property's value, or of a list entry, holds the value captured, not what the reader typed into the copyWithState, which a copyWithState of it keeps, through a reload
+principle: COPIES-1.2
+doenetML: |
+    <mathInput name="mi" prefill="1"/><setup><math name="v" extend="$mi.value"/><math name="w" copyWithState="$v"/><math name="m">x</math><list name="g" type="math">$m</list><math name="gw" copyWithState="$g[1]"/><math name="gl" copy="$gw"/></setup>
+    <mathInput name="wi" bindValueTo="$w"/><mathInput name="gi" bindValueTo="$gw"/><p name="p">$v $w|$m $gw $gl</p><booleanInput name="show"/>
+    <conditionalContent condition="$show"><p><math copy="$w"/> <math name="ww" copyWithState="$w"/> <math copy="$ww"/>|<math copy="$gw"/></p></conditionalContent>
+expect: { shows: "[1] [1][x] 1 1|x x x [false]" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[5] [1][x] 5 1|x x x [false]" } }
+    - { do: typeMath, name: wi, value: "7", expect: { shows: "[5] [7][x] 5 7|x x x [false]" } }
+    - { do: typeMath, name: gi, value: "y", expect: { shows: "[5] [7][y] 5 7|x y x [false]" } }
+    - { do: setBoolean, name: show, value: true, expect: { shows: "[5] [7][y] 5 7|x y x [true] 1 7 1|x" } }
+    - { do: reload, expect: { shows: "[5] [7][y] 5 7|x y x [true] 1 7 1|x" } }
+expectedFailures:
+    cells:
+        ref: "#4418"
+        reason: "a copyWithState of a math made from a property follows the property and writes to it, and so do the copies of it"
+        fails:
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 4 (setBoolean): shows'
+            - 'after step 5 (reload): shows'
+```
+
+```yaml case
+name: a copy of an entry of a list that is a reference holds the value it was made with, through a reload
+doenetML: <math name="m">x</math> <list name="g" type="math">$m</list> <math name="c" copy="$g[1]"/> <mathInput name="mi" bindValueTo="$m"/>
+expect: { shows: "x x x [x]" }
+steps:
+    - { do: typeMath, name: mi, value: "y", expect: { shows: "y y x [y]" } }
+    - { do: reload, expect: { shows: "y y x [y]" } }
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
@@ -2108,6 +3061,63 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" copy=\"$pl[1]\">(7,8)</point>"'
+```
+
+```yaml case
+name: content written in a copy of a vector, a line, an angle, a sortIndices or a substitute replaces the source's
+doenetML: |
+    <setup><vector name="v">(1,2)</vector><vector name="vc" copy="$v">(3,4)</vector><line name="l">y=x</line><line name="lc" copy="$l">y=2x</line><angle name="a">pi/2</angle><angle name="ac" copy="$a">pi/3</angle></setup>
+    <p name="p">$vc.displacement|$lc.equation|$ac.radians</p>
+    <p name="q"><sortIndices name="si">3 1</sortIndices>|<sortIndices copy="$si">2</sortIndices>|<substitute name="sub" match="x" replacement="y">x+1</substitute>|<substitute copy="$sub">x+2</substitute></p>
+expect: { showsOf: [{ name: p, shows: '(3,4)|y = 2 x|\frac{\pi}{3}' }, { name: q, shows: "2, 1|2, 3, 1|y+1|y+2" }] }
+```
+
+```yaml case
+name: content written in a copy of a sum, a product, a mean or a max replaces the source's
+doenetML: <p><sum name="s">1 2</sum>|<sum copy="$s">3</sum>|<product name="t">2 3</product>|<product copy="$t">4</product>|<mean name="a">1 3</mean>|<mean copy="$a">8</mean>|<max name="m">1 2</max>|<max copy="$m">1</max></p>
+expect: { shows: "3|3|6|4|2|8|2|1" }
+expectedFailures:
+    cells:
+        ref: "#4948"
+        reason: "content written in a copy of a sum, a product, a mean or a max is added to the source's"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: math written in a copy of a math input is what the copy is bound to, as on an input written on its own, and typing in the copy writes through a formula
+principle: [INTERACTION-1.2, INTERACTION-1.3]
+doenetML: |
+    <setup><math name="x">1</math></setup><mathInput name="mi" prefill="7"/>
+    <mathInput name="own">$x+1</mathInput><mathInput name="child" copy="$mi">$x+1</mathInput><mathInput name="attr" copy="$mi" bindValueTo="$x+1"/><mathInput name="m2" copy="$mi">y</mathInput>
+    <p name="p">$x|$mi|$own|$child|$attr|$m2</p>
+expect: { showsOf: [{ name: p, shows: "1|7|1+1|1+1|1+1|y" }] }
+steps:
+    - { do: typeMath, name: child, value: "5", expect: { showsOf: [{ name: p, shows: "4|7|4+1|4+1|4+1|y" }] } }
+expectedFailures:
+    cells:
+        ref: "#4951"
+        reason: "math written in a copy of a math input with a prefill is ignored: the copy shows the source's prefill, and typing in it writes nothing"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+```
+
+```yaml case
+name: text written in a copy of a text input or a boolean input is what the copy is bound to
+principle: INTERACTION-1.2
+doenetML: |
+    <textInput name="t1" prefill="x"><label>t</label></textInput><textInput name="t2" copy="$t1">y</textInput>
+    <booleanInput name="b1"><label>b</label></booleanInput><booleanInput name="b2" copy="$b1">true</booleanInput><p name="p">$t1|$t2|$b1|$b2</p>
+expect: { showsOf: [{ name: p, shows: "x|y|false|true" }] }
+expectedFailures:
+    cells:
+        ref: "#3634"
+        reason: "a text input and a boolean input with text written in them are refused, so a copy given text is an error box and its value a blank"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "<textInput name=\"t2\" copy=\"$t1\">y</textInput>"'
+            - 'after the load: unexpected error cells-unsupported at "<booleanInput name=\"b2\" copy=\"$b1\">true</booleanInput>"'
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
