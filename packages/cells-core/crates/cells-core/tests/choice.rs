@@ -4031,3 +4031,62 @@ fn a_select_holding_a_group_of_itself_loads() {
         assert_eq!(text(&doc, "p"), "a", "{src}");
     }
 }
+
+/// A pick whose options hold a number and a math is a math, read whole, in
+/// a list, by its place and by a tag made from it (CHOICES-1.5, #3856).
+#[test]
+fn a_pick_of_a_number_or_a_math_is_read_as_a_math() {
+    let picks = r#"<select name="s" numToSelect="2"><option><number name="x">1</number></option><option><math name="x">z</math></option></select>"#;
+    for (reader, either) in [
+        ("<list>$s[1] $s[2]</list>", ["1, z", "z, 1"]),
+        ("<list>$s</list>", ["1, z", "z, 1"]),
+        ("<sum>$s[1] $s[2]</sum>", ["1 + z", "z + 1"]),
+        ("<math>$s[1]+1</math>", ["1 + 1", "z + 1"]),
+        (
+            r#"<math extend="$s[1]"/> <math copy="$s[2]"/>"#,
+            ["1 z", "z 1"],
+        ),
+        (
+            r#"<math extend="$s[1].x"/> <math extend="$s[2].x"/>"#,
+            ["1 z", "z 1"],
+        ),
+        (r#"<group extend="$s[1]"/>"#, ["1", "z"]),
+    ] {
+        let source = format!(r#"{picks}<p name="p">{reader}</p>"#);
+        let doc = load(&source).unwrap();
+        assert!(
+            doc.diagnostics().is_empty(),
+            "{reader}: {:?}",
+            doc.diagnostics()
+        );
+        let shows = doc.rendered_text(doc.resolve_path("p").unwrap());
+        assert!(either.contains(&shows.as_str()), "{reader}: {shows}");
+    }
+}
+
+/// A pick of a text or a math is of no one type: an error at the reference
+/// that reads it, the group made from it aside (#3875).
+#[test]
+fn a_pick_of_a_text_or_a_math_is_an_error_where_it_is_read() {
+    let picks = r#"<select name="s" numToSelect="2"><option><text>a</text></option><option><math>z</math></option></select>"#;
+    let doc = load(&format!(r#"{picks}<p name="p"><list>$s[1]</list></p>"#)).unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-w0213"]);
+    let doc = load(&format!(
+        r#"{picks}<p name="p"><group extend="$s[1]"/></p>"#
+    ))
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+}
+
+/// An index into a pick whose options hold a math and a point reads what
+/// the option picked has there, and what is typed goes to it (#3894).
+#[test]
+fn an_index_into_a_pick_of_a_math_or_a_point_is_its_entry() {
+    let doc = load(
+        r#"<select name="s" numToSelect="2"><option><math>(1,2,3)</math></option><option><point>(7,8)</point></option></select><p name="p"><number>$s[1][1]+$s[2][1]</number>; <number>$s[1][2]+$s[2][2]</number></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "8; 10");
+}

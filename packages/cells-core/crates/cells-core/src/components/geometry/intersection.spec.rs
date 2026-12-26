@@ -163,6 +163,18 @@ spec! {
         expect { "int1.numPoints" = 0, "int2.numPoints" = 0 }
     }
 
+    case "figures written in it, not named" {
+        doenet r#"<mathInput name="a" prefill="3"/>
+                  <line name="l" through="(0,0) (1,1)"/>
+                  <intersection name="two"><line equation="y=$a"/><line name="k" equation="x=1"/></intersection>
+                  <intersection name="one">$l<line equation="x=5"/></intersection>
+                  <intersection name="c"><circle radius="$a"/><line equation="x=0"/></intersection>"#;
+        diagnostics[]
+        expect { "two.points" = [1, 3], "one.points" = [5, 5], "c.numPoints" = 2 }
+        request { "a.value" = 2 }
+        expect { "two.points" = [1, 2] }
+    }
+
     case "three lines: a warning" {
         doenet r#"<graph>
                     <line name="l1" through="(0,0) (1,1)"/>

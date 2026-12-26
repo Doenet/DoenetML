@@ -2064,10 +2064,14 @@ impl RequestEngine<'_> {
                     let places = self.places(inputs[1]);
                     let m = if places.is_some() { m.max(1) } else { m };
                     let engine = &mut *self.sym.engine;
+                    let kinds = engine.kinds(kinds, inputs.len());
                     // An entry that is a list shows its items, each no
-                    // cell of its own to write.
+                    // cell of its own to write. A number is no handle.
                     let nested = bracket == crate::sym::Bracketed::LIST
-                        && (inputs[1..=m].iter()).any(|c| engine.is_list(self.cells[c.index()]));
+                        && (1..=m).any(|k| {
+                            kinds.at(k) == crate::program::texts::KIND_MATH
+                                && engine.is_list(self.cells[inputs[k].index()])
+                        });
                     let want: Option<Vec<Handle>> = match m {
                         _ if d.is_nan() || nested => None,
                         0 => None,
@@ -2090,7 +2094,6 @@ impl RequestEngine<'_> {
                             })
                         })
                     });
-                    let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         Some(want) => {
                             for (i, (&w, &input)) in want.iter().zip(&inputs[1..]).enumerate() {

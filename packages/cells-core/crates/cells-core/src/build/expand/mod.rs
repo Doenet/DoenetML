@@ -3313,6 +3313,15 @@ impl<'c> Builder<'c> {
         self.place_early(referent)?;
         let rk = self.components.component_type[referent.index()];
         if !rk.same_tag_as(component_type) {
+            // What a pick shows, a number where another option holds a math:
+            // of the type they join at (CHOICES-1.5).
+            if matches!(
+                self.compiled.plans.refs[p.index()].steps.last(),
+                Some(Step::Iface(..))
+            ) && crate::components::types::is_a(rk, component_type)
+            {
+                return Ok(Some(self.shown_as(referent, component_type, p, scope)));
+            }
             return Err(Error::ExtendTypeMismatch {
                 referent: self.compiled.ref_written(p),
                 referent_type: rk.tag().into(),

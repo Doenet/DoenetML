@@ -8,6 +8,7 @@
 
 use super::Outlining;
 use crate::compile::*;
+use crate::components::types::ExtendAs;
 
 /// Whether a copy of an element of type `ty` is a rebuild of it
 /// ([`Flags::rebuilt_on_copy`](crate::components::Flags::rebuilt_on_copy)).
@@ -239,18 +240,31 @@ impl Outlining<'_> {
     /// DoenetML reaches into: an element extending what the reference
     /// names where it stands, as `<list extend="$nl"/>` would be, so the
     /// index reads into that component as into one written there
-    /// (LISTS-2.4, CHOICES-1.8, #4584).
-    pub(super) fn wrap_indexed_refs(&mut self) {
-        let names = self.names_indexed();
-        if names.is_empty() {
+    /// (LISTS-2.4, CHOICES-1.8, #4584). So is that of a conditional a
+    /// reference names, whose value is then its case's while it is shown
+    /// (#4273). With `inputs`, those of inputs alone, whose types are known
+    /// before the lists that read them settle.
+    pub(super) fn wrap_indexed_refs(&mut self, inputs: bool) {
+        let (names, whole) = (self.names_indexed(), self.names_referenced());
+        if names.is_empty() && whole.is_empty() {
             return;
         }
         for (t, id) in std::mem::take(&mut self.work.macros) {
-            match self.indexed_ref(t, id, &names) {
+            match self.indexed_ref(t, id, &names, &whole, inputs) {
                 Some(e) => self.replace_ref_child(t, id, e),
                 None => self.work.macros.push((t, id)),
             }
         }
+    }
+
+    /// The names a reference with no index ends in (`cc` of `$cc`,
+    /// `$g.cc`).
+    fn names_referenced(&self) -> HashSet<StrId> {
+        let d = self.dast;
+        NodeId::below(d.len())
+            .filter(|&n| d.kind(n) == NodeKind::Macro && !d.macro_has_index(n))
+            .filter_map(|n| d.macro_path(n).last().copied())
+            .collect()
     }
 
     /// The names an index follows in the DoenetML (`$s[2]`, `$cc.s[2]`),
@@ -334,16 +348,21 @@ impl Outlining<'_> {
         t: TemplateId,
         id: RefChildId,
         names: &HashSet<String>,
+        whole: &HashSet<StrId>,
+        inputs: bool,
     ) -> Option<ElemId> {
         let d = self.dast;
         let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
         let (pt, pe) = self.outlined(t).parent?;
         let of = &self.outlined(pt).elems[pe.index()];
+        let indexed = of.name != StrId::NONE && names.contains(d.strings.get(of.name).trim());
         if owner.is_some()
             || self.boxes.prior.contains(&m)
             || !matches!(of.body, Body::Repeat { .. } | Body::Choice(_))
-            || of.name == StrId::NONE
-            || !names.contains(d.strings.get(of.name).trim())
+            || !(indexed
+                || whole.contains(&of.name)
+                    && matches!(of.body, Body::Choice(c)
+                        if self.settled.choices[c.index()].reactive))
             || self
                 .outlined(t)
                 .sites
@@ -382,20 +401,33 @@ impl Outlining<'_> {
                     return None;
                 };
                 let el = &self.outlined(rt).elems[r.index()];
-                let ty = el.component_type;
+                // An input stands for its value.
+                let of = el.component_type;
+                let ty = of.reads_as().unwrap_or(of);
+                let value = match crate::components::types::extend_as(of, ty, "") {
+                    _ if ty == of => None,
+                    ExtendAs::Prop(name) => RefProp::named(of, name),
+                    _ => return None,
+                };
                 (el.node != NodeId::NONE
+                    && inputs <= of.is_input()
+                    // A list read whole is no one value of its case.
+                    && (indexed
+ || !crate::components::values::list::is_list(of)
+ && !crate::components::values::list::is_typed_list(of))
                     && matches!(el.body, Body::Plain)
                     && ty.copyable()
                     && !ty.container()
                     && !ty.symbolic()
                     && ty.def().machinery.is_none()
                     && !self.tables[rt.index()].is_box(r))
-                .then_some((p, ty))
+                .then_some((p, ty, value))
             });
-        let Some((p, ty)) = made else {
+        let Some((p, ty, value)) = made else {
             self.ar.truncate_refs(n);
             return None;
         };
+        self.ar.refs[p.index()].prop = value;
         let e = self
             .push_elem(t, m, ty, StrId::NONE, ROOT_SCOPE)
             .expect("an element with no name is no duplicate");

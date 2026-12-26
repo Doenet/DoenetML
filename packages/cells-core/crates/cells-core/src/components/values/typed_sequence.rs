@@ -79,6 +79,28 @@ impl crate::components::ComponentType {
         }
     }
 
+    /// The type of a `<sequence>` of `kind` counted when the document is
+    /// built.
+    pub(crate) fn sequence_counted_when_built(kind: SeqKind) -> Self {
+        crate::components::ComponentType::StructuralSequence.typed(kind)
+    }
+
+    /// Whether this is a `<sequence>` counted when the document is built,
+    /// whatever its values.
+    pub(crate) fn counts_sequence_when_built(self) -> bool {
+        use crate::components::ComponentType as T;
+        matches!(
+            self,
+            T::StructuralSequence | T::StructuralLetterSequence | T::StructuralMathSequence
+        )
+    }
+
+    /// Whether this is a `<sequence>`'s type, whatever its values and
+    /// however they are counted.
+    pub(crate) fn is_sequence(self) -> bool {
+        self == crate::components::ComponentType::Sequence || self.counts_sequence_when_built()
+    }
+
     /// Whether this is a `<repeatForSequence>`'s type, whatever its values.
     pub(crate) fn repeats_sequence(self) -> bool {
         use crate::components::ComponentType as T;

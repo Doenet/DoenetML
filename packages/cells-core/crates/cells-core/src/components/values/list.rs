@@ -286,9 +286,10 @@ pub(crate) fn entry_ports(
                 // As a bound math input reads it: the referent's expression,
                 // a lowered math's number as math (#4324).
                 match ctx.operand_expr(&Source::reference(*q)) {
-                    // One that is a number and no `<math>` (a circle's radius)
-                    // has no expression where nothing makes it symbolic.
-                    Some(id) if ctx.expr_is_numeric(id) && ctx.ref_prop_name(*q).is_some() => {
+                    // One that is a number (a circle's radius, the maths of a
+                    // conditional's cases all lowered) has no expression
+                    // where nothing makes it symbolic.
+                    Some(id) if ctx.expr_is_numeric(id) => {
                         let expr = Source::Flow(Flow::MathHandle(id, crate::program::Post::None));
                         let expr = wiring.hidden(expr);
                         let number = wiring.hidden(Source::reference(*q));

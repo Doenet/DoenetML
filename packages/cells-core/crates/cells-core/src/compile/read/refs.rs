@@ -5951,7 +5951,15 @@ impl<'a> SourceReader<'a> {
                     }
                 }
             }
-            for expr in d.part_indices(part) {
+            // From inside a pick, the index that picked it is behind.
+            let picked = match &ar.index_given {
+                Some((at, _)) if i == 0 && from.is_some() => d
+                    .part_indices(part)
+                    .position(|expr| expr.first() == Some(at))
+                    .unwrap_or(0),
+                _ => 0,
+            };
+            for expr in d.part_indices(part).skip(picked) {
                 // One component stands for the iteration, and a select's one
                 // option, the same in every pick, for the select: the index
                 // reads into what it holds, through any number of them and
@@ -6230,6 +6238,25 @@ impl<'a> SourceReader<'a> {
                             self.after_branches_of_several(ar, cid, first + i, Some(k), true, m)
                     {
                         return Err(e);
+                    }
+                    // Into unlike options: what the element made in each
+                    // for it reads (#3894).
+                    if let At::SelectPick(cid) = at
+                        && let Some(rest) = self.names_after(m, first + i)
+                        && let index = self.plan_index(ar, t, scope, expr, display)?
+                        && let Some(id) =
+                            self.branch_item(ar, cid, &[], &index, &rest, hops, &steps)
+                    {
+                        steps.push(Step::Iface(cid, Box::new([id])));
+                        return Ok(ar.push_ref(RefPlan {
+                            then: None,
+                            hops,
+                            steps,
+                            prop: None,
+                            entries: Vec::new(),
+                            display: RefDisplay::Written,
+                            node: m,
+                        }));
                     }
                     if matches!(at, At::SelectPick(_)) {
                         return Err(Error::Banned(format!(
@@ -7044,6 +7071,20 @@ impl<'a> SourceReader<'a> {
                     terms: vec![IndexTerm::Const(1)],
                 },
             ));
+        }
+        // A pick whose options hold one component each, of types that differ
+        // and join (a number beside a math), is read as the joined type,
+        // through the choice's interface (CHOICES-1.5, #3856); of types
+        // that join in none, it can't be read (#3875). An extend or a copy
+        // decides by its own type.
+        if prop.is_none()
+            && !ar.case_copy
+            && !ar.whole_select
+            && let Some(cid) = self.join_pick(cur_t, &mut steps)
+            && d.macro_has_index(m)
+            && let Some(error) = self.unlike_pick(cid, m)
+        {
+            return Err(error);
         }
         drop(path);
         // The interface name a path ends at is read through a stand-in of
@@ -10976,6 +11017,73 @@ impl<'a> SourceReader<'a> {
         // iterations, which isn't done yet.
         self.branches_one_type(branches)
             .filter(|ty| !ty.lists_items() || self.branches_type(branches).is_some())
+    }
+
+    /// Where `steps`, the last of them in template `t`, end at a pick of a
+    /// select whose options hold one component each, not all of the type
+    /// they join at (a number beside a math), end them at what the pick
+    /// shows, of that type. The select, where they end at a pick.
+    pub(in crate::compile) fn join_pick(
+        &self,
+        t: TemplateId,
+        steps: &mut Vec<Step>,
+    ) -> Option<ChoiceId> {
+        let [.., Step::Elem(x), Step::Item(Collection::Picks, _)] = steps[..] else {
+            return None;
+        };
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return None;
+        };
+        let types = self.option_types(cid);
+        // A group of one is the stand-in's to see through: its `hide` isn't
+        // what it holds (#3668).
+        if types.iter().any(|&ty| ty != types[0])
+            && !(types.iter().flatten()).any(|ty| ty.stands_for_its_one())
+            && let Some(ty) = self.branches_type(&self.choice(cid).branches)
+            && ty.copyable()
+        {
+            steps.push(Step::Iface(cid, Box::new([])));
+        }
+        Some(cid)
+    }
+
+    /// Whether select `cid` picks several, of options that hold one
+    /// component each, of types that join in none.
+    pub(in crate::compile) fn unlike_options(&self, cid: ChoiceId) -> bool {
+        let def = self.choice(cid);
+        !def.reactive
+            && def.num_to_select != Some(1)
+            && !def.branches.is_empty()
+            && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+            && self.branches_type(&def.branches).is_none()
+    }
+
+    /// The error of reference `m`, which names a pick of select `cid` by
+    /// its index, where the options hold one component each, of types that
+    /// join in none: a text beside a math.
+    fn unlike_pick(&self, cid: ChoiceId, m: NodeId) -> Option<Error> {
+        let types: Vec<ComponentType> =
+            (self.option_types(cid).into_iter()).collect::<Option<_>>()?;
+        let (&a, rest) = types.split_first()?;
+        let b = rest.iter().find(|&&b| b != a)?;
+        if types.iter().any(|ty| ty.default_sel().is_none())
+            || crate::components::types::join(&types).is_some()
+        {
+            return None;
+        }
+        let written = format!("${}", self.dast.macro_written(m));
+        Some(Error::IndexIntoBranches {
+            // list-item-type-unknown
+            code: "doenet-w0213",
+            reason: format!(
+                "its type isn't known when the document loads, as one option holds a `<{}>` and another a `<{}>`. Hold one type in each.",
+                a.tag(),
+                b.tag()
+            ),
+            written,
+            mark: m,
+            args: Box::default(),
+        })
     }
 
     /// [`Self::branches_alike`], a repeat or a collect in each branch

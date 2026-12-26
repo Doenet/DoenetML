@@ -4171,12 +4171,6 @@ expectedFailures:
             - 'after step 9 (load): unexpected warning doenet-w0100 at "$s[1].n"'
             - 'after step 9 (load): unexpected warning doenet-w0100 at "$r[1][2].n"'
             - 'after step 9 (load): unexpected warning doenet-w0100 at "$r2[1][2].n"'
-    cells:
-        ref: "#3894, #4713"
-        reason: "an index into a pick of several, of options of different types, is refused (cells-banned), and an extend of an iteration holding a setup is cells-ambiguous-iteration"
-        fails:
-            - "after step 2 (load): p shows"
-            - 'after step 2 (load): unexpected error cells-banned at "<number>$s[1][1]+$s[2][1]</number>"'
 ```
 
 ```yaml case
@@ -4860,15 +4854,6 @@ doenetML: <select name="sel" numToSelect="2"><option><number>1</number></option>
 variants: [1, 2]
 expect:
     shows: "«a», «b» «a», «b»"
-expectedFailures:
-    cells:
-        ref: "#3856"
-        reason: "an index into a select of a number and a math is refused (cells-unsupported)"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<list>$sel[1] $sel[2]</list>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<list>$sel[1] $sel[2]</list>"'
 ```
 
 ```yaml case
@@ -4890,16 +4875,6 @@ expectedFailures:
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): no error at "$sel[1]"'
             - 'after the load (variant 2): unexpected warning doenet-w0213 at "$sel[1]"'
-    cells:
-        ref: "#3875"
-        reason: "the index is refused at the list (cells-unsupported), not at the reference, and the list shows no item"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "$sel[1]"'
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<list>$sel[1]</list>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "$sel[1]"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<list>$sel[1]</list>"'
 ```
 
 ```yaml case
@@ -5987,8 +5962,8 @@ steps:
       expect: { shows: "[[1, 2)] [1, 2)" }
 expectedFailures:
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013), #3630"
-        reason: "the entry is the blank, as on the JavaScript core, but with no info, which what is typed decides (#3780); the box shows the blank, not what was typed (#3630)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the entry is the blank, as on the JavaScript core, but with no info, which what is typed decides (#3780)"
         fails:
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
 ```
@@ -6012,10 +5987,9 @@ steps:
               - { level: info, marks: '<mathInput name="bound" bindValueTo="$m"/>', code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013), #3630"
-        reason: "the entry is the blank, but with no info, which what is typed decides (#3780); the box shows the blank, not what was typed (#3630)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the entry is the blank, but with no info, which what is typed decides (#3780)"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"bound\" bindValueTo=\"$m\"/>"'
 ```
 

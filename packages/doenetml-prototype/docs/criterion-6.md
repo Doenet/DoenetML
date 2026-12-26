@@ -189,3 +189,33 @@ Of the 76 MB, about 18 MB is the speech worker's garbage and 2.5 MB the core wor
   - The hub's code lives in the first iframe's realm.
 
 No shared core state is involved: each viewer keeps its own core worker.
+
+## History
+
+### 2026-12-26: wasm-opt inlines no function for having a single caller (20be91f2)
+
+**Method.** `node browser/tti/versus.mjs`, as in section 1, run twice on the same machine an hour apart, at a06a525f:
+
+- before: the tip with only 20be91f2's `crates/cells-wasm/Cargo.toml` reverted (wasm 9,112,491 bytes raw);
+- after: the tip as it is (wasm 9,048,834 bytes raw; 2,396.4 kB at brotli, against 2,563.7 kB before the change's merge).
+
+Seconds, median of the rounds. JS is the same build in both runs; its TTI moved by 0–4%, which is the noise of this shared machine.
+
+| Document | Network | FCP cells before | after | TTI cells before | after | Change |
+| --- | --- | --- | --- | --- | --- | --- |
+| sample-headed-text | fast4g cold | 1.78 | 1.80 | 4.47 | 4.30 | −4% |
+| sample-headed-text | fast4g warm | 0.64 | 0.67 | 0.87 | 0.86 | −1% |
+| sample-triangle-medians | fast4g cold | 1.78 | 1.79 | 5.10 | 4.93 | −3% |
+| sample-triangle-medians | fast4g warm | 0.67 | 0.67 | 1.01 | 0.96 | −5% |
+| sample-quadratic-inputs | fast4g cold | 1.79 | 1.80 | 5.09 | 4.87 | −4% |
+| sample-quadratic-inputs | fast4g warm | 0.68 | 0.69 | 1.17 | 1.08 | −8% |
+| homework | fast4g cold | 1.80 | 1.80 | 5.65 | 5.29 | −6% |
+| homework | fast4g warm | 0.70 | 0.71 | 1.60 | 1.38 | −14% |
+| lesson | fast4g cold | 1.80 | 1.81 | 5.63 | 5.31 | −6% |
+| lesson | fast4g warm | 0.70 | 0.71 | 1.62 | 1.41 | −13% |
+| sample-headed-text | slow4g cold | 7.09 | 7.08 | 20.52 | 19.60 | −4% |
+| homework | slow4g cold | 7.11 | 7.12 | 24.96 | 23.86 | −4% |
+
+- FCP doesn't move: the cells viewer paints before its wasm has loaded.
+- TTI is 3–6% sooner cold, where the download dominates, and up to 14% sooner warm, where compiling and running the wasm does.
+- No visit had an error, in either run, and cells is nowhere slower than JS in either.

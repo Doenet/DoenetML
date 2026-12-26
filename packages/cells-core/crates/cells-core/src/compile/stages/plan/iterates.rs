@@ -1103,18 +1103,11 @@ impl<'a> Planning<'a> {
             return self.plan_repeat_of_picks(t, e, p, cid);
         }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
-        // A reference that names nothing: no iterations, and no error but
-        // the reference's own (DIAGNOSTICS-2.4); the item, which nothing
+        // A reference that names nothing, or a component in error: no
+        // iterations, and no error but the reference's own or its cause's
+        // (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5); the item, which nothing
         // reads, a blank of its type.
-        if self.ar.refs[fp.index()].names_nothing() {
-            return self.plan_repeat_of_nothing(t, e);
-        }
-        // One that names a component in error (a box): no iterations, the
-        // error reported once, at its cause (DIAGNOSTICS-2.5).
-        if self.ar.refs[fp.index()].prop.is_none()
-            && let Some((rt, x)) = self.rd.static_target(&self.ar, t, fp)
-            && self.tables[rt.index()].is_box(x)
-        {
+        if self.names_error(t, fp) {
             return self.plan_repeat_of_nothing(t, e);
         }
         // Over a list of components, its items, objects of one type

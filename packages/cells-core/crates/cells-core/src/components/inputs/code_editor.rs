@@ -81,7 +81,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let prefill_id = ctx.intern(attrs.prefill.as_deref().unwrap_or(""));
     let prefill: Wire = Source::Leaf(Leaf::GivenText(Some(prefill_id))).into();
-    let value: Wire = match attrs.bindValueTo {
+    let value: Wire = match attrs.bindValueTo.filter(|&p| !ctx.names_error(p)) {
         Some(p) => Source::reference(p).into(),
         None => {
             let text = attrs.prefill.unwrap_or_else(|| ctx.children_source());
@@ -133,10 +133,12 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let edit = view.value(at.immediateEdit);
     // Read from the edit and its base, which are state; by content, since
     // a typed text has an id of its own (ADR 0121).
-    if view.value(at.immediateBase).to_bits() != view.value(at.value).to_bits()
-        || view.text(at.immediateEdit) == view.text(at.value)
-    {
+    if view.value(at.immediateBase).to_bits() != view.value(at.value).to_bits() {
         return Vec::new();
+    }
+    // Equal to the value, it changes and triggers nothing.
+    if view.text(at.immediateEdit) == view.text(at.value) {
+        return vec![view.request(at.immediateBase, NO_EDIT)];
     }
     // The edit is done with: its base is `NO_EDIT`, which no value is (as at
     // load), so `immediateValue` is `value` again: the edit where the
