@@ -470,3 +470,18 @@ fn an_edit_in_an_iteration_that_is_gone_waits_through_a_reload() {
     enter(&mut fresh, "n");
     assert_eq!(shown(&fresh, "r[2].p"), "x + 2");
 }
+
+/// Entering what an input shows ends its edit, so a reload saves the same.
+#[test]
+fn an_entry_equal_to_the_value_saves_the_same_after_a_reload() {
+    let src = r#"<math name="a">1</math><graph><point name="P" x="2$a" y="1"/></graph><mathInput name="i" bindValueTo="$P.x"/>"#;
+    let mut doc = load(src).unwrap();
+    type_math(&mut doc, "i", "5");
+    enter(&mut doc, "i");
+    type_math(&mut doc, "i", "5");
+    enter(&mut doc, "i");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(fresh.save_state(), saved);
+}
