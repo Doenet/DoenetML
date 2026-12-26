@@ -136,6 +136,9 @@ pub(crate) struct HostSettings {
     /// The host's `showFeedback` flag (`LoadOptions`): false, no award,
     /// choice, choice input or answer gives feedback (#2993).
     pub(crate) show_feedback: bool,
+    /// The host's `solutionDisplayMode` (`LoadOptions`): `Displayed` and
+    /// `None` fix every solution's `open` (solution.display-mode).
+    pub(crate) solution_display_mode: crate::api::SolutionDisplayMode,
     /// How many items the elements that read the first of a collection must
     /// read, where the document as it loads has more than they were
     /// compiled for (#3847).
@@ -187,6 +190,7 @@ impl Default for HostSettings {
             words: Default::default(),
             show_correctness: true,
             show_feedback: true,
+            solution_display_mode: crate::api::SolutionDisplayMode::Button,
             live_needs: Default::default(),
         }
     }

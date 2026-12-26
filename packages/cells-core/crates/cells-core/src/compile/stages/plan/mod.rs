@@ -24,6 +24,7 @@ mod repeat_literal;
 mod rows;
 mod style;
 
+use crate::api::SolutionDisplayMode;
 use crate::compile::*;
 use crate::components::HOLD_PROPS;
 // What a planner is given and how a type names its planner: the planner-facing
@@ -781,6 +782,22 @@ impl<'a> Planning<'a> {
                 continue;
             }
             let row = self.rd.own_row(t, e);
+            // A solution the host opens for every reader, or for none: its
+            // `open` says so, and nothing changes it (solution.display-mode,
+            // #4529).
+            let open = match self.host.solution_display_mode {
+                SolutionDisplayMode::Displayed => Some(1.0),
+                SolutionDisplayMode::None => Some(0.0),
+                _ => None,
+            };
+            if let Some(open) = open
+                && row.component_type.def().flags.solution
+                && let Some(pi) = row.component_type.prop_index("open")
+                && let Some(slot) = self.tables[t.index()].plans[e.index()].props.get_mut(pi)
+            {
+                *slot = Source::constant(open);
+                continue;
+            }
             let flags = row.component_type.def().flags;
             if row.extend.is_none()
                 || row.copy.unlinked()

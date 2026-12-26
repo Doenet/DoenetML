@@ -3,7 +3,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::document::ActionView;
+use crate::document::{ActionView, NO_EDIT};
 use crate::error::{Error, Result};
 use crate::program::VecOp;
 use crate::program::text_ops::SplitBy;
@@ -575,7 +575,7 @@ pub(crate) fn wiring_of(value: Wire, empty: crate::dast::StrId, sizes: Sizes) ->
         .into(),
         immediateEdit: Wire::given_text(GivenId::Param(param::IMMEDIATE_EDIT), empty),
         // No string id: no edit yet.
-        immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
+        immediateBase: Wire::param(param::IMMEDIATE_BASE, NO_EDIT),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         focused: Wire::param(param::FOCUSED, 0.0),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
@@ -626,16 +626,16 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         }
         return vec![
             view.request(at.value, edit),
-            view.request(at.immediateBase, -1.0),
+            view.request(at.immediateBase, NO_EDIT),
         ];
     }
-    // The edit is done with: its base is -1, which no value is (as at
+    // The edit is done with: its base is `NO_EDIT`, which no value is (as at
     // load), so `immediateValue` is `value` again: the edit where the
     // request lands, what was there where it is refused (a value that
     // does not run backward snaps back, as on the current core).
     vec![
         view.request(at.value, edit),
-        view.request(at.immediateBase, -1.0),
+        view.request(at.immediateBase, NO_EDIT),
         view.request(at.valueChanged, 1.0),
         view.request(at.immediateValueChanged, 1.0),
     ]
