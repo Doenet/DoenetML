@@ -3225,6 +3225,10 @@ impl<'a> Planning<'a> {
         compare: super::condition::Compare,
         wiring: &mut ElemWiring,
     ) -> Result<Port> {
+        // Nothing written is false, as an empty `<boolean>` is.
+        if nodes.iter().all(|&n| self.rd.is_blank(n)) {
+            return Ok(wiring.hidden(Source::constant(0.0)));
+        }
         let mut written = nodes.iter().copied().filter(|&n| !self.rd.is_blank(n));
         if let (Some(m), None) = (written.next(), written.next())
             && self.rd.dast.kind(m) == crate::dast::NodeKind::Macro
@@ -3532,10 +3536,31 @@ impl<'a> Planning<'a> {
             .enclosing_row(t, w)
             .is_some_and(|(_, _, row)| row.component_type.plays(Role::When));
         let partial = compare.partial && !nested;
-        let met = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
+        // With nothing in it, or a condition that doesn't parse (`$m = `), it
+        // never holds, a warning at it for the second, as a `<boolean>`'s
+        // (VALUES-1.2).
+        let mut unread = nodes.iter().all(|&n| self.rd.is_blank(n));
+        let read = match unread {
+            true => Ok(when_wiring.hidden(Source::constant(0.0))),
+            false => self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring),
+        };
+        let met = match read {
+            // Text missing something is no condition; any other the core
+            // can't read may be one, and is refused, not false.
+            Err(Error::BadMath { text, reason })
+                if !text.contains('|')
+                    && (reason.starts_with("expected") || reason.starts_with("missing")) =>
+            {
+                let error = Error::BadMath { text, reason };
+                unread = true;
+                (self.ar).warn_with(w_el, error.code(), &error.to_string(), error.args());
+                when_wiring.hidden(Source::constant(0.0))
+            }
+            met => met?,
+        };
         // `$w` is whether its condition holds of the values it names now,
         // while its award's credit is of what the answer submitted.
-        let port = if self.rd.own_row(t, w).name == StrId::NONE {
+        let port = if unread || self.rd.own_row(t, w).name == StrId::NONE {
             met
         } else {
             let warned = self.ar.warnings.len();

@@ -240,10 +240,15 @@ impl SourceReader<'_> {
                             reason: crate::sym::engine::reserved_leaf_reason(word),
                         });
                     }
-                    let mut run = Vec::new();
-                    match expr::tokenize_with(d.str(n), &mut run, scientific) {
-                        Ok(()) => toks.append(&mut run),
-                        Err(reason) if lenient => toks.push(Token::Opaque(reason)),
+                    // After what is before it: the `!` of `$n!` is a
+                    // factorial.
+                    let before = toks.len();
+                    match expr::tokenize_with(d.str(n), &mut toks, scientific) {
+                        Ok(()) => {}
+                        Err(reason) if lenient => {
+                            toks.truncate(before);
+                            toks.push(Token::Opaque(reason));
+                        }
                         Err(reason) => {
                             return Err(Error::BadMath {
                                 // The text up to where tokenizing failed.

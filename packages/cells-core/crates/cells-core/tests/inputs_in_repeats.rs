@@ -513,3 +513,51 @@ fn a_reference_an_awards_content_reads_is_a_response_beside_the_input() {
         assert_eq!(common::text(&doc, "p"), after, "{answer}");
     }
 }
+
+/// An award or a when with nothing in it, or a condition that doesn't
+/// parse, earns nothing and leaves the answer's other awards theirs, as in
+/// an activity being written (VALUES-1.2).
+#[test]
+fn an_award_not_yet_written_earns_nothing() {
+    for (award, warned) in [
+        ("<award></award>", false),
+        ("<award/>", false),
+        ("<award><when></when></award>", false),
+        ("<award><when>$m = </when></award>", true),
+        ("<award><when name='w'>$m = x and</when></award>", true),
+    ] {
+        for (typed, credit) in [("y", "0.5"), ("x", "0")] {
+            let mut doc = load(&format!(
+                r#"<answer name="a"><mathInput name="m"/>{award}<award credit="0.5">y</award></answer><p name="p">$a.creditAchieved</p>"#
+            ))
+            .unwrap();
+            let bad = (doc.diagnostics().iter()).any(|d| d.code == "cells-bad-math");
+            assert_eq!(bad, warned, "{award}");
+            common::type_into(&mut doc, "m", typed);
+            let a = doc.resolve_path("a").unwrap();
+            doc.act(a, "submitAnswer", &[]);
+            assert_eq!(common::text(&doc, "p"), credit, "{award} {typed}");
+        }
+    }
+}
+
+/// Bars around a value in a condition are its absolute value; between two
+/// conditions `|` is still `or`.
+#[test]
+fn bars_in_a_condition_are_an_absolute_value() {
+    for (when, credits) in [
+        ("|$m| = 3", ["1", "1", "0"]),
+        ("$m = 4 | $m = 3", ["1", "0", "1"]),
+    ] {
+        let mut doc = load(&format!(
+            r#"<answer name="a"><mathInput name="m"/><award><when>{when}</when></award></answer><p name="p">$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let a = doc.resolve_path("a").unwrap();
+        for (typed, credit) in ["3", "-3", "4"].into_iter().zip(credits) {
+            common::type_into(&mut doc, "m", typed);
+            doc.act(a, "submitAnswer", &[]);
+            assert_eq!(common::text(&doc, "p"), credit, "{when} {typed}");
+        }
+    }
+}
