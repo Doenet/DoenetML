@@ -645,3 +645,38 @@ fn a_number_entered_another_way_is_shown_that_way() {
         ],
     );
 }
+
+/// An interval has endpoints, not coordinates: `.x` of one names nothing,
+/// an error (LISTS-1.3), whether it is written so or made from a pair; a
+/// tuple, a vector and a triple keep theirs.
+#[test]
+fn an_interval_has_no_coordinates() {
+    for (maths, error) in [
+        ("<math name='s' createIntervals>(1,2)</math>", true),
+        ("<math name='s'>(1,2]</math>", true),
+        (
+            "<math name='m'>(1,2)</math><math name='s' extend='$m' createIntervals/>",
+            true,
+        ),
+        (
+            "<math name='m' createIntervals>(1,2)</math><math name='s' extend='$m'/>",
+            true,
+        ),
+        (
+            "<math name='m' createIntervals>(1,2)</math><math name='s' extend='$m' createIntervals='false'/>",
+            false,
+        ),
+        ("<math name='s' createIntervals>(1,2,3)</math>", false),
+        (
+            "<math name='s' createIntervals createVectors>(1,2)</math>",
+            false,
+        ),
+    ] {
+        let doc = load(&format!("{maths}<p name='p'>$s.x</p>")).unwrap();
+        let errors = (doc.diagnostics().iter())
+            .filter(|d| d.code == "doenet-e0106")
+            .count();
+        assert_eq!(errors, usize::from(error), "{maths}");
+        assert_eq!(text(&doc, "p"), if error { "＿" } else { "1" }, "{maths}");
+    }
+}

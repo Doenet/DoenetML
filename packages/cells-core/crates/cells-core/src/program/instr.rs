@@ -1206,10 +1206,10 @@ pub enum SymKind {
     /// owner's ports alone.
     SplitPiece,
     /// The text of input 0 (a string id) with the decimal number it begins
-    /// with grouped in threes by commas, the rest kept as written
-    /// (`1234567 89` is `1,234,567 89`), a string id it makes: an
-    /// `<intComma>`'s value, as the current core's `IntComma.js` (English
-    /// grouping; the document's language's is #3005).
+    /// with grouped as the samples of input 1 are, a string id too
+    /// ([`crate::program::text_ops::group_leading_number`]), the rest kept
+    /// as written (`1234567 89` is `1,234,567 89`), a string id it makes:
+    /// an `<intComma>`'s value, as the current core's `IntComma.js`.
     GroupedText,
     /// Inputs (text, how): the text's pieces, broken as the code input 1
     /// holds says ([`crate::program::text_ops::SplitBy::code`]), each
@@ -2511,7 +2511,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
             OpSpec::Sym(SymKind::SplitPiece) => 3,
-            OpSpec::Sym(SymKind::GroupedText) => 1,
+            OpSpec::Sym(SymKind::GroupedText) => 2,
             OpSpec::Sym(SymKind::SplitJoined) => 2,
             OpSpec::Sym(SymKind::Pluralized { .. }) => 3,
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {

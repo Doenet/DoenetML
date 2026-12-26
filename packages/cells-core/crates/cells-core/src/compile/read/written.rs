@@ -370,4 +370,71 @@ impl SourceReader<'_> {
         }
         (n > 0).then_some(n)
     }
+
+    /// The component the reference `m` names, read from `scope`, and the
+    /// template it is in (one around `t`, for a name outside a branch or
+    /// an iteration): each part of its path a name, looked up in turn.
+    pub(in crate::compile) fn literal_target(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let path = self.dast.macro_path(m);
+        let (&first, rest) = path.split_first()?;
+        let (hops, mut at) = self.lookup(t, scope, first).ok()??;
+        let t = self.template_up(t, hops);
+        for &part in rest {
+            let (0, next) = self.lookup(t, at, part).ok()?? else {
+                return None;
+            };
+            at = next;
+        }
+        Some((t, at))
+    }
+
+    /// How many iterations repeat `e` of template `t` makes when it is
+    /// loaded, where the DoenetML tells: those it writes
+    /// ([`Self::written_iterations`]), or one for each value of the list
+    /// its `for` names, written there as text alone, or for each pick of
+    /// the `<select>` it names.
+    pub(in crate::compile) fn iterations_at_load(&self, t: TemplateId, e: ElemId) -> Option<i64> {
+        if let Some(n) = self.written_iterations(t, e) {
+            return Some(n);
+        }
+        let d = self.dast;
+        let row = &self.outlined(t).elems[e.index()];
+        let node = row.attr_node(d, "for");
+        if node == NodeId::NONE
+            || d.kind(node) != NodeKind::Element
+            || !d.str(node).eq_ignore_ascii_case("repeat")
+        {
+            return None;
+        }
+        let m = self.single_macro(d.attr_peek(node, "for")?)?;
+        if d.macro_has_index(m) {
+            return None;
+        }
+        let (lt, l) = self.literal_target(t, row.name_scope, m)?;
+        let list = &self.outlined(lt).elems[l.index()];
+        if let Body::Choice(cid) = list.body {
+            let def = self.choice(cid);
+            return (def.num_to_select.filter(|_| !def.reactive)).map(i64::from);
+        }
+        let written = list.node != NodeId::NONE
+            && !list.cloned
+            && list.extend.is_none()
+            && list.component_type.list_entry().is_some()
+            && d.str(list.node) == "list"
+            && d.attrs(list.node)
+                .all(|a| matches!(d.attr_name(a), "name" | "type"))
+            && d.children(list.node)
+                .iter()
+                .all(|&c| d.kind(c) == NodeKind::Text);
+        if !written {
+            return None;
+        }
+        let text: String = d.children(list.node).iter().map(|&c| d.str(c)).collect();
+        i64::try_from(crate::components::values::list::split_pieces(&text).len()).ok()
+    }
 }
