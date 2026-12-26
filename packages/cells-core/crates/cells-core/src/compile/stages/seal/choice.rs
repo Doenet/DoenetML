@@ -549,7 +549,19 @@ impl Seal<'_> {
     /// typed list's, a repeat's iteration's one component's, a select of
     /// several's options' one component's, joined. None for what is no
     /// collection.
-    fn collection_item(&self, mut t: TemplateId, mut x: ElemId) -> Option<ComponentType> {
+    fn collection_item(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+        self.collection_item_within(t, x, 16)
+    }
+
+    /// [`Self::collection_item`], through at most `depth` choices: one
+    /// whose option names it (`<option><group>$s</group></option>`) is a
+    /// collection of nothing, its loop reported where it is checked.
+    fn collection_item_within(
+        &self,
+        mut t: TemplateId,
+        mut x: ElemId,
+        depth: u32,
+    ) -> Option<ComponentType> {
         // A group of one component, or of one `$ref` to an element
         // (`<group>$ml</group>`): the collection it holds or names (ADR
         // 0143, decision 2).
@@ -611,7 +623,9 @@ impl Seal<'_> {
                     .branches
                     .iter()
                     .map(|&o| match one_each {
-                        true => (self.one_shown(o)).and_then(|(b, y)| self.collection_item(b, y)),
+                        true => (self.one_shown(o))
+                            .filter(|_| depth > 0)
+                            .and_then(|(b, y)| self.collection_item_within(b, y, depth - 1)),
                         false => one(o),
                     })
                     .collect::<Option<_>>()?;
@@ -1081,21 +1095,15 @@ impl Seal<'_> {
     /// The node to box for a reference that reads interface name `name` of
     /// choice `cid`, a list in each branch, as a list of one member's slots:
     /// [`Self::reference_reading_items`]; or, of what the choice itself
-    /// shows, an extend or a copy of it (`<list extend="$cc"/>`), which has
-    /// those slots, where a reference in content shows the case itself.
+    /// shows, any that no container shows as it is: one a value, an operator
+    /// or an attribute reads (`<number>max($cc)</number>`,
+    /// `<list extend="$cc"/>`).
     fn reads_a_list(&self, cid: ChoiceId, name: &str) -> Option<NodeId> {
         if !name.is_empty() {
             return self.reference_reading_items(cid, name).map(|(_, at)| at);
         }
-        let d = self.dast;
         let references = self.references_using(cid, name);
-        references.into_iter().find_map(|(mark, at)| {
-            ["extend", "copy"]
-                .into_iter()
-                .filter_map(|attr| d.attr_peek(at, attr))
-                .any(|a| d.attr_children(a).contains(&mark))
-                .then_some(at)
-        })
+        (references.into_iter()).find_map(|(mark, at)| (mark != at).then_some(at))
     }
 
     fn reference_using(&self, cid: ChoiceId, name: &str) -> Option<(NodeId, NodeId)> {

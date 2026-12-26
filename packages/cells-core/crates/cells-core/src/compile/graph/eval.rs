@@ -75,6 +75,8 @@ pub(crate) struct Constants<'a, 'c> {
     /// An engine of the evaluator's own, for a math constant's value;
     /// made when first needed.
     engine: std::cell::RefCell<Option<crate::sym::Engine>>,
+    /// The warnings that checking the choices finds.
+    pub(crate) warnings: Vec<Diagnostic>,
 }
 
 impl<'a, 'c> Constants<'a, 'c> {
@@ -152,6 +154,7 @@ impl<'a, 'c> Constants<'a, 'c> {
             readers,
             flags,
             engine: std::cell::RefCell::new(None),
+            warnings: Vec::new(),
         };
         k.settle();
         k
@@ -355,17 +358,23 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
     }
 
-    /// How many collect `n`, the node of its count or one that names it,
-    /// gathers, where the DoenetML fixes the count of every repeat it
-    /// gathers from.
-    fn gathers(&mut self, mut n: GraphNode) -> Option<f64> {
-        let g = self.g;
+    /// The node that `n`, by references alone, is.
+    fn named(&self, mut n: GraphNode) -> GraphNode {
         for _ in 0..64 {
-            let Def::Alias(v) = &g.defs[n.index()] else {
+            let Def::Alias(v) = &self.g.defs[n.index()] else {
                 break;
             };
             n = *v;
         }
+        n
+    }
+
+    /// How many collect `n`, the node of its count or one that names it,
+    /// gathers, where the DoenetML fixes the count of every repeat it
+    /// gathers from.
+    fn gathers(&mut self, n: GraphNode) -> Option<f64> {
+        let g = self.g;
+        let n = self.named(n);
         let (_, (t, e), from) = g.gathered.iter().find(|(c, ..)| *c == n)?;
         let mut total = 0.0;
         for &held in from {
@@ -823,10 +832,26 @@ fn check_draw_indexes(
                 .any(|a| c.dast.attr_peek(node, a).is_some());
         if drawn
             && k.is_constant(live)
-            && let Range::Span(_, most) = k.range(live)
-            && at as f64 > most
+            && let Range::Span(least, most) = k.range(live)
         {
-            past.push((p, at, node, Holds::Items(most.max(0.0) as usize)));
+            if at as f64 > most {
+                past.push((p, at, node, Holds::Items(most.max(0.0) as usize)));
+            } else if at as f64 > least
+                && matches!(
+                    g.scope_leaves.get(&k.named(live)),
+                    Some(ScopeLeaf::IterIndex(_))
+                )
+            {
+                // As many as the iteration's index: past the count of the
+                // first ones, for any seed (DIAGNOSTICS-2.2).
+                let m = c.plans.refs[p.index()].node;
+                let written = c.dast.macro_written(m);
+                let message = format!(
+                    "'${written}' names nothing in the iterations whose count is less than {at}: it shows a blank there"
+                );
+                k.warnings
+                    .push(Diagnostic::info("doenet-i0054", Some(m), message));
+            }
         }
     }
     for (p, at, of, has) in past {
@@ -1302,7 +1327,17 @@ fn check_sequence(
         ..
     } = op
         && let Range::Span(_, most) = k.range(ports[ports.len() - 1])
-        && most >= 2.0 - 1e-6
+        && {
+            if most < 2.0 - 1e-6 {
+                // As beside one number drawn (#3933).
+                let (code, message) =
+                    crate::components::structure::select_from_sequence::COPRIME_ONE;
+                let mut w = Diagnostic::warning(code, Some(node), message.into());
+                w.attribute = Some("coprime".into());
+                k.warnings.push(w);
+            }
+            most >= 2.0 - 1e-6
+        }
         && let (Some(f), Some(s), Some(to)) = (
             k.range(ports[1]).as_point(),
             k.range(ports[2]).as_point(),
@@ -1421,7 +1456,11 @@ fn check_sequence(
     }
     // Over ranges: the fewest values at a corner of the parameters' box,
     // each exclude that may fall in the sequence taken off.
-    let fewest = fewest_in_sequence(from, step, to);
+    // From a value to the same one (`from="$i" to="$i"`) is that one.
+    let fewest = match k.named(ports[1]) == k.named(ports[3]) {
+        true => 1.0,
+        false => fewest_in_sequence(from, step, to),
+    };
     if fewest < 1.0 {
         return Err(domain(
             format!("its sequence can be empty ({})", where_()),

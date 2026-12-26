@@ -241,7 +241,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         parts.plain,
         [eval_port, at.variable],
         domain_ports,
-        None,
         [at.xmin, at.xmax],
     );
     let [d0, d1, d2, d3] = parts.domain;
