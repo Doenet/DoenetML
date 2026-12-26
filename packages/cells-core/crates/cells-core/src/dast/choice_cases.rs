@@ -4,7 +4,8 @@
 
 use super::{Dast, NodeId, NodeKind};
 
-/// One case: its condition, none for an `<else>`, and its choices.
+/// One case: its condition, none for an `<else>`, and its choices, or
+/// its awards.
 #[derive(Debug, Clone)]
 pub(crate) struct ChoiceCase {
     pub(crate) condition: Option<Vec<NodeId>>,
@@ -18,6 +19,12 @@ impl Dast {
     /// writes each case, an `<else>` one with no condition, as a `<case>`
     /// of one `<group>`.
     pub(crate) fn choice_cases(&self, n: NodeId) -> Option<Vec<ChoiceCase>> {
+        self.cases_of(n, "choice")
+    }
+
+    /// The cases of `<conditionalContent>` `n`, when it holds `<tag>`s and
+    /// nothing else ([`Dast::choice_cases`]).
+    pub(super) fn cases_of(&self, n: NodeId, tag: &str) -> Option<Vec<ChoiceCase>> {
         if !self.is_tag(n, "conditionalContent") || self.attrs(n).len() > 0 {
             return None;
         }
@@ -41,31 +48,34 @@ impl Dast {
                     _ => return None,
                 }
             }
-            let mut choices = Vec::new();
-            self.only_choices(k, &mut choices)?;
-            out.push(ChoiceCase { condition, choices });
+            let mut held = Vec::new();
+            self.only_held(k, tag, &mut held)?;
+            out.push(ChoiceCase {
+                condition,
+                choices: held,
+            });
         }
         (!out.is_empty()).then_some(out)
     }
 
-    fn is_tag(&self, n: NodeId, tag: &str) -> bool {
+    pub(super) fn is_tag(&self, n: NodeId, tag: &str) -> bool {
         self.kind(n) == NodeKind::Element && self.str(n) == tag
     }
 
-    fn is_layout(&self, n: NodeId) -> bool {
+    pub(super) fn is_layout(&self, n: NodeId) -> bool {
         self.kind(n) == NodeKind::Text && self.str(n).trim().is_empty()
     }
 
-    /// Adds `n`'s children to `out`, `<choice>`s with no name, those in a
+    /// Adds `n`'s children to `out`, `<tag>`s with no name, those in a
     /// `<group>` with no attributes too; None where it holds more.
-    fn only_choices(&self, n: NodeId, out: &mut Vec<NodeId>) -> Option<()> {
+    pub(super) fn only_held(&self, n: NodeId, tag: &str, out: &mut Vec<NodeId>) -> Option<()> {
         for &k in self.children(n) {
             if self.is_layout(k) {
                 continue;
             }
             if self.is_tag(k, "group") && self.attrs(k).len() == 0 {
-                self.only_choices(k, out)?;
-            } else if self.is_tag(k, "choice") && self.attr_peek(k, "name").is_none() {
+                self.only_held(k, tag, out)?;
+            } else if self.is_tag(k, tag) && self.attr_peek(k, "name").is_none() {
                 out.push(k);
             } else {
                 return None;

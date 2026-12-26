@@ -247,8 +247,9 @@ fn component_operands(
         let component = component
             || (drawn
                 && ty.is_some_and(|ty| ty.choice_prop().is_some() && ty != ComponentType::Group));
-        // A group of several is one component, kept whole (LISTS-2.5).
-        let kept = drawn && ty == Some(ComponentType::Group) && ctx.names_group_of_several(*p);
+        // A group of several is one component, kept whole (LISTS-2.5), and
+        // so is one of a `<p>` or a `<feedback>` alone (#3767).
+        let kept = drawn && ty == Some(ComponentType::Group) && ctx.names_group_kept(*p);
         if kept || component && (is_content || ctx.entry_kind(&ListEntry::Ref(*p)).is_none()) {
             refs.push(*p);
         } else if let Some(kind) = ctx.entry_kind(&ListEntry::Ref(*p)).and_then(ItemType::of) {

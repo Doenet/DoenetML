@@ -942,6 +942,33 @@ fn a_conditional_that_never_shows_gives_a_function_no_input() {
     assert_eq!(told(&doc), ["doenet-w0249"]);
 }
 
+/// A list made from a name the cases type differently is the every-branch
+/// error at the reference, as the name in a list is (#4597).
+#[test]
+fn a_list_made_from_a_name_of_unlike_lists_is_the_every_branch_error() {
+    for attribute in ["extend", "copy"] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x" type="text"/></case><else><list name="x" type="math">1</list></else></conditionalContent><list {attribute}="$cc.x"/>"#,
+        ))
+        .unwrap();
+        assert_eq!(told(&doc), ["doenet-e0094"], "{attribute}");
+    }
+}
+
+/// A component named in the list a case's list extends is read, and written,
+/// through the case shown, and through an extend of the conditional (#4437).
+#[test]
+fn a_name_in_the_list_a_cases_list_extends_is_the_shown_cases() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><mathInput name="mi" prefill="x"/><list name="m" type="math"><math name="h">$mi</math> 3</list><list name="m2" type="math"><math name="h">z</math> 5</list><conditionalContent name="cc"><case condition="$b"><list name="Q" extend="$m"/></case><else><list name="Q" extend="$m2"/></else></conditionalContent><conditionalContent name="c2" extend="$cc"/><p name="p">$cc.Q.h;$c2.Q.h</p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&doc), [""; 0]);
+    assert_eq!(text(&doc, "p"), "z;z");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "x;x");
+}
+
 /// So it is of texts, in an iteration, and in a copy of a module, where a
 /// repeat a name stands for in a case is read too.
 #[test]
