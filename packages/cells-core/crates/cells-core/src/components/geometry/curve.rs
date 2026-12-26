@@ -5,8 +5,8 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::curve::{
-    self as function, FunctionParts, drawn_range, evaluated_named, first_variable, function_curve,
-    plan_domain, read_as_applied, whole_line,
+    self as function, FunctionParts, evaluated_named, first_variable, function_curve, plan_domain,
+    read_as_applied, whole_line,
 };
 use crate::components::{ComponentType, ConstrainTarget, OrRef};
 use crate::dast::NodeId;
@@ -21,8 +21,8 @@ component! {
     /// parametric curve and `bezier` for a Bézier spline, the current
     /// core's words. Its curve is `SAMPLES` points: a function's values
     /// from `samples` on over `xmin` to `xmax`, the graph's range cut to the
-    /// function's domain and to a written `parMin` and `parMax`; otherwise their x-coordinates from `samplesX` on
-    /// and their y-coordinates from `samples` on, at parameters spaced
+    /// function's domain, or to a written `parMin` and `parMax` in place of
+    /// its ends; otherwise their x-coordinates from `samplesX` on and their y-coordinates from `samples` on, at parameters spaced
     /// evenly from `parMin` to `parMax` (`parametric` is 1).
     tags: ["curve"],
     flags: [copyable, located],
@@ -827,7 +827,7 @@ fn extrapolate_flags(attrs: &Attrs, wiring: &mut ElemWiring) -> Option<[Port; 2]
 /// (CORE-REQUESTS row 189): the written attribute; else the function's
 /// domain cut to the graph's x-range (y-range when flipped) widened by a
 /// tenth of its width at each end; outside a graph, the domain. Only a
-/// written one cuts what is drawn.
+/// written one changes what is drawn.
 fn function_par_range(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -1145,20 +1145,30 @@ pub(crate) fn plan_curve(
                 Wire::own(lo_closed),
                 Wire::own(hi_closed),
             ];
-            // A written `parMin` or `parMax` cuts what is drawn, too.
-            let within = (attrs.parMin.is_some() || attrs.parMax.is_some())
-                .then_some([at.parMin, at.parMax]);
+            // What is drawn: the domain, a written `parMin` or `parMax` in
+            // place of its end, even past it, as the current core's (#4778).
+            let mut drawn = domain;
+            for (j, written, port) in [
+                (0, attrs.parMin.is_some(), at.parMin),
+                (1, attrs.parMax.is_some(), at.parMax),
+            ] {
+                if written {
+                    drawn[j] = port;
+                    drawn[j + 2] = wiring.hidden(Source::constant(1.0));
+                }
+            }
             let first = if flip {
                 // Drawn as `x = f(y)` (ADR 0092): sampled as the parametric
-                // curve `(f(t), t)` over the graph's y-range cut to the
-                // domain.
+                // curve `(f(t), t)` over the graph's y-range cut to what is
+                // drawn.
                 let [gymin, gymax] = graph_y_range(ctx);
                 let gymin = wiring.hidden_wire(gymin);
                 let gymax = wiring.hidden_wire(gymax);
-                let range = drawn_range(&mut wiring, [gymin, gymax], domain, within);
+                let range = wiring
+                    .hidden_vector(VecOp::DomainRange, vec![gymin, gymax, drawn[0], drawn[1]]);
                 let mut sample = |piece: Port| {
                     let mut inputs = vec![at.xmin, at.xmax];
-                    inputs.extend(function::one_piece(&mut wiring, piece, variable, domain));
+                    inputs.extend(function::one_piece(&mut wiring, piece, variable, drawn));
                     Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs)
                 };
                 let (xs, ys) = (sample(eval), sample(variable));
@@ -1180,8 +1190,7 @@ pub(crate) fn plan_curve(
                     &mut wiring,
                     false,
                     [eval, variable],
-                    domain,
-                    within,
+                    drawn,
                     [at.xmin, at.xmax],
                 );
                 let [par_min, par_max] =
