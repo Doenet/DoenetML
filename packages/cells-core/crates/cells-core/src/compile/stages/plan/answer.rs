@@ -3076,6 +3076,8 @@ impl<'a> Planning<'a> {
                 "an <answer type=\"text\"> with both content and <award> children".into(),
             ));
         }
+        self.plan_written_responses(t, e, &mut Vec::new());
+        self.plan_considered(t, e, &[], &[])?;
         let mut planned: Vec<ElemId> = Vec::new();
         for (j, &a) in awards.iter().enumerate() {
             let form = self.rd.award_form(&self.ar, t, a)?;
@@ -3087,6 +3089,7 @@ impl<'a> Planning<'a> {
                     "an <award> with both a <when> and content".into(),
                 ));
             }
+            self.check_references_are_responses(t, e, &form)?;
             let mut award_wiring = ElemWiring::of(Role::Award.ty());
             let credit = self.award_credit(t, a, &form.attr_els(), &mut award_wiring)?;
             let (written, credit) = clamp_credit(&mut award_wiring, credit);
@@ -3918,9 +3921,8 @@ impl<'a> Planning<'a> {
     }
 
     /// `referencesAreResponses="$mi1 $mi2"` on an award (ADR 0077): each
-    /// reference an input whose value its `<when>` reads, which is a
-    /// response already, as every input a when names is. A reference to
-    /// anything else (a point, whose value would be recorded at submit) is
+    /// reference an input or a value its `<when>` or its content reads,
+    /// which outlining made a response. A reference to anything else is
     /// refused.
     fn check_references_are_responses(
         &mut self,
@@ -3938,12 +3940,10 @@ impl<'a> Planning<'a> {
         };
         let refused = || {
             Error::Unsupported(
-                "<award referencesAreResponses> naming other than an input its <when> reads".into(),
+                "<award referencesAreResponses> naming other than an input or a value it reads"
+                    .into(),
             )
         };
-        if form.when.is_none() {
-            return Err(refused());
-        }
         // A value that is no input is recorded by a response of its own
         // (ADR 0098), which outlining made for it. A reference through an
         // index is one only where a when reads it by the same path, and is
