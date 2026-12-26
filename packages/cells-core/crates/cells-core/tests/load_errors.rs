@@ -710,10 +710,7 @@ fn a_condition_with_a_word_spelled_as_a_reference_is_refused() {
             r#"<math name="a">x</math><boolean>{content}</boolean>"#
         ))
         .unwrap();
-        let found = errors(&doc);
-        assert!(
-            found.iter().any(|e| e.contains("spells a reference")),
-            "{content}: {found:?}"
-        );
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, ["cells-bad-math"], "{content}");
     }
 }
