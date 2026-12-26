@@ -5834,20 +5834,21 @@ expectedFailures:
 ```yaml case
 name: 'a list of points of one, two and three coordinates, written in it, keeps each entry''s own, shown, referred to, dragged and written'
 doenetML: |
-    <setup><point name="A">(7,8,9)</point><point name="B">(1,1)</point><point name="C">2</point></setup>
+    <setup><list type="point" name="w">(7,8,9) (1,1) (2)</list><point name="A">(7,8,9)</point><point name="B">(1,1)</point><point name="C">2</point></setup>
     <graph>
       <list type="point" name="l">(7,8,9) (1,1) (2)</list>
       <point name="K">(1.1,1.4)<constrainTo>$l</constrainTo></point>
     </graph>
     <setup><list type="point" name="r">$A $B $C</list></setup>
-    <graph><point name="X" extend="$l[2]"/></graph>
-    <p name="p">$l | $r | $X | $X.numDimensions</p><p name="k">$K</p>
+    <graph><point name="X" extend="$l[2]"/><point name="Y" extend="$w[2]"/></graph>
+    <p name="p">$l | $r | $X | $X.numDimensions</p><p name="q">$w | $Y | $Y.numDimensions</p><p name="k">$K</p>
     <p name="b"><updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/> <updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/></p>
-    <updateValue name="uWhole" target="$l" newValue="(1,2) (3,4,5)"/>
+    <updateValue name="uWhole" target="$w" newValue="(1,2) (3,4,5)"/>
 expect:
     showsOf:
         - { name: p, shows: "(7, 8, 9), (1, 1), 2 | (7, 8, 9), (1, 1), 2 | (1, 1) | 2" }
         - { name: b, shows: "⟦⟧ ⟦⟧" }
+        - { name: q, shows: "(7, 8, 9), (1, 1), 2 | (1, 1) | 2" }
         - { name: k, shows: "(1, 1)" }
     diagnostics:
         - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
@@ -5867,7 +5868,8 @@ steps:
       name: uWhole
       expect:
           showsOf:
-              - { name: p, shows: "(1, 2), (3, 4, 5) | (7, 8, 9), (1, 1), 2 | (3, 4, 5) | 3" }
+              - { name: p, shows: "(7, 8, 9), (4, 5), 2 | (7, 8, 9), (1, 1), 2 | (4, 5) | 2" }
+              - { name: q, shows: "(1, 2), (3, 4, 5) | (3, 4, 5) | 3" }
               - { name: b, shows: "⟦⟧ ⟦⟧" }
           diagnostics:
               - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
@@ -5968,20 +5970,21 @@ expectedFailures:
 ```yaml case
 name: 'a list of vectors of one, two and three coordinates, written in it, keeps each entry''s own, shown, referred to, dragged and written'
 doenetML: |
-    <setup><vector name="A">(7,8,9)</vector><vector name="B">(1,1)</vector><vector name="C">2</vector></setup>
+    <setup><list type="vector" name="w">(7,8,9) (1,1) (2)</list><vector name="A">(7,8,9)</vector><vector name="B">(1,1)</vector><vector name="C">2</vector></setup>
     <graph>
       <list type="vector" name="l">(7,8,9) (1,1) (2)</list>
       <point name="K">(1.3,0.9)<constrainTo>$l</constrainTo></point>
     </graph>
     <setup><list type="vector" name="r">$A $B $C</list></setup>
-    <graph><vector name="X" extend="$l[2]"/></graph>
-    <p name="p">$l | $r | $X | $X.numDimensions</p><p name="k">$K</p>
+    <graph><vector name="X" extend="$l[2]"/><vector name="Y" extend="$w[2]"/></graph>
+    <p name="p">$l | $r | $X | $X.numDimensions</p><p name="q">$w | $Y | $Y.numDimensions</p><p name="k">$K</p>
     <p name="b"><updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/> <updateValue name="uRefs" target="$r" newValue="(1,1) (2,2,2) 3"/></p>
-    <updateValue name="uWhole" target="$l" newValue="(1,2) (3,4,5)"/>
+    <updateValue name="uWhole" target="$w" newValue="(1,2) (3,4,5)"/>
 expect:
     showsOf:
         - { name: p, shows: "(7, 8, 9), (1, 1), 2 | (7, 8, 9), (1, 1), 2 | (1, 1) | 2" }
         - { name: b, shows: "⟦⟧ ⟦⟧" }
+        - { name: q, shows: "(7, 8, 9), (1, 1), 2 | (1, 1) | 2" }
         - { name: k, shows: "(1, 1)" }
     diagnostics:
         - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
@@ -6002,7 +6005,8 @@ steps:
       name: uWhole
       expect:
           showsOf:
-              - { name: p, shows: "(1, 2), (3, 4, 5) | (7, 8, 9), (1, 1), 2 | (3, 4, 5) | 3" }
+              - { name: p, shows: "(7, 8, 9), (4, 5), 2 | (7, 8, 9), (1, 1), 2 | (4, 5) | 2" }
+              - { name: q, shows: "(1, 2), (3, 4, 5) | (3, 4, 5) | 3" }
               - { name: b, shows: "⟦⟧ ⟦⟧" }
           diagnostics:
               - { level: error, marks: '<updateValue name="uOne" target="$l[2]" newValue="(1,1,1)"/>' }
@@ -6035,6 +6039,7 @@ expectedFailures:
             - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
             - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$l</constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
+            - 'after step 2 (click): p shows'
             - 'after step 2 (click): b shows'
             - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
