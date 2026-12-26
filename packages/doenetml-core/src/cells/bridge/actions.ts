@@ -615,15 +615,9 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         // A keystroke in MathQuill (#3359): the LaTeX as typed, parsed by
         // the core with the input's options, is the input's edit (#3277).
         // LaTeX that does not parse is the blank, as on the current core.
-        // An input bound to a number keeps the LaTeX for its Enter.
         updateRawValue: (t, c, { rawRendererValue }) => {
             const latex = String(rawRendererValue ?? "");
             const base = t.value(cellOf(t, c, "expr"));
-            if (boundToNumber(t, c)) {
-                t._typedLatex.set(c, { latex, handle: NaN, base });
-                t.core.view_type_latex(c, latex, NaN, base);
-                return { kind: "none" };
-            }
             const handle = parseTypedLatex(t.core, c, latex);
             t._typedLatex.set(c, { latex, handle, base });
             // The core's view shows it too (ADR 0120, step 5), and the
@@ -639,24 +633,18 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         },
         updateValue: (t, c, { text }) => {
             // No text (a renderer's Enter or blur): a math input's edit
-            // typed is entered, as a textInput's is (#3277); one bound to
-            // a number takes the number typed; a box (a matrix input's, a
+            // typed is entered, as a textInput's is (#3277), as a number by
+            // one bound to a number (#3460); a box (a matrix input's, a
             // fraction input's) has none.
             if (text === undefined) {
                 if (t.componentType(c) !== "mathInput") return { kind: "none" };
-                const typed = t._typedLatex.get(c);
                 t._typedLatex.delete(c);
-                if (!boundToNumber(t, c)) {
-                    // The box keeps what was typed once it is entered
-                    // (mathInput.box, #3630), its numbers rounded, as the
-                    // core saved it with the edit (CORE-REQUESTS row 92):
-                    // the view stops drawing it as being typed.
-                    t.core.view_type_latex(c, undefined, NaN, NaN);
-                    return { kind: "act", component: c, action: "updateValue" };
-                }
+                // The box keeps what was typed once it is entered
+                // (mathInput.box, #3630), its numbers rounded, as the
+                // core saved it with the edit (CORE-REQUESTS row 92):
+                // the view stops drawing it as being typed.
                 t.core.view_type_latex(c, undefined, NaN, NaN);
-                if (typed === undefined) return { kind: "none" };
-                text = typed.latex;
+                return { kind: "act", component: c, action: "updateValue" };
             }
             const blank = String(text).trim() === "";
             const expr = cellOf(t, c, "expr");
