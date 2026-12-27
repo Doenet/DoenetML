@@ -31,7 +31,9 @@ With unique variants, two variants never draw the same, so `«≠a»` in another
 **Statement.** `numVariants="5"` gives a document five variants, or as many as there are combinations
 of its selections, when those are fewer (CHOICES-2.10): `numVariants="10"` for a letter from `x` to
 `z` gives three. With no `numVariants`, or no `<variantControl>`, it is 100, unless `variantNames` is
-written: then, where the combinations are counted, it is the number of names (CHOICES-2.10).
+written: then, where the combinations are counted, it is the number of names (CHOICES-2.10). It
+is read as any number is (ATTRIBUTES-1.1): `2+2` is 4, and a digit written as a character reference
+(`&#51;`) is that digit.
 
 ```yaml case
 principle: CHOICES-2.10
@@ -74,6 +76,34 @@ principle: ATTRIBUTES-1.1
 name: spaces around the number in numVariants do not count
 doenetML: <variantControl numVariants=" 3 "/><selectFromSequence to="1000"/>
 expect: { variantNames: [a, b, c] }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.1
+name: a digit of numVariants written as a character reference is that digit
+doenetML: <variantControl numVariants="&#x33;"/><selectFromSequence to="1000"/>
+expect: { variantNames: [a, b, c] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="&#51;"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c] } }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.1
+name: a numVariants written as a sum is its value
+doenetML: <variantControl numVariants="2+2"/><selectFromSequence to="1000"/>
+expect: { numVariants: 4 }
+expectedFailures:
+    js:
+        ref: "#5062"
+        reason: "the attribute is ignored, with an error, so there are 100 variants"
+        fails:
+            - "after the load: the document has 100 variants"
+            - 'after the load: unexpected error doenet-e0089 at "numVariants=\"2+2\""'
+    cells:
+        ref: "#5062"
+        reason: "the attribute is ignored, so there are 100 variants"
+        fails:
+            - "after the load: the document has 100 variants"
 ```
 
 ### variantControl.num-variants-limits: `numVariants` is rounded to a whole number from 1 to 1000
