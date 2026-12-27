@@ -11513,12 +11513,6 @@ doenetML: |
     <collect name="ct" componentType="text" from="$s"/><collect name="cn" componentType="number" from="$s"/>
     <p name="p"><text name="t" extend="$ct[1]"/> <number name="n" extend="$cn[1]"/></p><p name="q">$ct[1].styleNumber $cn[1].styleNumber</p><p name="r">$t.styleNumber $n.styleNumber</p>
 expect: { showsOf: [{ name: p, shows: "hi 1" }, { name: q, shows: "4 3" }, { name: r, shows: "4 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5040"
-        reason: "the extends have style 0"
-        fails:
-            - 'after the load: r shows'
 ```
 
 ```yaml case

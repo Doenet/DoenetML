@@ -4079,15 +4079,6 @@ expect: &a
     diagnostics: [{ level: error, marks: '<mathInput extend="$s">y</mathInput>', quotes: [$s] }]
 steps:
     - { do: reload, expect: *a }
-expectedFailures:
-    cells:
-        ref: "#4754"
-        reason: "the content is read, with no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<mathInput extend=\"$s\">y</mathInput>" quoting ["$s"]'
-            - 'after step 1 (reload): shows'
-            - 'after step 1 (reload): no error at "<mathInput extend=\"$s\">y</mathInput>" quoting ["$s"]'
 ```
 
 ```yaml case
@@ -4248,12 +4239,6 @@ expect: &a
     diagnostics: &d [{ level: info, marks: 'styleNumber="2"' }]
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1.23|(1, 2)|2|1" }, { name: q, shows: "1.2" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#5032"
-        reason: "an extend of a math that writes a display setting stops following its source"
-        fails:
-            - "after step 1 (click): q shows"
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names

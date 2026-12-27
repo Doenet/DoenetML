@@ -995,19 +995,6 @@ expectedFailures:
             - 'after step 2 (drag): no warning at "$l.point2"'
             - 'after step 3 (drag): no warning at "$l.point1"'
             - 'after step 3 (drag): no warning at "$l.point2"'
-    cells:
-        ref: "#4358"
-        reason: "a point copied from an entry of the line's points is refused, so it isn't shown and can't be dragged"
-        fails:
-            - 'after the load: renders A: it is not drawn'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\" copy=\"$l.point1\"/>"'
-            - 'after the load: renders B: it is not drawn'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" copy=\"$l.point2\"/>"'
-            - 'after step 1 (drag): renders A: it is not drawn'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<point name=\"A\" copy=\"$l.point1\"/>"'
-            - 'after step 1 (drag): renders B: it is not drawn'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<point name=\"B\" copy=\"$l.point2\"/>"'
-            - 'after step 2 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case

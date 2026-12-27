@@ -139,6 +139,10 @@ Confirmed fixed since pass 21: interaction "an entry equal to the value…"; sub
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
 
+## Pass 28 (a1b491539d)
+
+Green: principles 22398/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0 (pruned_view passes after stream 6's f5eb9ddcb6), clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #5042, which also brought the harness changes (screening.ts, shows.ts; the prototype team's own PR). 17 stale markers cleared, among them names.md "a math in a select's option extending the select…" (#5013), which now passes; the group sibling passes, and the repeat sibling still fails as marked. One case #5042 added is re-recorded for cells-exit. Its gap, unowned: copies.md, where `<group copy="$g"/>` of a group holding `<repeat for="$ti">` over a text input is cells-unsupported ("<repeat for> takes a list, a sequence…").
+
 ## Pass 27 (f5b0167c00)
 
 Green apart from one cargo gate: principles 22114/0 FAIL, docs 4950, PreTeXt 1835, perf, clippy, fmt, doenetml-core 284, parity lock 0 new; cargo 3394 passed, 1 failed (the pruned_view panic in the table). This tip has main's #5022 and stream 6's fix 2b1467dce1 (for 8297f34603). 36 stale markers cleared. Two cases new to this branch are re-recorded for cells-exit. Their cells gaps, unowned: copies.md, where `<math copy="$ci"/>` of a choice input whose choices a repeat makes is cells-unsupported; references.md, where a math from a group holding an entry of a collect of groups gives a blank with w0073, not an error. No harness change.

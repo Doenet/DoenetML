@@ -2694,23 +2694,6 @@ expect:
         - { name: n, shows: "5 6 5 6" }
 steps:
     - { do: reload, expect: { showsOf: *orders } }
-expectedFailures:
-    cells:
-        ref: "#5043"
-        reason: "a copy or an extend of a pretzel, or of what holds one, draws no box for its problems"
-        fails:
-            - "after the load (variant 1): s2.p shows"
-            - "after the load (variant 1): s2.q shows"
-            - "after step 1 (reload) (variant 1): s2.p shows"
-            - "after step 1 (reload) (variant 1): s2.q shows"
-            - "after the load (variant 2): s2.p shows"
-            - "after the load (variant 2): s2.q shows"
-            - "after step 1 (reload) (variant 2): s2.p shows"
-            - "after step 1 (reload) (variant 2): s2.q shows"
-            - "after the load (variant 3): s2.p shows"
-            - "after the load (variant 3): s2.q shows"
-            - "after step 1 (reload) (variant 3): s2.p shows"
-            - "after step 1 (reload) (variant 3): s2.q shows"
 ```
 
 ```yaml case
@@ -3294,15 +3277,6 @@ expect:
         - { name: b, shows: "«b»" }
         - { name: bw, shows: "«b»" }
         - { name: n, shows: "3 3" }
-expectedFailures:
-    cells:
-        ref: "#3937"
-        reason: "a numSamples that isn't a whole number is refused, on the source and on its copy, so n shows no draws"
-        fails:
-            - "after the load: n shows"
-            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"2.5\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers copyWithState=\"$s\"/>"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<samplePrimeNumbers copyWithState=\"$t\"/>"'
 ```
 
 ## References in a copy
@@ -3524,7 +3498,15 @@ expectedFailures:
         ref: "#3825"
         reason: "a repeat over one text input is refused, and in a copy of a group that holds it the document stops at load"
         fails:
-            - 'does not load: Error: unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>'' allIteratesWithInitial or iterates'
+            - "after the load: p shows \"＿|＿|＿\", expected \"hello|hello|hello\""
+            - "after the load: q shows \"＿|＿|＿\", expected \"hello|hello|hello\""
+            - "after the load: unexpected error cells-unsupported at \"<repeat name=\\\"a\\\" for=\\\"$ti\\\" valueName=\\\"x\\\""
+            - "after the load: unexpected error cells-unsupported at \"<group name=\\\"c\\\" copy=\\\"$g\\\"/>\""
+            - "after step 1 (typeText): p shows \"＿|＿|＿\", expected \"one|one|one\""
+            - "after step 1 (typeText): q shows \"＿|＿|＿\", expected \"hello|hello|hello\""
+            - "after step 1 (typeText): unexpected error cells-unsupported at \"<repeat name=\\\"a\\\" for=\\\"$ti\\\" valueName=\\\"x\\\""
+            - "after step 1 (typeText): unexpected error cells-unsupported at \"<group name=\\\"c\\\" copy=\\\"$g\\\"/>\""
+            - "after step 2 (typeText): Error: \"c.ti\" does not resolve: notFound"
 ```
 
 ### COPIES-1.6: references to outside the copied part keep their referents
@@ -4399,20 +4381,6 @@ steps:
     - { do: drag, name: A3, to: [6, -3], expect: { showsOf: [{ name: p, shows: "(-8,-5) (-6,-3)" }, { name: q, shows: "(6,-3)|(1,2) (3,4)" }] } }
     - { do: drag, name: A4, to: [-2, 7], expect: { showsOf: [{ name: p, shows: "(-8,-5) (-6,-3)" }, { name: q, shows: "(6,-3)|(-2,7) (3,4)" }] } }
     - { do: drag, name: B4, to: [-9, -8], expect: { showsOf: [{ name: p, shows: "(-8,-5) (-6,-3)" }, { name: q, shows: "(6,-3)|(-2,7) (-9,-8)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4358"
-        reason: "a point copied from an entry of the line's points is refused, so it isn't shown and can't be dragged"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"A3\" copy=\"$l.points[1]\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"A4\" copy=\"$l.points[1]\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"B4\" copy=\"$l.points[2]\"/>"'
-            - 'after step 1 (drag): q shows'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<point name=\"A3\" copy=\"$l.points[1]\"/>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<point name=\"A4\" copy=\"$l.points[1]\"/>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<point name=\"B4\" copy=\"$l.points[2]\"/>"'
-            - 'after step 2 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -4425,13 +4393,6 @@ expect: { shows: "x x|x [x] [x]" }
 steps:
     - { do: typeMath, name: iv, value: "y", expect: { shows: "y y|x [y] [x]" } }
     - { do: typeMath, name: ic, value: "z", expect: { shows: "y y|z [y] [z]" } }
-expectedFailures:
-    cells:
-        ref: "#4418"
-        reason: "the copy keeps following the property, and what is typed in it reaches the property"
-        fails:
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
 ```
 
 ```yaml case
@@ -4447,15 +4408,6 @@ steps:
     - { do: drag, name: c1, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(2,3) (2,3) (2,3) (2,3)|(3,4) (0,1) (0,1)" }] } }
     - { do: drag, name: c2, to: [4, 5], expect: { showsOf: [{ name: p, shows: "(2,3) (2,3) (2,3) (2,3)|(3,4) (4,5) (0,1)" }] } }
     - { do: drag, name: c3, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(2,3) (2,3) (2,3) (2,3)|(3,4) (4,5) (5,6)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5029"
-        reason: "each copy starts at (0, 0)"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (drag): p shows'
-            - 'after step 2 (drag): p shows'
-            - 'after step 3 (drag): p shows'
 ```
 
 ```yaml case
@@ -4476,12 +4428,6 @@ doenetML: |
 expect: { showsOf: [{ name: pg, shows: "2 x" }, { name: v, shows: "2 x" }] }
 steps:
     - { do: typeMath, name: mi, value: "y+y", expect: { showsOf: [{ name: pg, shows: "2 y" }, { name: v, shows: "2 x" }] } }
-expectedFailures:
-    cells:
-        ref: "#4418"
-        reason: "the copy follows its source"
-        fails:
-            - 'after step 1 (typeMath): v shows'
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
@@ -5716,12 +5662,6 @@ steps:
     - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [1.2345] | | |" } }
     - { do: setBoolean, name: h, value: false, expect: { shows: "[false] 1.2 [1.2345] 1.2|1.235 1.2|1.235 1.2|1.235" } }
     - { do: typeMath, name: im, value: "5.6789", expect: { shows: "[false] 5.7 [5.6789] 5.7|5.679 1.2|1.235 5.7|5.679" } }
-expectedFailures:
-    cells:
-        ref: "#5032"
-        reason: "an extend of a math that writes a display setting keeps its value when the source is written"
-        fails:
-            - 'after step 3 (typeMath): shows'
 ```
 
 ```yaml case
@@ -5904,12 +5844,6 @@ doenetML: |
 expect: { shows: "1.2346|1.2|1.2 [1.23456789]" }
 steps:
     - { do: typeMath, name: im, value: "5.6789123", expect: { shows: "5.6789|5.7|1.2 [5.6789123]" } }
-expectedFailures:
-    cells:
-        ref: "#5032"
-        reason: "an extend of a math that writes a display setting keeps its value when the source is written"
-        fails:
-            - 'after step 1 (typeMath): shows'
 ```
 
 ```yaml case
@@ -5985,12 +5919,6 @@ steps:
     - { do: typeMath, name: im, value: "5.6789123", expect: { showsOf: [{ name: p, shows: "5.6789 5.7 1.2" }] } }
     - { do: typeMath, name: ix, value: "5.6789123", expect: { showsOf: [{ name: q, shows: "5.6789 5.7 1.2" }] } }
     - { do: typeMath, name: il, value: "5.6789123", expect: { showsOf: [{ name: r, shows: "5.6789 5.7 1.2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5032"
-        reason: "an extend of a math that writes a display setting keeps its value when the source is written"
-        fails:
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ### COPIES-2.4: a tag that makes its own content is copied only from one written tag of its kind

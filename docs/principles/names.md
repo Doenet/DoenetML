@@ -1134,14 +1134,6 @@ name: a tag written between the brackets of a reference in a math is the index t
 doenetML: |
     <setup><list name="l" type="number">100 300 200 50</list></setup><p name="p"><math>$l[<indexOf target="300">$l</indexOf>]</math>|<math simplify>$l[<indexOf target="300">$l</indexOf>] + 1</math></p>
 expect: { showsOf: [{ name: p, shows: "300|301" }] }
-expectedFailures:
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-bad-index at "<math>$l[<indexOf target=\"300\">$l</indexOf>]</math>"'
-            - 'after the load: unexpected error cells-bad-index at "<math simplify>$l[<indexOf target=\"300\">$l</indexOf>] + 1</math>"'
 ```
 
 ```yaml case
@@ -3645,13 +3637,6 @@ principle: DIAGNOSTICS-2.5
 doenetML: |
     <p name="p"><select name="s"><option><math extend="$s"/></option></select></p><p name="q">after</p>
 expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<math extend="$s"/>', code: doenet-e0005 }] }
-expectedFailures:
-    cells:
-        ref: "#5013"
-        reason: "the error is at the whole select, not at the extend"
-        fails:
-            - 'after the load: no error at "<math extend=\"$s\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<select name=\"s\"><option><math extend=\"$s\"/></option></select>"'
 ```
 
 ```yaml case
@@ -3704,11 +3689,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$g2.s.numItems"'
             - 'after the load: unexpected error doenet-e0005 at "<group name=\"g2\" copyWithState=\"$g\"/>"'
-    cells:
-        ref: "#5036"
-        reason: "a sampler's count read from the same sampler in a copy of its group stops the whole document from loading"
-        fails:
-            - "does not load: Error: Circular dependency"
 ```
 
 ```yaml case
