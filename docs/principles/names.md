@@ -911,17 +911,6 @@ expect: { showsOf: [{ name: p, shows: "[8]" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[7]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[7]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
 ```
 
 ```yaml case
@@ -936,9 +925,6 @@ expectedFailures:
         ref: "#4187"
         reason: "a tag between the brackets is refused as an index"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
-            - 'after the load: no info at "<integer extend=\"$cc\"/>"'
             - 'after the load: no info at "$l[<integer extend=\"$cc\"/>]"'
 ```
 

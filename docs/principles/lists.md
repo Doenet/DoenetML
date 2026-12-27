@@ -5993,13 +5993,6 @@ doenetML: |
     <group name="A" hide><group name="g"><sort name="s">10 3 1</sort></group></group><group name="B" hide><group name="gB" extend="$A.g"/></group>
     <p name="p"><sort copy="$B.gB.s" type="text" hide="false"/></p>
 expect: { showsOf: [{ name: p, shows: "1, 10, 3" }] }
-expectedFailures:
-    cells:
-        ref: "#4897"
-        reason: "an attribute on a copy of what an extend made is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<sort copy=\"$B.gB.s\" type=\"text\" hide=\"false\"/>"'
 ```
 
 ```yaml case

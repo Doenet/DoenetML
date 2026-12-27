@@ -5674,12 +5674,6 @@ doenetML: |
     <select name="s"><option><math name="go">1</math></option><option><number name="go">2</number></option></select>
     <p name="p"><math extend="$s.go"/></p><p name="q">$s.go</p>
 expect: { showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "«a»" }] }
-expectedFailures:
-    cells:
-        ref: "#5024"
-        reason: "the document does not load in the variant that picks the number"
-        fails:
-            - 'does not load (variant 1)'
 ```
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
