@@ -70,17 +70,15 @@ steps:
 ### variantControl.num-variants-limits: `numVariants` is rounded to a whole number from 1 to 1000
 
 **Statement.** A `numVariants` that isn't whole is rounded to the nearest whole number
-(ATTRIBUTES-1.1), below 1 it is 1, and above 1000 it is 1000.
+(ATTRIBUTES-1.1). Below 1 it is 1, and above 1000 it is 1000: whether a diagnostic says so is an open
+item.
 
 ```yaml case
-name: numVariants is rounded, at least 1 and at most 1000
+name: numVariants that isn't whole is rounded
 doenetML: <variantControl numVariants="3.5"/><selectFromSequence length="10000000000"/>
 expect: { variantNames: [a, b, c, d] }
 steps:
     - { do: load, doenetML: '<variantControl numVariants="3.4"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 3 } }
-    - { do: load, doenetML: '<variantControl numVariants="0"/><selectFromSequence length="10000000000"/>', variant: 128, expect: { variantNames: [a], variant: a } }
-    - { do: load, doenetML: '<variantControl numVariants="-3.5"/><selectFromSequence length="10000000000"/>', variant: -52, expect: { variantNames: [a], variant: a } }
-    - { do: load, doenetML: '<variantControl numVariants="10000"/><selectFromSequence length="10000000000"/>', variant: 1000, expect: { numVariants: 1000, variant: 1000 } }
 ```
 
 ### variantControl.unique-variants: with `uniqueVariants="false"` each variant draws on its own
@@ -160,7 +158,6 @@ steps:
     - { do: load, variant: 4, expect: { variant: "1" } }
     - { do: load, doenetML: '<variantControl numVariants="4" variantNames="Cat dOg"/><selectFromSequence to="1000"/>', variant: 2, expect: { variantNames: [cat, dog, c, d], variant: dog } }
     - { do: load, doenetML: '<variantControl numVariants="4" variantNames="cat c"/><selectFromSequence to="1000"/>', variant: 3, expect: { variantNames: [cat, c, d, e], variant: d } }
-    - { do: load, doenetML: '<variantControl numVariants="2" variantNames="cat dog cow"/><selectFromSequence to="1000"/>', variant: 3, expect: { variantNames: [cat, dog], variant: cat } }
 ```
 
 ```yaml case
@@ -340,6 +337,12 @@ steps:
 - **A variant asked for by what isn't a whole number**: not stated. A page may ask for 2.5 or for
   what is no number. Both cores round the one and load the first variant for the other; the
   JavaScript core also gives an info, with no place in the DoenetML, and the cells core none.
+- **A `numVariants` below 1 or above 1000**: whether it has a diagnostic is not stated, so no case
+  shows one. Both cores give none.
+- **More `variantNames` than variants**: whether the names left over have a diagnostic is not stated, so
+  no case shows any. Both cores give none, for `numVariants="2" variantNames="cat dog cow"` and
+  also where the combinations are what makes there be fewer variants than names, as with
+  `variantNames="cat dog cow"` and a number from 1 to 2.
 - **Fewer `seeds` than variants**: not stated. Both cores ignore every seed written, with no
   diagnostic.
 - **`variantsToInclude` in another order**: not stated. Both cores number the variants in the order
