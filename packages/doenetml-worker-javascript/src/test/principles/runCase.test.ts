@@ -1794,6 +1794,42 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toMatch(/^after step 1 \(choose\): ci shows "\[bird, cat\]"/);
             });
 
+            it("reads how many variants a document has, and which is loaded", async () => {
+                // A selection of three, whose three variants are its picks.
+                const run = (
+                    variant: number,
+                    count: number,
+                    loaded: number,
+                    then: number,
+                ) =>
+                    failures(
+                        {
+                            doenetML: '<selectFromSequence from="1" to="3"/>',
+                            variants: [variant],
+                            expect: { variants: { count, loaded } },
+                            steps: [
+                                {
+                                    do: "load",
+                                    doenetML:
+                                        '<selectFromSequence from="1" to="5"/>',
+                                    expect: { variants: { count: then } },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(await run(2, 3, 2, 5)).eq("");
+                // A number past the last wraps around.
+                expect(await run(5, 3, 2, 5)).eq("");
+                expect(await run(2, 4, 1, 3)).eq(
+                    [
+                        "after the load (variant 2): the document has 3 variants, expected 4",
+                        "after the load (variant 2): variant 2 is loaded, expected 1",
+                        "after step 1 (load) (variant 2): the document has 5 variants, expected 3",
+                    ].join("\n"),
+                );
+            });
+
             it("«≠a» holds across a load in another variant, and fails across a load in the same one", async () => {
                 // Five draws from a million: a chance repeat is negligible.
                 // A selection, which the variant decides on both cores.

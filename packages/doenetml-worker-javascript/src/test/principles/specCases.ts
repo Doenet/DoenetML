@@ -115,7 +115,13 @@ export type Expectation = {
      * checked when left out. */
     accessibility?: ExpectedAccessibility[];
     references?: ReferenceCheck[];
+    /** The document's variants, as each core reports them to a host. */
+    variants?: VariantsCheck;
 };
+
+/** A check of the document's variants: how many it has (`count`), and which
+ * of them is loaded (`loaded`, from 1), whatever number was asked for. */
+export type VariantsCheck = { count?: number; loaded?: number };
 
 export type Step = (
     | { do: "typeMath"; name: string; value: string }
@@ -249,7 +255,9 @@ const EXPECT_KEYS = new Set([
     "diagnostics",
     "accessibility",
     "references",
+    "variants",
 ]);
+const VARIANTS_KEYS = new Set(["count", "loaded"]);
 const ACCESSIBILITY_KEYS = new Set(["level", "marks", "code"]);
 const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
 const CORE_NAMES = new Set(["js", "cells"]);
@@ -281,6 +289,24 @@ function differsProblems(expectations: [string, any][]): string[] {
                     );
                 }
             }
+        }
+    }
+    return problems;
+}
+
+/** What is wrong with a check of the document's variants. */
+function variantsProblems(v: any, where: string): string[] {
+    if (!isMapping(v) || Object.keys(v).length === 0) {
+        return [`${where}: variants is not a mapping with a count or loaded`];
+    }
+    const problems: string[] = [];
+    for (const [key, value] of Object.entries(v)) {
+        if (!VARIANTS_KEYS.has(key)) {
+            problems.push(`${where}: variants: unknown key "${key}"`);
+        } else if (!Number.isInteger(value) || (value as number) < 1) {
+            problems.push(
+                `${where}: variants.${key} is not a whole number from 1`,
+            );
         }
     }
     return problems;
@@ -475,6 +501,9 @@ export function caseProblems(c: any): string[] {
                     problems.push(`${where}: ${r.ref} checks no value`);
                 }
             }
+        }
+        if (e.variants !== undefined) {
+            problems.push(...variantsProblems(e.variants, where));
         }
         if (e.renders !== undefined) {
             problems.push(...rendersProblems(e.renders, where));

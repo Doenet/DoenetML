@@ -1042,6 +1042,18 @@ async function check(
             );
         }
     }
+    // The document's variants, as a host is told of them.
+    const { count, loaded } = expectation.variants ?? {};
+    if (count !== undefined && core.numVariants !== count) {
+        failures.push(
+            `${when}: the document has ${core.numVariants} variants, expected ${count}`,
+        );
+    }
+    if (loaded !== undefined && core.variantIndex !== loaded) {
+        failures.push(
+            `${when}: variant ${core.variantIndex} is loaded, expected ${loaded}`,
+        );
+    }
     const unmatched = await diagnosticsInSource(core, doenetML, injected);
     const missing: ExpectedDiagnostic[] = [];
     for (const want of expectation.diagnostics ?? []) {
