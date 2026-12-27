@@ -5708,6 +5708,94 @@ expectedFailures:
             - 'after step 2 (reload): unexpected error doenet-e0093 at "<text copy=\"$cc.y\"/>"'
 ```
 
+```yaml case
+name: a number from a name that is an integer in one case and a number in the other, by the name or through the conditional, follows the case shown whichever is the integer, through a reload
+principle: LISTS-2.5
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b"><integer name="x">3</integer></case><else><number name="x">0.5</number></else></conditionalContent>
+    <conditionalContent name="dd"><case condition="$b"><number name="y">0.5</number></case><else><integer name="y">3</integer></else></conditionalContent>
+    <p name="p"><number extend="$cc.x"/>|<number extend="$x"/>|<number extend="$dd.y"/>|<number extend="$y"/></p>
+expect: { showsOf: [{ name: p, shows: "0.5|0.5|3|3" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "3|3|0.5|0.5" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "0.5|0.5|3|3" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "3|3|0.5|0.5" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "3|3|0.5|0.5" }] } }
+```
+
+```yaml case
+name: on a tag, a name that is a group of one math in one option and a group of two, or of a text, in the other is an error at the reference, in every variant
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <select name="s"><option><group name="go"><math>1</math></group></option><option><group name="go"><math>1</math><math>2</math></group></option></select>
+    <select name="t"><option><group name="gt"><math>1</math></group></option><option><group name="gt"><text>a</text></group></option></select>
+    <p name="p">[<math extend="$s.go"/>]</p><p name="q">[<math extend="$t.gt"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿⟦⟧]" }, { name: q, shows: "[＿⟦⟧]" }], diagnostics: [{ level: error, marks: $s.go }, { level: error, marks: $t.gt }] }
+expectedFailures:
+    js:
+        ref: "#3886, #2674"
+        reason: "each error is at the tag, not at the reference, and a box is in its place, with no blank before it"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "$s.go"'
+            - 'after the load: no error at "$t.gt"'
+            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$s.go\"/>"'
+            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$t.gt\"/>"'
+```
+
+```yaml case
+name: on a tag, a name that is a group of one math in one option and a group of two in an option copied from another select is an error at the reference, in every variant
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <select name="s0"><option name="o"><group name="go"><math>1</math><math>2</math></group></option></select>
+    <select name="s"><option><group name="go"><math>1</math></group></option><option copy="$o"/></select>
+    <p name="p">[<math extend="$s.go"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿⟦⟧]" }], diagnostics: [{ level: error, marks: $s.go }] }
+expectedFailures:
+    js:
+        ref: "#3886, #2674"
+        reason: "the error is at the tag, not at the reference, and a box is in its place, with no blank before it"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$s.go"'
+            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$s.go\"/>"'
+```
+
+```yaml case
+name: on a tag, an index after a pick with an option of two maths, in an extend of a module, or after a pick with a copied option of text, is an error at the reference
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <module name="m"><select name="s"><option><math>1</math><math>2</math></option></select></module><module name="m2" extend="$m"/>
+    <select name="s0"><option name="o"><text>a</text></option></select><select name="t"><option><math>1</math></option><option copy="$o"/></select>
+    <p name="p">[<math extend="$m2.s[1]"/>] [<math extend="$m2.s[2]"/>]</p><p name="q">[<math extend="$t[1]"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿⟦⟧] [＿⟦⟧]" }, { name: q, shows: "[＿⟦⟧]" }], diagnostics: [{ level: error, marks: '$m2.s[1]' }, { level: error, marks: '$m2.s[2]' }, { level: error, marks: '$t[1]' }] }
+expectedFailures:
+    js:
+        ref: "#3886, #2674"
+        reason: "each error is at the tag, not at the reference, and a box is in its place, with no blank before it"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "$m2.s[1]"'
+            - 'after the load: no error at "$m2.s[2]"'
+            - 'after the load: no error at "$t[1]"'
+            - 'after the load: unexpected error doenet-e0095 at "<math extend=\"$m2.s[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0095 at "<math extend=\"$m2.s[2]\"/>"'
+            - 'after the load: unexpected error doenet-e0095 at "<math extend=\"$t[1]\"/>"'
+```
+
+```yaml case
+name: a math and a list from a name that is a math in one option and a number in the other, and a math from one that is a math in both, are made from the pick
+principle: LISTS-2.5
+doenetML: |
+    <select name="s"><option><math name="go">1</math></option><option><number name="go">2</number></option></select>
+    <select name="t"><option><math name="go">1</math></option><option><math name="go">2</math></option></select>
+    <p name="p"><math extend="$s.go"/>|<list extend="$s.go"/>|<math extend="$t.go"/></p><p name="q">$s.go|$t.go</p>
+expect: { showsOf: [{ name: p, shows: "«a»|«a»|«b»" }, { name: q, shows: "«a»|«b»" }] }
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with
@@ -6830,6 +6918,23 @@ expectedFailures:
         reason: "a point made from a reference in error shows one blank, as VALUES-1.2 says, not a blank for each coordinate"
         fails:
             - 'after step 3 (load): shows'
+```
+
+```yaml case
+name: on a tag, an index past what a pick of one math holds is an error at the reference
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <select name="s"><option><math>x</math></option></select>
+    <p name="p">[<math extend="$s[2]"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿⟦⟧]" }], diagnostics: [{ level: error, marks: '$s[2]' }] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a blank with an info (w0100) at the tag, not an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$s[2]"'
+            - 'after the load: unexpected info doenet-w0100 at "<math extend=\"$s[2]\"/>"'
 ```
 
 ## Variants

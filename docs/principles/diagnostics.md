@@ -142,6 +142,25 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
+```yaml case
+name: a text in the case of a conditional and a math beside a text in its else, each extending the conditional, are an error each at load, and nothing more as the case changes
+principle: REFERENCES-2.2
+doenetML: |
+    <booleanInput name="b"/><p name="p1">[<conditionalContent name="cc"><case condition="$b"><text extend="$cc"/></case><else><text>x</text><math extend="$cc"/></else></conditionalContent>]</p>
+expect: { showsOf: [{ name: p1, shows: "[⟦⟧x⟦⟧]" }], diagnostics: &d7 [{ level: error, marks: '<text extend="$cc"/>' }, { level: error, marks: '<math extend="$cc"/>' }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p1, shows: "[⟦⟧⟦⟧]" }], diagnostics: *d7 } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p1, shows: "[⟦⟧x⟦⟧]" }], diagnostics: *d7 } }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box at the place of the branch not shown"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after step 1 (setBoolean): p1 shows'
+            - 'after step 2 (setBoolean): p1 shows'
+```
+
 ### DIAGNOSTICS-1.2: every error shows as an error box
 
 **Rule.** An error is meant to be obvious, so that an author fixes every error before the document
@@ -2819,6 +2838,37 @@ expectedFailures:
             - "after step 1 (reload): unexpected warning doenet-i0053 at \"<vector copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<vector>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
 ```
 
+```yaml case
+name: a tag made from a math in error, or from a group holding one, by extend or by copy, is a blank and reports nothing more
+principle: [REFERENCES-2.2, VALUES-1.2]
+doenetML: |
+    <math name="bad"><bogus/></math><group name="g"><math><foo/></math></group>
+    <p name="p"><math copy="$bad"/>|<text extend="$bad"/>|<text extend="$g"/></p>
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿" }], diagnostics: [{ level: error, marks: <bogus/> }, { level: error, marks: <foo/> }] }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows a missing <text> as an empty text, not ＿"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a collect copied from a count in error is a blank and reports nothing more
+principle: [REFERENCES-2.2, VALUES-1.2]
+doenetML: |
+    <count name="bad"><bogus/></count>
+    <p name="p"><collect copy="$bad"/></p>
+expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: [{ level: error, marks: <bogus/> }] }
+expectedFailures:
+    cells:
+        ref: "#5012"
+        reason: "the collect is an error of its own (cells-bad-collect), not a blank"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$bad\"/>"'
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
 **Rule.** The component in error shows its error box in its place, or beside what it can still show
@@ -4178,6 +4228,56 @@ expectedFailures:
             - 'after the load: no error at "$P.xs[3]"'
             - 'after the load: unexpected warning doenet-w0104 at "$l[$m[10]]"'
             - 'after the load: unexpected info doenet-w0104 at "$l[$P.xs[3]]"'
+```
+
+```yaml case
+name: a text from a name two components have, or from a property a section doesn't have, is made with a blank, its box after it, and the error is at the reference
+doenetML: |
+    <group><text name="t">a</text><text name="t">b</text></group><section name="s"><title>A</title></section>
+    <p name="p">[<text extend="$t"/>]</p><p name="q">[<text extend="$s.nothing"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿⟦⟧]" }, { name: q, shows: "[＿⟦⟧]" }], diagnostics: [{ level: error, marks: $t }, { level: error, marks: $s.nothing }] }
+expectedFailures:
+    js:
+        ref: "#2674, #3886"
+        reason: "a box in place of each text, with no blank before it; the property's error is at the tag, not at the reference"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "$s.nothing"'
+            - 'after the load: unexpected error doenet-e0106 at "<text extend=\"$s.nothing\"/>"'
+```
+
+```yaml case
+name: a text copied from what names nothing, with content of its own, shows the content, its box after it, and the error is at the reference
+doenetML: |
+    <p name="p">[<text copy="$nothing">x</text>]</p>
+expect: { showsOf: [{ name: p, shows: "[x⟦⟧]" }], diagnostics: [{ level: error, marks: $nothing }] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a box in place of the text, not the text with its box after it"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a list from a property a number doesn't have is a blank with its box after it, an error at the reference
+principle: REFERENCES-2.2
+doenetML: |
+    <setup><number name="n">1</number></setup><p name="p">[<list extend="$n.nothing"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿⟦⟧]" }], diagnostics: [{ level: error, marks: $n.nothing }] }
+expectedFailures:
+    js:
+        ref: "#3886"
+        reason: "the error is at the tag, not at the reference"
+        fails:
+            - 'after the load: no error at "$n.nothing"'
+            - 'after the load: unexpected error doenet-e0106 at "<list extend=\"$n.nothing\"/>"'
+    cells:
+        ref: "#4594"
+        reason: "a box in place of the list, with no blank before it"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
