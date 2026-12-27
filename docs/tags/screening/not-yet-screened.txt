@@ -16,7 +16,6 @@ chemistry/ionicCompound.test.ts
 chemistry/orbitalDiagram.test.ts
 copying/container_copy_variants.test.ts
 copying/context_attributes.test.ts
-copying/copy_rule_leftovers.test.ts
 copying/drawn_value_references.test.ts
 copying/extend_cannot_change_content.test.ts
 copying/extend_children_of_values.test.ts

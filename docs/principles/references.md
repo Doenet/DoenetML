@@ -2570,6 +2570,19 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "<point name=\"P\" extend=\"$r.vertices[$i]\"><label><m>V_$i</m></label></point>"'
 ```
 
+```yaml case
+name: an extend of a list given entries is linked with its source both ways, counts its own entries too, and a name after it is the source's, through a reload
+doenetML: |
+    <mathInput name="mi">$e[1]</mathInput> <mathInput name="mi2">$l.h</mathInput>
+    <p name="p"><list name="l" type="math"><math name="h">1</math> 2</list>|<list name="e" extend="$l">3 4</list>|$l.numItems $e.numItems|$e.h</p>
+    <p name="q"><list name="u">1 2</list>|<list name="v" extend="$u">3 4</list>|$v.numItems</p>
+expect: { showsOf: [{ name: p, shows: "1, 2|1, 2, 3, 4|2 4|1" }, { name: q, shows: "1, 2|1, 2, 3, 4|4" }] }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "7, 2|7, 2, 3, 4|2 4|7" }] } }
+    - { do: typeMath, name: mi2, value: "9", expect: { showsOf: [{ name: p, shows: "9, 2|9, 2, 3, 4|2 4|9" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "9, 2|9, 2, 3, 4|2 4|9" }] } }
+```
+
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
 
 **Rule.** A component uses only one `<label>`, `<title>` or `<shortDescription>` (a `<table>`'s
@@ -3320,6 +3333,49 @@ expect: &boxed
         - { level: error, marks: '<select extend="$s" numToSelect="$k"/>', quotes: [numToSelect] }
 steps:
     - { do: reload, expect: *boxed }
+```
+
+```yaml case
+name: a list made by extend from a sequence, a sort, a shuffle, a collect, a repeat or a property of several values adds the entries written in it, and a sequence's entry typed through it snaps back
+doenetML: |
+    <mathInput name="mi">$a[1]</mathInput>
+    <setup><sequence name="s" length="2"/><sort name="so">3 1 2</sort><shuffle name="sh">3 1 2</shuffle><p name="P"><math>1</math><math>2</math></p><collect name="c" from="$P" componentType="math"/><repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><point name="Q">(1,2)</point></setup>
+    <p name="p"><list name="a" extend="$s">3</list>|<list type="number">$s 3</list>|<list extend="$so">7</list>|<list extend="$c">7</list>|<list extend="$r">7</list>|<list extend="$Q.xs">7</list>|$s</p>
+    <p name="q"><sort><list name="d" extend="$sh">7</list></sort>|$d[4]</p>
+expect: { showsOf: [{ name: p, shows: "1, 2, 3|1, 2, 3|1, 2, 3, 7|1, 2, 7|1, 2, 7|1, 2, 7|1, 2" }, { name: q, shows: "1, 2, 3, 7|7" }] }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: mi, shows: "[1]" }, { name: p, shows: "1, 2, 3|1, 2, 3|1, 2, 3, 7|1, 2, 7|1, 2, 7|1, 2, 7|1, 2" }] } }
+expectedFailures:
+    cells:
+        ref: "#4975"
+        reason: "a list made by extend from a collection is refused, or holds only the entries written in it"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
+            - 'after step 1 (typeMath): mi shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
+```
+
+```yaml case
+name: children written in an extend of a sequence or a collect as itself are an error at the extend
+doenetML: |
+    <setup><sequence name="s" length="2"/><p name="P"><math>1</math></p><collect name="c" from="$P" componentType="math"/></setup>
+    <p><sequence extend="$s">3</sequence>|<collect extend="$c"><math>7</math></collect></p>
+expect:
+    shows: "⟦doenet-e0057⟧|⟦doenet-e0057⟧"
+    diagnostics:
+        - { level: error, marks: '<sequence extend="$s">3</sequence>', code: doenet-e0057, quotes: ["$s", "<sequence>"] }
+        - { level: error, marks: '<collect extend="$c"><math>7</math></collect>', code: doenet-e0057, quotes: ["$c", "<collect>"] }
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -5463,6 +5519,67 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
+```
+
+```yaml case
+name: a line shown by a conditional written in a number is a blank with a warning, and the conditional's slope is read
+doenetML: |
+    <boolean name="b" hide>true</boolean>
+    <setup><conditionalContent name="cc"><case condition="$b"><line through="(0,0) (1,2)"/></case></conditionalContent></setup>
+    <p><number><conditionalContent><case condition="$b"><line through="(0,0) (1,3)"/></case></conditionalContent></number>|<number>$cc.slope</number></p>
+expect:
+    shows: "＿|2"
+    diagnostics: [{ level: warning, marks: '<line through="(0,0) (1,3)"/>', code: doenet-w0203 }]
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the blank is NaN, and the warning marks the whole conditional, not the line"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<line through=\"(0,0) (1,3)\"/>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<conditionalContent><case condition=\"$b\"><line through=\"(0,0) (1,3)\"/></case></conditionalContent>"'
+```
+
+```yaml case
+name: a label written in a group in a text is its text
+doenetML: <p><text><group><label>hi</label></group></text></p>
+expect: { shows: "hi" }
+```
+
+```yaml case
+name: an angle from a text of LaTeX without isLatex is missing, as a math from it is, with an info, and with isLatex is its measure
+doenetML: |
+    <setup><text name="t">\frac{\pi}{2}</text><text name="u" isLatex>\frac{\pi}{2}</text></setup>
+    <p><angle extend="$t"/>|<math extend="$t"/>|<angle name="a" extend="$u"/>|$a.radians</p>
+expect:
+    shows: "＿|＿|\\frac{\\pi}{2}|\\frac{\\pi}{2}"
+    diagnostics:
+        - { level: info, marks: '<angle extend="$t"/>', code: doenet-i0053 }
+        - { level: info, marks: '<math extend="$t"/>', code: doenet-i0053 }
+expectedFailures:
+    cells:
+        ref: "#4336, #4515"
+        reason: "isLatex is refused, and there is no info"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no info at "<angle extend=\"$t\"/>"'
+            - 'after the load: no info at "<math extend=\"$t\"/>"'
+    js:
+        ref: "#2804"
+        reason: "no info at the math"
+        fails:
+            - 'after the load: no info at "<math extend=\"$t\"/>"'
+```
+
+```yaml case
+name: the degrees of an angle from a math follow a measure typed into an input bound to its radians, exact for a multiple of π
+doenetML: |
+    <math name="m">pi/2</math> <angle name="a" extend="$m"/> <mathInput name="mi">$a.radians</mathInput>
+    <p name="p"><number displayDigits="16">$a.degrees</number> $m</p>
+expect: { showsOf: [{ name: p, shows: "90 \\frac{\\pi}{2}" }] }
+steps:
+    - { do: typeMath, name: mi, value: "\\pi/3", expect: { showsOf: [{ name: p, shows: "60 \\frac{\\pi}{3}" }] } }
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "57.29577951308232 1" }] } }
 ```
 
 ## References inside an extend

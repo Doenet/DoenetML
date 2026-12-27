@@ -3674,11 +3674,35 @@ expectedFailures:
             - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
+```yaml case
+name: a copy of a list with no type written has the type written on its source, and reads the entries written in it with that type
+doenetML: |
+    <setup><list name="m" type="math">1</list><list name="n" type="number">1</list><list name="t" type="text">a</list></setup>
+    <p><list copy="$m"><point>(3,4)</point></list>|<list copy="$n"><math>3/4</math></list>|<list copy="$t"><number>3</number></list></p>
+expect: { shows: "1, ( 3, 4 )|1, 0.75|a, 3" }
+expectedFailures:
+    cells:
+        ref: "#4964"
+        reason: "the type written on the source is not the copy's, so an entry of another type is a mix, an error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0076 at "<list copy=\"$m\"><point>(3,4)</point></list>"'
+            - 'after the load: unexpected error cells-unsupported at "<list copy=\"$n\"><math>3/4</math></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list copy=\"$t\"><number>3</number></list>"'
+    js:
+        ref: "#4964"
+        reason: "the type written on the source is not the copy's, so an entry of another type is a mix, an error, and a math among numbers stays a math"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0076 at "<list copy=\"$m\"><point>(3,4)</point></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list copy=\"$t\"><number>3</number></list>"'
+```
+
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
 
 **Rule.** Children written inside a copy of a container come after the source's. A tag whose
-children are a set of like things it holds (a `<list>`, an `<answer>`, a `<choiceInput>`, a
-`<triggerSet>`, `<styleDefinitions>`, `<feedbackDefinitions>`, `<annotations>`,
+children are a set of like things it holds (a `<list>`, a `<sortIndices>`, an `<answer>`, a
+`<choiceInput>`, a `<triggerSet>`, `<styleDefinitions>`, `<feedbackDefinitions>`, `<annotations>`,
 `<considerAsResponses>`, `<constraintUnion>`) adds the written children in the same way. On a value
 or an object, the children that make its value (a number's or a math's expression, a point's
 coordinates) are one thing it uses only one of: those written on the copy replace the source's. A
@@ -3988,6 +4012,272 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: unexpected error cells-unsupported at "<textInput name=\"t2\" copy=\"$t1\">y</textInput>"'
             - 'after the load: unexpected error cells-unsupported at "<booleanInput name=\"b2\" copy=\"$b1\">true</booleanInput>"'
+```
+
+```yaml case
+name: a response written in a copy of a considerAsResponses comes after the source's, through a reload
+doenetML: |
+    <mathInput name="x" prefill="7"/> <mathInput name="y" prefill="8"/>
+    <answer name="a"><mathInput name="mi"/><award><when>$mi=1</when></award><considerAsResponses name="car"><math>$x</math></considerAsResponses></answer>
+    <answer name="b"><mathInput name="mi2"/><award><when>$mi2=1</when></award><considerAsResponses copy="$car"><math>$y</math></considerAsResponses></answer>
+    <p name="p">$b.numResponses: $b.currentResponses</p>
+expect: { showsOf: [{ name: p, shows: "3: ＿, 7, 8" }] }
+steps:
+    - { do: typeMath, name: mi2, value: "z", expect: { showsOf: [{ name: p, shows: "3: z, 7, 8" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "3: z, 7, 8" }] } }
+expectedFailures:
+    cells:
+        ref: "#4965"
+        reason: "the source's response is left out"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (reload): p shows'
+```
+
+```yaml case
+name: an annotation written in a copy of an annotations comes after the source's, and each is reached through the copy's name
+doenetML: |
+    <graph renderer="prefigure"><point name="P"/>
+        <annotations name="an"><annotation name="x" ref="$P" text="first"/></annotations>
+        <annotations name="an2" copy="$an"><annotation name="y" ref="$P" text="second"/></annotations>
+    </graph>
+    <p name="p">$an2.x.text|$an2.y.text</p>
+expect:
+    showsOf: [{ name: p, shows: "first|second" }]
+    diagnostics: [{ level: info, marks: '<annotations name="an"><annotation name="x" ref="$P" text="first"/></annotations>', code: doenet-i0020 }]
+```
+
+```yaml case
+name: a copy of a list, given entries or none, has its source's as they were written, not linked, and a name among them reached through the copy, or through a copy of it, is the copy's, through a reload
+doenetML: |
+    <mathInput name="mi">$l.h</mathInput>
+    <p name="p"><list name="l" type="math"><math name="h">1</math> 2</list>|<list name="c" type="math" copy="$l">3 4</list>|<list name="d" type="math" copy="$c"/>|<list name="e" type="math" copy="$l"/></p>
+    <p name="q">$c.numItems $d.numItems|$c.h|$d.h|$e.h|<math extend="$c.h"/></p>
+    <p name="r"><list name="u">1 2</list>|<list copy="$u">3 4</list>|<list name="t" type="text">a b</list>|<list type="text" copy="$t"><text>c</text></list></p>
+expect:
+    showsOf:
+        - { name: p, shows: "1, 2|1, 2, 3, 4|1, 2, 3, 4|1, 2" }
+        - { name: q, shows: "4 4|1|1|1|1" }
+        - { name: r, shows: "1, 2|1, 2, 3, 4|a, b|a, b, c" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "7, 2|1, 2, 3, 4|1, 2, 3, 4|1, 2" }, { name: q, shows: "4 4|1|1|1|1" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "7, 2|1, 2, 3, 4|1, 2, 3, 4|1, 2" }, { name: q, shows: "4 4|1|1|1|1" }] } }
+expectedFailures:
+    cells:
+        ref: "#4438"
+        reason: "the copies' entries follow the source's"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 2 (reload): p shows'
+            - 'after step 2 (reload): q shows'
+```
+
+```yaml case
+name: entries written in a copy of a matrix's row or column replace the source's, a point too, as the coordinates of one row do
+doenetML: |
+    <setup><matrix><row name="r">1 2</row><row>3 4</row></matrix><matrix><column name="k">1 2</column></matrix></setup>
+    <p><matrix><row copy="$r">5</row></matrix></p>
+    <p><matrix><column copy="$k">5</column></matrix></p>
+    <p><matrix><row copy="$r">5 <point>(3,4)</point></row></matrix></p>
+    <p><matrix><row>5 <point>(3,4)</point></row></matrix></p>
+    <p><matrix><column copy="$k"><point>(3,4)</point></column></matrix></p>
+expect: { shows: "\\begin{bmatrix} 5 \\end{bmatrix} \\begin{bmatrix} 5 \\end{bmatrix} \\begin{bmatrix} 5 & (3, 4) \\end{bmatrix} \\begin{bmatrix} 5 & (3, 4) \\end{bmatrix} \\begin{bmatrix} (3, 4) \\end{bmatrix}" }
+expectedFailures:
+    cells:
+        ref: "#4966"
+        reason: "what is written in the copy is added to the source's entries"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: vectors written in a copy of a controlVectors or a bezierControls replace the source's controls, as on the tag written alone, a math or a reference to a vector too
+doenetML: |
+    <setup><vector name="v">(5,6)</vector></setup>
+    <graph>
+        <curve through="(1,2) (3,4) (5,1)"><bezierControls><controlVectors name="cv">(1,1)</controlVectors></bezierControls></curve>
+        <curve name="c" through="(1,2) (3,4) (5,1)"><bezierControls><controlVectors copy="$cv">(2,2)</controlVectors></bezierControls></curve>
+        <curve name="d" through="(1,2) (3,4) (5,1)"><bezierControls><controlVectors>(2,2)</controlVectors></bezierControls></curve>
+        <curve through="(0,0) (2,2)"><bezierControls name="b">(1,1) (1,1)</bezierControls></curve>
+        <curve name="e" through="(0,0) (2,2)"><bezierControls copy="$b"><vector>(3,4)</vector> $v</bezierControls></curve>
+        <curve name="f" through="(0,0) (2,2)"><bezierControls><vector>(3,4)</vector> $v</bezierControls></curve>
+        <curve name="g" through="(0,0) (2,2)"><bezierControls copy="$b"><math>(7,8)</math></bezierControls></curve>
+    </graph>
+    <p name="p">$c.controlVectors[1][1] $c.controlVectors[1][2] $c.controlVectors[2][1] $c.controlVectors[2][2] $c.controlVectors[3][1] $c.controlVectors[3][2]</p>
+    <p name="q">$d.controlVectors[1][1] $d.controlVectors[1][2] $d.controlVectors[2][1] $d.controlVectors[2][2] $d.controlVectors[3][1] $d.controlVectors[3][2]</p>
+    <p name="r">$e.controlVectors[1][1] $e.controlVectors[1][2] $e.controlVectors[2][1] $e.controlVectors[2][2]|$f.controlVectors[1][1] $f.controlVectors[1][2] $f.controlVectors[2][1] $f.controlVectors[2][2]</p>
+    <p name="s">$g.controlVectors[1][1] $g.controlVectors[1][2]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(2, 2) (-2, -2) (-0.536, 0.0531) (0.536, -0.0531) (-0.533, 0.8) (0.533, -0.8)" }
+        - { name: q, shows: "(2, 2) (-2, -2) (-0.536, 0.0531) (0.536, -0.0531) (-0.533, 0.8) (0.533, -0.8)" }
+        - { name: r, shows: "(3, 4) (-3, -4) (5, 6) (-5, -6)|(3, 4) (-3, -4) (5, 6) (-5, -6)" }
+        - { name: s, shows: "(7, 8) (-7, -8)" }
+expectedFailures:
+    cells:
+        ref: "#4967"
+        reason: "a copy of controlVectors, a name on bezierControls, and a vector or a math among the controls are refused"
+        fails:
+            - 'after the load: r shows'
+            - 'after the load: s shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "copy=\"$cv\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"b\""'
+            - 'after the load: unexpected error cells-unsupported at "<curve name=\"e\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><vector>(3,4)</vector> $v</bezierControls></curve>"'
+            - 'after the load: unexpected error cells-unsupported at "<curve name=\"f\" through=\"(0,0) (2,2)\"><bezierControls><vector>(3,4)</vector> $v</bezierControls></curve>"'
+            - 'after the load: unexpected error cells-unsupported at "<curve name=\"g\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><math>(7,8)</math></bezierControls></curve>"'
+```
+
+```yaml case
+name: a point written beside a math in a copy of a bezierControls, which takes none, is a warning and is ignored
+doenetML: |
+    <graph>
+        <curve through="(0,0) (2,2)"><bezierControls name="b">(1,1) (1,1)</bezierControls></curve>
+        <curve name="g" through="(0,0) (2,2)"><bezierControls copy="$b"><math>(7,8)</math> <point>(1,2)</point></bezierControls></curve>
+    </graph>
+    <p name="p">$g.controlVectors[1][1]|$g.controlVectors[1][2]</p>
+expect:
+    showsOf: [{ name: p, shows: "(7, 8)|(-7, -8)" }]
+    diagnostics: [{ level: warning, marks: "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>", code: doenet-w0107 }]
+expectedFailures:
+    cells:
+        ref: "#4967"
+        reason: "a name on bezierControls and a math among the controls are refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"b\""'
+            - 'after the load: unexpected error cells-unsupported at "<curve name=\"g\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls></curve>"'
+```
+
+```yaml case
+name: a choice written in a copy of a choice input comes after the source's
+doenetML: |
+    <choiceInput name="a"><choice>a</choice><choice>b</choice></choiceInput>
+    <choiceInput name="b" copy="$a"><choice>c</choice></choiceInput>
+    <p name="p">$b.choiceTexts</p>
+expect: { showsOf: [{ name: p, shows: "a, b, c" }] }
+expectedFailures:
+    cells:
+        ref: "#4426"
+        reason: "the source's choices are left out"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a point, a circle or a label that a copy of a number, a text or a point doesn't take is a warning and is ignored, the label by reference too, through a reload
+doenetML: |
+    <setup><number name="n">2</number><text name="t">hi</text><label name="lab">M</label><point name="P">(1,2)</point></setup>
+    <p><number copy="$n"><point/></number>|<number copy="$n"><circle/></number>|<number copy="$n"><label>L</label></number></p>
+    <p><text copy="$t"><label>L</label></text>|<text copy="$t">$lab</text>|<point copy="$P"><circle/></point></p>
+expect:
+    shows: "2|2|2 hi|hi|(1, 2)"
+    diagnostics:
+        - { level: warning, marks: "<number copy=\"$n\"><point/></number>", code: doenet-w0107 }
+        - { level: warning, marks: "<number copy=\"$n\"><circle/></number>", code: doenet-w0107 }
+        - { level: warning, marks: "<number copy=\"$n\"><label>L</label></number>", code: doenet-w0107 }
+        - { level: warning, marks: "<text copy=\"$t\"><label>L</label></text>", code: doenet-w0107 }
+        - { level: warning, marks: "<text copy=\"$t\">$lab</text>", code: doenet-w0107 }
+        - { level: warning, marks: "<point copy=\"$P\"><circle/></point>", code: doenet-w0107 }
+steps:
+    - do: reload
+      expect:
+          shows: "2|2|2 hi|hi|(1, 2)"
+          diagnostics:
+              - { level: warning, marks: "<number copy=\"$n\"><point/></number>", code: doenet-w0107 }
+              - { level: warning, marks: "<number copy=\"$n\"><circle/></number>", code: doenet-w0107 }
+              - { level: warning, marks: "<number copy=\"$n\"><label>L</label></number>", code: doenet-w0107 }
+              - { level: warning, marks: "<text copy=\"$t\"><label>L</label></text>", code: doenet-w0107 }
+              - { level: warning, marks: "<text copy=\"$t\">$lab</text>", code: doenet-w0107 }
+              - { level: warning, marks: "<point copy=\"$P\"><circle/></point>", code: doenet-w0107 }
+expectedFailures:
+    cells:
+        ref: "#4968"
+        reason: "what the tag doesn't take replaces its value or is an error, with no warning, and a label in a number is dropped with none"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<number copy=\"$n\"><circle/></number>"'
+            - 'after the load: no warning at "<number copy=\"$n\"><label>L</label></number>"'
+            - 'after the load: no warning at "<text copy=\"$t\"><label>L</label></text>"'
+            - 'after the load: no warning at "<text copy=\"$t\">$lab</text>"'
+            - 'after the load: no warning at "<point copy=\"$P\"><circle/></point>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<circle/>"'
+            - 'after the load: unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
+            - 'after step 1 (reload): shows'
+            - 'after step 1 (reload): no warning at "<number copy=\"$n\"><circle/></number>"'
+            - 'after step 1 (reload): no warning at "<number copy=\"$n\"><label>L</label></number>"'
+            - 'after step 1 (reload): no warning at "<text copy=\"$t\"><label>L</label></text>"'
+            - 'after step 1 (reload): no warning at "<text copy=\"$t\">$lab</text>"'
+            - 'after step 1 (reload): no warning at "<point copy=\"$P\"><circle/></point>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0203 at "<circle/>"'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
+```
+
+```yaml case
+name: a number, a text, a reference in a tuple, a math or a point written in a copy of a point, a line, a function or an m makes its value, as on the tag written alone
+doenetML: |
+    <setup><number name="a">5</number><point name="P">(1,2)</point><line name="l">y=x</line><function name="f">x^2</function><m name="mm">x</m></setup>
+    <p><point copy="$P"><number>3</number></point>|<point copy="$P">($a, 4)</point>|<point copy="$P"><text>(5,6)</text></point></p>
+    <p><line copy="$l"><math>y=2x</math></line>|<function copy="$f">$a x</function>|<m copy="$mm"><point>(3,4)</point></m></p>
+expect: { shows: "3|(5, 4)|(5, 6) y = 2 x|5 x|( 3, 4 )" }
+expectedFailures:
+    cells:
+        ref: "#4969, #4966"
+        reason: "a point holding a number or a text is refused, and what is written in a copy of an m is added to the source's"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-bad-math at "<point copy=\"$P\"><number>3</number></point>"'
+            - 'after the load: unexpected error cells-bad-math at "<point copy=\"$P\"><text>(5,6)</text></point>"'
+```
+
+```yaml case
+name: a reference to a point written in a copy of a text or a text input reads its coordinates
+doenetML: |
+    <setup><point name="P">(8,9)</point><text name="t">hi</text></setup>
+    <textInput name="ti" prefill="hi"/>
+    <p name="p"><text copy="$t">$P</text>|<textInput name="ti2" copy="$ti">$P</textInput></p>
+expect: { showsOf: [{ name: p, shows: "(8, 9)|[(8, 9)]" }] }
+expectedFailures:
+    cells:
+        ref: "#4979"
+        reason: "a point in a text input is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti2\" copy=\"$ti\">$P</textInput>"'
+```
+
+```yaml case
+name: a point written in a copy of a text is its coordinates and replaces the source's text, as in a text written alone
+doenetML: |
+    <setup><text name="t">hi</text></setup>
+    <p><text copy="$t"><point>(3,4)</point></text>|<text><point>(3,4)</point></text></p>
+expect: { shows: "(3, 4)|(3, 4)" }
+expectedFailures:
+    js:
+        ref: "#3254"
+        reason: "the point is left out with a warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected warning doenet-w0107 at "<text copy=\"$t\"><point>(3,4)</point></text>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<text><point>(3,4)</point></text>"'
+```
+
+```yaml case
+name: a line written in a copy of a number replaces its value, and is the blank it is in a number written alone
+doenetML: |
+    <setup><number name="n">2</number></setup>
+    <p><number copy="$n">5</number>|<number copy="$n"><line through="(0,0) (1,2)"/></number></p>
+expect:
+    shows: "5|＿"
+    diagnostics: [{ level: warning, marks: '<line through="(0,0) (1,2)"/>', code: doenet-w0203 }]
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the blank is NaN"
+        fails:
+            - 'after the load: shows'
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
