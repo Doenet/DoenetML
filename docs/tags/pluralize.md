@@ -52,17 +52,6 @@ steps:
       name: t
       value: "three"
       expect: { shows: "[three] three geese" }
-expectedFailures:
-    cells:
-        ref: "#3005"
-        reason: "content that is not literal text is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<pluralize>$t goose</pluralize>"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported at "<pluralize>$t goose</pluralize>"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported at "<pluralize>$t goose</pluralize>"'
 ```
 
 ### pluralize.based-on-number: `basedOnNumber` decides instead of the count

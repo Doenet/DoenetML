@@ -138,6 +138,10 @@ Confirmed fixed since pass 21: interaction "an entry equal to the value…"; sub
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
 
+## Pass 24 (d55b0a1bbc)
+
+Green: principles 20889/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0 (batched), clippy, fmt, doenetml-core 284, parity lock 0 new. The 7 drifts of #4924's tag specs (matrixInput ×4, pluralize, setSmallToZero, split) were stale markers and are cleared, with 14 others (21 in all). Eight cases that main's #4921 added (diagnostics.md ×1, names.md ×6, references.md ×1) had markers written against main's core; as new spec cases their markers are re-recorded for cells-exit (doenet-i0054 on an index a reader enters, e0105 at `$a.h`, w0163 at a tag between index brackets, cells-unsupported for content in an extend of a conditional's graph). The pass 22 rows are unchanged. The copies.md visibility red on 402ed4d412 was the harness, which stream 6 fixed.
+
 ## Pass 23 (547409dcab)
 
 No change from pass 22 apart from `diagnostics.md` "an array isn't coordinates…", which stream 6 closed as by design (ec08e952f5, ADR 0013). Green: principles 20226/0 FAIL, docs 4950, PreTeXt 1835, perf, parity lock 0 new, doenetml-core 284. Cargo ran in batches: the full build needs about 25G of disk.

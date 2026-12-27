@@ -348,8 +348,8 @@ expectedFailures:
         reason: "the name is ambiguous there, an error at each, and nothing is hidden"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0105 at "$a.h"'
-            - 'after the load: unexpected error doenet-w0105 at "$b.h"'
+            - "after the load: unexpected error doenet-e0105 at \"$a.h\""
+            - "after the load: unexpected error doenet-e0105 at \"$b.h\""
 ```
 
 ```yaml case
@@ -607,11 +607,16 @@ expectedFailures:
         ref: "#4422, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "a point extending an indexed entry of a collect isn't made, and the info at an index from an input is decided at compile and stays"
         fails:
-            - 'after the load: renders g2.C: it is'
-            - 'after the load: renders g3.C: it is'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"C\" extend=\"$col[$n]\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$col[$n].x\"/>"'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
+            - "after the load: unexpected info doenet-i0054 at \"<point name=\\\"C\\\" extend=\\\"$col[$n]\\\"/>\""
+            - "after step 1 (drag): unexpected info doenet-i0054 at \"<point name=\\\"C\\\" extend=\\\"$col[$n]\\\"/>\""
+            - "after step 1 (drag): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$n].x\\\"/>\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"<point name=\\\"C\\\" extend=\\\"$col[$n]\\\"/>\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$n].x\\\"/>\""
+            - "after step 3 (drag): unexpected info doenet-i0054 at \"<point name=\\\"C\\\" extend=\\\"$col[$n]\\\"/>\""
+            - "after step 3 (drag): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$n].x\\\"/>\""
+            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"<point name=\\\"C\\\" extend=\\\"$col[$n]\\\"/>\""
+            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$n].x\\\"/>\""
 ```
 
 ```yaml case
@@ -660,7 +665,13 @@ expectedFailures:
         ref: "#4901"
         reason: "a tag made from a coordinate, by an input, of the entry of a collect an input picks is refused, and the document with it in an extended group doesn't load"
         fails:
-            - 'does not load: Error: ''$col.xs'' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed'
+            - "after the load: unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
+            - "after step 1 (drag): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
+            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
+            - "after step 4 (drag): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
+            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
+            - "after step 8 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
 ```
 
 ```yaml case
@@ -687,7 +698,8 @@ expectedFailures:
         ref: "#4901"
         reason: "a tag made from a coordinate, by an input, of the entry of a collect an input picks is refused, and the document with it in an extended group doesn't load"
         fails:
-            - 'does not load: Error: ''$col.xs'' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed'
+            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
+            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
 ```
 
 ```yaml case
@@ -739,7 +751,22 @@ expectedFailures:
         ref: "#4901"
         reason: "a tag made from an indexed property of the entry of a collect an input picks is refused, and the document doesn't load"
         fails:
-            - 'does not load: Error: ''$col.points'' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed'
+            - "after the load: unexpected info doenet-i0054 at \"$col[$ln].points[$pn][$cn]\""
+            - "after the load: unexpected info doenet-i0054 at \"$col[$ln].points[$pn].xs[$cn]\""
+            - "after the load: unexpected info doenet-i0054 at \"<math extend=\\\"$col[$ln].points[$pn][$cn]\\\"/>\""
+            - "after the load: unexpected info doenet-i0054 at \"<math extend=\\\"$col[$ln].points[$pn].xs[$cn]\\\"/>\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$col[$ln].points[$pn][$cn]\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$col[$ln].points[$pn].xs[$cn]\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$ln].points[$pn][$cn]\\\"/>\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$ln].points[$pn].xs[$cn]\\\"/>\""
+            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$col[$ln].points[$pn][$cn]\""
+            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$col[$ln].points[$pn].xs[$cn]\""
+            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$ln].points[$pn][$cn]\\\"/>\""
+            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$ln].points[$pn].xs[$cn]\\\"/>\""
+            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$col[$ln].points[$pn][$cn]\""
+            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$col[$ln].points[$pn].xs[$cn]\""
+            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$ln].points[$pn][$cn]\\\"/>\""
+            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$ln].points[$pn].xs[$cn]\\\"/>\""
 ```
 
 ```yaml case
@@ -776,58 +803,41 @@ expectedFailures:
         ref: "#3794, #4592, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "a bare reference to a point in the iteration an input picks is refused; a point of the line in an iteration that isn't there is a point of two blanks; and the info at an index an input can move is always there"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "$r[$tn].P"'
-            - 'after the load: unexpected error cells-unsupported at "$r[$tn].Q"'
             - 'after the load: unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
             - 'after the load: unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
             - 'after step 2 (typeMath): p shows'
-            - 'after step 2 (typeMath): no info at "$r[$tn].P"'
-            - 'after step 2 (typeMath): no info at "$r[$tn].Q"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
-            - 'after step 5 (typeMath): p shows'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
-            - 'after step 6 (typeMath): p shows'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
             - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
-            - 'after step 7 (typeMath): p shows'
-            - 'after step 7 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
-            - 'after step 7 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
             - 'after step 7 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
             - 'after step 7 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
-            - 'after step 8 (typeMath): p shows'
-            - 'after step 8 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
-            - 'after step 8 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
             - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
             - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
             - 'after step 9 (typeMath): p shows'
-            - 'after step 9 (typeMath): no info at "$r[$tn].P"'
-            - 'after step 9 (typeMath): no info at "$r[$tn].Q"'
-            - 'after step 9 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
-            - 'after step 9 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
-            - 'after step 10 (typeMath): p shows'
-            - 'after step 10 (typeMath): unexpected error cells-unsupported at "$r[$tn].P"'
-            - 'after step 10 (typeMath): unexpected error cells-unsupported at "$r[$tn].Q"'
             - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn]"'
             - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$r[$tn].l.points[$pn].xs[$cn]"'
+            - "after the load: unexpected info doenet-i0054 at \"$r[$tn].P\""
+            - "after the load: unexpected info doenet-i0054 at \"$r[$tn].Q\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].P\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].Q\""
+            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].P\""
+            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].Q\""
+            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].P\""
+            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].Q\""
+            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].P\""
+            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].Q\""
+            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].P\""
+            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].Q\""
+            - "after step 7 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].P\""
+            - "after step 7 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].Q\""
+            - "after step 8 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].P\""
+            - "after step 8 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].Q\""
+            - "after step 10 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].P\""
+            - "after step 10 (typeMath): unexpected info doenet-i0054 at \"$r[$tn].Q\""
 ```
 
 ```yaml case
@@ -889,22 +899,6 @@ expect:
         - { name: b, shows: "50|50" }
         - { name: c, shows: "before 200 after|300" }
         - { name: d, shows: "300|200" }
-expectedFailures:
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index"
-        fails:
-            - 'after the load: a shows'
-            - 'after the load: b shows'
-            - 'after the load: c shows'
-            - 'after the load: d shows'
-            - 'after the load: unexpected error cells-bad-index at "$l[<number>2</number>]"'
-            - 'after the load: unexpected error cells-bad-index at "$l[<indexOf target=\"100\">$l</indexOf>]"'
-            - 'after the load: unexpected error cells-bad-index at "$l[<argMin>$l</argMin>]"'
-            - 'after the load: unexpected error cells-bad-index at "$l[<indexOf target=\"200\">$l</indexOf>]"'
-            - 'after the load: unexpected error cells-bad-index at "$l[<indexOf target=\"$w\">$l</indexOf>]"'
-            - 'after the load: unexpected error cells-bad-index at "$l[<!-- the second one --><number>2</number>]"'
-            - 'after the load: unexpected error cells-bad-index at "$l[<indexOf target=\"200\">\n    $l\n</indexOf>]"'
 ```
 
 ```yaml case
@@ -926,10 +920,7 @@ expectedFailures:
         ref: "#4187"
         reason: "a tag between the brackets is refused as an index"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no warning at "$l[<number>10</number>]"'
-            - 'after the load: unexpected error cells-bad-index at "$l[<number>10</number>]"'
-            - 'after the load: unexpected error cells-bad-index at "$l[<number>3</number>]"'
 ```
 
 ```yaml case
@@ -955,11 +946,7 @@ expectedFailures:
         ref: "#4187"
         reason: "a tag between the brackets is refused as an index"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no info at "$l[<number>$i</number>]"'
-            - 'after the load: unexpected error cells-bad-index at "<p name=\"p\">$l[<number>$i</number>]</p>"'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): unexpected error cells-bad-index at "<p name=\"p\">$l[<number>$i</number>]</p>"'
 ```
 
 ```yaml case
@@ -972,14 +959,6 @@ expect:
     showsOf:
         - { name: a, shows: "9|27|27" }
         - { name: b, shows: "27|27" }
-expectedFailures:
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: unexpected error cells-bad-index at "$$fs[<number>2</number>](3)"'
-            - 'after the load: unexpected error cells-bad-index at "$$fs[<indexOf target=\"3\">$powers</indexOf>](3)"'
 ```
 
 ```yaml case
@@ -988,15 +967,6 @@ doenetML: |
     <setup><list name="pts" type="point">(1,2) (3,4)</list><number name="i">2</number><point name="pt">(1,2)</point></setup>
     <p>$pts[<number>2</number>].x|$pts[$i].x|$pts[<number>2</number>].xs[1]|$pt.xs[<number>2</number>]</p>
 expect: { shows: "3|3|3|2" }
-expectedFailures:
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-bad-index at "$pts[<number>2</number>].x"'
-            - 'after the load: unexpected error cells-bad-index at "$pts[<number>2</number>].xs[1]"'
-            - 'after the load: unexpected error cells-bad-index at "$pt.xs[<number>2</number>]"'
 ```
 
 ```yaml case
@@ -1119,11 +1089,6 @@ expectedFailures:
         reason: "the outer reference, whose index is in error, has an info of its own for the same mistake"
         fails:
             - 'after the load: unexpected info doenet-w0104 at "$l[$(x)[<number>1</number>]]"'
-    cells:
-        ref: "#4919"
-        reason: "brackets after a reference in parentheses, inside an index, stop the document from loading"
-        fails:
-            - 'does not load'
 ```
 
 ```yaml case
@@ -2555,20 +2520,6 @@ expect:
         - { name: a, shows: "1 300 2" }
         - { name: b, shows: "1 2" }
         - { name: c, shows: "100" }
-expectedFailures:
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index, and its name isn't found"
-        fails:
-            - 'after the load: a shows'
-            - 'after the load: b shows'
-            - 'after the load: c shows'
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
-            - 'after the load: unexpected error cells-bad-index at "$l[<number name=\"u\">2</number>]"'
-            - 'after the load: unexpected error doenet-w0104 at "$u"'
-            - 'after the load: unexpected error doenet-w0104 at "$v.value"'
-            - 'after the load: unexpected error doenet-w0104 at "$u.value"'
-            - 'after the load: unexpected error cells-bad-index at "<p name=\"c\">$l[<number name=\"v\">1</number>]</p>"'
 ```
 
 ### NAMES-1.5: a reference resolves where it is written, among what is written

@@ -2648,7 +2648,7 @@ expectedFailures:
         reason: "a tag between the brackets is refused as an index, an error of its own"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-bad-index at "<p>$l[<_weird>2</_weird>]</p>"'
+            - "after the load: unexpected error doenet-w0163 at \"$l[<_weird>2</_weird>]\""
 ```
 
 ```yaml case
@@ -3036,13 +3036,6 @@ doenetML: |
 expect:
     shows: "300 ⟦⟧"
     diagnostics: [{ level: error, marks: 'name="bad name"' }]
-expectedFailures:
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-bad-index at "<p>$l[<number name=\"bad name\">2</number>]</p>"'
 ```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
@@ -4025,14 +4018,6 @@ expect:
         - { name: a, shows: "100 300" }
         - { name: b, shows: "[⟦⟧]" }
     diagnostics: [{ level: error, marks: "$d" }]
-expectedFailures:
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index, and its name isn't found"
-        fails:
-            - 'after the load: a shows'
-            - 'after the load: unexpected error cells-bad-index at "$l[<number name=\"d\">1</number>]"'
-            - 'after the load: unexpected error cells-bad-index at "$l[<number name=\"d\">2</number>]"'
 ```
 
 ```yaml case
@@ -4682,9 +4667,7 @@ expectedFailures:
         reason: "a tag between the brackets is refused as an index"
         fails:
             - 'after the load: shows'
-            - 'after the load: $p.text is'
             - 'after the load: no error at "bogusAttr=\"1\""'
-            - 'after the load: unexpected error cells-bad-index at "<p name=\"p\">$l[<number bogusAttr=\"1\">2</number>]</p>"'
 ```
 
 ---

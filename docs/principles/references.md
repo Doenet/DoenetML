@@ -588,15 +588,6 @@ steps:
       name: h
       value: true
       expect: { showsOf: [{ name: k, shows: "[]" }, { name: a, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: a2, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: v, shows: "1.2346!|1.2346!" }, { name: v2, shows: "1.2346!|1.2346!" }] }
-expectedFailures:
-    cells:
-        ref: "#4915"
-        reason: "a value read from a property is written at every digit bare, and with the default rounding on the tag"
-        fails:
-            - 'after the load: v shows'
-            - 'after the load: v2 shows'
-            - 'after step 1 (setBoolean): v shows'
-            - 'after step 1 (setBoolean): v2 shows'
 ```
 
 ```yaml case
@@ -646,18 +637,6 @@ steps:
     - do: submit
       name: c
       expect: { showsOf: [{ name: p, shows: "2 1|2 1|1 1" }, { name: q, shows: "x, hello|x, hello|x" }] }
-expectedFailures:
-    cells:
-        ref: "#4916"
-        reason: "an extend written out is not counted as a response"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 3 (submit): p shows'
-            - 'after step 4 (submit): p shows'
-            - 'after step 5 (submit): p shows'
-            - 'after step 5 (submit): q shows'
 ```
 
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
@@ -2502,6 +2481,17 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after step 2 (typeMath): shows'
+            - "after the load: unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
+            - "after the load: unexpected error doenet-e0106 at \"$g2.P\""
+            - "after step 1 (drag): p shows \"( 10, 9 ) ＿⟦e0106⟧ ＿\", expected \"(10, 9) (10, 9) (7, 8)\""
+            - "after step 1 (drag): unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
+            - "after step 1 (drag): unexpected error doenet-e0106 at \"$g2.P\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
+            - "after step 2 (typeMath): unexpected error doenet-e0106 at \"$g2.P\""
+            - "after step 3 (drag): p shows \"( 6, 1 ) ＿⟦e0106⟧ ＿\", expected \"(6, 1) (6, 1) (7, 8)\""
+            - "after step 3 (drag): unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
+            - "after step 3 (drag): unexpected error doenet-e0106 at \"$g2.P\""
+            - "after step 4 (drag): Error: \"g2.Q\" does not resolve: notFound"
 ```
 
 ```yaml case
@@ -5299,19 +5289,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "skip" }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "jump" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "skip" }] } }
-expectedFailures:
-    cells:
-        ref: "#4896"
-        reason: "a text made from a conditional is refused where a case holds a reference to a text"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
 ```
 
 ```yaml case
