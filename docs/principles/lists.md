@@ -8401,46 +8401,54 @@ expectedFailures:
 name: a label by reference, a circle or a paragraph written in a copy of a list of maths is an error at the copy, and the source keeps its entries
 doenetML: |
     <setup><label name="lab">L</label></setup>
-    <p><list name="l" type="math">1 2</list>|<list type="math" copy="$l">$lab</list>|<list type="math" copy="$l"><circle/> 3</list>|<list type="math" copy="$l"><p>3</p></list></p>
+    <p name="p"><list name="l" type="math">1 2</list>|<list type="math" copy="$l"><circle/> 3</list>|<list type="math" copy="$l"><p>3</p></list></p>
+    <p name="q"><list type="math" copy="$l">$lab</list></p>
 expect:
-    shows: "1, 2|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧"
+    showsOf: [{ name: p, shows: "1, 2|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }, { name: q, shows: "⟦doenet-e0076⟧" }]
     diagnostics:
-        - { level: error, marks: '<list type="math" copy="$l">$lab</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="math" copy="$l"><circle/> 3</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="math" copy="$l"><p>3</p></list>', code: doenet-e0076 }
+        - { level: error, marks: '<list type="math" copy="$l">$lab</list>', code: doenet-e0076 }
 expectedFailures:
     cells:
         ref: "#4970"
         reason: "a label by reference is an entry, not an error"
         fails:
-            - 'after the load: shows'
+            - 'after the load: q shows'
             - 'after the load: no error at "<list type=\"math\" copy=\"$l\">$lab</list>"'
 ```
 
 ```yaml case
 name: an input, a boolean or a label written in a copy of a typed list is read as in the list written alone, after the source's entries
+# the math input is fixed, so its entry in a list of texts can't come to hold a comma (#3949)
 doenetML: |
     <setup><list name="n" type="number">1 2</list><list name="t" type="text">a b</list><list name="l" type="point">(1,2)</list><boolean name="b">true</boolean></setup>
-    <textInput name="ti" prefill="5"/> <mathInput name="mi" prefill="7"/>
-    <p name="p"><list type="number" copy="$n">$ti</list>|<list type="text" copy="$t">$mi</list>|<list type="number" copy="$n">$b</list>|<list type="point" copy="$l">$b</list>|<list type="text" copy="$t"><label>L</label></list></p>
+    <textInput name="ti" prefill="5"/> <mathInput name="mi" fixed prefill="7"/>
+    <p name="p"><list type="number" copy="$n">$ti</list>|<list type="text" copy="$t">$mi</list>|<list type="number" copy="$n">$b</list>|<list type="text" copy="$t"><label>L</label></list></p>
+    <p name="q"><list type="point" copy="$l">$b</list></p>
 expect:
-    showsOf: [{ name: p, shows: "1, 2, 5|a, b, 7|1, 2, ＿|(1, 2), ＿|a, b, L" }]
+    showsOf: [{ name: p, shows: "1, 2, 5|a, b, 7|1, 2, ＿|a, b, L" }, { name: q, shows: "(1, 2), ＿" }]
     diagnostics:
         - { level: warning, marks: "$b", code: doenet-w0203 }
         - { level: warning, marks: "$b", code: doenet-w0203 }
 steps:
-    - { do: typeMath, name: mi, value: "8", expect: { showsOf: [{ name: p, shows: "1, 2, 5|a, b, 8|1, 2, ＿|(1, 2), ＿|a, b, L" }], diagnostics: [{ level: warning, marks: $b, code: doenet-w0203 }, { level: warning, marks: $b, code: doenet-w0203 }] } }
+    - do: typeText
+      name: ti
+      value: "6"
+      expect:
+          showsOf: [{ name: p, shows: "1, 2, 6|a, b, 7|1, 2, ＿|a, b, L" }, { name: q, shows: "(1, 2), ＿" }]
+          diagnostics: [{ level: warning, marks: "$b", code: doenet-w0203 }, { level: warning, marks: "$b", code: doenet-w0203 }]
 expectedFailures:
     cells:
         ref: "#4971, #4541"
         reason: "a boolean in the list of points makes it an arity error"
         fails:
-            - 'after the load: p shows'
+            - 'after the load: q shows'
             - 'after the load: no warning at "$b"'
             - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$b</list>"'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): no warning at "$b"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$b</list>"'
+            - 'after step 1 (typeText): q shows'
+            - 'after step 1 (typeText): no warning at "$b"'
+            - 'after step 1 (typeText): unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$b</list>"'
 ```
 
 ```yaml case
@@ -8452,19 +8460,20 @@ expect: { shows: "1, 2, 3, 4, 7|1, 2, 3|1, 2, 8, 9" }
 ```
 
 ```yaml case
-name: every value, a point, a line, an m, a function, a matrix or an ion in a copy of a list of maths is an entry after the source's, written there or by reference, as beside a reference to it in a list
+name: a value, a point, an interval, an m, a matrix, a sequence or a group in a copy of a list of maths is an entry after the source's, written there or by reference, as beside a reference to it in a list
+# the math and text inputs are fixed, so no entry can come to hold what the list can't read (#3949)
 doenetML: |
-    <setup><list name="l" type="math">1 2</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector><interval name="rInterval">(7,8)</interval><angle name="rAngle">7</angle><line name="rLine" equation="y=x"/><m name="rM">8</m><function name="rFunction">x</function><matrix name="rMatrix"><row>1 2</row></matrix><ion name="rIon" symbol="Na" charge="1"/><sequence name="rSequence" from="9" length="1"/><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" prefill="11"/><textInput name="rTextInput" prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
-    <p name="c"><list type="math" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <line equation="y=x"/> <m>8</m> <function>x</function> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <sequence from="9" length="1"/> <group><math>10</math></group></list></p>
-    <p name="w"><list type="math">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <line equation="y=x"/> <m>8</m> <function>x</function> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <sequence from="9" length="1"/> <group><math>10</math></group></list></p>
-    <p name="cr"><list type="math" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rLine $rM $rFunction $rMatrix $rIon $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
-    <p name="wr"><list type="math">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rLine $rM $rFunction $rMatrix $rIon $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+    <setup><list name="l" type="math">1 2</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector><interval name="rInterval">(7,8)</interval><angle name="rAngle">7</angle><m name="rM">8</m><matrix name="rMatrix"><row>1 2</row></matrix><sequence name="rSequence" from="9" length="1"/><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" fixed prefill="11"/><textInput name="rTextInput" fixed prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
+    <p name="c"><list type="math" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <m>8</m> <matrix><row>1 2</row></matrix> <sequence from="9" length="1"/> <group><math>10</math></group></list></p>
+    <p name="w"><list type="math">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <m>8</m> <matrix><row>1 2</row></matrix> <sequence from="9" length="1"/> <group><math>10</math></group></list></p>
+    <p name="cr"><list type="math" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rM $rMatrix $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+    <p name="wr"><list type="math">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rM $rMatrix $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, y = x, 8, x, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, \\operatorname{Na}^{+}, 9, 10" }
-        - { name: w, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, y = x, 8, x, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, \\operatorname{Na}^{+}, 9, 10" }
-        - { name: cr, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, y = x, 8, x, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, \\operatorname{Na}^{+}, 9, 10, 11, 12, ＿, ＿" }
-        - { name: wr, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, y = x, 8, x, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, \\operatorname{Na}^{+}, 9, 10, 11, 12, ＿, ＿" }
+        - { name: c, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10" }
+        - { name: w, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10" }
+        - { name: cr, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10, 11, 12, ＿, ＿" }
+        - { name: wr, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10, 11, 12, ＿, ＿" }
     diagnostics:
         - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
         - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
@@ -8472,22 +8481,47 @@ expect:
         - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
         - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
         - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
+```
+
+```yaml case
+name: a line, a function or an ion in a copy of a list of maths is an entry after the source's, written there or by reference, as beside a reference to it in a list
+doenetML: |
+    <setup><list name="l" type="math">1 2</list><line name="rLine" equation="y=x"/><function name="rFunction">x</function><ion name="rIon" symbol="Na" charge="1"/></setup>
+    <p name="c"><list type="math" copy="$l"><line equation="y=x"/> <function>x</function></list></p>
+    <p name="w"><list type="math">$l <line equation="y=x"/> <function>x</function></list></p>
+    <p name="cr"><list type="math" copy="$l">$rLine $rFunction</list></p>
+    <p name="wr"><list type="math">$l $rLine $rFunction</list></p>
+    <p name="c2"><list type="math" copy="$l"><ion symbol="Na" charge="1"/></list></p>
+    <p name="w2"><list type="math">$l <ion symbol="Na" charge="1"/></list></p>
+    <p name="cr2"><list type="math" copy="$l">$rIon</list></p>
+    <p name="wr2"><list type="math">$l $rIon</list></p>
+expect:
+    showsOf:
+        - { name: c, shows: "1, 2, y = x, x" }
+        - { name: w, shows: "1, 2, y = x, x" }
+        - { name: cr, shows: "1, 2, y = x, x" }
+        - { name: wr, shows: "1, 2, y = x, x" }
+        - { name: c2, shows: "1, 2, \\operatorname{Na}^{+}" }
+        - { name: w2, shows: "1, 2, \\operatorname{Na}^{+}" }
+        - { name: cr2, shows: "1, 2, \\operatorname{Na}^{+}" }
+        - { name: wr2, shows: "1, 2, \\operatorname{Na}^{+}" }
 expectedFailures:
     cells:
         ref: "#4970, #4654"
-        reason: "a line, a function or an ion is refused, so the whole list is an error"
+        reason: "a line or a function written there is refused, so the list is an error, and so is an ion, by reference too"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'after the load: no warning at "<boolean>true</boolean>"'
-            - 'after the load: no warning at "$rBoolean"'
-            - 'after the load: no warning at "$rBooleanInput"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"math\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <line equation=\"y=x\"/> <m>8</m> <function>x</function> <matrix><row>1 2</row></matrix> <ion symbol=\"Na\" charge=\"1\"/> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"math\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <line equation=\"y=x\"/> <m>8</m> <function>x</function> <matrix><row>1 2</row></matrix> <ion symbol=\"Na\" charge=\"1\"/> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rLine $rM $rFunction $rMatrix $rIon $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rLine $rM $rFunction $rMatrix $rIon $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+            - 'after the load: c2 shows'
+            - 'after the load: w2 shows'
+            - 'after the load: cr2 shows'
+            - 'after the load: wr2 shows'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"math\" copy=\"$l\"><line equation=\"y=x\"/> <function>x</function></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"math\">$l <line equation=\"y=x\"/> <function>x</function></list>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\" copy=\"$l\"><ion symbol=\"Na\" charge=\"1\"/></list>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\">$l <ion symbol=\"Na\" charge=\"1\"/></list>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\" copy=\"$l\">$rIon</list>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\">$l $rIon</list>"'
 ```
 
 ```yaml case
@@ -8568,47 +8602,81 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a value, an interval, an m, a matrix, an ion, a label, a sequence or a group in a copy of a list of texts is its text after the source's, written there or by reference, as beside a reference to it in a list
+name: a value, an interval, a matrix, a label, a sequence or a group in a copy of a list of texts is its text after the source's, written there or by reference, as beside a reference to it in a list
+# the math and text inputs are fixed, so no entry can come to hold a comma (#3949)
 doenetML: |
-    <setup><list name="l" type="text">a b</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><interval name="rInterval">(7,8)</interval><angle name="rAngle">7</angle><m name="rM">8</m><matrix name="rMatrix"><row>1 2</row></matrix><ion name="rIon" symbol="Na" charge="1"/><label name="rLabel">L</label><sequence name="rSequence" from="9" length="1"/><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" prefill="11"/><textInput name="rTextInput" prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
-    <p name="c"><list type="text" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <m>8</m> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list></p>
-    <p name="w"><list type="text">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <m>8</m> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list></p>
-    <p name="cr"><list type="text" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
-    <p name="wr"><list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+    <setup><list name="l" type="text">a b</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><interval name="rInterval">(7,8)</interval><angle name="rAngle">7</angle><matrix name="rMatrix"><row>1 2</row></matrix><label name="rLabel">L</label><sequence name="rSequence" from="9" length="1"/><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" fixed prefill="11"/><textInput name="rTextInput" fixed prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
+    <p name="c"><list type="text" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list></p>
+    <p name="w"><list type="text">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list></p>
+    <p name="cr"><list type="text" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+    <p name="wr"><list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "a, b, 3, 4, 5, 6, true, (7, 8), 8, [[1, 2]], Sodium, L, 9, 10" }
-        - { name: w, shows: "a, b, 3, 4, 5, 6, true, (7, 8), 8, [[1, 2]], Sodium, L, 9, 10" }
-        - { name: cr, shows: "a, b, 3, 4, 5, 6, true, (3, 4), (7, 8), 7, 8, [[1, 2]], Sodium, L, 9, 10, 11, 12, false, ＿" }
-        - { name: wr, shows: "a, b, 3, 4, 5, 6, true, (3, 4), (7, 8), 7, 8, [[1, 2]], Sodium, L, 9, 10, 11, 12, false, ＿" }
+        - { name: c, shows: "a, b, 3, 4, 5, 6, true, (7, 8), [[1, 2]], L, 9, 10" }
+        - { name: w, shows: "a, b, 3, 4, 5, 6, true, (7, 8), [[1, 2]], L, 9, 10" }
+        - { name: cr, shows: "a, b, 3, 4, 5, 6, true, (3, 4), (7, 8), 7, [[1, 2]], L, 9, 10, 11, 12, false, ＿" }
+        - { name: wr, shows: "a, b, 3, 4, 5, 6, true, (3, 4), (7, 8), 7, [[1, 2]], L, 9, 10, 11, 12, false, ＿" }
     diagnostics:
-        - { level: info, marks: '<list type="text" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <m>8</m> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <m>8</m> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <m>8</m> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <m>8</m> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from="9" length="1"/> <group><math>10</math></group></list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
 expectedFailures:
     cells:
-        ref: "#4970, #4653"
-        reason: "an m or an ion is refused, so the whole list is an error, with no info for an entry holding a comma"
+        ref: "#4653"
+        reason: "an info at the list for an entry holding a comma is missing"
+        fails:
+            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
+            - 'after the load: no info at "<list type=\"text\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
+            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+            - 'after the load: no info at "<list type=\"text\">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+```
+
+```yaml case
+name: an m or an ion in a copy of a list of texts is its text after the source's, written there or by reference, as beside a reference to it in a list
+doenetML: |
+    <setup><list name="l" type="text">a b</list><m name="rM">8</m><ion name="rIon" symbol="Na" charge="1"/></setup>
+    <p name="c"><list type="text" copy="$l"><m>8</m></list></p>
+    <p name="w"><list type="text">$l <m>8</m></list></p>
+    <p name="cr"><list type="text" copy="$l">$rM</list></p>
+    <p name="wr"><list type="text">$l $rM</list></p>
+    <p name="c2"><list type="text" copy="$l"><ion symbol="Na" charge="1"/></list></p>
+    <p name="w2"><list type="text">$l <ion symbol="Na" charge="1"/></list></p>
+    <p name="cr2"><list type="text" copy="$l">$rIon</list></p>
+    <p name="wr2"><list type="text">$l $rIon</list></p>
+expect:
+    showsOf:
+        - { name: c, shows: "a, b, 8" }
+        - { name: w, shows: "a, b, 8" }
+        - { name: cr, shows: "a, b, 8" }
+        - { name: wr, shows: "a, b, 8" }
+        - { name: c2, shows: "a, b, Sodium" }
+        - { name: w2, shows: "a, b, Sodium" }
+        - { name: cr2, shows: "a, b, Sodium" }
+        - { name: wr2, shows: "a, b, Sodium" }
+expectedFailures:
+    cells:
+        ref: "#4970"
+        reason: "an m written there is refused, so the list is an error, and so is an ion, by reference too"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <m>8</m> <matrix><row>1 2</row></matrix> <ion symbol=\"Na\" charge=\"1\"/> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <m>8</m> <matrix><row>1 2</row></matrix> <ion symbol=\"Na\" charge=\"1\"/> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: no info at "<list type=\"text\">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <m>8</m> <matrix><row>1 2</row></matrix> <ion symbol=\"Na\" charge=\"1\"/> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <m>8</m> <matrix><row>1 2</row></matrix> <ion symbol=\"Na\" charge=\"1\"/> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"text\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"text\">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rM $rMatrix $rIon $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+            - 'after the load: c2 shows'
+            - 'after the load: w2 shows'
+            - 'after the load: cr2 shows'
+            - 'after the load: wr2 shows'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\" copy=\"$l\"><m>8</m></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\">$l <m>8</m></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\" copy=\"$l\"><ion symbol=\"Na\" charge=\"1\"/></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\">$l <ion symbol=\"Na\" charge=\"1\"/></list>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"text\" copy=\"$l\">$rIon</list>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"text\">$l $rIon</list>"'
 ```
 
 ```yaml case
@@ -8659,19 +8727,19 @@ expectedFailures:
 ```
 
 ```yaml case
-name: anything but a boolean in a copy of a list of booleans is false with a warning, written there or by reference, as beside a reference to it in a list
+name: a value that is no boolean, a point, a vector, a line, an m, an ion or a group in a copy of a list of booleans is false with a warning, written there or by reference, as beside a reference to it in a list, and so is a sequence written there
 doenetML: |
-    <setup><list name="l" type="boolean">true true</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector><line name="rLine" equation="y=x"/><m name="rM">8</m><function name="rFunction">x</function><ion name="rIon" symbol="Na" charge="1"/><label name="rLabel">L</label><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" prefill="11"/><textInput name="rTextInput" prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
-    <p name="c"><list type="boolean" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <line equation="y=x"/> <m>8</m> <function>x</function> <ion symbol="Na" charge="1"/> <label>L</label> <group><math>10</math></group> <sequence from="9" length="1"/></list></p>
-    <p name="w"><list type="boolean">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <line equation="y=x"/> <m>8</m> <function>x</function> <ion symbol="Na" charge="1"/> <label>L</label> <group><math>10</math></group> <sequence from="9" length="1"/></list></p>
-    <p name="cr"><list type="boolean" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rLine $rM $rFunction $rIon $rLabel $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
-    <p name="wr"><list type="boolean">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rLine $rM $rFunction $rIon $rLabel $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+    <setup><list name="l" type="boolean">true true</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector><line name="rLine" equation="y=x"/><m name="rM">8</m><ion name="rIon" symbol="Na" charge="1"/><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" fixed prefill="11"/><textInput name="rTextInput" fixed prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
+    <p name="c"><list type="boolean" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <line equation="y=x"/> <m>8</m> <ion symbol="Na" charge="1"/> <group><math>10</math></group> <sequence from="9" length="1"/></list></p>
+    <p name="w"><list type="boolean">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <line equation="y=x"/> <m>8</m> <ion symbol="Na" charge="1"/> <group><math>10</math></group> <sequence from="9" length="1"/></list></p>
+    <p name="cr"><list type="boolean" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rLine $rM $rIon $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+    <p name="wr"><list type="boolean">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rLine $rM $rIon $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false" }
-        - { name: w, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false" }
-        - { name: cr, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false" }
-        - { name: wr, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false" }
+        - { name: c, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false" }
+        - { name: w, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false" }
+        - { name: cr, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false" }
+        - { name: wr, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false" }
     diagnostics:
         - { level: warning, marks: '<math>3</math>', code: doenet-w0203 }
         - { level: warning, marks: '<number>4</number>', code: doenet-w0203 }
@@ -8681,9 +8749,7 @@ expect:
         - { level: warning, marks: '<vector>(5,6)</vector>', code: doenet-w0203 }
         - { level: warning, marks: '<line equation="y=x"/>', code: doenet-w0203 }
         - { level: warning, marks: '<m>8</m>', code: doenet-w0203 }
-        - { level: warning, marks: '<function>x</function>', code: doenet-w0203 }
         - { level: warning, marks: '<ion symbol="Na" charge="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<label>L</label>', code: doenet-w0203 }
         - { level: warning, marks: '<math>10</math>', code: doenet-w0203 }
         - { level: warning, marks: '<sequence from="9" length="1"/>', code: doenet-w0203 }
         - { level: warning, marks: '<math>3</math>', code: doenet-w0203 }
@@ -8694,9 +8760,7 @@ expect:
         - { level: warning, marks: '<vector>(5,6)</vector>', code: doenet-w0203 }
         - { level: warning, marks: '<line equation="y=x"/>', code: doenet-w0203 }
         - { level: warning, marks: '<m>8</m>', code: doenet-w0203 }
-        - { level: warning, marks: '<function>x</function>', code: doenet-w0203 }
         - { level: warning, marks: '<ion symbol="Na" charge="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<label>L</label>', code: doenet-w0203 }
         - { level: warning, marks: '<math>10</math>', code: doenet-w0203 }
         - { level: warning, marks: '<sequence from="9" length="1"/>', code: doenet-w0203 }
         - { level: warning, marks: '$rMath', code: doenet-w0203 }
@@ -8707,9 +8771,7 @@ expect:
         - { level: warning, marks: '$rVector', code: doenet-w0203 }
         - { level: warning, marks: '$rLine', code: doenet-w0203 }
         - { level: warning, marks: '$rM', code: doenet-w0203 }
-        - { level: warning, marks: '$rFunction', code: doenet-w0203 }
         - { level: warning, marks: '$rIon', code: doenet-w0203 }
-        - { level: warning, marks: '$rLabel', code: doenet-w0203 }
         - { level: warning, marks: '$rGroup', code: doenet-w0203 }
         - { level: warning, marks: '$rMathInput', code: doenet-w0203 }
         - { level: warning, marks: '$rTextInput', code: doenet-w0203 }
@@ -8722,35 +8784,47 @@ expect:
         - { level: warning, marks: '$rVector', code: doenet-w0203 }
         - { level: warning, marks: '$rLine', code: doenet-w0203 }
         - { level: warning, marks: '$rM', code: doenet-w0203 }
-        - { level: warning, marks: '$rFunction', code: doenet-w0203 }
         - { level: warning, marks: '$rIon', code: doenet-w0203 }
-        - { level: warning, marks: '$rLabel', code: doenet-w0203 }
         - { level: warning, marks: '$rGroup', code: doenet-w0203 }
         - { level: warning, marks: '$rMathInput', code: doenet-w0203 }
         - { level: warning, marks: '$rTextInput', code: doenet-w0203 }
         - { level: warning, marks: '$rChoiceInput', code: doenet-w0203 }
+```
+
+```yaml case
+name: a function or a label in a copy of a list of booleans is false with a warning, written there or by reference, as beside a reference to it in a list
+doenetML: |
+    <setup><list name="l" type="boolean">true true</list><function name="rFunction">x</function><label name="rLabel">L</label></setup>
+    <p name="c"><list type="boolean" copy="$l"><function>x</function> <label>L</label></list></p>
+    <p name="w"><list type="boolean">$l <function>x</function> <label>L</label></list></p>
+    <p name="cr"><list type="boolean" copy="$l">$rFunction $rLabel</list></p>
+    <p name="wr"><list type="boolean">$l $rFunction $rLabel</list></p>
+expect:
+    showsOf:
+        - { name: c, shows: "true, true, false, false" }
+        - { name: w, shows: "true, true, false, false" }
+        - { name: cr, shows: "true, true, false, false" }
+        - { name: wr, shows: "true, true, false, false" }
+    diagnostics:
+        - { level: warning, marks: '<function>x</function>', code: doenet-w0203 }
+        - { level: warning, marks: '<label>L</label>', code: doenet-w0203 }
+        - { level: warning, marks: '<function>x</function>', code: doenet-w0203 }
+        - { level: warning, marks: '<label>L</label>', code: doenet-w0203 }
+        - { level: warning, marks: '$rFunction', code: doenet-w0203 }
+        - { level: warning, marks: '$rLabel', code: doenet-w0203 }
+        - { level: warning, marks: '$rFunction', code: doenet-w0203 }
+        - { level: warning, marks: '$rLabel', code: doenet-w0203 }
 expectedFailures:
     cells:
         ref: "#4970"
-        reason: "a function or a label is refused, so the whole list is an error"
+        reason: "a function or a label written there is refused, so the list is an error"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
-            - 'after the load: no warning at "<math>3</math>"'
-            - 'after the load: no warning at "<number>4</number>"'
-            - 'after the load: no warning at "<integer>5</integer>"'
-            - 'after the load: no warning at "<text>6</text>"'
-            - 'after the load: no warning at "<point>(3,4)</point>"'
-            - 'after the load: no warning at "<vector>(5,6)</vector>"'
-            - 'after the load: no warning at "<line equation=\"y=x\"/>"'
-            - 'after the load: no warning at "<m>8</m>"'
             - 'after the load: no warning at "<function>x</function>"'
-            - 'after the load: no warning at "<ion symbol=\"Na\" charge=\"1\"/>"'
             - 'after the load: no warning at "<label>L</label>"'
-            - 'after the load: no warning at "<math>10</math>"'
-            - 'after the load: no warning at "<sequence from=\"9\" length=\"1\"/>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"boolean\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <line equation=\"y=x\"/> <m>8</m> <function>x</function> <ion symbol=\"Na\" charge=\"1\"/> <label>L</label> <group><math>10</math></group> <sequence from=\"9\" length=\"1\"/></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"boolean\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <line equation=\"y=x\"/> <m>8</m> <function>x</function> <ion symbol=\"Na\" charge=\"1\"/> <label>L</label> <group><math>10</math></group> <sequence from=\"9\" length=\"1\"/></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"boolean\" copy=\"$l\"><function>x</function> <label>L</label></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"boolean\">$l <function>x</function> <label>L</label></list>"'
 ```
 
 ```yaml case
@@ -8800,30 +8874,50 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a value, a point, a vector, an interval, an angle or a group in a copy of a list of points is an entry after the source's, written there or by reference, as beside a reference to it in a list
+name: a point or a vector in a copy of a list of points is an entry after the source's, written there or by reference, as beside a reference to it in a list
 doenetML: |
-    <setup><list name="l" type="point">(1,2) (5,6)</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector><interval name="rInterval">(7,8)</interval><angle name="rAngle">7</angle><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" prefill="11"/><textInput name="rTextInput" prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
-    <p name="c"><list type="point" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list></p>
-    <p name="w"><list type="point">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list></p>
-    <p name="cr"><list type="point" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
-    <p name="wr"><list type="point">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+    <setup><list name="l" type="point">(1,2) (5,6)</list><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector></setup>
+    <p name="c"><list type="point" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector></list></p>
+    <p name="w"><list type="point">$l <point>(3,4)</point> <vector>(5,6)</vector></list></p>
+    <p name="cr"><list type="point" copy="$l">$rPoint $rVector</list></p>
+    <p name="wr"><list type="point">$l $rPoint $rVector</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), ＿, 7, 10" }
-        - { name: w, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), ＿, 7, 10" }
-        - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), ＿, 7, 10, 11, 12, ＿, ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), ＿, 7, 10, 11, 12, ＿, ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
+        - { name: w, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
+        - { name: cr, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
+        - { name: wr, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
+expectedFailures:
+    cells:
+        ref: "#4972"
+        reason: "the entries written in the copy are left out"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: cr shows'
+```
+
+```yaml case
+name: a value, an angle or a group in a copy of a list of points is an entry after the source's, written there or by reference, as beside a reference to it in a list
+# the math and text inputs are fixed, so no entry can come to hold what is no coordinates (#3949)
+doenetML: |
+    <setup><list name="l" type="point">(1,2) (5,6)</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><angle name="rAngle">7</angle><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" fixed prefill="11"/><textInput name="rTextInput" fixed prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
+    <p name="c"><list type="point" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list></p>
+    <p name="w"><list type="point">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list></p>
+    <p name="cr"><list type="point" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+    <p name="wr"><list type="point">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+expect:
+    showsOf:
+        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10" }
+        - { name: w, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10" }
+        - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿" }
+        - { name: wr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿" }
     diagnostics:
         - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '<list type="point" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>', code: doenet-i0053 }
         - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '<list type="point">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>', code: doenet-i0053 }
         - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
         - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
-        - { level: info, marks: '<list type="point" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0053 }
         - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
         - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
-        - { level: info, marks: '<list type="point">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0053 }
 expectedFailures:
     cells:
         ref: "#4971, #4541"
@@ -8834,16 +8928,46 @@ expectedFailures:
             - 'after the load: cr shows'
             - 'after the load: wr shows'
             - 'after the load: no warning at "<boolean>true</boolean>"'
-            - 'after the load: no warning at "<list type=\"point\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: no warning at "<list type=\"point\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>"'
             - 'after the load: no warning at "$rBoolean"'
             - 'after the load: no warning at "$rBooleanInput"'
-            - 'after the load: no info at "<list type=\"point\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: no info at "<list type=\"point\">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+```
+
+```yaml case
+name: an interval in a copy of a list of points is a blank with a warning, written there or by reference, as beside a reference to it in a list
+doenetML: |
+    <setup><list name="l" type="point">(1,2) (5,6)</list><interval name="rInterval">(7,8)</interval></setup>
+    <p name="c"><list type="point" copy="$l"><interval>(7,8)</interval></list></p>
+    <p name="w"><list type="point">$l <interval>(7,8)</interval></list></p>
+    <p name="cr"><list type="point" copy="$l">$rInterval</list></p>
+    <p name="wr"><list type="point">$l $rInterval</list></p>
+expect:
+    showsOf:
+        - { name: c, shows: "(1, 2), (5, 6), ＿" }
+        - { name: w, shows: "(1, 2), (5, 6), ＿" }
+        - { name: cr, shows: "(1, 2), (5, 6), ＿" }
+        - { name: wr, shows: "(1, 2), (5, 6), ＿" }
+    diagnostics:
+        - { level: warning, marks: '<list type="point" copy="$l"><interval>(7,8)</interval></list>', code: doenet-i0053 }
+        - { level: warning, marks: '<list type="point">$l <interval>(7,8)</interval></list>', code: doenet-i0053 }
+        - { level: warning, marks: '<list type="point" copy="$l">$rInterval</list>', code: doenet-i0053 }
+        - { level: warning, marks: '<list type="point">$l $rInterval</list>', code: doenet-i0053 }
+expectedFailures:
+    cells:
+        ref: "#4971, #4972"
+        reason: "an interval is (NaN, ＿) with no warning, and what is written in the copy is left out"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'after the load: no warning at "<list type=\"point\" copy=\"$l\"><interval>(7,8)</interval></list>"'
+            - 'after the load: no warning at "<list type=\"point\">$l <interval>(7,8)</interval></list>"'
+            - 'after the load: no warning at "<list type=\"point\" copy=\"$l\">$rInterval</list>"'
+            - 'after the load: no warning at "<list type=\"point\">$l $rInterval</list>"'
 ```
 
 ```yaml case
@@ -8901,30 +9025,50 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a value, a point, a vector, an interval, an angle or a group in a copy of a list of vectors is an entry after the source's, written there or by reference, as beside a reference to it in a list
+name: a point or a vector in a copy of a list of vectors is an entry after the source's, written there or by reference, as beside a reference to it in a list
 doenetML: |
-    <setup><list name="l" type="vector">(1,2) (5,6)</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector><interval name="rInterval">(7,8)</interval><angle name="rAngle">7</angle><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" prefill="11"/><textInput name="rTextInput" prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
-    <p name="c"><list type="vector" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list></p>
-    <p name="w"><list type="vector">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list></p>
-    <p name="cr"><list type="vector" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
-    <p name="wr"><list type="vector">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+    <setup><list name="l" type="vector">(1,2) (5,6)</list><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector></setup>
+    <p name="c"><list type="vector" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector></list></p>
+    <p name="w"><list type="vector">$l <point>(3,4)</point> <vector>(5,6)</vector></list></p>
+    <p name="cr"><list type="vector" copy="$l">$rPoint $rVector</list></p>
+    <p name="wr"><list type="vector">$l $rPoint $rVector</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), ＿, 7, 10" }
-        - { name: w, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), ＿, 7, 10" }
-        - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), ＿, 7, 10, 11, 12, ＿, ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), ＿, 7, 10, 11, 12, ＿, ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
+        - { name: w, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
+        - { name: cr, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
+        - { name: wr, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
+expectedFailures:
+    cells:
+        ref: "#4972"
+        reason: "the entries written in the copy are left out"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: cr shows'
+```
+
+```yaml case
+name: a value, an angle or a group in a copy of a list of vectors is an entry after the source's, written there or by reference, as beside a reference to it in a list
+# the math and text inputs are fixed, so no entry can come to hold what is no coordinates (#3949)
+doenetML: |
+    <setup><list name="l" type="vector">(1,2) (5,6)</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><angle name="rAngle">7</angle><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" fixed prefill="11"/><textInput name="rTextInput" fixed prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
+    <p name="c"><list type="vector" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list></p>
+    <p name="w"><list type="vector">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list></p>
+    <p name="cr"><list type="vector" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+    <p name="wr"><list type="vector">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
+expect:
+    showsOf:
+        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10" }
+        - { name: w, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10" }
+        - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿" }
+        - { name: wr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿" }
     diagnostics:
         - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '<list type="vector" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>', code: doenet-i0053 }
         - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '<list type="vector">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>', code: doenet-i0053 }
         - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
         - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
-        - { level: info, marks: '<list type="vector" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0053 }
         - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
         - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
-        - { level: info, marks: '<list type="vector">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0053 }
 expectedFailures:
     cells:
         ref: "#4971, #4541"
@@ -8935,16 +9079,46 @@ expectedFailures:
             - 'after the load: cr shows'
             - 'after the load: wr shows'
             - 'after the load: no warning at "<boolean>true</boolean>"'
-            - 'after the load: no warning at "<list type=\"vector\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: no warning at "<list type=\"vector\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>"'
             - 'after the load: no warning at "$rBoolean"'
             - 'after the load: no warning at "$rBooleanInput"'
-            - 'after the load: no info at "<list type=\"vector\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: no info at "<list type=\"vector\">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+```
+
+```yaml case
+name: an interval in a copy of a list of vectors is a blank with a warning, written there or by reference, as beside a reference to it in a list
+doenetML: |
+    <setup><list name="l" type="vector">(1,2) (5,6)</list><interval name="rInterval">(7,8)</interval></setup>
+    <p name="c"><list type="vector" copy="$l"><interval>(7,8)</interval></list></p>
+    <p name="w"><list type="vector">$l <interval>(7,8)</interval></list></p>
+    <p name="cr"><list type="vector" copy="$l">$rInterval</list></p>
+    <p name="wr"><list type="vector">$l $rInterval</list></p>
+expect:
+    showsOf:
+        - { name: c, shows: "(1, 2), (5, 6), ＿" }
+        - { name: w, shows: "(1, 2), (5, 6), ＿" }
+        - { name: cr, shows: "(1, 2), (5, 6), ＿" }
+        - { name: wr, shows: "(1, 2), (5, 6), ＿" }
+    diagnostics:
+        - { level: warning, marks: '<list type="vector" copy="$l"><interval>(7,8)</interval></list>', code: doenet-i0053 }
+        - { level: warning, marks: '<list type="vector">$l <interval>(7,8)</interval></list>', code: doenet-i0053 }
+        - { level: warning, marks: '<list type="vector" copy="$l">$rInterval</list>', code: doenet-i0053 }
+        - { level: warning, marks: '<list type="vector">$l $rInterval</list>', code: doenet-i0053 }
+expectedFailures:
+    cells:
+        ref: "#4971, #4972"
+        reason: "an interval is (NaN, ＿) with no warning, and what is written in the copy is left out"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'after the load: no warning at "<list type=\"vector\" copy=\"$l\"><interval>(7,8)</interval></list>"'
+            - 'after the load: no warning at "<list type=\"vector\">$l <interval>(7,8)</interval></list>"'
+            - 'after the load: no warning at "<list type=\"vector\" copy=\"$l\">$rInterval</list>"'
+            - 'after the load: no warning at "<list type=\"vector\">$l $rInterval</list>"'
 ```
 
 ```yaml case
@@ -9003,8 +9177,9 @@ expectedFailures:
 
 ```yaml case
 name: a value, a point, a vector, an interval, an angle or a group in a copy of a list of intervals is an entry after the source's, written there or by reference, as beside a reference to it in a list
+# the math and text inputs are fixed, so no entry can come to hold what the list can't read (#3949)
 doenetML: |
-    <setup><list name="l" type="interval">(1,2) (5,6)</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector><interval name="rInterval">(7,8)</interval><angle name="rAngle">7</angle><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" prefill="11"/><textInput name="rTextInput" prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
+    <setup><list name="l" type="interval">(1,2) (5,6)</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector><interval name="rInterval">(7,8)</interval><angle name="rAngle">7</angle><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" fixed prefill="11"/><textInput name="rTextInput" fixed prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
     <p name="c"><list type="interval" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list></p>
     <p name="w"><list type="interval">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <group><math>10</math></group></list></p>
     <p name="cr"><list type="interval" copy="$l">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
@@ -9076,13 +9251,18 @@ expectedFailures:
 name: a circle, a label, a paragraph or a span in a copy of a list of maths is an error at the copy, written there or by reference, as beside a reference to it in a list, and the source keeps its entries
 doenetML: |
     <setup><circle name="rCircle"/><label name="rLabel">L</label><p name="rP">3</p><span name="rSpan">3</span></setup>
-    <p><list name="l" type="math">1 2</list></p>
-    <p><list type="math" copy="$l"><circle/></list>|<list type="math" copy="$l"><label>L</label></list>|<list type="math" copy="$l"><p>3</p></list>|<list type="math" copy="$l"><span>3</span></list></p>
-    <p><list type="math">$l <circle/></list>|<list type="math">$l <label>L</label></list>|<list type="math">$l <p>3</p></list>|<list type="math">$l <span>3</span></list></p>
-    <p><list type="math" copy="$l">$rCircle</list>|<list type="math" copy="$l">$rLabel</list>|<list type="math" copy="$l">$rP</list>|<list type="math" copy="$l">$rSpan</list></p>
-    <p><list type="math">$l $rCircle</list>|<list type="math">$l $rLabel</list>|<list type="math">$l $rP</list>|<list type="math">$l $rSpan</list></p>
+    <p name="s"><list name="l" type="math">1 2</list></p>
+    <p name="c"><list type="math" copy="$l"><circle/></list>|<list type="math" copy="$l"><label>L</label></list>|<list type="math" copy="$l"><p>3</p></list>|<list type="math" copy="$l"><span>3</span></list></p>
+    <p name="w"><list type="math">$l <circle/></list>|<list type="math">$l <label>L</label></list>|<list type="math">$l <p>3</p></list>|<list type="math">$l <span>3</span></list></p>
+    <p name="cr"><list type="math" copy="$l">$rCircle</list>|<list type="math" copy="$l">$rLabel</list>|<list type="math" copy="$l">$rP</list>|<list type="math" copy="$l">$rSpan</list></p>
+    <p name="wr"><list type="math">$l $rCircle</list>|<list type="math">$l $rLabel</list>|<list type="math">$l $rP</list>|<list type="math">$l $rSpan</list></p>
 expect:
-    shows: "1, 2 ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧"
+    showsOf:
+        - { name: s, shows: "1, 2" }
+        - { name: c, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: w, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: cr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: wr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
     diagnostics:
         - { level: error, marks: '<list type="math" copy="$l"><circle/></list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="math" copy="$l"><label>L</label></list>', code: doenet-e0076 }
@@ -9105,7 +9285,8 @@ expectedFailures:
         ref: "#4970"
         reason: "a label by reference is an entry, and what else is refused by reference has another error"
         fails:
-            - 'after the load: shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
             - 'after the load: no error at "<list type=\"math\" copy=\"$l\">$rLabel</list>"'
             - 'after the load: no error at "<list type=\"math\">$l $rLabel</list>"'
 ```
@@ -9114,13 +9295,18 @@ expectedFailures:
 name: a line, a circle, an m, a function, an ion, a paragraph or a span in a copy of a list of numbers is an error at the copy, written there or by reference, as beside a reference to it in a list, and the source keeps its entries
 doenetML: |
     <setup><line name="rLine" equation="y=x"/><circle name="rCircle"/><m name="rM">8</m><function name="rFunction">x</function><ion name="rIon" symbol="Na" charge="1"/><p name="rP">3</p><span name="rSpan">3</span></setup>
-    <p><list name="l" type="number">1 2</list></p>
-    <p><list type="number" copy="$l"><line equation="y=x"/></list>|<list type="number" copy="$l"><circle/></list>|<list type="number" copy="$l"><m>8</m></list>|<list type="number" copy="$l"><function>x</function></list>|<list type="number" copy="$l"><ion symbol="Na" charge="1"/></list>|<list type="number" copy="$l"><p>3</p></list>|<list type="number" copy="$l"><span>3</span></list></p>
-    <p><list type="number">$l <line equation="y=x"/></list>|<list type="number">$l <circle/></list>|<list type="number">$l <m>8</m></list>|<list type="number">$l <function>x</function></list>|<list type="number">$l <ion symbol="Na" charge="1"/></list>|<list type="number">$l <p>3</p></list>|<list type="number">$l <span>3</span></list></p>
-    <p><list type="number" copy="$l">$rLine</list>|<list type="number" copy="$l">$rCircle</list>|<list type="number" copy="$l">$rM</list>|<list type="number" copy="$l">$rFunction</list>|<list type="number" copy="$l">$rIon</list>|<list type="number" copy="$l">$rP</list>|<list type="number" copy="$l">$rSpan</list></p>
-    <p><list type="number">$l $rLine</list>|<list type="number">$l $rCircle</list>|<list type="number">$l $rM</list>|<list type="number">$l $rFunction</list>|<list type="number">$l $rIon</list>|<list type="number">$l $rP</list>|<list type="number">$l $rSpan</list></p>
+    <p name="s"><list name="l" type="number">1 2</list></p>
+    <p name="c"><list type="number" copy="$l"><line equation="y=x"/></list>|<list type="number" copy="$l"><circle/></list>|<list type="number" copy="$l"><m>8</m></list>|<list type="number" copy="$l"><function>x</function></list>|<list type="number" copy="$l"><ion symbol="Na" charge="1"/></list>|<list type="number" copy="$l"><p>3</p></list>|<list type="number" copy="$l"><span>3</span></list></p>
+    <p name="w"><list type="number">$l <line equation="y=x"/></list>|<list type="number">$l <circle/></list>|<list type="number">$l <m>8</m></list>|<list type="number">$l <function>x</function></list>|<list type="number">$l <ion symbol="Na" charge="1"/></list>|<list type="number">$l <p>3</p></list>|<list type="number">$l <span>3</span></list></p>
+    <p name="cr"><list type="number" copy="$l">$rLine</list>|<list type="number" copy="$l">$rCircle</list>|<list type="number" copy="$l">$rM</list>|<list type="number" copy="$l">$rFunction</list>|<list type="number" copy="$l">$rIon</list>|<list type="number" copy="$l">$rP</list>|<list type="number" copy="$l">$rSpan</list></p>
+    <p name="wr"><list type="number">$l $rLine</list>|<list type="number">$l $rCircle</list>|<list type="number">$l $rM</list>|<list type="number">$l $rFunction</list>|<list type="number">$l $rIon</list>|<list type="number">$l $rP</list>|<list type="number">$l $rSpan</list></p>
 expect:
-    shows: "1, 2 ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧"
+    showsOf:
+        - { name: s, shows: "1, 2" }
+        - { name: c, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: w, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: cr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: wr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
     diagnostics:
         - { level: error, marks: '<list type="number" copy="$l"><line equation="y=x"/></list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="number" copy="$l"><circle/></list>', code: doenet-e0076 }
@@ -9155,7 +9341,8 @@ expectedFailures:
         ref: "#4970"
         reason: "an m or a function by reference is an entry, and what else is refused by reference has another error"
         fails:
-            - 'after the load: shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
             - 'after the load: no error at "<list type=\"number\" copy=\"$l\">$rM</list>"'
             - 'after the load: no error at "<list type=\"number\" copy=\"$l\">$rFunction</list>"'
             - 'after the load: no error at "<list type=\"number\">$l $rM</list>"'
@@ -9166,13 +9353,18 @@ expectedFailures:
 name: a line, a circle, a function, a paragraph or a span in a copy of a list of texts is an error at the copy, written there or by reference, as beside a reference to it in a list, and the source keeps its entries
 doenetML: |
     <setup><line name="rLine" equation="y=x"/><circle name="rCircle"/><function name="rFunction">x</function><p name="rP">3</p><span name="rSpan">3</span></setup>
-    <p><list name="l" type="text">a b</list></p>
-    <p><list type="text" copy="$l"><line equation="y=x"/></list>|<list type="text" copy="$l"><circle/></list>|<list type="text" copy="$l"><function>x</function></list>|<list type="text" copy="$l"><p>3</p></list>|<list type="text" copy="$l"><span>3</span></list></p>
-    <p><list type="text">$l <line equation="y=x"/></list>|<list type="text">$l <circle/></list>|<list type="text">$l <function>x</function></list>|<list type="text">$l <p>3</p></list>|<list type="text">$l <span>3</span></list></p>
-    <p><list type="text" copy="$l">$rLine</list>|<list type="text" copy="$l">$rCircle</list>|<list type="text" copy="$l">$rFunction</list>|<list type="text" copy="$l">$rP</list>|<list type="text" copy="$l">$rSpan</list></p>
-    <p><list type="text">$l $rLine</list>|<list type="text">$l $rCircle</list>|<list type="text">$l $rFunction</list>|<list type="text">$l $rP</list>|<list type="text">$l $rSpan</list></p>
+    <p name="s"><list name="l" type="text">a b</list></p>
+    <p name="c"><list type="text" copy="$l"><line equation="y=x"/></list>|<list type="text" copy="$l"><circle/></list>|<list type="text" copy="$l"><function>x</function></list>|<list type="text" copy="$l"><p>3</p></list>|<list type="text" copy="$l"><span>3</span></list></p>
+    <p name="w"><list type="text">$l <line equation="y=x"/></list>|<list type="text">$l <circle/></list>|<list type="text">$l <function>x</function></list>|<list type="text">$l <p>3</p></list>|<list type="text">$l <span>3</span></list></p>
+    <p name="cr"><list type="text" copy="$l">$rLine</list>|<list type="text" copy="$l">$rCircle</list>|<list type="text" copy="$l">$rFunction</list>|<list type="text" copy="$l">$rP</list>|<list type="text" copy="$l">$rSpan</list></p>
+    <p name="wr"><list type="text">$l $rLine</list>|<list type="text">$l $rCircle</list>|<list type="text">$l $rFunction</list>|<list type="text">$l $rP</list>|<list type="text">$l $rSpan</list></p>
 expect:
-    shows: "a, b ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧"
+    showsOf:
+        - { name: s, shows: "a, b" }
+        - { name: c, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: w, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: cr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: wr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
     diagnostics:
         - { level: error, marks: '<list type="text" copy="$l"><line equation="y=x"/></list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="text" copy="$l"><circle/></list>', code: doenet-e0076 }
@@ -9199,7 +9391,8 @@ expectedFailures:
         ref: "#4970"
         reason: "a function by reference is an entry, and what else is refused by reference has another error"
         fails:
-            - 'after the load: shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
             - 'after the load: no error at "<list type=\"text\" copy=\"$l\">$rFunction</list>"'
             - 'after the load: no error at "<list type=\"text\">$l $rFunction</list>"'
 ```
@@ -9208,13 +9401,18 @@ expectedFailures:
 name: a circle, a paragraph or a span in a copy of a list of booleans is an error at the copy, written there or by reference, as beside a reference to it in a list, and the source keeps its entries
 doenetML: |
     <setup><circle name="rCircle"/><p name="rP">3</p><span name="rSpan">3</span></setup>
-    <p><list name="l" type="boolean">true true</list></p>
-    <p><list type="boolean" copy="$l"><circle/></list>|<list type="boolean" copy="$l"><p>3</p></list>|<list type="boolean" copy="$l"><span>3</span></list></p>
-    <p><list type="boolean">$l <circle/></list>|<list type="boolean">$l <p>3</p></list>|<list type="boolean">$l <span>3</span></list></p>
-    <p><list type="boolean" copy="$l">$rCircle</list>|<list type="boolean" copy="$l">$rP</list>|<list type="boolean" copy="$l">$rSpan</list></p>
-    <p><list type="boolean">$l $rCircle</list>|<list type="boolean">$l $rP</list>|<list type="boolean">$l $rSpan</list></p>
+    <p name="s"><list name="l" type="boolean">true true</list></p>
+    <p name="c"><list type="boolean" copy="$l"><circle/></list>|<list type="boolean" copy="$l"><p>3</p></list>|<list type="boolean" copy="$l"><span>3</span></list></p>
+    <p name="w"><list type="boolean">$l <circle/></list>|<list type="boolean">$l <p>3</p></list>|<list type="boolean">$l <span>3</span></list></p>
+    <p name="cr"><list type="boolean" copy="$l">$rCircle</list>|<list type="boolean" copy="$l">$rP</list>|<list type="boolean" copy="$l">$rSpan</list></p>
+    <p name="wr"><list type="boolean">$l $rCircle</list>|<list type="boolean">$l $rP</list>|<list type="boolean">$l $rSpan</list></p>
 expect:
-    shows: "true, true ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧"
+    showsOf:
+        - { name: s, shows: "true, true" }
+        - { name: c, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: w, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: cr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: wr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
     diagnostics:
         - { level: error, marks: '<list type="boolean" copy="$l"><circle/></list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="boolean" copy="$l"><p>3</p></list>', code: doenet-e0076 }
@@ -9233,7 +9431,8 @@ expectedFailures:
         ref: "#4970"
         reason: "a circle, a paragraph or a span by reference is false with a warning, not an error"
         fails:
-            - 'after the load: shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
             - 'after the load: no error at "<list type=\"boolean\" copy=\"$l\">$rCircle</list>"'
             - 'after the load: no error at "<list type=\"boolean\" copy=\"$l\">$rP</list>"'
             - 'after the load: no error at "<list type=\"boolean\" copy=\"$l\">$rSpan</list>"'
@@ -9249,13 +9448,18 @@ expectedFailures:
 name: a circle, a label, a paragraph or a span in a copy of a list of points is an error at the copy, written there or by reference, as beside a reference to it in a list, and the source keeps its entries
 doenetML: |
     <setup><circle name="rCircle"/><label name="rLabel">L</label><p name="rP">3</p><span name="rSpan">3</span></setup>
-    <p><list name="l" type="point">(1,2) (5,6)</list></p>
-    <p><list type="point" copy="$l"><circle/></list>|<list type="point" copy="$l"><label>L</label></list>|<list type="point" copy="$l"><p>3</p></list>|<list type="point" copy="$l"><span>3</span></list></p>
-    <p><list type="point">$l <circle/></list>|<list type="point">$l <label>L</label></list>|<list type="point">$l <p>3</p></list>|<list type="point">$l <span>3</span></list></p>
-    <p><list type="point" copy="$l">$rCircle</list>|<list type="point" copy="$l">$rLabel</list>|<list type="point" copy="$l">$rP</list>|<list type="point" copy="$l">$rSpan</list></p>
-    <p><list type="point">$l $rCircle</list>|<list type="point">$l $rLabel</list>|<list type="point">$l $rP</list>|<list type="point">$l $rSpan</list></p>
+    <p name="s"><list name="l" type="point">(1,2) (5,6)</list></p>
+    <p name="c"><list type="point" copy="$l"><circle/></list>|<list type="point" copy="$l"><label>L</label></list>|<list type="point" copy="$l"><p>3</p></list>|<list type="point" copy="$l"><span>3</span></list></p>
+    <p name="w"><list type="point">$l <circle/></list>|<list type="point">$l <label>L</label></list>|<list type="point">$l <p>3</p></list>|<list type="point">$l <span>3</span></list></p>
+    <p name="cr"><list type="point" copy="$l">$rCircle</list>|<list type="point" copy="$l">$rLabel</list>|<list type="point" copy="$l">$rP</list>|<list type="point" copy="$l">$rSpan</list></p>
+    <p name="wr"><list type="point">$l $rCircle</list>|<list type="point">$l $rLabel</list>|<list type="point">$l $rP</list>|<list type="point">$l $rSpan</list></p>
 expect:
-    shows: "(1, 2), (5, 6) ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧"
+    showsOf:
+        - { name: s, shows: "(1, 2), (5, 6)" }
+        - { name: c, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: w, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: cr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: wr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
     diagnostics:
         - { level: error, marks: '<list type="point" copy="$l"><circle/></list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="point" copy="$l"><label>L</label></list>', code: doenet-e0076 }
@@ -9278,7 +9482,10 @@ expectedFailures:
         ref: "#4970, #4972"
         reason: "a circle, a paragraph or a span is a blank with a warning, and a label by reference an entry, not an error, and what is written in a copy is left out"
         fails:
-            - 'after the load: shows'
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
             - 'after the load: no error at "<list type=\"point\" copy=\"$l\"><circle/></list>"'
             - 'after the load: no error at "<list type=\"point\" copy=\"$l\"><p>3</p></list>"'
             - 'after the load: no error at "<list type=\"point\" copy=\"$l\"><span>3</span></list>"'
@@ -9305,13 +9512,18 @@ expectedFailures:
 name: a circle, a label, a paragraph or a span in a copy of a list of vectors is an error at the copy, written there or by reference, as beside a reference to it in a list, and the source keeps its entries
 doenetML: |
     <setup><circle name="rCircle"/><label name="rLabel">L</label><p name="rP">3</p><span name="rSpan">3</span></setup>
-    <p><list name="l" type="vector">(1,2) (5,6)</list></p>
-    <p><list type="vector" copy="$l"><circle/></list>|<list type="vector" copy="$l"><label>L</label></list>|<list type="vector" copy="$l"><p>3</p></list>|<list type="vector" copy="$l"><span>3</span></list></p>
-    <p><list type="vector">$l <circle/></list>|<list type="vector">$l <label>L</label></list>|<list type="vector">$l <p>3</p></list>|<list type="vector">$l <span>3</span></list></p>
-    <p><list type="vector" copy="$l">$rCircle</list>|<list type="vector" copy="$l">$rLabel</list>|<list type="vector" copy="$l">$rP</list>|<list type="vector" copy="$l">$rSpan</list></p>
-    <p><list type="vector">$l $rCircle</list>|<list type="vector">$l $rLabel</list>|<list type="vector">$l $rP</list>|<list type="vector">$l $rSpan</list></p>
+    <p name="s"><list name="l" type="vector">(1,2) (5,6)</list></p>
+    <p name="c"><list type="vector" copy="$l"><circle/></list>|<list type="vector" copy="$l"><label>L</label></list>|<list type="vector" copy="$l"><p>3</p></list>|<list type="vector" copy="$l"><span>3</span></list></p>
+    <p name="w"><list type="vector">$l <circle/></list>|<list type="vector">$l <label>L</label></list>|<list type="vector">$l <p>3</p></list>|<list type="vector">$l <span>3</span></list></p>
+    <p name="cr"><list type="vector" copy="$l">$rCircle</list>|<list type="vector" copy="$l">$rLabel</list>|<list type="vector" copy="$l">$rP</list>|<list type="vector" copy="$l">$rSpan</list></p>
+    <p name="wr"><list type="vector">$l $rCircle</list>|<list type="vector">$l $rLabel</list>|<list type="vector">$l $rP</list>|<list type="vector">$l $rSpan</list></p>
 expect:
-    shows: "(1, 2), (5, 6) ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧"
+    showsOf:
+        - { name: s, shows: "(1, 2), (5, 6)" }
+        - { name: c, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: w, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: cr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: wr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
     diagnostics:
         - { level: error, marks: '<list type="vector" copy="$l"><circle/></list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="vector" copy="$l"><label>L</label></list>', code: doenet-e0076 }
@@ -9334,7 +9546,10 @@ expectedFailures:
         ref: "#4970, #4972"
         reason: "a circle, a paragraph or a span is a blank with a warning, and a label by reference an entry, not an error, and what is written in a copy is left out"
         fails:
-            - 'after the load: shows'
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
             - 'after the load: no error at "<list type=\"vector\" copy=\"$l\"><circle/></list>"'
             - 'after the load: no error at "<list type=\"vector\" copy=\"$l\"><p>3</p></list>"'
             - 'after the load: no error at "<list type=\"vector\" copy=\"$l\"><span>3</span></list>"'
@@ -9361,13 +9576,18 @@ expectedFailures:
 name: a circle, a label, a paragraph or a span in a copy of a list of intervals is an error at the copy, written there or by reference, as beside a reference to it in a list, and the source keeps its entries
 doenetML: |
     <setup><circle name="rCircle"/><label name="rLabel">L</label><p name="rP">3</p><span name="rSpan">3</span></setup>
-    <p><list name="l" type="interval">(1,2) (5,6)</list></p>
-    <p><list type="interval" copy="$l"><circle/></list>|<list type="interval" copy="$l"><label>L</label></list>|<list type="interval" copy="$l"><p>3</p></list>|<list type="interval" copy="$l"><span>3</span></list></p>
-    <p><list type="interval">$l <circle/></list>|<list type="interval">$l <label>L</label></list>|<list type="interval">$l <p>3</p></list>|<list type="interval">$l <span>3</span></list></p>
-    <p><list type="interval" copy="$l">$rCircle</list>|<list type="interval" copy="$l">$rLabel</list>|<list type="interval" copy="$l">$rP</list>|<list type="interval" copy="$l">$rSpan</list></p>
-    <p><list type="interval">$l $rCircle</list>|<list type="interval">$l $rLabel</list>|<list type="interval">$l $rP</list>|<list type="interval">$l $rSpan</list></p>
+    <p name="s"><list name="l" type="interval">(1,2) (5,6)</list></p>
+    <p name="c"><list type="interval" copy="$l"><circle/></list>|<list type="interval" copy="$l"><label>L</label></list>|<list type="interval" copy="$l"><p>3</p></list>|<list type="interval" copy="$l"><span>3</span></list></p>
+    <p name="w"><list type="interval">$l <circle/></list>|<list type="interval">$l <label>L</label></list>|<list type="interval">$l <p>3</p></list>|<list type="interval">$l <span>3</span></list></p>
+    <p name="cr"><list type="interval" copy="$l">$rCircle</list>|<list type="interval" copy="$l">$rLabel</list>|<list type="interval" copy="$l">$rP</list>|<list type="interval" copy="$l">$rSpan</list></p>
+    <p name="wr"><list type="interval">$l $rCircle</list>|<list type="interval">$l $rLabel</list>|<list type="interval">$l $rP</list>|<list type="interval">$l $rSpan</list></p>
 expect:
-    shows: "(1, 2), (5, 6) ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧ ⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧"
+    showsOf:
+        - { name: s, shows: "(1, 2), (5, 6)" }
+        - { name: c, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: w, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: cr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: wr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
     diagnostics:
         - { level: error, marks: '<list type="interval" copy="$l"><circle/></list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="interval" copy="$l"><label>L</label></list>', code: doenet-e0076 }
@@ -9390,7 +9610,10 @@ expectedFailures:
         ref: "#4970"
         reason: "a circle, a paragraph or a span is a blank with a warning, and a label by reference an entry, not an error"
         fails:
-            - 'after the load: shows'
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
             - 'after the load: no error at "<list type=\"interval\" copy=\"$l\"><circle/></list>"'
             - 'after the load: no error at "<list type=\"interval\" copy=\"$l\"><p>3</p></list>"'
             - 'after the load: no error at "<list type=\"interval\" copy=\"$l\"><span>3</span></list>"'
@@ -9417,9 +9640,10 @@ expectedFailures:
 name: a label in a copy of a list of numbers is an error at the copy, written there or by reference, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="number">1 2</list><label name="k">3</label></setup>
-    <p><list type="number" copy="$l"><label>3</label></list>|<list type="number">$l <label>3</label></list>|<list type="number" copy="$l">$k</list>|<list type="number">$l $k</list></p>
+    <p name="p"><list type="number" copy="$l"><label>3</label></list>|<list type="number">$l <label>3</label></list></p>
+    <p name="q"><list type="number" copy="$l">$k</list>|<list type="number">$l $k</list></p>
 expect:
-    shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧"
+    showsOf: [{ name: p, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧" }, { name: q, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧" }]
     diagnostics:
         - { level: error, marks: '<list type="number" copy="$l"><label>3</label></list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="number">$l <label>3</label></list>', code: doenet-e0076 }
@@ -9430,102 +9654,163 @@ expectedFailures:
         ref: "#4970"
         reason: "a label by reference is an entry, not an error"
         fails:
-            - 'after the load: shows'
+            - 'after the load: q shows'
             - 'after the load: no error at "<list type=\"number\" copy=\"$l\">$k</list>"'
             - 'after the load: no error at "<list type=\"number\">$l $k</list>"'
     js:
         ref: "#4976"
         reason: "a label written there is read as a number"
         fails:
-            - 'after the load: shows'
+            - 'after the load: p shows'
             - 'after the load: no error at "<list type=\"number\" copy=\"$l\"><label>3</label></list>"'
             - 'after the load: no error at "<list type=\"number\">$l <label>3</label></list>"'
 ```
 
 ```yaml case
-name: what is written in a copy of a tupleList, or is by reference, is an entry after the source's, as in a tupleList written alone
+name: a value, a point, an interval, an m, a matrix, a sequence or a group in a copy of a tupleList is an entry after the source's, written there or by reference, as in a tupleList written alone
+# the math and text inputs are fixed, so no entry can come to hold what the list can't read (#3949)
 doenetML: |
-    <setup><tupleList name="l">(1,2) (5,6)</tupleList><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector><interval name="rInterval">(7,8)</interval><angle name="rAngle">7</angle><line name="rLine" equation="y=x"/><m name="rM">8</m><function name="rFunction">x</function><matrix name="rMatrix"><row>1 2</row></matrix><ion name="rIon" symbol="Na" charge="1"/><sequence name="rSequence" from="9" length="1"/><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" prefill="11"/><textInput name="rTextInput" prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
-    <p><tupleList copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <line equation="y=x"/> <m>8</m> <function>x</function> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <sequence from="9" length="1"/> <group><math>10</math></group></tupleList></p>
-    <p><tupleList><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <line equation="y=x"/> <m>8</m> <function>x</function> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <sequence from="9" length="1"/> <group><math>10</math></group></tupleList></p>
-    <p><tupleList copy="$l">$rMath, $rNumber, $rInteger, $rText, $rBoolean, $rPoint, $rVector, $rInterval, $rAngle, $rLine, $rM, $rFunction, $rMatrix, $rIon, $rSequence, $rGroup, $rMathInput, $rTextInput, $rBooleanInput, $rChoiceInput</tupleList></p>
-    <p><tupleList>$rMath, $rNumber, $rInteger, $rText, $rBoolean, $rPoint, $rVector, $rInterval, $rAngle, $rLine, $rM, $rFunction, $rMatrix, $rIon, $rSequence, $rGroup, $rMathInput, $rTextInput, $rBooleanInput, $rChoiceInput</tupleList></p>
+    <setup><tupleList name="l">(1,2) (5,6)</tupleList><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector><interval name="rInterval">(7,8)</interval><angle name="rAngle">7</angle><m name="rM">8</m><matrix name="rMatrix"><row>1 2</row></matrix><sequence name="rSequence" from="9" length="1"/><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" fixed prefill="11"/><textInput name="rTextInput" fixed prefill="12"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput><boolean name="rBoolean">true</boolean><booleanInput name="rBooleanInput"/></setup>
+    <p name="c"><tupleList copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <m>8</m> <matrix><row>1 2</row></matrix> <sequence from="9" length="1"/> <group><math>10</math></group></tupleList></p>
+    <p name="a"><tupleList><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <m>8</m> <matrix><row>1 2</row></matrix> <sequence from="9" length="1"/> <group><math>10</math></group></tupleList></p>
+    <p name="cr"><tupleList copy="$l">$rMath, $rNumber, $rInteger, $rText, $rPoint, $rVector, $rInterval, $rAngle, $rM, $rMatrix, $rSequence, $rGroup, $rMathInput, $rTextInput, $rChoiceInput</tupleList></p>
+    <p name="ar"><tupleList>$rMath, $rNumber, $rInteger, $rText, $rPoint, $rVector, $rInterval, $rAngle, $rM, $rMatrix, $rSequence, $rGroup, $rMathInput, $rTextInput, $rChoiceInput</tupleList></p>
+    <p name="b"><tupleList copy="$l">$rBoolean</tupleList>|<tupleList>$rBoolean</tupleList>|<tupleList copy="$l">$rBooleanInput</tupleList>|<tupleList>$rBooleanInput</tupleList></p>
 expect:
-    shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, y = x, 8, x, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, \\operatorname{Na}^{+}, 9, 10 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, y = x, 8, x, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, \\operatorname{Na}^{+}, 9, 10 (1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, y = x, 8, x, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, \\operatorname{Na}^{+}, 9, 10, 11, 12, ＿, ＿ 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, y = x, 8, x, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, \\operatorname{Na}^{+}, 9, 10, 11, 12, ＿, ＿"
+    showsOf:
+        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10" }
+        - { name: a, shows: "3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10" }
+        - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10, 11, 12, ＿" }
+        - { name: ar, shows: "3, 4, 5, 6, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10, 11, 12, ＿" }
+        - { name: b, shows: "(1, 2), (5, 6), ＿|＿|(1, 2), (5, 6), ＿|＿" }
     diagnostics:
         - { level: warning, marks: '<tupleList name="l">(1,2) (5,6)</tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <line equation="y=x"/> <m>8</m> <function>x</function> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <sequence from="9" length="1"/> <group><math>10</math></group></tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <line equation="y=x"/> <m>8</m> <function>x</function> <matrix><row>1 2</row></matrix> <ion symbol="Na" charge="1"/> <sequence from="9" length="1"/> <group><math>10</math></group></tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList copy="$l">$rMath, $rNumber, $rInteger, $rText, $rBoolean, $rPoint, $rVector, $rInterval, $rAngle, $rLine, $rM, $rFunction, $rMatrix, $rIon, $rSequence, $rGroup, $rMathInput, $rTextInput, $rBooleanInput, $rChoiceInput</tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList>$rMath, $rNumber, $rInteger, $rText, $rBoolean, $rPoint, $rVector, $rInterval, $rAngle, $rLine, $rM, $rFunction, $rMatrix, $rIon, $rSequence, $rGroup, $rMathInput, $rTextInput, $rBooleanInput, $rChoiceInput</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <m>8</m> <matrix><row>1 2</row></matrix> <sequence from="9" length="1"/> <group><math>10</math></group></tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <m>8</m> <matrix><row>1 2</row></matrix> <sequence from="9" length="1"/> <group><math>10</math></group></tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList copy="$l">$rMath, $rNumber, $rInteger, $rText, $rPoint, $rVector, $rInterval, $rAngle, $rM, $rMatrix, $rSequence, $rGroup, $rMathInput, $rTextInput, $rChoiceInput</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList>$rMath, $rNumber, $rInteger, $rText, $rPoint, $rVector, $rInterval, $rAngle, $rM, $rMatrix, $rSequence, $rGroup, $rMathInput, $rTextInput, $rChoiceInput</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList copy="$l">$rBoolean</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList>$rBoolean</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList copy="$l">$rBooleanInput</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList>$rBooleanInput</tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
         - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
         - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
         - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
         - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
+        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
+```
+
+```yaml case
+name: a line, a function or an ion in a copy of a tupleList is an entry after the source's, written there or by reference, as in a tupleList written alone
+doenetML: |
+    <setup><tupleList name="l">(1,2) (5,6)</tupleList><line name="rLine" equation="y=x"/><function name="rFunction">x</function><ion name="rIon" symbol="Na" charge="1"/></setup>
+    <p name="c"><tupleList copy="$l"><line equation="y=x"/> <function>x</function></tupleList></p>
+    <p name="a"><tupleList><line equation="y=x"/> <function>x</function></tupleList></p>
+    <p name="cr"><tupleList copy="$l">$rLine, $rFunction</tupleList></p>
+    <p name="ar"><tupleList>$rLine, $rFunction</tupleList></p>
+    <p name="c2"><tupleList copy="$l"><ion symbol="Na" charge="1"/></tupleList></p>
+    <p name="a2"><tupleList><ion symbol="Na" charge="1"/></tupleList></p>
+    <p name="cr2"><tupleList copy="$l">$rIon</tupleList></p>
+    <p name="ar2"><tupleList>$rIon</tupleList></p>
+expect:
+    showsOf:
+        - { name: c, shows: "(1, 2), (5, 6), y = x, x" }
+        - { name: a, shows: "y = x, x" }
+        - { name: cr, shows: "(1, 2), (5, 6), y = x, x" }
+        - { name: ar, shows: "y = x, x" }
+        - { name: c2, shows: "(1, 2), (5, 6), \\operatorname{Na}^{+}" }
+        - { name: a2, shows: "\\operatorname{Na}^{+}" }
+        - { name: cr2, shows: "(1, 2), (5, 6), \\operatorname{Na}^{+}" }
+        - { name: ar2, shows: "\\operatorname{Na}^{+}" }
+    diagnostics:
+        - { level: warning, marks: '<tupleList name="l">(1,2) (5,6)</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList copy="$l"><line equation="y=x"/> <function>x</function></tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList><line equation="y=x"/> <function>x</function></tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList copy="$l">$rLine, $rFunction</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList>$rLine, $rFunction</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList copy="$l"><ion symbol="Na" charge="1"/></tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList><ion symbol="Na" charge="1"/></tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList copy="$l">$rIon</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList>$rIon</tupleList>', code: doenet-w0267 }
 expectedFailures:
     cells:
         ref: "#4970, #4654"
-        reason: "a line, a function or an ion is refused, so the whole list is an error"
+        reason: "a line, a function or an ion is refused, so the list is an error"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<boolean>true</boolean>"'
-            - 'after the load: no warning at "$rBoolean"'
-            - 'after the load: no warning at "$rBooleanInput"'
-            - 'after the load: unexpected error doenet-e0076 at "<tupleList copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <line equation=\"y=x\"/> <m>8</m> <function>x</function> <matrix><row>1 2</row></matrix> <ion symbol=\"Na\" charge=\"1\"/> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></tupleList>"'
-            - 'after the load: unexpected error doenet-e0076 at "<tupleList><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <line equation=\"y=x\"/> <m>8</m> <function>x</function> <matrix><row>1 2</row></matrix> <ion symbol=\"Na\" charge=\"1\"/> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></tupleList>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tupleList copy=\"$l\">$rMath, $rNumber, $rInteger, $rText, $rBoolean, $rPoint, $rVector, $rInterval, $rAngle, $rLine, $rM, $rFunction, $rMatrix, $rIon, $rSequence, $rGroup, $rMathInput, $rTextInput, $rBooleanInput, $rChoiceInput</tupleList>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tupleList>$rMath, $rNumber, $rInteger, $rText, $rBoolean, $rPoint, $rVector, $rInterval, $rAngle, $rLine, $rM, $rFunction, $rMatrix, $rIon, $rSequence, $rGroup, $rMathInput, $rTextInput, $rBooleanInput, $rChoiceInput</tupleList>"'
+            - 'after the load: c shows'
+            - 'after the load: a shows'
+            - 'after the load: cr shows'
+            - 'after the load: ar shows'
+            - 'after the load: c2 shows'
+            - 'after the load: a2 shows'
+            - 'after the load: cr2 shows'
+            - 'after the load: ar2 shows'
+            - 'after the load: unexpected error doenet-e0076 at "<tupleList copy=\"$l\"><line equation=\"y=x\"/> <function>x</function></tupleList>"'
+            - 'after the load: unexpected error doenet-e0076 at "<tupleList><line equation=\"y=x\"/> <function>x</function></tupleList>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<tupleList copy=\"$l\">$rLine, $rFunction</tupleList>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<tupleList>$rLine, $rFunction</tupleList>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<tupleList copy=\"$l\"><ion symbol=\"Na\" charge=\"1\"/></tupleList>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<tupleList><ion symbol=\"Na\" charge=\"1\"/></tupleList>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<tupleList copy=\"$l\">$rIon</tupleList>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<tupleList>$rIon</tupleList>"'
 ```
 
 ```yaml case
 name: a circle, a label, a paragraph or a span in a copy of a tupleList is an error at the copy, written there or by reference, as in a tupleList written alone
 doenetML: |
     <setup><tupleList name="l">(1,2) (5,6)</tupleList><circle name="rC"/><label name="rL">L</label><p name="rP">3</p><span name="rS">3</span></setup>
-    <p><tupleList copy="$l"><circle/></tupleList>|<tupleList><circle/></tupleList>|<tupleList copy="$l">$rC</tupleList>|<tupleList>$rC</tupleList>|<tupleList copy="$l"><label>L</label></tupleList>|<tupleList><label>L</label></tupleList>|<tupleList copy="$l">$rL</tupleList>|<tupleList>$rL</tupleList>|<tupleList copy="$l"><p>3</p></tupleList>|<tupleList><p>3</p></tupleList>|<tupleList copy="$l">$rP</tupleList>|<tupleList>$rP</tupleList>|<tupleList copy="$l"><span>3</span></tupleList>|<tupleList><span>3</span></tupleList>|<tupleList copy="$l">$rS</tupleList>|<tupleList>$rS</tupleList></p>
+    <p name="c"><tupleList copy="$l"><circle/></tupleList>|<tupleList copy="$l"><label>L</label></tupleList>|<tupleList copy="$l"><p>3</p></tupleList>|<tupleList copy="$l"><span>3</span></tupleList></p>
+    <p name="a"><tupleList><circle/></tupleList>|<tupleList><label>L</label></tupleList>|<tupleList><p>3</p></tupleList>|<tupleList><span>3</span></tupleList></p>
+    <p name="cr"><tupleList copy="$l">$rC</tupleList>|<tupleList copy="$l">$rL</tupleList>|<tupleList copy="$l">$rP</tupleList>|<tupleList copy="$l">$rS</tupleList></p>
+    <p name="ar"><tupleList>$rC</tupleList>|<tupleList>$rL</tupleList>|<tupleList>$rP</tupleList>|<tupleList>$rS</tupleList></p>
 expect:
-    shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧"
+    showsOf:
+        - { name: c, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: a, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: cr, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: ar, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
     diagnostics:
         - { level: warning, marks: '<tupleList name="l">(1,2) (5,6)</tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList copy="$l"><circle/></tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList><circle/></tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList copy="$l">$rC</tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList>$rC</tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList copy="$l"><label>L</label></tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList><label>L</label></tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList copy="$l">$rL</tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList>$rL</tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList copy="$l"><p>3</p></tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList><p>3</p></tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList copy="$l">$rP</tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<tupleList>$rP</tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList copy="$l"><span>3</span></tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList><circle/></tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList><label>L</label></tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList><p>3</p></tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList><span>3</span></tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList copy="$l">$rC</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList copy="$l">$rL</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList copy="$l">$rP</tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList copy="$l">$rS</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList>$rC</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList>$rL</tupleList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList>$rP</tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList>$rS</tupleList>', code: doenet-w0267 }
         - { level: error, marks: '<tupleList copy="$l"><circle/></tupleList>', code: doenet-e0076 }
-        - { level: error, marks: '<tupleList><circle/></tupleList>', code: doenet-e0076 }
-        - { level: error, marks: '<tupleList copy="$l">$rC</tupleList>', code: doenet-e0076 }
-        - { level: error, marks: '<tupleList>$rC</tupleList>', code: doenet-e0076 }
         - { level: error, marks: '<tupleList copy="$l"><label>L</label></tupleList>', code: doenet-e0076 }
-        - { level: error, marks: '<tupleList><label>L</label></tupleList>', code: doenet-e0076 }
-        - { level: error, marks: '<tupleList copy="$l">$rL</tupleList>', code: doenet-e0076 }
-        - { level: error, marks: '<tupleList>$rL</tupleList>', code: doenet-e0076 }
         - { level: error, marks: '<tupleList copy="$l"><p>3</p></tupleList>', code: doenet-e0076 }
-        - { level: error, marks: '<tupleList><p>3</p></tupleList>', code: doenet-e0076 }
-        - { level: error, marks: '<tupleList copy="$l">$rP</tupleList>', code: doenet-e0076 }
-        - { level: error, marks: '<tupleList>$rP</tupleList>', code: doenet-e0076 }
         - { level: error, marks: '<tupleList copy="$l"><span>3</span></tupleList>', code: doenet-e0076 }
+        - { level: error, marks: '<tupleList><circle/></tupleList>', code: doenet-e0076 }
+        - { level: error, marks: '<tupleList><label>L</label></tupleList>', code: doenet-e0076 }
+        - { level: error, marks: '<tupleList><p>3</p></tupleList>', code: doenet-e0076 }
         - { level: error, marks: '<tupleList><span>3</span></tupleList>', code: doenet-e0076 }
+        - { level: error, marks: '<tupleList copy="$l">$rC</tupleList>', code: doenet-e0076 }
+        - { level: error, marks: '<tupleList copy="$l">$rL</tupleList>', code: doenet-e0076 }
+        - { level: error, marks: '<tupleList copy="$l">$rP</tupleList>', code: doenet-e0076 }
         - { level: error, marks: '<tupleList copy="$l">$rS</tupleList>', code: doenet-e0076 }
+        - { level: error, marks: '<tupleList>$rC</tupleList>', code: doenet-e0076 }
+        - { level: error, marks: '<tupleList>$rL</tupleList>', code: doenet-e0076 }
+        - { level: error, marks: '<tupleList>$rP</tupleList>', code: doenet-e0076 }
         - { level: error, marks: '<tupleList>$rS</tupleList>', code: doenet-e0076 }
 expectedFailures:
     cells:
         ref: "#4970"
         reason: "a label by reference is an entry, and what else is refused by reference has another error"
         fails:
-            - 'after the load: shows'
+            - 'after the load: cr shows'
+            - 'after the load: ar shows'
             - 'after the load: no error at "<tupleList copy=\"$l\">$rL</tupleList>"'
             - 'after the load: no error at "<tupleList>$rL</tupleList>"'
 ```
@@ -9546,11 +9831,13 @@ expect:
 name: what a list can't read, written in an extend of it, is an error at the extend, a label or a description too, and its source keeps its entries; a list of texts reads a label
 doenetML: |
     <p name="p"><list name="u">1 2</list>|<list name="n" type="number">1 2</list>|<list name="m" type="math">1 2</list>|<list name="t" type="text">a</list></p>
-    <p name="q"><list extend="$u"><text>a</text></list>|<list extend="$n"><circle/></list>|<list extend="$m"><label>L</label></list>|<list extend="$m"><shortDescription>S</shortDescription></list>|<list extend="$t"><label>L</label></list></p>
+    <p name="q"><list extend="$u"><text>a</text></list>|<list extend="$n"><circle/></list>|<list extend="$m"><label>L</label></list>|<list extend="$m"><shortDescription>S</shortDescription></list></p>
+    <p name="r"><list extend="$t"><label>L</label></list></p>
 expect:
     showsOf:
         - { name: p, shows: "1, 2|1, 2|1, 2|a" }
-        - { name: q, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|a, L" }
+        - { name: q, shows: "⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }
+        - { name: r, shows: "a, L" }
     diagnostics:
         - { level: error, marks: '<list extend="$u"><text>a</text></list>', code: doenet-e0076 }
         - { level: error, marks: '<list extend="$n"><circle/></list>', code: doenet-e0076 }
@@ -9561,7 +9848,7 @@ expectedFailures:
         ref: "#4974"
         reason: "the label is left out"
         fails:
-            - 'after the load: q shows'
+            - 'after the load: r shows'
 ```
 
 ### LISTS-2.9: a list in brackets is its items written there

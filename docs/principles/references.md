@@ -3340,22 +3340,40 @@ name: a list made by extend from a sequence, a sort, a shuffle, a collect, a rep
 doenetML: |
     <mathInput name="mi">$a[1]</mathInput>
     <setup><sequence name="s" length="2"/><sort name="so">3 1 2</sort><shuffle name="sh">3 1 2</shuffle><p name="P"><math>1</math><math>2</math></p><collect name="c" from="$P" componentType="math"/><repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><point name="Q">(1,2)</point></setup>
-    <p name="p"><list name="a" extend="$s">3</list>|<list type="number">$s 3</list>|<list extend="$so">7</list>|<list extend="$c">7</list>|<list extend="$r">7</list>|<list extend="$Q.xs">7</list>|$s</p>
+    <p name="p"><list name="a" extend="$s">3</list>|<list extend="$so">7</list>|<list extend="$c">7</list>|<list extend="$r">7</list></p>
+    <p name="n"><numberList extend="$s">3</numberList></p>
     <p name="q"><sort><list name="d" extend="$sh">7</list></sort>|$d[4]</p>
-expect: { showsOf: [{ name: p, shows: "1, 2, 3|1, 2, 3|1, 2, 3, 7|1, 2, 7|1, 2, 7|1, 2, 7|1, 2" }, { name: q, shows: "1, 2, 3, 7|7" }] }
+    <p name="t"><list extend="$Q.xs">7</list></p>
+    <p name="u"><list type="number">$s 3</list>|$s</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1, 2, 3|1, 2, 3, 7|1, 2, 7|1, 2, 7" }
+        - { name: n, shows: "1, 2, 3" }
+        - { name: q, shows: "1, 2, 3, 7|7" }
+        - { name: t, shows: "1, 2, 7" }
+        - { name: u, shows: "1, 2, 3|1, 2" }
+    diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
 steps:
-    - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: mi, shows: "[1]" }, { name: p, shows: "1, 2, 3|1, 2, 3|1, 2, 3, 7|1, 2, 7|1, 2, 7|1, 2, 7|1, 2" }] } }
+    - do: typeMath
+      name: mi
+      value: "7"
+      expect:
+          showsOf: [{ name: mi, shows: "[1]" }, { name: p, shows: "1, 2, 3|1, 2, 3, 7|1, 2, 7|1, 2, 7" }, { name: u, shows: "1, 2, 3|1, 2" }]
+          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
 expectedFailures:
     cells:
         ref: "#4975"
         reason: "a list made by extend from a collection is refused, or holds only the entries written in it"
         fails:
             - 'after the load: p shows'
+            - 'after the load: n shows'
             - 'after the load: q shows'
+            - 'after the load: t shows'
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
+            - 'after the load: unexpected error doenet-e0065 at "<numberList extend=\"$s\">3</numberList>"'
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
             - 'after step 1 (typeMath): mi shows'
             - 'after step 1 (typeMath): p shows'
@@ -3363,6 +3381,7 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<numberList extend=\"$s\">3</numberList>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
 ```
 
@@ -6109,14 +6128,16 @@ expectedFailures:
 ```
 
 ```yaml case
-name: the degrees of an angle from a math follow a measure typed into an input bound to its radians, exact for a multiple of π
+name: the degrees of an angle from a math follow a measure written through its radians, exact for a multiple of π
+# buttons write the measures, so the math never holds what is no measure (#3949)
 doenetML: |
-    <math name="m">pi/2</math> <angle name="a" extend="$m"/> <mathInput name="mi">$a.radians</mathInput>
+    <math name="m">pi/2</math> <angle name="a" extend="$m"/>
+    <updateValue name="u" target="$a.radians" newValue="pi/3"/> <updateValue name="v" target="$a.radians" newValue="1"/>
     <p name="p"><number displayDigits="16">$a.degrees</number> $m</p>
 expect: { showsOf: [{ name: p, shows: "90 \\frac{\\pi}{2}" }] }
 steps:
-    - { do: typeMath, name: mi, value: "\\pi/3", expect: { showsOf: [{ name: p, shows: "60 \\frac{\\pi}{3}" }] } }
-    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "57.29577951308232 1" }] } }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "60 \\frac{\\pi}{3}" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "57.29577951308232 1" }] } }
 ```
 
 ```yaml case

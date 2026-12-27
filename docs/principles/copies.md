@@ -4036,7 +4036,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an annotation written in a copy of an annotations comes after the source's, and each is reached through the copy's name
+name: an annotation written in a copy of an annotations is added to the source's, and each is reached through the copy's name
 doenetML: |
     <graph renderer="prefigure"><point name="P"/>
         <annotations name="an"><annotation name="x" ref="$P" text="first"/></annotations>
@@ -4046,6 +4046,29 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "first|second" }]
     diagnostics: [{ level: info, marks: '<annotations name="an"><annotation name="x" ref="$P" text="first"/></annotations>', code: doenet-i0020 }]
+```
+
+```yaml case
+name: a copy of an annotations holds the source's annotation, then the one written in it, and no more
+doenetML: |
+    <graph renderer="prefigure"><point name="P"/>
+        <annotations name="an"><annotation ref="$P" text="first"/></annotations>
+        <annotations name="an2" copy="$an"><annotation ref="$P" text="second"/></annotations>
+    </graph>
+    <setup><collect name="c" from="$an2" componentType="annotation"/></setup>
+    <p name="p">$c.numItems|$c[1].text|$c[2].text</p>
+expect:
+    showsOf: [{ name: p, shows: "2|first|second" }]
+    diagnostics: [{ level: info, marks: '<annotations name="an"><annotation ref="$P" text="first"/></annotations>', code: doenet-i0020 }]
+expectedFailures:
+    cells:
+        ref: "#3846"
+        reason: "a collect of annotations is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"annotation\""'
+            - 'after the load: unexpected error cells-not-indexable at "$c[1].text"'
+            - 'after the load: unexpected error cells-not-indexable at "$c[2].text"'
 ```
 
 ```yaml case
@@ -4078,18 +4101,21 @@ expectedFailures:
 name: entries written in a copy of a matrix's row or column replace the source's, a point too, as the coordinates of one row do
 doenetML: |
     <setup><matrix><row name="r">1 2</row><row>3 4</row></matrix><matrix><column name="k">1 2</column></matrix></setup>
-    <p><matrix><row copy="$r">5</row></matrix></p>
-    <p><matrix><column copy="$k">5</column></matrix></p>
-    <p><matrix><row copy="$r">5 <point>(3,4)</point></row></matrix></p>
-    <p><matrix><row>5 <point>(3,4)</point></row></matrix></p>
-    <p><matrix><column copy="$k"><point>(3,4)</point></column></matrix></p>
-expect: { shows: "\\begin{bmatrix} 5 \\end{bmatrix} \\begin{bmatrix} 5 \\end{bmatrix} \\begin{bmatrix} 5 & (3, 4) \\end{bmatrix} \\begin{bmatrix} 5 & (3, 4) \\end{bmatrix} \\begin{bmatrix} (3, 4) \\end{bmatrix}" }
+    <p name="p"><matrix><row copy="$r">5</row></matrix>|<matrix><column copy="$k">5</column></matrix>|<matrix><column copy="$k"><point>(3,4)</point></column></matrix></p>
+    <p name="q"><matrix><row copy="$r">5 <point>(3,4)</point></row></matrix></p>
+    <p name="alone"><matrix><row>5 <point>(3,4)</point></row></matrix></p>
+expect:
+    showsOf:
+        - { name: p, shows: "\\begin{bmatrix} 5 \\end{bmatrix}|\\begin{bmatrix} 5 \\end{bmatrix}|\\begin{bmatrix} (3, 4) \\end{bmatrix}" }
+        - { name: q, shows: "\\begin{bmatrix} 5 & (3, 4) \\end{bmatrix}" }
+        - { name: alone, shows: "\\begin{bmatrix} 5 & (3, 4) \\end{bmatrix}" }
 expectedFailures:
     cells:
         ref: "#4966"
         reason: "what is written in the copy is added to the source's entries"
         fails:
-            - 'after the load: shows'
+            - 'after the load: p shows'
+            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -4170,10 +4196,10 @@ expectedFailures:
 name: a point, a circle or a label that a copy of a number, a text or a point doesn't take is a warning and is ignored, the label by reference too, through a reload
 doenetML: |
     <setup><number name="n">2</number><text name="t">hi</text><label name="lab">M</label><point name="P">(1,2)</point></setup>
-    <p><number copy="$n"><point/></number>|<number copy="$n"><circle/></number>|<number copy="$n"><label>L</label></number></p>
-    <p><text copy="$t"><label>L</label></text>|<text copy="$t">$lab</text>|<point copy="$P"><circle/></point></p>
+    <p name="p"><number copy="$n"><point/></number>|<number copy="$n"><label>L</label></number></p><p name="q"><number copy="$n"><circle/></number></p>
+    <p name="r"><text copy="$t"><label>L</label></text>|<text copy="$t">$lab</text></p><p name="s"><point copy="$P"><circle/></point></p>
 expect:
-    shows: "2|2|2 hi|hi|(1, 2)"
+    showsOf: [{ name: p, shows: "2|2" }, { name: q, shows: "2" }, { name: r, shows: "hi|hi" }, { name: s, shows: "(1, 2)" }]
     diagnostics:
         - { level: warning, marks: "<number copy=\"$n\"><point/></number>", code: doenet-w0107 }
         - { level: warning, marks: "<number copy=\"$n\"><circle/></number>", code: doenet-w0107 }
@@ -4184,7 +4210,7 @@ expect:
 steps:
     - do: reload
       expect:
-          shows: "2|2|2 hi|hi|(1, 2)"
+          showsOf: [{ name: p, shows: "2|2" }, { name: q, shows: "2" }, { name: r, shows: "hi|hi" }, { name: s, shows: "(1, 2)" }]
           diagnostics:
               - { level: warning, marks: "<number copy=\"$n\"><point/></number>", code: doenet-w0107 }
               - { level: warning, marks: "<number copy=\"$n\"><circle/></number>", code: doenet-w0107 }
@@ -4197,7 +4223,9 @@ expectedFailures:
         ref: "#4968"
         reason: "what the tag doesn't take replaces its value or is an error, with no warning, and a label in a number is dropped with none"
         fails:
-            - 'after the load: shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+            - 'after the load: s shows'
             - 'after the load: no warning at "<number copy=\"$n\"><circle/></number>"'
             - 'after the load: no warning at "<number copy=\"$n\"><label>L</label></number>"'
             - 'after the load: no warning at "<text copy=\"$t\"><label>L</label></text>"'
@@ -4205,7 +4233,9 @@ expectedFailures:
             - 'after the load: no warning at "<point copy=\"$P\"><circle/></point>"'
             - 'after the load: unexpected warning doenet-w0203 at "<circle/>"'
             - 'after the load: unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
-            - 'after step 1 (reload): shows'
+            - 'after step 1 (reload): q shows'
+            - 'after step 1 (reload): r shows'
+            - 'after step 1 (reload): s shows'
             - 'after step 1 (reload): no warning at "<number copy=\"$n\"><circle/></number>"'
             - 'after step 1 (reload): no warning at "<number copy=\"$n\"><label>L</label></number>"'
             - 'after step 1 (reload): no warning at "<text copy=\"$t\"><label>L</label></text>"'
@@ -4219,15 +4249,17 @@ expectedFailures:
 name: a number, a text, a reference in a tuple, a math or a point written in a copy of a point, a line, a function or an m makes its value, as on the tag written alone
 doenetML: |
     <setup><number name="a">5</number><point name="P">(1,2)</point><line name="l">y=x</line><function name="f">x^2</function><m name="mm">x</m></setup>
-    <p><point copy="$P"><number>3</number></point>|<point copy="$P">($a, 4)</point>|<point copy="$P"><text>(5,6)</text></point></p>
-    <p><line copy="$l"><math>y=2x</math></line>|<function copy="$f">$a x</function>|<m copy="$mm"><point>(3,4)</point></m></p>
-expect: { shows: "3|(5, 4)|(5, 6) y = 2 x|5 x|( 3, 4 )" }
+    <p name="p"><point copy="$P">($a, 4)</point>|<line copy="$l"><math>y=2x</math></line>|<function copy="$f">$a x</function></p>
+    <p name="q"><point copy="$P"><number>3</number></point>|<point copy="$P"><text>(5,6)</text></point></p>
+    <p name="r"><m copy="$mm"><point>(3,4)</point></m></p>
+expect: { showsOf: [{ name: p, shows: "(5, 4)|y = 2 x|5 x" }, { name: q, shows: "3|(5, 6)" }, { name: r, shows: "( 3, 4 )" }] }
 expectedFailures:
     cells:
         ref: "#4969, #4966"
         reason: "a point holding a number or a text is refused, and what is written in a copy of an m is added to the source's"
         fails:
-            - 'after the load: shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
             - 'after the load: unexpected error cells-bad-math at "<point copy=\"$P\"><number>3</number></point>"'
             - 'after the load: unexpected error cells-bad-math at "<point copy=\"$P\"><text>(5,6)</text></point>"'
 ```
@@ -4237,14 +4269,14 @@ name: a reference to a point written in a copy of a text or a text input reads i
 doenetML: |
     <setup><point name="P">(8,9)</point><text name="t">hi</text></setup>
     <textInput name="ti" prefill="hi"/>
-    <p name="p"><text copy="$t">$P</text>|<textInput name="ti2" copy="$ti">$P</textInput></p>
-expect: { showsOf: [{ name: p, shows: "(8, 9)|[(8, 9)]" }] }
+    <p name="p"><text copy="$t">$P</text></p><p name="q"><textInput name="ti2" copy="$ti">$P</textInput></p>
+expect: { showsOf: [{ name: p, shows: "(8, 9)" }, { name: q, shows: "[(8, 9)]" }] }
 expectedFailures:
     cells:
         ref: "#4979"
         reason: "a point in a text input is refused"
         fails:
-            - 'after the load: p shows'
+            - 'after the load: q shows'
             - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti2\" copy=\"$ti\">$P</textInput>"'
 ```
 
