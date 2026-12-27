@@ -3753,7 +3753,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a repeat over a single text is refused, and the document stops at load"
+        reason: "a repeat over one text input is refused, and in a copy of a group that holds it the document stops at load"
         fails:
             - 'does not load: Error: unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>'' allIteratesWithInitial or iterates'
 ```
