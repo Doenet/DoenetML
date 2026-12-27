@@ -1010,30 +1010,6 @@ expectedFailures:
             - 'after step 1 (choose): q shows'
             - 'after step 2 (choose): q shows'
             - 'after step 3 (reload): q shows'
-    cells:
-        ref: "#4957"
-        reason: "a point copied from a choice input is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: no info at "<point copy=\"$cn\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point copy=\"$ci\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point copy=\"$cn\"/>"'
-            - 'after step 1 (choose): p shows'
-            - 'after step 1 (choose): q shows'
-            - 'after step 1 (choose): no info at "<point copy=\"$cn\"/>"'
-            - 'after step 1 (choose): unexpected error cells-unsupported at "<point copy=\"$ci\"/>"'
-            - 'after step 1 (choose): unexpected error cells-unsupported at "<point copy=\"$cn\"/>"'
-            - 'after step 2 (choose): p shows'
-            - 'after step 2 (choose): q shows'
-            - 'after step 2 (choose): no info at "<point copy=\"$cn\"/>"'
-            - 'after step 2 (choose): unexpected error cells-unsupported at "<point copy=\"$ci\"/>"'
-            - 'after step 2 (choose): unexpected error cells-unsupported at "<point copy=\"$cn\"/>"'
-            - 'after step 3 (reload): p shows'
-            - 'after step 3 (reload): q shows'
-            - 'after step 3 (reload): no info at "<point copy=\"$cn\"/>"'
-            - 'after step 3 (reload): unexpected error cells-unsupported at "<point copy=\"$ci\"/>"'
-            - 'after step 3 (reload): unexpected error cells-unsupported at "<point copy=\"$cn\"/>"'
 ```
 
 ```yaml case
@@ -1058,11 +1034,11 @@ expectedFailures:
         reason: "a repeat among the choices is refused, and so are the copies of the input, and nothing can be chosen"
         fails:
             - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\" preselectChoice=\"1\">'
-            - 'after the load: unexpected error doenet-e0065 at "<point copy=\"$ci\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<math copy=\"$ci\"/>"'
-            - 'after step 1 (choose): Error: "ci" is a <_error>'
+            - "after step 1 (choose): p shows \"( 1, 1 )|⟦cells-unsupported⟧\", expected \"(1, 1)|(1, 1)\""
+            - "after step 1 (choose): unexpected error cells-unsupported at \"<math copy=\\\"$ci\\\"/>\""
+            - "after step 2 (reload): p shows \"( 1, 1 )|⟦cells-unsupported⟧\", expected \"(1, 1)|(1, 1)\""
+            - "after step 2 (reload): unexpected error cells-unsupported at \"<math copy=\\\"$ci\\\"/>\""
 ```
 
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
@@ -4647,7 +4623,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: unexpected error cells-unsupported at "<math name=\"a\" copy=\"$P\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" copy=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -4660,15 +4635,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: &d2 [{ level: error, marks: '<math copy="$mixed"/>' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: *d2 } }
-expectedFailures:
-    cells:
-        ref: "#5016"
-        reason: "a blank, with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<math copy=\"$mixed\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): no error at "<math copy=\"$mixed\"/>"'
 ```
 
 ### COPIES-2.3: writing either spelling of an attribute that has two replaces both of the source's
