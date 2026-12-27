@@ -5819,7 +5819,8 @@ another elsewhere before.
 **Status.** Known violations: #2747 (an entry that is half an expression is silent, except in
 `<constrainToAngles>`; an empty angle entry and a `<number>` child among angles), #3072, #4708 and
 #4690 (a value the ignored brackets leave unusable is a warning, not an error, beside the bracket
-warning, a grid's at the whole graph).
+warning, a grid's at the whole graph), #5045 (the cells core splits the lists of a `<variantControl>` at
+spaces, also when they have commas).
 
 **Cases.**
 

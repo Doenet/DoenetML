@@ -283,7 +283,7 @@ export function mark(root: DastRoot): Marks {
                 const names = namesIn(node, new Set());
                 const group = {
                     what: `<${node.name}>`,
-                    max: node.name === "select" ? n : 1,
+                    max: node.name === "select" ? Math.max(n, 0) : 1,
                     branches: branches.map((b) => {
                         const into: string[] = [];
                         markAll(b as DastNodes, into);

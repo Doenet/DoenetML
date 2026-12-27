@@ -845,6 +845,63 @@ steps:
     - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«x»" }] } }
 ```
 
+```yaml case
+principle: CHOICES-2.10
+name: an answer with shuffleOrder has a variant for each order of its choices, two for two and six for three
+doenetML: |
+    <answer name="a" shuffleOrder><choice credit="1">a</choice><choice>b</choice></answer>
+    <p name="p">$a.currentResponse</p>
+expect: { variantNames: [a, b] }
+steps:
+    - { do: choose, name: a, index: 1, expect: { showsOf: [{ name: p, shows: "«x»" }] } }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«≠x»" }, { name: p, shows: "«y»" }] } }
+    - { do: load, variant: 2, expect: { variant: 2 } }
+    - { do: choose, name: a, index: 1, expect: { showsOf: [{ name: p, shows: "«y»" }] } }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«x»" }] } }
+    - { do: load, variant: 3, expect: { variant: 1 } }
+    - { do: choose, name: a, index: 1, expect: { showsOf: [{ name: p, shows: "«x»" }] } }
+    - { do: load, doenetML: '<answer name="a" shuffleOrder><choice credit="1">red</choice><choice>blue</choice><choice>green</choice></answer>', expect: { variantNames: [a, b, c, d, e, f] } }
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: the six variants of an answer that shuffles three choices show them in six different orders, and the seventh is the first again
+# the order is read by choosing at the first place, keeping that choice, and choosing at the second
+doenetML: |
+    <answer name="a" shuffleOrder><choice credit="1">red</choice><choice>blue</choice><choice>green</choice></answer>
+    <textInput name="t"/><updateValue name="first" type="text" target="$t" newValue="$a.currentResponse"/>
+    <p name="p">$t $a.currentResponse</p><p name="q"><boolean><text>$t</text> != <text>$a.currentResponse</text></boolean></p>
+expect: { variantNames: [a, b, c, d, e, f] }
+steps:
+    - { do: choose, name: a, index: 1, expect: {} }
+    - { do: click, name: first, expect: {} }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 2, expect: { variant: 2 } }
+    - { do: choose, name: a, index: 1, expect: {} }
+    - { do: click, name: first, expect: {} }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { variant: 3 } }
+    - { do: choose, name: a, index: 1, expect: {} }
+    - { do: click, name: first, expect: {} }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { variant: 4 } }
+    - { do: choose, name: a, index: 1, expect: {} }
+    - { do: click, name: first, expect: {} }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { variant: 5 } }
+    - { do: choose, name: a, index: 1, expect: {} }
+    - { do: click, name: first, expect: {} }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 6, expect: { variant: 6 } }
+    - { do: choose, name: a, index: 1, expect: {} }
+    - { do: click, name: first, expect: {} }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 7, expect: { variant: 1 } }
+    - { do: choose, name: a, index: 1, expect: {} }
+    - { do: click, name: first, expect: {} }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
 ### answer.when-condition: a `<when>` written in an answer, or in an award alone, is the award's condition
 
 **Statement.** A `<when>` written directly in an answer, or as an award's only content, is that

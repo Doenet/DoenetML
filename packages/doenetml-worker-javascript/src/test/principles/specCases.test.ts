@@ -755,6 +755,26 @@ describe("Spec-file cases", () => {
         ).eqls(["step 1: only a setStyleOverrides has styleOverrides"]);
     });
 
+    it("refuses a check of variants that isn't a number of them, their names or the one loaded", () => {
+        const problems = (expect: Record<string, unknown>) =>
+            caseProblems({ name: "x", doenetML: "", expect });
+        expect(
+            problems({ numVariants: 2, variantNames: ["a", "b"], variant: 2 }),
+        ).eqls([]);
+        expect(problems({ variant: "b" })).eqls([]);
+        for (const [numVariants, variantNames, variant] of [
+            [0, [], 0],
+            ["3", "a b", 1.5],
+            [2.5, ["a", 2], ""],
+        ]) {
+            expect(problems({ numVariants, variantNames, variant })).eqls([
+                "expect: numVariants is not a whole number from 1",
+                "expect: variantNames is not a list of names",
+                "expect: variant is not a whole number from 1 or a name",
+            ]);
+        }
+    });
+
     it("refuses a «≠a» whose «a» nothing before it writes", () => {
         const problems = (c: Record<string, unknown>) =>
             caseProblems({ name: "x", doenetML: "", ...c });

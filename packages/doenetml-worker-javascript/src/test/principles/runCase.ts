@@ -1042,6 +1042,32 @@ async function check(
             );
         }
     }
+    // The document's variants, as a host is told of them.
+    const { numVariants, variantNames, variant } = expectation;
+    if (numVariants !== undefined && core.numVariants !== numVariants) {
+        failures.push(
+            `${when}: the document has ${core.numVariants} variants, expected ${numVariants}`,
+        );
+    }
+    if (
+        variantNames !== undefined &&
+        JSON.stringify(core.variantNames) !== JSON.stringify(variantNames)
+    ) {
+        failures.push(
+            `${when}: the variants are named ${JSON.stringify(core.variantNames)}, expected ${JSON.stringify(variantNames)}`,
+        );
+    }
+    if (variant !== undefined) {
+        const loaded =
+            typeof variant === "string"
+                ? core.variantNames[core.variantIndex - 1]
+                : core.variantIndex;
+        if (loaded !== variant) {
+            failures.push(
+                `${when}: variant ${JSON.stringify(loaded)} is loaded, expected ${JSON.stringify(variant)}`,
+            );
+        }
+    }
     const unmatched = await diagnosticsInSource(core, doenetML, injected);
     const missing: ExpectedDiagnostic[] = [];
     for (const want of expectation.diagnostics ?? []) {

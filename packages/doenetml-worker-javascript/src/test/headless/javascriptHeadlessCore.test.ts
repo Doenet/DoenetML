@@ -65,6 +65,7 @@ describe("JavaScript headless core @group4", () => {
                 createJavascriptHeadlessCoreFactory({ wasm }).dataFormatVersion,
             ).toBe(data_format_version);
             expect(core.numVariants).toBe(4);
+            expect(core.variantNames).toEqual(["a", "b", "c", "d"]);
             expect(core.variantIndex).toBe(3);
             await core.terminate();
         },
