@@ -115,6 +115,13 @@ export type Expectation = {
      * checked when left out. */
     accessibility?: ExpectedAccessibility[];
     references?: ReferenceCheck[];
+    /** How many variants the document has, as each core tells a host. */
+    numVariants?: number;
+    /** All of their names, in order. */
+    variantNames?: string[];
+    /** The variant loaded, whatever was asked for: its number, from 1, or
+     * its name when written as text. */
+    variant?: number | string;
 };
 
 export type Step = (
@@ -249,6 +256,9 @@ const EXPECT_KEYS = new Set([
     "diagnostics",
     "accessibility",
     "references",
+    "numVariants",
+    "variantNames",
+    "variant",
 ]);
 const ACCESSIBILITY_KEYS = new Set(["level", "marks", "code"]);
 const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
@@ -282,6 +292,33 @@ function differsProblems(expectations: [string, any][]): string[] {
                 }
             }
         }
+    }
+    return problems;
+}
+
+/** What is wrong with an expectation's checks of the document's variants. */
+function variantsProblems(e: any, where: string): string[] {
+    const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 1;
+    const isName = (v: unknown) => typeof v === "string" && v !== "";
+    const { numVariants, variantNames, variant } = e;
+    const problems: string[] = [];
+    if (numVariants !== undefined && !isCount(numVariants)) {
+        problems.push(`${where}: numVariants is not a whole number from 1`);
+    }
+    if (
+        variantNames !== undefined &&
+        !(
+            Array.isArray(variantNames) &&
+            variantNames.length > 0 &&
+            variantNames.every(isName)
+        )
+    ) {
+        problems.push(`${where}: variantNames is not a list of names`);
+    }
+    if (variant !== undefined && !isCount(variant) && !isName(variant)) {
+        problems.push(
+            `${where}: variant is not a whole number from 1 or a name`,
+        );
     }
     return problems;
 }
@@ -476,6 +513,7 @@ export function caseProblems(c: any): string[] {
                 }
             }
         }
+        problems.push(...variantsProblems(e, where));
         if (e.renders !== undefined) {
             problems.push(...rendersProblems(e.renders, where));
         }

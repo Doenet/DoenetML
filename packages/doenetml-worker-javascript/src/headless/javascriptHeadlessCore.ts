@@ -166,7 +166,7 @@ export async function createJavascriptHeadlessCore({
     }
 
     let lastStateReport: HeadlessSavedState | null = null;
-    let allPossibleVariants: unknown[];
+    let allPossibleVariants: string[];
 
     // The core's clock, in ms, which only `advanceTime` moves, and the
     // animation steps waiting for it. Without `advanceTime` they wait for good.
@@ -440,6 +440,7 @@ export async function createJavascriptHeadlessCore({
                 ? generatedVariant.index
                 : variantIndex,
         numVariants: allPossibleVariants.length,
+        variantNames: allPossibleVariants,
 
         async dispatchAction({ componentIdx, actionName, args = {} }) {
             component(componentIdx);

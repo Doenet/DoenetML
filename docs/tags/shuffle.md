@@ -179,6 +179,36 @@ doenetML: <p><shuffle><number hide>3</number></shuffle>|<sort><shuffle><number h
 expect: { shows: "|1, 2" }
 ```
 
+```yaml case
+principle: CHOICES-2.10
+name: a shuffle of three has a variant for each of the six orders of its items
+doenetML: <p name="p"><shuffle name="sh"><text>red</text><text>blue</text><text>green</text></shuffle></p><p name="q"><sort>$sh</sort></p>
+expect: { variantNames: [a, b, c, d, e, f], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "blue, green, red" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: a shuffle of items written with extend has a variant for each of their orders
+doenetML: |
+    <text name="red">red</text> <text name="blue">blue</text> <text name="green">green</text>
+    <p name="p"><shuffle name="sh"><text extend="$red"/><text extend="$blue"/><text extend="$green"/></shuffle></p><p name="q"><sort>$sh</sort></p>
+expect: { variantNames: [a, b, c, d, e, f], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "blue, green, red" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
 ### shuffle.follows: a shuffle holds every item when it has more or fewer
 
 **Statement.** When the items are more or fewer (a sequence's length, a list read from an input),

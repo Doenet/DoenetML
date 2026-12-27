@@ -26,6 +26,10 @@ export interface HeadlessCore {
     /** How many variants the document has. */
     readonly numVariants: number;
 
+    /** The variants' names in order, so that variant `i` is the entry at
+     * `i - 1`. */
+    readonly variantNames: readonly string[];
+
     /**
      * Run an action on a component, as a renderer would, and wait for the
      * document to settle. Rejects if the core refuses the action itself.

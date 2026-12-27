@@ -1311,6 +1311,21 @@ steps:
               - { name: p, shows: "|«e» true, |«f» true, |«g» true, |«h» true" }
 ```
 
+```yaml case
+principle: CHOICES-1.6
+name: numbers selected, and numbers sampled with variantDeterminesSeed, uniform or gaussian, are the same in the same variant and others in another (three draws of each from a continuous range, so a repeat by chance is negligible)
+doenetML: |
+    <p name="a"><selectRandomNumbers numToSelect="3"/></p>
+    <p name="b"><sampleRandomNumbers numSamples="3" variantDeterminesSeed/></p>
+    <p name="c"><selectRandomNumbers type="gaussian" numToSelect="3"/></p>
+    <p name="d"><sampleRandomNumbers type="gaussian" numSamples="3" variantDeterminesSeed/></p>
+expect: { numVariants: 100, showsOf: [{ name: a, shows: "«a»" }, { name: b, shows: "«b»" }, { name: c, shows: "«c»" }, { name: d, shows: "«d»" }] }
+steps:
+    - { do: load, expect: { showsOf: [{ name: a, shows: "«a»" }, { name: b, shows: "«b»" }, { name: c, shows: "«c»" }, { name: d, shows: "«d»" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: a, shows: "«≠a»" }, { name: b, shows: "«≠b»" }, { name: c, shows: "«≠c»" }, { name: d, shows: "«≠d»" }, { name: a, shows: "«e»" }, { name: b, shows: "«f»" }, { name: c, shows: "«g»" }, { name: d, shows: "«h»" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: a, shows: "«e»" }, { name: b, shows: "«f»" }, { name: c, shows: "«g»" }, { name: d, shows: "«h»" }] } }
+```
+
 ## `<selectRandomNumbers>`
 
 ### sampleRandomNumbers.select-once: a `<selectRandomNumbers>` draws from the same distributions, once, from the variant

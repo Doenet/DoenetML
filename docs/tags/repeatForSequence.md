@@ -77,6 +77,27 @@ doenetML: <p><repeatForSequence type="math" from="x" step="h" length="3" valueNa
 expect: { shows: "-h + x, x, h + x" }
 ```
 
+```yaml case
+principle: CHOICES-2.10
+name: a repeatForSequence of letters whose length a reader types adds no variants, and shows as many letters
+doenetML: |
+    <p name="p"><selectFromSequence length="2"/></p>
+    <div name="t"><repeatForSequence type="letters" length="$n" valueName="v"><p>letter: $v</p></repeatForSequence></div>
+    <p>N: <mathInput name="n" prefill="1"/></p>
+expect: { numVariants: 2, showsOf: [{ name: p, shows: "«a»" }, { name: t, shows: "letter: a" }] }
+steps:
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "«a»" }, { name: t, shows: "letter: a letter: b letter: c letter: d" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#3793"
+        reason: "a repeatForSequence of letters whose length follows a value is an error, so it shows no letters"
+        fails:
+            - "after the load: t shows"
+            - "after step 1 (typeMath): t shows"
+            - 'unexpected error cells-unsupported at "<repeatForSequence type='
+```
+
 ### repeatForSequence.follows: its iterations follow the values as what its attributes read changes
 
 **Statement.** An attribute may read a value that changes, such as an input. As it changes, the
