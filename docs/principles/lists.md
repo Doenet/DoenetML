@@ -11459,6 +11459,76 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an entry a collect finds for a reference has its referent's style, renderMode and hide, which it follows
+principle: LISTS-1.5
+doenetML: |
+    <booleanInput name="h"/><setup><math name="m" hide="$h" styleNumber="3" renderMode="display">x+1</math><text name="t" hide="$h" styleNumber="4">hi</text></setup><mathInput name="mi" prefill="y"/>
+    <p name="p">$m $t $mi</p><collect name="cm" componentType="math" from="$p"/><collect name="ct" componentType="text" from="$p"/>
+    <p name="q">$cm|$ct</p><p name="r">$cm[1].styleNumber $cm[1].renderMode $cm[1].hide|$ct[1].styleNumber $ct[1].hide</p>
+expect: &a
+    showsOf: [{ name: q, shows: "x + 1, y|hi" }, { name: r, shows: "3 display false|4 false" }]
+steps:
+    - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: q, shows: "y|" }, { name: r, shows: "3 display true|4 true" }] } }
+    - { do: setBoolean, name: h, value: false, expect: *a }
+```
+
+```yaml case
+name: the entry a collect finds for a reference to an input is its value, by an index after another entry too, with the defaults of a math, and a copy of it keeps that value
+principle: REFERENCES-1.3
+doenetML: |
+    <setup><math name="m" styleNumber="3" renderMode="display">x+1</math></setup><mathInput name="mi" prefill="y"/>
+    <p name="p">$m $mi</p><collect name="cm" componentType="math" from="$p"/>
+    <p name="q">$cm|$cm.numItems</p><p name="r">$cm[2]|$cm[2].styleNumber $cm[2].renderMode $cm[2].hide</p><p name="s"><math copy="$cm[2]"/></p>
+expect: { showsOf: [{ name: q, shows: "x + 1, y|2" }, { name: r, shows: "y|0 inline false" }, { name: s, shows: "y" }] }
+steps:
+    - { do: typeMath, name: mi, value: "z", expect: { showsOf: [{ name: q, shows: "x + 1, z|2" }, { name: r, shows: "z|0 inline false" }, { name: s, shows: "y" }] } }
+expectedFailures:
+    cells:
+        ref: "#5038"
+        reason: "an index on the entry of a reference to an input is an error, since the count of entries leaves that reference out"
+        fails:
+            - 'after the load: r shows'
+            - 'after the load: s shows'
+            - 'after the load: unexpected error cells-no-entry at "$cm[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$cm[2].styleNumber"'
+            - 'after the load: unexpected error cells-no-entry at "$cm[2].renderMode"'
+            - 'after the load: unexpected error cells-no-entry at "$cm[2].hide"'
+            - 'after step 1 (typeMath): r shows'
+            - 'after step 1 (typeMath): s shows'
+            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2]"'
+            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2].styleNumber"'
+            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2].renderMode"'
+            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2].hide"'
+```
+
+```yaml case
+name: a math made by extend from an entry of a collect has all its source writes, simplify, style, renderMode and hide, and follows it
+principle: REFERENCES-1.2
+doenetML: |
+    <mathInput name="mi" prefill="x+x"/><p name="pp"><math simplify styleNumber="3" renderMode="display" hide>$mi</math></p><collect name="gm" componentType="math" from="$pp"/>
+    <setup><math name="um" extend="$gm[1]"/></setup><p name="q">$um.value|$um.simplify $um.styleNumber $um.renderMode $um.hide</p>
+expect: { showsOf: [{ name: q, shows: "2 x|full 3 display true" }] }
+steps:
+    - { do: typeMath, name: mi, value: "y+y", expect: { showsOf: [{ name: q, shows: "2 y|full 3 display true" }] } }
+```
+
+```yaml case
+name: a text or a number made by extend from an entry of a collect has its source's styleNumber
+principle: INHERITANCE-1.5
+doenetML: |
+    <setup><section name="s"><text styleNumber="4">hi</text><number styleNumber="3">1</number></section></setup>
+    <collect name="ct" componentType="text" from="$s"/><collect name="cn" componentType="number" from="$s"/>
+    <p name="p"><text name="t" extend="$ct[1]"/> <number name="n" extend="$cn[1]"/></p><p name="q">$ct[1].styleNumber $cn[1].styleNumber</p><p name="r">$t.styleNumber $n.styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "hi 1" }, { name: q, shows: "4 3" }, { name: r, shows: "4 3" }] }
+expectedFailures:
+    cells:
+        ref: "#5040"
+        reason: "the extends have style 0"
+        fails:
+            - 'after the load: r shows'
+```
+
+```yaml case
 principle: [INHERITANCE-1.8, COPIES-1.5]
 name: an entry whose own displayDigits follow an input is shown with them in the list and by index, and a copy of it holds its value with them
 doenetML: |

@@ -391,7 +391,8 @@ says, for each test, whether the spec files check what it checks, and if not, wh
 
 ### A record
 
-Its header names the test files it covers, as a list of links after a `**Covers:**` line:
+Its header names the test files it covers, as a list of links after a `**Covers:**` line (a space
+in a file's name is written `%20` in the link):
 
 ```markdown
 **Covers:**

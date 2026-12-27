@@ -257,6 +257,37 @@ steps:
     - { do: drag, name: P, to: [7, 4], expect: { shows: "[graph] 8 7|7|8" } }
 ```
 
+```yaml case
+name: a number referenced among the words of a paragraph is the one a collect finds there, with its digits and its whole value, and it counts in a math
+doenetML: |
+    <setup><number name="n" displayDigits="2">3.14159</number></setup><p name="p">The value is $n.</p><collect name="c" componentType="number" from="$p"/>
+    <p name="q">$c|$c.numItems</p><p name="r">$c[1]|<number extend="$c[1]" displayDigits="6"/></p><p name="s"><math simplify displayDigits="6">($c) + 1</math></p>
+expect:
+    showsOf: [{ name: p, shows: "The value is 3.1." }, { name: q, shows: "3.1|1" }, { name: r, shows: "3.1|3.14159" }, { name: s, shows: "4.14159" }]
+```
+
+```yaml case
+name: a list's entry, by an index written or followed, a point's coordinate and a value in an iteration, each referenced in a paragraph, are what a collect finds there
+principle: REFERENCES-1.2
+doenetML: |
+    <setup><list name="l" type="number">7 8</list><number name="i">2</number><point name="P">(1,2)</point><repeatForSequence name="r" to="2" valueName="v"><number name="k">$v</number></repeatForSequence></setup>
+    <p name="p">[$l[$i]]</p><p name="p2">$l[2]</p><p name="p3">$P.x</p><p name="p4">$r[1].k</p><updateValue name="u" target="$i" newValue="1"/>
+    <p name="q">[<collect componentType="number" from="$p"/>]</p><p name="q2"><collect componentType="number" from="$p2"/></p><p name="q3"><collect componentType="math" from="$p3"/></p><p name="q4"><collect componentType="number" from="$p4"/></p>
+expect: { showsOf: [{ name: p, shows: "[8]" }, { name: q, shows: "[8]" }, { name: q2, shows: "8" }, { name: q3, shows: "1" }, { name: q4, shows: "1" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "[7]" }, { name: q, shows: "[7]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5039"
+        reason: "a collect leaves out a reference to an entry, a coordinate or a value in an iteration"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: q2 shows'
+            - 'after the load: q3 shows'
+            - 'after the load: q4 shows'
+            - 'after step 1 (click): q shows'
+```
+
 ### VALUES-2.1: display settings follow a reference or a value component that is the whole content, not one inside an expression
 
 **Rule.** A reference, or a value component written there, that is the whole content of a

@@ -345,6 +345,14 @@ steps:
           renders: { "r[1].p2.vertex2": { coords: [5, -3] }, "r[2].p2.vertex2": { coords: [9, -3] } }
 ```
 
+```yaml case
+name: an attribute with the name blink is set by a copy that writes it
+principle: COPIES-1.12
+doenetML: |
+    <module name="m"><moduleAttributes><text name="blink">default</text></moduleAttributes><p>$blink</p></module><module copy="$m" blink="custom"/>
+expect: { shows: "default custom" }
+```
+
 ## Types
 
 ### module.types: a supplied value is read as the declared attribute's type

@@ -513,6 +513,52 @@ describe("shows", () => {
         ).toBe("[][dog][bird, cat]");
     });
 
+    it("shows a pretzel's problems in the order drawn, from its children or from the places it names", () => {
+        const p = (text: string): Node => ({ name: "p", children: [text] });
+        const text = "A2[1]P1A1[]P2";
+        expect(
+            shows(
+                flat({
+                    name: "pretzel",
+                    children: [
+                        p("A2"),
+                        { name: "textInput", props: { text: "1" } },
+                        p("P1"),
+                        p("A1"),
+                        { name: "textInput", props: { text: "" } },
+                        p("P2"),
+                    ],
+                }),
+            ),
+        ).toBe(text);
+        // The elements `places` names, by id, sent apart from the pretzel's
+        // children: the `<setup>` is element 0.
+        const doc = flat(
+            {
+                name: "setup",
+                children: [
+                    p("P1"),
+                    { name: "_pretzelResponse", props: { value: "1" } },
+                    p("A1"),
+                    { name: "_pretzelResponse", props: { value: "" } },
+                    p("A2"),
+                ],
+            },
+            {
+                name: "pretzel",
+                props: {
+                    places: [
+                        { answer: 5, response: 2, statement: 1 },
+                        { answer: 3, response: 4, statement: null },
+                    ],
+                },
+            },
+        );
+        expect(shows(doc)).toBe("A2[1]P1A1[]");
+        // What is in a place is drawn, so a case can check it by its name.
+        expect(showsOf(doc, 1)).toBe("P1");
+    });
+
     it("shows a feedback's feedbackText before its children, and only its children without one", () => {
         expect(
             shows(

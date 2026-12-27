@@ -158,6 +158,41 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "false|text||||text" }, { name: q, shows: "(1, 2)|\\left( 1, 2 \\right)|(1, 2)|\\left( 1, 2 \\right)" }] }
 ```
 
+```yaml case
+name: a reference is hidden with its referent and comes back with it, its value isn't, and a tag made from the value has none of the referent's style or renderMode
+doenetML: |
+    <booleanInput name="h" prefill="true"/><setup><text name="t" hide="$h">secret</text><number name="n" styleNumber="2" renderAsMath>5</number><math name="m" styleNumber="3" renderMode="display">x</math></setup>
+    <p name="p">A $t B $t.value</p>
+    <p name="q"><number name="ne" extend="$n"/> <number name="nv" extend="$n.value"/> <math name="me" extend="$m"/> <math name="mv" extend="$m.value"/></p>
+    <p name="r">$ne.styleNumber $nv.styleNumber|$me.styleNumber $mv.styleNumber|$me.renderMode $mv.renderMode|$ne.renderAsMath</p>
+expect:
+    showsOf: [{ name: p, shows: "A B secret" }, { name: q, shows: "5 5 x x" }, { name: r, shows: "2 0|3 0|display inline|true" }]
+    renders: { ne: { textColor: "#D4042D" }, nv: { textColor: black }, me: { textColor: "#BE5A0E" }, mv: { textColor: black } }
+steps:
+    - { do: setBoolean, name: h, value: false, expect: { showsOf: [{ name: p, shows: "A secret B secret" }] } }
+    - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "A B secret" }] } }
+```
+
+```yaml case
+name: the value of an entry of a list or a collect is shown though the entry is hidden, and a tag made from it has none of the entry's style or hide
+principle: LISTS-1.4
+doenetML: |
+    <setup><section name="s"><math styleNumber="3" hide>x</math><text styleNumber="4" hide>hi</text></section><list name="l" type="math"><math styleNumber="3" hide>y</math></list></setup>
+    <collect name="cm" componentType="math" from="$s"/><collect name="ct" componentType="text" from="$s"/>
+    <p name="p">$cm[1].value|$ct[1].value|$l[1].value</p>
+    <p name="q"><math name="a" extend="$cm[1].value"/>|<text name="b" extend="$ct[1].value"/>|<math name="c" extend="$l[1].value"/></p>
+    <p name="r">$a.styleNumber $a.hide|$b.styleNumber $b.hide|$c.styleNumber $c.hide</p>
+expect: { showsOf: [{ name: p, shows: "x|hi|y" }, { name: q, shows: "x|hi|y" }, { name: r, shows: "0 false|0 false|0 false" }] }
+expectedFailures:
+    js:
+        ref: "#5041"
+        reason: ".value after an index into a list or a collect is the entry itself, hidden and in its style"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+```
+
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
 
 **Rule.** A value written to `$x.prop`, from an input bound to it or by a drag, changes x so that
@@ -935,6 +970,44 @@ expectedFailures:
             - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.endpoint2"'
             - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.endpoint1"'
             - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.endpoint2"'
+```
+
+```yaml case
+name: a line's entry names are still read, with a warning, and a copy of one holds the point as it was written
+principle: [COPIES-1.5, COPIES-1.1]
+doenetML: |
+    <graph><line name="l" through="(1,2) (3,4)"/><point name="A" copy="$l.point1"/><point name="B" copy="$l.point2"/></graph>
+expect: { renders: { A: { coords: [1, 2] }, B: { coords: [3, 4] } }, diagnostics: [{ level: warning, marks: $l.point1 }, { level: warning, marks: $l.point2 }] }
+steps:
+    - { do: drag, name: l, to: [[-8, -5], [-6, -3]], expect: { renders: { l: { points: [[-8, -5], [-6, -3]] }, A: { coords: [1, 2] }, B: { coords: [3, 4] } }, diagnostics: [{ level: warning, marks: $l.point1 }, { level: warning, marks: $l.point2 }] } }
+    - { do: drag, name: A, to: [6, -3], expect: { renders: { l: { points: [[-8, -5], [-6, -3]] }, A: { coords: [6, -3] }, B: { coords: [3, 4] } }, diagnostics: [{ level: warning, marks: $l.point1 }, { level: warning, marks: $l.point2 }] } }
+    - { do: drag, name: B, to: [-9, -8], expect: { renders: { l: { points: [[-8, -5], [-6, -3]] }, A: { coords: [6, -3] }, B: { coords: [-9, -8] } }, diagnostics: [{ level: warning, marks: $l.point1 }, { level: warning, marks: $l.point2 }] } }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$l.point1"'
+            - 'after the load: no warning at "$l.point2"'
+            - 'after step 1 (drag): no warning at "$l.point1"'
+            - 'after step 1 (drag): no warning at "$l.point2"'
+            - 'after step 2 (drag): no warning at "$l.point1"'
+            - 'after step 2 (drag): no warning at "$l.point2"'
+            - 'after step 3 (drag): no warning at "$l.point1"'
+            - 'after step 3 (drag): no warning at "$l.point2"'
+    cells:
+        ref: "#4358"
+        reason: "a point copied from an entry of the line's points is refused, so it isn't shown and can't be dragged"
+        fails:
+            - 'after the load: renders A: it is not drawn'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\" copy=\"$l.point1\"/>"'
+            - 'after the load: renders B: it is not drawn'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" copy=\"$l.point2\"/>"'
+            - 'after step 1 (drag): renders A: it is not drawn'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<point name=\"A\" copy=\"$l.point1\"/>"'
+            - 'after step 1 (drag): renders B: it is not drawn'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<point name=\"B\" copy=\"$l.point2\"/>"'
+            - 'after step 2 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
