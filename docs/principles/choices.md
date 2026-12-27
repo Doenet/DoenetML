@@ -1839,6 +1839,24 @@ steps:
       expect: { shows: "[true] 5 [5]" }
 ```
 
+```yaml case
+name: what is typed in an input collected from a conditional stays with its case, through a reload
+principle: SAVING-2.1
+doenetML: |
+    <booleanInput name="b"/>
+    <section name="s"><conditionalContent><case condition="$b"><mathInput name="i"/></case><else><mathInput name="i"/></else></conditionalContent></section>
+    <collect name="col" componentType="mathInput" from="$s"/>
+    <p name="p">$col</p>
+expect: { showsOf: [{ name: p, shows: "[]" }] }
+steps:
+    - { do: typeMath, name: "col[1]", value: "x+1", expect: { showsOf: [{ name: p, shows: "[x+1]" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[]" }] } }
+    - { do: typeMath, name: "col[1]", value: "y", expect: { showsOf: [{ name: p, shows: "[y]" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "[x+1]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[x+1]" }] } }
+```
+
 ### CHOICES-1.5: a name inside a choice is visible when every branch declares it, with one type
 
 **Rule.** A name inside a `<conditionalContent>`, or inside a selection that picks one
@@ -5900,6 +5918,19 @@ expectedFailures:
         reason: "an index after a <conditionalContent> is an error (cells-not-indexable)"
         fails:
             - 'after the load: no info at "$cc[2]"'
+```
+
+```yaml case
+name: a collect from a conditional gathers what the case shown holds, and follows it
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b"><repeat name="r" for="1 2 3" valueName="v"><text>a$v</text></repeat></case><else><repeat name="r" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent>
+    <collect name="col" componentType="text" from="$cc"/>
+    <p name="p">$col</p><p name="n"><count>$col</count></p>
+expect: { showsOf: [{ name: p, shows: "b4, b5" }, { name: n, shows: "2" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "a1, a2, a3" }, { name: n, shows: "3" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "a1, a2, a3" }, { name: n, shows: "3" }] } }
 ```
 
 ```yaml case

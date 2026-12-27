@@ -4257,6 +4257,34 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a copy, a copyWithState and an extend of a collect from a conditional hold the input of the case shown, and what is typed in it stays with its case, through a reload
+principle: [CHOICES-1.4, SAVING-2.1]
+doenetML: |
+    <booleanInput name="b"/>
+    <section name="s"><conditionalContent><case condition="$b"><mathInput name="i"/></case><else><mathInput name="i"/></else></conditionalContent></section>
+    <collect name="col" componentType="mathInput" from="$s"/>
+    <p name="p">$col|<collect copy="$col" name="c"/>|<collect copyWithState="$col" name="w"/>|<collect extend="$col" name="e"/></p>
+expect: { showsOf: [{ name: p, shows: "[]|[]|[]|[]" }] }
+steps:
+    - { do: typeMath, name: "c[1]", value: "x+1", expect: { showsOf: [{ name: p, shows: "[x+1]|[x+1]|[x+1]|[x+1]" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[]|[]|[]|[]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[]|[]|[]|[]" }] } }
+    - { do: typeMath, name: "e[1]", value: "y", expect: { showsOf: [{ name: p, shows: "[y]|[y]|[y]|[y]" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "[x+1]|[x+1]|[x+1]|[x+1]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[x+1]|[x+1]|[x+1]|[x+1]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4755"
+        reason: "a copy or an extend of a collect is refused, as if it had no from and no componentType, so nothing can be typed in them"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$col\" name=\"c\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copyWithState=\"$col\" name=\"w\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$col\" name=\"e\"/>"'
+            - 'after step 1 (typeMath): Error: "c[1]" does not resolve: notFound'
+```
+
+```yaml case
 name: a copy of a line through two points outside it moves them, copies of a point and of a coordinate are on their own, and a copy of the graph has points and a line of its own
 principle: [COPIES-1.1, COPIES-1.4, COPIES-1.5]
 doenetML: |
