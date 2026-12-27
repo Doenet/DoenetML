@@ -816,9 +816,15 @@ doenetML: |
     <p name="q">$own.fixed</p>
 expect: { showsOf: [{ name: p, shows: "false false true" }, { name: q, shows: "false" }] }
 steps:
-    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "true true true" }] } }
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "true true true" }, { name: q, shows: "true" }] } }
     - { do: setBoolean, name: bi, value: false, expect: { showsOf: [{ name: p, shows: "false false true" }, { name: q, shows: "false" }] } }
     - { do: setBoolean, name: bo, value: true, expect: { showsOf: [{ name: p, shows: "false false true" }, { name: q, shows: "true" }] } }
+expectedFailures:
+    js:
+        ref: "#3204"
+        reason: "the extend that writes false reports false while its source is fixed"
+        fails:
+            - 'after step 1 (setBoolean): q shows'
 ```
 
 ```yaml case

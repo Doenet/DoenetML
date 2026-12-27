@@ -3421,30 +3421,36 @@ name: an extend of a collect, a sort, a sortIndices, a sequence, a substitute, a
 doenetML: |
     <setup><group name="g"><text>a</text><text>b</text></group></setup>
     <setup><line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/></setup>
-    <p name="pk"><collect name="k" componentType="text" from="$g"/>|$k|<collect extend="$k"/>|<collect extend="$k" name="k2"/>|<collect extend="$k" hide="false" styleNumber="2"/>|<collect copy="$k2"/></p>
+    <p name="pk"><collect name="k" componentType="text" from="$g"/>|$k</p>
+    <p name="pk2"><collect extend="$k"/>|<collect extend="$k" name="k2"/>|<collect extend="$k" hide="false" styleNumber="2"/>|<collect copy="$k2"/></p>
     <p name="po"><sort name="o"><number>2</number><number>1</number></sort>|$o|<sort extend="$o"/>|<sort extend="$o" name="o2"/>|<sort extend="$o" hide="false" styleNumber="2"/>|<sort copy="$o2"/></p>
     <p name="psi"><sortIndices name="si"><number>3</number><number>1</number><number>2</number></sortIndices>|$si|<sortIndices extend="$si"/>|<sortIndices extend="$si" name="si2"/>|<sortIndices extend="$si" hide="false" styleNumber="2"/>|<sortIndices copy="$si2"/></p>
     <p name="pn"><sequence name="n" from="1" to="3"/>|$n|<sequence extend="$n"/>|<sequence extend="$n" name="n2"/>|<sequence extend="$n" hide="false" styleNumber="2"/>|<sequence copy="$n2"/></p>
-    <p name="pu"><substitute name="u" type="text" match="b" replacement="a">b</substitute>|$u|<substitute extend="$u"/>|<substitute extend="$u" name="u2"/>|<substitute extend="$u" hide="false" styleNumber="2"/>|<substitute copy="$u2"/></p>
-    <p name="pt"><split name="t" splitBy="comma">a,b</split>|$t|<split extend="$t"/>|<split extend="$t" name="t2"/>|<split extend="$t" hide="false" styleNumber="2"/>|<split copy="$t2"/></p>
+    <p name="pu"><substitute name="u" type="text" match="b" replacement="a">b</substitute>|$u</p>
+    <p name="pu2"><substitute extend="$u"/>|<substitute extend="$u" name="u2"/>|<substitute extend="$u" hide="false" styleNumber="2"/>|<substitute copy="$u2"/></p>
+    <p name="pt"><split name="t" splitBy="comma">a,b</split></p>
+    <p name="pt2">$t|<split extend="$t"/>|<split extend="$t" name="t2"/>|<split extend="$t" hide="false" styleNumber="2"/>|<split copy="$t2"/></p>
     <p name="pi"><intersection name="i">$l1 $l2</intersection>|$i|<intersection extend="$i"/>|<intersection extend="$i" name="i2"/>|<intersection extend="$i" hide="false" styleNumber="2"/>|<intersection copy="$i2"/></p>
 expect:
     showsOf:
-        - { name: pk, shows: "a, b|a, b|a, b|a, b|a, b|a, b" }
+        - { name: pk, shows: "a, b|a, b" }
+        - { name: pk2, shows: "a, b|a, b|a, b|a, b" }
         - { name: po, shows: "1, 2|1, 2|1, 2|1, 2|1, 2|1, 2" }
         - { name: psi, shows: "2, 3, 1|2, 3, 1|2, 3, 1|2, 3, 1|2, 3, 1|2, 3, 1" }
         - { name: pn, shows: "1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3" }
-        - { name: pu, shows: "a|a|a|a|a|a" }
-        - { name: pt, shows: "a, b|a, b|a, b|a, b|a, b|a, b" }
+        - { name: pu, shows: "a|a" }
+        - { name: pu2, shows: "a|a|a|a" }
+        - { name: pt, shows: "a, b" }
+        - { name: pt2, shows: "a, b|a, b|a, b|a, b|a, b" }
         - { name: pi, shows: "(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)" }
 expectedFailures:
     cells:
         ref: "#4755, #4754, #4932"
-        reason: "an extend of a collect, a substitute or a split is refused"
+        reason: "an extend of a collect, a substitute or a split is refused, and a reference to a split shows nothing"
         fails:
-            - 'after the load: pk shows'
-            - 'after the load: pu shows'
-            - 'after the load: pt shows'
+            - 'after the load: pk2 shows'
+            - 'after the load: pu2 shows'
+            - 'after the load: pt2 shows'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" name=\"k2\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" hide=\"false\" styleNumber=\"2\"/>"'
@@ -3790,36 +3796,37 @@ principle: DIAGNOSTICS-1.1
 doenetML: |
     <number name="n">2</number><updateValue name="one" target="$n" newValue="1"/><updateValue name="two" target="$n" newValue="2"/>
     <repeat name="r" for="1 2" valueName="v"><sequence from="1" to="$v"/></repeat>
-    <p name="p0"><repeatForSequence name="x" length="$n" valueName="v"><text>a$v</text></repeatForSequence>|$r[$n]</p>
+    <p name="p0"><repeatForSequence name="x" length="$n" valueName="v"><text>a$v</text></repeatForSequence></p>
+    <p name="pr">$r[$n]</p>
     <p name="p1"><repeatForSequence extend="$x" length="3"/>|<repeatForSequence extend="$x"><text>z</text></repeatForSequence>|<sequence extend="$r[$n]" to="5"/>|after</p>
 expect: &a
-    showsOf: [{ name: p0, shows: "a1, a2|1, 2" }, { name: p1, shows: "⟦⟧|⟦⟧|⟦⟧|after" }]
+    showsOf: [{ name: p0, shows: "a1, a2" }, { name: pr, shows: "1, 2" }, { name: p1, shows: "⟦⟧|⟦⟧|⟦⟧|after" }]
     diagnostics: &d
         - { level: error, marks: '<repeatForSequence extend="$x" length="3"/>', quotes: [length, "$x"], code: doenet-e0056 }
         - { level: error, marks: <repeatForSequence extend="$x"><text>z</text></repeatForSequence>, quotes: ["$x"], code: doenet-e0057 }
         - { level: error, marks: '<sequence extend="$r[$n]" to="5"/>', quotes: [to, "$r[$n]"], code: doenet-e0056 }
 steps:
-    - { do: click, name: one, expect: { showsOf: [{ name: p0, shows: "a1|1" }, { name: p1, shows: "⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *d } }
-    - { do: reload, expect: { showsOf: [{ name: p0, shows: "a1|1" }, { name: p1, shows: "⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *d } }
+    - { do: click, name: one, expect: { showsOf: [{ name: p0, shows: "a1" }, { name: pr, shows: "1" }, { name: p1, shows: "⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *d } }
+    - { do: reload, expect: { showsOf: [{ name: p0, shows: "a1" }, { name: pr, shows: "1" }, { name: p1, shows: "⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *d } }
     - { do: click, name: two, expect: *a }
 expectedFailures:
     cells:
         ref: "#3794, #3811"
         reason: "an iteration picked by a value is refused"
         fails:
-            - 'after the load: p0 shows'
+            - 'after the load: pr shows'
             - 'after the load: no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after the load: unexpected error cells-unsupported at "$r[$n]"'
             - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
-            - 'after step 1 (click): p0 shows'
+            - 'after step 1 (click): pr shows'
             - 'after step 1 (click): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 1 (click): unexpected error cells-unsupported at "$r[$n]"'
             - 'after step 1 (click): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
-            - 'after step 2 (reload): p0 shows'
+            - 'after step 2 (reload): pr shows'
             - 'after step 2 (reload): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "$r[$n]"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
-            - 'after step 3 (click): p0 shows'
+            - 'after step 3 (click): pr shows'
             - 'after step 3 (click): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 3 (click): unexpected error cells-unsupported at "$r[$n]"'
             - 'after step 3 (click): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
@@ -3876,22 +3883,23 @@ doenetML: |
     <p>$ci</p>
     <choiceInput extend="$ci" name="e"/>
     <choiceInput extend="$ci" name="d" disabled/>
-    <p name="p">$ci.selectedIndex $ci.selectedValue|$e.selectedIndex $e.selectedValue|$d.selectedIndex $d.selectedValue|$ci.disabled $e.disabled $d.disabled</p>
-expect: { showsOf: [{ name: p, shows: "＿ ＿|＿ ＿|＿ ＿|false false true" }] }
+    <p name="p">$ci.selectedIndex $ci.selectedValue|$e.selectedIndex $e.selectedValue|$ci.disabled $e.disabled $d.disabled</p>
+    <p name="pd">$d.selectedIndex $d.selectedValue</p>
+expect: { showsOf: [{ name: p, shows: "＿ ＿|＿ ＿|false false true" }, { name: pd, shows: "＿ ＿" }] }
 steps:
-    - { do: choose, name: e, index: 2, expect: { showsOf: [{ name: p, shows: "2 b|2 b|2 b|false false true" }] } }
-    - { do: reload, expect: { showsOf: [{ name: p, shows: "2 b|2 b|2 b|false false true" }] } }
-    - { do: choose, name: d, text: a, expect: { showsOf: [{ name: p, shows: "2 b|2 b|2 b|false false true" }] } }
-    - { do: choose, name: ci, text: a, expect: { showsOf: [{ name: p, shows: "1 a|1 a|1 a|false false true" }] } }
+    - { do: choose, name: e, index: 2, expect: { showsOf: [{ name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
+    - { do: choose, name: d, text: a, expect: { showsOf: [{ name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
+    - { do: choose, name: ci, text: a, expect: { showsOf: [{ name: p, shows: "1 a|1 a|false false true" }, { name: pd, shows: "1 a" }] } }
 expectedFailures:
     cells:
         ref: "#4989"
         reason: "the disabled extend doesn't share the selection"
         fails:
-            - 'after step 1 (choose): p shows'
-            - 'after step 2 (reload): p shows'
-            - 'after step 3 (choose): p shows'
-            - 'after step 4 (choose): p shows'
+            - 'after step 1 (choose): pd shows'
+            - 'after step 2 (reload): pd shows'
+            - 'after step 3 (choose): pd shows'
+            - 'after step 4 (choose): pd shows'
 ```
 
 ```yaml case

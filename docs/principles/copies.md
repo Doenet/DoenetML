@@ -5010,9 +5010,10 @@ doenetML: |
         <repeat name="r" for="1 2"><sequence from="1" to="3"/><text>a</text></repeat>
         <sequence name="s" from="1" to="3"/><number name="k">1</number><point name="P">(1,2,3)</point>
     </setup>
-    <p name="p"><sequence extend="$rs[$k]"/>|<sequence extend="$rs[$k]" to="5"/>|<sequence extend="$r[1]" to="5"/>|<sequence extend="$P.xs" to="5"/>|<sequence copy="$P.xs"/>|<sequence extend="$s[1]"/>|<sequence copy="$P.xs[2]"/>|<sampleRandomNumbers extend="$rs[$k]"/>|after</p>
+    <p name="p"><sequence extend="$rs[$k]"/>|<sequence extend="$rs[$k]" to="5"/></p>
+    <p name="q"><sequence extend="$r[1]" to="5"/>|<sequence extend="$P.xs" to="5"/>|<sequence copy="$P.xs"/>|<sequence extend="$s[1]"/>|<sequence copy="$P.xs[2]"/>|<sampleRandomNumbers extend="$rs[$k]"/>|after</p>
 expect:
-    showsOf: [{ name: p, shows: "1, 2, 3|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
+    showsOf: [{ name: p, shows: "1, 2, 3|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
     diagnostics:
         - { level: error, marks: '<sequence extend="$rs[$k]" to="5"/>', quotes: [to, "$rs[$k]"], code: doenet-e0056 }
         - { level: error, marks: '<sequence extend="$r[1]" to="5"/>', quotes: [<sequence>, "$r[1]"], code: doenet-e0071 }
@@ -5030,6 +5031,25 @@ expectedFailures:
             - 'after the load: no error at "<sequence extend=\"$rs[$k]\" to=\"5\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$rs[$k]\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$rs[$k]\" to=\"5\"/>"'
+```
+
+```yaml case
+name: a sequence made from an iteration picked by a written number past the end is a blank, with a warning
+principle: [REFERENCES-1.1, DIAGNOSTICS-2.2]
+doenetML: |
+    <setup><number name="n">5</number><repeat name="rs" for="1 2"><sequence from="1" to="3"/></repeat></setup>
+    <p name="p"><sequence extend="$rs[$n]"/>|after</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|after" }]
+    diagnostics: [{ level: warning, marks: '<sequence extend="$rs[$n]"/>', code: doenet-w0181 }]
+expectedFailures:
+    cells:
+        ref: "#3811, #3794"
+        reason: "an iteration picked by a value is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "<sequence extend=\"$rs[$n]\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$rs[$n]\"/>"'
 ```
 
 ```yaml case

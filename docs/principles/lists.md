@@ -11446,15 +11446,18 @@ doenetML: |
     <p><boolean name="e1" extend="$bl[1]"/> <boolean name="e2" copy="$bl[1]"/> <boolean name="e3" extend="$bl[2]"/> <boolean name="e4" copy="$bl[2]"/> <boolean name="e5" extend="$gl[1]"/> <boolean name="e6" copy="$gl[1]"/> <math name="m5" extend="$gm[1]"/> <math name="m6" copy="$gm[1]"/></p>
     <p><boolean name="e7" extend="$c[1]"/> <boolean name="e8" extend="$c[2]"/> <boolean name="e9" extend="$c0[1]"/> <boolean name="e11" extend="$c0[2]"/> <boolean name="e10" extend="$s[2]"/> <boolean name="e13" extend="$s[1]"/> <boolean name="e12" extend="$bl2[1]"/></p>
     <p name="b">$bl[1].fixed $bl[2].fixed $gl[1].fixed</p>
-    <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $m5.fixed $m6.fixed</p>
+    <p name="p">$e1.fixed $e2.fixed</p>
+    <p name="r">$e3.fixed $e4.fixed $e5.fixed $m5.fixed</p>
+    <p name="t">$e6.fixed $m6.fixed</p>
     <p name="q">$e7.fixed $e8.fixed $e9.fixed $e11.fixed $e10.fixed $e13.fixed $e12.fixed</p>
-expect: { showsOf: [{ name: b, shows: "true false true" }, { name: p, shows: "true true false false true false true false" }, { name: q, shows: "true false true false true false true" }] }
+expect: { showsOf: [{ name: b, shows: "true false true" }, { name: p, shows: "true true" }, { name: r, shows: "false false true true" }, { name: t, shows: "false false" }, { name: q, shows: "true false true false true false true" }] }
 expectedFailures:
     cells:
         ref: "#3844, #4995"
         reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is, and a copy of an entry is fixed by the group the list sits in"
         fails:
             - 'after the load: p shows'
+            - 'after the load: t shows'
             - 'after the load: q shows'
 ```
 

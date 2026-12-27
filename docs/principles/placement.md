@@ -539,13 +539,18 @@ name: an extend of a module that sets nothing, or an attribute the module doesn'
 principle: [REFERENCES-1.9, DIAGNOSTICS-2.8]
 doenetML: |
     <module name="m"><moduleAttributes><text name="item">a</text></moduleAttributes><p name="p">$item</p></module>
-    <module extend="$m" name="e"/>
-    <module extend="$m" name="f" item="b"/>
-    <module extend="$m" name="g" Item="c"/>
-    <module extend="$m" name="h" displayDigits="3"/>
+    <section name="se"><module extend="$m" name="e"/></section>
+    <section name="sf"><module extend="$m" name="f" item="b"/></section>
+    <section name="sg"><module extend="$m" name="g" Item="c"/></section>
+    <section name="sh"><module extend="$m" name="h" displayDigits="3"/></section>
     <p name="q">$e.p.text|$h.p.text|after</p>
 expect:
-    shows: "a a ⟦⟧ ⟦⟧ a ⟦⟧ a|a|after"
+    showsOf:
+        - { name: se, shows: "a" }
+        - { name: sf, shows: "⟦⟧" }
+        - { name: sg, shows: "⟦⟧" }
+        - { name: sh, shows: "a ⟦⟧" }
+        - { name: q, shows: "a|a|after" }
     diagnostics:
         - { level: error, marks: '<module extend="$m" name="f" item="b"/>', quotes: [item, "$m"], code: doenet-e0060 }
         - { level: error, marks: '<module extend="$m" name="g" Item="c"/>', quotes: ["$m"], code: doenet-e0060 }
@@ -555,7 +560,8 @@ expectedFailures:
         ref: "#4991, #4730"
         reason: "the attribute in another letter case is undeclared, the undeclared one is no error, and the message has the name without its $"
         fails:
-            - 'after the load: shows'
+            - 'after the load: sg shows'
+            - 'after the load: sh shows'
             - 'after the load: no error at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
             - 'after the load: no error at "<module extend=\"$m\" name=\"g\" Item=\"c\"/>"'
             - 'after the load: no error at "displayDigits=\"3\""'
@@ -565,7 +571,7 @@ expectedFailures:
         ref: "#2825"
         reason: "an undeclared attribute has no error box"
         fails:
-            - 'after the load: shows'
+            - 'after the load: sh shows'
 ```
 
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown

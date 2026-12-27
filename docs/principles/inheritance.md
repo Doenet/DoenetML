@@ -4688,14 +4688,17 @@ doenetML: |
     <setup><sequence name="s" length="2"/><sequence name="sf" length="2" fixed="false"/></setup>
     <p><number extend="$s[1]" name="e"/> <number copy="$s[1]" name="c"/> <number copy="$e" name="ce"/> <number extend="$sf[1]" name="ef"/></p>
     <p><repeatForSequence name="r" length="1" valueName="i"><number extend="$i" name="ei"/> <number copy="$i" name="ci"/></repeatForSequence></p>
-    <p name="p">$e.fixed $c.fixed $ce.fixed $ef.fixed|$r[1].ei.fixed $r[1].ci.fixed</p>
-expect: { showsOf: [{ name: p, shows: "true false false false|true false" }] }
+    <p name="p">$e.fixed $c.fixed $ef.fixed|$r[1].ci.fixed</p>
+    <p name="q">$ce.fixed</p>
+    <p name="t">$r[1].ei.fixed</p>
+expect: { showsOf: [{ name: p, shows: "true false false|false" }, { name: q, shows: "false" }, { name: t, shows: "true" }] }
 expectedFailures:
     cells:
-        ref: "#4999, #3799"
-        reason: "an extend of a repeat's value isn't fixed, and one of an entry of a sequence written unfixed is"
+        ref: "#4999, #3803"
+        reason: "an extend of a repeat's value isn't fixed, and a copy of an extend of a sequence's entry is"
         fails:
-            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: t shows'
 ```
 
 ### INHERITANCE-1.15: a reader's style overrides win over the author's palette and style definitions, and a change to them shows at once
@@ -5484,14 +5487,15 @@ doenetML: |
     <section extend="$s" fixed="false" name="s2"/>
     <section copy="$s" fixed="false" name="s3"/>
     <section extend="$s" fixed name="s4"/>
-    <p name="p">$s.i.fixed $s2.i.fixed $s3.i.fixed $s4.i.fixed|$s.j.fixed $s2.j.fixed $s3.j.fixed $s4.j.fixed</p>
-expect: { showsOf: [{ name: p, shows: "true true true true|false false false true" }] }
+    <p name="p">$s.i.fixed $s2.i.fixed $s4.i.fixed|$s.j.fixed $s2.j.fixed $s3.j.fixed $s4.j.fixed</p>
+    <p name="p3">$s3.i.fixed</p>
+expect: { showsOf: [{ name: p, shows: "true true true|false false false true" }, { name: p3, shows: "true" }] }
 expectedFailures:
     cells:
         ref: "#4996"
         reason: "an extend of a fixed math in a section's copy that writes false isn't fixed"
         fails:
-            - 'after the load: p shows'
+            - 'after the load: p3 shows'
 ```
 
 ```yaml case
@@ -6367,25 +6371,31 @@ doenetML: |
     <group fixed><math copy="$m" name="go0"/><boolean copy="$b" name="go1"/><point copy="$P" name="go2"/><list copy="$ml" name="go3"/><math copy="$ml[1]" name="go4"/><point copy="$pl[1]" name="go5"/><text copy="$m" name="go6"/><math copy="$n" name="go7"/><text copy="$ml[1]" name="go8"/><math copy="$mf" name="gf0"/><boolean copy="$bf" name="gf1"/><point copy="$Pf" name="gf2"/><list copy="$mlf" name="gf3"/><math copy="$mlf[1]" name="gf4"/><point copy="$plf[1]" name="gf5"/><text copy="$mf" name="gf6"/><math copy="$nf" name="gf7"/><text copy="$mlf[1]" name="gf8"/><math copy="$mu" name="gu0"/><boolean copy="$bu" name="gu1"/><point copy="$Pu" name="gu2"/><list copy="$mlu" name="gu3"/><math copy="$mlu[1]" name="gu4"/><point copy="$plu[1]" name="gu5"/><text copy="$mu" name="gu6"/><math copy="$nu" name="gu7"/><text copy="$mlu[1]" name="gu8"/></group>
     <graph fixed><math copy="$m" name="ho0"/><point copy="$P" name="ho2"/><math copy="$ml[1]" name="ho4"/><point copy="$pl[1]" name="ho5"/><text copy="$m" name="ho6"/><math copy="$n" name="ho7"/><text copy="$ml[1]" name="ho8"/><math copy="$mf" name="hf0"/><point copy="$Pf" name="hf2"/><math copy="$mlf[1]" name="hf4"/><point copy="$plf[1]" name="hf5"/><text copy="$mf" name="hf6"/><math copy="$nf" name="hf7"/><text copy="$mlf[1]" name="hf8"/><math copy="$mu" name="hu0"/><point copy="$Pu" name="hu2"/><math copy="$mlu[1]" name="hu4"/><point copy="$plu[1]" name="hu5"/><text copy="$mu" name="hu6"/><math copy="$nu" name="hu7"/><text copy="$mlu[1]" name="hu8"/></graph>
     <p name="vn">$no0.fixed $no1.fixed $no2.fixed $no3.fixed $no4.fixed $no5.fixed $no6.fixed $no7.fixed $no8.fixed|$nf0.fixed $nf1.fixed $nf2.fixed $nf3.fixed $nf4.fixed $nf5.fixed $nf6.fixed $nf7.fixed $nf8.fixed|$nu0.fixed $nu1.fixed $nu2.fixed $nu3.fixed $nu4.fixed $nu5.fixed $nu6.fixed $nu7.fixed $nu8.fixed</p>
-    <p name="vp">$po0.fixed $po1.fixed $po2.fixed $po3.fixed $po4.fixed $po5.fixed $po6.fixed $po7.fixed $po8.fixed|$pf0.fixed $pf1.fixed $pf2.fixed $pf3.fixed $pf4.fixed $pf5.fixed $pf6.fixed $pf7.fixed $pf8.fixed|$pu0.fixed $pu1.fixed $pu2.fixed $pu3.fixed $pu4.fixed $pu5.fixed $pu6.fixed $pu7.fixed $pu8.fixed</p>
+    <p name="vpe">$po4.fixed $po5.fixed $po8.fixed</p>
+    <p name="vp">$po0.fixed $po1.fixed $po2.fixed $po3.fixed $po6.fixed $po7.fixed|$pf0.fixed $pf1.fixed $pf2.fixed $pf3.fixed $pf4.fixed $pf5.fixed $pf6.fixed $pf7.fixed $pf8.fixed|$pu0.fixed $pu1.fixed $pu2.fixed $pu3.fixed $pu4.fixed $pu5.fixed $pu6.fixed $pu7.fixed $pu8.fixed</p>
     <p name="vu">$uo0.fixed $uo1.fixed $uo2.fixed $uo3.fixed $uo4.fixed $uo5.fixed $uo6.fixed $uo7.fixed $uo8.fixed|$uf0.fixed $uf1.fixed $uf2.fixed $uf3.fixed $uf4.fixed $uf5.fixed $uf6.fixed $uf7.fixed $uf8.fixed|$uu0.fixed $uu1.fixed $uu2.fixed $uu3.fixed $uu4.fixed $uu5.fixed $uu6.fixed $uu7.fixed $uu8.fixed</p>
-    <p name="vg">$go0.fixed $go1.fixed $go2.fixed $go3.fixed $go4.fixed $go5.fixed $go6.fixed $go7.fixed $go8.fixed|$gf0.fixed $gf1.fixed $gf2.fixed $gf3.fixed $gf4.fixed $gf5.fixed $gf6.fixed $gf7.fixed $gf8.fixed|$gu0.fixed $gu1.fixed $gu2.fixed $gu3.fixed $gu4.fixed $gu5.fixed $gu6.fixed $gu7.fixed $gu8.fixed</p>
-    <p name="vh">$ho0.fixed $ho2.fixed $ho4.fixed $ho5.fixed $ho6.fixed $ho7.fixed $ho8.fixed|$hf0.fixed $hf2.fixed $hf4.fixed $hf5.fixed $hf6.fixed $hf7.fixed $hf8.fixed|$hu0.fixed $hu2.fixed $hu4.fixed $hu5.fixed $hu6.fixed $hu7.fixed $hu8.fixed</p>
+    <p name="vge">$go4.fixed $go5.fixed $go8.fixed</p>
+    <p name="vg">$go0.fixed $go1.fixed $go2.fixed $go3.fixed $go6.fixed $go7.fixed|$gf0.fixed $gf1.fixed $gf2.fixed $gf3.fixed $gf4.fixed $gf5.fixed $gf6.fixed $gf7.fixed $gf8.fixed|$gu0.fixed $gu1.fixed $gu2.fixed $gu3.fixed $gu4.fixed $gu5.fixed $gu6.fixed $gu7.fixed $gu8.fixed</p>
+    <p name="vhe">$ho4.fixed $ho5.fixed $ho8.fixed</p>
+    <p name="vh">$ho0.fixed $ho2.fixed $ho6.fixed $ho7.fixed|$hf0.fixed $hf2.fixed $hf4.fixed $hf5.fixed $hf6.fixed $hf7.fixed $hf8.fixed|$hu0.fixed $hu2.fixed $hu4.fixed $hu5.fixed $hu6.fixed $hu7.fixed $hu8.fixed</p>
 expect:
     showsOf:
         - { name: vn, shows: "false false false false false false false false false|true true true true true true true true true|false false false false false false false false false" }
-        - { name: vp, shows: "true true true true true true true true true|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vpe, shows: "true true true" }
+        - { name: vp, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
         - { name: vu, shows: "false false false false false false false false false|true true true true true true true true true|false false false false false false false false false" }
-        - { name: vg, shows: "true true true true true true true true true|true true true true true true true true true|false false false false false false false false false" }
-        - { name: vh, shows: "true true true true true true true|true true true true true true true|false false false false false false false" }
+        - { name: vge, shows: "true true true" }
+        - { name: vg, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vhe, shows: "true true true" }
+        - { name: vh, shows: "true true true true|true true true true true true true|false false false false false false false" }
 expectedFailures:
     cells:
         ref: "#4995"
         reason: "a copy of an entry isn't fixed by where it sits"
         fails:
-            - 'after the load: vp shows'
-            - 'after the load: vg shows'
-            - 'after the load: vh shows'
+            - 'after the load: vpe shows'
+            - 'after the load: vge shows'
+            - 'after the load: vhe shows'
 ```
 
 ```yaml case
@@ -6460,28 +6470,38 @@ doenetML: |
     <p fixed="false"><math copy="$m.value" name="uo0"/><math copy="$P.x" name="uo1"/><text copy="$m.value" name="uo2"/><math copy="$mf.value" name="uf0"/><math copy="$Pf.x" name="uf1"/><text copy="$mf.value" name="uf2"/><math copy="$mu.value" name="uu0"/><math copy="$Pu.x" name="uu1"/><text copy="$mu.value" name="uu2"/></p>
     <group fixed><math copy="$m.value" name="go0"/><math copy="$P.x" name="go1"/><text copy="$m.value" name="go2"/><math copy="$mf.value" name="gf0"/><math copy="$Pf.x" name="gf1"/><text copy="$mf.value" name="gf2"/><math copy="$mu.value" name="gu0"/><math copy="$Pu.x" name="gu1"/><text copy="$mu.value" name="gu2"/></group>
     <graph fixed><math copy="$m.value" name="ho0"/><math copy="$P.x" name="ho1"/><text copy="$m.value" name="ho2"/><math copy="$mf.value" name="hf0"/><math copy="$Pf.x" name="hf1"/><text copy="$mf.value" name="hf2"/><math copy="$mu.value" name="hu0"/><math copy="$Pu.x" name="hu1"/><text copy="$mu.value" name="hu2"/></graph>
-    <p name="vn">$no0.fixed $no1.fixed $no2.fixed|$nf0.fixed $nf1.fixed $nf2.fixed|$nu0.fixed $nu1.fixed $nu2.fixed</p>
-    <p name="vp">$po0.fixed $po1.fixed $po2.fixed|$pf0.fixed $pf1.fixed $pf2.fixed|$pu0.fixed $pu1.fixed $pu2.fixed</p>
-    <p name="vu">$uo0.fixed $uo1.fixed $uo2.fixed|$uf0.fixed $uf1.fixed $uf2.fixed|$uu0.fixed $uu1.fixed $uu2.fixed</p>
-    <p name="vg">$go0.fixed $go1.fixed $go2.fixed|$gf0.fixed $gf1.fixed $gf2.fixed|$gu0.fixed $gu1.fixed $gu2.fixed</p>
-    <p name="vh">$ho0.fixed $ho1.fixed $ho2.fixed|$hf0.fixed $hf1.fixed $hf2.fixed|$hu0.fixed $hu1.fixed $hu2.fixed</p>
+    <p name="vn">$no0.fixed $no1.fixed $no2.fixed|$nu0.fixed $nu1.fixed $nu2.fixed</p>
+    <p name="vn2">$nf0.fixed $nf1.fixed $nf2.fixed</p>
+    <p name="vp">$po0.fixed $po1.fixed $po2.fixed|$pf0.fixed $pf1.fixed $pf2.fixed</p>
+    <p name="vp2">$pu0.fixed $pu1.fixed $pu2.fixed</p>
+    <p name="vu">$uo0.fixed $uo1.fixed $uo2.fixed|$uu0.fixed $uu1.fixed $uu2.fixed</p>
+    <p name="vu2">$uf0.fixed $uf1.fixed $uf2.fixed</p>
+    <p name="vg">$go0.fixed $go1.fixed $go2.fixed|$gf0.fixed $gf1.fixed $gf2.fixed</p>
+    <p name="vg2">$gu0.fixed $gu1.fixed $gu2.fixed</p>
+    <p name="vh">$ho0.fixed $ho1.fixed $ho2.fixed|$hf0.fixed $hf1.fixed $hf2.fixed</p>
+    <p name="vh2">$hu0.fixed $hu1.fixed $hu2.fixed</p>
 expect:
     showsOf:
-        - { name: vn, shows: "false false false|false false false|false false false" }
-        - { name: vp, shows: "true true true|true true true|true true true" }
-        - { name: vu, shows: "false false false|false false false|false false false" }
-        - { name: vg, shows: "true true true|true true true|true true true" }
-        - { name: vh, shows: "true true true|true true true|true true true" }
+        - { name: vn, shows: "false false false|false false false" }
+        - { name: vn2, shows: "false false false" }
+        - { name: vp, shows: "true true true|true true true" }
+        - { name: vp2, shows: "true true true" }
+        - { name: vu, shows: "false false false|false false false" }
+        - { name: vu2, shows: "false false false" }
+        - { name: vg, shows: "true true true|true true true" }
+        - { name: vg2, shows: "true true true" }
+        - { name: vh, shows: "true true true|true true true" }
+        - { name: vh2, shows: "true true true" }
 expectedFailures:
     cells:
         ref: "#4994"
         reason: "a copy of a property takes the fixed written on its source"
         fails:
-            - 'after the load: vn shows'
-            - 'after the load: vp shows'
-            - 'after the load: vu shows'
-            - 'after the load: vg shows'
-            - 'after the load: vh shows'
+            - 'after the load: vn2 shows'
+            - 'after the load: vp2 shows'
+            - 'after the load: vu2 shows'
+            - 'after the load: vg2 shows'
+            - 'after the load: vh2 shows'
 ```
 
 ```yaml case
@@ -6494,25 +6514,31 @@ doenetML: |
     <group fixLocation><math copy="$m" name="go0"/><boolean copy="$b" name="go1"/><point copy="$P" name="go2"/><list copy="$ml" name="go3"/><math copy="$ml[1]" name="go4"/><point copy="$pl[1]" name="go5"/><text copy="$m" name="go6"/><math copy="$n" name="go7"/><text copy="$ml[1]" name="go8"/><math copy="$mf" name="gf0"/><boolean copy="$bf" name="gf1"/><point copy="$Pf" name="gf2"/><list copy="$mlf" name="gf3"/><math copy="$mlf[1]" name="gf4"/><point copy="$plf[1]" name="gf5"/><text copy="$mf" name="gf6"/><math copy="$nf" name="gf7"/><text copy="$mlf[1]" name="gf8"/><math copy="$mu" name="gu0"/><boolean copy="$bu" name="gu1"/><point copy="$Pu" name="gu2"/><list copy="$mlu" name="gu3"/><math copy="$mlu[1]" name="gu4"/><point copy="$plu[1]" name="gu5"/><text copy="$mu" name="gu6"/><math copy="$nu" name="gu7"/><text copy="$mlu[1]" name="gu8"/></group>
     <graph fixLocation><math copy="$m" name="ho0"/><point copy="$P" name="ho2"/><math copy="$ml[1]" name="ho4"/><point copy="$pl[1]" name="ho5"/><text copy="$m" name="ho6"/><math copy="$n" name="ho7"/><text copy="$ml[1]" name="ho8"/><math copy="$mf" name="hf0"/><point copy="$Pf" name="hf2"/><math copy="$mlf[1]" name="hf4"/><point copy="$plf[1]" name="hf5"/><text copy="$mf" name="hf6"/><math copy="$nf" name="hf7"/><text copy="$mlf[1]" name="hf8"/><math copy="$mu" name="hu0"/><point copy="$Pu" name="hu2"/><math copy="$mlu[1]" name="hu4"/><point copy="$plu[1]" name="hu5"/><text copy="$mu" name="hu6"/><math copy="$nu" name="hu7"/><text copy="$mlu[1]" name="hu8"/></graph>
     <p name="vn">$no0.fixLocation $no1.fixLocation $no2.fixLocation $no3.fixLocation $no4.fixLocation $no5.fixLocation $no6.fixLocation $no7.fixLocation $no8.fixLocation|$nf0.fixLocation $nf1.fixLocation $nf2.fixLocation $nf3.fixLocation $nf4.fixLocation $nf5.fixLocation $nf6.fixLocation $nf7.fixLocation $nf8.fixLocation|$nu0.fixLocation $nu1.fixLocation $nu2.fixLocation $nu3.fixLocation $nu4.fixLocation $nu5.fixLocation $nu6.fixLocation $nu7.fixLocation $nu8.fixLocation</p>
-    <p name="vp">$po0.fixLocation $po1.fixLocation $po2.fixLocation $po3.fixLocation $po4.fixLocation $po5.fixLocation $po6.fixLocation $po7.fixLocation $po8.fixLocation|$pf0.fixLocation $pf1.fixLocation $pf2.fixLocation $pf3.fixLocation $pf4.fixLocation $pf5.fixLocation $pf6.fixLocation $pf7.fixLocation $pf8.fixLocation|$pu0.fixLocation $pu1.fixLocation $pu2.fixLocation $pu3.fixLocation $pu4.fixLocation $pu5.fixLocation $pu6.fixLocation $pu7.fixLocation $pu8.fixLocation</p>
+    <p name="vpe">$po4.fixLocation $po5.fixLocation $po8.fixLocation</p>
+    <p name="vp">$po0.fixLocation $po1.fixLocation $po2.fixLocation $po3.fixLocation $po6.fixLocation $po7.fixLocation|$pf0.fixLocation $pf1.fixLocation $pf2.fixLocation $pf3.fixLocation $pf4.fixLocation $pf5.fixLocation $pf6.fixLocation $pf7.fixLocation $pf8.fixLocation|$pu0.fixLocation $pu1.fixLocation $pu2.fixLocation $pu3.fixLocation $pu4.fixLocation $pu5.fixLocation $pu6.fixLocation $pu7.fixLocation $pu8.fixLocation</p>
     <p name="vu">$uo0.fixLocation $uo1.fixLocation $uo2.fixLocation $uo3.fixLocation $uo4.fixLocation $uo5.fixLocation $uo6.fixLocation $uo7.fixLocation $uo8.fixLocation|$uf0.fixLocation $uf1.fixLocation $uf2.fixLocation $uf3.fixLocation $uf4.fixLocation $uf5.fixLocation $uf6.fixLocation $uf7.fixLocation $uf8.fixLocation|$uu0.fixLocation $uu1.fixLocation $uu2.fixLocation $uu3.fixLocation $uu4.fixLocation $uu5.fixLocation $uu6.fixLocation $uu7.fixLocation $uu8.fixLocation</p>
-    <p name="vg">$go0.fixLocation $go1.fixLocation $go2.fixLocation $go3.fixLocation $go4.fixLocation $go5.fixLocation $go6.fixLocation $go7.fixLocation $go8.fixLocation|$gf0.fixLocation $gf1.fixLocation $gf2.fixLocation $gf3.fixLocation $gf4.fixLocation $gf5.fixLocation $gf6.fixLocation $gf7.fixLocation $gf8.fixLocation|$gu0.fixLocation $gu1.fixLocation $gu2.fixLocation $gu3.fixLocation $gu4.fixLocation $gu5.fixLocation $gu6.fixLocation $gu7.fixLocation $gu8.fixLocation</p>
-    <p name="vh">$ho0.fixLocation $ho2.fixLocation $ho4.fixLocation $ho5.fixLocation $ho6.fixLocation $ho7.fixLocation $ho8.fixLocation|$hf0.fixLocation $hf2.fixLocation $hf4.fixLocation $hf5.fixLocation $hf6.fixLocation $hf7.fixLocation $hf8.fixLocation|$hu0.fixLocation $hu2.fixLocation $hu4.fixLocation $hu5.fixLocation $hu6.fixLocation $hu7.fixLocation $hu8.fixLocation</p>
+    <p name="vge">$go4.fixLocation $go5.fixLocation $go8.fixLocation</p>
+    <p name="vg">$go0.fixLocation $go1.fixLocation $go2.fixLocation $go3.fixLocation $go6.fixLocation $go7.fixLocation|$gf0.fixLocation $gf1.fixLocation $gf2.fixLocation $gf3.fixLocation $gf4.fixLocation $gf5.fixLocation $gf6.fixLocation $gf7.fixLocation $gf8.fixLocation|$gu0.fixLocation $gu1.fixLocation $gu2.fixLocation $gu3.fixLocation $gu4.fixLocation $gu5.fixLocation $gu6.fixLocation $gu7.fixLocation $gu8.fixLocation</p>
+    <p name="vhe">$ho4.fixLocation $ho5.fixLocation $ho8.fixLocation</p>
+    <p name="vh">$ho0.fixLocation $ho2.fixLocation $ho6.fixLocation $ho7.fixLocation|$hf0.fixLocation $hf2.fixLocation $hf4.fixLocation $hf5.fixLocation $hf6.fixLocation $hf7.fixLocation $hf8.fixLocation|$hu0.fixLocation $hu2.fixLocation $hu4.fixLocation $hu5.fixLocation $hu6.fixLocation $hu7.fixLocation $hu8.fixLocation</p>
 expect:
     showsOf:
         - { name: vn, shows: "false false false false false false false false false|true true true true true true true true true|false false false false false false false false false" }
-        - { name: vp, shows: "true true true true true true true true true|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vpe, shows: "true true true" }
+        - { name: vp, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
         - { name: vu, shows: "false false false false false false false false false|true true true true true true true true true|false false false false false false false false false" }
-        - { name: vg, shows: "true true true true true true true true true|true true true true true true true true true|false false false false false false false false false" }
-        - { name: vh, shows: "true true true true true true true|true true true true true true true|false false false false false false false" }
+        - { name: vge, shows: "true true true" }
+        - { name: vg, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vhe, shows: "true true true" }
+        - { name: vh, shows: "true true true true|true true true true true true true|false false false false false false false" }
 expectedFailures:
     cells:
         ref: "#4995"
         reason: "a copy of an entry isn't fixed in place by where it sits"
         fails:
-            - 'after the load: vp shows'
-            - 'after the load: vg shows'
-            - 'after the load: vh shows'
+            - 'after the load: vpe shows'
+            - 'after the load: vge shows'
+            - 'after the load: vhe shows'
 ```
 
 ```yaml case
@@ -6587,28 +6613,38 @@ doenetML: |
     <p fixLocation="false"><math copy="$m.value" name="uo0"/><math copy="$P.x" name="uo1"/><text copy="$m.value" name="uo2"/><math copy="$mf.value" name="uf0"/><math copy="$Pf.x" name="uf1"/><text copy="$mf.value" name="uf2"/><math copy="$mu.value" name="uu0"/><math copy="$Pu.x" name="uu1"/><text copy="$mu.value" name="uu2"/></p>
     <group fixLocation><math copy="$m.value" name="go0"/><math copy="$P.x" name="go1"/><text copy="$m.value" name="go2"/><math copy="$mf.value" name="gf0"/><math copy="$Pf.x" name="gf1"/><text copy="$mf.value" name="gf2"/><math copy="$mu.value" name="gu0"/><math copy="$Pu.x" name="gu1"/><text copy="$mu.value" name="gu2"/></group>
     <graph fixLocation><math copy="$m.value" name="ho0"/><math copy="$P.x" name="ho1"/><text copy="$m.value" name="ho2"/><math copy="$mf.value" name="hf0"/><math copy="$Pf.x" name="hf1"/><text copy="$mf.value" name="hf2"/><math copy="$mu.value" name="hu0"/><math copy="$Pu.x" name="hu1"/><text copy="$mu.value" name="hu2"/></graph>
-    <p name="vn">$no0.fixLocation $no1.fixLocation $no2.fixLocation|$nf0.fixLocation $nf1.fixLocation $nf2.fixLocation|$nu0.fixLocation $nu1.fixLocation $nu2.fixLocation</p>
-    <p name="vp">$po0.fixLocation $po1.fixLocation $po2.fixLocation|$pf0.fixLocation $pf1.fixLocation $pf2.fixLocation|$pu0.fixLocation $pu1.fixLocation $pu2.fixLocation</p>
-    <p name="vu">$uo0.fixLocation $uo1.fixLocation $uo2.fixLocation|$uf0.fixLocation $uf1.fixLocation $uf2.fixLocation|$uu0.fixLocation $uu1.fixLocation $uu2.fixLocation</p>
-    <p name="vg">$go0.fixLocation $go1.fixLocation $go2.fixLocation|$gf0.fixLocation $gf1.fixLocation $gf2.fixLocation|$gu0.fixLocation $gu1.fixLocation $gu2.fixLocation</p>
-    <p name="vh">$ho0.fixLocation $ho1.fixLocation $ho2.fixLocation|$hf0.fixLocation $hf1.fixLocation $hf2.fixLocation|$hu0.fixLocation $hu1.fixLocation $hu2.fixLocation</p>
+    <p name="vn">$no0.fixLocation $no1.fixLocation $no2.fixLocation|$nu0.fixLocation $nu1.fixLocation $nu2.fixLocation</p>
+    <p name="vn2">$nf0.fixLocation $nf1.fixLocation $nf2.fixLocation</p>
+    <p name="vp">$po0.fixLocation $po1.fixLocation $po2.fixLocation|$pf0.fixLocation $pf1.fixLocation $pf2.fixLocation</p>
+    <p name="vp2">$pu0.fixLocation $pu1.fixLocation $pu2.fixLocation</p>
+    <p name="vu">$uo0.fixLocation $uo1.fixLocation $uo2.fixLocation|$uu0.fixLocation $uu1.fixLocation $uu2.fixLocation</p>
+    <p name="vu2">$uf0.fixLocation $uf1.fixLocation $uf2.fixLocation</p>
+    <p name="vg">$go0.fixLocation $go1.fixLocation $go2.fixLocation|$gf0.fixLocation $gf1.fixLocation $gf2.fixLocation</p>
+    <p name="vg2">$gu0.fixLocation $gu1.fixLocation $gu2.fixLocation</p>
+    <p name="vh">$ho0.fixLocation $ho1.fixLocation $ho2.fixLocation|$hf0.fixLocation $hf1.fixLocation $hf2.fixLocation</p>
+    <p name="vh2">$hu0.fixLocation $hu1.fixLocation $hu2.fixLocation</p>
 expect:
     showsOf:
-        - { name: vn, shows: "false false false|false false false|false false false" }
-        - { name: vp, shows: "true true true|true true true|true true true" }
-        - { name: vu, shows: "false false false|false false false|false false false" }
-        - { name: vg, shows: "true true true|true true true|true true true" }
-        - { name: vh, shows: "true true true|true true true|true true true" }
+        - { name: vn, shows: "false false false|false false false" }
+        - { name: vn2, shows: "false false false" }
+        - { name: vp, shows: "true true true|true true true" }
+        - { name: vp2, shows: "true true true" }
+        - { name: vu, shows: "false false false|false false false" }
+        - { name: vu2, shows: "false false false" }
+        - { name: vg, shows: "true true true|true true true" }
+        - { name: vg2, shows: "true true true" }
+        - { name: vh, shows: "true true true|true true true" }
+        - { name: vh2, shows: "true true true" }
 expectedFailures:
     cells:
         ref: "#4994"
         reason: "a copy of a property takes the fixLocation written on its source"
         fails:
-            - 'after the load: vn shows'
-            - 'after the load: vp shows'
-            - 'after the load: vu shows'
-            - 'after the load: vg shows'
-            - 'after the load: vh shows'
+            - 'after the load: vn2 shows'
+            - 'after the load: vp2 shows'
+            - 'after the load: vu2 shows'
+            - 'after the load: vg2 shows'
+            - 'after the load: vh2 shows'
 ```
 
 ```yaml case
@@ -6643,18 +6679,19 @@ doenetML: |
     <p fixed><math name="m3">x</math> <math copy="$m" name="d"/> <math copy="$m4" name="d4"/></p> <p fixed="false"><math copy="$m2" name="d2"/></p>
     <p><math copy="$m" name="c"/> <math copy="$m2" name="c2"/> <math copy="$m3" name="c3"/> <math copy="$r5" name="c5"/></p>
     <p name="p">$m.fixed $c.fixed $d.fixed|$m.fixLocation $c.fixLocation|$m2.fixed $c2.fixed $d2.fixed</p>
-    <p name="q">$c3.fixed $d4.fixed|$m5.fixed $r5.fixed $c5.fixed</p>
-expect: { showsOf: [{ name: p, shows: "false false false|false false|true true true" }, { name: q, shows: "false false|true true true" }] }
+    <p name="q">$c3.fixed $d4.fixed|$m5.fixed $c5.fixed</p>
+    <p name="r">$r5.fixed</p>
+expect: { showsOf: [{ name: p, shows: "false false false|false false|true true true" }, { name: q, shows: "false false|true true" }, { name: r, shows: "true" }] }
 steps:
     - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "true true true|true true|true true true" }] } }
     - { do: setBoolean, name: bi2, value: false, expect: { showsOf: [{ name: p, shows: "true true true|true true|false false false" }] } }
-    - { do: setBoolean, name: bf, value: false, expect: { showsOf: [{ name: p, shows: "true true true|true true|false false false" }, { name: q, shows: "false false|false false true" }] } }
+    - { do: setBoolean, name: bf, value: false, expect: { showsOf: [{ name: p, shows: "true true true|true true|false false false" }, { name: q, shows: "false false|false true" }, { name: r, shows: "false" }] } }
 expectedFailures:
     cells:
         ref: "#5000"
         reason: "the extend stays fixed when its source is unfixed"
         fails:
-            - 'after step 3 (setBoolean): q shows'
+            - 'after step 3 (setBoolean): r shows'
 ```
 
 ```yaml case
@@ -6664,17 +6701,18 @@ doenetML: |
     <p fixed><math name="m">x</math> <point name="P">(1,2)</point> <list type="math" name="ml">a b</list> <sequence name="s" length="2"/></p>
     <booleanInput name="bi"/> <list type="math" name="l" fixed="$bi">a b</list>
     <p><math copy="$m.value" name="a"/> <math copy="$P.x" name="b"/> <math copy="$ml[1]" name="c"/> <number copy="$s[1]" name="d"/> <math copy="$l[1]" name="e"/></p>
-    <p name="p">$a.fixed $b.fixed $c.fixed $d.fixed|$e.fixed</p>
-expect: { showsOf: [{ name: p, shows: "false false false false|false" }] }
+    <p name="p">$a.fixed $b.fixed|$e.fixed</p>
+    <p name="q">$c.fixed $d.fixed</p>
+expect: { showsOf: [{ name: p, shows: "false false|false" }, { name: q, shows: "false false" }] }
 steps:
-    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "false false false false|true" }] } }
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "false false|true" }, { name: q, shows: "false false" }] } }
 expectedFailures:
     cells:
         ref: "#4995, #3803"
         reason: "a copy of an entry is fixed by the paragraph the list sits in, and so is one of a sequence's entry"
         fails:
-            - 'after the load: p shows'
-            - 'after step 1 (setBoolean): p shows'
+            - 'after the load: q shows'
+            - 'after step 1 (setBoolean): q shows'
 ```
 
 ```yaml case
@@ -6683,21 +6721,22 @@ principle: COPIES-1.2
 doenetML: |
     <booleanInput name="bf" bindValueTo="$m.fixed"/> <booleanInput name="bl" bindValueTo="$P.fixLocation"/> <booleanInput name="show"/>
     <math name="m">x</math> <graph><point name="P">(1,2)</point></graph>
-    <section name="w"><conditionalContent condition="$show"><graph><point copy="$P" name="Q"/></graph><p><math copy="$m" name="c"/> <math copyWithState="$m" name="cs"/> $c.fixed $cs.fixed $Q.fixLocation</p></conditionalContent></section>
+    <section name="w"><conditionalContent condition="$show"><graph><point copy="$P" name="Q"/></graph><p><math copy="$m" name="c"/> $c.fixed $Q.fixLocation</p></conditionalContent></section>
+    <section name="w2"><conditionalContent condition="$show"><p><math copyWithState="$m" name="cs"/> $cs.fixed</p></conditionalContent></section>
     <p name="p">$m.fixed $P.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "false false" }] }
 steps:
     - { do: setBoolean, name: bf, value: true, expect: { showsOf: [{ name: p, shows: "true false" }] } }
     - { do: setBoolean, name: bl, value: true, expect: { showsOf: [{ name: p, shows: "true true" }] } }
-    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "true true" }, { name: w, shows: "[graph: point] x x false true false" }] } }
-    - { do: reload, expect: { showsOf: [{ name: p, shows: "true true" }, { name: w, shows: "[graph: point] x x false true false" }] } }
+    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "true true" }, { name: w, shows: "[graph: point] x false false" }, { name: w2, shows: "x true" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "true true" }, { name: w, shows: "[graph: point] x false false" }, { name: w2, shows: "x true" }] } }
 expectedFailures:
     js:
         ref: "#3243"
         reason: "the copyWithState doesn't have the reader's change to fixed"
         fails:
-            - 'after step 3 (setBoolean): w shows'
-            - 'after step 4 (reload): w shows'
+            - 'after step 3 (setBoolean): w2 shows'
+            - 'after step 4 (reload): w2 shows'
 ```
 
 ---
