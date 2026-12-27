@@ -114,7 +114,7 @@ export type ScreeningRecord = {
  * the target is written `%20`, and decoded here. */
 function linkTarget(text: string): string | undefined {
     const target = /\[[^\]]*\]\(([^)\s]+)\)/.exec(text)?.[1];
-    return target === undefined ? undefined : decodeURI(target);
+    return target?.replaceAll("%20", " ");
 }
 
 /** The cells of a table row: split on `|` not escaped, the outer two

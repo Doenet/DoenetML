@@ -513,6 +513,25 @@ describe("shows", () => {
         ).toBe("[][dog][bird, cat]");
     });
 
+    it("shows a pretzel's problems in the order of the places it names, by id", () => {
+        const p = (text: string): Node => ({ name: "p", children: [text] });
+        // The pretzel is element 0, and the `<p>`s are 1 to 4.
+        expect(
+            shows(
+                flat({
+                    name: "pretzel",
+                    props: {
+                        places: [
+                            { answer: 4, response: null, statement: 1 },
+                            { answer: 2, response: null, statement: null },
+                        ],
+                    },
+                    children: [p("P1"), p("A1"), p("P2"), p("A2")],
+                }),
+            ),
+        ).toBe("A2P1A1");
+    });
+
     it("shows a feedback's feedbackText before its children, and only its children without one", () => {
         expect(
             shows(

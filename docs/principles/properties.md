@@ -175,12 +175,13 @@ expect: { showsOf: [{ name: p, shows: "false|text||||text" }, { name: q, shows: 
 ```yaml case
 name: a reference is hidden with its referent and comes back with it, its value isn't, and a tag made from the value has none of the referent's style or renderMode
 doenetML: |
-    <booleanInput name="h" prefill="true"/><setup><text name="t" hide="$h">secret</text><number name="n" styleNumber="2">5</number><math name="m" styleNumber="3" renderMode="display">x</math></setup>
+    <booleanInput name="h" prefill="true"/><setup><text name="t" hide="$h">secret</text><number name="n" styleNumber="2" renderAsMath>5</number><math name="m" styleNumber="3" renderMode="display">x</math></setup>
     <p name="p">A $t B $t.value</p>
     <p name="q"><number name="ne" extend="$n"/> <number name="nv" extend="$n.value"/> <math name="me" extend="$m"/> <math name="mv" extend="$m.value"/></p>
-    <p name="r">$ne.styleNumber $nv.styleNumber|$me.styleNumber $mv.styleNumber|$me.renderMode $mv.renderMode</p>
+    <p name="r">$ne.styleNumber $nv.styleNumber|$me.styleNumber $mv.styleNumber|$me.renderMode $mv.renderMode|$ne.renderAsMath</p>
 expect:
-    showsOf: [{ name: p, shows: "A B secret" }, { name: q, shows: "5 5 x x" }, { name: r, shows: "2 0|3 0|display inline" }]
+    showsOf: [{ name: p, shows: "A B secret" }, { name: q, shows: "5 5 x x" }, { name: r, shows: "2 0|3 0|display inline|true" }]
+    renders: { ne: { textColor: "#D4042D" }, nv: { textColor: black }, me: { textColor: "#BE5A0E" }, mv: { textColor: black } }
 steps:
     - { do: setBoolean, name: h, value: false, expect: { showsOf: [{ name: p, shows: "A secret B secret" }] } }
     - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "A B secret" }] } }

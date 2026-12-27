@@ -971,16 +971,16 @@ steps:
 name: the only answer of a repeat, submitted, comes back submitted after a reload with no iteration, and just submitted
 principle: SAVING-2.1
 doenetML: |
-    <mathInput name="n" prefill="1"/>
-    <repeatForSequence valueName="v" length="$n" name="r"><p>$v + $v = <answer name="ans">2$v</answer></p></repeatForSequence>
-expect: { shows: "[1] 1 + 1 = [answer]" }
+    <setup><number name="n">1</number></setup><updateValue name="to0" target="$n" newValue="0"/><updateValue name="to1" target="$n" newValue="1"/><p name="c">$n</p>
+    <section name="s"><repeatForSequence valueName="v" length="$n" name="r"><p>$v + $v = <answer name="ans">2$v</answer></p></repeatForSequence></section>
+expect: { showsOf: [{ name: c, shows: "1" }, { name: s, shows: "1 + 1 = [answer]" }] }
 steps:
     - { do: typeMath, name: "r[1].ans", value: "2", expect: { references: [{ ref: "$r[1].ans.creditAchieved", value: 0 }, { ref: "$r[1].ans.justSubmitted", value: false }] } }
     - { do: submit, name: "r[1].ans", expect: { references: &done [{ ref: "$r[1].ans.creditAchieved", value: 1 }, { ref: "$r[1].ans.justSubmitted", value: true }] } }
-    - { do: reload, expect: { shows: "[1] 1 + 1 = [answer]", references: *done } }
-    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
-    - { do: reload, expect: { shows: "[0]" } }
-    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 1 + 1 = [answer]", references: *done } }
+    - { do: reload, expect: { showsOf: [{ name: c, shows: "1" }, { name: s, shows: "1 + 1 = [answer]" }], references: *done } }
+    - { do: click, name: to0, expect: { showsOf: [{ name: c, shows: "0" }, { name: s, shows: "" }] } }
+    - { do: reload, expect: { showsOf: [{ name: c, shows: "0" }, { name: s, shows: "" }] } }
+    - { do: click, name: to1, expect: { showsOf: [{ name: c, shows: "1" }, { name: s, shows: "1 + 1 = [answer]" }], references: *done } }
 ```
 
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load

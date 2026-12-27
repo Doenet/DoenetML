@@ -363,7 +363,9 @@ function renderer(flatDast: HeadlessFlatDast) {
             return `[graph:${listed}]${boxesInside(el)}`;
         }
         // The cells core sends a pretzel's boxes in the order drawn, as the ids
-        // of what is in each, not as children
+        // of what is in each, not as children. A problem's box (its `response`)
+        // is an element of its own there and shows nothing, where the JavaScript
+        // core's, a text input, shows as `[]`.
         if (el.name === "pretzel" && Array.isArray(props.places)) {
             return (props.places as Record<string, number | null>[])
                 .flatMap((place) => [

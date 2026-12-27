@@ -3391,6 +3391,7 @@ doenetML: |
     <p name="a"><sampleRandomNumbers name="s" numSamples="$g.k"/></p><p name="aw"><sampleRandomNumbers copyWithState="$s"/></p><p name="ae"><sampleRandomNumbers extend="$s"/></p>
     <p name="b"><sampleRandomNumbers name="t" numSamples="$g.h.k2"/></p><p name="bw"><sampleRandomNumbers copyWithState="$t"/></p>
     <p name="c"><sampleRandomNumbers name="u" numSamples="3" type="discreteUniform" from="1" to="3" exclude="$g.out"/></p><p name="cw"><sampleRandomNumbers copyWithState="$u"/></p>
+    <p name="c2"><sampleRandomNumbers name="u2" numSamples="3" type="discreteUniform" from="1" to="1000" exclude="$g.out"/></p><p name="c2w"><sampleRandomNumbers copyWithState="$u2"/></p>
     <p name="d"><sampleRandomNumbers name="v" numSamples="2" from="$g.lo" to="$g.hi"/></p><p name="dw"><sampleRandomNumbers copyWithState="$v"/></p>
     <p name="e"><samplePrimeNumbers name="w" numSamples="2" from="$g.plo" to="$g.phi"/></p><p name="ew"><samplePrimeNumbers copyWithState="$w"/></p>
     <p name="f"><sampleMultivariateRandomNumber name="x" type="hypergeometric" numInCategories="1000 1000 1000" numDraws="$g.m"/></p><p name="fw"><sampleMultivariateRandomNumber copyWithState="$x"/></p>
@@ -3406,6 +3407,8 @@ expect:
         - { name: bw, shows: "«b»" }
         - { name: c, shows: "3, 3, 3" }
         - { name: cw, shows: "3, 3, 3" }
+        - { name: c2, shows: "«c»" }
+        - { name: c2w, shows: "«c»" }
         - { name: d, shows: "«d»" }
         - { name: dw, shows: "«d»" }
         - { name: e, shows: "«e»" }
