@@ -5816,8 +5816,24 @@ variants: [1, 2]
 doenetML: |
     <select name="s"><option><math name="go">1</math></option><option><number name="go">2</number></option></select>
     <select name="t"><option><math name="go">1</math></option><option><math name="go">2</math></option></select>
-    <p name="p"><math extend="$s.go"/>|<list extend="$s.go"/>|<math extend="$t.go"/></p><p name="q">$s.go|$t.go</p>
-expect: { showsOf: [{ name: p, shows: "«a»|«a»|«b»" }, { name: q, shows: "«a»|«b»" }] }
+    <p name="p"><math extend="$s.go"/>|<list name="l" extend="$s.go"/>|<math extend="$t.go"/></p><p name="q">$s.go|$t.go|$l.numItems</p>
+expect: { showsOf: [{ name: p, shows: "«a»|«a»|«b»" }, { name: q, shows: "«a»|«b»|1" }] }
+```
+
+```yaml case
+name: a math from a name that is a math in one option and a number in the other is made from the pick, whichever is picked
+principle: REFERENCES-2.2
+variants: [1, 2]
+doenetML: |
+    <select name="s"><option><math name="go">1</math></option><option><number name="go">2</number></option></select>
+    <p name="p"><math extend="$s.go"/></p><p name="q">$s.go</p>
+expect: { showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "«a»" }] }
+expectedFailures:
+    cells:
+        ref: "#5024"
+        reason: "the document does not load in the variant that picks the number"
+        fails:
+            - 'does not load (variant 1)'
 ```
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show

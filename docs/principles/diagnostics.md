@@ -2869,6 +2869,27 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$bad\"/>"'
 ```
 
+```yaml case
+name: a count copied from a count in error, and a text made from it, are blanks and report nothing more
+principle: [REFERENCES-2.2, COPIES-2.2, VALUES-1.2]
+doenetML: |
+    <count name="bad"><bogus/></count>
+    <p name="p"><count copy="$bad"/></p><p name="q"><text extend="$bad"/></p>
+expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "＿" }], diagnostics: [{ level: error, marks: <bogus/> }] }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows a missing <text> as an empty text, not ＿"
+        fails:
+            - 'after the load: q shows'
+    cells:
+        ref: "#5023"
+        reason: "each tag is an error box with no diagnostic, not a blank"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
 **Rule.** The component in error shows its error box in its place, or beside what it can still show

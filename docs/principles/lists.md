@@ -1760,10 +1760,11 @@ principle: REFERENCES-2.2
 doenetML: |
     <setup><number name="n">1</number></setup>
     <select name="s1"><option><math>x</math></option></select>
-    <select name="s2" numToSelect="2"><option><math>y</math></option><option><math>y</math></option></select>
+    <select name="s2" numToSelect="2"><option><math>y</math></option><option><math>z</math></option></select>
     <select name="s3" numToSelect="$n"><option><math>z</math></option></select>
-    <p name="p"><math extend="$s1"/>|<math extend="$s2"/>|<math extend="$s2[1]"/>|<math extend="$s3"/></p>
-expect: { showsOf: [{ name: p, shows: "x|⟦⟧|y|⟦⟧" }], diagnostics: [{ level: info, marks: '<select name="s3" numToSelect="$n"><option><math>z</math></option></select>' }, { level: error, marks: '<math extend="$s2"/>' }, { level: error, marks: '<math extend="$s3"/>' }] }
+    <p name="p"><math extend="$s1"/>|<math extend="$s2"/>|<math extend="$s3"/></p>
+    <p name="q"><math extend="$s2[1]"/>|<math extend="$s2[2]"/></p><p name="r">$s2[1]|$s2[2]</p>
+expect: { showsOf: [{ name: p, shows: "x|⟦⟧|⟦⟧" }, { name: q, shows: "«a»|«b»" }, { name: r, shows: "«a»|«b»" }], diagnostics: [{ level: info, marks: '<select name="s3" numToSelect="$n"><option><math>z</math></option></select>' }, { level: error, marks: '<math extend="$s2"/>' }, { level: error, marks: '<math extend="$s3"/>' }] }
 ```
 
 ```yaml case
@@ -1791,8 +1792,8 @@ name: a math from a repeat of one iteration is an error, and one from the iterat
 principle: REFERENCES-2.2
 doenetML: |
     <repeat name="r" for="1" valueName="v"><math>$v</math></repeat>
-    <p name="p"><math extend="$r"/>|<math extend="$r[1]"/></p>
-expect: { showsOf: [{ name: p, shows: "⟦⟧|1" }], diagnostics: [{ level: error, marks: '<math extend="$r"/>' }] }
+    <p name="p"><math extend="$r"/></p><p name="q"><math extend="$r[1]"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "1" }], diagnostics: [{ level: error, marks: '<math extend="$r"/>' }] }
 expectedFailures:
     cells:
         ref: "#5013"
@@ -6139,12 +6140,12 @@ expectedFailures:
 ```yaml case
 name: a copy of a sort, an indexOf, a tally or a sortIndices that writes another type reads the text written in its source as that type
 doenetML: |
-    <p name="s"><sort name="a">10 3 1</sort>|<sort copy="$a" type="text"/>|<sort copy="$a" type="number"/>|<sort copy="$a"/></p>
+    <p name="s"><sort name="a">10 3 1/2</sort>|<sort copy="$a" type="text"/>|<sort copy="$a" type="number"/>|<sort copy="$a"/></p>
     <p name="t"><sort name="b" type="text">10 3 1</sort>|<sort copy="$b" type="number"/></p>
     <p name="i"><indexOf name="c" target="1">01 1</indexOf>|<indexOf copy="$c" type="text"/></p>
     <p name="u"><tally name="d">1 01 1</tally>|<tally copy="$d" type="text"/></p>
     <p name="v"><sortIndices name="e">10 3 1</sortIndices>|<sortIndices copy="$e" type="text"/></p>
-expect: { showsOf: [{ name: s, shows: "1, 3, 10|1, 10, 3|1, 3, 10|1, 3, 10" }, { name: t, shows: "1, 10, 3|1, 3, 10" }, { name: i, shows: "1|2" }, { name: u, shows: "3|1, 2" }, { name: v, shows: "3, 2, 1|3, 1, 2" }] }
+expect: { showsOf: [{ name: s, shows: '\frac{1}{2}, 3, 10|1/2, 10, 3|0.5, 3, 10|\frac{1}{2}, 3, 10' }, { name: t, shows: "1, 10, 3|1, 3, 10" }, { name: i, shows: "1|2" }, { name: u, shows: "3|1, 2" }, { name: v, shows: "3, 2, 1|3, 1, 2" }] }
 ```
 
 ```yaml case
@@ -6168,8 +6169,8 @@ name: a copy that writes type number, of a sort of texts or of numbers holding r
 principle: LISTS-2.5
 doenetML: |
     <setup><number name="x">5</number><number name="y">20</number></setup>
-    <p name="p"><sort name="t" type="text">$x 10 3 $y</sort>|<sort copy="$t" type="number"/></p><p name="q"><sort name="s">10 $x 3 1</sort>|<sort copy="$s" type="number"/></p>
-expect: { showsOf: [{ name: p, shows: "10, 20, 3, 5|3, 5, 10, 20" }, { name: q, shows: "1, 3, 5, 10|1, 3, 5, 10" }] }
+    <p name="p"><sort name="t" type="text">$x 10 3 $y</sort>|<sort copy="$t" type="number"/></p><p name="q"><sort name="s">10 $x 3 1/2</sort>|<sort copy="$s" type="number"/></p>
+expect: { showsOf: [{ name: p, shows: "10, 20, 3, 5|3, 5, 10, 20" }, { name: q, shows: '\frac{1}{2}, 3, 5, 10|0.5, 3, 5, 10' }] }
 expectedFailures:
     js:
         ref: "#4391"
@@ -11148,7 +11149,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: in a list of maths, a group of an integer and a number, or of a math and a text, by reference, is an error at it
+name: in a list of numbers, a group of an integer and a number, or in a list of maths, one of a math and a text, by reference, is an error at it
 doenetML: |
     <setup><group name="g"><integer>3</integer><number>0.5</number></group><group name="h"><math>1</math><text>t</text></group></setup>
     <p name="p">[<list type="number">$g</list>] [<list type="math">$h</list>]</p>

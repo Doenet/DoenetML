@@ -519,19 +519,22 @@ name: a point from an entry of a list that holds a math input or a math of one s
 principle: REFERENCES-2.2
 doenetML: |
     <mathInput name="mi" prefill="1"/><math name="m">$mi</math><list name="l" type="math">$mi</list><list name="l2" type="math">$m</list>
-    <p name="p"><point extend="$l[1]"/>|<point extend="$l2[1]"/>|<point extend="$m"/></p><p name="q">$mi</p>
-expect: { showsOf: [{ name: p, shows: "＿|＿|＿" }, { name: q, shows: "1" }], diagnostics: &d18 [{ level: info, marks: '<point extend="$l[1]"/>' }, { level: info, marks: '<point extend="$l2[1]"/>' }, { level: info, marks: '<point extend="$m"/>' }] }
+    <p name="p"><point extend="$l[1]"/>|<point extend="$l2[1]"/></p><p name="r"><point extend="$m"/></p><p name="q">$mi</p>
+expect: { showsOf: [{ name: p, shows: "＿|＿" }, { name: r, shows: "＿" }, { name: q, shows: "1" }], diagnostics: &d18 [{ level: info, marks: '<point extend="$l[1]"/>' }, { level: info, marks: '<point extend="$l2[1]"/>' }, { level: info, marks: '<point extend="$m"/>' }] }
 steps:
-    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "＿|＿|＿" }, { name: q, shows: "5" }], diagnostics: *d18 } }
-    - { do: reload, expect: { showsOf: [{ name: p, shows: "＿|＿|＿" }, { name: q, shows: "5" }], diagnostics: *d18 } }
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "＿|＿" }, { name: r, shows: "＿" }, { name: q, shows: "5" }], diagnostics: *d18 } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "＿|＿" }, { name: r, shows: "＿" }, { name: q, shows: "5" }], diagnostics: *d18 } }
 expectedFailures:
     js:
         ref: "#3235"
         reason: "the flat document shows a missing point as (0, 0)"
         fails:
             - 'after the load: p shows'
+            - 'after the load: r shows'
             - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): r shows'
             - 'after step 2 (reload): p shows'
+            - 'after step 2 (reload): r shows'
     cells:
         ref: "#4592, #4480, #4957"
         reason: "a point from an entry is shown as (1, ＿), with no info, and the info of the point from the math is at the reference"
@@ -6386,10 +6389,11 @@ expectedFailures:
 ```yaml case
 name: a value from another value or an angle, and a point, a vector or a math from another of them, from coords or from a tuple, holds what its source does
 doenetML: |
-    <setup><text name="t">5</text><math name="m">x+1</math><math name="tup">(5,6)</math><number name="n">3</number><boolean name="b">true</boolean><vector name="v">(1,2)</vector><point name="P">(3,4)</point><coords name="c">(7,8)</coords><angle name="a">pi/2</angle></setup>
-    <p name="p"><number extend="$t"/>|<text extend="$m"/>|<math extend="$n"/>|<text extend="$b"/>|<math extend="$a"/></p>
-    <p name="q"><point extend="$v"/>|<vector extend="$P"/>|<math extend="$P"/>|<point extend="$tup"/>|<point extend="$c"/>|<math extend="$c"/>|<point extend="$P.coords"/></p>
-expect: { showsOf: [{ name: p, shows: '5|x + 1|3|true|\frac{\pi}{2}' }, { name: q, shows: "(1, 2)|(3, 4)|(3, 4)|(5, 6)|(7, 8)|(7, 8)|(3, 4)" }] }
+    <setup><text name="t">5.0</text><math name="m">x+1</math><math name="tup">(5,6)</math><number name="n">3</number><boolean name="b">true</boolean><vector name="v">(1,2)</vector><point name="P">(3,4)</point><coords name="c">(7,8)</coords><angle name="a">pi/2</angle></setup>
+    <p name="p"><number extend="$t"/>|<text name="tm" extend="$m"/>|<math name="mn" extend="$n"/>|<text name="tb" extend="$b"/>|<math name="ma" extend="$a"/></p>
+    <p name="q"><point name="A" extend="$v"/>|<vector name="w" extend="$P"/>|<math name="mP" extend="$P"/>|<point name="B" extend="$tup"/>|<point name="C" extend="$c"/>|<math name="mc" extend="$c"/>|<point name="D" extend="$P.coords"/></p>
+    <p name="r">$tm.numCharacters|$mn.numDimensions|$tb.numCharacters|$ma.numDimensions</p><p name="s">$A.coords|$w.magnitude|$mP.list|$B.coords|$C.coords|$mc.list|$D.coords</p>
+expect: { showsOf: [{ name: p, shows: '5|x + 1|3|true|\frac{\pi}{2}' }, { name: q, shows: "(1, 2)|(3, 4)|(3, 4)|(5, 6)|(7, 8)|(7, 8)|(3, 4)" }, { name: r, shows: "5|1|4|1" }, { name: s, shows: "(1, 2)|5|3, 4|(5, 6)|(7, 8)|7, 8|(3, 4)" }] }
 ```
 
 ```yaml case
@@ -6566,22 +6570,22 @@ expectedFailures:
 ```yaml case
 name: a point or a vector from the tuple a math input or a choice input holds has its coordinates
 doenetML: |
-    <mathInput name="mi" prefill="(3,4)" fixed/><choiceInput name="ci" preselectChoice="2" fixed><choice><math>x</math></choice><choice><math>(1,2)</math></choice></choiceInput>
-    <p name="p"><point extend="$mi"/></p><p name="q"><point extend="$ci"/>|<vector extend="$ci"/></p>
-expect: { showsOf: [{ name: p, shows: "(3, 4)" }, { name: q, shows: "(1, 2)|(1, 2)" }] }
+    <mathInput name="mi" prefill="(3,4)" fixed/><choiceInput name="ci" preselectChoice="2" fixed><choice><math>x</math></choice><choice><math>(6,8)</math></choice></choiceInput>
+    <p name="p"><point name="A" extend="$mi"/></p><p name="q"><point name="B" extend="$ci"/>|<vector name="v" extend="$ci"/></p><p name="r">$A.coords|$B.coords|$v.magnitude</p>
+expect: { showsOf: [{ name: p, shows: "(3, 4)" }, { name: q, shows: "(6, 8)|(6, 8)" }, { name: r, shows: "(3, 4)|(6, 8)|10" }] }
 ```
 
 ```yaml case
 name: a text from a math input or a boolean input follows it, through a reload, and a math from a text input is its text read as a math
 principle: REFERENCES-1.4
 doenetML: |
-    <mathInput name="mi" prefill="2"/><booleanInput name="bi" prefill="true"/><textInput name="ti" prefill="2x" fixed/>
-    <p name="p"><text extend="$mi"/>|<text extend="$bi"/>|<math extend="$ti"/></p>
-expect: { showsOf: [{ name: p, shows: "2|true|2x" }] }
+    <mathInput name="mi" prefill="2"/><booleanInput name="bi" prefill="true"/><textInput name="ti" prefill="2x+x" fixed/>
+    <p name="p"><text extend="$mi"/>|<text extend="$bi"/>|<math extend="$ti" simplify/></p>
+expect: { showsOf: [{ name: p, shows: "2|true|3 x" }] }
 steps:
-    - { do: typeMath, name: mi, value: "x+1", expect: { showsOf: [{ name: p, shows: "x + 1|true|2x" }] } }
-    - { do: setBoolean, name: bi, value: false, expect: { showsOf: [{ name: p, shows: "x + 1|false|2x" }] } }
-    - { do: reload, expect: { showsOf: [{ name: p, shows: "x + 1|false|2x" }] } }
+    - { do: typeMath, name: mi, value: "x+1", expect: { showsOf: [{ name: p, shows: "x + 1|true|3 x" }] } }
+    - { do: setBoolean, name: bi, value: false, expect: { showsOf: [{ name: p, shows: "x + 1|false|3 x" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "x + 1|false|3 x" }] } }
 ```
 
 ```yaml case
@@ -7545,8 +7549,8 @@ name: a point from the value property of a math input has its coordinates, or is
 principle: REFERENCES-1.1
 doenetML: |
     <mathInput name="mi" prefill="(1,2)" fixed/><mathInput name="mx" prefill="x" fixed/>
-    <p name="p"><point extend="$mi.value"/></p><p name="q"><point extend="$mx.value"/></p>
-expect: { showsOf: [{ name: p, shows: "(1, 2)" }, { name: q, shows: "＿" }], diagnostics: [{ level: info, marks: '<point extend="$mx.value"/>' }] }
+    <p name="p"><point name="A" extend="$mi.value"/>|$A.x</p><p name="q"><point extend="$mx.value"/></p>
+expect: { showsOf: [{ name: p, shows: "(1, 2)|1" }, { name: q, shows: "＿" }], diagnostics: [{ level: info, marks: '<point extend="$mx.value"/>' }] }
 expectedFailures:
     js:
         ref: "#3235"
@@ -7631,7 +7635,7 @@ principle: REFERENCES-1.1
 doenetML: |
     <number name="n">0</number><updateValue name="u" target="$n" newValue="2"/>
     <choiceInput name="ci"><repeatForSequence length="$n" valueName="v"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>
-    <p name="p"><point extend="$ci"/></p><p name="q">$n</p>
+    <p name="p"><point extend="$ci"/></p><p name="q">$ci.numChoices</p>
 expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "0" }], diagnostics: &d15 [{ level: info, marks: '<point extend="$ci"/>' }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "2" }], diagnostics: *d15 } }
@@ -7649,14 +7653,17 @@ expectedFailures:
         reason: "a repeat among the choices is refused, and so is the point made from the input"
         fails:
             - 'after the load: p shows'
+            - 'after the load: q shows'
             - 'after the load: no info at "<point extend=\"$ci\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\"><repeatForSequence length=\"$n\" valueName=\"v\"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>"'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$ci\"/>"'
             - 'after step 1 (click): p shows'
+            - 'after step 1 (click): q shows'
             - 'after step 1 (click): no info at "<point extend=\"$ci\"/>"'
             - 'after step 1 (click): unexpected error cells-unsupported at "<choiceInput name=\"ci\"><repeatForSequence length=\"$n\" valueName=\"v\"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>"'
             - 'after step 1 (click): unexpected error doenet-e0065 at "<point extend=\"$ci\"/>"'
             - 'after step 2 (reload): p shows'
+            - 'after step 2 (reload): q shows'
             - 'after step 2 (reload): no info at "<point extend=\"$ci\"/>"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "<choiceInput name=\"ci\"><repeatForSequence length=\"$n\" valueName=\"v\"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>"'
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$ci\"/>"'

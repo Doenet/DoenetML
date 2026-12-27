@@ -4956,16 +4956,17 @@ expect: { showsOf: [{ name: p, shows: "one|7|2" }] }
 name: a math copied from a point, and a point from a math whose value is a tuple, holds its coordinates
 principle: REFERENCES-2.2
 doenetML: |
-    <setup><point name="P">(3,4)</point><math name="m">(5,6)</math></setup><p name="p"><math copy="$P"/>|<point copy="$m"/></p>
-expect: { showsOf: [{ name: p, shows: "(3, 4)|(5, 6)" }] }
+    <setup><point name="P">(3,4)</point><math name="m">(5,6)</math></setup><p name="p"><math name="a" copy="$P"/>|<point name="B" copy="$m"/></p><p name="q">$a.numDimensions|$B.x</p>
+expect: { showsOf: [{ name: p, shows: "(3, 4)|(5, 6)" }, { name: q, shows: "2|5" }] }
 expectedFailures:
     cells:
         ref: "#5001, #4957"
         reason: "a math copied from a point and a point copied from a math are refused"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point copy=\"$m\"/>"'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-unsupported at "<math name=\"a\" copy=\"$P\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" copy=\"$m\"/>"'
 ```
 
 ```yaml case
