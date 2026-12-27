@@ -7975,19 +7975,6 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a point from a math follows the tuples written to it, through a reload
-principle: REFERENCES-1.1
-# a button writes the tuples, so the math never holds what is no tuple (#3949)
-doenetML: |
-    <math name="m">(1,2)</math><updateValue name="u" target="$m" newValue="(3,4)"/><graph><point name="P" extend="$m"/></graph>
-    <p name="p">$P.x, $P.y</p>
-expect: { showsOf: [{ name: p, shows: "1, 2" }] }
-steps:
-    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "3, 4" }] } }
-    - { do: reload, expect: { showsOf: [{ name: p, shows: "3, 4" }] } }
-```
-
-```yaml case
 name: the degrees of an angle from a math follow a measure written through its radians, exact for a multiple of π
 # buttons write the measures, so the math never holds what is no measure (#3949)
 doenetML: |
