@@ -4221,7 +4221,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4968"
-        reason: "what the tag doesn't take replaces its value or is an error, with no warning, and a label in a number is dropped with none"
+        reason: "what the tag doesn't take replaces its value or is an error, with no warning at the copy, and a label in a number is dropped with none"
         fails:
             - 'after the load: q shows'
             - 'after the load: r shows'

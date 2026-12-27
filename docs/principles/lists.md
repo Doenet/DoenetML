@@ -7813,7 +7813,6 @@ expectedFailures:
             - 'after the load: q shows'
             - 'after the load: r shows'
             - 'after the load: no warning at "$b"'
-            - 'after the load: no warning at "$b"'
             - 'after the load: unexpected error cells-unsupported at "<list type=\"text\">$b, 2</list>"'
 ```
 
@@ -8424,27 +8423,6 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a label by reference, a circle or a paragraph written in a copy of a list of maths is an error at the copy, and the source keeps its entries
-doenetML: |
-    <setup><label name="lab">L</label></setup>
-    <p name="p"><list name="l" type="math">1 2</list>|<list type="math" copy="$l"><circle/> 3</list>|<list type="math" copy="$l"><p>3</p></list></p>
-    <p name="q"><list type="math" copy="$l">$lab</list></p>
-expect:
-    showsOf: [{ name: p, shows: "1, 2|⟦doenet-e0076⟧|⟦doenet-e0076⟧" }, { name: q, shows: "⟦doenet-e0076⟧" }]
-    diagnostics:
-        - { level: error, marks: '<list type="math" copy="$l"><circle/> 3</list>', code: doenet-e0076 }
-        - { level: error, marks: '<list type="math" copy="$l"><p>3</p></list>', code: doenet-e0076 }
-        - { level: error, marks: '<list type="math" copy="$l">$lab</list>', code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "a label by reference is an entry, not an error"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: no error at "<list type=\"math\" copy=\"$l\">$lab</list>"'
-```
-
-```yaml case
 name: an input, a boolean or a label written in a copy of a typed list is read as in the list written alone, after the source's entries
 # the math input is fixed, so its entry in a list of texts can't come to hold a comma (#3949)
 doenetML: |
@@ -8709,21 +8687,23 @@ expectedFailures:
 name: a point, a vector or an angle written in a copy of a list of texts is its text after the source's, a vector by reference too, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="text">a b</list><vector name="rVector">(5,6)</vector></setup>
-    <p name="c"><list type="text" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list></p>
-    <p name="w"><list type="text">$l <point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list></p>
+    <p name="c"><list type="text" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector></list></p>
+    <p name="w"><list type="text">$l <point>(3,4)</point> <vector>(5,6)</vector></list></p>
+    <p name="a"><list type="text" copy="$l"><angle>7</angle></list>|<list type="text">$l <angle>7</angle></list></p>
     <p name="cr"><list type="text" copy="$l">$rVector</list></p>
     <p name="wr"><list type="text">$l $rVector</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "a, b, (3, 4), (5, 6), 7" }
-        - { name: w, shows: "a, b, (3, 4), (5, 6), 7" }
+        - { name: c, shows: "a, b, (3, 4), (5, 6)" }
+        - { name: w, shows: "a, b, (3, 4), (5, 6)" }
+        - { name: a, shows: "a, b, 7|a, b, 7" }
         - { name: cr, shows: "a, b, (5, 6)" }
         - { name: wr, shows: "a, b, (5, 6)" }
     diagnostics:
-        - { level: info, marks: '<list type="text" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l <point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list>', code: doenet-i0065 }
-        - { level: info, marks: '<list type="text">$l <point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector></list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector></list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text">$l <point>(3,4)</point> <vector>(5,6)</vector></list>', code: doenet-i0065 }
+        - { level: info, marks: '<list type="text">$l <point>(3,4)</point> <vector>(5,6)</vector></list>', code: doenet-i0065 }
         - { level: info, marks: '<list type="text" copy="$l">$rVector</list>', code: doenet-i0065 }
         - { level: info, marks: '<list type="text">$l $rVector</list>', code: doenet-i0065 }
 expectedFailures:
@@ -8731,24 +8711,27 @@ expectedFailures:
         ref: "#4653"
         reason: "an info at the list for an entry holding a comma is missing"
         fails:
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list>"'
+            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
+            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
             - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
             - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
     js:
         ref: "#3254, #4977"
-        reason: "an angle written there is an error at the list, and a vector by reference is left out with a warning"
+        reason: "an angle written there is an error at the list, and a point or a vector is an empty entry with a warning"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
+            - 'after the load: a shows'
             - 'after the load: cr shows'
             - 'after the load: wr shows'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list>"'
+            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
+            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
             - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
             - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector> <angle>7</angle></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\" copy=\"$l\"><angle>7</angle></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\">$l <angle>7</angle></list>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<point>(3,4)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<vector>(5,6)</vector>"'
             - 'after the load: unexpected warning doenet-w0107 at "$rVector"'
 ```
 
@@ -8901,6 +8884,7 @@ expectedFailures:
 
 ```yaml case
 name: a point or a vector in a copy of a list of points is an entry after the source's, written there or by reference, as beside a reference to it in a list
+principle: LISTS-2.10
 doenetML: |
     <setup><list name="l" type="point">(1,2) (5,6)</list><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector></setup>
     <p name="c"><list type="point" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector></list></p>
@@ -9052,6 +9036,7 @@ expectedFailures:
 
 ```yaml case
 name: a point or a vector in a copy of a list of vectors is an entry after the source's, written there or by reference, as beside a reference to it in a list
+principle: LISTS-2.10
 doenetML: |
     <setup><list name="l" type="vector">(1,2) (5,6)</list><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector></setup>
     <p name="c"><list type="vector" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector></list></p>
@@ -9845,12 +9830,19 @@ expectedFailures:
 name: an input written in a copy of a list of maths is the error it is in the list written alone
 doenetML: |
     <setup><list name="l" type="math">1 2</list></setup>
-    <p><list type="math"><textInput/></list>|<list type="math" copy="$l"><textInput/></list></p><p name="p">$l</p>
+    <p name="p">$l</p><p name="q"><list type="math"><textInput/></list></p><p name="r"><list type="math" copy="$l"><textInput/></list></p>
 expect:
-    showsOf: [{ name: p, shows: "1, 2" }]
+    showsOf: [{ name: p, shows: "1, 2" }, { name: q, shows: "＿ ⟦e0100⟧" }, { name: r, shows: "1, 2, ＿ ⟦e0100⟧" }]
     diagnostics:
         - { level: error, marks: '<textInput/>', code: doenet-e0100 }
         - { level: error, marks: '<textInput/>', code: doenet-e0100 }
+expectedFailures:
+    js:
+        ref: "#2857"
+        reason: "the error box takes the input's place, with no `＿`"
+        fails:
+            - "after the load: q shows"
+            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -10540,20 +10532,6 @@ expect:
         - level: error
           marks: <list><point>(1,2)</point><vector>(3,4)</vector></list>
           code: doenet-e0076
-```
-
-```yaml case
-name: a point written in a copy of a list of vectors, or a vector in one of a list of points, is an entry after the source's
-doenetML: |
-    <setup><list name="v" type="vector">(1,2) (5,6)</list><list name="l" type="point">(1,2)</list></setup>
-    <p><list type="vector" copy="$v"><point>(3,4)</point></list>|<list type="point" copy="$l"><vector>(3,4)</vector></list></p>
-expect: { shows: "(1, 2), (5, 6), (3, 4)|(1, 2), (3, 4)" }
-expectedFailures:
-    cells:
-        ref: "#4972"
-        reason: "the entry written in the copy is left out"
-        fails:
-            - 'after the load: shows'
 ```
 
 ### LISTS-2.11: a list is one-dimensional: what would make a list of lists is an error

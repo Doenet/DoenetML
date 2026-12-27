@@ -3338,7 +3338,7 @@ steps:
 ```yaml case
 name: a list made by extend from a sequence, a sort, a shuffle, a collect, a repeat or a property of several values adds the entries written in it, and a sequence's entry typed through it snaps back
 doenetML: |
-    <mathInput name="mi">$a[1]</mathInput>
+    <mathInput name="mi">$a[1]</mathInput> <mathInput name="free"/>
     <setup><sequence name="s" length="2"/><sort name="so">3 1 2</sort><shuffle name="sh">3 1 2</shuffle><p name="P"><math>1</math><math>2</math></p><collect name="c" from="$P" componentType="math"/><repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><point name="Q">(1,2)</point></setup>
     <p name="p"><list name="a" extend="$s">3</list>|<list extend="$so">7</list>|<list extend="$c">7</list>|<list extend="$r">7</list></p>
     <p name="n"><numberList extend="$s">3</numberList></p>
@@ -3359,6 +3359,12 @@ steps:
       value: "7"
       expect:
           showsOf: [{ name: mi, shows: "[1]" }, { name: p, shows: "1, 2, 3|1, 2, 3, 7|1, 2, 7|1, 2, 7" }, { name: u, shows: "1, 2, 3|1, 2" }]
+          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
+    - do: typeMath
+      name: free
+      value: "7"
+      expect:
+          showsOf: [{ name: free, shows: "[7]" }]
           diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
 expectedFailures:
     cells:
@@ -3383,6 +3389,12 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<numberList extend=\"$s\">3</numberList>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<numberList extend=\"$s\">3</numberList>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
 ```
 
 ```yaml case
@@ -3893,20 +3905,20 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a choice input and its extends, one drawn in a paragraph, one named and one disabled, share one selection, through a reload
+name: a choice input and its extends, one named and one disabled, share one selection, which a bare reference shows too, through a reload
 doenetML: |
     <choiceInput name="ci"><shortDescription>pick</shortDescription><choice>a</choice><choice>b</choice></choiceInput>
-    <p>$ci</p>
+    <p name="b">$ci</p>
     <choiceInput extend="$ci" name="e"/>
     <choiceInput extend="$ci" name="d" disabled/>
     <p name="p">$ci.selectedIndex $ci.selectedValue|$e.selectedIndex $e.selectedValue|$ci.disabled $e.disabled $d.disabled</p>
     <p name="pd">$d.selectedIndex $d.selectedValue</p>
-expect: { showsOf: [{ name: p, shows: "＿ ＿|＿ ＿|false false true" }, { name: pd, shows: "＿ ＿" }] }
+expect: { showsOf: [{ name: b, shows: "＿" }, { name: p, shows: "＿ ＿|＿ ＿|false false true" }, { name: pd, shows: "＿ ＿" }] }
 steps:
-    - { do: choose, name: e, index: 2, expect: { showsOf: [{ name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
-    - { do: reload, expect: { showsOf: [{ name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
-    - { do: choose, name: d, text: a, expect: { showsOf: [{ name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
-    - { do: choose, name: ci, text: a, expect: { showsOf: [{ name: p, shows: "1 a|1 a|false false true" }, { name: pd, shows: "1 a" }] } }
+    - { do: choose, name: e, index: 2, expect: { showsOf: [{ name: b, shows: "b" }, { name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
+    - { do: reload, expect: { showsOf: [{ name: b, shows: "b" }, { name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
+    - { do: choose, name: d, text: a, expect: { showsOf: [{ name: b, shows: "b" }, { name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
+    - { do: choose, name: ci, text: a, expect: { showsOf: [{ name: b, shows: "a" }, { name: p, shows: "1 a|1 a|false false true" }, { name: pd, shows: "1 a" }] } }
 expectedFailures:
     cells:
         ref: "#4989"

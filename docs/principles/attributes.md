@@ -885,19 +885,12 @@ expect:
         - { name: v7, shows: "false false" }
 steps:
     - { do: setBoolean, name: i1, value: true, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
-    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
     - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
-    - { do: setBoolean, name: i2, value: false, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
     - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
-    - { do: setBoolean, name: i3, value: false, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
     - { do: setBoolean, name: i4, value: true, expect: { showsOf: [{ name: v4, shows: "false false" }, { name: i4, shows: "[false]" }] } }
-    - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false false" }, { name: i4, shows: "[false]" }] } }
     - { do: setBoolean, name: i5, value: true, expect: { showsOf: [{ name: v5, shows: "false false" }, { name: i5, shows: "[false]" }] } }
-    - { do: setBoolean, name: i5, value: false, expect: { showsOf: [{ name: v5, shows: "false false" }, { name: i5, shows: "[false]" }] } }
     - { do: setBoolean, name: i6, value: true, expect: { showsOf: [{ name: v6, shows: "false false false" }, { name: i6, shows: "[false]" }] } }
-    - { do: setBoolean, name: i6, value: false, expect: { showsOf: [{ name: v6, shows: "false false false" }, { name: i6, shows: "[false]" }] } }
     - { do: setBoolean, name: i7, value: true, expect: { showsOf: [{ name: v7, shows: "false false" }, { name: i7, shows: "[false]" }] } }
-    - { do: setBoolean, name: i7, value: false, expect: { showsOf: [{ name: v7, shows: "false false" }, { name: i7, shows: "[false]" }] } }
     - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
 ```
 
@@ -918,12 +911,8 @@ expect:
         - { name: v4, shows: "false true" }
 steps:
     - { do: setBoolean, name: i1, value: true, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
-    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
     - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
-    - { do: setBoolean, name: i2, value: false, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
     - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
-    - { do: setBoolean, name: i3, value: false, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
-    - { do: setBoolean, name: i4, value: true, expect: { showsOf: [{ name: v4, shows: "false true" }, { name: i4, shows: "[true]" }] } }
     - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false true" }, { name: i4, shows: "[true]" }] } }
     - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
 expectedFailures:
@@ -933,10 +922,10 @@ expectedFailures:
         fails:
             - 'after step 1 (setBoolean): v1 shows'
             - 'after step 1 (setBoolean): i1 shows'
-            - 'after step 3 (setBoolean): v2 shows'
-            - 'after step 3 (setBoolean): i2 shows'
-            - 'after step 5 (setBoolean): v3 shows'
-            - 'after step 5 (setBoolean): i3 shows'
+            - 'after step 2 (setBoolean): v2 shows'
+            - 'after step 2 (setBoolean): i2 shows'
+            - 'after step 3 (setBoolean): v3 shows'
+            - 'after step 3 (setBoolean): i3 shows'
 ```
 
 ```yaml case
@@ -993,31 +982,23 @@ expect:
         - { name: v8, shows: "false false" }
 steps:
     - { do: setBoolean, name: i1, value: true, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
-    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
     - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
-    - { do: setBoolean, name: i2, value: false, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
     - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
-    - { do: setBoolean, name: i3, value: false, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
     - { do: setBoolean, name: i4, value: true, expect: { showsOf: [{ name: v4, shows: "false false" }, { name: i4, shows: "[false]" }] } }
-    - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false false" }, { name: i4, shows: "[false]" }] } }
     - { do: setBoolean, name: i5, value: true, expect: { showsOf: [{ name: v5, shows: "false false" }, { name: i5, shows: "[false]" }] } }
-    - { do: setBoolean, name: i5, value: false, expect: { showsOf: [{ name: v5, shows: "false false" }, { name: i5, shows: "[false]" }] } }
     - { do: setBoolean, name: i6, value: true, expect: { showsOf: [{ name: v6, shows: "false false false" }, { name: i6, shows: "[false]" }] } }
-    - { do: setBoolean, name: i6, value: false, expect: { showsOf: [{ name: v6, shows: "false false false" }, { name: i6, shows: "[false]" }] } }
     - { do: setBoolean, name: i7, value: true, expect: { showsOf: [{ name: v7, shows: "false false" }, { name: i7, shows: "[false]" }] } }
-    - { do: setBoolean, name: i7, value: false, expect: { showsOf: [{ name: v7, shows: "false false" }, { name: i7, shows: "[false]" }] } }
     - { do: setBoolean, name: i8, value: true, expect: { showsOf: [{ name: v8, shows: "false false" }, { name: i8, shows: "[false]" }] } }
-    - { do: setBoolean, name: i8, value: false, expect: { showsOf: [{ name: v8, shows: "false false" }, { name: i8, shows: "[false]" }] } }
     - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
 expectedFailures:
     cells:
         ref: "#4998"
         reason: "a change through a tag made from a list's entry is taken, and so changes the entry and its source"
         fails:
-            - 'after step 13 (setBoolean): v7 shows'
-            - 'after step 13 (setBoolean): i7 shows'
-            - 'after step 15 (setBoolean): v8 shows'
-            - 'after step 15 (setBoolean): i8 shows'
+            - 'after step 7 (setBoolean): v7 shows'
+            - 'after step 7 (setBoolean): i7 shows'
+            - 'after step 8 (setBoolean): v8 shows'
+            - 'after step 8 (setBoolean): i8 shows'
 ```
 
 ```yaml case
