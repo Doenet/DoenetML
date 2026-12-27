@@ -7275,7 +7275,9 @@ and the document loads with a fallback:
 
 **Related.** DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, CHOICES-2.10.
 
-**Status.** Holds.
+**Status.** Holds on the JavaScript core. Known violation, with no issue yet: on the cells core, names
+that exclude every variant, or a `variantsToInclude` that names none, leave one variant, `a`, with no
+error.
 
 **Cases.**
 
@@ -7304,6 +7306,17 @@ expect:
     shows: 3 hi
     diagnostics:
         - { level: error, marks: numVariants="$n", code: doenet-e0085 }
+```
+
+```yaml case
+name: an attribute in error leaves the variants the others give, and a name written twice stays where it is first written
+doenetML: <variantControl numVariants="$n"/><number name="n">3</number><p name="p"><selectFromSequence to="1000"/></p>
+expect: { numVariants: 100, diagnostics: [{ level: error, marks: 'numVariants="$n"' }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="3" variantNames="$n"/><text name="n">cat</text><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantNames="$n"' }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" variantsToInclude="$n" variantsToExclude="$n"/><text name="n">b</text><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantsToInclude="$n"' }, { level: error, marks: 'variantsToExclude="$n"' }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" variantsToInclude=""/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantsToInclude=""' }] } }
+    - { do: load, variant: 3, doenetML: '<variantControl numVariants="3" variantNames="b x B"/><selectFromSequence to="1000"/>', expect: { variantNames: [b, x, c], variant: c, diagnostics: [{ level: error, marks: 'variantNames="b x B"' }] } }
 ```
 
 ### CHOICES-2.10: unique variants are different combinations of the document's selections

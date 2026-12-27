@@ -238,8 +238,8 @@ properties (public properties only, what an author reads as `$c.name`; any
 other name is absent from the result); read the document as its renderers
 draw it, as flat DAST (`getFlatDast`, computed only when called; `setValue`
 calls it for a `<choiceInput>`, to read which choices are drawn disabled);
-read the answers, the document credit and the diagnostics; read the variant
-count; serialize the state; optionally load a state into a running core
+read the answers, the document credit and the diagnostics; read how many
+variants the document has, their names and the one loaded; serialize the state; optionally load a state into a running core
 (`loadState`, when `capabilities.loadState` is true); terminate. A core that
 cannot grade says so with `capabilities.grading` false, and its `getAnswers`
 and `getDocumentCredit` reject. A core can also say what a reference shows and
