@@ -4751,6 +4751,32 @@ expectedFailures:
             - 'after step 3 (drag): p shows'
 ```
 
+```yaml case
+name: a copy of an entry of a sort of numbers, maths or texts holds the value that entry had, with its digits, as the sort changes
+doenetML: |
+    <mathInput name="k" prefill="5.1234"/><setup><list name="l" type="number" displayDigits="2">$k 9.1234 7.1234</list><list name="ml" type="math">y+1 x</list><list name="tl" type="text">b a</list></setup>
+    <p name="p"><sort name="s">$l</sort>|<sort name="sm">$ml</sort>|<sort name="st">$tl</sort></p><p name="q"><number copy="$s[2]"/>|<math copy="$sm[2]"/>|<text copy="$st[2]"/></p>
+expect: { showsOf: [{ name: p, shows: "5.1, 7.1, 9.1|x, y + 1|a, b" }, { name: q, shows: "7.1|y + 1|b" }] }
+steps:
+    - { do: typeMath, name: k, value: "8", expect: { showsOf: [{ name: p, shows: "7.1, 8, 9.1|x, y + 1|a, b" }, { name: q, shows: "7.1|y + 1|b" }] } }
+```
+
+```yaml case
+name: a copy of an entry of a collect holds the value it was made with as its source changes
+doenetML: |
+    <mathInput name="mi" prefill="x+x"/><setup><math name="m" simplify>$mi</math></setup>
+    <p name="pg">$m</p><collect name="gm" componentType="math" from="$pg"/><p name="v"><math copy="$gm[1]"/></p>
+expect: { showsOf: [{ name: pg, shows: "2 x" }, { name: v, shows: "2 x" }] }
+steps:
+    - { do: typeMath, name: mi, value: "y+y", expect: { showsOf: [{ name: pg, shows: "2 y" }, { name: v, shows: "2 x" }] } }
+expectedFailures:
+    cells:
+        ref: "#4418"
+        reason: "the copy follows its source"
+        fails:
+            - 'after step 1 (typeMath): v shows'
+```
+
 ### COPIES-1.8: a tag you write with `copy` makes that tag
 
 **Rule.** `<T copy="$x"/>` and `<T copyWithState="$x"/>` make a T, whatever x holds, as an

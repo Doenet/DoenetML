@@ -172,6 +172,40 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "false|text||||text" }, { name: q, shows: "(1, 2)|\\left( 1, 2 \\right)|(1, 2)|\\left( 1, 2 \\right)" }] }
 ```
 
+```yaml case
+name: a reference is hidden with its referent and comes back with it, its value isn't, and a tag made from the value has none of the referent's style or renderMode
+doenetML: |
+    <booleanInput name="h" prefill="true"/><setup><text name="t" hide="$h">secret</text><number name="n" styleNumber="2">5</number><math name="m" styleNumber="3" renderMode="display">x</math></setup>
+    <p name="p">A $t B $t.value</p>
+    <p name="q"><number name="ne" extend="$n"/> <number name="nv" extend="$n.value"/> <math name="me" extend="$m"/> <math name="mv" extend="$m.value"/></p>
+    <p name="r">$ne.styleNumber $nv.styleNumber|$me.styleNumber $mv.styleNumber|$me.renderMode $mv.renderMode</p>
+expect:
+    showsOf: [{ name: p, shows: "A B secret" }, { name: q, shows: "5 5 x x" }, { name: r, shows: "2 0|3 0|display inline" }]
+steps:
+    - { do: setBoolean, name: h, value: false, expect: { showsOf: [{ name: p, shows: "A secret B secret" }] } }
+    - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "A B secret" }] } }
+```
+
+```yaml case
+name: the value of an entry of a list or a collect is shown though the entry is hidden, and a tag made from it has none of the entry's style or hide
+principle: LISTS-1.4
+doenetML: |
+    <setup><section name="s"><math styleNumber="3" hide>x</math><text styleNumber="4" hide>hi</text></section><list name="l" type="math"><math styleNumber="3" hide>y</math></list></setup>
+    <collect name="cm" componentType="math" from="$s"/><collect name="ct" componentType="text" from="$s"/>
+    <p name="p">$cm[1].value|$ct[1].value|$l[1].value</p>
+    <p name="q"><math name="a" extend="$cm[1].value"/>|<text name="b" extend="$ct[1].value"/>|<math name="c" extend="$l[1].value"/></p>
+    <p name="r">$a.styleNumber $a.hide|$b.styleNumber $b.hide|$c.styleNumber $c.hide</p>
+expect: { showsOf: [{ name: p, shows: "x|hi|y" }, { name: q, shows: "x|hi|y" }, { name: r, shows: "0 false|0 false|0 false" }] }
+expectedFailures:
+    js:
+        ref: "#5041"
+        reason: ".value after an index into a list or a collect is the entry itself, hidden and in its style"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+```
+
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
 
 **Rule.** A value written to `$x.prop`, from an input bound to it or by a drag, changes x so that

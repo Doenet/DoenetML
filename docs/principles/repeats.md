@@ -946,6 +946,22 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2), (0,10), (9,1), (6,8)" }] } }
 ```
 
+```yaml case
+name: the only answer of a repeat, submitted, comes back submitted after a reload with no iteration, and just submitted
+principle: SAVING-2.1
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <repeatForSequence valueName="v" length="$n" name="r"><p>$v + $v = <answer name="ans">2$v</answer></p></repeatForSequence>
+expect: { shows: "[1] 1 + 1 = [answer]" }
+steps:
+    - { do: typeMath, name: "r[1].ans", value: "2", expect: { references: [{ ref: "$r[1].ans.creditAchieved", value: 0 }, { ref: "$r[1].ans.justSubmitted", value: false }] } }
+    - { do: submit, name: "r[1].ans", expect: { references: &done [{ ref: "$r[1].ans.creditAchieved", value: 1 }, { ref: "$r[1].ans.justSubmitted", value: true }] } }
+    - { do: reload, expect: { shows: "[1] 1 + 1 = [answer]", references: *done } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: reload, expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 1 + 1 = [answer]", references: *done } }
+```
+
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load
 
 **Rule.** The items of a `for` are found as a `<sort>`'s are (LISTS-2.5): literal text is cut into

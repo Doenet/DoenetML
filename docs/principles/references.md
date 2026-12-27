@@ -1172,6 +1172,25 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "(0,0), (1,1), (9,9)" }] } }
 ```
 
+```yaml case
+name: a reference to each kind of value, an input's among them, shows its value in a paragraph, a label, a cell, a section and the document, and follows it and its digits
+principle: VALUES-1.1
+doenetML: |
+    <setup><number name="n" displayDigits="$dd">3.14159</number><math name="m">x+1</math><text name="t">hi</text><boolean name="b">true</boolean></setup>
+    <p name="in"><mathInput name="mi" prefill="y"/><mathInput name="dd" prefill="3"/><booleanInput name="bi"/><booleanInput name="bl"><label>Check $n</label></booleanInput></p>
+    <p name="p">A $n B $m C $t D $b E $mi F $n.value G $bi</p>
+    <tabular><row><cell name="c">$m $mi</cell></row></tabular>
+    <section name="s">$t $mi</section>
+    $mi $b
+expect:
+    shows: "[y] [3] [false] [false] A 3.14 B x + 1 C hi D true E y F 3.14 G false x + 1 y hi y y true"
+    references: [{ ref: $bl.label, value: "Check 3.14" }]
+steps:
+    - { do: typeMath, name: mi, value: "z", expect: { shows: "[z] [3] [false] [false] A 3.14 B x + 1 C hi D true E z F 3.14 G false x + 1 z hi z z true" } }
+    - { do: typeMath, name: dd, value: "5", expect: { shows: "[z] [5] [false] [false] A 3.1416 B x + 1 C hi D true E z F 3.1416 G false x + 1 z hi z z true", references: [{ ref: $bl.label, value: "Check 3.1416" }] } }
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "[z] [5] [true] [false] A 3.1416 B x + 1 C hi D true E z F 3.1416 G true x + 1 z hi z z true" } }
+```
+
 ### REFERENCES-1.11: an input you write is shown where you write it
 
 **Rule.** An input written as a tag is an input, shown where it is written, never a value. So it may
@@ -2783,6 +2802,41 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "9, 2|9, 2, 3, 4|2 4|9" }] } }
 ```
 
+```yaml case
+name: content added in an extend of a section, a paragraph, a graph or a group comes after the source's, still linked, and is reached through the extend's name
+principle: REFERENCES-1.9
+doenetML: |
+    <section name="s"><title>Old</title><p><text name="t">a</text></p></section><section name="s2" extend="$s"><title>New</title><p name="added">b</p></section>
+    <p name="p">c$t</p><p name="p2" extend="$p">d</p>
+    <graph name="g"><point name="P">(1,2)</point></graph><graph name="g2" extend="$g"><point name="Q">(3,4)</point></graph>
+    <group name="gr"><math name="m">1</math></group> <group name="gr2" extend="$gr"><math name="k">2</math></group>
+    <p name="q">$gr2|$gr2.k|$s.title|$s2.title|$g2.Q</p>
+    <p name="r" extend="$s2.added"/><updateValue name="u" target="$t" newValue="z"/><updateValue name="v" target="$m" newValue="5"/>
+expect:
+    showsOf: [{ name: s2, shows: "New a b" }, { name: p2, shows: "cad" }, { name: r, shows: "b" }, { name: q, shows: "1 2|2|Old|New|(3, 4)" }]
+    renders: { g2.P: { kind: point, coords: [1, 2] }, g2.Q: { kind: point, coords: [3, 4] } }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: s2, shows: "New z b" }, { name: p2, shows: "czd" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: q, shows: "5 2|2|Old|New|(3, 4)" }] } }
+    - { do: drag, name: g.P, to: [5, 6], expect: { renders: { g2.P: { coords: [5, 6] }, g2.Q: { coords: [3, 4] } } } }
+```
+
+```yaml case
+name: a value added in an extend of a chart is read as the chart's own are, a number one more and a boolean a type mix, a warning at it, through a reload
+principle: VALUES-1.4
+doenetML: |
+    <setup><boolean name="b">true</boolean><number name="n">7</number></setup>
+    <chart name="c" type="line"><shortDescription>A</shortDescription>1 <number name="w">2</number></chart>
+    <chart name="c2" extend="$c">$n</chart><chart name="c3" extend="$c">$b</chart>
+    <p name="p">$c.values|$c2.values</p><updateValue name="u" target="$w" newValue="5"/>
+expect:
+    showsOf: [{ name: p, shows: "1, 2|1, 2, 7" }]
+    diagnostics: &d [{ level: warning, marks: $b, quotes: [$b] }]
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1, 5|1, 5, 7" }], diagnostics: *d } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "1, 5|1, 5, 7" }], diagnostics: *d } }
+```
+
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
 
 **Rule.** A component uses only one `<label>`, `<title>` or `<shortDescription>` (a `<table>`'s
@@ -4191,6 +4245,209 @@ expectedFailures:
             - 'after step 1 (click): unexpected error cells-uncopyable-type at "<p name=\"p1\" extend=\"$r[$n]\">!</p>"'
             - 'after step 2 (reload): p1 shows'
             - 'after step 2 (reload): unexpected error cells-uncopyable-type at "<p name=\"p1\" extend=\"$r[$n]\">!</p>"'
+```
+
+```yaml case
+name: content written in an extend of a value or an object is an error at the extend, a box in its place, beside a label or a description too, the same after a reload
+doenetML: |
+    <setup><math name="m">x</math><text name="t">hi</text><number name="n">2</number><boolean name="b">true</boolean><not name="nt">true</not><m name="e">x</m><point name="P">(1,2)</point><function name="f">x^2</function></setup>
+    <p name="p"><math extend="$m">+1</math>|<text extend="$t"> there</text>|<number extend="$n">5</number>|<boolean extend="$b">false</boolean>|<not extend="$nt">false</not>|<and extend="$b">true</and>|<math extend="$n">+1</math>|<m extend="$e">+1</m>|<point extend="$P">(3,4)</point>|<function extend="$f">x^3</function></p>
+    <p name="q"><number extend="$n"><label>L</label>5</number>|<text extend="$t"><label>L</label> there</text>|<point extend="$P"><label>L</label>(3,4)</point>|<point extend="$P"><shortDescription>S</shortDescription>(3,4)</point></p>
+expect: &boxes
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: '<math extend="$m">+1</math>', quotes: [$m] }
+        - { level: error, marks: '<text extend="$t"> there</text>', quotes: [$t] }
+        - { level: error, marks: '<number extend="$n">5</number>', quotes: [$n] }
+        - { level: error, marks: '<boolean extend="$b">false</boolean>', quotes: [$b] }
+        - { level: error, marks: '<not extend="$nt">false</not>', quotes: [$nt] }
+        - { level: error, marks: '<and extend="$b">true</and>', quotes: [$b] }
+        - { level: error, marks: '<math extend="$n">+1</math>', quotes: [$n] }
+        - { level: error, marks: '<m extend="$e">+1</m>', quotes: [$e] }
+        - { level: error, marks: '<point extend="$P">(3,4)</point>', quotes: [$P] }
+        - { level: error, marks: '<function extend="$f">x^3</function>', quotes: [$f] }
+        - { level: error, marks: '<number extend="$n"><label>L</label>5</number>', quotes: [$n] }
+        - { level: error, marks: '<text extend="$t"><label>L</label> there</text>', quotes: [$t] }
+        - { level: error, marks: '<point extend="$P"><label>L</label>(3,4)</point>', quotes: [$P] }
+        - { level: error, marks: '<point extend="$P"><shortDescription>S</shortDescription>(3,4)</point>', quotes: [$P] }
+steps:
+    - { do: reload, expect: *boxes }
+```
+
+```yaml case
+name: content written in an extend of a mathInput is an error at the extend, a box in its place, the same after a reload
+doenetML: |
+    <mathInput name="s"/><mathInput extend="$s">y</mathInput>
+expect: &a
+    shows: "[] ⟦⟧"
+    diagnostics: [{ level: error, marks: '<mathInput extend="$s">y</mathInput>', quotes: [$s] }]
+steps:
+    - { do: reload, expect: *a }
+expectedFailures:
+    cells:
+        ref: "#4754"
+        reason: "the content is read, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<mathInput extend=\"$s\">y</mathInput>" quoting ["$s"]'
+            - 'after step 1 (reload): shows'
+            - 'after step 1 (reload): no error at "<mathInput extend=\"$s\">y</mathInput>" quoting ["$s"]'
+```
+
+```yaml case
+name: a label, a shortDescription or a description alone in an extend of a tag that takes none is an error at the extend, a box in its place, and a reference to it is a blank, the same after a reload
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <setup><number name="n">2</number><text name="t">hi</text><math name="m">x</math><m name="e">x</m><boolean name="b">true</boolean><point name="P">(1,2)</point></setup>
+    <p name="p"><number name="x1" extend="$n"><label>L</label></number>|<text extend="$t"> <label>L</label> </text>|<math extend="$m"><shortDescription>S</shortDescription></math>|<m extend="$e"><label>L</label></m>|<boolean extend="$b"><label>L</label></boolean>|<point extend="$P"><shortDescription>S</shortDescription></point>|<number extend="$n"><label>L</label><description>D</description></number></p>
+    <p name="q">$x1|$n</p>
+expect: &a
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "＿|2" }]
+    diagnostics:
+        - { level: error, marks: '<number name="x1" extend="$n"><label>L</label></number>', quotes: [$n, <label>] }
+        - { level: error, marks: '<text extend="$t"> <label>L</label> </text>', quotes: [$t, <label>] }
+        - { level: error, marks: '<math extend="$m"><shortDescription>S</shortDescription></math>', quotes: [$m, <shortDescription>] }
+        - { level: error, marks: '<m extend="$e"><label>L</label></m>', quotes: [$e, <label>] }
+        - { level: error, marks: '<boolean extend="$b"><label>L</label></boolean>', quotes: [$b, <label>] }
+        - { level: error, marks: '<point extend="$P"><shortDescription>S</shortDescription></point>', quotes: [$P, <shortDescription>] }
+        - { level: error, marks: '<number extend="$n"><label>L</label><description>D</description></number>', quotes: [$n, <label>, <description>] }
+steps:
+    - { do: reload, expect: *a }
+expectedFailures:
+    cells:
+        ref: "#5037"
+        reason: "no error, and each extend shows its source, the label of a text and of an <m> in it too"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "<number name=\"x1\" extend=\"$n\"><label>L</label></number>" quoting ["$n","<label>"]'
+            - 'after the load: no error at "<text extend=\"$t\"> <label>L</label> </text>" quoting ["$t","<label>"]'
+            - 'after the load: no error at "<math extend=\"$m\"><shortDescription>S</shortDescription></math>" quoting ["$m","<shortDescription>"]'
+            - 'after the load: no error at "<m extend=\"$e\"><label>L</label></m>" quoting ["$e","<label>"]'
+            - 'after the load: no error at "<boolean extend=\"$b\"><label>L</label></boolean>" quoting ["$b","<label>"]'
+            - 'after the load: no error at "<point extend=\"$P\"><shortDescription>S</shortDescription></point>" quoting ["$P","<shortDescription>"]'
+            - 'after the load: no error at "<number extend=\"$n\"><label>L</label><description>D</description></number>" quoting ["$n","<label>","<description>"]'
+            - 'after step 1 (reload): p shows'
+            - 'after step 1 (reload): q shows'
+            - 'after step 1 (reload): no error at "<number name=\"x1\" extend=\"$n\"><label>L</label></number>" quoting ["$n","<label>"]'
+            - 'after step 1 (reload): no error at "<text extend=\"$t\"> <label>L</label> </text>" quoting ["$t","<label>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$m\"><shortDescription>S</shortDescription></math>" quoting ["$m","<shortDescription>"]'
+            - 'after step 1 (reload): no error at "<m extend=\"$e\"><label>L</label></m>" quoting ["$e","<label>"]'
+            - 'after step 1 (reload): no error at "<boolean extend=\"$b\"><label>L</label></boolean>" quoting ["$b","<label>"]'
+            - 'after step 1 (reload): no error at "<point extend=\"$P\"><shortDescription>S</shortDescription></point>" quoting ["$P","<shortDescription>"]'
+            - 'after step 1 (reload): no error at "<number extend=\"$n\"><label>L</label><description>D</description></number>" quoting ["$n","<label>","<description>"]'
+```
+
+```yaml case
+name: content written in an extend of a property is an error at the extend, a box in its place, and a reference to it is a blank, the same after a reload
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <setup><line name="l" through="(0,0) (1,2)"/></setup>
+    <p name="p"><number name="x" extend="$l.slope">5</number>|$l.slope|<math>$x</math></p>
+expect: &a
+    showsOf: [{ name: p, shows: "⟦⟧|2|＿" }]
+    diagnostics: [{ level: error, marks: '<number name="x" extend="$l.slope">5</number>', quotes: [$l.slope] }]
+steps:
+    - { do: reload, expect: *a }
+```
+
+```yaml case
+name: content written in an extend of a list's entry or of a polygon's vertex is an error at the extend, a box in its place, and a reference to it is a blank, the same after a reload
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <setup><list name="ml" type="math">a b</list><polygon name="g" vertices="(1,2) (3,4) (5,6)"/></setup>
+    <p name="p"><math name="y" extend="$ml[1]">+1</math>|<point name="z" extend="$g.vertices[1]">(3,4)</point></p>
+    <p name="q"><math>$y</math>|<math>$z</math></p>
+expect: &a
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }, { name: q, shows: "＿|＿" }]
+    diagnostics:
+        - { level: error, marks: '<math name="y" extend="$ml[1]">+1</math>', quotes: ["$ml[1]"] }
+        - { level: error, marks: '<point name="z" extend="$g.vertices[1]">(3,4)</point>', quotes: ["$g.vertices[1]"] }
+steps:
+    - { do: reload, expect: *a }
+expectedFailures:
+    cells:
+        ref: "#4730"
+        reason: "the error quotes the reference without its index"
+        fails:
+            - 'after the load: no error at "<math name=\"y\" extend=\"$ml[1]\">+1</math>" quoting ["$ml[1]"]'
+            - 'after the load: no error at "<point name=\"z\" extend=\"$g.vertices[1]\">(3,4)</point>" quoting ["$g.vertices[1]"]'
+            - 'after the load: unexpected error doenet-e0057 at "<math name=\"y\" extend=\"$ml[1]\">+1</math>"'
+            - 'after the load: unexpected error doenet-e0057 at "<point name=\"z\" extend=\"$g.vertices[1]\">(3,4)</point>"'
+            - 'after step 1 (reload): no error at "<math name=\"y\" extend=\"$ml[1]\">+1</math>" quoting ["$ml[1]"]'
+            - 'after step 1 (reload): no error at "<point name=\"z\" extend=\"$g.vertices[1]\">(3,4)</point>" quoting ["$g.vertices[1]"]'
+            - 'after step 1 (reload): unexpected error doenet-e0057 at "<math name=\"y\" extend=\"$ml[1]\">+1</math>"'
+            - 'after step 1 (reload): unexpected error doenet-e0057 at "<point name=\"z\" extend=\"$g.vertices[1]\">(3,4)</point>"'
+```
+
+```yaml case
+name: content written in an extend in a case not shown is an error at load, and its box shows once the case does, through a reload
+doenetML: |
+    <booleanInput name="b"/><setup><line name="l" through="(0,0) (1,2)"/><math name="s">x</math></setup>
+    <conditionalContent><case condition="$b"><number extend="$l.slope">5</number>|<math extend="$s">+1</math></case></conditionalContent>
+expect:
+    diagnostics: &d
+        - { level: error, marks: '<number extend="$l.slope">5</number>', quotes: [$l.slope] }
+        - { level: error, marks: '<math extend="$s">+1</math>', quotes: [$s] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] ⟦⟧|⟦⟧", diagnostics: *d } }
+    - { do: reload, expect: { shows: "[true] ⟦⟧|⟦⟧", diagnostics: *d } }
+```
+
+```yaml case
+name: a label alone in an extend of a number, in a case not shown, is an error at load, and its box shows once the case does
+doenetML: |
+    <booleanInput name="b"/><setup><number name="n">2</number></setup>
+    <conditionalContent><case condition="$b"><number extend="$n"><label>L</label></number></case></conditionalContent>
+expect:
+    diagnostics: &d
+        - { level: error, marks: '<number extend="$n"><label>L</label></number>', quotes: [$n, <label>] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] ⟦⟧", diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#5037"
+        reason: "no error, and the extend shows its source"
+        fails:
+            - 'after the load: no error at "<number extend=\"$n\"><label>L</label></number>" quoting ["$n","<label>"]'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): no error at "<number extend=\"$n\"><label>L</label></number>" quoting ["$n","<label>"]'
+```
+
+```yaml case
+name: the forms to write in place of an extend with content make a new value or object, with no diagnostic
+doenetML: |
+    <setup><math name="m">x</math><text name="t">hi</text><m name="e">x</m><point name="P">(1,2)</point><number name="n">2</number><boolean name="b">true</boolean><not name="nt">true</not></setup>
+    <p name="p"><math>$m+1</math>|<text>$t there</text>|<m>$e+1</m>|<number>$n 5</number>|<boolean>$b and false</boolean>|<not>$nt and false</not>|<and>$b true</and>|<point copy="$P">(3,4)</point>|$P</p>
+expect: { showsOf: [{ name: p, shows: "x + 1|hi there|x+1|10|false|true|true|(3, 4)|(1, 2)" }] }
+```
+
+```yaml case
+name: a label, a shortDescription or a description is allowed in an extend of a point, an input, an angle or a graph, which stays linked
+doenetML: |
+    <graph name="g"><shortDescription>A</shortDescription><point name="P">(1,2)</point><point name="P2" extend="$P"><label>Q</label></point></graph>
+    <graph name="g2" extend="$g"><shortDescription>S</shortDescription></graph>
+    <mathInput name="mi"><label>K</label></mathInput><mathInput name="mi2" extend="$mi"><label>L</label><shortDescription>T</shortDescription></mathInput>
+    <angle name="A">pi/2</angle><angle name="A2" extend="$A"><label>An angle</label></angle>
+    <textInput name="ti"><label>M</label></textInput><textInput name="ti2" extend="$ti"><description>D</description></textInput>
+    <p name="p">$P2.label|$mi2.label|$mi2.shortDescription|$A2.label|$ti2.label|$g2.shortDescription|$g.shortDescription|$mi.label|[$P.label]</p>
+expect:
+    showsOf: [{ name: p, shows: "Q|L|T|An angle|M|S|A|K|[]" }]
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { references: [{ ref: $mi2, value: 5 }], showsOf: [{ name: p, shows: "Q|L|T|An angle|M|S|A|K|[]" }] } }
+```
+
+```yaml case
+name: an extend bare, named or given only a look shows its source, no error, and follows it
+principle: INHERITANCE-1.5
+doenetML: |
+    <math name="m">x</math><updateValue name="u" target="$m" newValue="1.2345"/><point name="P">(1,2)</point>
+    <p name="p"><math extend="$m"/>|<point name="P2" extend="$P" styleNumber="2"/>|$P2.styleNumber|$P.styleNumber</p><p name="q"><math name="m2" extend="$m" displayDigits="2"/></p>
+expect: &a
+    showsOf: [{ name: p, shows: "x|(1, 2)|2|1" }, { name: q, shows: "x" }]
+    diagnostics: &d [{ level: info, marks: 'styleNumber="2"' }]
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1.23|(1, 2)|2|1" }], diagnostics: *d } }
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names

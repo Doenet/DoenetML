@@ -1180,6 +1180,21 @@ steps:
 ```
 
 ```yaml case
+name: a tag written between the brackets of a reference in a math is the index there too
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup><p name="p"><math>$l[<indexOf target="300">$l</indexOf>]</math>|<math simplify>$l[<indexOf target="300">$l</indexOf>] + 1</math></p>
+expect: { showsOf: [{ name: p, shows: "300|301" }] }
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-bad-index at "<math>$l[<indexOf target=\"300\">$l</indexOf>]</math>"'
+            - 'after the load: unexpected error cells-bad-index at "<math simplify>$l[<indexOf target=\"300\">$l</indexOf>] + 1</math>"'
+```
+
+```yaml case
 # Pinning: as decided on #3792, an index in a template that names nothing in some iterations only is a
 # blank there with no diagnostic, since the reference names something in the others; both cores agree.
 name: in a repeat, an index into a scalar value is a blank in that iteration
