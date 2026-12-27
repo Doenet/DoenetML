@@ -1057,6 +1057,115 @@ expectedFailures:
             - 'after step 6 (reload): unexpected error cells-unsupported at "<text copy=\"$o.t\"/>"'
 ```
 
+```yaml case
+name: a text copied by an index that names nothing when it is made stays missing, with an info, once the index names an iteration, through a reload
+principle: REFERENCES-1.1
+doenetML: |
+    <mathInput name="n"/><repeat name="r" for="a b" valueName="v"><text>$v</text></repeat>
+    <p name="p1">[<text copy="$r[$n]">!</text>]</p><p name="q">$n</p>
+expect: { showsOf: [{ name: p1, shows: "[＿]" }, { name: q, shows: "＿" }], diagnostics: &d5 [{ level: info, marks: '<text copy="$r[$n]">!</text>' }] }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p1, shows: "[＿]" }, { name: q, shows: "1" }], diagnostics: *d5 } }
+    - { do: reload, expect: { showsOf: [{ name: p1, shows: "[＿]" }, { name: q, shows: "1" }], diagnostics: *d5 } }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows a missing text as nothing"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after step 1 (typeMath): p1 shows'
+            - 'after step 2 (reload): p1 shows'
+    cells:
+        ref: "#3794, #3811"
+        reason: "a text copied from an iteration picked by a value is refused"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: no info at "<text copy=\"$r[$n]\">!</text>"'
+            - 'after the load: unexpected error cells-unsupported at "<text copy=\"$r[$n]\">!</text>"'
+            - 'after step 1 (typeMath): p1 shows'
+            - 'after step 1 (typeMath): no info at "<text copy=\"$r[$n]\">!</text>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<text copy=\"$r[$n]\">!</text>"'
+            - 'after step 2 (reload): p1 shows'
+            - 'after step 2 (reload): no info at "<text copy=\"$r[$n]\">!</text>"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<text copy=\"$r[$n]\">!</text>"'
+```
+
+```yaml case
+name: a point copied from a choice input keeps the choice it was made with, and one made while nothing is chosen stays missing, with an info, through a reload
+principle: REFERENCES-1.1
+doenetML: |
+    <choiceInput name="ci" preselectChoice="1"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput>
+    <choiceInput name="cn"><choice><math>(5,6)</math></choice><choice><math>(7,8)</math></choice></choiceInput>
+    <p name="p"><point copy="$ci"/></p><p name="q"><point copy="$cn"/></p><p name="r">$ci.selectedIndex|$cn.selectedIndex</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2)" }, { name: q, shows: "＿" }, { name: r, shows: "1|＿" }], diagnostics: &d12 [{ level: info, marks: '<point copy="$cn"/>' }] }
+steps:
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: p, shows: "(1, 2)" }, { name: q, shows: "＿" }, { name: r, shows: "2|＿" }], diagnostics: *d12 } }
+    - { do: choose, name: cn, index: 2, expect: { showsOf: [{ name: p, shows: "(1, 2)" }, { name: q, shows: "＿" }, { name: r, shows: "2|2" }], diagnostics: *d12 } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(1, 2)" }, { name: q, shows: "＿" }, { name: r, shows: "2|2" }], diagnostics: *d12 } }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows a missing point as (0, 0)"
+        fails:
+            - 'after the load: q shows'
+            - 'after step 1 (choose): q shows'
+            - 'after step 2 (choose): q shows'
+            - 'after step 3 (reload): q shows'
+    cells:
+        ref: "#4957"
+        reason: "a point copied from a choice input is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no info at "<point copy=\"$cn\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<point copy=\"$ci\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<point copy=\"$cn\"/>"'
+            - 'after step 1 (choose): p shows'
+            - 'after step 1 (choose): q shows'
+            - 'after step 1 (choose): no info at "<point copy=\"$cn\"/>"'
+            - 'after step 1 (choose): unexpected error cells-unsupported at "<point copy=\"$ci\"/>"'
+            - 'after step 1 (choose): unexpected error cells-unsupported at "<point copy=\"$cn\"/>"'
+            - 'after step 2 (choose): p shows'
+            - 'after step 2 (choose): q shows'
+            - 'after step 2 (choose): no info at "<point copy=\"$cn\"/>"'
+            - 'after step 2 (choose): unexpected error cells-unsupported at "<point copy=\"$ci\"/>"'
+            - 'after step 2 (choose): unexpected error cells-unsupported at "<point copy=\"$cn\"/>"'
+            - 'after step 3 (reload): p shows'
+            - 'after step 3 (reload): q shows'
+            - 'after step 3 (reload): no info at "<point copy=\"$cn\"/>"'
+            - 'after step 3 (reload): unexpected error cells-unsupported at "<point copy=\"$ci\"/>"'
+            - 'after step 3 (reload): unexpected error cells-unsupported at "<point copy=\"$cn\"/>"'
+```
+
+```yaml case
+name: a point and a math copied from a choice input whose choices a repeat makes keep the choice they were made with, through a reload
+principle: REFERENCES-1.1
+doenetML: |
+    <choiceInput name="ci" preselectChoice="1"><repeatForSequence length="2" valueName="v"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>
+    <p name="p"><point copy="$ci"/>|<math copy="$ci"/></p><p name="q">$ci.selectedIndex</p>
+expect: { showsOf: [{ name: p, shows: "(1, 1)|(1, 1)" }, { name: q, shows: "1" }] }
+steps:
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: p, shows: "(1, 1)|(1, 1)" }, { name: q, shows: "2" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(1, 1)|(1, 1)" }, { name: q, shows: "2" }] } }
+expectedFailures:
+    js:
+        ref: "#5025"
+        reason: "the copies follow the choice made"
+        fails:
+            - 'after step 1 (choose): p shows'
+            - 'after step 2 (reload): p shows'
+    cells:
+        ref: "#3694"
+        reason: "a repeat among the choices is refused, and so are the copies of the input, and nothing can be chosen"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\" preselectChoice=\"1\">'
+            - 'after the load: unexpected error doenet-e0065 at "<point copy=\"$ci\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$ci\"/>"'
+            - 'after step 1 (choose): Error: "ci" is a <_error>'
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
@@ -4861,6 +4970,53 @@ doenetML: |
 expect: &e { shows: "1 2 1, 2 ⟦⟧|⟦⟧", diagnostics: [{ level: error, marks: <group copy="$col"/>, quotes: [$col, <group>] }, { level: error, marks: <group copyWithState="$col"/>, quotes: [$col, <group>] }] }
 steps:
     - { do: reload, expect: *e }
+```
+
+```yaml case
+name: a text or a number copied from a group, a pick or a conditional that stands for one component is made from it
+principle: REFERENCES-2.2
+doenetML: |
+    <setup><group name="g"><text>one</text></group><select name="s"><option><number>7</number></option></select><conditionalContent name="cc"><case condition="false"><math>1</math></case><else><math>2</math></else></conditionalContent></setup>
+    <p name="p"><text copy="$g"/>|<number copy="$s"/>|<text copy="$cc"/></p>
+expect: { showsOf: [{ name: p, shows: "one|7|2" }] }
+```
+
+```yaml case
+name: a math copied from a point, and a point from a math whose value is a tuple, holds its coordinates
+principle: REFERENCES-2.2
+doenetML: |
+    <setup><point name="P">(3,4)</point><math name="m">(5,6)</math></setup><p name="p"><math name="a" copy="$P"/>|<point name="B" copy="$m"/></p><p name="q">$a.numDimensions|$B.x</p>
+expect: { showsOf: [{ name: p, shows: "(3, 4)|(5, 6)" }, { name: q, shows: "2|5" }] }
+expectedFailures:
+    cells:
+        ref: "#5001, #4957"
+        reason: "a math copied from a point and a point copied from a math are refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-unsupported at "<math name=\"a\" copy=\"$P\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" copy=\"$m\"/>"'
+```
+
+```yaml case
+name: a math copied from a conditional of a math or a text is an error, whatever case is shown
+principle: REFERENCES-2.2
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="mixed"><case condition="$b"><math>1</math></case><else><text>2</text></else></conditionalContent>
+    <p name="p">[<math copy="$mixed"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: &d2 [{ level: error, marks: '<math copy="$mixed"/>' }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: *d2 } }
+expectedFailures:
+    cells:
+        ref: "#5016"
+        reason: "a blank, with no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<math copy=\"$mixed\"/>"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): no error at "<math copy=\"$mixed\"/>"'
 ```
 
 ### COPIES-2.3: writing either spelling of an attribute that has two replaces both of the source's
