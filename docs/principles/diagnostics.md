@@ -2843,14 +2843,14 @@ name: a tag made from a math in error, or from a group holding one, by extend or
 principle: [REFERENCES-2.2, VALUES-1.2]
 doenetML: |
     <math name="bad"><bogus/></math><group name="g"><math><foo/></math></group>
-    <p name="p"><math copy="$bad"/>|<text extend="$bad"/>|<text extend="$g"/></p>
-expect: { showsOf: [{ name: p, shows: "＿|＿|＿" }], diagnostics: [{ level: error, marks: <bogus/> }, { level: error, marks: <foo/> }] }
+    <p name="p"><math copy="$bad"/>|<math extend="$g"/></p><p name="q"><text extend="$bad"/>|<text extend="$g"/></p>
+expect: { showsOf: [{ name: p, shows: "＿|＿" }, { name: q, shows: "＿|＿" }], diagnostics: [{ level: error, marks: <bogus/> }, { level: error, marks: <foo/> }] }
 expectedFailures:
     js:
         ref: "#3235"
         reason: "the flat document shows a missing <text> as an empty text, not ＿"
         fails:
-            - 'after the load: p shows'
+            - 'after the load: q shows'
 ```
 
 ```yaml case

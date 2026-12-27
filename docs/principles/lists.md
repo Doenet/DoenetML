@@ -6164,12 +6164,12 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copy that writes type number, of a sort of texts holding references to numbers, sorts them all as numbers
+name: a copy that writes type number, of a sort of texts or of numbers holding references to numbers, sorts them all as numbers
 principle: LISTS-2.5
 doenetML: |
     <setup><number name="x">5</number><number name="y">20</number></setup>
-    <p name="p"><sort name="t" type="text">$x 10 3 $y</sort>|<sort copy="$t" type="number"/></p>
-expect: { showsOf: [{ name: p, shows: "10, 20, 3, 5|3, 5, 10, 20" }] }
+    <p name="p"><sort name="t" type="text">$x 10 3 $y</sort>|<sort copy="$t" type="number"/></p><p name="q"><sort name="s">10 $x 3 1</sort>|<sort copy="$s" type="number"/></p>
+expect: { showsOf: [{ name: p, shows: "10, 20, 3, 5|3, 5, 10, 20" }, { name: q, shows: "1, 3, 5, 10|1, 3, 5, 10" }] }
 expectedFailures:
     js:
         ref: "#4391"

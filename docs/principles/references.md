@@ -6454,6 +6454,14 @@ expect: { showsOf: [{ name: p, shows: "one|y|7|1|a + 1|2" }] }
 ```
 
 ```yaml case
+name: a text from a charged ion, by extend or by copy, is its name
+principle: COPIES-2.2
+doenetML: |
+    <setup><ion name="i" symbol="Na" charge="1"/></setup><p name="p"><text extend="$i"/>|<text copy="$i"/></p>
+expect: { showsOf: [{ name: p, shows: "Sodium|Sodium" }] }
+```
+
+```yaml case
 name: a number from a selectFromSequence that picks one is its pick
 principle: CHOICES-1.8
 doenetML: |
@@ -6514,7 +6522,7 @@ expectedFailures:
 name: a boolean from a math is an error whatever its value, by extend and by copy, and so is one from an interval or a list of them
 principle: [COPIES-2.2, VALUES-1.4]
 doenetML: |
-    <setup><math name="half">1/2</math><math name="two">1+1</math><math name="zero">1-1</math><math name="inf" simplify>1/0</math><math name="x">x</math></setup><mathInput name="mi" prefill="x"/>
+    <setup><math name="half">1/2</math><math name="two">1+1</math><math name="zero">1-1</math><math name="inf" simplify>1/0</math><math name="x">x</math></setup><mathInput name="mi" prefill="(1,2)" fixed/>
     <setup><list name="il" type="interval"><interval>$mi</interval></list><interval name="i">$mi</interval></setup>
     <p name="p"><boolean extend="$half"/>|<boolean copy="$two"/>|<boolean extend="$zero"/>|<boolean extend="$inf"/>|<boolean extend="$x"/>|<boolean extend="$il"/>|<boolean extend="$i"/></p>
 expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: '<boolean extend="$half"/>' }, { level: error, marks: '<boolean copy="$two"/>' }, { level: error, marks: '<boolean extend="$zero"/>' }, { level: error, marks: '<boolean extend="$inf"/>' }, { level: error, marks: '<boolean extend="$x"/>' }, { level: error, marks: '<boolean extend="$il"/>' }, { level: error, marks: '<boolean extend="$i"/>' }] }
@@ -6593,6 +6601,14 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$a\"/>"'
             - 'after the load: unexpected info doenet-i0053 at "$b"'
             - 'after the load: unexpected info doenet-i0053 at "$g"'
+```
+
+```yaml case
+name: a math from a list of two maths is an error, by extend and by copy, and one from a group holding only a space is a blank
+principle: [COPIES-2.2, LISTS-1.3, VALUES-1.2]
+doenetML: |
+    <setup><list name="l" type="math">1 2</list><group name="g"> </group></setup><p name="p"><math extend="$l"/>|<math copy="$l"/></p><p name="q"><math extend="$g"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }, { name: q, shows: "＿" }], diagnostics: [{ level: error, marks: '<math extend="$l"/>' }, { level: error, marks: '<math copy="$l"/>' }, { level: info, marks: '<math extend="$g"/>' }] }
 ```
 
 ```yaml case
@@ -6705,7 +6721,7 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
     cells:
-        ref: "#4480"
+        ref: "#3444, #4480"
         reason: "the point is an error (cells-arity-mismatch), not missing with an info"
         fails:
             - 'after the load: p shows'
