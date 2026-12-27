@@ -2840,6 +2840,667 @@ expect:
         - { name: n, shows: "5 5 5 5" }
 ```
 
+```yaml case
+name: a copyWithState of a section, a group or a div keeps the child written in a copyWithState inside it, and what is after that, through a reload
+variants: [1, 2, 3]
+doenetML: |
+    <section name="s"><group name="g"><selectFromSequence name="x" to="1000" numToSelect="2"/></group> <group name="g2" copyWithState="$g"><selectFromSequence name="z" to="1000" numToSelect="2"/></group></section><section name="s2" copyWithState="$s"/>
+    <group name="t"><group name="g"><selectFromSequence name="x" to="1000" numToSelect="2"/></group> <group name="g2" copyWithState="$g"><selectFromSequence name="z" to="1000" numToSelect="2"/></group></group><group name="t2" copyWithState="$t"/>
+    <div name="u"><p name="g"><selectFromSequence name="x" to="1000" numToSelect="2"/></p><p name="g2" copyWithState="$g"><selectFromSequence name="z" to="1000" numToSelect="2"/></p><selectFromSequence name="w" to="1000" numToSelect="2"/></div><div name="u2" copyWithState="$u"/>
+    <section name="v"><p name="g"><selectFromSequence name="x" to="1000" numToSelect="2"/></p><p name="g2" copyWithState="$g"><selectFromSequence name="z" to="1000" numToSelect="2"/></p><selectFromSequence name="w" to="1000" numToSelect="2"/></section><section name="v2" copyWithState="$v"/>
+    <p name="ps">$s.g.x|$s.g2.x|$s.g2.z|$s2.g.x|$s2.g2.x|$s2.g2.z</p>
+    <p name="pt">$t.g.x|$t.g2.x|$t.g2.z|$t2.g.x|$t2.g2.x|$t2.g2.z</p>
+    <p name="pu">$u.g.x|$u.g2.x|$u.g2.z|$u.w|$u2.g.x|$u2.g2.x|$u2.g2.z|$u2.w</p>
+    <p name="pv">$v.g.x|$v.g2.x|$v.g2.z|$v.w|$v2.g.x|$v2.g2.x|$v2.g2.z|$v2.w</p>
+expect:
+    showsOf: &kept
+        - { name: ps, shows: "«a»|«a»|«b»|«a»|«a»|«b»" }
+        - { name: pt, shows: "«c»|«c»|«d»|«c»|«c»|«d»" }
+        - { name: pu, shows: "«e»|«e»|«f»|«g»|«e»|«e»|«f»|«g»" }
+        - { name: pv, shows: "«h»|«h»|«i»|«j»|«h»|«h»|«i»|«j»" }
+steps:
+    - { do: reload, expect: { showsOf: *kept } }
+```
+
+```yaml case
+name: a copyWithState of a section holding a pretzel, and a copy of it with a problem added, keeps the number drawn in each problem, through a reload
+principle: COPIES-1.1
+variants: [1, 2]
+doenetML: |
+    <section name="s">
+    <pretzel name="p"><problem><statement><p>P1 <selectFromSequence name="n" to="1000000"/></p></statement><answer>A1</answer></problem><problem><statement><p>P2 <selectFromSequence name="k" to="1000000"/></p></statement><answer>A2</answer></problem><problem><statement><p>P3</p></statement><answer>A3</answer></problem></pretzel>
+    <pretzel name="q" copy="$p"><problem><statement><p>P4 <selectFromSequence name="m" to="1000000"/></p></statement><answer>A4</answer></problem></pretzel>
+    </section>
+    <section name="s2" copyWithState="$s"/>
+    <p name="v">$s.p.n|$s.p.k|$s2.p.n|$s2.p.k</p>
+    <p name="w">$s.q.n|$s.q.k|$s.q.m|$s2.q.n|$s2.q.k|$s2.q.m</p>
+expect:
+    showsOf: &numbers
+        - { name: v, shows: "«a»|«b»|«a»|«b»" }
+        - { name: w, shows: "«c»|«d»|«e»|«c»|«d»|«e»" }
+steps:
+    - { do: reload, expect: { showsOf: *numbers } }
+expectedFailures:
+    js:
+        ref: "#5034"
+        reason: "where the <section> holds a pretzel made by copy, the copyWithState gives that pretzel's problems each other's random numbers, so w shows them in another order"
+        fails:
+            - "after the load (variant 1): w shows"
+            - "after step 1 (reload) (variant 1): w shows"
+            - "after the load (variant 2): w shows"
+            - "after step 1 (reload) (variant 2): w shows"
+```
+
+```yaml case
+name: a copyWithState of a section holding a pretzel, and a copy of it with a problem added, keeps the order of the problems in each, through a reload
+principle: COPIES-1.1
+variants: [1, 2, 3]
+doenetML: |
+    <section name="s">
+    <pretzel name="p"><problem><statement><p>P1</p></statement><answer>A1</answer></problem><problem><statement><p>P2</p></statement><answer>A2</answer></problem><problem><statement><p>P3</p></statement><answer>A3</answer></problem><problem><statement><p>P4</p></statement><answer>A4</answer></problem><problem><statement><p>P5</p></statement><answer>A5</answer></problem></pretzel>
+    <pretzel name="q" copy="$p"><problem><statement><p>P6</p></statement><answer>A6</answer></problem></pretzel>
+    </section>
+    <section name="s2" copyWithState="$s"/>
+    <p>$s.p.numProblems $s.q.numProblems $s2.p.numProblems $s2.q.numProblems</p>
+expect:
+    showsOf: &orders
+        - { name: s.p, shows: "«a»" }
+        - { name: s2.p, shows: "«a»" }
+        - { name: s.q, shows: "«b»" }
+        - { name: s2.q, shows: "«b»" }
+steps:
+    - { do: reload, expect: { showsOf: *orders } }
+```
+
+```yaml case
+name: a copyWithState of a pretzel keeps the number drawn in each problem
+variants: [1, 2]
+doenetML: |
+    <pretzel name="p"><problem><statement><p>P1 <selectFromSequence name="n" to="1000000"/></p></statement><answer>A1</answer></problem><problem><statement><p>P2 <selectFromSequence name="k" to="1000000"/></p></statement><answer>A2</answer></problem><problem><statement><p>P3</p></statement><answer>A3</answer></problem></pretzel>
+    <pretzel name="q" copyWithState="$p"/>
+    <p name="v">$p.n|$p.k|$q.n|$q.k</p>
+expect:
+    showsOf:
+        - { name: v, shows: "«b»|«c»|«b»|«c»" }
+expectedFailures:
+    cells:
+        ref: "#5035"
+        reason: "a copyWithState of a <pretzel> with nothing added is refused as adding options to choose among, so v shows nothing for it"
+        fails:
+            - "after the load (variant 1): v shows"
+            - 'after the load (variant 1): unexpected error doenet-e0069 at "<pretzel name=\"q\" copyWithState=\"$p\"/>"'
+            - "after the load (variant 2): v shows"
+            - 'after the load (variant 2): unexpected error doenet-e0069 at "<pretzel name=\"q\" copyWithState=\"$p\"/>"'
+```
+
+```yaml case
+name: a copyWithState of a div keeps the child written in a copyWithState in each iteration of a repeat inside it, and what is after that, through a reload
+variants: [1, 2]
+doenetML: |
+    <div name="s"><p name="a"><selectFromSequence name="x" to="1000" numToSelect="2"/></p><repeatForSequence name="r" to="2"><p name="g" copyWithState="$a"><selectFromSequence name="z" to="1000" numToSelect="2"/></p><selectFromSequence name="q" to="1000" numToSelect="2"/></repeatForSequence></div><div name="s2" copyWithState="$s"/>
+    <div name="t"><p name="a"><selectFromSequence name="x" to="1000" numToSelect="2"/></p><repeat name="r" for="1 2"><p name="g" copyWithState="$a"><selectFromSequence name="z" to="1000" numToSelect="2"/></p><selectFromSequence name="q" to="1000" numToSelect="2"/></repeat></div><div name="t2" copyWithState="$t"/>
+    <p name="qs">$s.r[1].q|$s.r[2].q|$s2.r[1].q|$s2.r[2].q</p>
+    <p name="qt">$t.r[1].q|$t.r[2].q|$t2.r[1].q|$t2.r[2].q</p>
+    <p name="zs">$s.a.x|$s.r[1].g.x|$s.r[2].g.x|$s.r[1].g.z|$s.r[2].g.z|$s2.r[1].g.z|$s2.r[2].g.z</p>
+    <p name="zt">$t.a.x|$t.r[1].g.x|$t.r[2].g.x|$t.r[1].g.z|$t.r[2].g.z|$t2.r[1].g.z|$t2.r[2].g.z</p>
+expect:
+    showsOf: &iterations
+        - { name: qs, shows: "«a»|«b»|«a»|«b»" }
+        - { name: qt, shows: "«c»|«d»|«c»|«d»" }
+        - { name: zs, shows: "«x»|«x»|«x»|«e»|«f»|«e»|«f»" }
+        - { name: zt, shows: "«y»|«y»|«y»|«g»|«h»|«g»|«h»" }
+steps:
+    - { do: reload, expect: { showsOf: *iterations } }
+expectedFailures:
+    cells:
+        ref: "#5033"
+        reason: "in the copy of the div, a copyWithState with a child of its own, in a repeat, of a paragraph of the div, is refused, so zs and zt show nothing for it"
+        fails:
+            - "after the load (variant 1): zs shows"
+            - "after the load (variant 1): zt shows"
+            - 'after the load (variant 1): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
+            - "after step 1 (reload) (variant 1): zs shows"
+            - "after step 1 (reload) (variant 1): zt shows"
+            - 'after step 1 (reload) (variant 1): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
+            - "after the load (variant 2): zs shows"
+            - "after the load (variant 2): zt shows"
+            - 'after the load (variant 2): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
+            - "after step 1 (reload) (variant 2): zs shows"
+            - "after step 1 (reload) (variant 2): zt shows"
+            - 'after step 1 (reload) (variant 2): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
+```
+
+```yaml case
+name: a copyWithState of a div keeps the child written in a copyWithState in the case a conditional inside it shows, and what is after each, through a reload
+variants: [1, 2]
+doenetML: |
+    <div name="s"><p name="a"><selectFromSequence to="1000" numToSelect="2"/></p><conditionalContent name="c"><case condition="false"><selectFromSequence name="q" to="1000" numToSelect="2"/></case><case condition="true"><p copyWithState="$a">;<selectFromSequence to="1000" numToSelect="2"/></p>|<selectFromSequence name="q" to="1000" numToSelect="2"/></case></conditionalContent>|<selectFromSequence name="u" to="1000" numToSelect="2"/></div>
+    <div name="s2" copyWithState="$s"/>
+    <p name="v">$s.c.q|$s.u|$s2.c.q|$s2.u</p>
+expect:
+    showsOf: &shown
+        - { name: v, shows: "«q»|«u»|«q»|«u»" }
+        - { name: s, shows: "«a» «a»;«z»|«q»|«u»" }
+        - { name: s2, shows: "«a» «a»;«z»|«q»|«u»" }
+steps:
+    - { do: reload, expect: { showsOf: *shown } }
+expectedFailures:
+    cells:
+        ref: "#5033"
+        reason: "in the copy of the div, a copyWithState with a child of its own, in a <case>, of a paragraph of the div, is refused, so s2 shows an error there"
+        fails:
+            - "after the load (variant 1): s2 shows"
+            - 'after the load (variant 1): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
+            - "after step 1 (reload) (variant 1): s2 shows"
+            - 'after step 1 (reload) (variant 1): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
+            - "after the load (variant 2): s2 shows"
+            - 'after the load (variant 2): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
+            - "after step 1 (reload) (variant 2): s2 shows"
+            - 'after step 1 (reload) (variant 2): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
+```
+
+```yaml case
+name: the child written in a copyWithState of a paragraph, a section or a group keeps its value when the reader has worked elsewhere and the page is loaded again
+principle: SAVING-2.1
+variants: [1, 2, 3]
+doenetML: |
+    <mathInput name="mi"/>
+    <p name="a"><selectFromSequence name="x" to="1000" numToSelect="2"/></p><p name="a2" copyWithState="$a"><selectFromSequence name="z" to="1000" numToSelect="2"/></p>
+    <section name="b"><p><selectFromSequence name="x" to="1000" numToSelect="2"/></p></section><section name="b2" copyWithState="$b"><p><selectFromSequence name="z" to="1000" numToSelect="2"/></p></section>
+    <group name="c"><p><selectFromSequence name="x" to="1000" numToSelect="2"/></p></group><group name="c2" copyWithState="$c"><p><selectFromSequence name="z" to="1000" numToSelect="2"/></p></group>
+    <p name="q">$mi|$a.x|$a2.x|$a2.z|$b.x|$b2.x|$b2.z|$c.x|$c2.x|$c2.z</p>
+expect: { showsOf: [{ name: q, shows: "＿|«a»|«a»|«b»|«c»|«c»|«d»|«e»|«e»|«f»" }] }
+steps:
+    - { do: typeMath, name: mi, value: "y", expect: { showsOf: &saved [{ name: q, shows: "y|«a»|«a»|«b»|«c»|«c»|«d»|«e»|«e»|«f»" }] } }
+    - { do: reload, expect: { showsOf: *saved } }
+```
+
+```yaml case
+name: a copyWithState of a group keeps the choices in groups in divs in it, one hidden too, a selection, a shuffle and a select
+variants: [1, 2, 3]
+doenetML: |
+    <group name="a"><div><group><p>|<selectFromSequence to="1000" numToSelect="2"/>|</p></group></div></group><group copyWithState="$a"/>
+    <group name="b"><div><group><div><group><selectFromSequence to="1000" numToSelect="2"/>|</group></div></group></div></group><group copyWithState="$b"/>
+    <group name="c"><div><group><shuffle><p>1</p><p>2</p><p>3</p><p>4</p><p>5</p><p>6</p><p>7</p></shuffle>|</group></div></group><group copyWithState="$c"/>
+    <group name="d"><div><group><select numToSelect="4">a b c d e f g h</select>|</group></div></group><group copyWithState="$d"/>
+    <group name="e"><div><group hide><selectFromSequence name="n" to="1000" numToSelect="2"/></group></div></group><group name="e2" copyWithState="$e"/>
+    <p>$e.n|$e2.n|</p>
+expect: { shows: "|«a»||«a»| «b»|«b»| «c»|«c»| «d»|«d»| «e»|«e»|" }
+```
+
+```yaml case
+name: a copyWithState of a group keeps what a select in a group in a div in it picks, in a document of unique variants
+variants: [1, 2, 3]
+doenetML: |
+    <setup><variantControl uniqueVariants/></setup>
+    <group name="g"><div><group><select numToSelect="4">a b c d e f g h</select>|</group></div></group><group copyWithState="$g"/>
+expect: { shows: "«a»|«a»|" }
+```
+
+```yaml case
+name: a copyWithState keeps the number drawn in the option a select picks, in a group, in divs, in a repeat and in a picked option of another select, and as the select itself
+variants: [1, 2, 3]
+doenetML: |
+    <group name="a"><div>|<select><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option></select></div></group><group copyWithState="$a"/>
+    <group name="b"><div><div>|<select><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option></select></div></div></group><group copyWithState="$b"/>
+    <group name="c"><div><repeatForSequence to="1">|<select><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option></select></repeatForSequence></div></group><group copyWithState="$c"/>
+    <group name="d"><div>|<select><option><div><select><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option></select></div></option><option><div><select><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option></select></div></option></select></div></group><group copyWithState="$d"/>
+    <group name="e">|<select><option><div><select><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option></select></div></option><option><div><select><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option></select></div></option></select></group><group copyWithState="$e"/>
+    <select name="f"><option><div>|<select><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option></select></div></option><option><div>|<select><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option><option><p><selectFromSequence to="1000" numToSelect="2"/></p></option></select></div></option></select><select copyWithState="$f"/>
+expect: { shows: "|«a»|«a» |«b»|«b» |«c»|«c» |«d»|«d» |«e»|«e» |«f»|«f»" }
+```
+
+```yaml case
+name: a child written in a copyWithState of a group draws a value none of the source's is, which a copyWithState of that copy keeps, the same on another load in the variant and another in another variant (two numbers of a thousand each, so a repeat by chance is negligible)
+principle: CHOICES-1.6
+doenetML: |
+    <p name="a"><group name="g"><selectFromSequence to="1000" numToSelect="2"/>|<selectFromSequence to="1000" numToSelect="2"/></group></p>
+    <p name="b"><group name="g2" copyWithState="$g">|<selectFromSequence name="z" to="1000" numToSelect="2"/></group></p>
+    <p name="c"><group name="g3" copyWithState="$g2"/></p>
+    <p name="d">$g2.z</p>
+expect:
+    showsOf: &own
+        - { name: a, shows: "«x»|«y»" }
+        - { name: b, shows: "«x»|«y»|«z»" }
+        - { name: c, shows: "«x»|«y»|«z»" }
+        - { name: d, shows: "«≠x»" }
+        - { name: d, shows: "«≠y»" }
+steps:
+    - { do: load, expect: { showsOf: *own } }
+    - do: load
+      variant: 2
+      expect:
+          showsOf:
+              - { name: a, shows: "«x2»|«y2»" }
+              - { name: b, shows: "«x2»|«y2»|«z2»" }
+              - { name: c, shows: "«x2»|«y2»|«z2»" }
+              - { name: d, shows: "«≠z»" }
+              - { name: d, shows: "«≠x2»" }
+              - { name: d, shows: "«≠y2»" }
+```
+
+```yaml case
+name: a copyWithState of a conditional keeps the number drawn in what it shows, through a reload
+variants: [1, 2, 3]
+doenetML: |
+    <conditionalContent name="c" condition="true"><selectFromSequence name="n" to="1000" numToSelect="2"/></conditionalContent>|<conditionalContent name="c2" copyWithState="$c"/>
+expect: { shows: "«a»|«a»" }
+steps:
+    - { do: reload, expect: { shows: "«a»|«a»" } }
+```
+
+```yaml case
+name: a child written in a copyWithState of a group keeps its own value through a reload after the reader worked in the group and in the copy
+principle: COPIES-1.2
+variants: [1, 2]
+doenetML: |
+    <p name="a"><group name="g"><selectFromSequence to="1000" numToSelect="2"/>|<mathInput name="mi" prefill="1"/></group></p>
+    <p name="b"><group name="g2" copyWithState="$g">|<selectFromSequence name="z" to="1000" numToSelect="2"/></group></p>
+    <p name="d">$g2.z</p>
+expect: { showsOf: [{ name: a, shows: "«x»|[1]" }, { name: b, shows: "«x»|[1]|«z»" }, { name: d, shows: "«≠x»" }] }
+steps:
+    - { do: typeMath, name: g.mi, value: "5", expect: { showsOf: [{ name: a, shows: "«x»|[5]" }, { name: b, shows: "«x»|[1]|«z»" }] } }
+    - { do: typeMath, name: g2.mi, value: "7", expect: { showsOf: &worked [{ name: a, shows: "«x»|[5]" }, { name: b, shows: "«x»|[7]|«z»" }] } }
+    - { do: reload, expect: { showsOf: *worked } }
+```
+
+```yaml case
+name: a copyWithState of a group keeps the numbers drawn in a repeat in it, in groups, in nested repeats, and in a repeat over numbers drawn in each iteration
+variants: [1, 2, 3]
+doenetML: |
+    <p name="a"><group name="g"><repeatForSequence name="r" to="2"><group><selectFromSequence to="1000" numToSelect="2"/>;</group></repeatForSequence></group></p><p name="a2"><group copyWithState="$g"/></p>
+    <group name="h"><div name="d"><repeatForSequence name="r" to="2"><repeatForSequence name="q" to="2"><group><selectFromSequence to="1000" numToSelect="2"/>;</group></repeatForSequence></repeatForSequence></div></group><group name="h2" copyWithState="$h"/>
+    <p name="b"><group name="k"><repeat name="r" for="1 2"><repeat name="i" for="a b"><selectFromSequence to="1000" numToSelect="2"/>;</repeat></repeat></group></p><p name="b2"><group copyWithState="$k"/></p>
+    <p name="c"><group name="l"><repeat name="r" for="1 2"><selectFromSequence name="m" to="9" numToSelect="2"/>:<repeat name="i" for="$m"><selectFromSequence to="1000" numToSelect="2"/>;</repeat></repeat></group></p><p name="c2"><group copyWithState="$l"/></p>
+    <group name="m"><div name="d"><repeatForSequence name="r" to="2"><group><selectFromSequence to="1000" numToSelect="2"/>;</group></repeatForSequence></div></group><group name="m2" copyWithState="$m"/>
+expect:
+    showsOf:
+        - { name: a, shows: "«a»;, «b»;" }
+        - { name: a2, shows: "«a»;, «b»;" }
+        - { name: h.d, shows: "«c»;, «d»;, «e»;, «f»;" }
+        - { name: h2.d, shows: "«c»;, «d»;, «e»;, «f»;" }
+        - { name: b, shows: "«g»;, «h»;, «i»;, «j»;" }
+        - { name: b2, shows: "«g»;, «h»;, «i»;, «j»;" }
+        - { name: c, shows: "«k»:«l»;, «m»;, «n»:«o»;, «p»;" }
+        - { name: c2, shows: "«k»:«l»;, «m»;, «n»:«o»;, «p»;" }
+        - { name: m.d, shows: "«q»;, «r»;" }
+        - { name: m2.d, shows: "«q»;, «r»;" }
+```
+
+```yaml case
+name: a copyWithState of a repeat or a repeatForSequence keeps the number drawn in each iteration, in a group in its template or not
+variants: [1, 2]
+doenetML: |
+    <p name="a"><repeatForSequence name="r" to="2"><group><selectFromSequence name="n" to="1000" numToSelect="2"/>;</group></repeatForSequence></p><p name="a2"><repeatForSequence copyWithState="$r"/></p>
+    <p name="b"><repeat name="s" for="1 2"><group><selectFromSequence name="n" to="1000" numToSelect="2"/>;</group></repeat></p><p name="b2"><repeat copyWithState="$s"/></p>
+    <p name="c"><repeat name="t" for="a b c" valueName="v"><selectFromSequence to="1000" numToSelect="2"/>;</repeat></p><p name="c2"><repeat copyWithState="$t"/></p>
+    <p name="d">$r[2].n</p><p name="e">$s[2].n</p>
+expect:
+    showsOf:
+        - { name: a, shows: "«a»;, «b»;" }
+        - { name: a2, shows: "«a»;, «b»;" }
+        - { name: d, shows: "«≠a»" }
+        - { name: b, shows: "«c»;, «d»;" }
+        - { name: b2, shows: "«c»;, «d»;" }
+        - { name: e, shows: "«≠c»" }
+        - { name: c, shows: "«e»;, «f»;, «g»;" }
+        - { name: c2, shows: "«e»;, «f»;, «g»;" }
+expectedFailures:
+    cells:
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, so a2, b2 and c2 show an error"
+        fails:
+            - "after the load (variant 1): a2 shows"
+            - "after the load (variant 1): b2 shows"
+            - "after the load (variant 1): c2 shows"
+            - 'after the load (variant 1): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
+            - 'after the load (variant 1): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
+            - 'after the load (variant 1): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
+            - "after the load (variant 2): a2 shows"
+            - "after the load (variant 2): b2 shows"
+            - "after the load (variant 2): c2 shows"
+            - 'after the load (variant 2): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
+            - 'after the load (variant 2): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
+            - 'after the load (variant 2): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
+```
+
+```yaml case
+name: a child written in a copyWithState of a repeat draws a value of its own in each iteration, none of them the source's, the same on another load in the variant and through a reload, and another in another variant (two numbers of a thousand each, so a repeat by chance is negligible)
+principle: CHOICES-1.6
+doenetML: |
+    <p name="a"><repeat name="r" for="1 2"><selectFromSequence to="1000" numToSelect="2"/>;</repeat></p><p name="a2"><repeat name="r2" copyWithState="$r"><selectFromSequence name="m" to="1000" numToSelect="2"/>;</repeat></p><p name="am">$r2[1].m</p><p name="an">$r2[2].m</p>
+    <p name="b"><repeat name="s" for="1 2"><group><selectFromSequence to="1000" numToSelect="2"/>;</group></repeat></p><p name="b2"><repeat name="s2" copyWithState="$s"><selectFromSequence name="m" to="1000" numToSelect="2"/>;</repeat></p><p name="bm">$s2[1].m</p><p name="bn">$s2[2].m</p>
+    <p name="c"><repeatForSequence name="t" to="2"><selectFromSequence to="1000" numToSelect="2"/>;</repeatForSequence></p><p name="c2"><repeatForSequence name="t2" copyWithState="$t"><selectFromSequence name="m" to="1000" numToSelect="2"/>;</repeatForSequence></p><p name="cm">$t2[1].m</p><p name="cn">$t2[2].m</p>
+    <p name="d"><repeatForSequence name="u" to="2"><group><selectFromSequence to="1000" numToSelect="2"/>;</group></repeatForSequence></p><p name="d2"><repeatForSequence name="u2" copyWithState="$u"><selectFromSequence name="m" to="1000" numToSelect="2"/>;</repeatForSequence></p><p name="dm">$u2[1].m</p><p name="dn">$u2[2].m</p>
+expect:
+    showsOf: &added
+        - { name: a, shows: "«a1»;, «a2»;" }
+        - { name: a2, shows: "«a1»;«am»;, «a2»;«an»;" }
+        - { name: am, shows: "«≠a1»" }
+        - { name: am, shows: "«≠a2»" }
+        - { name: an, shows: "«≠a1»" }
+        - { name: an, shows: "«≠a2»" }
+        - { name: an, shows: "«≠am»" }
+        - { name: b, shows: "«b1»;, «b2»;" }
+        - { name: b2, shows: "«b1»;«bm»;, «b2»;«bn»;" }
+        - { name: bm, shows: "«≠b1»" }
+        - { name: bm, shows: "«≠b2»" }
+        - { name: bn, shows: "«≠b1»" }
+        - { name: bn, shows: "«≠b2»" }
+        - { name: bn, shows: "«≠bm»" }
+        - { name: c, shows: "«c1»;, «c2»;" }
+        - { name: c2, shows: "«c1»;«cm»;, «c2»;«cn»;" }
+        - { name: cm, shows: "«≠c1»" }
+        - { name: cm, shows: "«≠c2»" }
+        - { name: cn, shows: "«≠c1»" }
+        - { name: cn, shows: "«≠c2»" }
+        - { name: cn, shows: "«≠cm»" }
+        - { name: d, shows: "«d1»;, «d2»;" }
+        - { name: d2, shows: "«d1»;«dm»;, «d2»;«dn»;" }
+        - { name: dm, shows: "«≠d1»" }
+        - { name: dm, shows: "«≠d2»" }
+        - { name: dn, shows: "«≠d1»" }
+        - { name: dn, shows: "«≠d2»" }
+        - { name: dn, shows: "«≠dm»" }
+steps:
+    - { do: reload, expect: { showsOf: *added } }
+    - { do: load, expect: { showsOf: *added } }
+    - do: load
+      variant: 2
+      expect:
+          showsOf:
+              - { name: am, shows: "«≠am»" }
+              - { name: bm, shows: "«≠bm»" }
+              - { name: cm, shows: "«≠cm»" }
+              - { name: dm, shows: "«≠dm»" }
+expectedFailures:
+    cells:
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, so a2, b2, c2 and d2 show an error, and am to dn, read from it, show nothing"
+        fails:
+            - "after the load: a2 shows"
+            - "after the load: an shows"
+            - "after the load: b2 shows"
+            - "after the load: bn shows"
+            - "after the load: c2 shows"
+            - "after the load: cn shows"
+            - "after the load: d2 shows"
+            - "after the load: dn shows"
+            - 'after the load: unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
+            - 'after the load: unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
+            - "after step 1 (reload): a2 shows"
+            - "after step 1 (reload): an shows"
+            - "after step 1 (reload): b2 shows"
+            - "after step 1 (reload): bn shows"
+            - "after step 1 (reload): c2 shows"
+            - "after step 1 (reload): cn shows"
+            - "after step 1 (reload): d2 shows"
+            - "after step 1 (reload): dn shows"
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
+            - "after step 2 (load): a2 shows"
+            - "after step 2 (load): an shows"
+            - "after step 2 (load): b2 shows"
+            - "after step 2 (load): bn shows"
+            - "after step 2 (load): c2 shows"
+            - "after step 2 (load): cn shows"
+            - "after step 2 (load): d2 shows"
+            - "after step 2 (load): dn shows"
+            - 'after step 2 (load): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
+            - 'after step 2 (load): unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
+            - 'after step 2 (load): unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
+            - 'after step 2 (load): unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
+            - "after step 3 (load): am shows"
+            - "after step 3 (load): bm shows"
+            - "after step 3 (load): cm shows"
+            - "after step 3 (load): dm shows"
+            - 'after step 3 (load): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
+            - 'after step 3 (load): unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
+            - 'after step 3 (load): unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
+            - 'after step 3 (load): unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
+```
+
+```yaml case
+name: a copyWithState of a repeat keeps, in order, the numbers drawn in a repeat in it, in a group or not, in one in that, and in one over numbers drawn in the iteration, through a reload, and other numbers in another variant (eight numbers of a thousand, so a repeat by chance is negligible)
+doenetML: |
+    <p name="a"><repeat name="r" for="1 2"><repeat for="a b"><selectFromSequence to="1000" numToSelect="2"/>;</repeat></repeat></p><p name="a2"><repeat copyWithState="$r"/></p>
+    <p name="b"><repeat name="s" for="1 2"><repeat for="a b"><group><selectFromSequence to="1000" numToSelect="2"/>;</group></repeat></repeat></p><p name="b2"><repeat copyWithState="$s"/></p>
+    <p name="c"><repeat name="t" for="1 2"><group><repeat for="a b"><selectFromSequence to="1000" numToSelect="2"/>;</repeat></group></repeat></p><p name="c2"><repeat copyWithState="$t"/></p>
+    <p name="d"><repeatForSequence name="u" to="2"><repeat for="a b"><selectFromSequence to="1000" numToSelect="2"/>;</repeat></repeatForSequence></p><p name="d2"><repeatForSequence copyWithState="$u"/></p>
+    <p name="e"><repeat name="v" for="1 2"><repeat for="a b"><repeat for="x y"><selectFromSequence to="1000" numToSelect="2"/>;</repeat></repeat></repeat></p><p name="e2"><repeat copyWithState="$v"/></p>
+    <p name="f"><repeat name="w" for="1 2"><selectFromSequence name="m" to="9" numToSelect="2"/>:<repeat for="$m"><selectFromSequence to="1000" numToSelect="2"/>;</repeat></repeat></p><p name="f2"><repeat copyWithState="$w"/></p>
+expect:
+    showsOf: &nested
+        - { name: a, shows: "«a»" }
+        - { name: a2, shows: "«a»" }
+        - { name: b, shows: "«b»" }
+        - { name: b2, shows: "«b»" }
+        - { name: c, shows: "«c»" }
+        - { name: c2, shows: "«c»" }
+        - { name: d, shows: "«d»" }
+        - { name: d2, shows: "«d»" }
+        - { name: e, shows: "«e»" }
+        - { name: e2, shows: "«e»" }
+        - { name: f, shows: "«f»" }
+        - { name: f2, shows: "«f»" }
+steps:
+    - { do: reload, expect: { showsOf: *nested } }
+    - do: load
+      variant: 2
+      expect:
+          showsOf:
+              - { name: a, shows: "«≠a»" }
+              - { name: a, shows: "«a3»" }
+              - { name: a2, shows: "«a3»" }
+              - { name: b, shows: "«≠b»" }
+              - { name: b, shows: "«b3»" }
+              - { name: b2, shows: "«b3»" }
+              - { name: c, shows: "«≠c»" }
+              - { name: c, shows: "«c3»" }
+              - { name: c2, shows: "«c3»" }
+              - { name: d, shows: "«≠d»" }
+              - { name: d, shows: "«d3»" }
+              - { name: d2, shows: "«d3»" }
+              - { name: e, shows: "«≠e»" }
+              - { name: e, shows: "«e3»" }
+              - { name: e2, shows: "«e3»" }
+              - { name: f, shows: "«≠f»" }
+              - { name: f, shows: "«f3»" }
+              - { name: f2, shows: "«f3»" }
+expectedFailures:
+    cells:
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, so a2 to f2 show an error"
+        fails:
+            - "after the load: a2 shows"
+            - "after the load: b2 shows"
+            - "after the load: c2 shows"
+            - "after the load: d2 shows"
+            - "after the load: e2 shows"
+            - "after the load: f2 shows"
+            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$u\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$v\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$w\"/>"'
+            - "after step 1 (reload): a2 shows"
+            - "after step 1 (reload): b2 shows"
+            - "after step 1 (reload): c2 shows"
+            - "after step 1 (reload): d2 shows"
+            - "after step 1 (reload): e2 shows"
+            - "after step 1 (reload): f2 shows"
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$u\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$v\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$w\"/>"'
+            - "after step 2 (load): a2 shows"
+            - "after step 2 (load): b2 shows"
+            - "after step 2 (load): c2 shows"
+            - "after step 2 (load): d2 shows"
+            - "after step 2 (load): e2 shows"
+            - "after step 2 (load): f2 shows"
+            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
+            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
+            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
+            - 'after step 2 (load): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$u\"/>"'
+            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$v\"/>"'
+            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$w\"/>"'
+```
+
+```yaml case
+name: a copyWithState of a sampler keeps its draws, beside it and in a section, and a copy's own draws stay too, through a reload
+principle: [COPIES-1.1, CHOICES-1.1]
+variants: [1, 2, 3]
+doenetML: |
+    <p name="a"><sampleRandomNumbers name="s" numSamples="3"/></p><p name="aw"><sampleRandomNumbers copyWithState="$s"/></p><p name="ac"><sampleRandomNumbers copy="$s"/></p><section><p name="as"><sampleRandomNumbers copyWithState="$s"/></p></section>
+    <p name="b"><samplePrimeNumbers name="t" numSamples="3" to="100000"/></p><p name="bw"><samplePrimeNumbers copyWithState="$t"/></p><p name="bc"><samplePrimeNumbers copy="$t"/></p><section><p name="bs"><samplePrimeNumbers copyWithState="$t"/></p></section>
+    <p name="c"><sampleMultivariateRandomNumber name="u" type="hypergeometric" numInCategories="1000 1000 1000" numDraws="100"/></p><p name="cw"><sampleMultivariateRandomNumber copyWithState="$u"/></p><p name="cc"><sampleMultivariateRandomNumber copy="$u"/></p><section><p name="cs"><sampleMultivariateRandomNumber copyWithState="$u"/></p></section>
+    <p name="n">$s.numItems $t.numItems $u.numItems</p>
+expect:
+    showsOf: &sampled
+        - { name: a, shows: "«a»" }
+        - { name: aw, shows: "«a»" }
+        - { name: as, shows: "«a»" }
+        - { name: ac, shows: "«≠a»" }
+        - { name: ac, shows: "«ac»" }
+        - { name: b, shows: "«b»" }
+        - { name: bw, shows: "«b»" }
+        - { name: bs, shows: "«b»" }
+        - { name: bc, shows: "«≠b»" }
+        - { name: bc, shows: "«bc»" }
+        - { name: c, shows: "«c»" }
+        - { name: cw, shows: "«c»" }
+        - { name: cs, shows: "«c»" }
+        - { name: cc, shows: "«cc»" }
+        - { name: n, shows: "3 3 3" }
+steps:
+    - { do: reload, expect: { showsOf: *sampled } }
+```
+
+```yaml case
+name: a copyWithState of a sampler whose count, exclusions, range or number drawn from a group written after it gives, and an extend of one, show its draws, which a reload keeps
+principle: [CHOICES-1.1, SAVING-2.1, REFERENCES-1.9]
+doenetML: |
+    <p name="a"><sampleRandomNumbers name="s" numSamples="$g.k"/></p><p name="aw"><sampleRandomNumbers copyWithState="$s"/></p><p name="ae"><sampleRandomNumbers extend="$s"/></p>
+    <p name="b"><sampleRandomNumbers name="t" numSamples="$g.h.k2"/></p><p name="bw"><sampleRandomNumbers copyWithState="$t"/></p>
+    <p name="c"><sampleRandomNumbers name="u" numSamples="3" type="discreteUniform" from="1" to="3" exclude="$g.out"/></p><p name="cw"><sampleRandomNumbers copyWithState="$u"/></p>
+    <p name="d"><sampleRandomNumbers name="v" numSamples="2" from="$g.lo" to="$g.hi"/></p><p name="dw"><sampleRandomNumbers copyWithState="$v"/></p>
+    <p name="e"><samplePrimeNumbers name="w" numSamples="2" from="$g.plo" to="$g.phi"/></p><p name="ew"><samplePrimeNumbers copyWithState="$w"/></p>
+    <p name="f"><sampleMultivariateRandomNumber name="x" type="hypergeometric" numInCategories="1000 1000 1000" numDraws="$g.m"/></p><p name="fw"><sampleMultivariateRandomNumber copyWithState="$x"/></p>
+    <group name="g"><number name="k">2</number><group name="h"><number name="k2">3</number></group><list name="out" type="number">1 2</list><number name="lo">1000</number><number name="hi">1001</number><number name="plo">100000</number><number name="phi">100100</number><number name="m">100</number></group>
+    <p name="n">$s.numItems $t.numItems $v.numItems $w.numItems <sum>$x</sum></p>
+    <p name="r"><boolean><min>$v</min> >= 1000 and <max>$v</max> &lt;= 1001</boolean> <boolean><min>$w</min> >= 100000 and <max>$w</max> &lt;= 100100</boolean></p>
+expect:
+    showsOf: &later
+        - { name: a, shows: "«a»" }
+        - { name: aw, shows: "«a»" }
+        - { name: ae, shows: "«a»" }
+        - { name: b, shows: "«b»" }
+        - { name: bw, shows: "«b»" }
+        - { name: c, shows: "3, 3, 3" }
+        - { name: cw, shows: "3, 3, 3" }
+        - { name: d, shows: "«d»" }
+        - { name: dw, shows: "«d»" }
+        - { name: e, shows: "«e»" }
+        - { name: ew, shows: "«e»" }
+        - { name: f, shows: "«f»" }
+        - { name: fw, shows: "«f»" }
+        - { name: n, shows: "2 3 2 2 100" }
+        - { name: r, shows: "true true" }
+steps:
+    - { do: reload, expect: { showsOf: *later } }
+```
+
+```yaml case
+name: a copyWithState of a sampler whose count a conditional written after it gives, in a group or not, shows its draws, which a reload keeps
+principle: [CHOICES-1.1, SAVING-2.1]
+doenetML: |
+    <p name="a"><sampleRandomNumbers name="s" numSamples="$cc.k"/></p><p name="aw"><sampleRandomNumbers copyWithState="$s"/></p>
+    <p name="b"><sampleRandomNumbers name="t" numSamples="$g.dd.k"/></p><p name="bw"><sampleRandomNumbers copyWithState="$t"/></p>
+    <conditionalContent name="cc"><case condition="true"><number name="k">2</number></case></conditionalContent>
+    <group name="g"><conditionalContent name="dd"><case condition="true"><number name="k">3</number></case></conditionalContent></group>
+    <p name="n">$s.numItems $t.numItems</p>
+expect:
+    showsOf: &conditional
+        - { name: a, shows: "«a»" }
+        - { name: aw, shows: "«a»" }
+        - { name: b, shows: "«b»" }
+        - { name: bw, shows: "«b»" }
+        - { name: n, shows: "2 3" }
+steps:
+    - { do: reload, expect: { showsOf: *conditional } }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "a copyWithState of a sampler whose numSamples comes from what a <conditionalContent> shows is refused, though its source draws, so aw and bw show an error"
+        fails:
+            - "after the load: aw shows"
+            - "after the load: bw shows"
+            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$s\"/>"'
+            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$t\"/>"'
+            - "after step 1 (reload): aw shows"
+            - "after step 1 (reload): bw shows"
+            - 'after step 1 (reload): unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$s\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$t\"/>"'
+```
+
+```yaml case
+name: a copyWithState of a sampler whose type a text written after it gives shows its draws, which a reload keeps
+principle: [CHOICES-1.1, SAVING-2.1]
+doenetML: |
+    <p name="a"><sampleRandomNumbers name="s" numSamples="2" type="$g.t" mean="1000"/></p><p name="aw"><sampleRandomNumbers copyWithState="$s"/></p>
+    <group name="g"><text name="t">gaussian</text></group>
+    <p name="n">$s.numItems <boolean><min>$s</min> > 990 and <max>$s</max> &lt; 1010</boolean></p>
+expect:
+    showsOf: &typed
+        - { name: a, shows: "«a»" }
+        - { name: aw, shows: "«a»" }
+        - { name: n, shows: "2 true" }
+steps:
+    - { do: reload, expect: { showsOf: *typed } }
+expectedFailures:
+    cells:
+        ref: "#3010"
+        reason: "a type written with a reference is refused, so nothing is drawn and n shows no draws"
+        fails:
+            - "after the load: n shows"
+            - 'after the load: unexpected error doenet-e0090 at "type=\"$g.t\""'
+            - "after step 1 (reload): n shows"
+            - 'after step 1 (reload): unexpected error doenet-e0090 at "type=\"$g.t\""'
+```
+
+```yaml case
+name: a copyWithState of a sampler of numbers or of primes whose numSamples is 2.5 shows its three draws
+principle: sampleRandomNumbers.num-samples
+doenetML: |
+    <p name="a"><sampleRandomNumbers name="s" numSamples="2.5"/></p><p name="aw"><sampleRandomNumbers copyWithState="$s"/></p>
+    <p name="b"><samplePrimeNumbers name="t" numSamples="2.5" to="100000"/></p><p name="bw"><samplePrimeNumbers copyWithState="$t"/></p>
+    <p name="n">$s.numItems $t.numItems</p>
+expect:
+    showsOf:
+        - { name: a, shows: "«a»" }
+        - { name: aw, shows: "«a»" }
+        - { name: b, shows: "«b»" }
+        - { name: bw, shows: "«b»" }
+        - { name: n, shows: "3 3" }
+expectedFailures:
+    cells:
+        ref: "#3937"
+        reason: "a numSamples that isn't a whole number is refused, on the source and on its copy, so n shows no draws"
+        fails:
+            - "after the load: n shows"
+            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"2.5\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers copyWithState=\"$s\"/>"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<samplePrimeNumbers copyWithState=\"$t\"/>"'
+```
+
 ## References in a copy
 
 ### COPIES-1.4: references inside a copy to the copied part name the copy's counterpart

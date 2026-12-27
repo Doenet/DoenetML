@@ -362,6 +362,22 @@ function renderer(flatDast: HeadlessFlatDast) {
             const listed = kinds.length > 0 ? ` ${kinds.join(", ")}` : "";
             return `[graph:${listed}]${boxesInside(el)}`;
         }
+        // The cells core sends a pretzel's boxes in the order drawn, as the ids
+        // of what is in each, not as children
+        if (el.name === "pretzel" && Array.isArray(props.places)) {
+            return (props.places as Record<string, number | null>[])
+                .flatMap((place) => [
+                    place.answer,
+                    place.response,
+                    place.statement,
+                ])
+                .map((id) =>
+                    id === null
+                        ? ""
+                        : render({ id } as HeadlessFlatDastContent),
+                )
+                .join("");
+        }
         if (OPAQUE.has(el.name)) return `[${el.name}]${boxesInside(el)}`;
         if (el.name.endsWith("Input")) return inputText(el) + boxesInside(el);
         if (VALUES.has(el.name)) {

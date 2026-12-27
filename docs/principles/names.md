@@ -3800,6 +3800,40 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a sampler in a group that takes its count from the same sampler in a copy or a copyWithState of the group is a cycle, an error at the reference, and the rest renders
+doenetML: |
+    <group name="g"><sampleRandomNumbers name="s" numSamples="$g2.s.numItems"/></group>
+    <group name="g2" copyWithState="$g"/>
+    <p name="a">a</p>
+expect:
+    showsOf: [{ name: a, shows: "a" }]
+    diagnostics:
+        - { level: error, marks: $g2.s.numItems, code: doenet-e0005 }
+steps:
+    - do: load
+      doenetML: |
+          <group name="g"><sampleRandomNumbers name="s" numSamples="$g2.s.numItems"/></group>
+          <group name="g2" copy="$g"/>
+          <p name="a">a</p>
+      expect:
+          showsOf: [{ name: a, shows: "a" }]
+          diagnostics:
+              - { level: error, marks: $g2.s.numItems, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#3886"
+        reason: "the cycle through a copyWithState of the group is an error at that tag, not at the reference"
+        fails:
+            - 'after the load: no error at "$g2.s.numItems"'
+            - 'after the load: unexpected error doenet-e0005 at "<group name=\"g2\" copyWithState=\"$g\"/>"'
+    cells:
+        ref: "#5036"
+        reason: "a sampler's count read from the same sampler in a copy of its group stops the whole document from loading"
+        fails:
+            - "does not load: Error: Circular dependency"
+```
+
+```yaml case
 name: a math extending a conditional whose case names a second one, whose case names the math, is a cycle, an error at each reference on it; the rest is shown, and a text from a third one, of the second or a math, is its own error
 principle: [REFERENCES-2.2, DIAGNOSTICS-2.5]
 # the text is written first, so that what the second one holds is read before the cycle is
