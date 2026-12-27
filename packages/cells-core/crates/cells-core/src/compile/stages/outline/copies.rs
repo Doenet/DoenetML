@@ -3575,6 +3575,17 @@ impl Outlining<'_> {
         {
             return false;
         }
+        // One holding a child in error (`<math><bogus/></math>`) is in error
+        // too: its copy is a blank, which reports nothing more
+        // (DIAGNOSTICS-2.4), not a second box of the child.
+        let refused = (source.children.iter()).any(|c| {
+            matches!(c, Child::Elem(x)
+                if self.outlined(rt).elems[x.index()].component_type
+                    .plays(crate::components::Role::Refused))
+        });
+        if refused {
+            return false;
+        }
         let holds = (source.children.iter()).any(|c| matches!(c, Child::Elem(_)));
         // An extend of one shows its source's: the copy's are clones of
         // clones, through it.
