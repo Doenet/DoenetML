@@ -56,7 +56,8 @@ weren't written.
 
 **Status.** Known violations: #3072 (text that isn't a valid value is read as `NaN` or the
 default, silently or with a warning or info at the whole tag), #2825 (no error box after a tag with
-an attribute in error).
+an attribute in error),
+#5062 (`numVariants="2+2"` on a `<variantControl>` is ignored).
 
 **Cases.**
 

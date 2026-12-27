@@ -3298,7 +3298,8 @@ not the tag as `＿` with its error box after it, and a `<list>` made from `$not
 `numItems` `＿`, and a tag made from an index right after an answer's record,
 `$a.submittedResponses[1]`, is the error box alone). #4594 (the cells core: a tag made from a
 reference that is an error by the branch rule is the error box alone). #1499: an index past an end
-that can change is a silent `＿`, with no info.
+that can change is a silent `＿`, with no info. #5057 (the cells core: `$vc.hide` and `$vc.hidden` of
+a `<variantControl>` show `false`, with no error).
 
 **Cases.**
 
@@ -4193,6 +4194,91 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "<list extend=\"$n.nothing\"/>"'
 ```
 
+```yaml case
+name: a reference to a variantControl or to one of its attributes gives nothing, so it is an error at the reference
+doenetML: |
+    <variantControl name="vc" numVariants="3"/>
+    <p name="p">$vc.numVariants</p><p name="q">$vc.foo</p><p name="r">$vc</p><p><selectFromSequence to="1000"/></p>
+expect:
+    numVariants: 3
+    showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "⟦⟧" }, { name: r, shows: "⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: $vc.numVariants, quotes: [$vc.numVariants] }
+        - { level: error, marks: $vc.foo, quotes: [$vc.foo] }
+        - { level: error, marks: $vc, quotes: [$vc] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the references give a warning and show a blank"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - 'after the load: no error at "$vc.numVariants"'
+            - 'after the load: no error at "$vc.foo"'
+            - 'after the load: no error at "$vc"'
+            - 'after the load: unexpected warning doenet-w0199 at "$vc.numVariants"'
+            - 'after the load: unexpected warning doenet-w0199 at "$vc.foo"'
+            - 'after the load: unexpected warning doenet-w0199 at "$vc"'
+```
+
+```yaml case
+name: a tag made from an attribute of a variantControl is a blank with its box after it, and the error is at the reference
+doenetML: <variantControl name="vc" numVariants="3"/><p name="p"><number extend="$vc.numVariants"/></p><p name="q"><text copy="$vc.seeds"/></p>
+expect: { showsOf: [{ name: p, shows: "＿ ⟦⟧" }, { name: q, shows: "＿ ⟦⟧" }], diagnostics: [{ level: error, marks: $vc.numVariants, quotes: [$vc.numVariants] }, { level: error, marks: $vc.seeds, quotes: [$vc.seeds] }] }
+expectedFailures:
+    js:
+        ref: "#2674, #3886"
+        reason: "the references give a warning, at the tags made from them, and the tags show NaN and nothing, with no box"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "$vc.numVariants"'
+            - 'after the load: no error at "$vc.seeds"'
+            - 'after the load: unexpected warning doenet-w0199 at "<number extend=\"$vc.numVariants\"/>"'
+            - 'after the load: unexpected warning doenet-w0199 at "<text copy=\"$vc.seeds\"/>"'
+```
+
+```yaml case
+name: a reference to hide or hidden of a variantControl is an error at the reference
+doenetML: <variantControl name="vc" numVariants="3"/><p name="p">$vc.hide</p><p name="q">$vc.hidden</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "⟦⟧" }]
+    diagnostics: [{ level: error, marks: $vc.hide, quotes: [$vc.hide] }, { level: error, marks: $vc.hidden, quotes: [$vc.hidden] }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the references give a warning and show a blank"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "$vc.hide"'
+            - 'after the load: no error at "$vc.hidden"'
+            - 'after the load: unexpected warning doenet-w0199 at "$vc.hide"'
+            - 'after the load: unexpected warning doenet-w0199 at "$vc.hidden"'
+    cells:
+        ref: "#5057"
+        reason: "the references show false, with no error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "$vc.hide"'
+            - 'after the load: no error at "$vc.hidden"'
+```
+
+```yaml case
+name: a reference to a variantControl written where one can be is an error, and sets no variants
+doenetML: <section><variantControl name="vc" numVariants="3"/></section><problem>$vc<p><selectFromSequence to="1000"/></p></problem>
+expect: { numVariants: 100, diagnostics: [{ level: error, marks: $vc, quotes: [$vc] }] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the reference gives a warning"
+        fails:
+            - 'after the load: no error at "$vc"'
+            - 'after the load: unexpected warning doenet-w0199 at "$vc"'
+```
+
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**
@@ -4251,7 +4337,9 @@ or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<sli
 `step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (the JavaScript core: `from`,
 `to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style attribute
 written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
-#4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is `convertBoolean=""`).
+#4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is `convertBoolean=""`),
+#5055 (an empty `numVariants` of a `<variantControl>` is an error on the JavaScript core and silent on
+the cells core).
 
 **Cases.**
 
