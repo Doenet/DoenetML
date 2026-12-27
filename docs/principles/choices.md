@@ -7263,6 +7263,8 @@ and the document loads with a fallback:
 - an empty `variantsToInclude` is ignored;
 - a name written twice in `variantNames` (compared without case) is kept where it is first
   written;
+- a name in `variantsToInclude` or `variantsToExclude` that no variant has is ignored, and the
+  other names are used; the error quotes the names ignored;
 - valid names that exclude every variant include every variant, as when `variantsToInclude`
   names none.
 
@@ -7275,9 +7277,11 @@ and the document loads with a fallback:
 
 **Related.** DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, CHOICES-2.10.
 
-**Status.** Holds on the JavaScript core. Known violation: #5051 (on the cells core, names that
-exclude every variant, or a `variantsToInclude` that names none, leave one variant, `a`, with no
-error).
+**Status.** Known violations: #5055 (both cores: an empty `numVariants` isn't read as not written
+with a warning, as DIAGNOSTICS-2.8 says). On the cells core: #5051 (an unknown name gives no error;
+names that exclude every variant, or a `variantsToInclude` that names none, leave one variant, `a`,
+with no error), #5053 (a `numVariants` that isn't a number gives no error) and #5054 (what is written
+beside a reference is ignored with it).
 
 **Cases.**
 
@@ -7334,6 +7338,296 @@ expectedFailures:
             - 'after step 1 (load): the variants are named ["a"]'
             - 'after step 1 (load): variant "a" is loaded'
             - "no error at"
+```
+
+```yaml case
+name: an unknown name in variantsToInclude or variantsToExclude is an error that quotes it, and the other names are used
+doenetML: <variantControl numVariants="3" variantNames="apple banana cherry" variantsToInclude="apple grape cherry"/><selectFromSequence to="1000"/>
+expect: { variantNames: [apple, cherry], diagnostics: [{ level: error, marks: 'variantsToInclude="apple grape cherry"', quotes: ["`grape`", "`variantsToInclude`"] }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="3" variantsToInclude="a d c"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToInclude="a d c"', quotes: ["`d`"] }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" variantNames="apple banana cherry" variantsToExclude="banana grape"/><selectFromSequence to="1000"/>', expect: { variantNames: [apple, cherry], diagnostics: [{ level: error, marks: 'variantsToExclude="banana grape"', quotes: ["`grape`", "`variantsToExclude`"] }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" variantsToExclude="b d"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToExclude="b d"', quotes: ["`d`"] }] } }
+    - { do: load, doenetML: '<variantControl numVariants="4" variantsToInclude="a b c x" variantsToExclude="b y"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToInclude="a b c x"', quotes: ["`x`"] }, { level: error, marks: 'variantsToExclude="b y"', quotes: ["`y`"] }] } }
+    - { do: load, doenetML: '<variantControl variantsToInclude="b zzz"/><selectFromSequence to="1000"/>', expect: { variantNames: [b], diagnostics: [{ level: error, marks: 'variantsToInclude="b zzz"', quotes: ["`zzz`"] }] } }
+expectedFailures:
+    cells:
+        ref: "#5051"
+        reason: "an unknown name gives no error"
+        fails:
+            - 'after the load: no error at "variantsToInclude=\"apple grape cherry\""'
+            - 'after step 1 (load): no error at "variantsToInclude=\"a d c\""'
+            - 'after step 2 (load): no error at "variantsToExclude=\"banana grape\""'
+            - 'after step 3 (load): no error at "variantsToExclude=\"b d\""'
+            - 'after step 4 (load): no error at "variantsToInclude=\"a b c x\""'
+            - 'after step 4 (load): no error at "variantsToExclude=\"b y\""'
+            - 'after step 5 (load): no error at "variantsToInclude=\"b zzz\""'
+```
+
+```yaml case
+name: several unknown names in one attribute are one error, which quotes each as first written
+doenetML: <variantControl numVariants="3" variantNames="apple banana cherry" variantsToInclude="grape banana kiwi"/><selectFromSequence to="1000"/>
+expect: { variantNames: [banana], diagnostics: [{ level: error, marks: 'variantsToInclude="grape banana kiwi"', quotes: ["`grape`", "`kiwi`"] }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="3" variantsToInclude="a Grape grape GRAPE c a"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToInclude="a Grape grape GRAPE c a"', quotes: ["`Grape`"] }] } }
+    - { do: load, doenetML: '<variantControl numVariants="2" variantNames="Apple Banana" variantsToInclude="Grape apple"/><selectFromSequence to="1000"/>', expect: { variantNames: [apple], diagnostics: [{ level: error, marks: 'variantsToInclude="Grape apple"', quotes: ["`Grape`"] }] } }
+expectedFailures:
+    cells:
+        ref: "#5051"
+        reason: "unknown names give no error"
+        fails:
+            - 'after the load: no error at "variantsToInclude=\"grape banana kiwi\""'
+            - 'after step 1 (load): no error at "variantsToInclude=\"a Grape grape GRAPE c a\""'
+            - 'after step 2 (load): no error at "variantsToInclude=\"Grape apple\""'
+```
+
+```yaml case
+name: a variantsToExclude that names only unknown names excludes nothing, with an error at it
+doenetML: <variantControl numVariants="3" variantNames="apple banana cherry" variantsToExclude="grape"/><selectFromSequence to="1000"/>
+expect: { variantNames: [apple, banana, cherry], diagnostics: [{ level: error, marks: 'variantsToExclude="grape"', quotes: ["`grape`"] }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="3" variantsToExclude="d"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantsToExclude="d"', quotes: ["`d`"] }] } }
+    - { do: load, doenetML: '<variantControl numVariants="9" variantsToExclude="z"/><selectFromSequence to="1000"/>', expect: { numVariants: 9, diagnostics: [{ level: error, marks: 'variantsToExclude="z"', quotes: ["`z`"] }] } }
+expectedFailures:
+    cells:
+        ref: "#5051"
+        reason: "an unknown name gives no error"
+        fails:
+            - 'after the load: no error at "variantsToExclude=\"grape\""'
+            - 'after step 1 (load): no error at "variantsToExclude=\"d\""'
+            - 'after step 2 (load): no error at "variantsToExclude=\"z\""'
+```
+
+```yaml case
+name: names that leave no variant include every variant, with names of their own, in one variant and with both attributes, an error for each cause
+doenetML: <variantControl numVariants="3" variantNames="apple banana cherry" variantsToInclude="grape"/><selectFromSequence to="1000"/>
+expect: { variantNames: [apple, banana, cherry], diagnostics: [{ level: error, marks: 'variantsToInclude="grape"', quotes: ["`grape`"] }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="1" variantsToInclude="z"/><selectFromSequence to="1000"/>', expect: { variantNames: [a], diagnostics: [{ level: error, marks: 'variantsToInclude="z"', quotes: ["`z`"] }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" variantsToInclude="a" variantsToExclude="A"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantsToExclude="A"' }] } }
+    - { do: load, doenetML: '<variantControl numVariants="2" variantsToExclude="a b grape"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: 'variantsToExclude="a b grape"', quotes: ["`grape`"] }, { level: error, marks: 'variantsToExclude="a b grape"' }] } }
+expectedFailures:
+    cells:
+        ref: "#5051"
+        reason: "unknown names give no error, and names that leave no variant give none and leave one variant, the first"
+        fails:
+            - "after the load: the variants are named"
+            - 'after the load: no error at "variantsToInclude=\"grape\""'
+            - 'after step 1 (load): no error at "variantsToInclude=\"z\""'
+            - "after step 2 (load): the variants are named"
+            - 'after step 2 (load): no error at "variantsToExclude=\"A\""'
+            - "after step 3 (load): the variants are named"
+            - 'after step 3 (load): no error at "variantsToExclude=\"a b grape\""'
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: a name past the variants the combinations give is unknown in variantsToInclude and variantsToExclude, and excluding all they give includes them all
+doenetML: <variantControl numVariants="3" variantsToInclude="c"/><p name="p"><selectFromSequence to="2"/></p>
+expect: { variantNames: [a, b], showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'variantsToInclude="c"', quotes: ["`c`"] }] }
+steps:
+    - { do: load, variant: 2, expect: { variant: b, showsOf: [{ name: p, shows: "«≠a»" }], diagnostics: [{ level: error, marks: 'variantsToInclude="c"', quotes: ["`c`"] }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" variantsToExclude="c"/><p name="p"><selectFromSequence to="2"/></p>', expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: 'variantsToExclude="c"', quotes: ["`c`"] }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" variantsToExclude="a b"/><p name="p"><selectFromSequence to="2"/></p>', expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: 'variantsToExclude="a b"' }] } }
+expectedFailures:
+    cells:
+        ref: "#5051"
+        reason: "a name past the variants gives no error, and names that leave no variant leave one variant, a, with no error"
+        fails:
+            - "after the load: the variants are named"
+            - 'after the load: no error at "variantsToInclude=\"c\""'
+            - "after step 1 (load): p shows"
+            - 'after step 1 (load): variant "a" is loaded'
+            - 'after step 1 (load): no error at "variantsToInclude=\"c\""'
+            - 'after step 2 (load): no error at "variantsToExclude=\"c\""'
+            - "after step 3 (load): the variants are named"
+            - 'after step 3 (load): no error at "variantsToExclude=\"a b\""'
+```
+
+```yaml case
+principle: LISTS-1.6
+name: a name with a space in a variantsToInclude separated by commas is one unknown name
+doenetML: <variantControl numVariants="3" variantsToInclude="a b,c"/><selectFromSequence to="1000"/>
+expect: { variantNames: [c], diagnostics: [{ level: error, marks: 'variantsToInclude="a b,c"', quotes: ["`a b`"] }] }
+expectedFailures:
+    cells:
+        ref: "#5045, #5051"
+        reason: "the names are split at spaces, so a is included, and the unknown name gives no error"
+        fails:
+            - "after the load: the variants are named"
+            - 'after the load: no error at "variantsToInclude=\"a b,c\""'
+```
+
+```yaml case
+name: a name repeated in variantNames, in any case, is ignored, and the names after it move up, with one error that quotes each repeat
+doenetML: <variantControl numVariants="3" variantNames="x X y"/><selectFromSequence to="1000"/>
+expect: { variantNames: [x, y, c], diagnostics: [{ level: error, marks: 'variantNames="x X y"', quotes: ["`X`"] }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="3" variantNames="Apple banana APPLE Banana apple cherry"/><selectFromSequence to="1000"/>', expect: { variantNames: [apple, banana, cherry], diagnostics: [{ level: error, marks: 'variantNames="Apple banana APPLE Banana apple cherry"', quotes: ["`APPLE`", "`Banana`"] }] } }
+    - { do: load, doenetML: '<variantControl numVariants="2" variantNames="x y X"/><selectFromSequence to="1000"/>', expect: { variantNames: [x, y], diagnostics: [{ level: error, marks: 'variantNames="x y X"', quotes: ["`X`"] }] } }
+```
+
+```yaml case
+name: a name repeated in variantNames and an unknown one in variantsToInclude are an error each, and the names first written stay
+doenetML: <variantControl numVariants="2" variantNames="Apple apple Banana" variantsToInclude="grape"/><selectFromSequence to="1000"/>
+expect: { variantNames: [apple, banana], diagnostics: [{ level: error, marks: 'variantNames="Apple apple Banana"', quotes: ["`apple`"] }, { level: error, marks: 'variantsToInclude="grape"', quotes: ["`grape`"] }] }
+expectedFailures:
+    cells:
+        ref: "#5051"
+        reason: "the unknown name gives no error, and leaves one variant, apple"
+        fails:
+            - "after the load: the variants are named"
+            - 'after the load: no error at "variantsToInclude=\"grape\""'
+```
+
+```yaml case
+name: a variantsToInclude that is empty or only spaces is ignored, and variantsToExclude is followed
+doenetML: <variantControl numVariants="3" variantsToInclude="" variantsToExclude="b"/><selectFromSequence to="1000"/>
+expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToInclude=""' }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="3" variantsToInclude="   " variantsToExclude="b"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToInclude="   "' }] } }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a numVariants that is empty or only spaces is read as not written, with a warning at it, and the other attributes are followed
+doenetML: <variantControl numVariants="" variantNames="x y"/><selectFromSequence to="1000"/>
+expect: { numVariants: 100, variant: x, diagnostics: [{ level: warning, marks: 'numVariants=""' }] }
+steps:
+    - { do: load, variant: 2, doenetML: '<variantControl numVariants="   " variantNames="x y"/><selectFromSequence to="1000"/>', expect: { numVariants: 100, variant: y, diagnostics: [{ level: warning, marks: 'numVariants="   "' }] } }
+    - { do: load, variant: 3, doenetML: '<variantControl numVariants="" variantNames="x y"/><selectFromSequence to="1000"/>', expect: { variant: c, diagnostics: [{ level: warning, marks: 'numVariants=""' }] } }
+    - { do: load, variant: 1, doenetML: '<problem><variantControl numVariants="" variantsToInclude="b c"/><p><selectFromSequence to="1000"/></p></problem>', expect: { variantNames: [b, c], diagnostics: [{ level: warning, marks: 'numVariants=""' }] } }
+expectedFailures:
+    js:
+        ref: "#5055"
+        reason: "an empty numVariants is an error, not a warning"
+        fails:
+            - 'after the load: no warning at "numVariants=\"\""'
+            - 'after the load: unexpected error doenet-e0072 at "numVariants=\"\""'
+            - 'after step 1 (load): no warning at "numVariants=\"   \""'
+            - 'after step 1 (load): unexpected error doenet-e0072 at "numVariants=\"   \""'
+            - 'after step 2 (load): no warning at "numVariants=\"\""'
+            - 'after step 2 (load): unexpected error doenet-e0072 at "numVariants=\"\""'
+            - 'after step 3 (load): no warning at "numVariants=\"\""'
+            - 'after step 3 (load): unexpected error doenet-e0072 at "numVariants=\"\""'
+    cells:
+        ref: "#5055"
+        reason: "an empty numVariants gives no warning"
+        fails:
+            - 'after the load: no warning at "numVariants=\"\""'
+            - 'after step 1 (load): no warning at "numVariants=\"   \""'
+            - 'after step 2 (load): no warning at "numVariants=\"\""'
+            - 'after step 3 (load): no warning at "numVariants=\"\""'
+```
+
+```yaml case
+principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.8]
+name: a numVariants that is no number is an error at it, and the other attributes are followed
+doenetML: <variantControl numVariants="abc" variantNames="x y"/><selectFromSequence to="1000"/>
+expect: { numVariants: 100, variant: x, diagnostics: [{ level: error, marks: 'numVariants="abc"' }] }
+steps:
+    - { do: load, variant: 2, doenetML: '<variantControl numVariants="3x" variantNames="x y"/><selectFromSequence to="1000"/>', expect: { numVariants: 100, variant: y, diagnostics: [{ level: error, marks: 'numVariants="3x"' }] } }
+    - { do: load, variant: 3, doenetML: '<variantControl numVariants="Infinity" variantNames="x y"/><selectFromSequence to="1000"/>', expect: { numVariants: 100, variant: c, diagnostics: [{ level: error, marks: 'numVariants="Infinity"' }] } }
+    - { do: load, variant: 1, doenetML: '<variantControl numVariants="$" variantNames="x y"/><selectFromSequence to="1000"/>', expect: { numVariants: 100, variant: x, diagnostics: [{ level: error, marks: 'numVariants="$"' }] } }
+    - { do: load, doenetML: '<variantControl numVariants="x$m"/><number name="m">3</number><selectFromSequence to="1000"/>', expect: { numVariants: 100, diagnostics: [{ level: error, marks: 'numVariants="x$m"' }, { level: error, marks: 'numVariants="x$m"' }] } }
+expectedFailures:
+    cells:
+        ref: "#5053"
+        reason: "a numVariants that is no number gives no error"
+        fails:
+            - 'after the load: no error at "numVariants=\"abc\""'
+            - 'after step 1 (load): no error at "numVariants=\"3x\""'
+            - 'after step 2 (load): no error at "numVariants=\"Infinity\""'
+            - 'after step 3 (load): no error at "numVariants=\"$\""'
+            - 'after step 4 (load): no error at "numVariants=\"x$m\""'
+```
+
+```yaml case
+name: the names written beside references in a list of names are kept, with one error for each attribute that holds references
+doenetML: <text name="v">b</text><variantControl numVariants="3" variantsToInclude="a $v c"/><selectFromSequence to="1000"/>
+expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToInclude="a $v c"' }] }
+steps:
+    - { do: load, doenetML: '<text name="v">a</text><variantControl numVariants="3" variantsToExclude="b $v"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToExclude="b $v"' }] } }
+    - { do: load, doenetML: '<text name="v">y</text><variantControl numVariants="3" variantNames="x $v"/><selectFromSequence to="1000"/>', expect: { variantNames: [x, b, c], diagnostics: [{ level: error, marks: 'variantNames="x $v"' }] } }
+    - { do: load, doenetML: '<text name="v">a</text><text name="w">b</text><variantControl numVariants="3" variantsToInclude="$v $w c"/><selectFromSequence to="1000"/>', expect: { variantNames: [c], diagnostics: [{ level: error, marks: 'variantsToInclude="$v $w c"' }] } }
+expectedFailures:
+    cells:
+        ref: "#5054"
+        reason: "the names written beside a reference are ignored with it"
+        fails:
+            - "after the load: the variants are named"
+            - "after step 1 (load): the variants are named"
+            - "after step 2 (load): the variants are named"
+            - "after step 3 (load): the variants are named"
+```
+
+```yaml case
+principle: LISTS-1.6
+name: a name written beside a reference and a comma in variantsToExclude is kept
+doenetML: <text name="v">a</text><variantControl numVariants="3" variantsToExclude="b, $v"/><selectFromSequence to="1000"/>
+expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToExclude="b, $v"' }] }
+expectedFailures:
+    cells:
+        ref: "#5054"
+        reason: "the name written beside a reference is ignored with it"
+        fails:
+            - "after the load: the variants are named"
+```
+
+```yaml case
+name: a reference in one attribute is an error there, and the others are followed
+doenetML: <number name="m">3</number><variantControl numVariants="$m" variantNames="x y" variantsToExclude="y"/><selectFromSequence to="1000"/>
+expect: { numVariants: 99, variant: x, diagnostics: [{ level: error, marks: 'numVariants="$m"' }] }
+steps:
+    - { do: load, variant: 2, expect: { variant: c, diagnostics: [{ level: error, marks: 'numVariants="$m"' }] } }
+    - { do: load, doenetML: '<text name="v">x</text><text name="w">y</text><variantControl numVariants="3" variantNames="$v $w" variantsToInclude="$v"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantNames="$v $w"' }, { level: error, marks: 'variantsToInclude="$v"' }] } }
+    - { do: load, doenetML: '<boolean name="b">false</boolean><variantControl numVariants="3" uniqueVariants="$b" variantsToInclude="a c"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'uniqueVariants="$b"' }] } }
+    # uniqueVariants is read as not written, true: no more variants than combinations
+    - { do: load, doenetML: '<boolean name="b">false</boolean><variantControl numVariants="3" uniqueVariants="$b"/><selectFromSequence to="2"/>', expect: { numVariants: 2, diagnostics: [{ level: error, marks: 'uniqueVariants="$b"' }] } }
+```
+
+```yaml case
+principle: variantControl.in-a-section
+name: a module attribute named in the variantControl of a problem in the module is an error there, and the names beside it are kept
+doenetML: <problem><variantControl numVariants="3"/><p name="p"><selectFromSequence to="1000"/></p></problem>
+variants: [2]
+expect: { variant: b, showsOf: [{ name: p, shows: "«b»" }] }
+steps:
+    # with the reference ignored, y is the second name
+    - { do: load, variant: 1, doenetML: '<module name="m"><moduleAttributes><text name="nm">x</text></moduleAttributes><problem name="q"><variantControl numVariants="3" variantNames="$nm z y" variantsToInclude="y"/><p name="p"><selectFromSequence to="1000"/></p></problem></module>', expect: { numVariants: 1, showsOf: [{ name: m.q.p, shows: "«b»" }], diagnostics: [{ level: error, marks: 'variantNames="$nm z y"' }] } }
+expectedFailures:
+    cells:
+        ref: "#5054"
+        reason: "the names written beside a reference are ignored with it, so y names no variant and the first one is shown"
+        fails:
+            - "after step 1 (load) (variant 2): m.q.p shows"
+```
+
+```yaml case
+principle: variantControl.seeds
+name: a seed written beside a reference is kept, with an error at seeds
+# one of ten billion numbers, so a repeat by chance is negligible
+doenetML: <variantControl numVariants="1" seeds="50283"/><p name="p"><selectFromSequence length="10000000000"/></p>
+expect: { showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, doenetML: '<text name="v">7</text><variantControl numVariants="1" seeds="50283 $v"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'seeds="50283 $v"' }] } }
+expectedFailures:
+    cells:
+        ref: "#5054"
+        reason: "the seed written beside a reference is ignored with it, so another number is drawn"
+        fails:
+            - "after step 1 (load): p shows"
+```
+
+```yaml case
+principle: variantControl.seeds
+name: a reference in seeds is an error at it, and a list of seeds that is one reference is as if it were not written
+# one of ten billion numbers, so a repeat by chance is negligible
+doenetML: <variantControl numVariants="2"/><p name="p"><selectFromSequence length="10000000000"/></p>
+expect: { showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="2" seeds="50283 ab32"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«≠a»" }] } }
+    - { do: load, doenetML: '<text name="v">7</text><variantControl numVariants="2" seeds="$v"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'seeds="$v"' }] } }
 ```
 
 ### CHOICES-2.10: unique variants are different combinations of the document's selections
@@ -8034,8 +8328,9 @@ section's variants can rely on what each of them is, wherever the section is use
 **Related.** CHOICES-1.6, CHOICES-1.7, CHOICES-2.10.
 
 **Status.** Holds on the JavaScript core. Known violations: #3894 (the cells core refuses an extend of
-what a select picks); and #5050 (the cells core ignores a `<variantControl>` in an `<aside>` or a
-`<proof>`). What `<variantControl>` itself does is in
+what a select picks), #5050 (it ignores a `<variantControl>` in an `<aside>` or a `<proof>`) and
+#5056 (where the variants around a section aren't unique, its own variants don't select what they
+select in the section alone). What `<variantControl>` itself does is in
 [its own page](../tags/variantControl.md).
 
 **Cases.**

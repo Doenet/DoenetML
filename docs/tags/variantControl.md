@@ -68,6 +68,13 @@ steps:
     - { do: load, doenetML: '<variantControl/><p name="p"><selectFromSequence to="1000"/></p>', variant: 100, expect: { numVariants: 100, variant: 100 } }
 ```
 
+```yaml case
+principle: ATTRIBUTES-1.1
+name: spaces around the number in numVariants do not count
+doenetML: <variantControl numVariants=" 3 "/><selectFromSequence to="1000"/>
+expect: { variantNames: [a, b, c] }
+```
+
 ### variantControl.num-variants-limits: `numVariants` is rounded to a whole number from 1 to 1000
 
 **Statement.** A `numVariants` that isn't whole is rounded to the nearest whole number
@@ -214,6 +221,15 @@ steps:
     - { do: load, doenetML: *out, variant: 3, expect: { variant: e, shows: "«e»" } }
     - { do: load, doenetML: &both '<variantControl numVariants="5" variantsToInclude="a b d e" variantsToExclude="a c d"/><p name="p"><selectFromSequence to="1000"/></p>', variant: 1, expect: { numVariants: 2, variantNames: [b, e], variant: b, shows: "«b»" } }
     - { do: load, doenetML: *both, variant: 2, expect: { variant: e, shows: "«e»" } }
+```
+
+```yaml case
+name: names in variantsToInclude and variantsToExclude are compared without case, and the spaces around them do not count
+doenetML: <variantControl numVariants="4" variantNames="Apple banana cherry" variantsToInclude="APPLE Cherry D" variantsToExclude="CHERRY"/><selectFromSequence to="1000"/>
+expect: { variantNames: [apple, d] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="4" variantsToInclude=" a ,  c , d " variantsToExclude="  d  "/><selectFromSequence to="1000"/>', expect: { variantNames: [a, c] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" variantNames="Apple banana cherry" variantsToExclude="  BANANA  "/><selectFromSequence to="1000"/>', expect: { variantNames: [apple, cherry] } }
 ```
 
 ## Seeds
@@ -506,6 +522,237 @@ steps:
     - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "«r3» «r3» 7" }] } }
     - { do: typeMath, name: ans, value: "51", expect: {} }
     - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "false false 51" }] } }
+```
+
+```yaml case
+principle: CHOICES-2.9
+name: a variantControl in a problem that is the whole document has the same errors, at its attribute, and leaves the same variants
+doenetML: <problem><variantControl numVariants="3" variantsToInclude="a d c"/><p><selectFromSequence to="1000"/></p></problem>
+expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToInclude="a d c"', quotes: ["`d`"] }] }
+steps:
+    - { do: load, doenetML: '<problem><variantControl numVariants="3" variantsToInclude="d"/><p><selectFromSequence to="1000"/></p></problem>', expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantsToInclude="d"', quotes: ["`d`"] }] } }
+    - { do: load, doenetML: '<problem><variantControl numVariants="3" variantsToExclude="b d"/><p><selectFromSequence to="1000"/></p></problem>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToExclude="b d"', quotes: ["`d`"] }] } }
+expectedFailures:
+    cells:
+        ref: "#5051"
+        reason: "an unknown name gives no error, and names that leave no variant leave one, a"
+        fails:
+            - 'after the load: no error at "variantsToInclude=\"a d c\""'
+            - "after step 1 (load): the variants are named"
+            - 'after step 1 (load): no error at "variantsToInclude=\"d\""'
+            - 'after step 2 (load): no error at "variantsToExclude=\"b d\""'
+```
+
+```yaml case
+principle: [CHOICES-2.9, CHOICES-2.11]
+name: beside other content, a problem or a section with an unknown name in its variantControl has one error at it, and the variants its other names leave
+doenetML: <problem><variantControl numVariants="3"/><p name="p"><selectFromSequence to="1000"/></p></problem>
+expect: { numVariants: 3, showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, doenetML: '<p>Hello!</p><problem><variantControl numVariants="3" variantNames="x y z" variantsToInclude="x w"/><p name="p"><selectFromSequence to="1000"/></p></problem>', variant: 1, expect: { numVariants: 1, showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'variantsToInclude="x w"', quotes: ["`w`"] }] } }
+    - { do: load, doenetML: '<p>Hello!</p><problem><variantControl numVariants="3" variantsToInclude="b q"/><p name="p"><selectFromSequence to="1000"/></p></problem>', variant: 1, expect: { numVariants: 1, showsOf: [{ name: p, shows: "«b»" }], diagnostics: [{ level: error, marks: 'variantsToInclude="b q"', quotes: ["`q`"] }] } }
+    - { do: load, doenetML: &s '<p>Hello!</p><section><variantControl numVariants="3" variantsToExclude="b q"/><p name="p"><selectFromSequence to="1000"/></p></section>', variant: 1, expect: { numVariants: 2, showsOf: [{ name: p, shows: "«≠b»" }, { name: p, shows: "«s»" }], diagnostics: [{ level: error, marks: 'variantsToExclude="b q"', quotes: ["`q`"] }] } }
+    - { do: load, doenetML: *s, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠b»" }, { name: p, shows: "«≠s»" }], diagnostics: [{ level: error, marks: 'variantsToExclude="b q"', quotes: ["`q`"] }] } }
+expectedFailures:
+    cells:
+        ref: "#5051"
+        reason: "an unknown name gives no error"
+        fails:
+            - 'after step 2 (load): no error at "variantsToInclude=\"x w\""'
+            - 'after step 3 (load): no error at "variantsToInclude=\"b q\""'
+            - 'after step 4 (load): no error at "variantsToExclude=\"b q\""'
+            - 'after step 5 (load): no error at "variantsToExclude=\"b q\""'
+```
+
+```yaml case
+principle: CHOICES-2.9
+name: beside other content, a problem whose variantsToExclude names every variant has them all, with an error at it
+doenetML: <p>Hello!</p><problem><variantControl numVariants="2" variantsToExclude="a b"/><p name="p"><selectFromSequence to="1000"/></p></problem>
+expect: { numVariants: 2, showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'variantsToExclude="a b"' }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }], diagnostics: [{ level: error, marks: 'variantsToExclude="a b"' }] } }
+expectedFailures:
+    cells:
+        ref: "#5051"
+        reason: "names that exclude every variant leave one, a, with no error"
+        fails:
+            - "after the load: the document has 1 variants"
+            - 'after the load: no error at "variantsToExclude=\"a b\""'
+            - "after step 1 (load): p shows"
+            - 'after step 1 (load): no error at "variantsToExclude=\"a b\""'
+```
+
+```yaml case
+principle: CHOICES-2.9
+name: a reference in a problem's variantControl is an error at it, and the name beside it is kept
+doenetML: <problem><variantControl numVariants="3"/><p name="p"><selectFromSequence to="1000"/></p></problem>
+variants: [3]
+expect: { variant: c, showsOf: [{ name: p, shows: "«c»" }] }
+steps:
+    - { do: load, variant: 1, doenetML: '<p>Hello!</p><problem><variantControl numVariants="3" variantsToInclude="$v c"/><p name="p"><selectFromSequence to="1000"/></p></problem><text name="v">a</text>', expect: { numVariants: 1, showsOf: [{ name: p, shows: "«c»" }], diagnostics: [{ level: error, marks: 'variantsToInclude="$v c"' }] } }
+expectedFailures:
+    cells:
+        ref: "#5054"
+        reason: "the name written beside a reference is ignored with it, so the problem has all three variants"
+        fails:
+            - "after step 1 (load) (variant 3): p shows"
+            - "after step 1 (load) (variant 3): the document has 3 variants"
+```
+
+```yaml case
+principle: CHOICES-2.11
+name: a problem's variantControl is followed where the variants around it are not unique, and each of its variants shows what it shows alone
+doenetML: <problem name="P"><variantControl numVariants="3"/><p name="p"><selectFromSequence to="1000"/></p></problem>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }] } }
+    # uniqueVariants="false" in the document
+    - { do: load, variant: 1, doenetML: &da '<variantControl numVariants="30" uniqueVariants="false"/><p><selectFromSequence to="2"/></p><problem><variantControl numVariants="3" variantsToInclude="a"/><p name="p"><selectFromSequence to="1000"/></p></problem>', expect: { numVariants: 30, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 2, doenetML: *da, expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 4, doenetML: *da, expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 1, doenetML: &db '<variantControl numVariants="30" uniqueVariants="false"/><p><selectFromSequence to="2"/></p><problem><variantControl numVariants="3" variantsToInclude="b"/><p name="p"><selectFromSequence to="1000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, variant: 2, doenetML: *db, expect: { showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, variant: 4, doenetML: *db, expect: { showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, variant: 1, doenetML: &dc '<variantControl numVariants="30" uniqueVariants="false"/><p><selectFromSequence to="2"/></p><problem><variantControl numVariants="3" variantsToExclude="a b"/><p name="p"><selectFromSequence to="1000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«c»" }] } }
+    - { do: load, variant: 2, doenetML: *dc, expect: { showsOf: [{ name: p, shows: "«c»" }] } }
+    - { do: load, variant: 8, doenetML: *dc, expect: { showsOf: [{ name: p, shows: "«c»" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "«c»" }] } }
+    # uniqueVariants="false" in a section, in a document whose variants are unique
+    - { do: load, variant: 1, doenetML: &sa '<section><variantControl numVariants="4" uniqueVariants="false"/><problem name="Q"><variantControl numVariants="3" variantsToExclude="b c"/><p name="p"><selectFromSequence to="1000"/></p></problem></section>', expect: { numVariants: 4, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 2, doenetML: *sa, expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 3, doenetML: *sa, expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 4, doenetML: *sa, expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#5056"
+        reason: "the problem's variant draws another number than it does alone"
+        fails:
+            - "after step 3 (load): p shows"
+            - "after step 4 (load): p shows"
+            - "after step 5 (load): p shows"
+            - "after step 6 (load): p shows"
+            - "after step 7 (load): p shows"
+            - "after step 8 (load): p shows"
+            - "after step 9 (load): p shows"
+            - "after step 10 (load): p shows"
+            - "after step 11 (load): p shows"
+            - "after step 12 (reload): p shows"
+            - "after step 13 (load): p shows"
+            - "after step 14 (load): p shows"
+            - "after step 15 (load): p shows"
+            - "after step 16 (load): p shows"
+```
+
+```yaml case
+principle: CHOICES-2.11
+name: a problem's variantControl is followed where a selection beside it cannot be counted, before it, after it or in its section
+doenetML: <problem name="P"><variantControl numVariants="3"/><p name="p"><selectFromSequence to="1000"/></p></problem>
+variants: [3]
+expect: { variant: c, showsOf: [{ name: p, shows: "«c»" }] }
+steps:
+    - { do: load, variant: 1, doenetML: &before '<number name="k">5</number><p><selectFromSequence to="$k"/></p><problem><variantControl numVariants="3" variantsToInclude="c"/><p name="p"><selectFromSequence to="1000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: &i [{ level: info, marks: '<selectFromSequence to="$k"/>' }] } }
+    - { do: load, variant: 2, doenetML: *before, expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: *i } }
+    - { do: load, variant: 3, doenetML: *before, expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: *i } }
+    - { do: load, variant: 1, doenetML: &after '<problem><variantControl numVariants="3" variantsToInclude="c"/><p name="p"><selectFromSequence to="1000"/></p></problem><number name="k">5</number><p><selectFromSequence to="$k"/></p>', expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: *i } }
+    - { do: load, variant: 2, doenetML: *after, expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: *i } }
+    - { do: load, variant: 1, doenetML: &in '<section><variantControl numVariants="4"/><number name="k">5</number><p><selectFromSequence to="$k"/></p><problem name="Q"><variantControl numVariants="3" variantsToInclude="c"/><p name="p"><selectFromSequence to="1000"/></p></problem></section>', expect: { numVariants: 4, showsOf: [{ name: p, shows: "«c»" }], diagnostics: *i } }
+    - { do: load, variant: 2, doenetML: *in, expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: *i } }
+    - { do: load, variant: 3, doenetML: *in, expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: *i } }
+    - { do: load, variant: 4, doenetML: *in, expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: *i } }
+    # more combinations than are counted
+    - { do: load, variant: 1, doenetML: &many '<p><selectFromSequence length="100000"/></p><p><selectFromSequence length="100000"/></p><problem><variantControl numVariants="3" variantsToInclude="c"/><p name="p"><selectFromSequence to="1000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«c»" }] } }
+    - { do: load, variant: 2, doenetML: *many, expect: { showsOf: [{ name: p, shows: "«c»" }] } }
+expectedFailures:
+    cells:
+        ref: "#5056"
+        reason: "the problem's variant draws another number than it does alone"
+        fails:
+            - "after step 1 (load) (variant 3): p shows"
+            - "after step 2 (load) (variant 3): p shows"
+            - "after step 3 (load) (variant 3): p shows"
+            - "after step 4 (load) (variant 3): p shows"
+            - "after step 5 (load) (variant 3): p shows"
+            - "after step 6 (load) (variant 3): p shows"
+            - "after step 7 (load) (variant 3): p shows"
+            - "after step 8 (load) (variant 3): p shows"
+            - "after step 9 (load) (variant 3): p shows"
+            - "after step 10 (load) (variant 3): p shows"
+            - "after step 11 (load) (variant 3): p shows"
+```
+
+```yaml case
+principle: [CHOICES-2.9, CHOICES-2.11]
+name: where the variants around it are not unique, a variantControl with a name repeated and one unknown has an error for each, and the variant its other name leaves
+doenetML: <section><variantControl numVariants="3"/><p name="p"><selectFromSequence to="1000"/></p></section>
+variants: [3]
+expect: { showsOf: [{ name: p, shows: "«c»" }] }
+steps:
+    - { do: load, variant: 1, doenetML: &x '<variantControl numVariants="30" uniqueVariants="false"/><p><selectFromSequence to="2"/></p><section><variantControl numVariants="3" variantNames="x X z y" variantsToInclude="y q"/><p name="p"><selectFromSequence to="1000"/></p></section>', expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: &e [{ level: error, marks: 'variantNames="x X z y"' }, { level: error, marks: 'variantsToInclude="y q"' }] } }
+    - { do: load, variant: 2, doenetML: *x, expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: *e } }
+    - { do: load, variant: 1, doenetML: '<number name="k">5</number><p><selectFromSequence to="$k"/></p><problem><variantControl numVariants="3" variantsToInclude="c q"/><p name="p"><selectFromSequence to="1000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: [{ level: info, marks: '<selectFromSequence to="$k"/>' }, { level: error, marks: 'variantsToInclude="c q"' }] } }
+expectedFailures:
+    cells:
+        ref: "#5056, #5051"
+        reason: "the variant draws another number than it does alone, and the unknown name gives no error"
+        fails:
+            - "after step 1 (load) (variant 3): p shows"
+            - 'after step 1 (load) (variant 3): no error at "variantsToInclude=\"y q\""'
+            - "after step 2 (load) (variant 3): p shows"
+            - 'after step 2 (load) (variant 3): no error at "variantsToInclude=\"y q\""'
+            - "after step 3 (load) (variant 3): p shows"
+            - 'after step 3 (load) (variant 3): no error at "variantsToInclude=\"c q\""'
+```
+
+```yaml case
+principle: CHOICES-2.9
+name: in a document whose variants are not unique, a problem whose variantsToInclude names no variant isn't left with one, and has an error at it
+# two problems of a thousand variants each, so a repeat by chance is negligible
+doenetML: |
+    <variantControl numVariants="30" uniqueVariants="false"/>
+    <problem name="A"><variantControl numVariants="1000" variantsToInclude="kiwi"/><p><selectFromSequence name="n" to="1000000"/></p></problem>
+    <problem name="B"><variantControl numVariants="1000" variantsToInclude="grape"/><p><selectFromSequence name="n" to="1000000"/></p></problem>
+    <p name="p">$A.n $B.n</p>
+expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: &d [{ level: error, marks: 'variantsToInclude="kiwi"', quotes: ["`kiwi`"] }, { level: error, marks: 'variantsToInclude="grape"', quotes: ["`grape`"] }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#5051"
+        reason: "an unknown name gives no error, and leaves each problem one variant, so both show the same in every variant of the document"
+        fails:
+            - 'after the load: no error at "variantsToInclude=\"kiwi\""'
+            - 'after the load: no error at "variantsToInclude=\"grape\""'
+            - "after step 1 (load): p shows"
+            - 'after step 1 (load): no error at "variantsToInclude=\"kiwi\""'
+            - 'after step 1 (load): no error at "variantsToInclude=\"grape\""'
+```
+
+```yaml case
+principle: CHOICES-2.11
+name: four problems of the same three variants show at most three numbers between them, in a document whose variants are not unique
+# of four problems alike, two are in the same one of their three variants, so they show the same number
+doenetML: <variantControl numVariants="30" uniqueVariants="false"/><problem name="A"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="B"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="C"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="D"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><p name="t"><boolean>$A.n = $B.n or $A.n = $C.n or $A.n = $D.n or $B.n = $C.n or $B.n = $D.n or $C.n = $D.n</boolean></p>
+variants: [1, 2, 3]
+expect: { numVariants: 30, showsOf: [{ name: t, shows: "true" }] }
+steps:
+    - { do: load, doenetML: '<p><selectFromSequence length="100000"/></p><p><selectFromSequence length="100000"/></p><problem name="A"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="B"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="C"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="D"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><p name="t"><boolean>$A.n = $B.n or $A.n = $C.n or $A.n = $D.n or $B.n = $C.n or $B.n = $D.n or $C.n = $D.n</boolean></p>', expect: { numVariants: 100, showsOf: [{ name: t, shows: "true" }] } }
+    - { do: load, doenetML: '<problem name="A"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="B"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="C"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="D"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><p name="t"><boolean>$A.n = $B.n or $A.n = $C.n or $A.n = $D.n or $B.n = $C.n or $B.n = $D.n or $C.n = $D.n</boolean></p><number name="k">5</number><p><selectFromSequence to="$k"/></p>', expect: { numVariants: 100, showsOf: [{ name: t, shows: "true" }], diagnostics: [{ level: info, marks: '<selectFromSequence to="$k"/>' }] } }
+expectedFailures:
+    cells:
+        ref: "#5056"
+        reason: "problems alike draw different numbers in the same one of their variants"
+        fails:
+            - "after the load (variant 1): t shows"
+            - "after step 1 (load) (variant 1): t shows"
+            - "after step 2 (load) (variant 1): t shows"
+            - "after the load (variant 2): t shows"
+            - "after step 1 (load) (variant 2): t shows"
+            - "after step 2 (load) (variant 2): t shows"
+            - "after the load (variant 3): t shows"
+            - "after step 1 (load) (variant 3): t shows"
+            - "after step 2 (load) (variant 3): t shows"
 ```
 
 ```yaml case
