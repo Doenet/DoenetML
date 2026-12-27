@@ -7793,6 +7793,32 @@ expect:
 
 ```yaml case
 principle: VALUES-1.4
+name: a boolean by reference before a comma is a blank with a warning in a list of maths or numbers, and a word in a list of texts
+doenetML: |
+    <setup><boolean name="b">true</boolean></setup>
+    <p name="p"><list type="math">$b, 2</list></p>
+    <p name="q"><list type="number">$b, 2</list></p>
+    <p name="r"><list type="text">$b, 2</list></p>
+expect:
+    showsOf: [{ name: p, shows: "＿, 2" }, { name: q, shows: "＿, 2" }, { name: r, shows: "true, 2" }]
+    diagnostics:
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#5008"
+        reason: "the boolean counts as 1 with no warning among maths or numbers, and is refused among texts"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "$b"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"text\">$b, 2</list>"'
+```
+
+```yaml case
+principle: VALUES-1.4
 name: a number in a list of booleans is a blank with a warning, as in a `<boolean>`
 doenetML: <list type="boolean"><number>1</number> true</list>
 expect:

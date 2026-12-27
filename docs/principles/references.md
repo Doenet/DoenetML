@@ -3482,6 +3482,22 @@ expect:
 ```
 
 ```yaml case
+name: an extend of a tag that picks or samples numbers, bare, plain, named or given only a look, shows the numbers its source drew
+variants: [1, 2]
+doenetML: |
+    <p name="prn"><selectRandomNumbers name="rn" type="discreteUniform" from="1" to="1000000"/>|$rn|<selectRandomNumbers extend="$rn"/>|<selectRandomNumbers extend="$rn" name="rn2"/>|<selectRandomNumbers extend="$rn" hide="false" styleNumber="2"/></p>
+    <p name="psr"><sampleRandomNumbers name="sr" type="discreteUniform" from="1" to="1000000" numSamples="2"/>|$sr|<sampleRandomNumbers extend="$sr"/>|<sampleRandomNumbers extend="$sr" name="sr2"/>|<sampleRandomNumbers extend="$sr" hide="false" styleNumber="2"/></p>
+    <p name="psp"><samplePrimeNumbers name="sp" to="1000000" numSamples="2"/>|$sp|<samplePrimeNumbers extend="$sp"/>|<samplePrimeNumbers extend="$sp" name="sp2"/>|<samplePrimeNumbers extend="$sp" hide="false" styleNumber="2"/></p>
+    <p name="psm"><sampleMultivariateRandomNumber name="sm" type="hypergeometric" numInCategories="50000 30000 20000" numDraws="10000"/>|$sm|<sampleMultivariateRandomNumber extend="$sm"/>|<sampleMultivariateRandomNumber extend="$sm" name="sm2"/>|<sampleMultivariateRandomNumber extend="$sm" hide="false" styleNumber="2"/></p>
+expect:
+    showsOf:
+        - { name: prn, shows: "«a»|«a»|«a»|«a»|«a»" }
+        - { name: psr, shows: "«b»|«b»|«b»|«b»|«b»" }
+        - { name: psp, shows: "«c»|«c»|«c»|«c»|«c»" }
+        - { name: psm, shows: "«d»|«d»|«d»|«d»|«d»" }
+```
+
+```yaml case
 name: a display setting on an extend of a sequence, a selectFromSequence, a sampleRandomNumbers or a sortIndices takes effect
 doenetML: |
     <p name="pn"><sequence name="n" from="1.2345" to="2.2345"/>|<sequence extend="$n" displayDigits="2"/></p>
