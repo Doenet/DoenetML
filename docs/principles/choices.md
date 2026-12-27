@@ -7282,8 +7282,8 @@ of variants and too few `seeds` have a warning too, and not an error
 
 **Related.** DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, CHOICES-2.10.
 
-**Status.** Known violations: #5055 (both cores: an empty `numVariants` isn't read as not written
-with a warning, as DIAGNOSTICS-2.8 says). On the cells core: #5051 (an unknown name gives no error;
+**Status.** Known violations: #5055 (an empty `numVariants` is an error on the JavaScript core
+and silent on the cells core, not a warning). On the cells core: #5051 (an unknown name gives no error;
 names that exclude every variant, or a `variantsToInclude` that names none, leave one variant, `a`,
 with no error), #5053 (a `numVariants` that isn't a number gives no error) and #5054 (what is written
 beside a reference is ignored with it).
@@ -7628,11 +7628,12 @@ expectedFailures:
 principle: variantControl.seeds
 name: a reference in seeds is an error at it, and a list of seeds that is one reference is as if it were not written
 # one of ten billion numbers, so a repeat by chance is negligible
-doenetML: <variantControl numVariants="2"/><p name="p"><selectFromSequence length="10000000000"/></p>
+doenetML: <variantControl numVariants="1"/><p name="p"><selectFromSequence length="10000000000"/></p>
 expect: { showsOf: [{ name: p, shows: "«a»" }] }
 steps:
-    - { do: load, doenetML: '<variantControl numVariants="2" seeds="50283 ab32"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«≠a»" }] } }
-    - { do: load, doenetML: '<text name="v">7</text><variantControl numVariants="2" seeds="$v"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'seeds="$v"' }] } }
+    # the one seed that $v would give, if it were read
+    - { do: load, doenetML: '<variantControl numVariants="1" seeds="7"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«≠a»" }] } }
+    - { do: load, doenetML: '<text name="v">7</text><variantControl numVariants="1" seeds="$v"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'seeds="$v"' }] } }
 ```
 
 ### CHOICES-2.10: unique variants are different combinations of the document's selections
@@ -7676,7 +7677,8 @@ wording and link), #3888 (one info in a document, at its first such selection on
 `sort` and for a selection in error), #3932 (no info for a computed `numToSelect` on a
 `<selectRandomNumbers>` of a discrete `type`), #2942 (the cells core doesn't count a
 `<selectPrimeNumbers>`), #5049 (on the cells core, a selection of nothing makes variants repeat),
-#5060 (a selection in error makes variants repeat: any on the JavaScript core, some on the cells core).
+#5060 (a selection in error makes variants repeat: most on the JavaScript core, some on the cells
+core).
 
 **Cases.**
 

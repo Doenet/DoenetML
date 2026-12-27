@@ -14,8 +14,9 @@ A `<variantControl>` shows nothing. What a variant is, and what holds with or wi
   (CHOICES-2.10);
 - which combination each variant gets, and a section with its own `<variantControl>` as one digit of
   the document's (CHOICES-2.11);
-- an attribute that can't be followed (a reference, an empty list, a name written twice, names that
-  exclude every variant) is an error at it, and the document loads (CHOICES-2.9);
+- an attribute that can't be followed (a reference, an empty `variantsToInclude`, a name written twice,
+  a name that no variant has, names that exclude every variant) is an error at it, and the document
+  loads (CHOICES-2.9);
 - how a list of names is split: LISTS-1.6. Which option a variant's name picks:
   `select.option-select-for-variants`.
 
@@ -203,7 +204,7 @@ steps:
 expectedFailures:
     js:
         ref: "#5058"
-        reason: "there is an info that what is asked for must be a whole number"
+        reason: "there is an info that what is asked for must be a whole number, or a number"
         fails:
             - 'after step 2 (load) (variant 1): unexpected info doenet-i0011 at ""'
             - 'after step 3 (load) (variant 1): unexpected info doenet-i0010 at ""'
@@ -228,7 +229,7 @@ steps:
 expectedFailures:
     js:
         ref: "#5058"
-        reason: "there is an info that what is asked for must be a whole number"
+        reason: "there is an info that what is asked for must be a whole number, or a number"
         fails:
             - 'after step 1 (load) (variant 3): unexpected info doenet-i0011 at ""'
             - 'after step 2 (load) (variant 3): unexpected info doenet-i0010 at ""'
@@ -401,8 +402,8 @@ steps:
 
 **Statement.** `seeds` lists a seed for each variant, in order. What a variant draws from its seed,
 rather than as one of the document's combinations, is what that seed gives, whatever the variant's
-number: the selections of a document whose variants aren't unique (`uniqueVariants="false"`, or more
-combinations than are counted), a sampler with `variantDeterminesSeed`, and the words of a `<lorem>`
+number: the selections of a document whose variants aren't unique (`uniqueVariants="false"`, more
+combinations than are counted, or a selection that can't be counted), a sampler with `variantDeterminesSeed`, and the words of a `<lorem>`
 (`lorem.words-from-variant`). A draw that is one of the
 document's combinations is the same whatever the seeds.
 
@@ -499,6 +500,18 @@ steps:
     - { do: load, variant: 2, doenetML: '<variantControl numVariants="3" seeds="1 2 30" variantsToExclude="b"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { variant: c, showsOf: [{ name: p, shows: "«≠v3»" }] } }
     - { do: load, variant: 1, doenetML: '<variantControl numVariants="3" seeds="1 20 3" variantsToInclude="c a"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { variant: c, showsOf: [{ name: p, shows: "«v3»" }] } }
     - { do: load, variant: 2, doenetML: '<variantControl numVariants="3" seeds="1 20 3" variantsToInclude="c a"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { variant: a, showsOf: [{ name: p, shows: "«v1»" }] } }
+```
+
+```yaml case
+name: beside a selection that cannot be counted, every selection draws from the seed
+# two draws compared together, so a repeat by chance is negligible
+doenetML: <variantControl numVariants="3"/><number name="k" hide>1000000</number><p name="p"><selectFromSequence to="1000"/> <selectFromSequence to="$k"/></p>
+variants: [1]
+expect: { showsOf: [{ name: p, shows: "«v1» «w1»" }], diagnostics: &i [{ level: info, marks: '<selectFromSequence to="$k"/>' }] }
+steps:
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«v3» «w3»" }], diagnostics: *i } }
+    - { do: load, variant: 1, doenetML: &swap '<variantControl numVariants="3" seeds="3 20 1"/><number name="k" hide>1000000</number><p name="p"><selectFromSequence to="1000"/> <selectFromSequence to="$k"/></p>', expect: { showsOf: [{ name: p, shows: "«v3» «w3»" }], diagnostics: *i } }
+    - { do: load, variant: 3, doenetML: *swap, expect: { showsOf: [{ name: p, shows: "«v1» «w1»" }, { name: p, shows: "«v1» «≠w3»" }], diagnostics: *i } }
 ```
 
 ```yaml case
