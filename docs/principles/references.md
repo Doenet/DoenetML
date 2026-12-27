@@ -2524,6 +2524,19 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "<point name=\"P\" extend=\"$r.vertices[$i]\"><label><m>V_$i</m></label></point>"'
 ```
 
+```yaml case
+name: an extend of a list given entries is linked with its source both ways, counts its own entries too, and a name after it is the source's, through a reload
+doenetML: |
+    <mathInput name="mi">$e[1]</mathInput> <mathInput name="mi2">$l.h</mathInput>
+    <p name="p"><list name="l" type="math"><math name="h">1</math> 2</list>|<list name="e" extend="$l">3 4</list>|$l.numItems $e.numItems|$e.h</p>
+    <p name="q"><list name="u">1 2</list>|<list name="v" extend="$u">3 4</list>|$v.numItems</p>
+expect: { showsOf: [{ name: p, shows: "1, 2|1, 2, 3, 4|2 4|1" }, { name: q, shows: "1, 2|1, 2, 3, 4|4" }] }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "7, 2|7, 2, 3, 4|2 4|7" }] } }
+    - { do: typeMath, name: mi2, value: "9", expect: { showsOf: [{ name: p, shows: "9, 2|9, 2, 3, 4|2 4|9" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "9, 2|9, 2, 3, 4|2 4|9" }] } }
+```
+
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
 
 **Rule.** A component uses only one `<label>`, `<title>` or `<shortDescription>` (a `<table>`'s
@@ -3236,6 +3249,641 @@ expect: &boxed
         - { level: error, marks: '<select extend="$s" numToSelect="$k"/>', quotes: [numToSelect] }
 steps:
     - { do: reload, expect: *boxed }
+```
+
+```yaml case
+name: a list made by extend from a sequence, a sort, a shuffle, a collect, a repeat or a property of several values adds the entries written in it, and a sequence's entry typed through it snaps back
+doenetML: |
+    <mathInput name="mi">$a[1]</mathInput> <mathInput name="free"/>
+    <setup><sequence name="s" length="2"/><sort name="so">3 1 2</sort><shuffle name="sh">3 1 2</shuffle><p name="P"><math>1</math><math>2</math></p><collect name="c" from="$P" componentType="math"/><repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><point name="Q">(1,2)</point></setup>
+    <p name="p"><list name="a" extend="$s">3</list>|<list extend="$so">7</list>|<list extend="$c">7</list>|<list extend="$r">7</list></p>
+    <p name="n"><numberList extend="$s">3</numberList></p>
+    <p name="q"><sort><list name="d" extend="$sh">7</list></sort>|$d[4]</p>
+    <p name="t"><list extend="$Q.xs">7</list></p>
+    <p name="u"><list type="number">$s 3</list>|$s</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1, 2, 3|1, 2, 3, 7|1, 2, 7|1, 2, 7" }
+        - { name: n, shows: "1, 2, 3" }
+        - { name: q, shows: "1, 2, 3, 7|7" }
+        - { name: t, shows: "1, 2, 7" }
+        - { name: u, shows: "1, 2, 3|1, 2" }
+    diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
+steps:
+    - do: typeMath
+      name: mi
+      value: "7"
+      expect:
+          showsOf: [{ name: mi, shows: "[1]" }, { name: p, shows: "1, 2, 3|1, 2, 3, 7|1, 2, 7|1, 2, 7" }, { name: u, shows: "1, 2, 3|1, 2" }]
+          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
+    - do: typeMath
+      name: free
+      value: "7"
+      expect:
+          showsOf: [{ name: free, shows: "[7]" }]
+          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
+expectedFailures:
+    cells:
+        ref: "#4975"
+        reason: "a list made by extend from a collection is refused, or holds only the entries written in it"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: n shows'
+            - 'after the load: q shows'
+            - 'after the load: t shows'
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
+            - 'after the load: unexpected error doenet-e0065 at "<numberList extend=\"$s\">3</numberList>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
+            - 'after step 1 (typeMath): mi shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<numberList extend=\"$s\">3</numberList>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<numberList extend=\"$s\">3</numberList>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
+```
+
+```yaml case
+name: children written in an extend of a sequence or a collect as itself are an error at the extend
+doenetML: |
+    <setup><sequence name="s" length="2"/><p name="P"><math>1</math></p><collect name="c" from="$P" componentType="math"/></setup>
+    <p><sequence extend="$s">3</sequence>|<collect extend="$c"><math>7</math></collect></p>
+expect:
+    shows: "⟦doenet-e0057⟧|⟦doenet-e0057⟧"
+    diagnostics:
+        - { level: error, marks: '<sequence extend="$s">3</sequence>', code: doenet-e0057, quotes: ["$s", "<sequence>"] }
+        - { level: error, marks: '<collect extend="$c"><math>7</math></collect>', code: doenet-e0057, quotes: ["$c", "<collect>"] }
+```
+
+```yaml case
+name: an extend of a repeat, a select, a selectFromSequence, a shuffle or a conditional, bare, plain, named or given only a look, shows what its source does, as does a copy of the named one
+doenetML: |
+    <p name="pr"><repeat name="r" for="1 2" valueName="v"><text name="y">a$v</text></repeat>|$r|<repeat extend="$r"/>|<repeat extend="$r" name="r2"/>|<repeat extend="$r" hide="false" styleNumber="2"/>|<repeat copy="$r2"/></p>
+    <p name="pq"><repeatForSequence name="q" from="1" to="2" valueName="v"><text name="y">a$v</text></repeatForSequence>|$q|<repeatForSequence extend="$q"/>|<repeatForSequence extend="$q" name="q2"/>|<repeatForSequence extend="$q" hide="false" styleNumber="2"/>|<repeatForSequence copy="$q2"/></p>
+    <p name="ps"><select name="s"><option><text name="y">a</text></option></select>|$s|<select extend="$s"/>|<select extend="$s" name="s2"/>|<select extend="$s" hide="false" styleNumber="2"/>|<select copy="$s2"/></p>
+    <p name="pf"><selectFromSequence name="f" from="4" to="4"/>|$f|<selectFromSequence extend="$f"/>|<selectFromSequence extend="$f" name="f2"/>|<selectFromSequence extend="$f" hide="false" styleNumber="2"/>|<selectFromSequence copy="$f2"/></p>
+    <p name="ph"><shuffle name="h"><text>a</text></shuffle>|$h|<shuffle extend="$h"/>|<shuffle extend="$h" name="h2"/>|<shuffle extend="$h" hide="false" styleNumber="2"/>|<shuffle copy="$h2"/></p>
+    <p name="pc"><conditionalContent name="c"><case condition="false"><text>b</text></case><else><text>a</text></else></conditionalContent>|$c|<conditionalContent extend="$c"/>|<conditionalContent extend="$c" name="c2"/>|<conditionalContent extend="$c" hide="false" styleNumber="2"/>|<conditionalContent copy="$c2"/></p>
+expect:
+    showsOf:
+        - { name: pr, shows: "a1, a2|a1, a2|a1, a2|a1, a2|a1, a2|a1, a2" }
+        - { name: pq, shows: "a1, a2|a1, a2|a1, a2|a1, a2|a1, a2|a1, a2" }
+        - { name: ps, shows: "a|a|a|a|a|a" }
+        - { name: pf, shows: "4|4|4|4|4|4" }
+        - { name: ph, shows: "a|a|a|a|a|a" }
+        - { name: pc, shows: "a|a|a|a|a|a" }
+```
+
+```yaml case
+name: an extend of a collect, a sort, a sortIndices, a sequence, a substitute, a split or an intersection, bare, plain, named or given only a look, shows what its source does, as does a copy of the named one
+doenetML: |
+    <setup><group name="g"><text>a</text><text>b</text></group></setup>
+    <setup><line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/></setup>
+    <p name="pk"><collect name="k" componentType="text" from="$g"/>|$k</p>
+    <p name="pk2"><collect extend="$k"/>|<collect extend="$k" name="k2"/>|<collect extend="$k" hide="false" styleNumber="2"/>|<collect copy="$k2"/></p>
+    <p name="po"><sort name="o"><number>2</number><number>1</number></sort>|$o|<sort extend="$o"/>|<sort extend="$o" name="o2"/>|<sort extend="$o" hide="false" styleNumber="2"/>|<sort copy="$o2"/></p>
+    <p name="psi"><sortIndices name="si"><number>3</number><number>1</number><number>2</number></sortIndices>|$si|<sortIndices extend="$si"/>|<sortIndices extend="$si" name="si2"/>|<sortIndices extend="$si" hide="false" styleNumber="2"/>|<sortIndices copy="$si2"/></p>
+    <p name="pn"><sequence name="n" from="1" to="3"/>|$n|<sequence extend="$n"/>|<sequence extend="$n" name="n2"/>|<sequence extend="$n" hide="false" styleNumber="2"/>|<sequence copy="$n2"/></p>
+    <p name="pu"><substitute name="u" type="text" match="b" replacement="a">b</substitute>|$u</p>
+    <p name="pu2"><substitute extend="$u"/>|<substitute extend="$u" name="u2"/>|<substitute extend="$u" hide="false" styleNumber="2"/>|<substitute copy="$u2"/></p>
+    <p name="pt"><split name="t" splitBy="comma">a,b</split></p>
+    <p name="pt2">$t|<split extend="$t"/>|<split extend="$t" name="t2"/>|<split extend="$t" hide="false" styleNumber="2"/>|<split copy="$t2"/></p>
+    <p name="pi"><intersection name="i">$l1 $l2</intersection>|$i|<intersection extend="$i"/>|<intersection extend="$i" name="i2"/>|<intersection extend="$i" hide="false" styleNumber="2"/>|<intersection copy="$i2"/></p>
+expect:
+    showsOf:
+        - { name: pk, shows: "a, b|a, b" }
+        - { name: pk2, shows: "a, b|a, b|a, b|a, b" }
+        - { name: po, shows: "1, 2|1, 2|1, 2|1, 2|1, 2|1, 2" }
+        - { name: psi, shows: "2, 3, 1|2, 3, 1|2, 3, 1|2, 3, 1|2, 3, 1|2, 3, 1" }
+        - { name: pn, shows: "1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3" }
+        - { name: pu, shows: "a|a" }
+        - { name: pu2, shows: "a|a|a|a" }
+        - { name: pt, shows: "a, b" }
+        - { name: pt2, shows: "a, b|a, b|a, b|a, b|a, b" }
+        - { name: pi, shows: "(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)" }
+expectedFailures:
+    cells:
+        ref: "#4755, #4754, #4932"
+        reason: "an extend of a collect, a substitute or a split is refused, and a reference to a split shows nothing"
+        fails:
+            - 'after the load: pk2 shows'
+            - 'after the load: pu2 shows'
+            - 'after the load: pt2 shows'
+            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" name=\"k2\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" hide=\"false\" styleNumber=\"2\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$k2\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" name=\"u2\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" hide=\"false\" styleNumber=\"2\"/>"'
+            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\"/>"'
+            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\" name=\"t2\"/>"'
+            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\" hide=\"false\" styleNumber=\"2\"/>"'
+            - 'after the load: unexpected error cells-banned at "<split copy=\"$t2\"/>"'
+```
+
+```yaml case
+name: an extend of a tag that picks or samples numbers, bare, plain, named or given only a look, shows what its source does, as does a copy of the named one
+doenetML: |
+    <p name="prn"><selectRandomNumbers name="rn" type="discreteUniform" from="4" to="4"/>|$rn|<selectRandomNumbers extend="$rn"/>|<selectRandomNumbers extend="$rn" name="rn2"/>|<selectRandomNumbers extend="$rn" hide="false" styleNumber="2"/>|<selectRandomNumbers copy="$rn2"/></p>
+    <p name="ppn"><selectPrimeNumbers name="pn" from="5" to="5"/>|$pn|<selectPrimeNumbers extend="$pn"/>|<selectPrimeNumbers extend="$pn" name="pn2"/>|<selectPrimeNumbers extend="$pn" hide="false" styleNumber="2"/>|<selectPrimeNumbers copy="$pn2"/></p>
+    <p name="psr"><sampleRandomNumbers name="sr" type="discreteUniform" from="4" to="4" numSamples="2"/>|$sr|<sampleRandomNumbers extend="$sr"/>|<sampleRandomNumbers extend="$sr" name="sr2"/>|<sampleRandomNumbers extend="$sr" hide="false" styleNumber="2"/>|<sampleRandomNumbers copy="$sr2"/></p>
+    <p name="psp"><samplePrimeNumbers name="sp" from="5" to="5" numSamples="2"/>|$sp|<samplePrimeNumbers extend="$sp"/>|<samplePrimeNumbers extend="$sp" name="sp2"/>|<samplePrimeNumbers extend="$sp" hide="false" styleNumber="2"/>|<samplePrimeNumbers copy="$sp2"/></p>
+    <p name="psm"><sampleMultivariateRandomNumber name="sm" type="hypergeometric" numInCategories="5 3 2" numDraws="10"/>|$sm|<sampleMultivariateRandomNumber extend="$sm"/>|<sampleMultivariateRandomNumber extend="$sm" name="sm2"/>|<sampleMultivariateRandomNumber extend="$sm" hide="false" styleNumber="2"/>|<sampleMultivariateRandomNumber copy="$sm2"/></p>
+expect:
+    showsOf:
+        - { name: prn, shows: "4|4|4|4|4|4" }
+        - { name: ppn, shows: "5|5|5|5|5|5" }
+        - { name: psr, shows: "4, 4|4, 4|4, 4|4, 4|4, 4|4, 4" }
+        - { name: psp, shows: "5, 5|5, 5|5, 5|5, 5|5, 5|5, 5" }
+        - { name: psm, shows: "5, 3, 2|5, 3, 2|5, 3, 2|5, 3, 2|5, 3, 2|5, 3, 2" }
+```
+
+```yaml case
+name: an extend of a tag that picks or samples numbers, bare, plain, named or given only a look, shows the numbers its source drew
+variants: [1, 2]
+doenetML: |
+    <p name="prn"><selectRandomNumbers name="rn" type="discreteUniform" from="1" to="1000000"/>|$rn|<selectRandomNumbers extend="$rn"/>|<selectRandomNumbers extend="$rn" name="rn2"/>|<selectRandomNumbers extend="$rn" hide="false" styleNumber="2"/></p>
+    <p name="psr"><sampleRandomNumbers name="sr" type="discreteUniform" from="1" to="1000000" numSamples="2"/>|$sr|<sampleRandomNumbers extend="$sr"/>|<sampleRandomNumbers extend="$sr" name="sr2"/>|<sampleRandomNumbers extend="$sr" hide="false" styleNumber="2"/></p>
+    <p name="psp"><samplePrimeNumbers name="sp" to="1000000" numSamples="2"/>|$sp|<samplePrimeNumbers extend="$sp"/>|<samplePrimeNumbers extend="$sp" name="sp2"/>|<samplePrimeNumbers extend="$sp" hide="false" styleNumber="2"/></p>
+    <p name="psm"><sampleMultivariateRandomNumber name="sm" type="hypergeometric" numInCategories="50000 30000 20000" numDraws="10000"/>|$sm|<sampleMultivariateRandomNumber extend="$sm"/>|<sampleMultivariateRandomNumber extend="$sm" name="sm2"/>|<sampleMultivariateRandomNumber extend="$sm" hide="false" styleNumber="2"/></p>
+expect:
+    showsOf:
+        - { name: prn, shows: "«a»|«a»|«a»|«a»|«a»" }
+        - { name: psr, shows: "«b»|«b»|«b»|«b»|«b»" }
+        - { name: psp, shows: "«c»|«c»|«c»|«c»|«c»" }
+        - { name: psm, shows: "«d»|«d»|«d»|«d»|«d»" }
+```
+
+```yaml case
+name: a display setting on an extend of a sequence, a selectFromSequence, a sampleRandomNumbers or a sortIndices takes effect
+doenetML: |
+    <p name="pn"><sequence name="n" from="1.2345" to="2.2345"/>|<sequence extend="$n" displayDigits="2"/></p>
+    <p name="pf"><selectFromSequence name="f" from="1.2345" to="1.2345"/>|<selectFromSequence extend="$f" displayDecimals="1"/></p>
+    <p name="ps"><sampleRandomNumbers name="s" type="discreteUniform" from="1.2345" to="1.2345" numSamples="2"/>|<sampleRandomNumbers extend="$s" displayDigits="2"/></p>
+    <p name="pi"><sortIndices name="i"><number>3</number><number>1</number><number>2</number></sortIndices>|<sortIndices extend="$i" padZeros displayDecimals="1"/></p>
+expect: { showsOf: [{ name: pn, shows: "1.23, 2.23|1.2, 2.2" }, { name: pf, shows: "1.23|1.2" }, { name: ps, shows: "1.23, 1.23|1.2, 1.2" }, { name: pi, shows: "2, 3, 1|2.0, 3.0, 1.0" }] }
+```
+
+```yaml case
+name: a named extend of a repeat or of a select reaches what is inside it
+principle: REFERENCES-1.10
+doenetML: |
+    <p><repeat name="r" for="1 2" valueName="v"><text name="y">a$v</text></repeat> <select name="s"><option><text name="y">b</text></option></select></p>
+    <p><repeat extend="$r" name="er"/> <select extend="$s" name="es"/></p>
+    <p name="p">$er[2].y|$es.y</p>
+expect: { showsOf: [{ name: p, shows: "a2|b" }] }
+```
+
+```yaml case
+name: each attribute that decides what a repeat or a repeatForSequence repeats is an error on its extend, which the message names
+doenetML: |
+    <p name="pr"><repeat name="r" for="1 2" valueName="v"><text name="y">a$v</text></repeat>|<repeat extend="$r" for="3 4"/>|<repeat extend="$r" valueName="w"/>|<repeat extend="$r" indexName="i"/></p>
+    <p name="pq"><repeatForSequence name="q" from="1" to="2" valueName="v"><text name="y">a$v</text></repeatForSequence>|<repeatForSequence extend="$q" length="3"/>|<repeatForSequence extend="$q" from="3"/>|<repeatForSequence extend="$q" to="3"/>|<repeatForSequence extend="$q" step="2"/></p>
+expect:
+    showsOf:
+        - { name: pr, shows: "a1, a2|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: pq, shows: "a1, a2|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<repeat extend="$r" for="3 4"/>', quotes: [for, "$r"], code: doenet-e0056 }
+        - { level: error, marks: '<repeat extend="$r" valueName="w"/>', quotes: [valueName, "$r"], code: doenet-e0056 }
+        - { level: error, marks: '<repeat extend="$r" indexName="i"/>', quotes: [indexName, "$r"], code: doenet-e0056 }
+        - { level: error, marks: '<repeatForSequence extend="$q" length="3"/>', quotes: [length, "$q"], code: doenet-e0056 }
+        - { level: error, marks: '<repeatForSequence extend="$q" from="3"/>', quotes: [from, "$q"], code: doenet-e0056 }
+        - { level: error, marks: '<repeatForSequence extend="$q" to="3"/>', quotes: [to, "$q"], code: doenet-e0056 }
+        - { level: error, marks: '<repeatForSequence extend="$q" step="2"/>', quotes: [step, "$q"], code: doenet-e0056 }
+```
+
+```yaml case
+name: each attribute that decides what a select, a selectFromSequence, a shuffle or a conditional shows is an error on its extend, which the message names
+doenetML: |
+    <p name="ps"><select name="s"><option><text name="y">a</text></option></select>|<select extend="$s" numToSelect="2"/>|<select extend="$s" withReplacement="true"/></p>
+    <p name="pf"><selectFromSequence name="f" from="4" to="4"/>|<selectFromSequence extend="$f" from="1"/>|<selectFromSequence extend="$f" exclude="4"/></p>
+    <p name="ph"><shuffle name="h"><text>a</text></shuffle>|<shuffle extend="$h" type="math"/></p>
+    <p name="pc"><conditionalContent name="c"><case condition="false"><text>b</text></case><else><text>a</text></else></conditionalContent>|<conditionalContent extend="$c" condition="true"/></p>
+expect:
+    showsOf:
+        - { name: ps, shows: "a|⟦⟧|⟦⟧" }
+        - { name: pf, shows: "4|⟦⟧|⟦⟧" }
+        - { name: ph, shows: "a|⟦⟧" }
+        - { name: pc, shows: "a|⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<select extend="$s" numToSelect="2"/>', quotes: [numToSelect, "$s"], code: doenet-e0056 }
+        - { level: error, marks: '<select extend="$s" withReplacement="true"/>', quotes: [withReplacement, "$s"], code: doenet-e0056 }
+        - { level: error, marks: '<selectFromSequence extend="$f" from="1"/>', quotes: [from, "$f"], code: doenet-e0056 }
+        - { level: error, marks: '<selectFromSequence extend="$f" exclude="4"/>', quotes: [exclude, "$f"], code: doenet-e0056 }
+        - { level: error, marks: '<shuffle extend="$h" type="math"/>', quotes: [type, "$h"], code: doenet-e0056 }
+        - { level: error, marks: '<conditionalContent extend="$c" condition="true"/>', quotes: [condition, "$c"], code: doenet-e0056 }
+expectedFailures:
+    cells:
+        ref: "#4985"
+        reason: "a selectFromSequence takes the attribute, and the error for a shuffle's type marks the attribute, not the extend"
+        fails:
+            - 'after the load: pf shows'
+            - 'after the load: no error at "<selectFromSequence extend=\"$f\" from=\"1\"/>"'
+            - 'after the load: no error at "<shuffle extend=\"$h\" type=\"math\"/>"'
+            - 'after the load: unexpected error doenet-e0056 at "type=\"math\""'
+```
+
+```yaml case
+name: each attribute that decides what a collect, a sort or a sortIndices gathers or orders is an error on its extend, which the message names
+doenetML: |
+    <setup><group name="g"><text>a</text><text>b</text></group><group name="h"><text>c</text></group></setup>
+    <p name="pk"><collect name="k" componentType="text" from="$g"/>|<collect extend="$k" componentType="number"/>|<collect extend="$k" from="$h"/>|<collect extend="$k" maxNumber="1"/></p>
+    <p name="po"><sort name="o"><number>2</number><number>1</number></sort>|<sort extend="$o" sortByProp="text"/>|<sort extend="$o" type="text"/></p>
+    <p name="psi"><sortIndices name="si"><number>3</number><number>1</number><number>2</number></sortIndices>|<sortIndices extend="$si" sortByProp="text"/>|<sortIndices extend="$si" sortByComponent="1"/>|<sortIndices extend="$si" sortVectorsBy="magnitude"/>|<sortIndices extend="$si" type="text"/></p>
+expect:
+    showsOf:
+        - { name: pk, shows: "a, b|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: po, shows: "1, 2|⟦⟧|⟦⟧" }
+        - { name: psi, shows: "2, 3, 1|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<collect extend="$k" componentType="number"/>', quotes: [componentType, "$k"], code: doenet-e0056 }
+        - { level: error, marks: '<collect extend="$k" from="$h"/>', quotes: [from, "$k"], code: doenet-e0056 }
+        - { level: error, marks: '<collect extend="$k" maxNumber="1"/>', quotes: [maxNumber, "$k"], code: doenet-e0056 }
+        - { level: error, marks: '<sort extend="$o" sortByProp="text"/>', quotes: [sortByProp, "$o"], code: doenet-e0056 }
+        - { level: error, marks: '<sort extend="$o" type="text"/>', quotes: [type, "$o"], code: doenet-e0056 }
+        - { level: error, marks: '<sortIndices extend="$si" sortByProp="text"/>', quotes: [sortByProp, "$si"], code: doenet-e0056 }
+        - { level: error, marks: '<sortIndices extend="$si" sortByComponent="1"/>', quotes: [sortByComponent, "$si"], code: doenet-e0056 }
+        - { level: error, marks: '<sortIndices extend="$si" sortVectorsBy="magnitude"/>', quotes: [sortVectorsBy, "$si"], code: doenet-e0056 }
+        - { level: error, marks: '<sortIndices extend="$si" type="text"/>', quotes: [type, "$si"], code: doenet-e0056 }
+expectedFailures:
+    cells:
+        ref: "#4985, #4755"
+        reason: "an extend of a collect is refused, a sort and a sortIndices take the attribute, and the error for their type marks the attribute"
+        fails:
+            - 'after the load: po shows'
+            - 'after the load: psi shows'
+            - 'after the load: no error at "<collect extend=\"$k\" maxNumber=\"1\"/>"'
+            - 'after the load: no error at "<sort extend=\"$o\" sortByProp=\"text\"/>"'
+            - 'after the load: no error at "<sort extend=\"$o\" type=\"text\"/>"'
+            - 'after the load: no error at "<sortIndices extend=\"$si\" sortByProp=\"text\"/>"'
+            - 'after the load: no error at "<sortIndices extend=\"$si\" sortByComponent=\"1\"/>"'
+            - 'after the load: no error at "<sortIndices extend=\"$si\" sortVectorsBy=\"magnitude\"/>"'
+            - 'after the load: no error at "<sortIndices extend=\"$si\" type=\"text\"/>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pk\"><collect name=\"k\" componentType=\"text\" from=\"$g\"/>|<collect extend=\"$k\" componentType=\"number\"/>|<collect extend=\"$k\" from=\"$h\"/>|<collect extend=\"$k\" maxNumber=\"1\"/></p>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" maxNumber=\"1\"/>"'
+            - 'after the load: unexpected error doenet-e0056 at "type=\"text\""'
+```
+
+```yaml case
+name: each attribute that decides what a sequence, a substitute or a split makes is an error on its extend, which the message names
+doenetML: |
+    <p name="pn"><sequence name="n" from="1" to="3"/>|<sequence extend="$n" from="2"/>|<sequence extend="$n" to="5"/>|<sequence extend="$n" step="2"/>|<sequence extend="$n" length="2"/>|<sequence extend="$n" exclude="2"/>|<sequence extend="$n" type="letters"/></p>
+    <p name="pu"><substitute name="u" type="text" match="b" replacement="a">b</substitute>|<substitute extend="$u" match="c"/>|<substitute extend="$u" replacement="c"/>|<substitute extend="$u" type="math"/></p>
+    <p name="pt"><split name="t" splitBy="comma">a,b</split>|<split extend="$t" splitBy="character"/></p>
+expect:
+    showsOf:
+        - { name: pn, shows: "1, 2, 3|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: pu, shows: "a|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: pt, shows: "a, b|⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<sequence extend="$n" from="2"/>', quotes: [from, "$n"], code: doenet-e0056 }
+        - { level: error, marks: '<sequence extend="$n" to="5"/>', quotes: [to, "$n"], code: doenet-e0056 }
+        - { level: error, marks: '<sequence extend="$n" step="2"/>', quotes: [step, "$n"], code: doenet-e0056 }
+        - { level: error, marks: '<sequence extend="$n" length="2"/>', quotes: [length, "$n"], code: doenet-e0056 }
+        - { level: error, marks: '<sequence extend="$n" exclude="2"/>', quotes: [exclude, "$n"], code: doenet-e0056 }
+        - { level: error, marks: '<sequence extend="$n" type="letters"/>', quotes: [type, "$n"], code: doenet-e0056 }
+        - { level: error, marks: '<substitute extend="$u" match="c"/>', quotes: [match, "$u"], code: doenet-e0056 }
+        - { level: error, marks: '<substitute extend="$u" replacement="c"/>', quotes: [replacement, "$u"], code: doenet-e0056 }
+        - { level: error, marks: '<substitute extend="$u" type="math"/>', quotes: [type, "$u"], code: doenet-e0056 }
+        - { level: error, marks: '<split extend="$t" splitBy="character"/>', quotes: [splitBy, "$t"], code: doenet-e0056 }
+expectedFailures:
+    cells:
+        ref: "#4985, #4754, #4932"
+        reason: "a sequence takes the attribute, and an extend of a substitute or a split is refused"
+        fails:
+            - 'after the load: pn shows'
+            - 'after the load: no error at "<sequence extend=\"$n\" from=\"2\"/>"'
+            - 'after the load: no error at "<sequence extend=\"$n\" to=\"5\"/>"'
+            - 'after the load: no error at "<sequence extend=\"$n\" step=\"2\"/>"'
+            - 'after the load: no error at "<sequence extend=\"$n\" length=\"2\"/>"'
+            - 'after the load: no error at "<sequence extend=\"$n\" exclude=\"2\"/>"'
+            - 'after the load: no error at "<sequence extend=\"$n\" type=\"letters\"/>"'
+            - 'after the load: no error at "<substitute extend=\"$u\" match=\"c\"/>"'
+            - 'after the load: no error at "<substitute extend=\"$u\" replacement=\"c\"/>"'
+            - 'after the load: no error at "<substitute extend=\"$u\" type=\"math\"/>"'
+            - 'after the load: no error at "<split extend=\"$t\" splitBy=\"character\"/>"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence extend=\"$n\" type=\"letters\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" match=\"c\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" replacement=\"c\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" type=\"math\"/>"'
+            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\" splitBy=\"character\"/>"'
+```
+
+```yaml case
+name: each attribute that decides what a tag picks or samples numbers from is an error on its extend, which the message names
+doenetML: |
+    <p name="prn"><selectRandomNumbers name="rn" type="discreteUniform" from="4" to="4"/>|<selectRandomNumbers extend="$rn" numToSelect="2"/>|<selectRandomNumbers extend="$rn" from="1"/>|<selectRandomNumbers extend="$rn" type="uniform"/></p>
+    <p name="ppn"><selectPrimeNumbers name="pn" from="5" to="5"/>|<selectPrimeNumbers extend="$pn" numToSelect="2"/>|<selectPrimeNumbers extend="$pn" to="7"/>|<selectPrimeNumbers extend="$pn" withReplacement="true"/></p>
+    <p name="psr"><sampleRandomNumbers name="sr" type="discreteUniform" from="4" to="4" numSamples="2"/>|<sampleRandomNumbers extend="$sr" numSamples="3"/>|<sampleRandomNumbers extend="$sr" type="gaussian"/>|<sampleRandomNumbers extend="$sr" to="5"/>|<sampleRandomNumbers extend="$sr" variantDeterminesSeed="true"/></p>
+    <p name="psp"><samplePrimeNumbers name="sp" from="5" to="5" numSamples="2"/>|<samplePrimeNumbers extend="$sp" numSamples="3"/>|<samplePrimeNumbers extend="$sp" from="2"/>|<samplePrimeNumbers extend="$sp" exclude="5"/></p>
+    <p name="psm"><sampleMultivariateRandomNumber name="sm" type="hypergeometric" numInCategories="5 3 2" numDraws="10"/>|<sampleMultivariateRandomNumber extend="$sm" numInCategories="1 1"/>|<sampleMultivariateRandomNumber extend="$sm" numDraws="2"/>|<sampleMultivariateRandomNumber extend="$sm" type="hypergeometric"/></p>
+expect:
+    showsOf:
+        - { name: prn, shows: "4|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: ppn, shows: "5|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: psr, shows: "4, 4|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: psp, shows: "5, 5|⟦⟧|⟦⟧|⟦⟧" }
+        - { name: psm, shows: "5, 3, 2|⟦⟧|⟦⟧|⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<selectRandomNumbers extend="$rn" numToSelect="2"/>', quotes: [numToSelect, "$rn"], code: doenet-e0056 }
+        - { level: error, marks: '<selectRandomNumbers extend="$rn" from="1"/>', quotes: [from, "$rn"], code: doenet-e0056 }
+        - { level: error, marks: '<selectRandomNumbers extend="$rn" type="uniform"/>', quotes: [type, "$rn"], code: doenet-e0056 }
+        - { level: error, marks: '<selectPrimeNumbers extend="$pn" numToSelect="2"/>', quotes: [numToSelect, "$pn"], code: doenet-e0056 }
+        - { level: error, marks: '<selectPrimeNumbers extend="$pn" to="7"/>', quotes: [to, "$pn"], code: doenet-e0056 }
+        - { level: error, marks: '<selectPrimeNumbers extend="$pn" withReplacement="true"/>', quotes: [withReplacement, "$pn"], code: doenet-e0056 }
+        - { level: error, marks: '<sampleRandomNumbers extend="$sr" numSamples="3"/>', quotes: [numSamples, "$sr"], code: doenet-e0056 }
+        - { level: error, marks: '<sampleRandomNumbers extend="$sr" type="gaussian"/>', quotes: [type, "$sr"], code: doenet-e0056 }
+        - { level: error, marks: '<sampleRandomNumbers extend="$sr" to="5"/>', quotes: [to, "$sr"], code: doenet-e0056 }
+        - { level: error, marks: '<sampleRandomNumbers extend="$sr" variantDeterminesSeed="true"/>', quotes: [variantDeterminesSeed, "$sr"], code: doenet-e0056 }
+        - { level: error, marks: '<samplePrimeNumbers extend="$sp" numSamples="3"/>', quotes: [numSamples, "$sp"], code: doenet-e0056 }
+        - { level: error, marks: '<samplePrimeNumbers extend="$sp" from="2"/>', quotes: [from, "$sp"], code: doenet-e0056 }
+        - { level: error, marks: '<samplePrimeNumbers extend="$sp" exclude="5"/>', quotes: [exclude, "$sp"], code: doenet-e0056 }
+        - { level: error, marks: '<sampleMultivariateRandomNumber extend="$sm" numInCategories="1 1"/>', quotes: [numInCategories, "$sm"], code: doenet-e0056 }
+        - { level: error, marks: '<sampleMultivariateRandomNumber extend="$sm" numDraws="2"/>', quotes: [numDraws, "$sm"], code: doenet-e0056 }
+        - { level: error, marks: '<sampleMultivariateRandomNumber extend="$sm" type="hypergeometric"/>', quotes: [type, "$sm"], code: doenet-e0056 }
+expectedFailures:
+    cells:
+        ref: "#4985"
+        reason: "an attribute that decides the content is applied, with no error"
+        fails:
+            - 'after the load: prn shows'
+            - 'after the load: ppn shows'
+            - 'after the load: psr shows'
+            - 'after the load: psp shows'
+            - 'after the load: psm shows'
+            - 'after the load: no error at "<selectRandomNumbers extend=\"$rn\" numToSelect=\"2\"/>"'
+            - 'after the load: no error at "<selectRandomNumbers extend=\"$rn\" from=\"1\"/>"'
+            - 'after the load: no error at "<selectRandomNumbers extend=\"$rn\" type=\"uniform\"/>"'
+            - 'after the load: no error at "<selectPrimeNumbers extend=\"$pn\" numToSelect=\"2\"/>"'
+            - 'after the load: no error at "<selectPrimeNumbers extend=\"$pn\" to=\"7\"/>"'
+            - 'after the load: no error at "<selectPrimeNumbers extend=\"$pn\" withReplacement=\"true\"/>"'
+            - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" numSamples=\"3\"/>"'
+            - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" type=\"gaussian\"/>"'
+            - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" to=\"5\"/>"'
+            - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" variantDeterminesSeed=\"true\"/>"'
+            - 'after the load: no error at "<samplePrimeNumbers extend=\"$sp\" numSamples=\"3\"/>"'
+            - 'after the load: no error at "<samplePrimeNumbers extend=\"$sp\" from=\"2\"/>"'
+            - 'after the load: no error at "<samplePrimeNumbers extend=\"$sp\" exclude=\"5\"/>"'
+            - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" numInCategories=\"1 1\"/>"'
+            - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" numDraws=\"2\"/>"'
+            - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" type=\"hypergeometric\"/>"'
+            - 'after the load: unexpected error cells-choice-domain at "<selectPrimeNumbers extend=\"$pn\" numToSelect=\"2\"/>"'
+```
+
+```yaml case
+name: each attribute and the children written in one extend of a repeat or a sampler are an error of their own, with one error box
+doenetML: |
+    <setup><sampleRandomNumbers name="s" type="gaussian" numSamples="2" mean="0"/></setup>
+    <p name="p"><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat>|<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>|<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>|after</p>
+expect:
+    showsOf: [{ name: p, shows: "a1, a2|⟦⟧|⟦⟧|after" }]
+    diagnostics:
+        - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>', quotes: [for, "$r"], code: doenet-e0056 }
+        - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>', quotes: [valueName, "$r"], code: doenet-e0056 }
+        - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>', quotes: ["$r"], code: doenet-e0057 }
+        - { level: error, marks: '<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>', quotes: [numSamples, "$s"], code: doenet-e0056 }
+        - { level: error, marks: '<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>', quotes: [mean, "$s"], code: doenet-e0056 }
+expectedFailures:
+    cells:
+        ref: "#4987, #4985"
+        reason: "only the repeat's first problem is reported, and the sampler takes its attributes"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<repeat extend=\"$r\" for=\"3\" valueName=\"w\"><text>b</text></repeat>"'
+            - 'after the load: no error at "<sampleRandomNumbers extend=\"$s\" numSamples=\"3\" mean=\"5\"/>"'
+```
+
+```yaml case
+name: a name an extend of a repeat tries to give its value names nothing in what is written there, one more error, with one error box
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <p name="p"><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat>|<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat></p>
+expect:
+    showsOf: [{ name: p, shows: "a1, a2|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: $w, code: doenet-e0104 }
+        - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: [for, "$r"], code: doenet-e0056 }
+        - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: [valueName, "$r"], code: doenet-e0056 }
+        - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: ["$r"], code: doenet-e0057 }
+expectedFailures:
+    cells:
+        ref: "#4987"
+        reason: "only the first problem is reported"
+        fails:
+            - 'after the load: no error at "$w"'
+            - 'after the load: no error at "<repeat extend=\"$r\" for=\"3\" valueName=\"w\"><text>$w</text></repeat>"'
+```
+
+```yaml case
+name: children written in an extend of a repeat, a select, a conditional, a shuffle, a sort, a sortIndices, a substitute or an intersection are an error at it, which names what it extends
+doenetML: |
+    <setup><line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/><line name="l3" through="(0,0) (1,2)"/></setup>
+    <p name="pr"><repeat name="r" for="1 2" valueName="v"><text name="y">a$v</text></repeat>|<repeat extend="$r"><text>b</text></repeat></p>
+    <p name="ps"><select name="s"><option><text name="y">a</text></option></select>|<select extend="$s"><option><text>b</text></option></select></p>
+    <p name="pc"><conditionalContent name="c"><case condition="false"><text>b</text></case><else><text>a</text></else></conditionalContent>|<conditionalContent extend="$c"><case condition="true"><text>b</text></case></conditionalContent>|<conditionalContent extend="$c"><text>b</text></conditionalContent></p>
+    <p name="ph"><shuffle name="h"><text>a</text></shuffle>|<shuffle extend="$h"><text>b</text></shuffle></p>
+    <p name="po"><sort name="o"><number>2</number><number>1</number></sort>|<sort extend="$o"><number>0</number></sort></p>
+    <p name="psi"><sortIndices name="si"><number>3</number><number>1</number><number>2</number></sortIndices>|<sortIndices extend="$si"><number>0</number></sortIndices></p>
+    <p name="pu"><substitute name="u" type="text" match="b" replacement="a">b</substitute>|<substitute extend="$u">c</substitute></p>
+    <graph name="gi"><intersection name="i">$l1 $l2</intersection><intersection extend="$i">$l3</intersection></graph>
+expect:
+    showsOf:
+        - { name: pr, shows: "a1, a2|⟦⟧" }
+        - { name: ps, shows: "a|⟦⟧" }
+        - { name: pc, shows: "a|⟦⟧|⟦⟧" }
+        - { name: ph, shows: "a|⟦⟧" }
+        - { name: po, shows: "1, 2|⟦⟧" }
+        - { name: psi, shows: "2, 3, 1|⟦⟧" }
+        - { name: pu, shows: "a|⟦⟧" }
+        - { name: gi, shows: "[graph: point]⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<repeat extend="$r"><text>b</text></repeat>', quotes: ["$r"], code: doenet-e0057 }
+        - { level: error, marks: '<select extend="$s"><option><text>b</text></option></select>', quotes: ["$s"], code: doenet-e0057 }
+        - { level: error, marks: '<conditionalContent extend="$c"><case condition="true"><text>b</text></case></conditionalContent>', quotes: ["$c"], code: doenet-e0057 }
+        - { level: error, marks: '<conditionalContent extend="$c"><text>b</text></conditionalContent>', quotes: ["$c"], code: doenet-e0057 }
+        - { level: error, marks: '<shuffle extend="$h"><text>b</text></shuffle>', quotes: ["$h"], code: doenet-e0057 }
+        - { level: error, marks: '<sort extend="$o"><number>0</number></sort>', quotes: ["$o"], code: doenet-e0057 }
+        - { level: error, marks: '<sortIndices extend="$si"><number>0</number></sortIndices>', quotes: ["$si"], code: doenet-e0057 }
+        - { level: error, marks: '<substitute extend="$u">c</substitute>', quotes: ["$u"], code: doenet-e0057 }
+        - { level: error, marks: '<intersection extend="$i">$l3</intersection>', quotes: ["$i"], code: doenet-e0057 }
+expectedFailures:
+    cells:
+        ref: "#4986"
+        reason: "children in an extend of a shuffle, a sort, a sortIndices or an intersection are added to the source's, with no error"
+        fails:
+            - 'after the load: ph shows'
+            - 'after the load: po shows'
+            - 'after the load: psi shows'
+            - 'after the load: gi shows'
+            - 'after the load: no error at "<shuffle extend=\"$h\"><text>b</text></shuffle>"'
+            - 'after the load: no error at "<sort extend=\"$o\"><number>0</number></sort>"'
+            - 'after the load: no error at "<sortIndices extend=\"$si\"><number>0</number></sortIndices>"'
+            - 'after the load: no error at "<intersection extend=\"$i\">$l3</intersection>"'
+            - 'after the load: unexpected warning doenet-w0055 at "<intersection extend=\"$i\">$l3</intersection>"'
+```
+
+```yaml case
+name: an extend in error stays the same error as its source's content, or the entry its index picks, changes, and through a reload
+principle: DIAGNOSTICS-1.1
+doenetML: |
+    <number name="n">2</number><updateValue name="one" target="$n" newValue="1"/><updateValue name="two" target="$n" newValue="2"/>
+    <repeat name="r" for="1 2" valueName="v"><sequence from="1" to="$v"/></repeat>
+    <p name="p0"><repeatForSequence name="x" length="$n" valueName="v"><text>a$v</text></repeatForSequence></p>
+    <p name="pr">$r[$n]</p>
+    <p name="p1"><repeatForSequence extend="$x" length="3"/>|<repeatForSequence extend="$x"><text>z</text></repeatForSequence>|<sequence extend="$r[$n]" to="5"/>|after</p>
+expect: &a
+    showsOf: [{ name: p0, shows: "a1, a2" }, { name: pr, shows: "1, 2" }, { name: p1, shows: "⟦⟧|⟦⟧|⟦⟧|after" }]
+    diagnostics: &d
+        - { level: error, marks: '<repeatForSequence extend="$x" length="3"/>', quotes: [length, "$x"], code: doenet-e0056 }
+        - { level: error, marks: <repeatForSequence extend="$x"><text>z</text></repeatForSequence>, quotes: ["$x"], code: doenet-e0057 }
+        - { level: error, marks: '<sequence extend="$r[$n]" to="5"/>', quotes: [to, "$r[$n]"], code: doenet-e0056 }
+steps:
+    - { do: click, name: one, expect: { showsOf: [{ name: p0, shows: "a1" }, { name: pr, shows: "1" }, { name: p1, shows: "⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *d } }
+    - { do: reload, expect: { showsOf: [{ name: p0, shows: "a1" }, { name: pr, shows: "1" }, { name: p1, shows: "⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *d } }
+    - { do: click, name: two, expect: *a }
+expectedFailures:
+    cells:
+        ref: "#3794, #3811"
+        reason: "an iteration picked by a value is refused"
+        fails:
+            - 'after the load: pr shows'
+            - 'after the load: no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "$r[$n]"'
+            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
+            - 'after step 1 (click): pr shows'
+            - 'after step 1 (click): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "$r[$n]"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
+            - 'after step 2 (reload): pr shows'
+            - 'after step 2 (reload): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "$r[$n]"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
+            - 'after step 3 (click): pr shows'
+            - 'after step 3 (click): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
+            - 'after step 3 (click): unexpected error cells-unsupported at "$r[$n]"'
+            - 'after step 3 (click): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
+```
+
+```yaml case
+name: an attribute written as a reference on an extend of a select or a conditional is one error, and nothing is said of its value
+doenetML: |
+    <booleanInput name="b"/><mathInput name="n" prefill="2"/>
+    <p name="p"><select name="s"><option><text>a</text></option></select>|<select extend="$s" withReplacement="$b" numToSelect="$n"/></p>
+    <p name="q"><conditionalContent name="c"><case condition="false"><text>b</text></case><else><text>a</text></else></conditionalContent>|<conditionalContent extend="$c" condition="$b"/></p>
+expect:
+    showsOf: [{ name: p, shows: "a|⟦⟧" }, { name: q, shows: "a|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: '<select extend="$s" withReplacement="$b" numToSelect="$n"/>', quotes: [withReplacement, "$s"], code: doenet-e0056 }
+        - { level: error, marks: '<select extend="$s" withReplacement="$b" numToSelect="$n"/>', quotes: [numToSelect, "$s"], code: doenet-e0056 }
+        - { level: error, marks: '<conditionalContent extend="$c" condition="$b"/>', quotes: [condition, "$c"], code: doenet-e0056 }
+expectedFailures:
+    cells:
+        ref: "#4987"
+        reason: "only the first attribute is reported"
+        fails:
+            - 'after the load: no error at "<select extend=\"$s\" withReplacement=\"$b\" numToSelect=\"$n\"/>"'
+```
+
+```yaml case
+name: "`type` on an extend of a list with a type, of a copy of a list or of an extend of one is one error at the attribute, which suggests a copy"
+principle: LISTS-2.8
+doenetML: |
+    <p name="p"><list name="a" type="math">1</list>|<list extend="$a" type="math"/></p>
+    <p name="q"><list name="l">2</list>|<list name="b" copy="$l"/>|<list extend="$b" type="text"/></p>
+    <p name="r"><list name="m" type="math">3</list>|<list name="c" extend="$m"/>|<list extend="$c" type="number"/></p>
+expect:
+    showsOf: [{ name: p, shows: "1|⟦⟧" }, { name: q, shows: "2|2|⟦⟧" }, { name: r, shows: "3|3|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: type="math", quotes: ["$a", copy], code: doenet-e0056 }
+        - { level: error, marks: type="text", quotes: ["$b", copy], code: doenet-e0056 }
+        - { level: error, marks: type="number", quotes: ["$c", copy], code: doenet-e0056 }
+expectedFailures:
+    cells:
+        ref: "#4988"
+        reason: "a type other than the source's is another error, at the tag"
+        fails:
+            - 'after the load: no error at "type=\"text\""'
+            - 'after the load: no error at "type=\"number\""'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$b\" type=\"text\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$c\" type=\"number\"/>"'
+```
+
+```yaml case
+name: a choice input and its extends, one named and one disabled, share one selection, which a bare reference shows too, through a reload
+doenetML: |
+    <choiceInput name="ci"><shortDescription>pick</shortDescription><choice>a</choice><choice>b</choice></choiceInput>
+    <p name="b">$ci</p>
+    <choiceInput extend="$ci" name="e"/>
+    <choiceInput extend="$ci" name="d" disabled/>
+    <p name="p">$ci.selectedIndex $ci.selectedValue|$e.selectedIndex $e.selectedValue|$ci.disabled $e.disabled $d.disabled</p>
+    <p name="pd">$d.selectedIndex $d.selectedValue</p>
+expect: { showsOf: [{ name: b, shows: "＿" }, { name: p, shows: "＿ ＿|＿ ＿|false false true" }, { name: pd, shows: "＿ ＿" }] }
+steps:
+    - { do: choose, name: e, index: 2, expect: { showsOf: [{ name: b, shows: "b" }, { name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
+    - { do: reload, expect: { showsOf: [{ name: b, shows: "b" }, { name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
+    - { do: choose, name: d, text: a, expect: { showsOf: [{ name: b, shows: "b" }, { name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
+    - { do: choose, name: ci, text: a, expect: { showsOf: [{ name: b, shows: "a" }, { name: p, shows: "1 a|1 a|false false true" }, { name: pd, shows: "1 a" }] } }
+expectedFailures:
+    cells:
+        ref: "#4989"
+        reason: "the disabled extend doesn't share the selection"
+        fails:
+            - 'after step 1 (choose): pd shows'
+            - 'after step 2 (reload): pd shows'
+            - 'after step 3 (choose): pd shows'
+            - 'after step 4 (choose): pd shows'
+```
+
+```yaml case
+name: choices or shuffleOrder in an extend of a choice input are an error that names it, and the choice input keeps its own choices
+doenetML: |
+    <choiceInput name="ci"><shortDescription>pick</shortDescription><choice>a</choice><choice>b</choice></choiceInput>
+    <p name="p"><choiceInput extend="$ci"><choice>c</choice></choiceInput>|<choiceInput extend="$ci" shuffleOrder/>|$ci.numChoices|after</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|2|after" }]
+    diagnostics:
+        - { level: error, marks: '<choiceInput extend="$ci"><choice>c</choice></choiceInput>', quotes: ["$ci"], code: doenet-e0058 }
+        - { level: error, marks: '<choiceInput extend="$ci" shuffleOrder/>', quotes: ["$ci", shuffleOrder], code: doenet-e0059 }
+```
+
+```yaml case
+name: a case, an else or an option extended in a section, by its own tag or as a bare reference, is an error there, and the rest is shown
+doenetML: |
+    <p name="p"><conditionalContent><case name="c" condition="true"><text>a</text></case></conditionalContent>|<conditionalContent><case condition="false"><text>a</text></case><else name="e"><text>b</text></else></conditionalContent>|<select><option name="o"><text>c</text></option></select></p>
+    <section name="s1"><case extend="$c"/></section>
+    <section name="s2"><else extend="$e"/></section>
+    <section name="s3"><option extend="$o"/></section>
+    <section name="s4">$o</section>
+    <p name="q">after</p>
+expect:
+    shows: "a|b|c ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ after"
+    diagnostics:
+        - { level: error, marks: '<case extend="$c"/>', quotes: [<case>, <conditionalContent>], code: doenet-e0061 }
+        - { level: error, marks: '<else extend="$e"/>', quotes: [<else>, <conditionalContent>], code: doenet-e0061 }
+        - { level: error, marks: '<option extend="$o"/>', quotes: [<option>, <select>], code: doenet-e0061 }
+        - { level: error, marks: '$o', quotes: [<option>, <select>], code: doenet-e0061 }
+expectedFailures:
+    cells:
+        ref: "#4990"
+        reason: "an else is no tag, and an option's name is unknown"
+        fails:
+            - 'after the load: no error at "<else extend=\"$e\"/>"'
+            - 'after the load: no error at "<option extend=\"$o\"/>"'
+            - 'after the load: no error at "$o"'
+            - 'after the load: unexpected error doenet-e0002 at "<else extend=\"$e\"/>"'
+            - 'after the load: unexpected error doenet-w0104 at "$o"'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -5323,6 +5971,113 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
+```
+
+```yaml case
+name: a line shown by a conditional written in a number is a blank with a warning, and the conditional's slope is read
+doenetML: |
+    <boolean name="b" hide>true</boolean>
+    <setup><conditionalContent name="cc"><case condition="$b"><line through="(0,0) (1,2)"/></case></conditionalContent></setup>
+    <p><number><conditionalContent><case condition="$b"><line through="(0,0) (1,3)"/></case></conditionalContent></number>|<number>$cc.slope</number></p>
+expect:
+    shows: "＿|2"
+    diagnostics: [{ level: warning, marks: '<line through="(0,0) (1,3)"/>', code: doenet-w0203 }]
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the blank is NaN, and the warning marks the whole conditional, not the line"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<line through=\"(0,0) (1,3)\"/>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<conditionalContent><case condition=\"$b\"><line through=\"(0,0) (1,3)\"/></case></conditionalContent>"'
+```
+
+```yaml case
+name: a label written in a group in a text is its text
+doenetML: <p><text><group><label>hi</label></group></text></p>
+expect: { shows: "hi" }
+```
+
+```yaml case
+name: an angle from a text of LaTeX without isLatex is missing, as a math from it is, with an info, and with isLatex is its measure
+doenetML: |
+    <setup><text name="t">\frac{\pi}{2}</text><text name="u" isLatex>\frac{\pi}{2}</text></setup>
+    <p><angle extend="$t"/>|<math extend="$t"/>|<angle name="a" extend="$u"/>|$a.radians</p>
+expect:
+    shows: "＿|＿|\\frac{\\pi}{2}|\\frac{\\pi}{2}"
+    diagnostics:
+        - { level: info, marks: '<angle extend="$t"/>', code: doenet-i0053 }
+        - { level: info, marks: '<math extend="$t"/>', code: doenet-i0053 }
+expectedFailures:
+    cells:
+        ref: "#4336, #4515"
+        reason: "isLatex is refused, and there is no info"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no info at "<angle extend=\"$t\"/>"'
+            - 'after the load: no info at "<math extend=\"$t\"/>"'
+    js:
+        ref: "#2804"
+        reason: "no info at the math"
+        fails:
+            - 'after the load: no info at "<math extend=\"$t\"/>"'
+```
+
+```yaml case
+name: the degrees of an angle from a math follow a measure written through its radians, exact for a multiple of π
+# buttons write the measures, so the math never holds what is no measure (#3949)
+doenetML: |
+    <math name="m">pi/2</math> <angle name="a" extend="$m"/>
+    <updateValue name="u" target="$a.radians" newValue="pi/3"/> <updateValue name="v" target="$a.radians" newValue="1"/>
+    <p name="p"><number displayDigits="16">$a.degrees</number> $m</p>
+expect: { showsOf: [{ name: p, shows: "90 \\frac{\\pi}{2}" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "60 \\frac{\\pi}{3}" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "57.29577951308232 1" }] } }
+```
+
+```yaml case
+name: a repeat, a select, a collect, a sort or a conditional made from a property, or from an entry of one or of a list, is an error that names both
+principle: COPIES-2.4
+doenetML: |
+    <setup><number name="n">3</number><point name="P">(1,2)</point><list name="l" type="number">1 2</list></setup>
+    <p name="p"><repeat extend="$P.xs"/>|<repeat copy="$P.xs"/>|<select extend="$n.value"/>|<collect extend="$P.xs"/>|<sort extend="$P.xs"/>|<conditionalContent extend="$P.coords"/>|<repeat extend="$l[2]"/>|<select copy="$P.xs[1]"/>|after</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
+    diagnostics:
+        - { level: error, marks: '<repeat extend="$P.xs"/>', quotes: [<repeat>, "$P.xs"], code: doenet-e0071 }
+        - { level: error, marks: '<repeat copy="$P.xs"/>', quotes: [<repeat>, "$P.xs"], code: doenet-e0071 }
+        - { level: error, marks: '<select extend="$n.value"/>', quotes: [<select>, "$n.value"], code: doenet-e0071 }
+        - { level: error, marks: '<collect extend="$P.xs"/>', quotes: [<collect>, "$P.xs"], code: doenet-e0071 }
+        - { level: error, marks: '<sort extend="$P.xs"/>', quotes: [<sort>, "$P.xs"], code: doenet-e0071 }
+        - { level: error, marks: '<conditionalContent extend="$P.coords"/>', quotes: [<conditionalContent>, "$P.coords"], code: doenet-e0071 }
+        - { level: error, marks: '<repeat extend="$l[2]"/>', quotes: [<repeat>, "$l[2]"], code: doenet-e0071 }
+        - { level: error, marks: '<select copy="$P.xs[1]"/>', quotes: [<select>, "$P.xs[1]"], code: doenet-e0071 }
+expectedFailures:
+    cells:
+        ref: "#4992"
+        reason: "the repeat made from a list's entry is an error at the index that says nothing of the repeat"
+        fails:
+            - 'after the load: no error at "<repeat extend=\"$l[2]\"/>"'
+            - 'after the load: unexpected error doenet-w0180 at "$l[2]"'
+```
+
+```yaml case
+name: a polyline made from a polygon is an error at the tag
+doenetML: |
+    <graph name="g"><polygon name="pg" vertices="(1,2) (3,4) (5,1)"/></graph>
+    <graph name="h"><polyline extend="$pg"/><point>(1,2)</point></graph>
+expect:
+    showsOf: [{ name: h, shows: "[graph: point]⟦⟧" }]
+    diagnostics: [{ level: error, marks: '<polyline extend="$pg"/>', quotes: ["$pg"] }]
+expectedFailures:
+    js:
+        ref: "#5004"
+        reason: "the polyline is made, with a warning about its children"
+        fails:
+            - 'after the load: h shows'
+            - 'after the load: no error at "<polyline extend=\"$pg\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<polyline extend=\"$pg\"/>"'
 ```
 
 ## References inside an extend

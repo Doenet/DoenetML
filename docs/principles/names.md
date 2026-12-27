@@ -3512,6 +3512,25 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "$m.numItems"'
 ```
 
+```yaml case
+name: an entry written in a copy of a list reads an earlier entry of the copy, one of the source's or one written there
+doenetML: |
+    <setup><list name="n" type="number">1 2</list><list name="m" type="math">1 2</list><list name="t" type="text">a b</list></setup>
+    <p><list name="n2" type="number" copy="$n">5 <number>$n2[3]+1</number></list>|<list name="n3" type="number" copy="$n"><number>$n3[4]+1</number> 5</list>|<list name="n4" type="number" copy="$n"><number>$n4[2]+1</number></list></p>
+    <p><list name="m2" type="math" copy="$m">5 <math>$m2[3]+1</math></list>|<list name="t2" type="text" copy="$t">c <text>$t2[3]d</text></list></p>
+expect: { shows: "1, 2, 5, 6|1, 2, 6, 5|1, 2, 3 1, 2, 5, 5 + 1|a, b, c, cd" }
+```
+
+```yaml case
+name: an entry written in a copy of a list that reads itself is an error
+doenetML: |
+    <setup><list name="l" type="number">1 2</list></setup>
+    <p><list name="c" type="number" copy="$l"><number>$c[3]+1</number></list></p><p name="p">$l</p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2" }]
+    diagnostics: [{ level: error, marks: "$c[3]" }]
+```
+
 ## Tier 3
 
 - **An entry of a property also has a name of its own today** (`$a.currentResponse2`,
