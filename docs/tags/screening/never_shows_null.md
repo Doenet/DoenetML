@@ -17,11 +17,11 @@ whatever it is sorted as, and `internal` for a test that reads private state
 tags don't follow its category here; tags written on a `describe` aren't read.
 
 The tests check that a missing value is shown as a blank, never as a word of JavaScript: one goes through
-every property of every component type, the other through three that once failed.
+every property of every component type that loads bare, the other reads four by name.
 
 ## [`never_shows_null.test.ts`](../../../packages/doenetml-worker-javascript/src/test/copying/never_shows_null.test.ts)
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 39 | shows no null, undefined or [object in a property of any component type, or what is drawn | principle, no case yet | `VALUES-1.2`, `VALUES-2.3`, `VALUES-2.3: an award's feedbackText and an image's aspectRatio not written are blanks, which equal nothing and make a sum of numbers a blank` | Every property of every component type written bare, and all that is sent to be drawn: none holds the word `null` or `undefined`, or `[object`. The principles state it (what is missing is a blank), and cases check single properties, such as the one named; none goes through them all. | VALUES-1.2, internal |
+| 39 | shows no null, undefined or [object in a property of any component type, or what is drawn | principle, no case yet | `VALUES-1.2`, `VALUES-2.3`, `VALUES-2.3: an award's feedbackText and an image's aspectRatio not written are blanks, which equal nothing and make a sum of numbers a blank` | Every property of every component type that loads written bare, and all that is sent to be drawn: none holds the word `null` or `undefined`, or `[object`. The principles state it (what is missing is a blank), and cases check single properties, such as the one named; none goes through them all. | VALUES-1.2, internal |
 | 113 | shows the sizes of a subsetOfRealsInput, and no property declared a number that holds another value (DIAGNOSTICS-2.1) | open: unstated, checkable now | `DIAGNOSTICS-2.7: a property the component doesn't have is an error`, `slider.items: numbers written in a slider are its values, in order, and it moves to the nearest` | The default width and height of a `<subsetOfRealsInput>`, `800px` and `300px`, are stated nowhere. The JavaScript core shows nothing for a size property (#4006); the test reads the paragraph's `text`. The cases check the rest: a property that a component doesn't have, and the items of a slider. | DIAGNOSTICS-2.1, changed |

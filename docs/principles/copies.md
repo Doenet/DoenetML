@@ -3069,7 +3069,7 @@ expect: { shows: "|«a»|«a» |«b»|«b» |«c»|«c» |«d»|«d» |«e»|«e
 ```
 
 ```yaml case
-name: a child written in a copyWithState of a group draws a value none of the source's is, which a copyWithState of that copy keeps, the same on another load in the variant and another in another variant (two numbers of a thousand each, so a repeat by chance is negligible)
+name: a child written in a copyWithState of a group draws a value of its own, not one of the source's, which a copyWithState of that copy keeps, the same on another load in the variant and another in another variant (two numbers of a thousand each, so a repeat by chance is negligible)
 principle: CHOICES-1.6
 doenetML: |
     <p name="a"><group name="g"><selectFromSequence to="1000" numToSelect="2"/>|<selectFromSequence to="1000" numToSelect="2"/></group></p>

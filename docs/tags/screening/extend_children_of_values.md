@@ -17,7 +17,7 @@ whatever it is sorted as, and `internal` for a test that reads private state
 tags don't follow its category here; tags written on a `describe` aren't read.
 
 The tests are about what is written inside an `extend`: an error in the extend of a value or an object, an
-addition in the extend of a container, and new content in a `copy`. Nearly all of it is REFERENCES-1.9.
+addition in the extend of a container, and new content in a `copy`. Most of it is REFERENCES-1.9.
 
 ## [`extend_children_of_values.test.ts`](../../../packages/doenetml-worker-javascript/src/test/copying/extend_children_of_values.test.ts)
 
