@@ -7338,7 +7338,8 @@ to match the list. Counting more is always an improvement.
 whose options depend on another selection claims more variants than it has), #3222 (the info's
 wording and link), #3888 (one info in a document, at its first such selection only; an info for
 `sort` and for a selection in error), #3932 (no info for a computed `numToSelect` on a
-`<selectRandomNumbers>` of a discrete `type`).
+`<selectRandomNumbers>` of a discrete `type`), #2942 (the cells core doesn't count a
+`<selectPrimeNumbers>`), #5049 (on the cells core, a selection of nothing makes variants repeat).
 
 **Cases.**
 
@@ -7402,6 +7403,545 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "<selectFromSequence name=\"t\"'
             - 'after the load (variant 2): no info at "<selectFromSequence name=\"t\"'
+```
+
+```yaml case
+name: a select of one has a variant for each of its options, and goes around them again
+doenetML: |
+    <p name="p"><select name="s">u v w</select></p>
+    <p name="q"><boolean>$s = u or $s = v or $s = w</boolean></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: a selection of one value from a sequence has a variant for each value, and goes around them again
+doenetML: |
+    <p name="p"><selectFromSequence name="s" length="3"/></p>
+    <p name="q"><boolean>$s = 1 or $s = 2 or $s = 3</boolean></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: a value that exclude leaves out has no variant
+doenetML: |
+    <p name="p"><selectFromSequence name="s" type="letters" from="c" to="k" step="2" exclude="g k"/></p>
+    <p name="q"><boolean><text>$s</text> = c or <text>$s</text> = e or <text>$s</text> = i</boolean></p>
+expect: { numVariants: 3, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: a select and a selection from a sequence have a variant for each pair of what they pick
+doenetML: |
+    <p name="p"><selectFromSequence type="letters" name="w" from="m" to="n"/> <select name="x">x y z</select></p>
+    <p name="q"><boolean>(<text>$w</text> = m or <text>$w</text> = n) and ($x = x or $x = y or $x = z)</boolean></p>
+expect: { numVariants: 6, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: picks of several options are counted in every order, each option once
+doenetML: |
+    <p name="p"><select name="s" numToSelect="2">x y z</select></p>
+    <p name="q"><boolean>$s[1] != $s[2] and ($s[1] = x or $s[1] = y or $s[1] = z) and ($s[2] = x or $s[2] = y or $s[2] = z)</boolean></p>
+expect: { numVariants: 6, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: with withReplacement, picks of the same option are counted too
+doenetML: |
+    <p name="p"><select name="s" numToSelect="2" withReplacement>x y</select></p>
+    <p name="q"><boolean>($s[1] = x or $s[1] = y) and ($s[2] = x or $s[2] = y)</boolean></p>
+expect: { numVariants: 4, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: several values from a sequence are counted in every order, each value once
+doenetML: |
+    <p name="p"><selectFromSequence name="s" from="1" to="3" numToSelect="2"/></p>
+    <p name="q"><boolean>$s[1] != $s[2] and $s[1] >= 1 and $s[1] &lt;= 3 and $s[2] >= 1 and $s[2] &lt;= 3</boolean></p>
+expect: { numVariants: 6, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: with withReplacement, a value drawn again from a sequence is counted too
+doenetML: |
+    <p name="p"><selectFromSequence name="s" from="1" to="2" numToSelect="2" withReplacement/></p>
+    <p name="q"><boolean>($s[1] = 1 or $s[1] = 2) and ($s[2] = 1 or $s[2] = 2)</boolean></p>
+expect: { numVariants: 4, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: several primes are counted in every order, each prime once
+doenetML: |
+    <p name="p"><selectPrimeNumbers name="s" from="2" to="5" numToSelect="2"/></p>
+    <p name="q"><boolean>$s[1] != $s[2]</boolean></p>
+expect: { numVariants: 6, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#2942"
+        reason: "a selection of primes isn't counted, so there are 100 variants, not 6: variants 5 and 6 show what earlier ones show, and variant 7 is loaded, not 1, with a pair other than variant 1's"
+        fails:
+            - "after the load: the document has 100 variants, expected 6"
+            - "after step 4 (load): p shows"
+            - "after step 5 (load): p shows"
+            - "after step 6 (load): p shows"
+            - "after step 6 (load): variant 7 is loaded, expected 1"
+```
+
+```yaml case
+name: a select has a variant for each value a selection in each of its options may draw
+doenetML: |
+    <select name="x"><option><selectFromSequence name="n" from="1" to="2"/></option><option><selectFromSequence name="n" from="101" to="103"/></option></select>
+    <p name="p">$x.n</p>
+    <p name="q"><boolean>$x.n >= 1 and $x.n &lt;= 2 or $x.n >= 101 and $x.n &lt;= 103</boolean></p>
+expect: { variantNames: [a, b, c, d, e], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 6, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: a select has a variant for each option of the selects in its options
+doenetML: |
+    <p name="p"><select name="x"><option><select name="i">1 2</select><number name="v" hide>$i</number></option><option><select name="i">101 102 103</select><number name="v" hide>$i</number></option></select></p>
+    <p name="q"><boolean>$x.v = 1 or $x.v = 2 or $x.v = 101 or $x.v = 102 or $x.v = 103</boolean></p>
+expect: { variantNames: [a, b, c, d, e], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 6, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: selections in paragraphs in the options of a select are counted
+doenetML: |
+    <select name="x"><option><p name="p"><select name="i">1 2</select></p><number name="v" hide>$i</number></option><option><p name="p"><selectFromSequence name="i" from="101" to="103"/></p><number name="v" hide>$i</number></option></select>
+    <p name="q"><boolean>$x.v = 1 or $x.v = 2 or $x.v = 101 or $x.v = 102 or $x.v = 103</boolean></p>
+expect: { variantNames: [a, b, c, d, e], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 6, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: two picks of a select whose options hold selects have a variant for each pair they show, in both orders
+doenetML: |
+    <p name="p"><select name="x" numToSelect="2"><option><select name="i">1 2</select><number name="v" hide>$i</number></option><option><select name="i">101</select><number name="v" hide>$i</number></option></select></p>
+    <p name="q"><boolean>($x[1].v = 101 and ($x[2].v = 1 or $x[2].v = 2)) or ($x[2].v = 101 and ($x[1].v = 1 or $x[1].v = 2))</boolean></p>
+expect: { numVariants: 4, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: selections three deep in the options of a select are counted
+doenetML: |
+    <select>
+      <option><p name="p">Small: <select name="k"><option><select name="i">1 2</select><number name="v" hide>$i</number></option><option><select name="i">3</select><number name="v" hide>$i</number></option></select></p><p name="q"><boolean>$k.v = 1 or $k.v = 2 or $k.v = 3</boolean></p></option>
+      <option><p name="p">Large: <select name="k"><option><selectFromSequence name="i" from="1000" to="1001"/><number name="v" hide>$i</number></option><option><selectFromSequence name="i" from="-7" to="-7"/><number name="v" hide>$i</number></option></select></p><p name="q"><boolean>$k.v = 1000 or $k.v = 1001 or $k.v = -7</boolean></p></option>
+    </select>
+expect: { numVariants: 6, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: three selects in a problem have a variant for each combination of their options
+doenetML: <problem><p name="p"><select name="x">1 2</select> <select name="y">3 4</select> <select name="z">5 6</select></p><p name="q"><boolean>($x = 1 or $x = 2) and ($y = 3 or $y = 4) and ($z = 5 or $z = 6)</boolean></p></problem>
+expect: { numVariants: 8, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: p, shows: "«f»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 7, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: p, shows: "«≠f»" }, { name: p, shows: "«g»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 8, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: p, shows: "«≠f»" }, { name: p, shows: "«≠g»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 9, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: a document that selects nothing has one variant
+doenetML: <p name="p">hello</p>
+expect: { variantNames: [a], showsOf: [{ name: p, shows: "hello" }] }
+steps:
+    - { do: load, variant: 2, expect: { variant: 1, showsOf: [{ name: p, shows: "hello" }] } }
+```
+
+```yaml case
+name: a repeat with nothing random in it adds no variants, though a reader adds iterations
+doenetML: |
+    <p name="p"><selectFromSequence name="x" length="3"/></p><p name="q"><boolean>$x = 1 or $x = 2 or $x = 3</boolean></p>
+    <setup><sequence name="seq" type="letters" length="$n"/></setup>
+    <div name="r"><repeat for="$seq" valueName="v"><p>letter: $v</p></repeat></div>
+    <div name="t"><repeatForSequence from="1" length="$n" valueName="v"><p>number: $v</p></repeatForSequence></div>
+    <p>N: <mathInput name="n" prefill="1"/></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }, { name: r, shows: "letter: a" }, { name: t, shows: "number: 1" }] }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: r, shows: "letter: a letter: b letter: c" }, { name: t, shows: "number: 1 number: 2 number: 3" }] } }
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "«a»" }, { name: r, shows: "letter: a letter: b letter: c letter: d" }, { name: t, shows: "number: 1 number: 2 number: 3 number: 4" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "«b»" }, { name: r, shows: "letter: a letter: b letter: c" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: a selectFromSequence with numToSelect 0 adds no variants, with or without withReplacement
+doenetML: |
+    <p name="z">|<selectFromSequence numToSelect="0" from="1" to="5"/>|<selectFromSequence numToSelect="0" withReplacement from="1" to="5"/>|</p>
+    <p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: z, shows: "|||" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: a select with numToSelect 0 adds no variants, whatever its options hold
+doenetML: |
+    <p name="z">|<select numToSelect="0">a b</select>|<select numToSelect="0" withReplacement>a b</select>|<select numToSelect="0"><option><p>a</p></option><option><p>b</p></option></select>|<select numToSelect="0"><option><selectFromSequence to="2"/></option><option>c</option></select>|</p>
+    <p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: z, shows: "|||||" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||||" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||||" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#5049"
+        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't"
+        fails:
+            - "after the load: the variants are named"
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
+            - "after step 3 (load): variant 4 is loaded, expected 1"
+```
+
+```yaml case
+name: a selectFromSequence with numToSelect 0 and an empty range adds no variants
+doenetML: |
+    <p name="z">|<selectFromSequence numToSelect="0" from="1" to="3" exclude="1 2 3"/>|<selectFromSequence numToSelect="0" from="5" to="1"/>|<selectFromSequence numToSelect="0" withReplacement from="5" to="1"/>|</p>
+    <p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: z, shows: "||||" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "||||" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "||||" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#5049"
+        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't"
+        fails:
+            - "after the load: the variants are named"
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
+            - "after step 3 (load): variant 4 is loaded, expected 1"
+```
+
+```yaml case
+name: an extend of a select with numToSelect 0, a reference to it and an extend of a group holding one add no variants
+doenetML: |
+    <p name="z">|<select name="z1" numToSelect="0">a b</select>|<select extend="$z1"/>|$z1|<group name="g"><select numToSelect="0">a b</select></group>|<group extend="$g"/>|</p>
+    <p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: z, shows: "||||||" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "||||||" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "||||||" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#5049"
+        reason: "a selection of nothing makes a variant repeat: variant 3 shows what an earlier one shows"
+        fails:
+            - "after step 2 (load): p shows"
+```
+
+```yaml case
+name: a selection with numToSelect 0 adds no variants, and has no info, though it has a weight or reads a reference
+doenetML: |
+    <setup><number name="n">2</number><number name="m">30</number><boolean name="b">true</boolean></setup><p name="z">|<select numToSelect="0"><option selectWeight="2">a</option><option>b</option></select>|<select numToSelect="0"><option><selectFromSequence from="$n" to="5"/></option><option>c</option></select>|<selectFromSequence numToSelect="0" from="$n" to="5"/>|<selectPrimeNumbers numToSelect="0" to="$m"/>|<select numToSelect="0" withReplacement="$b">a b</select>|</p>
+    <p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: z, shows: "||||||" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "||||||" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "||||||" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#5049"
+        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't; and there is an info at the select with a weight, at each from and to that reads a number, and at the withReplacement that reads a boolean"
+        fails:
+            - "after the load: the variants are named"
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
+            - "after step 3 (load): variant 4 is loaded, expected 1"
+            - "unexpected info doenet-i0025 at"
+            - 'unexpected info doenet-i0027 at "<selectFromSequence from='
+            - 'unexpected info doenet-i0027 at "<selectFromSequence numToSelect='
+            - 'unexpected info doenet-i0027 at "<selectPrimeNumbers'
+            - "unexpected info doenet-i0024 at"
+```
+
+```yaml case
+name: a selection from a sequence or of primes with numToSelect 0 adds no variants where withReplacement reads a boolean that cannot change
+doenetML: |
+    <setup><boolean name="b">true</boolean></setup><p name="z">|<selectFromSequence numToSelect="0" withReplacement="$b" from="1" to="5"/>|<selectPrimeNumbers numToSelect="0" withReplacement="$b" to="20"/>|</p>
+    <p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: z, shows: "|||" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#3004, #5049"
+        reason: "withReplacement with a reference is an error at it, shown in place of each selection (#3004); a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't (#5049)"
+        fails:
+            - "z shows"
+            - "unexpected error doenet-e0090 at"
+            - "after the load: the variants are named"
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
+            - "after step 3 (load): variant 4 is loaded, expected 1"
+```
+
+```yaml case
+name: a selectPrimeNumbers with numToSelect 0 adds no variants, whatever its range
+doenetML: |
+    <p name="z">|<selectPrimeNumbers numToSelect="0" to="20"/>|<selectPrimeNumbers numToSelect="0" withReplacement to="20"/>|<selectPrimeNumbers numToSelect="0" from="24" to="28"/>|<selectPrimeNumbers numToSelect="0" withReplacement from="24" to="28"/>|</p>
+    <p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: z, shows: "|||||" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||||" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||||" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#2942, #5049"
+        reason: "a selection of primes isn't counted (#2942), nor is one of nothing (#5049), so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't"
+        fails:
+            - "after the load: the variants are named"
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
+            - "after step 3 (load): variant 4 is loaded, expected 1"
+```
+
+```yaml case
+name: a selection with a numToSelect below 0 adds no variants
+doenetML: |
+    <setup><number name="n">2</number></setup><p name="z">|<select numToSelect="-1">a b</select>|<select numToSelect="-2" withReplacement>a b</select>|<select numToSelect="-1"><option><select>c d</select></option><option>e</option></select>|<select numToSelect="-1"><option><selectFromSequence from="$n" to="5"/></option><option>c</option></select>|<selectFromSequence numToSelect="-1" from="1" to="5"/>|<selectFromSequence numToSelect="-1" from="5" to="1"/>|<selectPrimeNumbers numToSelect="-1" to="20"/>|<selectPrimeNumbers numToSelect="-1" from="24" to="28"/>|</p>
+    <p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: z, shows: "|||||||||" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||||||||" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||||||||" }] } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#3921, #5049"
+        reason: "a numToSelect below 0 is an error at it, shown in place of each selection (#3921); a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't (#5049)"
+        fails:
+            - "z shows"
+            - "unexpected error cells-bad-attribute-value at"
+            - "after the load: the variants are named"
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
+            - "after step 3 (load): variant 4 is loaded, expected 1"
+```
+
+```yaml case
+name: a select with numToSelect 0 whose options name variants is in error, and adds no variants
+doenetML: |
+    <p name="z">|<select name="z1" numToSelect="0"><option selectForVariants="a">p</option><option selectForVariants="b c">q</option></select>|</p>
+    <p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], diagnostics: &err [{ level: error, marks: '<select name="z1" numToSelect="0"><option selectForVariants="a">p</option><option selectForVariants="b c">q</option></select>' }], showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 2, expect: { diagnostics: *err, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, variant: 3, expect: { diagnostics: *err, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }] } }
+    - { do: load, variant: 4, expect: { diagnostics: *err, variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: a sampler adds no variants, and with variantDeterminesSeed its draws give 100 variants
+doenetML: <p name="p"><sampleRandomNumbers name="n" type="uniform" from="1" to="10"/></p><p name="q"><boolean>$n >= 1 and $n &lt;= 10</boolean></p>
+expect: { variantNames: [a], showsOf: [{ name: q, shows: "true" }] }
+steps:
+    - { do: load, doenetML: '<p name="p"><samplePrimeNumbers name="n" from="1" to="10000"/> <selectFromSequence from="1" to="3"/></p><p name="q"><boolean>$n >= 1 and $n &lt;= 10000</boolean></p>', expect: { numVariants: 3, showsOf: [{ name: q, shows: "true" }] } }
+    - { do: load, doenetML: '<p name="p"><sampleRandomNumbers name="n" type="uniform" from="1" to="10" variantDeterminesSeed/></p><p name="q"><boolean>$n >= 1 and $n &lt;= 10</boolean></p>', expect: { numVariants: 100, showsOf: [{ name: q, shows: "true" }] } }
+    - { do: load, doenetML: '<p name="p"><samplePrimeNumbers name="n" from="1" to="10000" variantDeterminesSeed/></p><p name="q"><boolean>$n >= 1 and $n &lt;= 10000</boolean></p>', expect: { numVariants: 100, showsOf: [{ name: q, shows: "true" }] } }
+```
+
+```yaml case
+name: a document with up to 100 combinations has a variant for each, and one with more has 100 of them, all different
+doenetML: <p name="p"><selectFromSequence name="n" length="100"/></p><p name="q"><boolean>$n >= 1 and $n &lt;= 100</boolean></p>
+expect: { numVariants: 100, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, variant: 50, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }] } }
+    - { do: load, variant: 100, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }] } }
+    - { do: load, variant: 101, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, doenetML: '<p><selectFromSequence length="99"/></p>', expect: { numVariants: 99 } }
+    - { do: load, doenetML: &more '<p name="p"><selectFromSequence name="n" length="101"/></p><p name="q"><boolean>$n >= 1 and $n &lt;= 101</boolean></p>', variant: 1, expect: { numVariants: 100, showsOf: [{ name: p, shows: "«d»" }, { name: q, shows: "true" }] } }
+    - { do: load, doenetML: *more, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }] } }
+    - { do: load, doenetML: *more, variant: 100, expect: { showsOf: [{ name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }] } }
+    - { do: load, doenetML: *more, variant: 102, expect: { variant: 2, showsOf: [{ name: p, shows: "«e»" }] } }
+```
+
+```yaml case
+name: a document of over eight million combinations loads, in a variant for one of them
+doenetML: |
+    <group name="g"><number name="n">$h.k+1</number></group>
+    <group name="h"><number name="k">5</number><select name="sel">1 2 3 4 5 6 7 8 9</select></group>
+    <p name="p">$g.n $h.sel | <selectFromSequence name="s" to="100" numToSelect="3"/></p>
+    <p name="q"><boolean>$s[1] != $s[2] and $s[1] != $s[3] and $s[2] != $s[3] and $s[1] >= 1 and $s[1] &lt;= 100 and $s[2] >= 1 and $s[2] &lt;= 100 and $s[3] >= 1 and $s[3] &lt;= 100</boolean></p>
+expect: { numVariants: 100, showsOf: [{ name: p, shows: "6 «a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { variant: 2, showsOf: [{ name: p, shows: "6 «≠a»" }, { name: q, shows: "true" }] } }
+```
+
+```yaml case
+name: problems with no variantControl have a variant for each combination of their selections, and each answer gives credit for its own
+doenetML: |
+    <problem><p>Enter <selectFromSequence from="1" to="2" name="m"/>: <answer name="ans1">$m</answer></p></problem>
+    <problem><p>Enter <selectFromSequence from="3" to="4" name="n"/>: <answer name="ans2">$n</answer></p></problem>
+    <p name="p">$m $n</p><p name="q"><boolean>($m = 1 or $m = 2) and ($n = 3 or $n = 4)</boolean></p>
+    <p name="r"><boolean>$ans1.submittedResponse = $m</boolean> <boolean>$ans1.creditAchieved = 1</boolean> $ans1.submittedResponse</p>
+    <p name="t"><boolean>$ans2.submittedResponse = $n</boolean> <boolean>$ans2.creditAchieved = 1</boolean> $ans2.submittedResponse</p>
+expect: { variantNames: [a, b, c, d], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«r1» «r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«r2» «r2» 2" }] } }
+    - { do: typeMath, name: ans1, value: "11", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "false false 11" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«r4» «r4» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«r5» «r5» 4" }] } }
+    - { do: typeMath, name: ans2, value: "31", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "false false 31" }] } }
+```
+
+```yaml case
+name: problems in the options of a select have a variant for each value their selections show, and the answer in each gives credit for it
+doenetML: |
+    <select name="s">
+      <option><problem name="problem"><title>Favorite color</title>
+        <p>I like <select type="text" name="l">red orange</select></p><p>Kind: <text name="t">Favorite color</text></p><p name="k"><boolean>$l = red or $l = orange</boolean></p>
+        <p name="e">Enter $l: <answer name="ans" type="text"><textInput name="ti"/><award>$l</award></answer></p>
+        <updateValue name="fill" type="text" target="$ti" newValue="$l"/><updateValue name="wrong" type="text" target="$ti" newValue="$(l)X"/>
+        <p name="c">$ans.submittedResponse $ans.creditAchieved $ti</p>
+      </problem></option>
+      <option><problem name="problem"><title>Chosen letter</title>
+        <p>Letter <selectFromSequence name="l" type="letters" from="a" to="b"/></p><p>Kind: <text name="t">Chosen letter</text></p><p name="k"><boolean><text>$l</text> = a or <text>$l</text> = b</boolean></p>
+        <p name="e">Enter $l: <answer name="ans" type="text"><textInput name="ti"/><award>$l</award></answer></p>
+        <updateValue name="fill" type="text" target="$ti" newValue="$l"/><updateValue name="wrong" type="text" target="$ti" newValue="$(l)X"/>
+        <p name="c">$ans.submittedResponse $ans.creditAchieved $ti</p>
+      </problem></option>
+    </select>
+    <p name="q">$s.problem.title</p><p name="m">$s.problem.t</p>
+expect: { variantNames: [a, b, c, d], showsOf: [{ name: e, shows: "Enter «a»: [answer]" }, { name: q, shows: "«ta»" }, { name: k, shows: "true" }, { name: m, shows: "«ta»" }] }
+steps:
+    - { do: click, name: s.problem.fill, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«a» 1 «a»" }] } }
+    - { do: click, name: s.problem.wrong, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«a»X 0 «a»X" }] } }
+    - { do: click, name: s.problem.fill, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«a» 1 «a»" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: e, shows: "Enter «≠a»: [answer]" }, { name: e, shows: "Enter «b»: [answer]" }, { name: k, shows: "true" }, { name: q, shows: "«tb»" }, { name: m, shows: "«tb»" }] } }
+    - { do: click, name: s.problem.fill, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«b» 1 «b»" }] } }
+    - { do: click, name: s.problem.wrong, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«b»X 0 «b»X" }] } }
+    - { do: click, name: s.problem.fill, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«b» 1 «b»" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: e, shows: "Enter «≠a»: [answer]" }, { name: e, shows: "Enter «≠b»: [answer]" }, { name: e, shows: "Enter «c»: [answer]" }, { name: k, shows: "true" }, { name: q, shows: "«tc»" }, { name: m, shows: "«tc»" }] } }
+    - { do: click, name: s.problem.fill, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«c» 1 «c»" }] } }
+    - { do: click, name: s.problem.wrong, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«c»X 0 «c»X" }] } }
+    - { do: click, name: s.problem.fill, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«c» 1 «c»" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: e, shows: "Enter «≠a»: [answer]" }, { name: e, shows: "Enter «≠b»: [answer]" }, { name: e, shows: "Enter «≠c»: [answer]" }, { name: e, shows: "Enter «d»: [answer]" }, { name: k, shows: "true" }, { name: q, shows: "«td»" }, { name: m, shows: "«td»" }] } }
+    - { do: click, name: s.problem.fill, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«d» 1 «d»" }] } }
+    - { do: click, name: s.problem.wrong, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«d»X 0 «d»X" }] } }
+    - { do: click, name: s.problem.fill, expect: {} }
+    - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«d» 1 «d»" }] } }
+    - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: e, shows: "Enter «a»: [answer]" }, { name: q, shows: "«ta»" }] } }
 ```
 
 ### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them
@@ -7580,6 +8120,20 @@ steps:
     - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }] } }
     - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }] } }
     - { do: load, variant: 6, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: a larger numVariants keeps the variants there were, and adds others after them
+doenetML: <variantControl numVariants="2"/><p name="p"><selectFromSequence length="100"/></p>
+expect: { numVariants: 2, showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, doenetML: &three '<variantControl numVariants="3"/><p name="p"><selectFromSequence length="100"/></p>', variant: 1, expect: { numVariants: 3, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, doenetML: *three, variant: 2, expect: { showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, doenetML: *three, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }] } }
+    - { do: load, doenetML: &all '<p name="p"><selectFromSequence length="100"/></p>', variant: 1, expect: { numVariants: 100, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, doenetML: *all, variant: 2, expect: { showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, doenetML: *all, variant: 3, expect: { showsOf: [{ name: p, shows: "«c»" }] } }
 ```
 
 ---

@@ -345,6 +345,37 @@ steps:
 ```
 
 ```yaml case
+principle: [ANSWERS-1.1, CHOICES-2.10]
+name: an answer gives credit for what a select in a paragraph in a picked option shows, read by its path
+variants: [1, 2, 3]
+doenetML: |
+    <problem name="problem"><select name="s2"><option><p name="p">I like <select type="text" name="word">red orange</select></p></option><option><p name="p">You like <select type="text" name="word">green</select></p></option></select>
+      <p name="e">Enter $s2.p.word: <answer name="ans" type="text"><textInput name="ti"/><award>$s2.p.word</award></answer></p>
+      <updateValue name="fill" type="text" target="$ti" newValue="$s2.p.word"/><updateValue name="wrong" type="text" target="$ti" newValue="$(s2.p.word)X"/>
+      <p name="c">$ans.submittedResponse $ans.creditAchieved $ti</p>
+    </problem>
+expect: { numVariants: 3, showsOf: [{ name: e, shows: "Enter «a»: [answer]" }] }
+steps:
+    - { do: click, name: fill, expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: c, shows: "«a» 1 «a»" }] } }
+    - { do: click, name: wrong, expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: c, shows: "«a»X 0 «a»X" }] } }
+    - { do: click, name: fill, expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: c, shows: "«a» 1 «a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "a path to a select in a picked option is an error, so the paragraph, the answer's award and the two updateValues that read it are errors, and the answer gets no response and no credit"
+        fails:
+            - "e shows"
+            - "c shows"
+            - 'unexpected error cells-unsupported at "$s2.p.word"'
+            - 'unexpected error cells-unsupported at "<award>$s2.p.word</award>"'
+            - 'unexpected error cells-unsupported at "<updateValue name=\"fill\"'
+            - 'unexpected error cells-unsupported at "<updateValue name=\"wrong\"'
+```
+
+```yaml case
 # CHOICES-1.5 and CHOICES-1.8: r is a text in the first option and a one-pick selectFromSequence of
 # letters, which stands for its text, in the second: one type, so $o[k].r is visible.
 name: picks whose options hold a selectFromSequence in a setup, or one named directly, show the same draws through an extend and their names

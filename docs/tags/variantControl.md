@@ -332,6 +332,121 @@ steps:
     - { do: load, variant: 4, expect: { showsOf: [{ name: r, shows: "«≠a»" }, { name: r, shows: "«≠b»" }, { name: r, shows: "«≠c»" }] } }
 ```
 
+```yaml case
+principle: CHOICES-2.11
+name: problems with a variantControl that writes nothing have a variant of the document for each combination of theirs, and each answer gives credit for its own
+doenetML: |
+    <problem><variantControl/><p>Enter <selectFromSequence from="1" to="2" name="m"/>: <answer name="ans1">$m</answer></p></problem>
+    <problem><variantControl/><p>Enter <selectFromSequence from="3" to="4" name="n"/>: <answer name="ans2">$n</answer></p></problem>
+    <p name="p">$m $n</p><p name="q"><boolean>($m = 1 or $m = 2) and ($n = 3 or $n = 4)</boolean></p>
+    <p name="r"><boolean>$ans1.submittedResponse = $m</boolean> <boolean>$ans1.creditAchieved = 1</boolean> $ans1.submittedResponse</p>
+    <p name="t"><boolean>$ans2.submittedResponse = $n</boolean> <boolean>$ans2.creditAchieved = 1</boolean> $ans2.submittedResponse</p>
+expect: { variantNames: [a, b, c, d], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«r1» «r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«r2» «r2» 2" }] } }
+    - { do: typeMath, name: ans1, value: "11", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "false false 11" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«r4» «r4» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«r5» «r5» 4" }] } }
+    - { do: typeMath, name: ans2, value: "31", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "false false 31" }] } }
+```
+
+```yaml case
+principle: CHOICES-2.11
+name: with uniqueVariants written in the document and in its problems, there is a variant for each combination, and each answer gives credit for its own
+doenetML: |
+    <variantControl uniqueVariants/>
+    <problem><variantControl uniqueVariants/><p>Enter <selectFromSequence from="1" to="2" name="m"/>: <answer name="ans1">$m</answer></p></problem>
+    <problem><variantControl uniqueVariants/><p>Enter <selectFromSequence from="3" to="4" name="n"/>: <answer name="ans2">$n</answer></p></problem>
+    <p name="p">$m $n</p><p name="q"><boolean>($m = 1 or $m = 2) and ($n = 3 or $n = 4)</boolean></p>
+    <p name="r"><boolean>$ans1.submittedResponse = $m</boolean> <boolean>$ans1.creditAchieved = 1</boolean> $ans1.submittedResponse</p>
+    <p name="t"><boolean>$ans2.submittedResponse = $n</boolean> <boolean>$ans2.creditAchieved = 1</boolean> $ans2.submittedResponse</p>
+expect: { variantNames: [a, b, c, d], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«r1» «r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«r2» «r2» 2" }] } }
+    - { do: typeMath, name: ans1, value: "11", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "false false 11" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«r4» «r4» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«r5» «r5» 4" }] } }
+    - { do: typeMath, name: ans2, value: "31", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "false false 31" }] } }
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: a document that is one problem with named variants and no numVariants has a variant for each name, all different, and its answer gives credit for the number drawn
+doenetML: |
+    <problem><variantControl variantNames="first second third"/>
+      <p>Enter <selectFromSequence from="5" to="7" name="m"/>: <answer name="ans">$m</answer></p>
+      <p name="p">$m</p><p name="q"><boolean>$m = 5 or $m = 6 or $m = 7</boolean></p><p name="r"><boolean>$ans.submittedResponse = $m</boolean> <boolean>$ans.creditAchieved = 1</boolean> $ans.submittedResponse</p>
+    </problem>
+expect: { variantNames: [first, second, third], variant: first, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { variant: second, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { variant: third, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { variant: first, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: typeMath, name: ans, value: "5", expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "«r1» «r1» 5" }] } }
+    - { do: typeMath, name: ans, value: "6", expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "«r2» «r2» 6" }] } }
+    - { do: typeMath, name: ans, value: "7", expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "«r3» «r3» 7" }] } }
+    - { do: typeMath, name: ans, value: "51", expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "false false 51" }] } }
+```
+
+```yaml case
+principle: CHOICES-2.11
+name: problems whose own variants are not unique have a variant of the document for each combination of them, and each answer gives credit for its own
+# numbers of over a million each, so a repeat by chance is negligible
+doenetML: |
+    <problem><variantControl numVariants="2" uniqueVariants="false"/><p>Enter <selectFromSequence from="1000000" to="2000000" name="m"/>: <answer name="ans1"><mathInput name="mi1"/><award>$m</award></answer></p></problem>
+    <problem><variantControl numVariants="2" uniqueVariants="false"/><p>Enter <selectFromSequence from="3000000" to="5000000" name="n"/>: <answer name="ans2"><mathInput name="mi2"/><award>$n</award></answer></p></problem>
+    <updateValue name="f1" target="$mi1" newValue="$m"/><updateValue name="f2" target="$mi2" newValue="$n"/>
+    <updateValue name="w1" target="$mi1" newValue="$m+1"/><updateValue name="w2" target="$mi2" newValue="$n+1"/>
+    <p name="p">$m $n</p><p name="q"><boolean>$m >= 1000000 and $m &lt;= 2000000 and $n >= 3000000 and $n &lt;= 5000000</boolean></p>
+    <p name="pm">$m</p><p name="pn">$n</p>
+    <p name="cm">$ans1.submittedResponse</p><p name="cn">$ans2.submittedResponse</p><p name="c">$ans1.creditAchieved $ans2.creditAchieved</p>
+expect: { variantNames: [a, b, c, d], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 1, expect: { showsOf: [{ name: pm, shows: "«m»" }, { name: pn, shows: "«n»" }] } }
+    - { do: click, name: f1, expect: {} }
+    - { do: click, name: f2, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m»" }, { name: cn, shows: "«n»" }, { name: c, shows: "1 1" }] } }
+    - { do: click, name: w1, expect: {} }
+    - { do: click, name: w2, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«≠m»" }, { name: cn, shows: "«≠n»" }, { name: c, shows: "0 0" }] } }
+    - { do: click, name: f1, expect: {} }
+    - { do: click, name: f2, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m»" }, { name: cn, shows: "«n»" }, { name: c, shows: "1 1" }] } }
+```
+
 ## Open items
 
 - **A variant asked for by what isn't a whole number**: not stated. A page may ask for 2.5 or for

@@ -845,6 +845,24 @@ steps:
     - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«x»" }] } }
 ```
 
+```yaml case
+principle: CHOICES-2.10
+name: an answer with shuffleOrder has a variant for each order of its choices, two for two and six for three
+doenetML: |
+    <answer name="a" shuffleOrder><choice credit="1">a</choice><choice>b</choice></answer>
+    <p name="p">$a.currentResponse</p>
+expect: { variantNames: [a, b] }
+steps:
+    - { do: choose, name: a, index: 1, expect: { showsOf: [{ name: p, shows: "«x»" }] } }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«≠x»" }, { name: p, shows: "«y»" }] } }
+    - { do: load, variant: 2, expect: { variant: 2 } }
+    - { do: choose, name: a, index: 1, expect: { showsOf: [{ name: p, shows: "«y»" }] } }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«x»" }] } }
+    - { do: load, variant: 3, expect: { variant: 1 } }
+    - { do: choose, name: a, index: 1, expect: { showsOf: [{ name: p, shows: "«x»" }] } }
+    - { do: load, doenetML: '<answer name="a" shuffleOrder><choice credit="1">red</choice><choice>blue</choice><choice>green</choice></answer>', expect: { variantNames: [a, b, c, d, e, f] } }
+```
+
 ### answer.when-condition: a `<when>` written in an answer, or in an award alone, is the award's condition
 
 **Statement.** A `<when>` written directly in an answer, or as an award's only content, is that
