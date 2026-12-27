@@ -7339,7 +7339,8 @@ expectedFailures:
 ### CHOICES-2.10: unique variants are different combinations of the document's selections
 
 **Rule.** With unique variants (the default), each variant is a different combination of the
-document's selections, and the document has as many variants as it has combinations. Variants
+document's selections, and the document has as many variants as it has combinations, up to its
+`numVariants`, 100 unless written (`variantControl.num-variants`). Variants
 named in `variantNames` without `numVariants` take that many combinations, as unique variants do.
 Ideally a selection whose options or parameters read another selection is counted with it, so
 that each variant is still a different combination. Where the combinations can't be counted,

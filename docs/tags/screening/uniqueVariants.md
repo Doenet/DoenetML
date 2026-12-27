@@ -16,11 +16,12 @@ whatever it is sorted as, and `internal` for a test that reads private state
 ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
 tags don't follow its category here; tags written on a `describe` aren't read.
 
-The tests load a document in every variant and check that each combination of its selections comes up
-once, then again in the same order (CHOICES-2.10, CHOICES-2.11). Their cases do the same with fewer
-values: three to eight variants, all loaded, each checked to differ from those before it. The cases
-of one option and of one value load every variant a second time around; the others load the first
-one again. Which combination a variant gets is the core's own.
+Most of the tests load a document in every variant and check that each combination of its selections
+comes up once, then again in the same order (CHOICES-2.10, CHOICES-2.11). Most of their cases do the
+same with fewer values: two to eight variants, all loaded, each checked to differ from those before it.
+The cases of a hundred variants load some of them, and the rows say so. Where a row says that the same
+order comes again, the cases of one option and of one value load every variant a second time around, and
+the others load one of the variants again. Which combination a variant gets is the core's own.
 
 ## [`uniqueVariants.test.ts`](../../../packages/doenetml-worker-javascript/src/test/variants/uniqueVariants.test.ts)
 
@@ -34,7 +35,7 @@ one again. Which combination a variant gets is the core's own.
 | 424 | select multiple with replacement | principle case | `CHOICES-2.10: with withReplacement, picks of the same option are counted too` | Every ordered pick, the same option again included, in one variant, then the same order again. The case picks two of two. That each value shows up among the first ten variants is chance: the variants are a random sample of the combinations (Tier 3 of choices.md). | internal |
 | 536 | select multiple from sequence | principle case | `CHOICES-2.10: several values from a sequence are counted in every order, each value once` | Every ordered pick of different values in one variant, then the same order again. The case picks two of three numbers. That each value shows up among the first ten variants is chance: the variants are a random sample of the combinations (Tier 3 of choices.md). | internal |
 | 653 | select multiple from sequence with replacement | principle case | `CHOICES-2.10: with withReplacement, a value drawn again from a sequence is counted too` | Every ordered pick, the same value again included, in one variant, then the same order again. The case picks two of two numbers. That each value shows up among the first ten variants is chance: the variants are a random sample of the combinations (Tier 3 of choices.md). | internal |
-| 775 | limit variants | principle case | `CHOICES-2.10: with withReplacement, a value drawn again from a sequence is counted too`, `variantControl.num-variants: numVariants gives that many variants, all different`, `variantControl.number-asked: a number past the variants goes around them, up or down` | Ten different variants of the 1296, each a pick with replacement, then the same order again. `numVariants` below the combinations is in the second case, with three. That each place shows five of the six letters in ten variants is chance: the variants are a random sample of the combinations (Tier 3 of choices.md). | internal |
+| 775 | limit variants | principle case | `CHOICES-2.10: with withReplacement, a value drawn again from a sequence is counted too`, `variantControl.num-variants: numVariants gives that many variants, all different`, `variantControl.number-asked: a number past the variants goes around them, up or down` | Ten different variants of the 1296, each a pick with replacement, then the same order again. `numVariants` below the combinations is in the second case, with three. That each place shows at least five of the six letters in ten variants is chance: the variants are a random sample of the combinations (Tier 3 of choices.md). | internal |
 | 910 | selects of selectFromSequence | principle case | `CHOICES-2.10: a select has a variant for each value a selection in each of its options may draw` | Each value of the selections in the options in one variant, read by `$x.n`, then the same order again. The case has two options of two and three values. | internal |
 | 980 | selects of selects | principle case | `CHOICES-2.10: a select has a variant for each option of the selects in its options` | Each option of the selects in the options in one variant, then the same order again. The case has two options of two and three. | internal |
 | 1047 | selects of paragraphs of selects/selectFromSequence | principle case | `CHOICES-2.10: selections in paragraphs in the options of a select are counted` | The same with the selections in paragraphs, a select in one and a selection from a sequence in another. | internal |

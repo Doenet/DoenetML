@@ -139,7 +139,8 @@ steps:
 **Statement.** The names in `variantNames` are the first variants', in the order written, compared
 without case and told to the page in lowercase. A variant given no name is named by a letter, `a` for
 the first, `b` for the second, then `aa`, `ab` and so on after `z`; a letter that is already one of
-`variantNames` is passed over. Names past the number of variants are not used.
+`variantNames` is passed over, and the variants after it take the letters that follow: `cat c` names
+four variants `cat`, `c`, `d` and `e`. Names past the number of variants are not used.
 
 ```yaml case
 name: variants are named by letters, a to z and then aa

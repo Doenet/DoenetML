@@ -188,7 +188,7 @@ describe("cells headless core", () => {
         expect(third.variantIndex).toBe(3);
         await third.terminate();
         const named = await factory.create({
-            doenetML: `<variantControl variantNames="cat dog" />${doenetML}`,
+            doenetML: `<variantControl numVariants="3" variantNames="cat dog" />${doenetML}`,
         });
         expect(named.variantNames).toEqual(["cat", "dog", "c"]);
         await named.terminate();

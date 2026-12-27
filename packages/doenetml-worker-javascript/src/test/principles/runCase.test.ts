@@ -1797,7 +1797,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
             it("reads how many variants a document has, their names, and which is loaded", async () => {
                 // A selection of three, whose three variants are its picks.
                 const select = (n: number) =>
-                    `<variantControl variantNames="cat dog"/><selectFromSequence from="1" to="${n}"/>`;
+                    `<variantControl numVariants="${n}" variantNames="cat dog"/><selectFromSequence from="1" to="${n}"/>`;
                 const run = (
                     asked: number,
                     expect: Expectation,
