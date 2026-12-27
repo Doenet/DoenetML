@@ -3,7 +3,7 @@
 What a `<lorem>` does: it writes filler text, random words, sentences or paragraphs, as many as it is
 told. This is a tag spec ([README](README.md)): each statement has an id from what it says,
 `lorem.words-from-variant`, and under it the cases that check it, run on the JavaScript core and the
-cells core. That a `<lorem>` makes texts and paragraphs is TYPES-2.1.
+cells core. That the value of a choice holding a `<lorem>` is a text is in a case of TYPES-2.1.
 
 Which words a variant gives isn't stated, and a case compares them with `«≠a»` only where several are
 drawn, so that a repeat by chance is negligible.

@@ -403,9 +403,9 @@ steps:
 **Statement.** `seeds` lists a seed for each variant, in order. What a variant draws from its seed,
 rather than as one of the document's combinations, is what that seed gives, whatever the variant's
 number: the selections of a document whose variants aren't unique (`uniqueVariants="false"`, more
-combinations than are counted, or a selection that can't be counted), a sampler with `variantDeterminesSeed`, and the words of a `<lorem>`
-(`lorem.words-from-variant`). A draw that is one of the
-document's combinations is the same whatever the seeds.
+combinations than are counted, or a selection that can't be counted), a sampler with
+`variantDeterminesSeed`, and the words of a `<lorem>` (`lorem.words-from-variant`). A draw that is one
+of the document's combinations is the same whatever the seeds.
 
 With no `seeds`, the seeds are `1`, `2`, `3` and so on, by each variant's place before
 `variantsToInclude` and `variantsToExclude` choose among them. So `seeds="1 20 3"` changes the second

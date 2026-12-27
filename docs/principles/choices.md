@@ -7284,8 +7284,8 @@ of variants and too few `seeds` have a warning too, and not an error
 
 **Status.** Known violations: #5055 (an empty `numVariants` is an error on the JavaScript core
 and silent on the cells core, not a warning). On the cells core: #5051 (an unknown name gives no error;
-names that exclude every variant, or a `variantsToInclude` that names none, leave one variant, `a`,
-with no error), #5053 (a `numVariants` that isn't a number gives no error) and #5054 (what is written
+names that exclude every variant, or a `variantsToInclude` that names none, leave one variant, named as
+the first, with no error), #5053 (a `numVariants` that isn't a number gives no error) and #5054 (what is written
 beside a reference is ignored with it).
 
 **Cases.**
