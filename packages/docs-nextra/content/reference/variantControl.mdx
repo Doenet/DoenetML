@@ -81,10 +81,14 @@ rest. The cases are described with each attribute below.
 ```
 
 
-Without `<variantControl>{:dn}` the document would generate many more
-variants than five. Setting `numVariants="5"` caps the available variants to
-the first five seeds, which is useful when assigning the document to a small
-class.
+Without `<variantControl>{:dn}` the document would have a variant for each
+of the 26 letters. Setting `numVariants="5"` limits it to five, all
+different, which is useful when assigning the document to a small class.
+
+With no `numVariants`, a document has at most 100 variants. Write a larger
+`numVariants` to allow more, up to 1000. A number that isn't whole is rounded
+(`numVariants="3.5"` gives four variants), one below 1 gives one variant, and
+one above 1000 gives 1000.
 
 
 
