@@ -3081,12 +3081,6 @@ expect:
     showsOf: [{ name: b, shows: "⟦⟧" }, { name: p, shows: "1, 2|1, 2, 3, 4" }]
     diagnostics: [{ level: error, marks: '<updateValue name="u3" target="$e" newValue="1,2,3"/>', quotes: ["$e"] }]
 expectedFailures:
-    cells:
-        ref: "#4112"
-        reason: "no error at load, and the button is made"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$e\" newValue=\"1,2,3\"/>"'
     js:
         ref: "#4112"
         reason: "no error at load, and the button is made"
