@@ -3766,12 +3766,20 @@ doenetML: |
     <p name="x"><conditionalContent name="X"><case condition="$b">$c</case><else><text>t</text></else></conditionalContent></p>
     <p name="y"><conditionalContent name="Y"><case condition="$b">$X</case><else><math>2</math></else></conditionalContent></p>
     <p name="p">[<math name="c" extend="$Y"/>]</p>
-expect: { showsOf: [{ name: x, shows: "t" }, { name: y, shows: "2" }, { name: w, shows: "3" }, { name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: '<math name="c" extend="$Y"/>' }, { level: error, marks: '<text extend="$W"/>' }] }
+expect: { showsOf: [{ name: x, shows: "⟦⟧t" }, { name: y, shows: "⟦⟧2" }, { name: w, shows: "3" }, { name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: '<math name="c" extend="$Y"/>' }, { level: error, marks: '<text extend="$W"/>' }] }
 expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box at the place of a case not shown"
+        fails:
+            - 'after the load: x shows'
+            - 'after the load: y shows'
     cells:
         ref: "#5013"
-        reason: "only the extend is an error; the two references in the cases have none"
+        reason: "only the extend is an error; the two references in the cases have none, and no box"
         fails:
+            - 'after the load: x shows'
+            - 'after the load: y shows'
             - 'after the load: no error at "$c"'
             - 'after the load: no error at "$X"'
 ```
@@ -3784,12 +3792,20 @@ doenetML: |
     <p name="x"><conditionalContent name="X"><case condition="$b">$c</case><else><text>t</text></else></conditionalContent></p>
     <p name="y"><conditionalContent name="Y"><case condition="$b">$X</case><else><math>2</math></else></conditionalContent></p>
     <p name="p">[<math name="c" extend="$Y"/>]</p>
-expect: { showsOf: [{ name: x, shows: "t" }, { name: y, shows: "2" }, { name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: '<math name="c" extend="$Y"/>' }] }
+expect: { showsOf: [{ name: x, shows: "⟦⟧t" }, { name: y, shows: "⟦⟧2" }, { name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: '<math name="c" extend="$Y"/>' }] }
 expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box at the place of a case not shown"
+        fails:
+            - 'after the load: x shows'
+            - 'after the load: y shows'
     cells:
         ref: "#5013"
-        reason: "only the extend is an error; the two references in the cases have none"
+        reason: "only the extend is an error; the two references in the cases have none, and no box"
         fails:
+            - 'after the load: x shows'
+            - 'after the load: y shows'
             - 'after the load: no error at "$c"'
             - 'after the load: no error at "$X"'
 ```

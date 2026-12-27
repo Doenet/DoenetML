@@ -1137,6 +1137,35 @@ expectedFailures:
             - 'after step 3 (reload): unexpected error cells-unsupported at "<point copy=\"$cn\"/>"'
 ```
 
+```yaml case
+name: a point and a math copied from a choice input whose choices a repeat makes keep the choice they were made with, through a reload
+principle: REFERENCES-1.1
+doenetML: |
+    <choiceInput name="ci" preselectChoice="1"><repeatForSequence length="2" valueName="v"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>
+    <p name="p"><point copy="$ci"/>|<math copy="$ci"/></p><p name="q">$ci.selectedIndex</p>
+expect: { showsOf: [{ name: p, shows: "(1, 1)|(1, 1)" }, { name: q, shows: "1" }] }
+steps:
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: p, shows: "(1, 1)|(1, 1)" }, { name: q, shows: "2" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(1, 1)|(1, 1)" }, { name: q, shows: "2" }] } }
+expectedFailures:
+    js:
+        ref: "#5025"
+        reason: "the copies follow the choice made"
+        fails:
+            - 'after step 1 (choose): p shows'
+            - 'after step 2 (reload): p shows'
+    cells:
+        ref: "#3694"
+        reason: "a repeat among the choices is refused, and so are the copies of the input, and nothing can be chosen"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\" preselectChoice=\"1\">'
+            - 'after the load: unexpected error doenet-e0065 at "<point copy=\"$ci\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$ci\"/>"'
+            - 'after step 1 (choose): Error: "ci" is a <_error>'
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the

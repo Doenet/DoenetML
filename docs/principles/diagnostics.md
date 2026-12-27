@@ -2854,12 +2854,12 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a collect copied from a count in error is a blank and reports nothing more
+name: a collect copied from a collect in error is a blank and reports nothing more
 principle: [REFERENCES-2.2, VALUES-1.2]
 doenetML: |
-    <count name="bad"><bogus/></count>
+    <setup><boolean name="b">true</boolean></setup><p name="o"><collect name="bad" copy="$b"/></p>
     <p name="p"><collect copy="$bad"/></p>
-expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: [{ level: error, marks: <bogus/> }] }
+expect: { showsOf: [{ name: o, shows: "⟦⟧" }, { name: p, shows: "＿" }], diagnostics: [{ level: error, marks: '<collect name="bad" copy="$b"/>' }] }
 expectedFailures:
     cells:
         ref: "#5012"
@@ -2873,9 +2873,9 @@ expectedFailures:
 name: a count copied from a count in error, and a text made from it, are blanks and report nothing more
 principle: [REFERENCES-2.2, COPIES-2.2, VALUES-1.2]
 doenetML: |
-    <count name="bad"><bogus/></count>
+    <setup><boolean name="b">true</boolean></setup><p name="o"><count name="bad" extend="$b"/></p>
     <p name="p"><count copy="$bad"/></p><p name="q"><text extend="$bad"/></p>
-expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "＿" }], diagnostics: [{ level: error, marks: <bogus/> }] }
+expect: { showsOf: [{ name: o, shows: "⟦⟧" }, { name: p, shows: "＿" }, { name: q, shows: "＿" }], diagnostics: [{ level: error, marks: '<count name="bad" extend="$b"/>' }] }
 expectedFailures:
     js:
         ref: "#3235"
@@ -2884,9 +2884,8 @@ expectedFailures:
             - 'after the load: q shows'
     cells:
         ref: "#5023"
-        reason: "each tag is an error box with no diagnostic, not a blank"
+        reason: "the text is an error box with no diagnostic, not a blank"
         fails:
-            - 'after the load: p shows'
             - 'after the load: q shows'
 ```
 
@@ -4282,23 +4281,19 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a list from a property a number doesn't have is a blank with its box after it, an error at the reference
+name: a list from a property a number doesn't have holds nothing, so only its box shows, and the error is at the reference
 principle: REFERENCES-2.2
 doenetML: |
     <setup><number name="n">1</number></setup><p name="p">[<list extend="$n.nothing"/>]</p>
-expect: { showsOf: [{ name: p, shows: "[＿⟦⟧]" }], diagnostics: [{ level: error, marks: $n.nothing }] }
+expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $n.nothing }] }
 expectedFailures:
     js:
-        ref: "#3886"
-        reason: "the error is at the tag, not at the reference"
-        fails:
-            - 'after the load: no error at "$n.nothing"'
-            - 'after the load: unexpected error doenet-e0106 at "<list extend=\"$n.nothing\"/>"'
-    cells:
-        ref: "#4594"
-        reason: "a box in place of the list, with no blank before it"
+        ref: "#3886, #2674"
+        reason: "the error is at the tag, not at the reference, and the list holds a blank, shown before the box"
         fails:
             - 'after the load: p shows'
+            - 'after the load: no error at "$n.nothing"'
+            - 'after the load: unexpected error doenet-e0106 at "<list extend=\"$n.nothing\"/>"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning

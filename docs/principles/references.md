@@ -6841,8 +6841,8 @@ expectedFailures:
 name: a point from a group holding a text beside a repeat in error is an error at the point, beside the repeat's own
 principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
 doenetML: |
-    <setup><group name="h"><text>hi</text><repeat for=""/></group></setup><p name="q"><point extend="$h"/></p>
-expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<repeat for=""/>' }, { level: error, marks: '<point extend="$h"/>' }] }
+    <setup><group name="h"><text>hi</text><repeat extend="$t"/></group><text name="t">a</text></setup><p name="q"><point extend="$h"/></p>
+expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<repeat extend="$t"/>' }, { level: error, marks: '<point extend="$h"/>' }] }
 ```
 
 ```yaml case
