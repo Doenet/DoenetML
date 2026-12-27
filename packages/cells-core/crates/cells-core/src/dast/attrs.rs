@@ -41,6 +41,10 @@ pub struct LiteralAttrs {
     /// The elements that write a `prefillLatex` they do not start as, in
     /// node order: they are bound, or have content or a `prefill`.
     overruled_latex: Vec<NodeId>,
+    /// Whether the source names a `styleNumber` as a part
+    /// (`$P.styleNumber`): a component's cell of it is then a value of its
+    /// own, which a write may set, whether or not it writes one.
+    names_style_number: bool,
 }
 
 impl LiteralAttrs {
@@ -68,6 +72,7 @@ impl LiteralAttrs {
             referenced_style: Vec::new(),
             referenced_ref: Vec::new(),
             overruled_latex: Vec::new(),
+            names_style_number: dast.mentions_part("styleNumber"),
         };
         for n in elements() {
             if dast
@@ -134,6 +139,11 @@ impl LiteralAttrs {
     /// Whether `node` writes a `styleNumber` that is no literal.
     pub fn references_style(&self, node: NodeId) -> bool {
         self.referenced_style.binary_search(&node).is_ok()
+    }
+
+    /// Whether the source names a `styleNumber` as a part.
+    pub fn names_style_number(&self) -> bool {
+        self.names_style_number
     }
 
     /// Whether `node` writes a `ref` that is no literal.

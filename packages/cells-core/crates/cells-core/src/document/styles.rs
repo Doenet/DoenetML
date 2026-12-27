@@ -90,6 +90,16 @@ impl Document {
             graphical |= self.component_type(p).draws_in_style_colors();
             let mut k = Some(p);
             while let Some(r) = k {
+                // One that writes none, nor any of its referents, has none
+                // to give where nothing names the part a write could set: a
+                // cell of its holds what is around where it is planned, not
+                // around `c` (`$n` in a styled `<pre>`), and a pruned load
+                // keeps no such cell.
+                if !self.loaded.literal_attrs.names_style_number() && !self.style_written_through(r)
+                {
+                    k = self.style_referent(r);
+                    continue;
+                }
                 if let Some(v) = self.own_style_number(r, &mut reads) {
                     // Style 0 draws no graphics: a 0 written on what draws
                     // in a style's colors, or around it, is read as if it
@@ -138,6 +148,21 @@ impl Document {
             (row && self.component_type(of) == self.component_type(c)).then_some(of)
         };
         self.referent(c).or_else(named)
+    }
+
+    /// Whether `c` or one of its referents writes a `styleNumber`, a
+    /// literal or a reference: a clone of what writes one (a module's
+    /// copy) holds its value in a cell of its own.
+    fn style_written_through(&self, c: CompIdx) -> bool {
+        let mut k = Some(c);
+        for _ in 0..64 {
+            let Some(r) = k else { return false };
+            if self.attr_text(r, "styleNumber").is_some() || self.references_style(r) {
+                return true;
+            }
+            k = self.style_referent(r);
+        }
+        true
     }
 
     /// Whether `c`'s node writes a `styleNumber` that is no literal.
