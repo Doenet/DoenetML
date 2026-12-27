@@ -4969,6 +4969,98 @@ steps:
     - { do: reload, expect: { shows: "[false] [true] e1 ⟦⟧|⟦⟧", diagnostics: *d } }
 ```
 
+```yaml case
+name: a sequence or a sampler made from an iteration that holds more or another tag, or from a property or an entry, is an error; one made from an iteration holding one sequence is that sequence, which it can't change
+principle: REFERENCES-1.9
+doenetML: |
+    <setup>
+        <repeat name="rs" for="1 2"><sequence from="1" to="3"/></repeat>
+        <repeat name="r" for="1 2"><sequence from="1" to="3"/><text>a</text></repeat>
+        <sequence name="s" from="1" to="3"/><number name="k">1</number><point name="P">(1,2,3)</point>
+    </setup>
+    <p name="p"><sequence extend="$rs[$k]"/>|<sequence extend="$rs[$k]" to="5"/>|<sequence extend="$r[1]" to="5"/>|<sequence extend="$P.xs" to="5"/>|<sequence copy="$P.xs"/>|<sequence extend="$s[1]"/>|<sequence copy="$P.xs[2]"/>|<sampleRandomNumbers extend="$rs[$k]"/>|after</p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2, 3|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
+    diagnostics:
+        - { level: error, marks: '<sequence extend="$rs[$k]" to="5"/>', quotes: [to, "$rs[$k]"], code: doenet-e0056 }
+        - { level: error, marks: '<sequence extend="$r[1]" to="5"/>', quotes: [<sequence>, "$r[1]"], code: doenet-e0071 }
+        - { level: error, marks: '<sequence extend="$P.xs" to="5"/>', quotes: [<sequence>, "$P.xs"], code: doenet-e0071 }
+        - { level: error, marks: '<sequence copy="$P.xs"/>', quotes: [<sequence>, "$P.xs"], code: doenet-e0071 }
+        - { level: error, marks: '<sequence extend="$s[1]"/>', quotes: [<sequence>, "$s[1]"], code: doenet-e0071 }
+        - { level: error, marks: '<sequence copy="$P.xs[2]"/>', quotes: [<sequence>, "$P.xs[2]"], code: doenet-e0071 }
+        - { level: error, marks: '<sampleRandomNumbers extend="$rs[$k]"/>', quotes: [<sampleRandomNumbers>, "$rs[$k]"], code: doenet-e0071 }
+expectedFailures:
+    cells:
+        ref: "#3811, #3794"
+        reason: "an iteration picked by a value is refused, with an error of its own"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<sequence extend=\"$rs[$k]\" to=\"5\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$rs[$k]\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$rs[$k]\" to=\"5\"/>"'
+```
+
+```yaml case
+name: a sequence made from an iteration picked by an input that holds an index past the end is a blank, with an info
+principle: REFERENCES-1.1
+doenetML: |
+    <mathInput name="n" prefill="5"/>
+    <setup><repeat name="rs" for="1 2" valueName="v"><sequence from="$v" to="3"/></repeat></setup>
+    <p name="p"><sequence extend="$rs[$n]"/>|after</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|after" }]
+    diagnostics: [{ level: info, marks: '<sequence extend="$rs[$n]"/>' }]
+expectedFailures:
+    cells:
+        ref: "#3811, #3794"
+        reason: "an iteration picked by a value is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "<sequence extend=\"$rs[$n]\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$rs[$n]\"/>"'
+```
+
+```yaml case
+name: a sequence copied from what names nothing, a value of a sequence, is an error at the reference
+principle: [LISTS-2.3, DIAGNOSTICS-2.7]
+doenetML: |
+    <setup><sequence name="s" from="1" to="3"/></setup>
+    <p name="p"><sequence copy="$s.value"/>|after</p>
+expect:
+    showsOf: [{ name: p, shows: "＿⟦⟧|after" }]
+    diagnostics: [{ level: error, marks: $s.value }]
+expectedFailures:
+    cells:
+        ref: "#4900"
+        reason: "the sequence of the default values is made"
+        fails:
+            - 'after the load: p shows'
+    js:
+        ref: "#2674"
+        reason: "it is a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$s.value"'
+            - 'after the load: unexpected warning doenet-w0200 at "<sequence copy=\"$s.value\"/>"'
+```
+
+```yaml case
+name: a sequence made from a conditional or a select that holds one is an error, the same while the conditional holds nothing
+principle: REFERENCES-2.2
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <p name="s"><conditionalContent name="cc" condition="$b"><sequence from="1" to="3"/></conditionalContent>|<select name="sel"><option><sequence from="1" to="3"/></option><option><sequence from="1" to="3"/></option></select>|<conditionalContent name="mixed"><case condition="$b"><sequence from="1" to="3"/></case><else><math>x</math></else></conditionalContent></p>
+    <p name="p"><sequence extend="$cc"/>|<sequence extend="$sel"/>|<sequence extend="$mixed"/>|after</p>
+expect:
+    showsOf: [{ name: s, shows: "1, 2, 3|1, 2, 3|1, 2, 3" }, { name: p, shows: "⟦⟧|⟦⟧|⟦⟧|after" }]
+    diagnostics: &d
+        - { level: error, marks: '<sequence extend="$cc"/>', quotes: [<sequence>, "$cc"], code: doenet-e0071 }
+        - { level: error, marks: '<sequence extend="$sel"/>', quotes: [<sequence>, "$sel"], code: doenet-e0071 }
+        - { level: error, marks: '<sequence extend="$mixed"/>', quotes: [<sequence>, "$mixed"], code: doenet-e0071 }
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: s, shows: "|1, 2, 3|x" }, { name: p, shows: "⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *d } }
+```
+
 ## Tier 3
 
 - **How a copy is made in the JavaScript core.** `copy` serializes its source without reader state

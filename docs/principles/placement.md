@@ -301,6 +301,15 @@ steps:
     - { do: setBoolean, name: r, value: false, expect: { shows: "[false] end" } }
 ```
 
+```yaml case
+name: an extend of a group or a module may be given children, which come after what it holds, a repeat's items among it
+principle: [PLACEMENT-1.3, REFERENCES-1.9]
+doenetML: |
+    <group name="g"><repeat for="1 2" valueName="v"><text>a$v</text></repeat></group> <module name="m"><text>c</text></module>
+    <p name="p"><group extend="$g"/>|<group extend="$g"><text>b</text></group>|<module extend="$m"><text>d</text></module></p>
+expect: { showsOf: [{ name: p, shows: "a1, a2|a1, a2b|cd" }] }
+```
+
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend
 
 **Rule.** A `<module>` is a group whose `<moduleAttributes>` declare its parameters: each
@@ -523,6 +532,40 @@ expectedFailures:
             - "after step 2 (submit): p shows"
             - 'after step 2 (submit): unexpected error doenet-e0091 at "$d.submittedResponse"'
             - 'after step 2 (submit): unexpected error doenet-e0091 at "$e.submittedResponse"'
+```
+
+```yaml case
+name: an extend of a module that sets nothing, or an attribute the module doesn't have, shows its content; one that sets a declared attribute, in any letter case, is an error in its place
+principle: [REFERENCES-1.9, DIAGNOSTICS-2.8]
+doenetML: |
+    <module name="m"><moduleAttributes><text name="item">a</text></moduleAttributes><p name="p">$item</p></module>
+    <module extend="$m" name="e"/>
+    <module extend="$m" name="f" item="b"/>
+    <module extend="$m" name="g" Item="c"/>
+    <module extend="$m" name="h" displayDigits="3"/>
+    <p name="q">$e.p.text|$h.p.text|after</p>
+expect:
+    shows: "a a ⟦⟧ ⟦⟧ a ⟦⟧ a|a|after"
+    diagnostics:
+        - { level: error, marks: '<module extend="$m" name="f" item="b"/>', quotes: [item, "$m"], code: doenet-e0060 }
+        - { level: error, marks: '<module extend="$m" name="g" Item="c"/>', quotes: ["$m"], code: doenet-e0060 }
+        - { level: error, marks: displayDigits="3", code: doenet-e0004 }
+expectedFailures:
+    cells:
+        ref: "#4991, #4730"
+        reason: "the attribute in another letter case is undeclared, the undeclared one is no error, and the message has the name without its $"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
+            - 'after the load: no error at "<module extend=\"$m\" name=\"g\" Item=\"c\"/>"'
+            - 'after the load: no error at "displayDigits=\"3\""'
+            - 'after the load: unexpected error doenet-e0060 at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
+            - 'after the load: unexpected error doenet-e0004 at "Item=\"c\""'
+    js:
+        ref: "#2825"
+        reason: "an undeclared attribute has no error box"
+        fails:
+            - 'after the load: shows'
 ```
 
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown

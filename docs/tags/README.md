@@ -552,6 +552,8 @@ The features of the case format a row may name, as `open: needs a format feature
   made `readOnly` after the reader worked in it); a case's `flags` are the same at every load.
 - `a drag of a <boolean> in a graph`: a drag of a `<boolean>` drawn in a graph, by its anchor,
   which the `drag` step doesn't take.
+- `a click on a text, or on a bare reference`: a click on a `<text>`, or on what a bare reference draws,
+  which has no name for a step to give; the `click` step takes only buttons, points and shapes.
 - `the whitespace between a container's children`: a space written between two children of a
   container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
   string between them; `shows` reads whitespace alike, space or none, and no `renders` field

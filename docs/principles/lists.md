@@ -11113,6 +11113,209 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a text or a math made from a list's or a collect's entry, or a text from a coordinate of one, is fixed, or fixed in place, as the entry's source is
+principle: INHERITANCE-1.6
+doenetML: |
+    <p><list type="math" name="ml"><math fixed>a</math><math>b</math></list> <list type="point" name="pl"><point fixLocation>(1,2)</point><point>(3,4)</point></list></p>
+    <p><group name="g"><math fixed>c</math><math>d</math></group> <collect from="$g" componentType="math" name="c"/></p>
+    <p><text extend="$ml[1]" name="t1"/> <text extend="$ml[2]" name="t2"/> <text extend="$c[1]" name="c1"/> <text extend="$c[2]" name="c2"/></p>
+    <p><text extend="$pl[1].x" name="x1"/> <text extend="$pl[2].x" name="x2"/> <math extend="$pl[1]" name="p1"/> <math extend="$pl[2]" name="p2"/></p>
+    <p name="p">$t1.fixed $t2.fixed $c1.fixed $c2.fixed|$x1.fixed $x2.fixed $p1.fixed $p2.fixed</p>
+    <p name="q">$x1.fixLocation $x2.fixLocation $p1.fixLocation $p2.fixLocation</p>
+expect: { showsOf: [{ name: p, shows: "true false true false|false false false false" }, { name: q, shows: "true false true false" }] }
+expectedFailures:
+    cells:
+        ref: "#3844"
+        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: a math or a point made by extend or copy from an entry of a collect or a list, or from a coordinate of one, is fixed, and fixed in place, as the entry's source is
+principle: INHERITANCE-1.6
+doenetML: |
+    <graph name="g"><math name="a" fixed fixLocation>1</math><math name="b">2</math><point name="P" fixed fixLocation>(1,2)</point></graph>
+    <setup><collect name="c" componentType="math" from="$g"/><collect name="cp" componentType="point" from="$g"/><list type="point" name="pl"><point fixed fixLocation>(1,2)</point><point>(3,4)</point></list><list type="math" name="ml"><math fixed>1</math><math>2</math></list></setup>
+    <p><math name="e1" extend="$c[1]"/> <math name="e2" copy="$c[1]"/> <math name="e3" extend="$c[2]"/> <math name="e4" extend="$cp[1].x"/> <math name="e5" extend="$pl[1].x"/> <math name="e6" extend="$pl[2].x"/></p>
+    <p><math name="e7" extend="$ml[1]"/> <math name="e8" extend="$ml[2]"/> <point name="e9" extend="$cp[1]"/> <point name="e10" extend="$pl[1]"/></p>
+    <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation</p>
+expect: { showsOf: [{ name: p, shows: "true true false true true false true false true true" }, { name: q, shows: "true true false true true false false false true true" }] }
+expectedFailures:
+    cells:
+        ref: "#3844"
+        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: a boolean made from an entry of a list, a collect, a sort or a list of a list is fixed as the entry's source is, one made by copy not by the group its list sits in
+principle: [INHERITANCE-1.6, INHERITANCE-1.7]
+doenetML: |
+    <setup><list type="boolean" name="bl"><boolean fixed>true</boolean><boolean>false</boolean></list><group fixed><list type="boolean" name="gl"><boolean>true</boolean></list><list type="math" name="gm"><math>1</math></list></group><group name="g0"><boolean fixed>true</boolean><boolean>false</boolean></group><collect name="c" componentType="boolean" from="$bl"/><collect name="c0" componentType="boolean" from="$g0"/><sort name="s">$bl</sort><list type="boolean" name="bl2">$bl</list></setup>
+    <p><boolean name="e1" extend="$bl[1]"/> <boolean name="e2" copy="$bl[1]"/> <boolean name="e3" extend="$bl[2]"/> <boolean name="e4" copy="$bl[2]"/> <boolean name="e5" extend="$gl[1]"/> <boolean name="e6" copy="$gl[1]"/> <math name="m5" extend="$gm[1]"/> <math name="m6" copy="$gm[1]"/></p>
+    <p><boolean name="e7" extend="$c[1]"/> <boolean name="e8" extend="$c[2]"/> <boolean name="e9" extend="$c0[1]"/> <boolean name="e11" extend="$c0[2]"/> <boolean name="e10" extend="$s[2]"/> <boolean name="e13" extend="$s[1]"/> <boolean name="e12" extend="$bl2[1]"/></p>
+    <p name="b">$bl[1].fixed $bl[2].fixed $gl[1].fixed</p>
+    <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $m5.fixed $m6.fixed</p>
+    <p name="q">$e7.fixed $e8.fixed $e9.fixed $e11.fixed $e10.fixed $e13.fixed $e12.fixed</p>
+expect: { showsOf: [{ name: b, shows: "true false true" }, { name: p, shows: "true true false false true false true false" }, { name: q, shows: "true false true false true false true" }] }
+expectedFailures:
+    cells:
+        ref: "#3844, #4995"
+        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is, and a copy of an entry is fixed by the group the list sits in"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: the true entry of a shuffle of a list of booleans, the one written fixed, is the one that's fixed
+principle: INHERITANCE-1.6
+doenetML: |
+    <setup><list type="boolean" name="bl"><boolean fixed>true</boolean><boolean>false</boolean></list><shuffle name="sh">$bl</shuffle><boolean name="e1" extend="$sh[1]"/><boolean name="e2" extend="$sh[2]"/></setup>
+    <p name="p"><boolean>$e1 = $e1.fixed</boolean> <boolean>$e2 = $e2.fixed</boolean> <boolean>$e1.fixed or $e2.fixed</boolean></p>
+expect: { showsOf: [{ name: p, shows: "true true true" }] }
+expectedFailures:
+    cells:
+        ref: "#3844"
+        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a math made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is
+principle: INHERITANCE-1.6
+doenetML: |
+    <setup><list type="math" name="l"><math fixed fixLocation>1</math><math>2</math></list><list type="math" name="l2">$l[1] $l[2]</list><sort name="s">$l[1] $l[2]</sort><list type="math" name="l3">$l2[1] $l2[2]</list><list type="math" name="l4">$l2</list><sort name="s2">$l2</sort><list name="l5" extend="$l2"/><list name="l6" copy="$l2"/></setup>
+    <p><math name="e1" extend="$l2[1]"/> <math name="e2" extend="$l2[2]"/> <math name="e3" extend="$s[1]"/> <math name="e4" extend="$s[2]"/> <math name="e5" extend="$l3[1]"/> <math name="e6" extend="$l3[2]"/> <math name="e7" extend="$l4[1]"/> <math name="e8" extend="$l4[2]"/> <math name="e9" extend="$s2[1]"/> <math name="e10" extend="$s2[2]"/> <math name="e11" extend="$l5[1]"/> <math name="e12" extend="$l5[2]"/> <math name="e13" extend="$l6[1]"/> <math name="e14" extend="$l6[2]"/></p>
+    <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
+expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
+expectedFailures:
+    cells:
+        ref: "#3844"
+        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: a number made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is
+principle: INHERITANCE-1.6
+doenetML: |
+    <setup><list type="number" name="l"><number fixed fixLocation>1</number><number>2</number></list><list type="number" name="l2">$l[1] $l[2]</list><sort name="s">$l[1] $l[2]</sort><list type="number" name="l3">$l2[1] $l2[2]</list><list type="number" name="l4">$l2</list><sort name="s2">$l2</sort><list name="l5" extend="$l2"/><list name="l6" copy="$l2"/></setup>
+    <p><number name="e1" extend="$l2[1]"/> <number name="e2" extend="$l2[2]"/> <number name="e3" extend="$s[1]"/> <number name="e4" extend="$s[2]"/> <number name="e5" extend="$l3[1]"/> <number name="e6" extend="$l3[2]"/> <number name="e7" extend="$l4[1]"/> <number name="e8" extend="$l4[2]"/> <number name="e9" extend="$s2[1]"/> <number name="e10" extend="$s2[2]"/> <number name="e11" extend="$l5[1]"/> <number name="e12" extend="$l5[2]"/> <number name="e13" extend="$l6[1]"/> <number name="e14" extend="$l6[2]"/></p>
+    <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
+expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
+expectedFailures:
+    cells:
+        ref: "#3844"
+        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: a text made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is
+principle: INHERITANCE-1.6
+doenetML: |
+    <setup><list type="text" name="l"><text fixed fixLocation>a</text><text>b</text></list><list type="text" name="l2">$l[1] $l[2]</list><sort name="s">$l[1] $l[2]</sort><list type="text" name="l3">$l2[1] $l2[2]</list><list type="text" name="l4">$l2</list><sort name="s2">$l2</sort><list name="l5" extend="$l2"/><list name="l6" copy="$l2"/></setup>
+    <p><text name="e1" extend="$l2[1]"/> <text name="e2" extend="$l2[2]"/> <text name="e3" extend="$s[1]"/> <text name="e4" extend="$s[2]"/> <text name="e5" extend="$l3[1]"/> <text name="e6" extend="$l3[2]"/> <text name="e7" extend="$l4[1]"/> <text name="e8" extend="$l4[2]"/> <text name="e9" extend="$s2[1]"/> <text name="e10" extend="$s2[2]"/> <text name="e11" extend="$l5[1]"/> <text name="e12" extend="$l5[2]"/> <text name="e13" extend="$l6[1]"/> <text name="e14" extend="$l6[2]"/></p>
+    <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
+expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
+expectedFailures:
+    cells:
+        ref: "#3844"
+        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: a boolean made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is
+principle: INHERITANCE-1.6
+doenetML: |
+    <setup><list type="boolean" name="l"><boolean fixed fixLocation>true</boolean><boolean>false</boolean></list><list type="boolean" name="l2">$l[1] $l[2]</list><sort name="s">$l[1] $l[2]</sort><list type="boolean" name="l3">$l2[1] $l2[2]</list><list type="boolean" name="l4">$l2</list><sort name="s2">$l2</sort><list name="l5" extend="$l2"/><list name="l6" copy="$l2"/></setup>
+    <p><boolean name="e1" extend="$l2[1]"/> <boolean name="e2" extend="$l2[2]"/> <boolean name="e3" extend="$s[1]"/> <boolean name="e4" extend="$s[2]"/> <boolean name="e5" extend="$l3[1]"/> <boolean name="e6" extend="$l3[2]"/> <boolean name="e7" extend="$l4[1]"/> <boolean name="e8" extend="$l4[2]"/> <boolean name="e9" extend="$s2[1]"/> <boolean name="e10" extend="$s2[2]"/> <boolean name="e11" extend="$l5[1]"/> <boolean name="e12" extend="$l5[2]"/> <boolean name="e13" extend="$l6[1]"/> <boolean name="e14" extend="$l6[2]"/></p>
+    <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
+expect: { showsOf: [{ name: p, shows: "true false false true true false true false false true true false true false" }, { name: q, shows: "true false false true true false true false false true true false true false" }] }
+expectedFailures:
+    cells:
+        ref: "#3844"
+        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: a point made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is
+principle: INHERITANCE-1.6
+doenetML: |
+    <setup><list type="point" name="l"><point fixed fixLocation>(1,2)</point><point>(3,4)</point></list><list type="point" name="l2">$l[1] $l[2]</list><sort name="s">$l[1] $l[2]</sort><list type="point" name="l3">$l2[1] $l2[2]</list><list type="point" name="l4">$l2</list><sort name="s2">$l2</sort><list name="l5" extend="$l2"/><list name="l6" copy="$l2"/></setup>
+    <p><point name="e1" extend="$l2[1]"/> <point name="e2" extend="$l2[2]"/> <point name="e3" extend="$s[1]"/> <point name="e4" extend="$s[2]"/> <point name="e5" extend="$l3[1]"/> <point name="e6" extend="$l3[2]"/> <point name="e7" extend="$l4[1]"/> <point name="e8" extend="$l4[2]"/> <point name="e9" extend="$s2[1]"/> <point name="e10" extend="$s2[2]"/> <point name="e11" extend="$l5[1]"/> <point name="e12" extend="$l5[2]"/> <point name="e13" extend="$l6[1]"/> <point name="e14" extend="$l6[2]"/></p>
+    <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
+expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
+expectedFailures:
+    cells:
+        ref: "#3844, #4717"
+        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is, and a sort of a list of points is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-unsupported at "<sort name=\"s2\">$l2</sort>"'
+```
+
+```yaml case
+name: an entry of a list or a sort of another list's entries follows its source's fixed, and which entry an index picks
+principle: INHERITANCE-1.6
+doenetML: |
+    <booleanInput name="b" prefill="true"/> <number name="i">1</number>
+    <updateValue name="two" target="$i" newValue="2"/><updateValue name="one" target="$i" newValue="1"/>
+    <setup><list type="math" name="l"><math fixed="$b">1</math><math>2</math></list><list type="math" name="l2">$l[1] $l[2]</list><sort name="s">$l2</sort><list type="math" name="l3">$l[$i]</list></setup>
+    <p><math name="a" extend="$l2[1]"/> <math name="b2" extend="$l2[2]"/> <math name="c" extend="$s[1]"/> <math name="d" extend="$s[2]"/> <math name="e" extend="$l3[1]"/></p>
+    <p name="p">$a.fixed $b2.fixed|$c.fixed $d.fixed|$l3: $e.fixed</p>
+expect: &a { showsOf: [{ name: p, shows: "true false|true false|1: true" }] }
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false false|false false|1: false" }] } }
+    - { do: setBoolean, name: b, value: true, expect: *a }
+    - { do: click, name: two, expect: { showsOf: [{ name: p, shows: "true false|true false|2: false" }] } }
+    - { do: click, name: one, expect: *a }
+expectedFailures:
+    cells:
+        ref: "#3844"
+        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 3 (click): p shows'
+            - 'after step 4 (click): p shows'
+```
+
+```yaml case
+name: a math made from an entry of a list that is a coordinate, a sequence's entry or an entry of a fixed list is fixed, or fixed in place, as that is, in a sort of the list or beside a value too
+principle: INHERITANCE-1.6
+doenetML: |
+    <setup><graph><point name="P" fixed>(1,2)</point><point name="Q" fixLocation>(3,4)</point></graph><sequence name="seq" from="1" to="3"/><list type="math" name="ml" fixed>a b</list><list type="number" name="nl" fixed>1 2</list><list type="math" name="l">$P.x $Q.y $seq[1] $ml[2] $P.y</list><sort name="s">$nl</sort><list type="math" name="m">x $ml</list></setup>
+    <p><math name="e1" extend="$l[1]"/> <math name="e2" extend="$l[2]"/> <math name="e3" extend="$l[3]"/> <math name="e4" extend="$l[4]"/> <math name="e5" extend="$l[5]"/> <math name="e6" extend="$s[1]"/> <math name="e7" extend="$s[2]"/> <math name="e8" extend="$m[1]"/> <math name="e9" extend="$m[2]"/> <math name="e10" extend="$m[3]"/></p>
+    <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation</p>
+expect: { showsOf: [{ name: p, shows: "true false true true true true true false true true" }, { name: q, shows: "false true false false false false false false false false" }] }
+expectedFailures:
+    cells:
+        ref: "#3844"
+        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
 principle: [INHERITANCE-1.8, COPIES-1.5]
 name: an entry whose own displayDigits follow an input is shown with them in the list and by index, and a copy of it holds its value with them
 doenetML: |

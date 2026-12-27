@@ -1535,6 +1535,14 @@ steps:
               u: { kind: spreadsheet, rows: [[b, ""], ["", d]] }
 ```
 
+```yaml case
+name: an extend with nothing written in it shows its source's cells, with no diagnostic
+doenetML: |
+    <spreadsheet name="x" minNumRows="1" minNumColumns="1"><cell>a</cell></spreadsheet>
+    <spreadsheet extend="$x" name="y"/>
+expect: { references: [{ ref: $y.cellA1.text, value: "a" }], renders: { y: { kind: spreadsheet, rows: [["a"]] } } }
+```
+
 ### spreadsheet.copied-cells: cells, rows, columns and ranges copied into a spreadsheet are placed there, and stay linked
 
 **Statement.** A reference to cells of a spreadsheet, written in another spreadsheet, places them

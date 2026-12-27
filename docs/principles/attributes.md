@@ -795,6 +795,368 @@ steps:
               - { name: free, shows: "[true]" }
 ```
 
+```yaml case
+name: an input bound to a math's fixed isn't fixed itself, and unfixes the math
+principle: INHERITANCE-1.5
+doenetML: |
+    <math name="m" fixed>y</math> <booleanInput name="bi" bindValueTo="$m.fixed"/>
+    <p name="p">$bi.fixed $m.fixed</p>
+expect: { showsOf: [{ name: p, shows: "false true" }, { name: bi, shows: "[true]" }] }
+steps:
+    - { do: setBoolean, name: bi, value: false, expect: { showsOf: [{ name: p, shows: "false false" }, { name: bi, shows: "[false]" }] } }
+```
+
+```yaml case
+name: a change to an extend's fixed turns its source's on and off, one in a fixed paragraph stays fixed, and one that writes its own changes only that
+principle: INHERITANCE-1.6
+doenetML: |
+    <math name="m">y</math> <math extend="$m" name="r"/> <p fixed><math extend="$m" name="rp"/></p> <math extend="$m" name="own" fixed="false"/>
+    <booleanInput name="bi" bindValueTo="$r.fixed"/><booleanInput name="bo" bindValueTo="$own.fixed"/>
+    <p name="p">$m.fixed $r.fixed $rp.fixed</p>
+    <p name="q">$own.fixed</p>
+expect: { showsOf: [{ name: p, shows: "false false true" }, { name: q, shows: "false" }] }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "true true true" }] } }
+    - { do: setBoolean, name: bi, value: false, expect: { showsOf: [{ name: p, shows: "false false true" }, { name: q, shows: "false" }] } }
+    - { do: setBoolean, name: bo, value: true, expect: { showsOf: [{ name: p, shows: "false false true" }, { name: q, shows: "true" }] } }
+```
+
+```yaml case
+name: a change to the fixed of an extend, a list's or one of another type too, goes to its source; to one written on the extend, by reference, or to a copy's, only there
+doenetML: |
+    <math name="m1">1</math> <math extend="$m1" name="r1"/> <booleanInput name="i1" bindValueTo="$r1.fixed"/>
+    <list type="math" name="ml2">1 2</list> <list extend="$ml2" name="r2"/> <booleanInput name="i2" bindValueTo="$r2.fixed"/>
+    <math name="m3">1</math> <number extend="$m3" name="r3"/> <booleanInput name="i3" bindValueTo="$r3.fixed"/>
+    <boolean name="b4">false</boolean> <math name="m4">1</math> <math extend="$m4.value" fixed="$b4" name="r4"/> <booleanInput name="i4" bindValueTo="$r4.fixed"/>
+    <math name="m5">1</math> <math copy="$m5" name="r5"/> <booleanInput name="i5" bindValueTo="$r5.fixed"/>
+    <p name="v1">$m1.fixed $r1.fixed</p><p name="v2">$ml2.fixed $r2.fixed</p><p name="v3">$m3.fixed $r3.fixed</p><p name="v4">$m4.fixed $r4.fixed</p><p name="v5">$m5.fixed $r5.fixed</p>
+expect:
+    showsOf:
+        - { name: v1, shows: "false false" }
+        - { name: v2, shows: "false false" }
+        - { name: v3, shows: "false false" }
+        - { name: v4, shows: "false false" }
+        - { name: v5, shows: "false false" }
+steps:
+    - { do: setBoolean, name: i1, value: true, expect: { showsOf: [{ name: v1, shows: "true true" }, { name: i1, shows: "[true]" }] } }
+    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
+    - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: v2, shows: "true true" }, { name: i2, shows: "[true]" }] } }
+    - { do: setBoolean, name: i2, value: false, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
+    - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "true true" }, { name: i3, shows: "[true]" }] } }
+    - { do: setBoolean, name: i3, value: false, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
+    - { do: setBoolean, name: i4, value: true, expect: { showsOf: [{ name: v4, shows: "false true" }, { name: i4, shows: "[true]" }] } }
+    - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false false" }, { name: i4, shows: "[false]" }] } }
+    - { do: setBoolean, name: i5, value: true, expect: { showsOf: [{ name: v5, shows: "false true" }, { name: i5, shows: "[true]" }] } }
+    - { do: setBoolean, name: i5, value: false, expect: { showsOf: [{ name: v5, shows: "false false" }, { name: i5, shows: "[false]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4997"
+        reason: "a change through an extend of another type is refused"
+        fails:
+            - 'after step 5 (setBoolean): v3 shows'
+            - 'after step 5 (setBoolean): i3 shows'
+```
+
+```yaml case
+name: a change to the fixed of a tag made from a property, a list of one or an input's value is refused, through an extend of that tag too
+doenetML: |
+    <math name="m1">1</math> <math extend="$m1.value" name="r1"/> <booleanInput name="i1" bindValueTo="$r1.fixed"/>
+    <point name="P2">(1,2)</point> <math extend="$P2.x" name="r2"/> <booleanInput name="i2" bindValueTo="$r2.fixed"/>
+    <math name="m3">1</math> <number extend="$m3.value" name="r3"/> <booleanInput name="i3" bindValueTo="$r3.fixed"/>
+    <point name="P4">(1,2)</point> <list extend="$P4.xs" name="r4"/> <booleanInput name="i4" bindValueTo="$r4.fixed"/>
+    <polygon name="g5" vertices="(1,2) (3,4) (5,6)"/> <list extend="$g5.vertices" name="r5"/> <booleanInput name="i5" bindValueTo="$r5.fixed"/>
+    <point name="P6">(1,2)</point> <math extend="$P6.x" name="s6"/> <math extend="$s6" name="r6"/> <booleanInput name="i6" bindValueTo="$r6.fixed"/>
+    <mathInput name="m7"/> <math extend="$m7" name="r7"/> <booleanInput name="i7" bindValueTo="$r7.fixed"/>
+    <p name="v1">$m1.fixed $r1.fixed</p><p name="v2">$P2.fixed $r2.fixed</p><p name="v3">$m3.fixed $r3.fixed</p><p name="v4">$P4.fixed $r4.fixed</p><p name="v5">$g5.fixed $r5.fixed</p><p name="v6">$P6.fixed $s6.fixed $r6.fixed</p><p name="v7">$m7.fixed $r7.fixed</p><booleanInput name="free"/>
+expect:
+    showsOf:
+        - { name: v1, shows: "false false" }
+        - { name: v2, shows: "false false" }
+        - { name: v3, shows: "false false" }
+        - { name: v4, shows: "false false" }
+        - { name: v5, shows: "false false" }
+        - { name: v6, shows: "false false false" }
+        - { name: v7, shows: "false false" }
+steps:
+    - { do: setBoolean, name: i1, value: true, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
+    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
+    - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
+    - { do: setBoolean, name: i2, value: false, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
+    - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
+    - { do: setBoolean, name: i3, value: false, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
+    - { do: setBoolean, name: i4, value: true, expect: { showsOf: [{ name: v4, shows: "false false" }, { name: i4, shows: "[false]" }] } }
+    - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false false" }, { name: i4, shows: "[false]" }] } }
+    - { do: setBoolean, name: i5, value: true, expect: { showsOf: [{ name: v5, shows: "false false" }, { name: i5, shows: "[false]" }] } }
+    - { do: setBoolean, name: i5, value: false, expect: { showsOf: [{ name: v5, shows: "false false" }, { name: i5, shows: "[false]" }] } }
+    - { do: setBoolean, name: i6, value: true, expect: { showsOf: [{ name: v6, shows: "false false false" }, { name: i6, shows: "[false]" }] } }
+    - { do: setBoolean, name: i6, value: false, expect: { showsOf: [{ name: v6, shows: "false false false" }, { name: i6, shows: "[false]" }] } }
+    - { do: setBoolean, name: i7, value: true, expect: { showsOf: [{ name: v7, shows: "false false" }, { name: i7, shows: "[false]" }] } }
+    - { do: setBoolean, name: i7, value: false, expect: { showsOf: [{ name: v7, shows: "false false" }, { name: i7, shows: "[false]" }] } }
+    - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
+```
+
+```yaml case
+name: a change to the fixed of a tag made from a list's entry is refused, and one made from a sequence's can't be unfixed
+principle: INHERITANCE-2.3
+doenetML: |
+    <list type="math" name="l1">1 2</list> <math extend="$l1[1]" name="r1"/> <booleanInput name="i1" bindValueTo="$r1.fixed"/>
+    <list type="point" name="l2">(1,2) (3,4)</list> <point extend="$l2[1]" name="r2"/> <booleanInput name="i2" bindValueTo="$r2.fixed"/>
+    <list type="math" name="l3">1 2</list> <number extend="$l3[1]" name="r3"/> <booleanInput name="i3" bindValueTo="$r3.fixed"/>
+    <sequence name="s4" length="2"/> <number extend="$s4[1]" name="r4"/> <booleanInput name="i4" bindValueTo="$r4.fixed"/>
+    <p name="v1">$l1.fixed $r1.fixed</p><p name="v2">$l2.fixed $r2.fixed</p><p name="v3">$l3.fixed $r3.fixed</p><p name="v4">$s4.fixed $r4.fixed</p><booleanInput name="free"/>
+expect:
+    showsOf:
+        - { name: v1, shows: "false false" }
+        - { name: v2, shows: "false false" }
+        - { name: v3, shows: "false false" }
+        - { name: v4, shows: "false true" }
+steps:
+    - { do: setBoolean, name: i1, value: true, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
+    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
+    - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
+    - { do: setBoolean, name: i2, value: false, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
+    - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
+    - { do: setBoolean, name: i3, value: false, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
+    - { do: setBoolean, name: i4, value: true, expect: { showsOf: [{ name: v4, shows: "false true" }, { name: i4, shows: "[true]" }] } }
+    - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false true" }, { name: i4, shows: "[true]" }] } }
+    - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4998"
+        reason: "a change through a tag made from a list's entry is taken, and so changes the entry and its source"
+        fails:
+            - 'after step 1 (setBoolean): v1 shows'
+            - 'after step 1 (setBoolean): i1 shows'
+            - 'after step 3 (setBoolean): v2 shows'
+            - 'after step 3 (setBoolean): i2 shows'
+            - 'after step 5 (setBoolean): v3 shows'
+            - 'after step 5 (setBoolean): i3 shows'
+```
+
+```yaml case
+name: a change to the fixLocation of an extend, of its own type or another, goes to its source
+doenetML: |
+    <point name="P1">(1,2)</point> <point extend="$P1" name="r1"/> <booleanInput name="i1" bindValueTo="$r1.fixLocation"/>
+    <math name="m2">1</math> <number extend="$m2" name="r2"/> <booleanInput name="i2" bindValueTo="$r2.fixLocation"/>
+    <point name="P3">(1,2)</point> <vector extend="$P3" name="r3"/> <booleanInput name="i3" bindValueTo="$r3.fixLocation"/>
+    <p name="v1">$P1.fixLocation $r1.fixLocation</p><p name="v2">$m2.fixLocation $r2.fixLocation</p><p name="v3">$P3.fixLocation $r3.fixLocation</p>
+expect:
+    showsOf:
+        - { name: v1, shows: "false false" }
+        - { name: v2, shows: "false false" }
+        - { name: v3, shows: "false false" }
+steps:
+    - { do: setBoolean, name: i1, value: true, expect: { showsOf: [{ name: v1, shows: "true true" }, { name: i1, shows: "[true]" }] } }
+    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
+    - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: v2, shows: "true true" }, { name: i2, shows: "[true]" }] } }
+    - { do: setBoolean, name: i2, value: false, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
+    - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "true true" }, { name: i3, shows: "[true]" }] } }
+    - { do: setBoolean, name: i3, value: false, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4997"
+        reason: "a change through an extend of another type is refused"
+        fails:
+            - 'after step 3 (setBoolean): v2 shows'
+            - 'after step 3 (setBoolean): i2 shows'
+            - 'after step 5 (setBoolean): v3 shows'
+            - 'after step 5 (setBoolean): i3 shows'
+```
+
+```yaml case
+name: a change to the fixLocation of a tag made from a property, a list of one or a list's entry is refused, through an extend of that tag too
+doenetML: |
+    <math name="m1">1</math> <math extend="$m1.value" name="r1"/> <booleanInput name="i1" bindValueTo="$r1.fixLocation"/>
+    <point name="P2">(1,2)</point> <math extend="$P2.x" name="r2"/> <booleanInput name="i2" bindValueTo="$r2.fixLocation"/>
+    <math name="m3">1</math> <number extend="$m3.value" name="r3"/> <booleanInput name="i3" bindValueTo="$r3.fixLocation"/>
+    <point name="P4">(1,2)</point> <list extend="$P4.xs" name="r4"/> <booleanInput name="i4" bindValueTo="$r4.fixLocation"/>
+    <polygon name="g5" vertices="(1,2) (3,4) (5,6)"/> <list extend="$g5.vertices" name="r5"/> <booleanInput name="i5" bindValueTo="$r5.fixLocation"/>
+    <point name="P6">(1,2)</point> <math extend="$P6.x" name="s6"/> <math extend="$s6" name="r6"/> <booleanInput name="i6" bindValueTo="$r6.fixLocation"/>
+    <list type="math" name="l7">1 2</list> <math extend="$l7[1]" name="r7"/> <booleanInput name="i7" bindValueTo="$r7.fixLocation"/>
+    <list type="point" name="l8">(1,2) (3,4)</list> <point extend="$l8[1]" name="r8"/> <booleanInput name="i8" bindValueTo="$r8.fixLocation"/>
+    <p name="v1">$m1.fixLocation $r1.fixLocation</p><p name="v2">$P2.fixLocation $r2.fixLocation</p><p name="v3">$m3.fixLocation $r3.fixLocation</p><p name="v4">$P4.fixLocation $r4.fixLocation</p><p name="v5">$g5.fixLocation $r5.fixLocation</p><p name="v6">$P6.fixLocation $s6.fixLocation $r6.fixLocation</p><p name="v7">$l7.fixLocation $r7.fixLocation</p><p name="v8">$l8.fixLocation $r8.fixLocation</p><booleanInput name="free"/>
+expect:
+    showsOf:
+        - { name: v1, shows: "false false" }
+        - { name: v2, shows: "false false" }
+        - { name: v3, shows: "false false" }
+        - { name: v4, shows: "false false" }
+        - { name: v5, shows: "false false" }
+        - { name: v6, shows: "false false false" }
+        - { name: v7, shows: "false false" }
+        - { name: v8, shows: "false false" }
+steps:
+    - { do: setBoolean, name: i1, value: true, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
+    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: v1, shows: "false false" }, { name: i1, shows: "[false]" }] } }
+    - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
+    - { do: setBoolean, name: i2, value: false, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
+    - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
+    - { do: setBoolean, name: i3, value: false, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
+    - { do: setBoolean, name: i4, value: true, expect: { showsOf: [{ name: v4, shows: "false false" }, { name: i4, shows: "[false]" }] } }
+    - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false false" }, { name: i4, shows: "[false]" }] } }
+    - { do: setBoolean, name: i5, value: true, expect: { showsOf: [{ name: v5, shows: "false false" }, { name: i5, shows: "[false]" }] } }
+    - { do: setBoolean, name: i5, value: false, expect: { showsOf: [{ name: v5, shows: "false false" }, { name: i5, shows: "[false]" }] } }
+    - { do: setBoolean, name: i6, value: true, expect: { showsOf: [{ name: v6, shows: "false false false" }, { name: i6, shows: "[false]" }] } }
+    - { do: setBoolean, name: i6, value: false, expect: { showsOf: [{ name: v6, shows: "false false false" }, { name: i6, shows: "[false]" }] } }
+    - { do: setBoolean, name: i7, value: true, expect: { showsOf: [{ name: v7, shows: "false false" }, { name: i7, shows: "[false]" }] } }
+    - { do: setBoolean, name: i7, value: false, expect: { showsOf: [{ name: v7, shows: "false false" }, { name: i7, shows: "[false]" }] } }
+    - { do: setBoolean, name: i8, value: true, expect: { showsOf: [{ name: v8, shows: "false false" }, { name: i8, shows: "[false]" }] } }
+    - { do: setBoolean, name: i8, value: false, expect: { showsOf: [{ name: v8, shows: "false false" }, { name: i8, shows: "[false]" }] } }
+    - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4998"
+        reason: "a change through a tag made from a list's entry is taken, and so changes the entry and its source"
+        fails:
+            - 'after step 13 (setBoolean): v7 shows'
+            - 'after step 13 (setBoolean): i7 shows'
+            - 'after step 15 (setBoolean): v8 shows'
+            - 'after step 15 (setBoolean): i8 shows'
+```
+
+```yaml case
+name: a change to a math's fixed leaves its extend in a fixed paragraph fixed, one shown after it too, through a reload
+principle: INHERITANCE-1.6
+doenetML: |
+    <math name="m">y</math> <booleanInput name="bm" bindValueTo="$m.fixed"/> <booleanInput name="show"/>
+    <p fixed name="e"><math extend="$m" name="early"/> $early.fixed</p>
+    <section name="w"><conditionalContent condition="$show"><p fixed><math extend="$m" name="late"/> $late.fixed</p></conditionalContent></section>
+    <p name="p">$m.fixed</p>
+expect: { showsOf: [{ name: p, shows: "false" }, { name: e, shows: "y true" }, { name: w, shows: "" }] }
+steps:
+    - { do: setBoolean, name: bm, value: true, expect: { showsOf: [{ name: p, shows: "true" }, { name: e, shows: "y true" }] } }
+    - { do: setBoolean, name: bm, value: false, expect: { showsOf: [{ name: p, shows: "false" }, { name: e, shows: "y true" }] } }
+    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "false" }, { name: e, shows: "y true" }, { name: w, shows: "y true" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "false" }, { name: e, shows: "y true" }, { name: w, shows: "y true" }] } }
+```
+
+```yaml case
+name: a change to the fixed of a math in a section or in the section's extend changes both, and a copyWithState made after it has it, through a reload
+principle: COPIES-1.2
+doenetML: |
+    <section name="s"><math name="x">y</math></section> <section extend="$s" fixed="false" name="s2"/>
+    <booleanInput name="bx" bindValueTo="$s2.x.fixed"/> <booleanInput name="bs" bindValueTo="$s.x.fixed"/> <booleanInput name="show"/>
+    <section name="w"><conditionalContent condition="$show"><section copyWithState="$s" name="sc"/><p>$sc.x.fixed</p></conditionalContent></section>
+    <p name="p">$s.x.fixed $s2.x.fixed</p>
+expect: { showsOf: [{ name: p, shows: "false false" }] }
+steps:
+    - { do: setBoolean, name: bx, value: true, expect: { showsOf: [{ name: p, shows: "true true" }] } }
+    - { do: setBoolean, name: bx, value: false, expect: { showsOf: [{ name: p, shows: "false false" }] } }
+    - { do: setBoolean, name: bx, value: true, expect: { showsOf: [{ name: p, shows: "true true" }] } }
+    - { do: setBoolean, name: bs, value: false, expect: { showsOf: [{ name: p, shows: "false false" }] } }
+    - { do: setBoolean, name: bs, value: true, expect: { showsOf: [{ name: p, shows: "true true" }] } }
+    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "true true" }, { name: w, shows: "y true" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "true true" }, { name: w, shows: "y true" }] } }
+```
+
+```yaml case
+name: a boolean or an input made from the fixed or fixLocation of an entry of a list of maths reads the entry's source, and a change to it is refused
+principle: LISTS-1.4
+doenetML: |
+    <booleanInput name="f"/> <setup><list type="math" name="l"><math fixed="$f">1</math><math>2</math></list></setup>
+    <p><booleanInput name="i1">$l[1].fixed</booleanInput> <booleanInput name="i2">$l[2].fixed</booleanInput> <booleanInput name="b1" bindValueTo="$l[1].fixed"/> <booleanInput name="l1">$l[1].fixLocation</booleanInput></p>
+    <p name="p"><boolean>$l[1].fixed</boolean> <boolean>$l[2].fixed</boolean> <boolean extend="$l[1].fixed"/> <boolean extend="$l[2].fixed"/> <boolean extend="$l[1].fixLocation"/>|$i1 $i2 $b1 $l1</p>
+expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] }
+steps:
+    - { do: setBoolean, name: f, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: b1, value: false, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: l1, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: f, value: false, expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] } }
+expectedFailures:
+    cells:
+        ref: "#4998"
+        reason: "a change through an input made from the entry's fixed or fixLocation is taken"
+        fails:
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 3 (setBoolean): p shows'
+            - 'after step 4 (setBoolean): p shows'
+            - 'after step 5 (setBoolean): p shows'
+            - 'after step 6 (setBoolean): p shows'
+```
+
+```yaml case
+name: a boolean or an input made from the fixed or fixLocation of an entry of a list of numbers reads the entry's source, and a change to it is refused
+principle: LISTS-1.4
+doenetML: |
+    <booleanInput name="f"/> <setup><list type="number" name="l"><number fixed="$f">1</number><number>2</number></list></setup>
+    <p><booleanInput name="i1">$l[1].fixed</booleanInput> <booleanInput name="i2">$l[2].fixed</booleanInput> <booleanInput name="b1" bindValueTo="$l[1].fixed"/> <booleanInput name="l1">$l[1].fixLocation</booleanInput></p>
+    <p name="p"><boolean>$l[1].fixed</boolean> <boolean>$l[2].fixed</boolean> <boolean extend="$l[1].fixed"/> <boolean extend="$l[2].fixed"/> <boolean extend="$l[1].fixLocation"/>|$i1 $i2 $b1 $l1</p>
+expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] }
+steps:
+    - { do: setBoolean, name: f, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: b1, value: false, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: l1, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: f, value: false, expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] } }
+expectedFailures:
+    cells:
+        ref: "#4998"
+        reason: "a change through an input made from the entry's fixed or fixLocation is taken"
+        fails:
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 3 (setBoolean): p shows'
+            - 'after step 4 (setBoolean): p shows'
+            - 'after step 5 (setBoolean): p shows'
+            - 'after step 6 (setBoolean): p shows'
+```
+
+```yaml case
+name: a boolean or an input made from the fixed or fixLocation of an entry of a list of texts reads the entry's source, and a change to it is refused
+principle: LISTS-1.4
+doenetML: |
+    <booleanInput name="f"/> <setup><list type="text" name="l"><text fixed="$f">a</text><text>b</text></list></setup>
+    <p><booleanInput name="i1">$l[1].fixed</booleanInput> <booleanInput name="i2">$l[2].fixed</booleanInput> <booleanInput name="b1" bindValueTo="$l[1].fixed"/> <booleanInput name="l1">$l[1].fixLocation</booleanInput></p>
+    <p name="p"><boolean>$l[1].fixed</boolean> <boolean>$l[2].fixed</boolean> <boolean extend="$l[1].fixed"/> <boolean extend="$l[2].fixed"/> <boolean extend="$l[1].fixLocation"/>|$i1 $i2 $b1 $l1</p>
+expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] }
+steps:
+    - { do: setBoolean, name: f, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: b1, value: false, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: l1, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: f, value: false, expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] } }
+expectedFailures:
+    cells:
+        ref: "#4998"
+        reason: "a change through an input made from the entry's fixed or fixLocation is taken"
+        fails:
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 3 (setBoolean): p shows'
+            - 'after step 4 (setBoolean): p shows'
+            - 'after step 5 (setBoolean): p shows'
+            - 'after step 6 (setBoolean): p shows'
+```
+
+```yaml case
+name: a boolean or an input made from the fixed or fixLocation of an entry of a list of booleans reads the entry's source, and a change to it is refused
+principle: LISTS-1.4
+doenetML: |
+    <booleanInput name="f"/> <setup><list type="boolean" name="l"><boolean fixed="$f">true</boolean><boolean>false</boolean></list></setup>
+    <p><booleanInput name="i1">$l[1].fixed</booleanInput> <booleanInput name="i2">$l[2].fixed</booleanInput> <booleanInput name="b1" bindValueTo="$l[1].fixed"/> <booleanInput name="l1">$l[1].fixLocation</booleanInput></p>
+    <p name="p"><boolean>$l[1].fixed</boolean> <boolean>$l[2].fixed</boolean> <boolean extend="$l[1].fixed"/> <boolean extend="$l[2].fixed"/> <boolean extend="$l[1].fixLocation"/>|$i1 $i2 $b1 $l1</p>
+expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] }
+steps:
+    - { do: setBoolean, name: f, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: i1, value: false, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: b1, value: false, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: l1, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
+    - { do: setBoolean, name: f, value: false, expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] } }
+expectedFailures:
+    cells:
+        ref: "#4998"
+        reason: "a change through an input made from the entry's fixed or fixLocation is taken"
+        fails:
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 3 (setBoolean): p shows'
+            - 'after step 4 (setBoolean): p shows'
+            - 'after step 5 (setBoolean): p shows'
+            - 'after step 6 (setBoolean): p shows'
+```
+
 ---
 
 ## Tier 3
