@@ -909,6 +909,47 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a tag between the brackets made from a conditional is the index the case shown gives, through a reload
+principle: REFERENCES-2.2
+doenetML: |
+    <booleanInput name="b"/><setup><list name="l" type="math">7 8</list><conditionalContent name="cc"><case condition="$b"><integer>1</integer></case><else><integer>2</integer></else></conditionalContent></setup>
+    <p name="p">[$l[<integer extend="$cc"/>]]</p>
+expect: { showsOf: [{ name: p, shows: "[8]" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[7]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[7]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
+            - 'after step 2 (reload): p shows'
+            - 'after step 2 (reload): unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
+```
+
+```yaml case
+name: a tag between the brackets made from a conditional with no case shown is missing, with an info, and so is the entry, with no error
+principle: [REFERENCES-1.1, VALUES-1.2]
+doenetML: |
+    <booleanInput name="b"/><setup><list name="l" type="math">1 2</list><conditionalContent name="cc"><case condition="$b"><integer>1</integer></case></conditionalContent></setup>
+    <p name="p">[$l[<integer extend="$cc"/>]]</p>
+expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: [{ level: info, marks: '<integer extend="$cc"/>' }, { level: info, marks: '$l[<integer extend="$cc"/>]' }] }
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
+            - 'after the load: no info at "<integer extend=\"$cc\"/>"'
+            - 'after the load: no info at "$l[<integer extend=\"$cc\"/>]"'
+```
+
+```yaml case
 name: a number the DoenetML fixes, written as a tag between the brackets, past the end is a blank and a warning
 principle: [DIAGNOSTICS-2.2]
 doenetML: |
@@ -3718,12 +3759,13 @@ expectedFailures:
 ```yaml case
 name: a math extending a conditional whose case names a second one, whose case names the math, is a cycle, an error at each reference on it; the rest is shown, and a text from a third one, of the second or a math, is its own error
 principle: [REFERENCES-2.2, DIAGNOSTICS-2.5]
+# the text is written first, so that what the second one holds is read before the cycle is
 doenetML: |
     <booleanInput name="b"/>
+    <p name="w"><conditionalContent name="W"><case condition="$b">$X</case><else><math>3</math></else></conditionalContent></p><p name="q">[<text extend="$W"/>]</p>
     <p name="x"><conditionalContent name="X"><case condition="$b">$c</case><else><text>t</text></else></conditionalContent></p>
     <p name="y"><conditionalContent name="Y"><case condition="$b">$X</case><else><math>2</math></else></conditionalContent></p>
-    <p name="w"><conditionalContent name="W"><case condition="$b">$X</case><else><math>3</math></else></conditionalContent></p>
-    <p name="p">[<math name="c" extend="$Y"/>]</p><p name="q">[<text extend="$W"/>]</p>
+    <p name="p">[<math name="c" extend="$Y"/>]</p>
 expect: { showsOf: [{ name: x, shows: "t" }, { name: y, shows: "2" }, { name: w, shows: "3" }, { name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: '<math name="c" extend="$Y"/>' }, { level: error, marks: '<text extend="$W"/>' }] }
 expectedFailures:
     cells:
@@ -3735,18 +3777,29 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a repeat holding an index into itself is a cycle, one error at the reference, and a math from the iteration is a blank
-principle: DIAGNOSTICS-2.4
+name: a math extending a conditional whose case names a second one, whose case names the math, with nothing else made from either, is a cycle, an error at each reference on it
+principle: DIAGNOSTICS-2.5
 doenetML: |
-    <repeat name="r1" for="1 2" valueName="v">$r1[1]</repeat><p name="p">[<math extend="$r1[1]"/>]</p>
-expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: [{ level: error, marks: '$r1[1]' }] }
+    <booleanInput name="b"/>
+    <p name="x"><conditionalContent name="X"><case condition="$b">$c</case><else><text>t</text></else></conditionalContent></p>
+    <p name="y"><conditionalContent name="Y"><case condition="$b">$X</case><else><math>2</math></else></conditionalContent></p>
+    <p name="p">[<math name="c" extend="$Y"/>]</p>
+expect: { showsOf: [{ name: x, shows: "t" }, { name: y, shows: "2" }, { name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: '<math name="c" extend="$Y"/>' }] }
 expectedFailures:
     cells:
-        ref: "#3714"
-        reason: "a math from an iteration holding a reference is refused: a second error, and a box in place of the blank"
+        ref: "#5013"
+        reason: "only the extend is an error; the two references in the cases have none"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r1[1]\"/>"'
+            - 'after the load: no error at "$c"'
+            - 'after the load: no error at "$X"'
+```
+
+```yaml case
+name: a repeat holding an index into itself is a cycle, one error at the reference, and the rest is shown
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <repeat name="r1" for="1 2" valueName="v">$r1[1]</repeat><p name="q">after</p>
+expect: { showsOf: [{ name: q, shows: "after" }], diagnostics: [{ level: error, marks: '$r1[1]' }] }
 ```
 
 ```yaml case

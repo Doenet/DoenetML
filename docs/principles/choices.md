@@ -5727,6 +5727,7 @@ steps:
 ```yaml case
 name: on a tag, a name that is a group of one math in one option and a group of two, or of a text, in the other is an error at the reference, in every variant
 principle: DIAGNOSTICS-2.7
+variants: [1, 2, 3, 4]
 doenetML: |
     <select name="s"><option><group name="go"><math>1</math></group></option><option><group name="go"><math>1</math><math>2</math></group></option></select>
     <select name="t"><option><group name="gt"><math>1</math></group></option><option><group name="gt"><text>a</text></group></option></select>
@@ -5737,17 +5738,36 @@ expectedFailures:
         ref: "#3886, #2674"
         reason: "each error is at the tag, not at the reference, and a box is in its place, with no blank before it"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: no error at "$s.go"'
-            - 'after the load: no error at "$t.gt"'
-            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$s.go\"/>"'
-            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$t.gt\"/>"'
+            - 'after the load (variant 1): p shows'
+            - 'after the load (variant 1): q shows'
+            - 'after the load (variant 2): p shows'
+            - 'after the load (variant 2): q shows'
+            - 'after the load (variant 3): p shows'
+            - 'after the load (variant 3): q shows'
+            - 'after the load (variant 4): p shows'
+            - 'after the load (variant 4): q shows'
+            - 'after the load (variant 1): no error at "$s.go"'
+            - 'after the load (variant 1): unexpected error doenet-e0094 at "<math extend=\"$s.go\"/>"'
+            - 'after the load (variant 1): no error at "$t.gt"'
+            - 'after the load (variant 1): unexpected error doenet-e0094 at "<math extend=\"$t.gt\"/>"'
+            - 'after the load (variant 2): no error at "$s.go"'
+            - 'after the load (variant 2): unexpected error doenet-e0094 at "<math extend=\"$s.go\"/>"'
+            - 'after the load (variant 2): no error at "$t.gt"'
+            - 'after the load (variant 2): unexpected error doenet-e0094 at "<math extend=\"$t.gt\"/>"'
+            - 'after the load (variant 3): no error at "$s.go"'
+            - 'after the load (variant 3): unexpected error doenet-e0094 at "<math extend=\"$s.go\"/>"'
+            - 'after the load (variant 3): no error at "$t.gt"'
+            - 'after the load (variant 3): unexpected error doenet-e0094 at "<math extend=\"$t.gt\"/>"'
+            - 'after the load (variant 4): no error at "$s.go"'
+            - 'after the load (variant 4): unexpected error doenet-e0094 at "<math extend=\"$s.go\"/>"'
+            - 'after the load (variant 4): no error at "$t.gt"'
+            - 'after the load (variant 4): unexpected error doenet-e0094 at "<math extend=\"$t.gt\"/>"'
 ```
 
 ```yaml case
 name: on a tag, a name that is a group of one math in one option and a group of two in an option copied from another select is an error at the reference, in every variant
 principle: DIAGNOSTICS-2.7
+variants: [1, 2]
 doenetML: |
     <select name="s0"><option name="o"><group name="go"><math>1</math><math>2</math></group></option></select>
     <select name="s"><option><group name="go"><math>1</math></group></option><option copy="$o"/></select>
@@ -5758,9 +5778,12 @@ expectedFailures:
         ref: "#3886, #2674"
         reason: "the error is at the tag, not at the reference, and a box is in its place, with no blank before it"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$s.go"'
-            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$s.go\"/>"'
+            - 'after the load (variant 1): p shows'
+            - 'after the load (variant 2): p shows'
+            - 'after the load (variant 1): no error at "$s.go"'
+            - 'after the load (variant 1): unexpected error doenet-e0094 at "<math extend=\"$s.go\"/>"'
+            - 'after the load (variant 2): no error at "$s.go"'
+            - 'after the load (variant 2): unexpected error doenet-e0094 at "<math extend=\"$s.go\"/>"'
 ```
 
 ```yaml case
@@ -5789,6 +5812,7 @@ expectedFailures:
 ```yaml case
 name: a math and a list from a name that is a math in one option and a number in the other, and a math from one that is a math in both, are made from the pick
 principle: LISTS-2.5
+variants: [1, 2]
 doenetML: |
     <select name="s"><option><math name="go">1</math></option><option><number name="go">2</number></option></select>
     <select name="t"><option><math name="go">1</math></option><option><math name="go">2</math></option></select>

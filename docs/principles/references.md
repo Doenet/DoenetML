@@ -7380,6 +7380,51 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a point from a conditional of references, or from a group of it, stays missing, with an info at the point, while each value typed is no tuple, through a reload
+principle: [REFERENCES-1.1, LISTS-2.4]
+doenetML: |
+    <mathInput name="mi" prefill="x"/><setup><math name="m">$mi</math><math name="m2">y</math><conditionalContent name="cc"><case condition="true">$m</case><else>$m2</else></conditionalContent><group name="g">$cc</group></setup>
+    <p name="p1">[<point extend="$cc"/>]</p><p name="p2">[<point extend="$g"/>]</p><p name="p3">$mi</p>
+expect: { showsOf: [{ name: p1, shows: "[＿]" }, { name: p2, shows: "[＿]" }, { name: p3, shows: "x" }], diagnostics: &dr [{ level: info, marks: '<point extend="$cc"/>' }, { level: info, marks: '<point extend="$g"/>' }] }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p1, shows: "[＿]" }, { name: p2, shows: "[＿]" }, { name: p3, shows: "5" }], diagnostics: *dr } }
+    - { do: reload, expect: { showsOf: [{ name: p1, shows: "[＿]" }, { name: p2, shows: "[＿]" }, { name: p3, shows: "5" }], diagnostics: *dr } }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows a missing point as (0, 0)"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after step 1 (typeMath): p1 shows'
+            - 'after step 1 (typeMath): p2 shows'
+            - 'after step 2 (reload): p1 shows'
+            - 'after step 2 (reload): p2 shows'
+    cells:
+        ref: "#4896"
+        reason: "a point from a conditional whose cases hold references is refused"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: no info at "<point extend=\"$cc\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
+            - 'after the load: no info at "<point extend=\"$g\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
+            - 'after step 1 (typeMath): p1 shows'
+            - 'after step 1 (typeMath): p2 shows'
+            - 'after step 1 (typeMath): no info at "<point extend=\"$cc\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
+            - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
+            - 'after step 2 (reload): p1 shows'
+            - 'after step 2 (reload): p2 shows'
+            - 'after step 2 (reload): no info at "<point extend=\"$cc\"/>"'
+            - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
+            - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
+            - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
+```
+
+```yaml case
 name: a text from an iteration and a math from a list entry, by an index a button writes, follow the index, through a reload
 principle: REFERENCES-1.1
 doenetML: |

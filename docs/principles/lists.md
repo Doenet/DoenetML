@@ -11194,6 +11194,15 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: '<list type="math" copy="$g"/>' }, { level: error, marks: '<list type="math" copy="$r[1]"/>' }] }
 ```
 
+```yaml case
+name: a list of maths copied from an extend of a group that adds a text, or from a group of a math, a text and a coordinate, is an error at the list
+principle: [COPIES-2.2, PLACEMENT-1.2]
+doenetML: |
+    <setup><point name="P">(1,2)</point><group name="g"><math>1</math></group><group name="h" extend="$g"><text>q</text></group><group name="k"><math>1</math><text>a</text>$P.x</group></setup>
+    <p name="p">[<list type="math" copy="$h"/>]</p><p name="q">[<list type="math" copy="$k"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: '<list type="math" copy="$h"/>' }, { level: error, marks: '<list type="math" copy="$k"/>' }] }
+```
+
 ### LISTS-1.9: an operator on one value, given a list, applies to each entry
 
 **Rule.** An operator that takes one value (`<floor>`, `<ceil>`, `<abs>`, `<round>`, `<sign>`, …),
