@@ -4431,9 +4431,13 @@ doenetML: |
     <angle name="A">pi/2</angle><angle name="A2" extend="$A"><label>An angle</label></angle>
     <textInput name="ti"><label>M</label></textInput><textInput name="ti2" extend="$ti"><description>D</description></textInput>
     <p name="p">$P2.label|$mi2.label|$mi2.shortDescription|$A2.label|$ti2.label|$g2.shortDescription|$g.shortDescription|$mi.label|[$P.label]</p>
+    <p name="q">$P2|$g2.P|$ti2</p>
 expect:
-    showsOf: [{ name: p, shows: "Q|L|T|An angle|M|S|A|K|[]" }]
+    showsOf: [{ name: p, shows: "Q|L|T|An angle|M|S|A|K|[]" }, { name: q, shows: "(1, 2)|(1, 2)|" }]
+    renders: { ti2: { description: D } }
 steps:
+    - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: q, shows: "(3, 4)|(3, 4)|" }] } }
+    - { do: typeText, name: ti, value: "hi", expect: { showsOf: [{ name: q, shows: "(3, 4)|(3, 4)|hi" }] } }
     - { do: typeMath, name: mi, value: "5", expect: { references: [{ ref: $mi2, value: 5 }], showsOf: [{ name: p, shows: "Q|L|T|An angle|M|S|A|K|[]" }] } }
 ```
 
@@ -4447,7 +4451,13 @@ expect: &a
     showsOf: [{ name: p, shows: "x|(1, 2)|2|1" }, { name: q, shows: "x" }]
     diagnostics: &d [{ level: info, marks: 'styleNumber="2"' }]
 steps:
-    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1.23|(1, 2)|2|1" }], diagnostics: *d } }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1.23|(1, 2)|2|1" }, { name: q, shows: "1.2" }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#5032"
+        reason: "an extend of a math that writes a display setting stops following its source"
+        fails:
+            - "after step 1 (click): q shows"
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names

@@ -2854,10 +2854,10 @@ doenetML: |
     <p name="pv">$v.g.x|$v.g2.x|$v.g2.z|$v.w|$v2.g.x|$v2.g2.x|$v2.g2.z|$v2.w</p>
 expect:
     showsOf: &kept
-        - { name: ps, shows: "«a»|«a»|«b»|«a»|«a»|«b»" }
-        - { name: pt, shows: "«c»|«c»|«d»|«c»|«c»|«d»" }
-        - { name: pu, shows: "«e»|«e»|«f»|«g»|«e»|«e»|«f»|«g»" }
-        - { name: pv, shows: "«h»|«h»|«i»|«j»|«h»|«h»|«i»|«j»" }
+        - { name: ps, shows: "«a1», «a2»|«a1», «a2»|«b1», «b2»|«a1», «a2»|«a1», «a2»|«b1», «b2»" }
+        - { name: pt, shows: "«c1», «c2»|«c1», «c2»|«d1», «d2»|«c1», «c2»|«c1», «c2»|«d1», «d2»" }
+        - { name: pu, shows: "«e1», «e2»|«e1», «e2»|«f1», «f2»|«g1», «g2»|«e1», «e2»|«e1», «e2»|«f1», «f2»|«g1», «g2»" }
+        - { name: pv, shows: "«h1», «h2»|«h1», «h2»|«i1», «i2»|«j1», «j2»|«h1», «h2»|«h1», «h2»|«i1», «i2»|«j1», «j2»" }
 steps:
     - { do: reload, expect: { showsOf: *kept } }
 ```
@@ -2901,13 +2901,14 @@ doenetML: |
     <pretzel name="q" copy="$p"><problem><statement><p>P6</p></statement><answer>A6</answer></problem></pretzel>
     </section>
     <section name="s2" copyWithState="$s"/>
-    <p>$s.p.numProblems $s.q.numProblems $s2.p.numProblems $s2.q.numProblems</p>
+    <p name="n">$s.p.numProblems $s.q.numProblems $s2.p.numProblems $s2.q.numProblems</p>
 expect:
     showsOf: &orders
         - { name: s.p, shows: "«a»" }
         - { name: s2.p, shows: "«a»" }
         - { name: s.q, shows: "«b»" }
         - { name: s2.q, shows: "«b»" }
+        - { name: n, shows: "5 6 5 6" }
 steps:
     - { do: reload, expect: { showsOf: *orders } }
 expectedFailures:
@@ -2962,10 +2963,10 @@ doenetML: |
     <p name="zt">$t.a.x|$t.r[1].g.x|$t.r[2].g.x|$t.r[1].g.z|$t.r[2].g.z|$t2.r[1].g.z|$t2.r[2].g.z</p>
 expect:
     showsOf: &iterations
-        - { name: qs, shows: "«a»|«b»|«a»|«b»" }
-        - { name: qt, shows: "«c»|«d»|«c»|«d»" }
-        - { name: zs, shows: "«x»|«x»|«x»|«e»|«f»|«e»|«f»" }
-        - { name: zt, shows: "«y»|«y»|«y»|«g»|«h»|«g»|«h»" }
+        - { name: qs, shows: "«a1», «a2»|«b1», «b2»|«a1», «a2»|«b1», «b2»" }
+        - { name: qt, shows: "«c1», «c2»|«d1», «d2»|«c1», «c2»|«d1», «d2»" }
+        - { name: zs, shows: "«x1», «x2»|«x1», «x2»|«x1», «x2»|«e1», «e2»|«f1», «f2»|«e1», «e2»|«f1», «f2»" }
+        - { name: zt, shows: "«y1», «y2»|«y1», «y2»|«y1», «y2»|«g1», «g2»|«h1», «h2»|«g1», «g2»|«h1», «h2»" }
 steps:
     - { do: reload, expect: { showsOf: *iterations } }
 expectedFailures:
@@ -3026,9 +3027,9 @@ doenetML: |
     <section name="b"><p><selectFromSequence name="x" to="1000" numToSelect="2"/></p></section><section name="b2" copyWithState="$b"><p><selectFromSequence name="z" to="1000" numToSelect="2"/></p></section>
     <group name="c"><p><selectFromSequence name="x" to="1000" numToSelect="2"/></p></group><group name="c2" copyWithState="$c"><p><selectFromSequence name="z" to="1000" numToSelect="2"/></p></group>
     <p name="q">$mi|$a.x|$a2.x|$a2.z|$b.x|$b2.x|$b2.z|$c.x|$c2.x|$c2.z</p>
-expect: { showsOf: [{ name: q, shows: "＿|«a»|«a»|«b»|«c»|«c»|«d»|«e»|«e»|«f»" }] }
+expect: { showsOf: [{ name: q, shows: "＿|«a1», «a2»|«a1», «a2»|«b1», «b2»|«c1», «c2»|«c1», «c2»|«d1», «d2»|«e1», «e2»|«e1», «e2»|«f1», «f2»" }] }
 steps:
-    - { do: typeMath, name: mi, value: "y", expect: { showsOf: &saved [{ name: q, shows: "y|«a»|«a»|«b»|«c»|«c»|«d»|«e»|«e»|«f»" }] } }
+    - { do: typeMath, name: mi, value: "y", expect: { showsOf: &saved [{ name: q, shows: "y|«a1», «a2»|«a1», «a2»|«b1», «b2»|«c1», «c2»|«c1», «c2»|«d1», «d2»|«e1», «e2»|«e1», «e2»|«f1», «f2»" }] } }
     - { do: reload, expect: { showsOf: *saved } }
 ```
 
