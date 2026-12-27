@@ -923,6 +923,29 @@ expectedFailures:
             - 'after step 7 (typeMath): p shows'
 ```
 
+```yaml case
+name: points written from copies of a repeat's value, and from a copy of a number that reads it, take a drag except where the copied number reads the value, and come back as they were
+principle: [INHERITANCE-2.3, COPIES-1.6, COPIES-1.5]
+doenetML: |
+    <mathInput name="n" prefill="0"/><setup><sequence name="s" from="1" to="$n"/></setup><graph><repeat name="r" for="$s" valueName="i">
+        <setup><number name="i2" copy="$i"/><number name="iv" copy="$i.value"/><number name="k">$i+4</number></setup>
+        <point name="A" x="$i2" y="$iv+1"/><point name="B">(<number copy="$i"/>+2, <number copy="$i.value"/>+3)</point><point name="C">(<number copy="$k"/>, <number copy="$k.value"/>+1)</point>
+    </repeat></graph>
+    <p name="p"><collect componentType="point" from="$r"/></p>
+expect: { showsOf: [{ name: p, shows: "" }] }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "(1,2), (3,4), (5,6)" }] } }
+    - { do: drag, name: "r[1].A", to: [9, 0], expect: { showsOf: [{ name: p, shows: "(9,0), (3,4), (5,6)" }] } }
+    - { do: drag, name: "r[1].B", to: [1, 8], expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,6)" }] } }
+    - { do: drag, name: "r[1].C", to: [7, 2], expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2)" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2), (2,3), (4,5), (6,7)" }] } }
+    - { do: drag, name: "r[2].A", to: [0, 10], expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2), (0,10), (4,5), (6,7)" }] } }
+    - { do: drag, name: "r[2].B", to: [9, 1], expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2), (0,10), (9,1), (6,7)" }] } }
+    - { do: drag, name: "r[2].C", to: [2, 8], expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2), (0,10), (9,1), (6,8)" }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2), (0,10), (9,1), (6,8)" }] } }
+```
+
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load
 
 **Rule.** The items of a `for` are found as a `<sort>`'s are (LISTS-2.5): literal text is cut into

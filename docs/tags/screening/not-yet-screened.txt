@@ -21,7 +21,6 @@ copying/external_references.test.ts
 copying/group_copy_variants.test.ts
 copying/never_shows_null.test.ts
 copying/sampler_copies.test.ts
-copying/unlinked copy.test.ts
 diagnostics/attributesThatDoNothing.test.ts
 diagnostics/blanksPerItem.test.ts
 diagnostics/choiceFeasibility.test.ts

@@ -1169,6 +1169,17 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an index after a copy of a group of one reference to a sequence selects its term, as after the group, as the sequence's terms change
+doenetML: |
+    <mathInput name="n" prefill="1"/><p name="ps"><sequence name="s" from="$n" length="2"/></p>
+    <setup><group name="g">$s</group><group name="c" copy="$g"/></setup>
+    <p name="p">$g[1]|$g[2]|$g</p><p name="q">$c[1]|$c[2]|$c</p>
+expect: { showsOf: [{ name: ps, shows: "1, 2" }, { name: p, shows: "1|2|1, 2" }, { name: q, shows: "1|2|1, 2" }] }
+steps:
+    - { do: typeMath, name: n, value: "5", expect: { showsOf: [{ name: ps, shows: "5, 6" }, { name: p, shows: "5|6|5, 6" }, { name: q, shows: "5|6|5, 6" }] } }
+```
+
+```yaml case
 # Pinning: as decided on #3792, an index in a template that names nothing in some iterations only is a
 # blank there with no diagnostic, since the reference names something in the others; both cores agree.
 name: in a repeat, an index into a scalar value is a blank in that iteration
@@ -2661,6 +2672,38 @@ expectedFailures:
             - 'after the load: unexpected error doenet-w0104 at "$v.value"'
             - 'after the load: unexpected error doenet-w0104 at "$u.value"'
             - 'after the load: unexpected error cells-bad-index at "<p name=\"c\">$l[<number name=\"v\">1</number>]</p>"'
+```
+
+```yaml case
+name: in a section, the names in a copy are reached through the name of the copy, and not at all when it has none; those in a copy of a copy are its own
+principle: [COPIES-1.13, NAMES-1.5]
+doenetML: |
+    <p name="P"><mathInput name="h" prefill="x"/></p><section name="R"><p copy="$P"/></section><section name="R2"><p name="P2" copy="$P"/></section><p name="Q1" copy="$P"/><p name="Q2" copy="$Q1"/>
+    <p name="p">$h $P.h|$R2.P2.h $Q1.h $Q2.h</p>
+expect: { showsOf: [{ name: p, shows: "x x|x x x" }] }
+steps:
+    - { do: typeMath, name: P.h, value: "a", expect: { showsOf: [{ name: p, shows: "a a|x x x" }] } }
+    - { do: typeMath, name: R2.P2.h, value: "b", expect: { showsOf: [{ name: p, shows: "a a|b x x" }] } }
+    - { do: typeMath, name: Q1.h, value: "c", expect: { showsOf: [{ name: p, shows: "a a|b c x" }] } }
+    - { do: typeMath, name: Q2.h, value: "d", expect: { showsOf: [{ name: p, shows: "a a|b c d" }] } }
+```
+
+```yaml case
+name: a name in a copy that a section holds is not one of the section, whether or not the copy has a name
+principle: COPIES-1.13
+doenetML: |
+    <p name="P"><math name="h">x</math></p><section name="R"><p copy="$P"/></section><section name="R2"><p name="P2" copy="$P"/></section>
+    <p name="p">[$R.h]</p><p name="q">[$R2.h]</p><p name="r">[$h] [$R2.P2.h]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦e0106⟧]" }, { name: q, shows: "[⟦e0106⟧]" }, { name: r, shows: "[x] [x]" }], diagnostics: [{ level: error, marks: $R.h }, { level: error, marks: $R2.h }] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a name in a copy, read through the section holding the copy, is a blank with no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "$R.h"'
+            - 'after the load: no error at "$R2.h"'
 ```
 
 ### NAMES-1.5: a reference resolves where it is written, among what is written

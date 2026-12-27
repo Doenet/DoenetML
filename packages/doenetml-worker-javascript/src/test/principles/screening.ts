@@ -110,9 +110,11 @@ export type ScreeningRecord = {
     problems: string[];
 };
 
-/** A link `[text](target)` in a line; the target, or undefined. */
+/** A link `[text](target)` in a line; the target, or undefined. A space in
+ * the target is written `%20`, and decoded here. */
 function linkTarget(text: string): string | undefined {
-    return /\[[^\]]*\]\(([^)\s]+)\)/.exec(text)?.[1];
+    const target = /\[[^\]]*\]\(([^)\s]+)\)/.exec(text)?.[1];
+    return target === undefined ? undefined : decodeURI(target);
 }
 
 /** The cells of a table row: split on `|` not escaped, the outer two
