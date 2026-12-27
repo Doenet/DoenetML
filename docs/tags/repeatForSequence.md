@@ -88,14 +88,6 @@ expect: { numVariants: 2, showsOf: [{ name: p, shows: "«a»" }, { name: t, show
 steps:
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "«a»" }, { name: t, shows: "letter: a letter: b letter: c letter: d" }] } }
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#3793"
-        reason: "a repeatForSequence of letters whose length follows a value is an error, so it shows no letters"
-        fails:
-            - "after the load: t shows"
-            - "after step 1 (typeMath): t shows"
-            - 'unexpected error cells-unsupported at "<repeatForSequence type='
 ```
 
 ### repeatForSequence.follows: its iterations follow the values as what its attributes read changes

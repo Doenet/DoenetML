@@ -6892,7 +6892,12 @@ expectedFailures:
         ref: "#5047"
         reason: "the core stops, so the document does not load"
         fails:
-            - "does not load"
+            - "after the load: p shows \"⟦cells-internal⟧\", expected \"1, 2\""
+            - "after the load: unexpected error cells-internal at \"<repeat for=\\\"$cc\\\" valueName=\\\"v\\\">$v</repeat>\""
+            - "after step 1 (setBoolean): p shows \"⟦cells-internal⟧\", expected \"3, 4\""
+            - "after step 1 (setBoolean): unexpected error cells-internal at \"<repeat for=\\\"$cc\\\" valueName=\\\"v\\\">$v</repeat>\""
+            - "after step 2 (reload): p shows \"⟦cells-internal⟧\", expected \"3, 4\""
+            - "after step 2 (reload): unexpected error cells-internal at \"<repeat for=\\\"$cc\\\" valueName=\\\"v\\\">$v</repeat>\""
 ```
 
 ## Variants
@@ -7122,15 +7127,6 @@ doenetML: <variantControl numVariants="3" variantsToExclude="a b c"/><selectFrom
 expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantsToExclude="a b c"' }] }
 steps:
     - { do: load, variant: 3, doenetML: '<variantControl numVariants="3" variantsToInclude="q"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c], variant: c, diagnostics: [{ level: error, marks: 'variantsToInclude="q"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5051"
-        reason: "there is one variant, a, and no error"
-        fails:
-            - 'after the load: the variants are named ["a"]'
-            - 'after step 1 (load): the variants are named ["a"]'
-            - 'after step 1 (load): variant "a" is loaded'
-            - "no error at"
 ```
 
 ### CHOICES-2.10: unique variants are different combinations of the document's selections
@@ -7642,12 +7638,14 @@ expectedFailures:
         ref: "#3921, #5049"
         reason: "a numToSelect below 0 is an error at it, shown in place of each selection (#3921); a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't (#5049)"
         fails:
-            - "z shows"
-            - "unexpected error cells-bad-attribute-value at"
             - "after the load: the variants are named"
             - "after step 2 (load): p shows"
             - "after step 3 (load): p shows"
             - "after step 3 (load): variant 4 is loaded, expected 1"
+            - "after the load: unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
+            - "after step 1 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
+            - "after step 2 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
+            - "after step 3 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
 ```
 
 ```yaml case
