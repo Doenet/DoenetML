@@ -7275,9 +7275,9 @@ and the document loads with a fallback:
 
 **Related.** DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, CHOICES-2.10.
 
-**Status.** Holds on the JavaScript core. Known violation, with no issue yet: on the cells core, names
-that exclude every variant, or a `variantsToInclude` that names none, leave one variant, `a`, with no
-error.
+**Status.** Holds on the JavaScript core. Known violation: #5051 (on the cells core, names that
+exclude every variant, or a `variantsToInclude` that names none, leave one variant, `a`, with no
+error).
 
 **Cases.**
 
@@ -7317,6 +7317,23 @@ steps:
     - { do: load, doenetML: '<variantControl numVariants="3" variantsToInclude="$n" variantsToExclude="$n"/><text name="n">b</text><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantsToInclude="$n"' }, { level: error, marks: 'variantsToExclude="$n"' }] } }
     - { do: load, doenetML: '<variantControl numVariants="3" variantsToInclude=""/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantsToInclude=""' }] } }
     - { do: load, variant: 3, doenetML: '<variantControl numVariants="3" variantNames="b x B"/><selectFromSequence to="1000"/>', expect: { variantNames: [b, x, c], variant: c, diagnostics: [{ level: error, marks: 'variantNames="b x B"' }] } }
+```
+
+```yaml case
+name: names that leave no variant include every variant, with an error at the attribute
+doenetML: <variantControl numVariants="3" variantsToExclude="a b c"/><selectFromSequence to="1000"/>
+expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantsToExclude="a b c"' }] }
+steps:
+    - { do: load, variant: 3, doenetML: '<variantControl numVariants="3" variantsToInclude="q"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c], variant: c, diagnostics: [{ level: error, marks: 'variantsToInclude="q"' }] } }
+expectedFailures:
+    cells:
+        ref: "#5051"
+        reason: "there is one variant, a, and no error"
+        fails:
+            - 'after the load: the variants are named ["a"]'
+            - 'after step 1 (load): the variants are named ["a"]'
+            - 'after step 1 (load): variant "a" is loaded'
+            - "no error at"
 ```
 
 ### CHOICES-2.10: unique variants are different combinations of the document's selections
