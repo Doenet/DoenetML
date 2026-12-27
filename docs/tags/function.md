@@ -304,6 +304,15 @@ expect:
         - { level: warning, marks: "$$f(1,2)" }
 ```
 
+```yaml case
+name: a tag or a function call written as an argument, first or last, is the argument, and a comment beside it isn't shown
+doenetML: |
+    <setup><function name="f" variables="x">x^2</function><function name="g" variables="a b">a+b</function></setup>
+    <p>$$f(3)|$$f(<math>3</math>)|$$f(<!-- c --><math>3</math>)</p>
+    <p>$$g($$f(<math>3</math>), 1)|$$g(1, $$f(<math>3</math>))</p>
+expect: { shows: "9|9|9 10|10" }
+```
+
 ## Domain
 
 ### function.domain: `domain` restricts it to one interval; outside it a value is a blank

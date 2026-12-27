@@ -916,6 +916,42 @@ expect:
         - { name: "r[2].g.q", shows: "false|true" }
 ```
 
+```yaml case
+name: a list's entry at an index that is blank for now is a blank between what is written before and after it, until the index names one
+doenetML: |
+    <setup><list name="l" type="number">100 300 200 50</list></setup><mathInput name="i"/>
+    <p name="a">$l[$i] tail</p>
+    <p name="b">[$l[$i]]</p>
+    <p name="c">head $l[$i] tail</p>
+    <p name="d">after</p>
+expect:
+    showsOf:
+        - { name: a, shows: "＿ tail" }
+        - { name: b, shows: "[＿]" }
+        - { name: c, shows: "head ＿ tail" }
+        - { name: d, shows: "after" }
+    diagnostics:
+        - { level: info, marks: "$l[$i]" }
+        - { level: info, marks: "$l[$i]" }
+        - { level: info, marks: "$l[$i]" }
+steps:
+    - do: typeMath
+      name: i
+      value: "3"
+      expect:
+          showsOf:
+              - { name: a, shows: "200 tail" }
+              - { name: b, shows: "[200]" }
+              - { name: c, shows: "head 200 tail" }
+              - { name: d, shows: "after" }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index an input can move stays"
+        fails:
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
+```
+
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
 
 **Rule.** A blank never equals anything: a value, another blank, or itself. A comparison with a

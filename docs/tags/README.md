@@ -534,6 +534,14 @@ The features of the case format a row may name, as `open: needs a format feature
   nothing for and `renders` describes only for what a graph draws.
 - `a step for <fractionInput>`: typing into a fraction input's numerator or denominator, entered
   or not.
+- `a step for <matching>`: matching a premise of a `<matching>` to a response, or unmatching it,
+  by dragging it or with its controls, and its **Reset**.
+- `a step for <cardSort>`: moving a card of a `<cardSort>` onto a pile, onto another card, into a
+  new pile or back to the pool, and its **Reset**.
+- `an element's id in the page's markup`: the id a component's element is given in the page, which
+  for an unnamed premise, response or card of a `<matching>` or a `<cardSort>`, and what is inside
+  it, is a random one, so that the markup doesn't tell the order the items were written in; no
+  check reads an element's id.
 - `the "answered" event`: the event a host receives when a value is entered in an input, by the
   reader or by the core entering an edit for them, with the response.
 - `a reload with other flags`: a `reload` whose host gives other flags than the load's (a document

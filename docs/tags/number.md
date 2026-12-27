@@ -657,6 +657,12 @@ expect:
 ```
 
 ```yaml case
+name: an integer with no content is NaN
+doenetML: <p><integer/>|<integer></integer>|<integer> </integer></p>
+expect: { shows: "NaN|NaN|NaN" }
+```
+
+```yaml case
 name: an integer computed from an input follows it, rounded
 doenetML: <mathInput name="mi"/><p><integer>$mi</integer>|<integer valueOnBlank="2.6">$mi</integer></p>
 expect: { shows: "[] ＿|3" }

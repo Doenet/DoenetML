@@ -875,7 +875,14 @@ impl<'a> Planning<'a> {
             }
         }
         if of_prop {
-            return Ok(Some(Source::constant(0.0)));
+            // One a request may set (the source names it): the literal
+            // written on the holder, as the load gives it (INHERITANCE-1.5),
+            // a constant no change through it reaches.
+            let written = match self.written_flag(t, holder, name)? {
+                Some(Some(Source::Leaf(Leaf::Const(v) | Leaf::Given(v, _)))) => v,
+                _ => 0.0,
+            };
+            return Ok(Some(Source::constant(written)));
         }
         let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, holder, name) else {
             return Ok(None);
