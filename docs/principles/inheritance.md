@@ -386,6 +386,20 @@ expectedFailures:
             - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
 ```
 
+```yaml case
+name: a click on an extend of a point in a fixed group fires nothing, and one on an extend in another group fires what it triggers
+principle: [INHERITANCE-1.6, ACTIONS-1.1]
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <graph><group fixed><point extend="$P" name="A"/></group><group><point extend="$P" name="B"/></group></graph>
+    <p name="p"><number name="n">0</number></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$A $B"/>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: click, name: A, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: click, name: B, expect: { showsOf: [{ name: p, shows: "1" }] } }
+```
+
 ### INHERITANCE-1.2: `fixLocation`: it can't move, by a drag or by any other change
 
 **Rule.** `fixLocation` is `fixed` for an object's location only (INHERITANCE-2.1): no drag and no
@@ -2958,6 +2972,15 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "true true true|true true true" }, { name: f, shows: "true true true|false false false" }, { name: l, shows: "false false false|true true true" }] }
 ```
 
+```yaml case
+name: a math written fixed="false" in a fixed paragraph is not fixed in the paragraph's extend or copy either, and one beside it is
+principle: INHERITANCE-1.7
+doenetML: |
+    <p name="p" fixed><math name="inner" fixed="false">y</math> <math name="other">z</math></p> <p extend="$p" name="q"/> <p copy="$p" name="r"/>
+    <p name="v">$p.fixed $p.inner.fixed $p.other.fixed|$q.fixed $q.inner.fixed $q.other.fixed|$r.fixed $r.inner.fixed $r.other.fixed</p>
+expect: { showsOf: [{ name: v, shows: "true false true|true false true|true false true" }] }
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -4658,6 +4681,26 @@ expectedFailures:
             - 'after step 1 (drag): p shows'
 ```
 
+```yaml case
+name: an extend of a sequence's entry or a repeat's value is fixed, a copy of it or of that extend isn't, nor an extend of an entry of a sequence written fixed="false"
+principle: [COPIES-1.5, INHERITANCE-1.6]
+doenetML: |
+    <setup><sequence name="s" length="2"/><sequence name="sf" length="2" fixed="false"/></setup>
+    <p><number extend="$s[1]" name="e"/> <number copy="$s[1]" name="c"/> <number copy="$e" name="ce"/> <number extend="$sf[1]" name="ef"/></p>
+    <p><repeatForSequence name="r" length="1" valueName="i"><number extend="$i" name="ei"/> <number copy="$i" name="ci"/></repeatForSequence></p>
+    <p name="p">$e.fixed $c.fixed $ef.fixed|$r[1].ci.fixed</p>
+    <p name="q">$ce.fixed</p>
+    <p name="t">$r[1].ei.fixed</p>
+expect: { showsOf: [{ name: p, shows: "true false false|false" }, { name: q, shows: "false" }, { name: t, shows: "true" }] }
+expectedFailures:
+    cells:
+        ref: "#4999, #3803"
+        reason: "an extend of a repeat's value isn't fixed, and a copy of an extend of a sequence's entry is"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: t shows'
+```
+
 ### INHERITANCE-1.15: a reader's style overrides win over the author's palette and style definitions, and a change to them shows at once
 
 **Rule.** A reader can ask, through the page that shows the document, for styles they tell apart
@@ -5255,6 +5298,226 @@ steps:
       expect:
           showsOf:
               - { name: v, shows: "true true|true false|false true|true true|true true|true true|true true true true true true" }
+```
+
+```yaml case
+name: "an extend of a math, a number, a text, a boolean, a point, a list or an input has the fixed of its source, or of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><math name="m">y</math><math name="mf" fixed>y</math><math name="mu" fixed="false">y</math><number name="n">2</number><number name="nf" fixed>2</number><number name="nu" fixed="false">2</number><text name="t">hi</text><text name="tf" fixed>hi</text><text name="tu" fixed="false">hi</text><boolean name="b">true</boolean><boolean name="bf" fixed>true</boolean><boolean name="bu" fixed="false">true</boolean><point name="P">(1,2)</point><point name="Pf" fixed>(1,2)</point><point name="Pu" fixed="false">(1,2)</point><list type="math" name="ml">a b</list><list type="math" name="mlf" fixed>a b</list><list type="math" name="mlu" fixed="false">a b</list><mathInput name="mi"/><mathInput name="mif" fixed/><mathInput name="miu" fixed="false"/></setup>
+    <math extend="$m" name="no0"/><number extend="$n" name="no1"/><text extend="$t" name="no2"/><boolean extend="$b" name="no3"/><point extend="$P" name="no4"/><list extend="$ml" name="no5"/><mathInput extend="$mi" name="no6"/><math extend="$mf" name="nf0"/><number extend="$nf" name="nf1"/><text extend="$tf" name="nf2"/><boolean extend="$bf" name="nf3"/><point extend="$Pf" name="nf4"/><list extend="$mlf" name="nf5"/><mathInput extend="$mif" name="nf6"/><math extend="$mu" name="nu0"/><number extend="$nu" name="nu1"/><text extend="$tu" name="nu2"/><boolean extend="$bu" name="nu3"/><point extend="$Pu" name="nu4"/><list extend="$mlu" name="nu5"/><mathInput extend="$miu" name="nu6"/>
+    <p fixed><math extend="$m" name="po0"/><number extend="$n" name="po1"/><text extend="$t" name="po2"/><boolean extend="$b" name="po3"/><point extend="$P" name="po4"/><list extend="$ml" name="po5"/><mathInput extend="$mi" name="po6"/><math extend="$mf" name="pf0"/><number extend="$nf" name="pf1"/><text extend="$tf" name="pf2"/><boolean extend="$bf" name="pf3"/><point extend="$Pf" name="pf4"/><list extend="$mlf" name="pf5"/><mathInput extend="$mif" name="pf6"/><math extend="$mu" name="pu0"/><number extend="$nu" name="pu1"/><text extend="$tu" name="pu2"/><boolean extend="$bu" name="pu3"/><point extend="$Pu" name="pu4"/><list extend="$mlu" name="pu5"/><mathInput extend="$miu" name="pu6"/></p>
+    <p fixed="false"><math extend="$m" name="uo0"/><number extend="$n" name="uo1"/><text extend="$t" name="uo2"/><boolean extend="$b" name="uo3"/><point extend="$P" name="uo4"/><list extend="$ml" name="uo5"/><mathInput extend="$mi" name="uo6"/><math extend="$mf" name="uf0"/><number extend="$nf" name="uf1"/><text extend="$tf" name="uf2"/><boolean extend="$bf" name="uf3"/><point extend="$Pf" name="uf4"/><list extend="$mlf" name="uf5"/><mathInput extend="$mif" name="uf6"/><math extend="$mu" name="uu0"/><number extend="$nu" name="uu1"/><text extend="$tu" name="uu2"/><boolean extend="$bu" name="uu3"/><point extend="$Pu" name="uu4"/><list extend="$mlu" name="uu5"/><mathInput extend="$miu" name="uu6"/></p>
+    <group fixed><math extend="$m" name="go0"/><number extend="$n" name="go1"/><text extend="$t" name="go2"/><boolean extend="$b" name="go3"/><point extend="$P" name="go4"/><list extend="$ml" name="go5"/><mathInput extend="$mi" name="go6"/><math extend="$mf" name="gf0"/><number extend="$nf" name="gf1"/><text extend="$tf" name="gf2"/><boolean extend="$bf" name="gf3"/><point extend="$Pf" name="gf4"/><list extend="$mlf" name="gf5"/><mathInput extend="$mif" name="gf6"/><math extend="$mu" name="gu0"/><number extend="$nu" name="gu1"/><text extend="$tu" name="gu2"/><boolean extend="$bu" name="gu3"/><point extend="$Pu" name="gu4"/><list extend="$mlu" name="gu5"/><mathInput extend="$miu" name="gu6"/></group>
+    <graph fixed><math extend="$m" name="ho0"/><number extend="$n" name="ho1"/><text extend="$t" name="ho2"/><point extend="$P" name="ho4"/><math extend="$mf" name="hf0"/><number extend="$nf" name="hf1"/><text extend="$tf" name="hf2"/><point extend="$Pf" name="hf4"/><math extend="$mu" name="hu0"/><number extend="$nu" name="hu1"/><text extend="$tu" name="hu2"/><point extend="$Pu" name="hu4"/></graph>
+    <p name="vn">$no0.fixed $no1.fixed $no2.fixed $no3.fixed $no4.fixed $no5.fixed $no6.fixed|$nf0.fixed $nf1.fixed $nf2.fixed $nf3.fixed $nf4.fixed $nf5.fixed $nf6.fixed|$nu0.fixed $nu1.fixed $nu2.fixed $nu3.fixed $nu4.fixed $nu5.fixed $nu6.fixed</p>
+    <p name="vp">$po0.fixed $po1.fixed $po2.fixed $po3.fixed $po4.fixed $po5.fixed $po6.fixed|$pf0.fixed $pf1.fixed $pf2.fixed $pf3.fixed $pf4.fixed $pf5.fixed $pf6.fixed|$pu0.fixed $pu1.fixed $pu2.fixed $pu3.fixed $pu4.fixed $pu5.fixed $pu6.fixed</p>
+    <p name="vu">$uo0.fixed $uo1.fixed $uo2.fixed $uo3.fixed $uo4.fixed $uo5.fixed $uo6.fixed|$uf0.fixed $uf1.fixed $uf2.fixed $uf3.fixed $uf4.fixed $uf5.fixed $uf6.fixed|$uu0.fixed $uu1.fixed $uu2.fixed $uu3.fixed $uu4.fixed $uu5.fixed $uu6.fixed</p>
+    <p name="vg">$go0.fixed $go1.fixed $go2.fixed $go3.fixed $go4.fixed $go5.fixed $go6.fixed|$gf0.fixed $gf1.fixed $gf2.fixed $gf3.fixed $gf4.fixed $gf5.fixed $gf6.fixed|$gu0.fixed $gu1.fixed $gu2.fixed $gu3.fixed $gu4.fixed $gu5.fixed $gu6.fixed</p>
+    <p name="vh">$ho0.fixed $ho1.fixed $ho2.fixed $ho4.fixed|$hf0.fixed $hf1.fixed $hf2.fixed $hf4.fixed|$hu0.fixed $hu1.fixed $hu2.fixed $hu4.fixed</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false false false false false false|true true true true true true true|false false false false false false false" }
+        - { name: vp, shows: "true true true true true true true|true true true true true true true|true true true true true true true" }
+        - { name: vu, shows: "false false false false false false false|true true true true true true true|false false false false false false false" }
+        - { name: vg, shows: "true true true true true true true|true true true true true true true|true true true true true true true" }
+        - { name: vh, shows: "true true true true|true true true true|true true true true" }
+```
+
+```yaml case
+name: "an extend of a property, a list entry or an input's value has the fixed of its source, or of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><math name="m">y</math><math name="mf" fixed>y</math><math name="mu" fixed="false">y</math><number name="n">2</number><number name="nf" fixed>2</number><number name="nu" fixed="false">2</number><text name="t">hi</text><text name="tf" fixed>hi</text><text name="tu" fixed="false">hi</text><boolean name="b">true</boolean><boolean name="bf" fixed>true</boolean><boolean name="bu" fixed="false">true</boolean><point name="P">(1,2)</point><point name="Pf" fixed>(1,2)</point><point name="Pu" fixed="false">(1,2)</point><list type="math" name="ml">a b</list><list type="math" name="mlf" fixed>a b</list><list type="math" name="mlu" fixed="false">a b</list><list type="point" name="pl">(1,2) (3,4)</list><list type="point" name="plf" fixed>(1,2) (3,4)</list><list type="point" name="plu" fixed="false">(1,2) (3,4)</list><mathInput name="mi"/><mathInput name="mif" fixed/><mathInput name="miu" fixed="false"/></setup>
+    <math extend="$m.value" name="no0"/><number extend="$n.value" name="no1"/><text extend="$t.value" name="no2"/><boolean extend="$b.value" name="no3"/><math extend="$P.x" name="no4"/><math extend="$ml[1]" name="no5"/><point extend="$pl[1]" name="no6"/><math extend="$mi" name="no7"/><math extend="$mf.value" name="nf0"/><number extend="$nf.value" name="nf1"/><text extend="$tf.value" name="nf2"/><boolean extend="$bf.value" name="nf3"/><math extend="$Pf.x" name="nf4"/><math extend="$mlf[1]" name="nf5"/><point extend="$plf[1]" name="nf6"/><math extend="$mif" name="nf7"/><math extend="$mu.value" name="nu0"/><number extend="$nu.value" name="nu1"/><text extend="$tu.value" name="nu2"/><boolean extend="$bu.value" name="nu3"/><math extend="$Pu.x" name="nu4"/><math extend="$mlu[1]" name="nu5"/><point extend="$plu[1]" name="nu6"/><math extend="$miu" name="nu7"/>
+    <p fixed><math extend="$m.value" name="po0"/><number extend="$n.value" name="po1"/><text extend="$t.value" name="po2"/><boolean extend="$b.value" name="po3"/><math extend="$P.x" name="po4"/><math extend="$ml[1]" name="po5"/><point extend="$pl[1]" name="po6"/><math extend="$mi" name="po7"/><math extend="$mf.value" name="pf0"/><number extend="$nf.value" name="pf1"/><text extend="$tf.value" name="pf2"/><boolean extend="$bf.value" name="pf3"/><math extend="$Pf.x" name="pf4"/><math extend="$mlf[1]" name="pf5"/><point extend="$plf[1]" name="pf6"/><math extend="$mif" name="pf7"/><math extend="$mu.value" name="pu0"/><number extend="$nu.value" name="pu1"/><text extend="$tu.value" name="pu2"/><boolean extend="$bu.value" name="pu3"/><math extend="$Pu.x" name="pu4"/><math extend="$mlu[1]" name="pu5"/><point extend="$plu[1]" name="pu6"/><math extend="$miu" name="pu7"/></p>
+    <p fixed="false"><math extend="$m.value" name="uo0"/><number extend="$n.value" name="uo1"/><text extend="$t.value" name="uo2"/><boolean extend="$b.value" name="uo3"/><math extend="$P.x" name="uo4"/><math extend="$ml[1]" name="uo5"/><point extend="$pl[1]" name="uo6"/><math extend="$mi" name="uo7"/><math extend="$mf.value" name="uf0"/><number extend="$nf.value" name="uf1"/><text extend="$tf.value" name="uf2"/><boolean extend="$bf.value" name="uf3"/><math extend="$Pf.x" name="uf4"/><math extend="$mlf[1]" name="uf5"/><point extend="$plf[1]" name="uf6"/><math extend="$mif" name="uf7"/><math extend="$mu.value" name="uu0"/><number extend="$nu.value" name="uu1"/><text extend="$tu.value" name="uu2"/><boolean extend="$bu.value" name="uu3"/><math extend="$Pu.x" name="uu4"/><math extend="$mlu[1]" name="uu5"/><point extend="$plu[1]" name="uu6"/><math extend="$miu" name="uu7"/></p>
+    <group fixed><math extend="$m.value" name="go0"/><number extend="$n.value" name="go1"/><text extend="$t.value" name="go2"/><boolean extend="$b.value" name="go3"/><math extend="$P.x" name="go4"/><math extend="$ml[1]" name="go5"/><point extend="$pl[1]" name="go6"/><math extend="$mi" name="go7"/><math extend="$mf.value" name="gf0"/><number extend="$nf.value" name="gf1"/><text extend="$tf.value" name="gf2"/><boolean extend="$bf.value" name="gf3"/><math extend="$Pf.x" name="gf4"/><math extend="$mlf[1]" name="gf5"/><point extend="$plf[1]" name="gf6"/><math extend="$mif" name="gf7"/><math extend="$mu.value" name="gu0"/><number extend="$nu.value" name="gu1"/><text extend="$tu.value" name="gu2"/><boolean extend="$bu.value" name="gu3"/><math extend="$Pu.x" name="gu4"/><math extend="$mlu[1]" name="gu5"/><point extend="$plu[1]" name="gu6"/><math extend="$miu" name="gu7"/></group>
+    <graph fixed><math extend="$m.value" name="ho0"/><number extend="$n.value" name="ho1"/><text extend="$t.value" name="ho2"/><math extend="$P.x" name="ho4"/><math extend="$ml[1]" name="ho5"/><point extend="$pl[1]" name="ho6"/><math extend="$mi" name="ho7"/><math extend="$mf.value" name="hf0"/><number extend="$nf.value" name="hf1"/><text extend="$tf.value" name="hf2"/><math extend="$Pf.x" name="hf4"/><math extend="$mlf[1]" name="hf5"/><point extend="$plf[1]" name="hf6"/><math extend="$mif" name="hf7"/><math extend="$mu.value" name="hu0"/><number extend="$nu.value" name="hu1"/><text extend="$tu.value" name="hu2"/><math extend="$Pu.x" name="hu4"/><math extend="$mlu[1]" name="hu5"/><point extend="$plu[1]" name="hu6"/><math extend="$miu" name="hu7"/></graph>
+    <p name="vn">$no0.fixed $no1.fixed $no2.fixed $no3.fixed $no4.fixed $no5.fixed $no6.fixed $no7.fixed|$nf0.fixed $nf1.fixed $nf2.fixed $nf3.fixed $nf4.fixed $nf5.fixed $nf6.fixed $nf7.fixed|$nu0.fixed $nu1.fixed $nu2.fixed $nu3.fixed $nu4.fixed $nu5.fixed $nu6.fixed $nu7.fixed</p>
+    <p name="vp">$po0.fixed $po1.fixed $po2.fixed $po3.fixed $po4.fixed $po5.fixed $po6.fixed $po7.fixed|$pf0.fixed $pf1.fixed $pf2.fixed $pf3.fixed $pf4.fixed $pf5.fixed $pf6.fixed $pf7.fixed|$pu0.fixed $pu1.fixed $pu2.fixed $pu3.fixed $pu4.fixed $pu5.fixed $pu6.fixed $pu7.fixed</p>
+    <p name="vu">$uo0.fixed $uo1.fixed $uo2.fixed $uo3.fixed $uo4.fixed $uo5.fixed $uo6.fixed $uo7.fixed|$uf0.fixed $uf1.fixed $uf2.fixed $uf3.fixed $uf4.fixed $uf5.fixed $uf6.fixed $uf7.fixed|$uu0.fixed $uu1.fixed $uu2.fixed $uu3.fixed $uu4.fixed $uu5.fixed $uu6.fixed $uu7.fixed</p>
+    <p name="vg">$go0.fixed $go1.fixed $go2.fixed $go3.fixed $go4.fixed $go5.fixed $go6.fixed $go7.fixed|$gf0.fixed $gf1.fixed $gf2.fixed $gf3.fixed $gf4.fixed $gf5.fixed $gf6.fixed $gf7.fixed|$gu0.fixed $gu1.fixed $gu2.fixed $gu3.fixed $gu4.fixed $gu5.fixed $gu6.fixed $gu7.fixed</p>
+    <p name="vh">$ho0.fixed $ho1.fixed $ho2.fixed $ho4.fixed $ho5.fixed $ho6.fixed $ho7.fixed|$hf0.fixed $hf1.fixed $hf2.fixed $hf4.fixed $hf5.fixed $hf6.fixed $hf7.fixed|$hu0.fixed $hu1.fixed $hu2.fixed $hu4.fixed $hu5.fixed $hu6.fixed $hu7.fixed</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false false false false false false false|true true true true true true true true|false false false false false false false false" }
+        - { name: vp, shows: "true true true true true true true true|true true true true true true true true|true true true true true true true true" }
+        - { name: vu, shows: "false false false false false false false false|true true true true true true true true|false false false false false false false false" }
+        - { name: vg, shows: "true true true true true true true true|true true true true true true true true|true true true true true true true true" }
+        - { name: vh, shows: "true true true true true true true|true true true true true true true|true true true true true true true" }
+```
+
+```yaml case
+name: "an extend made as another type has the fixed of its source, or of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><math name="m">y</math><math name="mf" fixed>y</math><math name="mu" fixed="false">y</math><number name="n">2</number><number name="nf" fixed>2</number><number name="nu" fixed="false">2</number><point name="P">(1,2)</point><point name="Pf" fixed>(1,2)</point><point name="Pu" fixed="false">(1,2)</point><list type="math" name="ml">a b</list><list type="math" name="mlf" fixed>a b</list><list type="math" name="mlu" fixed="false">a b</list></setup>
+    <text extend="$m" name="no0"/><math extend="$n" name="no1"/><text extend="$m.value" name="no2"/><text extend="$P.x" name="no3"/><text extend="$ml[1]" name="no4"/><text extend="$mf" name="nf0"/><math extend="$nf" name="nf1"/><text extend="$mf.value" name="nf2"/><text extend="$Pf.x" name="nf3"/><text extend="$mlf[1]" name="nf4"/><text extend="$mu" name="nu0"/><math extend="$nu" name="nu1"/><text extend="$mu.value" name="nu2"/><text extend="$Pu.x" name="nu3"/><text extend="$mlu[1]" name="nu4"/>
+    <p fixed><text extend="$m" name="po0"/><math extend="$n" name="po1"/><text extend="$m.value" name="po2"/><text extend="$P.x" name="po3"/><text extend="$ml[1]" name="po4"/><text extend="$mf" name="pf0"/><math extend="$nf" name="pf1"/><text extend="$mf.value" name="pf2"/><text extend="$Pf.x" name="pf3"/><text extend="$mlf[1]" name="pf4"/><text extend="$mu" name="pu0"/><math extend="$nu" name="pu1"/><text extend="$mu.value" name="pu2"/><text extend="$Pu.x" name="pu3"/><text extend="$mlu[1]" name="pu4"/></p>
+    <p fixed="false"><text extend="$m" name="uo0"/><math extend="$n" name="uo1"/><text extend="$m.value" name="uo2"/><text extend="$P.x" name="uo3"/><text extend="$ml[1]" name="uo4"/><text extend="$mf" name="uf0"/><math extend="$nf" name="uf1"/><text extend="$mf.value" name="uf2"/><text extend="$Pf.x" name="uf3"/><text extend="$mlf[1]" name="uf4"/><text extend="$mu" name="uu0"/><math extend="$nu" name="uu1"/><text extend="$mu.value" name="uu2"/><text extend="$Pu.x" name="uu3"/><text extend="$mlu[1]" name="uu4"/></p>
+    <group fixed><text extend="$m" name="go0"/><math extend="$n" name="go1"/><text extend="$m.value" name="go2"/><text extend="$P.x" name="go3"/><text extend="$ml[1]" name="go4"/><text extend="$mf" name="gf0"/><math extend="$nf" name="gf1"/><text extend="$mf.value" name="gf2"/><text extend="$Pf.x" name="gf3"/><text extend="$mlf[1]" name="gf4"/><text extend="$mu" name="gu0"/><math extend="$nu" name="gu1"/><text extend="$mu.value" name="gu2"/><text extend="$Pu.x" name="gu3"/><text extend="$mlu[1]" name="gu4"/></group>
+    <graph fixed><text extend="$m" name="ho0"/><math extend="$n" name="ho1"/><text extend="$m.value" name="ho2"/><text extend="$P.x" name="ho3"/><text extend="$ml[1]" name="ho4"/><text extend="$mf" name="hf0"/><math extend="$nf" name="hf1"/><text extend="$mf.value" name="hf2"/><text extend="$Pf.x" name="hf3"/><text extend="$mlf[1]" name="hf4"/><text extend="$mu" name="hu0"/><math extend="$nu" name="hu1"/><text extend="$mu.value" name="hu2"/><text extend="$Pu.x" name="hu3"/><text extend="$mlu[1]" name="hu4"/></graph>
+    <p name="vn">$no0.fixed $no1.fixed $no2.fixed $no3.fixed $no4.fixed|$nf0.fixed $nf1.fixed $nf2.fixed $nf3.fixed $nf4.fixed|$nu0.fixed $nu1.fixed $nu2.fixed $nu3.fixed $nu4.fixed</p>
+    <p name="vp">$po0.fixed $po1.fixed $po2.fixed $po3.fixed $po4.fixed|$pf0.fixed $pf1.fixed $pf2.fixed $pf3.fixed $pf4.fixed|$pu0.fixed $pu1.fixed $pu2.fixed $pu3.fixed $pu4.fixed</p>
+    <p name="vu">$uo0.fixed $uo1.fixed $uo2.fixed $uo3.fixed $uo4.fixed|$uf0.fixed $uf1.fixed $uf2.fixed $uf3.fixed $uf4.fixed|$uu0.fixed $uu1.fixed $uu2.fixed $uu3.fixed $uu4.fixed</p>
+    <p name="vg">$go0.fixed $go1.fixed $go2.fixed $go3.fixed $go4.fixed|$gf0.fixed $gf1.fixed $gf2.fixed $gf3.fixed $gf4.fixed|$gu0.fixed $gu1.fixed $gu2.fixed $gu3.fixed $gu4.fixed</p>
+    <p name="vh">$ho0.fixed $ho1.fixed $ho2.fixed $ho3.fixed $ho4.fixed|$hf0.fixed $hf1.fixed $hf2.fixed $hf3.fixed $hf4.fixed|$hu0.fixed $hu1.fixed $hu2.fixed $hu3.fixed $hu4.fixed</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false false false false|true true true true true|false false false false false" }
+        - { name: vp, shows: "true true true true true|true true true true true|true true true true true" }
+        - { name: vu, shows: "false false false false false|true true true true true|false false false false false" }
+        - { name: vg, shows: "true true true true true|true true true true true|true true true true true" }
+        - { name: vh, shows: "true true true true true|true true true true true|true true true true true" }
+```
+
+```yaml case
+name: "an extend of a math, a number, a text, a boolean, a point, a list or an input has the fixLocation of its source, or of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><math name="m">y</math><math name="mf" fixLocation>y</math><math name="mu" fixLocation="false">y</math><number name="n">2</number><number name="nf" fixLocation>2</number><number name="nu" fixLocation="false">2</number><text name="t">hi</text><text name="tf" fixLocation>hi</text><text name="tu" fixLocation="false">hi</text><boolean name="b">true</boolean><boolean name="bf" fixLocation>true</boolean><boolean name="bu" fixLocation="false">true</boolean><point name="P">(1,2)</point><point name="Pf" fixLocation>(1,2)</point><point name="Pu" fixLocation="false">(1,2)</point><list type="math" name="ml">a b</list><list type="math" name="mlf" fixLocation>a b</list><list type="math" name="mlu" fixLocation="false">a b</list><mathInput name="mi"/><mathInput name="mif" fixLocation/><mathInput name="miu" fixLocation="false"/></setup>
+    <math extend="$m" name="no0"/><number extend="$n" name="no1"/><text extend="$t" name="no2"/><boolean extend="$b" name="no3"/><point extend="$P" name="no4"/><list extend="$ml" name="no5"/><mathInput extend="$mi" name="no6"/><math extend="$mf" name="nf0"/><number extend="$nf" name="nf1"/><text extend="$tf" name="nf2"/><boolean extend="$bf" name="nf3"/><point extend="$Pf" name="nf4"/><list extend="$mlf" name="nf5"/><mathInput extend="$mif" name="nf6"/><math extend="$mu" name="nu0"/><number extend="$nu" name="nu1"/><text extend="$tu" name="nu2"/><boolean extend="$bu" name="nu3"/><point extend="$Pu" name="nu4"/><list extend="$mlu" name="nu5"/><mathInput extend="$miu" name="nu6"/>
+    <p fixLocation><math extend="$m" name="po0"/><number extend="$n" name="po1"/><text extend="$t" name="po2"/><boolean extend="$b" name="po3"/><point extend="$P" name="po4"/><list extend="$ml" name="po5"/><mathInput extend="$mi" name="po6"/><math extend="$mf" name="pf0"/><number extend="$nf" name="pf1"/><text extend="$tf" name="pf2"/><boolean extend="$bf" name="pf3"/><point extend="$Pf" name="pf4"/><list extend="$mlf" name="pf5"/><mathInput extend="$mif" name="pf6"/><math extend="$mu" name="pu0"/><number extend="$nu" name="pu1"/><text extend="$tu" name="pu2"/><boolean extend="$bu" name="pu3"/><point extend="$Pu" name="pu4"/><list extend="$mlu" name="pu5"/><mathInput extend="$miu" name="pu6"/></p>
+    <p fixLocation="false"><math extend="$m" name="uo0"/><number extend="$n" name="uo1"/><text extend="$t" name="uo2"/><boolean extend="$b" name="uo3"/><point extend="$P" name="uo4"/><list extend="$ml" name="uo5"/><mathInput extend="$mi" name="uo6"/><math extend="$mf" name="uf0"/><number extend="$nf" name="uf1"/><text extend="$tf" name="uf2"/><boolean extend="$bf" name="uf3"/><point extend="$Pf" name="uf4"/><list extend="$mlf" name="uf5"/><mathInput extend="$mif" name="uf6"/><math extend="$mu" name="uu0"/><number extend="$nu" name="uu1"/><text extend="$tu" name="uu2"/><boolean extend="$bu" name="uu3"/><point extend="$Pu" name="uu4"/><list extend="$mlu" name="uu5"/><mathInput extend="$miu" name="uu6"/></p>
+    <group fixLocation><math extend="$m" name="go0"/><number extend="$n" name="go1"/><text extend="$t" name="go2"/><boolean extend="$b" name="go3"/><point extend="$P" name="go4"/><list extend="$ml" name="go5"/><mathInput extend="$mi" name="go6"/><math extend="$mf" name="gf0"/><number extend="$nf" name="gf1"/><text extend="$tf" name="gf2"/><boolean extend="$bf" name="gf3"/><point extend="$Pf" name="gf4"/><list extend="$mlf" name="gf5"/><mathInput extend="$mif" name="gf6"/><math extend="$mu" name="gu0"/><number extend="$nu" name="gu1"/><text extend="$tu" name="gu2"/><boolean extend="$bu" name="gu3"/><point extend="$Pu" name="gu4"/><list extend="$mlu" name="gu5"/><mathInput extend="$miu" name="gu6"/></group>
+    <graph fixLocation><math extend="$m" name="ho0"/><number extend="$n" name="ho1"/><text extend="$t" name="ho2"/><point extend="$P" name="ho4"/><math extend="$mf" name="hf0"/><number extend="$nf" name="hf1"/><text extend="$tf" name="hf2"/><point extend="$Pf" name="hf4"/><math extend="$mu" name="hu0"/><number extend="$nu" name="hu1"/><text extend="$tu" name="hu2"/><point extend="$Pu" name="hu4"/></graph>
+    <p name="vn">$no0.fixLocation $no1.fixLocation $no2.fixLocation $no3.fixLocation $no4.fixLocation $no5.fixLocation $no6.fixLocation|$nf0.fixLocation $nf1.fixLocation $nf2.fixLocation $nf3.fixLocation $nf4.fixLocation $nf5.fixLocation $nf6.fixLocation|$nu0.fixLocation $nu1.fixLocation $nu2.fixLocation $nu3.fixLocation $nu4.fixLocation $nu5.fixLocation $nu6.fixLocation</p>
+    <p name="vp">$po0.fixLocation $po1.fixLocation $po2.fixLocation $po3.fixLocation $po4.fixLocation $po5.fixLocation $po6.fixLocation|$pf0.fixLocation $pf1.fixLocation $pf2.fixLocation $pf3.fixLocation $pf4.fixLocation $pf5.fixLocation $pf6.fixLocation|$pu0.fixLocation $pu1.fixLocation $pu2.fixLocation $pu3.fixLocation $pu4.fixLocation $pu5.fixLocation $pu6.fixLocation</p>
+    <p name="vu">$uo0.fixLocation $uo1.fixLocation $uo2.fixLocation $uo3.fixLocation $uo4.fixLocation $uo5.fixLocation $uo6.fixLocation|$uf0.fixLocation $uf1.fixLocation $uf2.fixLocation $uf3.fixLocation $uf4.fixLocation $uf5.fixLocation $uf6.fixLocation|$uu0.fixLocation $uu1.fixLocation $uu2.fixLocation $uu3.fixLocation $uu4.fixLocation $uu5.fixLocation $uu6.fixLocation</p>
+    <p name="vg">$go0.fixLocation $go1.fixLocation $go2.fixLocation $go3.fixLocation $go4.fixLocation $go5.fixLocation $go6.fixLocation|$gf0.fixLocation $gf1.fixLocation $gf2.fixLocation $gf3.fixLocation $gf4.fixLocation $gf5.fixLocation $gf6.fixLocation|$gu0.fixLocation $gu1.fixLocation $gu2.fixLocation $gu3.fixLocation $gu4.fixLocation $gu5.fixLocation $gu6.fixLocation</p>
+    <p name="vh">$ho0.fixLocation $ho1.fixLocation $ho2.fixLocation $ho4.fixLocation|$hf0.fixLocation $hf1.fixLocation $hf2.fixLocation $hf4.fixLocation|$hu0.fixLocation $hu1.fixLocation $hu2.fixLocation $hu4.fixLocation</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false false false false false false|true true true true true true true|false false false false false false false" }
+        - { name: vp, shows: "true true true true true true true|true true true true true true true|true true true true true true true" }
+        - { name: vu, shows: "false false false false false false false|true true true true true true true|false false false false false false false" }
+        - { name: vg, shows: "true true true true true true true|true true true true true true true|true true true true true true true" }
+        - { name: vh, shows: "true true true true|true true true true|true true true true" }
+```
+
+```yaml case
+name: "an extend of a property, a list entry or an input's value has the fixLocation of its source, or of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><math name="m">y</math><math name="mf" fixLocation>y</math><math name="mu" fixLocation="false">y</math><number name="n">2</number><number name="nf" fixLocation>2</number><number name="nu" fixLocation="false">2</number><text name="t">hi</text><text name="tf" fixLocation>hi</text><text name="tu" fixLocation="false">hi</text><boolean name="b">true</boolean><boolean name="bf" fixLocation>true</boolean><boolean name="bu" fixLocation="false">true</boolean><point name="P">(1,2)</point><point name="Pf" fixLocation>(1,2)</point><point name="Pu" fixLocation="false">(1,2)</point><list type="math" name="ml">a b</list><list type="math" name="mlf" fixLocation>a b</list><list type="math" name="mlu" fixLocation="false">a b</list><list type="point" name="pl">(1,2) (3,4)</list><list type="point" name="plf" fixLocation>(1,2) (3,4)</list><list type="point" name="plu" fixLocation="false">(1,2) (3,4)</list><mathInput name="mi"/><mathInput name="mif" fixLocation/><mathInput name="miu" fixLocation="false"/></setup>
+    <math extend="$m.value" name="no0"/><number extend="$n.value" name="no1"/><text extend="$t.value" name="no2"/><boolean extend="$b.value" name="no3"/><math extend="$P.x" name="no4"/><math extend="$ml[1]" name="no5"/><point extend="$pl[1]" name="no6"/><math extend="$mi" name="no7"/><math extend="$mf.value" name="nf0"/><number extend="$nf.value" name="nf1"/><text extend="$tf.value" name="nf2"/><boolean extend="$bf.value" name="nf3"/><math extend="$Pf.x" name="nf4"/><math extend="$mlf[1]" name="nf5"/><point extend="$plf[1]" name="nf6"/><math extend="$mif" name="nf7"/><math extend="$mu.value" name="nu0"/><number extend="$nu.value" name="nu1"/><text extend="$tu.value" name="nu2"/><boolean extend="$bu.value" name="nu3"/><math extend="$Pu.x" name="nu4"/><math extend="$mlu[1]" name="nu5"/><point extend="$plu[1]" name="nu6"/><math extend="$miu" name="nu7"/>
+    <p fixLocation><math extend="$m.value" name="po0"/><number extend="$n.value" name="po1"/><text extend="$t.value" name="po2"/><boolean extend="$b.value" name="po3"/><math extend="$P.x" name="po4"/><math extend="$ml[1]" name="po5"/><point extend="$pl[1]" name="po6"/><math extend="$mi" name="po7"/><math extend="$mf.value" name="pf0"/><number extend="$nf.value" name="pf1"/><text extend="$tf.value" name="pf2"/><boolean extend="$bf.value" name="pf3"/><math extend="$Pf.x" name="pf4"/><math extend="$mlf[1]" name="pf5"/><point extend="$plf[1]" name="pf6"/><math extend="$mif" name="pf7"/><math extend="$mu.value" name="pu0"/><number extend="$nu.value" name="pu1"/><text extend="$tu.value" name="pu2"/><boolean extend="$bu.value" name="pu3"/><math extend="$Pu.x" name="pu4"/><math extend="$mlu[1]" name="pu5"/><point extend="$plu[1]" name="pu6"/><math extend="$miu" name="pu7"/></p>
+    <p fixLocation="false"><math extend="$m.value" name="uo0"/><number extend="$n.value" name="uo1"/><text extend="$t.value" name="uo2"/><boolean extend="$b.value" name="uo3"/><math extend="$P.x" name="uo4"/><math extend="$ml[1]" name="uo5"/><point extend="$pl[1]" name="uo6"/><math extend="$mi" name="uo7"/><math extend="$mf.value" name="uf0"/><number extend="$nf.value" name="uf1"/><text extend="$tf.value" name="uf2"/><boolean extend="$bf.value" name="uf3"/><math extend="$Pf.x" name="uf4"/><math extend="$mlf[1]" name="uf5"/><point extend="$plf[1]" name="uf6"/><math extend="$mif" name="uf7"/><math extend="$mu.value" name="uu0"/><number extend="$nu.value" name="uu1"/><text extend="$tu.value" name="uu2"/><boolean extend="$bu.value" name="uu3"/><math extend="$Pu.x" name="uu4"/><math extend="$mlu[1]" name="uu5"/><point extend="$plu[1]" name="uu6"/><math extend="$miu" name="uu7"/></p>
+    <group fixLocation><math extend="$m.value" name="go0"/><number extend="$n.value" name="go1"/><text extend="$t.value" name="go2"/><boolean extend="$b.value" name="go3"/><math extend="$P.x" name="go4"/><math extend="$ml[1]" name="go5"/><point extend="$pl[1]" name="go6"/><math extend="$mi" name="go7"/><math extend="$mf.value" name="gf0"/><number extend="$nf.value" name="gf1"/><text extend="$tf.value" name="gf2"/><boolean extend="$bf.value" name="gf3"/><math extend="$Pf.x" name="gf4"/><math extend="$mlf[1]" name="gf5"/><point extend="$plf[1]" name="gf6"/><math extend="$mif" name="gf7"/><math extend="$mu.value" name="gu0"/><number extend="$nu.value" name="gu1"/><text extend="$tu.value" name="gu2"/><boolean extend="$bu.value" name="gu3"/><math extend="$Pu.x" name="gu4"/><math extend="$mlu[1]" name="gu5"/><point extend="$plu[1]" name="gu6"/><math extend="$miu" name="gu7"/></group>
+    <graph fixLocation><math extend="$m.value" name="ho0"/><number extend="$n.value" name="ho1"/><text extend="$t.value" name="ho2"/><math extend="$P.x" name="ho4"/><math extend="$ml[1]" name="ho5"/><point extend="$pl[1]" name="ho6"/><math extend="$mi" name="ho7"/><math extend="$mf.value" name="hf0"/><number extend="$nf.value" name="hf1"/><text extend="$tf.value" name="hf2"/><math extend="$Pf.x" name="hf4"/><math extend="$mlf[1]" name="hf5"/><point extend="$plf[1]" name="hf6"/><math extend="$mif" name="hf7"/><math extend="$mu.value" name="hu0"/><number extend="$nu.value" name="hu1"/><text extend="$tu.value" name="hu2"/><math extend="$Pu.x" name="hu4"/><math extend="$mlu[1]" name="hu5"/><point extend="$plu[1]" name="hu6"/><math extend="$miu" name="hu7"/></graph>
+    <p name="vn">$no0.fixLocation $no1.fixLocation $no2.fixLocation $no3.fixLocation $no4.fixLocation $no5.fixLocation $no6.fixLocation $no7.fixLocation|$nf0.fixLocation $nf1.fixLocation $nf2.fixLocation $nf3.fixLocation $nf4.fixLocation $nf5.fixLocation $nf6.fixLocation $nf7.fixLocation|$nu0.fixLocation $nu1.fixLocation $nu2.fixLocation $nu3.fixLocation $nu4.fixLocation $nu5.fixLocation $nu6.fixLocation $nu7.fixLocation</p>
+    <p name="vp">$po0.fixLocation $po1.fixLocation $po2.fixLocation $po3.fixLocation $po4.fixLocation $po5.fixLocation $po6.fixLocation $po7.fixLocation|$pf0.fixLocation $pf1.fixLocation $pf2.fixLocation $pf3.fixLocation $pf4.fixLocation $pf5.fixLocation $pf6.fixLocation $pf7.fixLocation|$pu0.fixLocation $pu1.fixLocation $pu2.fixLocation $pu3.fixLocation $pu4.fixLocation $pu5.fixLocation $pu6.fixLocation $pu7.fixLocation</p>
+    <p name="vu">$uo0.fixLocation $uo1.fixLocation $uo2.fixLocation $uo3.fixLocation $uo4.fixLocation $uo5.fixLocation $uo6.fixLocation $uo7.fixLocation|$uf0.fixLocation $uf1.fixLocation $uf2.fixLocation $uf3.fixLocation $uf4.fixLocation $uf5.fixLocation $uf6.fixLocation $uf7.fixLocation|$uu0.fixLocation $uu1.fixLocation $uu2.fixLocation $uu3.fixLocation $uu4.fixLocation $uu5.fixLocation $uu6.fixLocation $uu7.fixLocation</p>
+    <p name="vg">$go0.fixLocation $go1.fixLocation $go2.fixLocation $go3.fixLocation $go4.fixLocation $go5.fixLocation $go6.fixLocation $go7.fixLocation|$gf0.fixLocation $gf1.fixLocation $gf2.fixLocation $gf3.fixLocation $gf4.fixLocation $gf5.fixLocation $gf6.fixLocation $gf7.fixLocation|$gu0.fixLocation $gu1.fixLocation $gu2.fixLocation $gu3.fixLocation $gu4.fixLocation $gu5.fixLocation $gu6.fixLocation $gu7.fixLocation</p>
+    <p name="vh">$ho0.fixLocation $ho1.fixLocation $ho2.fixLocation $ho4.fixLocation $ho5.fixLocation $ho6.fixLocation $ho7.fixLocation|$hf0.fixLocation $hf1.fixLocation $hf2.fixLocation $hf4.fixLocation $hf5.fixLocation $hf6.fixLocation $hf7.fixLocation|$hu0.fixLocation $hu1.fixLocation $hu2.fixLocation $hu4.fixLocation $hu5.fixLocation $hu6.fixLocation $hu7.fixLocation</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false false false false false false false|true true true true true true true true|false false false false false false false false" }
+        - { name: vp, shows: "true true true true true true true true|true true true true true true true true|true true true true true true true true" }
+        - { name: vu, shows: "false false false false false false false false|true true true true true true true true|false false false false false false false false" }
+        - { name: vg, shows: "true true true true true true true true|true true true true true true true true|true true true true true true true true" }
+        - { name: vh, shows: "true true true true true true true|true true true true true true true|true true true true true true true" }
+```
+
+```yaml case
+name: "an extend made as another type has the fixLocation of its source, or of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><math name="m">y</math><math name="mf" fixLocation>y</math><math name="mu" fixLocation="false">y</math><number name="n">2</number><number name="nf" fixLocation>2</number><number name="nu" fixLocation="false">2</number><point name="P">(1,2)</point><point name="Pf" fixLocation>(1,2)</point><point name="Pu" fixLocation="false">(1,2)</point><list type="math" name="ml">a b</list><list type="math" name="mlf" fixLocation>a b</list><list type="math" name="mlu" fixLocation="false">a b</list></setup>
+    <text extend="$m" name="no0"/><math extend="$n" name="no1"/><text extend="$m.value" name="no2"/><text extend="$P.x" name="no3"/><text extend="$ml[1]" name="no4"/><text extend="$mf" name="nf0"/><math extend="$nf" name="nf1"/><text extend="$mf.value" name="nf2"/><text extend="$Pf.x" name="nf3"/><text extend="$mlf[1]" name="nf4"/><text extend="$mu" name="nu0"/><math extend="$nu" name="nu1"/><text extend="$mu.value" name="nu2"/><text extend="$Pu.x" name="nu3"/><text extend="$mlu[1]" name="nu4"/>
+    <p fixLocation><text extend="$m" name="po0"/><math extend="$n" name="po1"/><text extend="$m.value" name="po2"/><text extend="$P.x" name="po3"/><text extend="$ml[1]" name="po4"/><text extend="$mf" name="pf0"/><math extend="$nf" name="pf1"/><text extend="$mf.value" name="pf2"/><text extend="$Pf.x" name="pf3"/><text extend="$mlf[1]" name="pf4"/><text extend="$mu" name="pu0"/><math extend="$nu" name="pu1"/><text extend="$mu.value" name="pu2"/><text extend="$Pu.x" name="pu3"/><text extend="$mlu[1]" name="pu4"/></p>
+    <p fixLocation="false"><text extend="$m" name="uo0"/><math extend="$n" name="uo1"/><text extend="$m.value" name="uo2"/><text extend="$P.x" name="uo3"/><text extend="$ml[1]" name="uo4"/><text extend="$mf" name="uf0"/><math extend="$nf" name="uf1"/><text extend="$mf.value" name="uf2"/><text extend="$Pf.x" name="uf3"/><text extend="$mlf[1]" name="uf4"/><text extend="$mu" name="uu0"/><math extend="$nu" name="uu1"/><text extend="$mu.value" name="uu2"/><text extend="$Pu.x" name="uu3"/><text extend="$mlu[1]" name="uu4"/></p>
+    <group fixLocation><text extend="$m" name="go0"/><math extend="$n" name="go1"/><text extend="$m.value" name="go2"/><text extend="$P.x" name="go3"/><text extend="$ml[1]" name="go4"/><text extend="$mf" name="gf0"/><math extend="$nf" name="gf1"/><text extend="$mf.value" name="gf2"/><text extend="$Pf.x" name="gf3"/><text extend="$mlf[1]" name="gf4"/><text extend="$mu" name="gu0"/><math extend="$nu" name="gu1"/><text extend="$mu.value" name="gu2"/><text extend="$Pu.x" name="gu3"/><text extend="$mlu[1]" name="gu4"/></group>
+    <graph fixLocation><text extend="$m" name="ho0"/><math extend="$n" name="ho1"/><text extend="$m.value" name="ho2"/><text extend="$P.x" name="ho3"/><text extend="$ml[1]" name="ho4"/><text extend="$mf" name="hf0"/><math extend="$nf" name="hf1"/><text extend="$mf.value" name="hf2"/><text extend="$Pf.x" name="hf3"/><text extend="$mlf[1]" name="hf4"/><text extend="$mu" name="hu0"/><math extend="$nu" name="hu1"/><text extend="$mu.value" name="hu2"/><text extend="$Pu.x" name="hu3"/><text extend="$mlu[1]" name="hu4"/></graph>
+    <p name="vn">$no0.fixLocation $no1.fixLocation $no2.fixLocation $no3.fixLocation $no4.fixLocation|$nf0.fixLocation $nf1.fixLocation $nf2.fixLocation $nf3.fixLocation $nf4.fixLocation|$nu0.fixLocation $nu1.fixLocation $nu2.fixLocation $nu3.fixLocation $nu4.fixLocation</p>
+    <p name="vp">$po0.fixLocation $po1.fixLocation $po2.fixLocation $po3.fixLocation $po4.fixLocation|$pf0.fixLocation $pf1.fixLocation $pf2.fixLocation $pf3.fixLocation $pf4.fixLocation|$pu0.fixLocation $pu1.fixLocation $pu2.fixLocation $pu3.fixLocation $pu4.fixLocation</p>
+    <p name="vu">$uo0.fixLocation $uo1.fixLocation $uo2.fixLocation $uo3.fixLocation $uo4.fixLocation|$uf0.fixLocation $uf1.fixLocation $uf2.fixLocation $uf3.fixLocation $uf4.fixLocation|$uu0.fixLocation $uu1.fixLocation $uu2.fixLocation $uu3.fixLocation $uu4.fixLocation</p>
+    <p name="vg">$go0.fixLocation $go1.fixLocation $go2.fixLocation $go3.fixLocation $go4.fixLocation|$gf0.fixLocation $gf1.fixLocation $gf2.fixLocation $gf3.fixLocation $gf4.fixLocation|$gu0.fixLocation $gu1.fixLocation $gu2.fixLocation $gu3.fixLocation $gu4.fixLocation</p>
+    <p name="vh">$ho0.fixLocation $ho1.fixLocation $ho2.fixLocation $ho3.fixLocation $ho4.fixLocation|$hf0.fixLocation $hf1.fixLocation $hf2.fixLocation $hf3.fixLocation $hf4.fixLocation|$hu0.fixLocation $hu1.fixLocation $hu2.fixLocation $hu3.fixLocation $hu4.fixLocation</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false false false false|true true true true true|false false false false false" }
+        - { name: vp, shows: "true true true true true|true true true true true|true true true true true" }
+        - { name: vu, shows: "false false false false false|true true true true true|false false false false false" }
+        - { name: vg, shows: "true true true true true|true true true true true|true true true true true" }
+        - { name: vh, shows: "true true true true true|true true true true true|true true true true true" }
+```
+
+```yaml case
+name: a vector, a math, a text of a coordinate and a text of that math, made by extend from a point fixed by its graph, are fixed
+doenetML: |
+    <graph fixed><point name="P">(1,2)</point></graph>
+    <p><vector extend="$P" name="v"/> <math extend="$P" name="m"/> <text extend="$P.x" name="t"/> <text extend="$m" name="u"/></p>
+    <p name="p">$v.fixed $m.fixed $t.fixed $u.fixed</p>
+expect: { showsOf: [{ name: p, shows: "true true true true" }] }
+```
+
+```yaml case
+name: fixed written on an extend, or on a copy, decides over the paragraph it sits in, and an extend of a math that isn't fixed can write it
+principle: [INHERITANCE-1.5, INHERITANCE-1.7]
+doenetML: |
+    <setup><math name="m">y</math><math name="mf" fixed>y</math></setup>
+    <p fixed><math extend="$m" fixed="false" name="a"/> <math extend="$m.value" fixed="false" name="b"/> <math copy="$mf" fixed="false" name="c"/> <math extend="$m" name="z"/></p>
+    <math extend="$m" fixed name="e"/>
+    <p name="p">$a.fixed $b.fixed $c.fixed|$z.fixed $e.fixed $m.fixed</p>
+expect: { showsOf: [{ name: p, shows: "false false false|true true false" }] }
+```
+
+```yaml case
+name: an extend of a fixed math written fixed="false", and extends of that extend, in a fixed paragraph or not, are all fixed
+doenetML: |
+    <setup><math name="m" fixed>y</math></setup>
+    <math extend="$m" fixed="false" name="c"/> <p fixed><math extend="$c" name="d"/></p> <math extend="$c" name="e"/>
+    <p name="p">$c.fixed $d.fixed $e.fixed</p>
+expect: { showsOf: [{ name: p, shows: "true true true" }] }
+expectedFailures:
+    cells:
+        ref: "#4996"
+        reason: "the extend of the extend that writes false reports false"
+        fails:
+            - 'after the load: p shows'
+    js:
+        ref: "#3204"
+        reason: "the extend that writes false, and the extend of it, report false"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: in a section, its extend or its copy, whatever fixed each writes, an extend of a fixed math is fixed, and one of a math that isn't is fixed only by its section
+principle: INHERITANCE-1.5
+doenetML: |
+    <setup><math name="mf" fixed>y</math><math name="m">y</math></setup>
+    <section name="s"><math extend="$mf" name="i"/><math extend="$m" name="j"/></section>
+    <section extend="$s" fixed="false" name="s2"/>
+    <section copy="$s" fixed="false" name="s3"/>
+    <section extend="$s" fixed name="s4"/>
+    <p name="p">$s.i.fixed $s2.i.fixed $s4.i.fixed|$s.j.fixed $s2.j.fixed $s3.j.fixed $s4.j.fixed</p>
+    <p name="p3">$s3.i.fixed</p>
+expect: { showsOf: [{ name: p, shows: "true true true|false false false true" }, { name: p3, shows: "true" }] }
+expectedFailures:
+    cells:
+        ref: "#4996"
+        reason: "an extend of a fixed math in a section's copy that writes false isn't fixed"
+        fails:
+            - 'after the load: p3 shows'
+```
+
+```yaml case
+name: fixed="false" on a graph doesn't unfix an extend in it of a point fixed by its own graph, and unfixes a copy
+principle: [INHERITANCE-1.7]
+doenetML: |
+    <graph fixed><point name="P">(1,2)</point></graph>
+    <graph fixed="false"><point extend="$P" name="Q"/><point copy="$P" name="R"/></graph>
+    <p name="p">$Q.fixed $R.fixed</p>
+expect: { showsOf: [{ name: p, shows: "true false" }] }
+```
+
+```yaml case
+name: an extend of a point in a fixed group can't be dragged, and the point can, taking the extend along
+principle: INHERITANCE-1.5
+doenetML: |
+    <graph><point name="P">(1,2)</point><group fixed><point extend="$P" name="Q"/></group></graph>
+    <p name="p">$P $Q $Q.fixed $P.fixed</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2) (1, 2) true false" }] }
+steps:
+    - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(1, 2) (1, 2) true false" }] } }
+    - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(3, 4) (3, 4) true false" }] } }
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
@@ -6096,6 +6359,384 @@ expectedFailures:
             - "after step 1 (setBoolean): $oE1.fixed is"
             - "after step 1 (setBoolean): $o2C1.fixed is"
             - "after step 1 (setBoolean): $o2E1.fixed is"
+```
+
+```yaml case
+name: "a copy of a math, a boolean, a point, a list or a list entry, as its own type or another, has the fixed written on its source, false too, and with none that of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><math name="m">y</math><math name="mf" fixed>y</math><math name="mu" fixed="false">y</math><boolean name="b">true</boolean><boolean name="bf" fixed>true</boolean><boolean name="bu" fixed="false">true</boolean><point name="P">(1,2)</point><point name="Pf" fixed>(1,2)</point><point name="Pu" fixed="false">(1,2)</point><list type="math" name="ml">a b</list><list type="math" name="mlf" fixed>a b</list><list type="math" name="mlu" fixed="false">a b</list><list type="point" name="pl">(1,2) (3,4)</list><list type="point" name="plf" fixed>(1,2) (3,4)</list><list type="point" name="plu" fixed="false">(1,2) (3,4)</list><number name="n">2</number><number name="nf" fixed>2</number><number name="nu" fixed="false">2</number></setup>
+    <math copy="$m" name="no0"/><boolean copy="$b" name="no1"/><point copy="$P" name="no2"/><list copy="$ml" name="no3"/><math copy="$ml[1]" name="no4"/><point copy="$pl[1]" name="no5"/><text copy="$m" name="no6"/><math copy="$n" name="no7"/><text copy="$ml[1]" name="no8"/><math copy="$mf" name="nf0"/><boolean copy="$bf" name="nf1"/><point copy="$Pf" name="nf2"/><list copy="$mlf" name="nf3"/><math copy="$mlf[1]" name="nf4"/><point copy="$plf[1]" name="nf5"/><text copy="$mf" name="nf6"/><math copy="$nf" name="nf7"/><text copy="$mlf[1]" name="nf8"/><math copy="$mu" name="nu0"/><boolean copy="$bu" name="nu1"/><point copy="$Pu" name="nu2"/><list copy="$mlu" name="nu3"/><math copy="$mlu[1]" name="nu4"/><point copy="$plu[1]" name="nu5"/><text copy="$mu" name="nu6"/><math copy="$nu" name="nu7"/><text copy="$mlu[1]" name="nu8"/>
+    <p fixed><math copy="$m" name="po0"/><boolean copy="$b" name="po1"/><point copy="$P" name="po2"/><list copy="$ml" name="po3"/><math copy="$ml[1]" name="po4"/><point copy="$pl[1]" name="po5"/><text copy="$m" name="po6"/><math copy="$n" name="po7"/><text copy="$ml[1]" name="po8"/><math copy="$mf" name="pf0"/><boolean copy="$bf" name="pf1"/><point copy="$Pf" name="pf2"/><list copy="$mlf" name="pf3"/><math copy="$mlf[1]" name="pf4"/><point copy="$plf[1]" name="pf5"/><text copy="$mf" name="pf6"/><math copy="$nf" name="pf7"/><text copy="$mlf[1]" name="pf8"/><math copy="$mu" name="pu0"/><boolean copy="$bu" name="pu1"/><point copy="$Pu" name="pu2"/><list copy="$mlu" name="pu3"/><math copy="$mlu[1]" name="pu4"/><point copy="$plu[1]" name="pu5"/><text copy="$mu" name="pu6"/><math copy="$nu" name="pu7"/><text copy="$mlu[1]" name="pu8"/></p>
+    <p fixed="false"><math copy="$m" name="uo0"/><boolean copy="$b" name="uo1"/><point copy="$P" name="uo2"/><list copy="$ml" name="uo3"/><math copy="$ml[1]" name="uo4"/><point copy="$pl[1]" name="uo5"/><text copy="$m" name="uo6"/><math copy="$n" name="uo7"/><text copy="$ml[1]" name="uo8"/><math copy="$mf" name="uf0"/><boolean copy="$bf" name="uf1"/><point copy="$Pf" name="uf2"/><list copy="$mlf" name="uf3"/><math copy="$mlf[1]" name="uf4"/><point copy="$plf[1]" name="uf5"/><text copy="$mf" name="uf6"/><math copy="$nf" name="uf7"/><text copy="$mlf[1]" name="uf8"/><math copy="$mu" name="uu0"/><boolean copy="$bu" name="uu1"/><point copy="$Pu" name="uu2"/><list copy="$mlu" name="uu3"/><math copy="$mlu[1]" name="uu4"/><point copy="$plu[1]" name="uu5"/><text copy="$mu" name="uu6"/><math copy="$nu" name="uu7"/><text copy="$mlu[1]" name="uu8"/></p>
+    <group fixed><math copy="$m" name="go0"/><boolean copy="$b" name="go1"/><point copy="$P" name="go2"/><list copy="$ml" name="go3"/><math copy="$ml[1]" name="go4"/><point copy="$pl[1]" name="go5"/><text copy="$m" name="go6"/><math copy="$n" name="go7"/><text copy="$ml[1]" name="go8"/><math copy="$mf" name="gf0"/><boolean copy="$bf" name="gf1"/><point copy="$Pf" name="gf2"/><list copy="$mlf" name="gf3"/><math copy="$mlf[1]" name="gf4"/><point copy="$plf[1]" name="gf5"/><text copy="$mf" name="gf6"/><math copy="$nf" name="gf7"/><text copy="$mlf[1]" name="gf8"/><math copy="$mu" name="gu0"/><boolean copy="$bu" name="gu1"/><point copy="$Pu" name="gu2"/><list copy="$mlu" name="gu3"/><math copy="$mlu[1]" name="gu4"/><point copy="$plu[1]" name="gu5"/><text copy="$mu" name="gu6"/><math copy="$nu" name="gu7"/><text copy="$mlu[1]" name="gu8"/></group>
+    <graph fixed><math copy="$m" name="ho0"/><point copy="$P" name="ho2"/><math copy="$ml[1]" name="ho4"/><point copy="$pl[1]" name="ho5"/><text copy="$m" name="ho6"/><math copy="$n" name="ho7"/><text copy="$ml[1]" name="ho8"/><math copy="$mf" name="hf0"/><point copy="$Pf" name="hf2"/><math copy="$mlf[1]" name="hf4"/><point copy="$plf[1]" name="hf5"/><text copy="$mf" name="hf6"/><math copy="$nf" name="hf7"/><text copy="$mlf[1]" name="hf8"/><math copy="$mu" name="hu0"/><point copy="$Pu" name="hu2"/><math copy="$mlu[1]" name="hu4"/><point copy="$plu[1]" name="hu5"/><text copy="$mu" name="hu6"/><math copy="$nu" name="hu7"/><text copy="$mlu[1]" name="hu8"/></graph>
+    <p name="vn">$no0.fixed $no1.fixed $no2.fixed $no3.fixed $no4.fixed $no5.fixed $no6.fixed $no7.fixed $no8.fixed|$nf0.fixed $nf1.fixed $nf2.fixed $nf3.fixed $nf4.fixed $nf5.fixed $nf6.fixed $nf7.fixed $nf8.fixed|$nu0.fixed $nu1.fixed $nu2.fixed $nu3.fixed $nu4.fixed $nu5.fixed $nu6.fixed $nu7.fixed $nu8.fixed</p>
+    <p name="vpe">$po4.fixed $po5.fixed $po8.fixed</p>
+    <p name="vp">$po0.fixed $po1.fixed $po2.fixed $po3.fixed $po6.fixed $po7.fixed|$pf0.fixed $pf1.fixed $pf2.fixed $pf3.fixed $pf4.fixed $pf5.fixed $pf6.fixed $pf7.fixed $pf8.fixed|$pu0.fixed $pu1.fixed $pu2.fixed $pu3.fixed $pu4.fixed $pu5.fixed $pu6.fixed $pu7.fixed $pu8.fixed</p>
+    <p name="vu">$uo0.fixed $uo1.fixed $uo2.fixed $uo3.fixed $uo4.fixed $uo5.fixed $uo6.fixed $uo7.fixed $uo8.fixed|$uf0.fixed $uf1.fixed $uf2.fixed $uf3.fixed $uf4.fixed $uf5.fixed $uf6.fixed $uf7.fixed $uf8.fixed|$uu0.fixed $uu1.fixed $uu2.fixed $uu3.fixed $uu4.fixed $uu5.fixed $uu6.fixed $uu7.fixed $uu8.fixed</p>
+    <p name="vge">$go4.fixed $go5.fixed $go8.fixed</p>
+    <p name="vg">$go0.fixed $go1.fixed $go2.fixed $go3.fixed $go6.fixed $go7.fixed|$gf0.fixed $gf1.fixed $gf2.fixed $gf3.fixed $gf4.fixed $gf5.fixed $gf6.fixed $gf7.fixed $gf8.fixed|$gu0.fixed $gu1.fixed $gu2.fixed $gu3.fixed $gu4.fixed $gu5.fixed $gu6.fixed $gu7.fixed $gu8.fixed</p>
+    <p name="vhe">$ho4.fixed $ho5.fixed $ho8.fixed</p>
+    <p name="vh">$ho0.fixed $ho2.fixed $ho6.fixed $ho7.fixed|$hf0.fixed $hf2.fixed $hf4.fixed $hf5.fixed $hf6.fixed $hf7.fixed $hf8.fixed|$hu0.fixed $hu2.fixed $hu4.fixed $hu5.fixed $hu6.fixed $hu7.fixed $hu8.fixed</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false false false false false false false false|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vpe, shows: "true true true" }
+        - { name: vp, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vu, shows: "false false false false false false false false false|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vge, shows: "true true true" }
+        - { name: vg, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vhe, shows: "true true true" }
+        - { name: vh, shows: "true true true true|true true true true true true true|false false false false false false false" }
+expectedFailures:
+    cells:
+        ref: "#4995"
+        reason: "a copy of an entry isn't fixed by where it sits"
+        fails:
+            - 'after the load: vpe shows'
+            - 'after the load: vge shows'
+            - 'after the load: vhe shows'
+```
+
+```yaml case
+name: "a copy of a point as a math or a vector has the fixed written on its source, false too, and with none that of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><point name="P">(1,2)</point><point name="Pf" fixed>(1,2)</point><point name="Pu" fixed="false">(1,2)</point></setup>
+    <math copy="$P" name="no0"/><vector copy="$P" name="no1"/><math copy="$Pf" name="nf0"/><vector copy="$Pf" name="nf1"/><math copy="$Pu" name="nu0"/><vector copy="$Pu" name="nu1"/>
+    <p fixed><math copy="$P" name="po0"/><vector copy="$P" name="po1"/><math copy="$Pf" name="pf0"/><vector copy="$Pf" name="pf1"/><math copy="$Pu" name="pu0"/><vector copy="$Pu" name="pu1"/></p>
+    <p fixed="false"><math copy="$P" name="uo0"/><vector copy="$P" name="uo1"/><math copy="$Pf" name="uf0"/><vector copy="$Pf" name="uf1"/><math copy="$Pu" name="uu0"/><vector copy="$Pu" name="uu1"/></p>
+    <group fixed><math copy="$P" name="go0"/><vector copy="$P" name="go1"/><math copy="$Pf" name="gf0"/><vector copy="$Pf" name="gf1"/><math copy="$Pu" name="gu0"/><vector copy="$Pu" name="gu1"/></group>
+    <graph fixed><math copy="$P" name="ho0"/><vector copy="$P" name="ho1"/><math copy="$Pf" name="hf0"/><vector copy="$Pf" name="hf1"/><math copy="$Pu" name="hu0"/><vector copy="$Pu" name="hu1"/></graph>
+    <p name="vn">$no0.fixed $no1.fixed|$nf0.fixed $nf1.fixed|$nu0.fixed $nu1.fixed</p>
+    <p name="vp">$po0.fixed $po1.fixed|$pf0.fixed $pf1.fixed|$pu0.fixed $pu1.fixed</p>
+    <p name="vu">$uo0.fixed $uo1.fixed|$uf0.fixed $uf1.fixed|$uu0.fixed $uu1.fixed</p>
+    <p name="vg">$go0.fixed $go1.fixed|$gf0.fixed $gf1.fixed|$gu0.fixed $gu1.fixed</p>
+    <p name="vh">$ho0.fixed $ho1.fixed|$hf0.fixed $hf1.fixed|$hu0.fixed $hu1.fixed</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false|true true|false false" }
+        - { name: vp, shows: "true true|true true|false false" }
+        - { name: vu, shows: "false false|true true|false false" }
+        - { name: vg, shows: "true true|true true|false false" }
+        - { name: vh, shows: "true true|true true|false false" }
+expectedFailures:
+    cells:
+        ref: "#5001"
+        reason: "a math or a vector copied from a point is refused"
+        fails:
+            - 'after the load: vn shows'
+            - 'after the load: vp shows'
+            - 'after the load: vu shows'
+            - 'after the load: vg shows'
+            - 'after the load: vh shows'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"no0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"no1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"nf0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"nf1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"nu0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"nu1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"po0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"po1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"pf0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"pf1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"pu0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"pu1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"uo0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"uo1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"uf0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"uf1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"uu0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"uu1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"go0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"go1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"gf0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"gf1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"gu0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"gu1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"ho0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"ho1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"hf0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"hf1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"hu0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"hu1\"/>"'
+```
+
+```yaml case
+name: "a copy of a property takes no fixed from its source, only that of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><math name="m">y</math><math name="mf" fixed>y</math><math name="mu" fixed="false">y</math><point name="P">(1,2)</point><point name="Pf" fixed>(1,2)</point><point name="Pu" fixed="false">(1,2)</point></setup>
+    <math copy="$m.value" name="no0"/><math copy="$P.x" name="no1"/><text copy="$m.value" name="no2"/><math copy="$mf.value" name="nf0"/><math copy="$Pf.x" name="nf1"/><text copy="$mf.value" name="nf2"/><math copy="$mu.value" name="nu0"/><math copy="$Pu.x" name="nu1"/><text copy="$mu.value" name="nu2"/>
+    <p fixed><math copy="$m.value" name="po0"/><math copy="$P.x" name="po1"/><text copy="$m.value" name="po2"/><math copy="$mf.value" name="pf0"/><math copy="$Pf.x" name="pf1"/><text copy="$mf.value" name="pf2"/><math copy="$mu.value" name="pu0"/><math copy="$Pu.x" name="pu1"/><text copy="$mu.value" name="pu2"/></p>
+    <p fixed="false"><math copy="$m.value" name="uo0"/><math copy="$P.x" name="uo1"/><text copy="$m.value" name="uo2"/><math copy="$mf.value" name="uf0"/><math copy="$Pf.x" name="uf1"/><text copy="$mf.value" name="uf2"/><math copy="$mu.value" name="uu0"/><math copy="$Pu.x" name="uu1"/><text copy="$mu.value" name="uu2"/></p>
+    <group fixed><math copy="$m.value" name="go0"/><math copy="$P.x" name="go1"/><text copy="$m.value" name="go2"/><math copy="$mf.value" name="gf0"/><math copy="$Pf.x" name="gf1"/><text copy="$mf.value" name="gf2"/><math copy="$mu.value" name="gu0"/><math copy="$Pu.x" name="gu1"/><text copy="$mu.value" name="gu2"/></group>
+    <graph fixed><math copy="$m.value" name="ho0"/><math copy="$P.x" name="ho1"/><text copy="$m.value" name="ho2"/><math copy="$mf.value" name="hf0"/><math copy="$Pf.x" name="hf1"/><text copy="$mf.value" name="hf2"/><math copy="$mu.value" name="hu0"/><math copy="$Pu.x" name="hu1"/><text copy="$mu.value" name="hu2"/></graph>
+    <p name="vn">$no0.fixed $no1.fixed $no2.fixed|$nu0.fixed $nu1.fixed $nu2.fixed</p>
+    <p name="vn2">$nf0.fixed $nf1.fixed $nf2.fixed</p>
+    <p name="vp">$po0.fixed $po1.fixed $po2.fixed|$pf0.fixed $pf1.fixed $pf2.fixed</p>
+    <p name="vp2">$pu0.fixed $pu1.fixed $pu2.fixed</p>
+    <p name="vu">$uo0.fixed $uo1.fixed $uo2.fixed|$uu0.fixed $uu1.fixed $uu2.fixed</p>
+    <p name="vu2">$uf0.fixed $uf1.fixed $uf2.fixed</p>
+    <p name="vg">$go0.fixed $go1.fixed $go2.fixed|$gf0.fixed $gf1.fixed $gf2.fixed</p>
+    <p name="vg2">$gu0.fixed $gu1.fixed $gu2.fixed</p>
+    <p name="vh">$ho0.fixed $ho1.fixed $ho2.fixed|$hf0.fixed $hf1.fixed $hf2.fixed</p>
+    <p name="vh2">$hu0.fixed $hu1.fixed $hu2.fixed</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false false|false false false" }
+        - { name: vn2, shows: "false false false" }
+        - { name: vp, shows: "true true true|true true true" }
+        - { name: vp2, shows: "true true true" }
+        - { name: vu, shows: "false false false|false false false" }
+        - { name: vu2, shows: "false false false" }
+        - { name: vg, shows: "true true true|true true true" }
+        - { name: vg2, shows: "true true true" }
+        - { name: vh, shows: "true true true|true true true" }
+        - { name: vh2, shows: "true true true" }
+expectedFailures:
+    cells:
+        ref: "#4994"
+        reason: "a copy of a property takes the fixed written on its source"
+        fails:
+            - 'after the load: vn2 shows'
+            - 'after the load: vp2 shows'
+            - 'after the load: vu2 shows'
+            - 'after the load: vg2 shows'
+            - 'after the load: vh2 shows'
+```
+
+```yaml case
+name: "a copy of a math, a boolean, a point, a list or a list entry, as its own type or another, has the fixLocation written on its source, false too, and with none that of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><math name="m">y</math><math name="mf" fixLocation>y</math><math name="mu" fixLocation="false">y</math><boolean name="b">true</boolean><boolean name="bf" fixLocation>true</boolean><boolean name="bu" fixLocation="false">true</boolean><point name="P">(1,2)</point><point name="Pf" fixLocation>(1,2)</point><point name="Pu" fixLocation="false">(1,2)</point><list type="math" name="ml">a b</list><list type="math" name="mlf" fixLocation>a b</list><list type="math" name="mlu" fixLocation="false">a b</list><list type="point" name="pl">(1,2) (3,4)</list><list type="point" name="plf" fixLocation>(1,2) (3,4)</list><list type="point" name="plu" fixLocation="false">(1,2) (3,4)</list><number name="n">2</number><number name="nf" fixLocation>2</number><number name="nu" fixLocation="false">2</number></setup>
+    <math copy="$m" name="no0"/><boolean copy="$b" name="no1"/><point copy="$P" name="no2"/><list copy="$ml" name="no3"/><math copy="$ml[1]" name="no4"/><point copy="$pl[1]" name="no5"/><text copy="$m" name="no6"/><math copy="$n" name="no7"/><text copy="$ml[1]" name="no8"/><math copy="$mf" name="nf0"/><boolean copy="$bf" name="nf1"/><point copy="$Pf" name="nf2"/><list copy="$mlf" name="nf3"/><math copy="$mlf[1]" name="nf4"/><point copy="$plf[1]" name="nf5"/><text copy="$mf" name="nf6"/><math copy="$nf" name="nf7"/><text copy="$mlf[1]" name="nf8"/><math copy="$mu" name="nu0"/><boolean copy="$bu" name="nu1"/><point copy="$Pu" name="nu2"/><list copy="$mlu" name="nu3"/><math copy="$mlu[1]" name="nu4"/><point copy="$plu[1]" name="nu5"/><text copy="$mu" name="nu6"/><math copy="$nu" name="nu7"/><text copy="$mlu[1]" name="nu8"/>
+    <p fixLocation><math copy="$m" name="po0"/><boolean copy="$b" name="po1"/><point copy="$P" name="po2"/><list copy="$ml" name="po3"/><math copy="$ml[1]" name="po4"/><point copy="$pl[1]" name="po5"/><text copy="$m" name="po6"/><math copy="$n" name="po7"/><text copy="$ml[1]" name="po8"/><math copy="$mf" name="pf0"/><boolean copy="$bf" name="pf1"/><point copy="$Pf" name="pf2"/><list copy="$mlf" name="pf3"/><math copy="$mlf[1]" name="pf4"/><point copy="$plf[1]" name="pf5"/><text copy="$mf" name="pf6"/><math copy="$nf" name="pf7"/><text copy="$mlf[1]" name="pf8"/><math copy="$mu" name="pu0"/><boolean copy="$bu" name="pu1"/><point copy="$Pu" name="pu2"/><list copy="$mlu" name="pu3"/><math copy="$mlu[1]" name="pu4"/><point copy="$plu[1]" name="pu5"/><text copy="$mu" name="pu6"/><math copy="$nu" name="pu7"/><text copy="$mlu[1]" name="pu8"/></p>
+    <p fixLocation="false"><math copy="$m" name="uo0"/><boolean copy="$b" name="uo1"/><point copy="$P" name="uo2"/><list copy="$ml" name="uo3"/><math copy="$ml[1]" name="uo4"/><point copy="$pl[1]" name="uo5"/><text copy="$m" name="uo6"/><math copy="$n" name="uo7"/><text copy="$ml[1]" name="uo8"/><math copy="$mf" name="uf0"/><boolean copy="$bf" name="uf1"/><point copy="$Pf" name="uf2"/><list copy="$mlf" name="uf3"/><math copy="$mlf[1]" name="uf4"/><point copy="$plf[1]" name="uf5"/><text copy="$mf" name="uf6"/><math copy="$nf" name="uf7"/><text copy="$mlf[1]" name="uf8"/><math copy="$mu" name="uu0"/><boolean copy="$bu" name="uu1"/><point copy="$Pu" name="uu2"/><list copy="$mlu" name="uu3"/><math copy="$mlu[1]" name="uu4"/><point copy="$plu[1]" name="uu5"/><text copy="$mu" name="uu6"/><math copy="$nu" name="uu7"/><text copy="$mlu[1]" name="uu8"/></p>
+    <group fixLocation><math copy="$m" name="go0"/><boolean copy="$b" name="go1"/><point copy="$P" name="go2"/><list copy="$ml" name="go3"/><math copy="$ml[1]" name="go4"/><point copy="$pl[1]" name="go5"/><text copy="$m" name="go6"/><math copy="$n" name="go7"/><text copy="$ml[1]" name="go8"/><math copy="$mf" name="gf0"/><boolean copy="$bf" name="gf1"/><point copy="$Pf" name="gf2"/><list copy="$mlf" name="gf3"/><math copy="$mlf[1]" name="gf4"/><point copy="$plf[1]" name="gf5"/><text copy="$mf" name="gf6"/><math copy="$nf" name="gf7"/><text copy="$mlf[1]" name="gf8"/><math copy="$mu" name="gu0"/><boolean copy="$bu" name="gu1"/><point copy="$Pu" name="gu2"/><list copy="$mlu" name="gu3"/><math copy="$mlu[1]" name="gu4"/><point copy="$plu[1]" name="gu5"/><text copy="$mu" name="gu6"/><math copy="$nu" name="gu7"/><text copy="$mlu[1]" name="gu8"/></group>
+    <graph fixLocation><math copy="$m" name="ho0"/><point copy="$P" name="ho2"/><math copy="$ml[1]" name="ho4"/><point copy="$pl[1]" name="ho5"/><text copy="$m" name="ho6"/><math copy="$n" name="ho7"/><text copy="$ml[1]" name="ho8"/><math copy="$mf" name="hf0"/><point copy="$Pf" name="hf2"/><math copy="$mlf[1]" name="hf4"/><point copy="$plf[1]" name="hf5"/><text copy="$mf" name="hf6"/><math copy="$nf" name="hf7"/><text copy="$mlf[1]" name="hf8"/><math copy="$mu" name="hu0"/><point copy="$Pu" name="hu2"/><math copy="$mlu[1]" name="hu4"/><point copy="$plu[1]" name="hu5"/><text copy="$mu" name="hu6"/><math copy="$nu" name="hu7"/><text copy="$mlu[1]" name="hu8"/></graph>
+    <p name="vn">$no0.fixLocation $no1.fixLocation $no2.fixLocation $no3.fixLocation $no4.fixLocation $no5.fixLocation $no6.fixLocation $no7.fixLocation $no8.fixLocation|$nf0.fixLocation $nf1.fixLocation $nf2.fixLocation $nf3.fixLocation $nf4.fixLocation $nf5.fixLocation $nf6.fixLocation $nf7.fixLocation $nf8.fixLocation|$nu0.fixLocation $nu1.fixLocation $nu2.fixLocation $nu3.fixLocation $nu4.fixLocation $nu5.fixLocation $nu6.fixLocation $nu7.fixLocation $nu8.fixLocation</p>
+    <p name="vpe">$po4.fixLocation $po5.fixLocation $po8.fixLocation</p>
+    <p name="vp">$po0.fixLocation $po1.fixLocation $po2.fixLocation $po3.fixLocation $po6.fixLocation $po7.fixLocation|$pf0.fixLocation $pf1.fixLocation $pf2.fixLocation $pf3.fixLocation $pf4.fixLocation $pf5.fixLocation $pf6.fixLocation $pf7.fixLocation $pf8.fixLocation|$pu0.fixLocation $pu1.fixLocation $pu2.fixLocation $pu3.fixLocation $pu4.fixLocation $pu5.fixLocation $pu6.fixLocation $pu7.fixLocation $pu8.fixLocation</p>
+    <p name="vu">$uo0.fixLocation $uo1.fixLocation $uo2.fixLocation $uo3.fixLocation $uo4.fixLocation $uo5.fixLocation $uo6.fixLocation $uo7.fixLocation $uo8.fixLocation|$uf0.fixLocation $uf1.fixLocation $uf2.fixLocation $uf3.fixLocation $uf4.fixLocation $uf5.fixLocation $uf6.fixLocation $uf7.fixLocation $uf8.fixLocation|$uu0.fixLocation $uu1.fixLocation $uu2.fixLocation $uu3.fixLocation $uu4.fixLocation $uu5.fixLocation $uu6.fixLocation $uu7.fixLocation $uu8.fixLocation</p>
+    <p name="vge">$go4.fixLocation $go5.fixLocation $go8.fixLocation</p>
+    <p name="vg">$go0.fixLocation $go1.fixLocation $go2.fixLocation $go3.fixLocation $go6.fixLocation $go7.fixLocation|$gf0.fixLocation $gf1.fixLocation $gf2.fixLocation $gf3.fixLocation $gf4.fixLocation $gf5.fixLocation $gf6.fixLocation $gf7.fixLocation $gf8.fixLocation|$gu0.fixLocation $gu1.fixLocation $gu2.fixLocation $gu3.fixLocation $gu4.fixLocation $gu5.fixLocation $gu6.fixLocation $gu7.fixLocation $gu8.fixLocation</p>
+    <p name="vhe">$ho4.fixLocation $ho5.fixLocation $ho8.fixLocation</p>
+    <p name="vh">$ho0.fixLocation $ho2.fixLocation $ho6.fixLocation $ho7.fixLocation|$hf0.fixLocation $hf2.fixLocation $hf4.fixLocation $hf5.fixLocation $hf6.fixLocation $hf7.fixLocation $hf8.fixLocation|$hu0.fixLocation $hu2.fixLocation $hu4.fixLocation $hu5.fixLocation $hu6.fixLocation $hu7.fixLocation $hu8.fixLocation</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false false false false false false false false|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vpe, shows: "true true true" }
+        - { name: vp, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vu, shows: "false false false false false false false false false|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vge, shows: "true true true" }
+        - { name: vg, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
+        - { name: vhe, shows: "true true true" }
+        - { name: vh, shows: "true true true true|true true true true true true true|false false false false false false false" }
+expectedFailures:
+    cells:
+        ref: "#4995"
+        reason: "a copy of an entry isn't fixed in place by where it sits"
+        fails:
+            - 'after the load: vpe shows'
+            - 'after the load: vge shows'
+            - 'after the load: vhe shows'
+```
+
+```yaml case
+name: "a copy of a point as a math or a vector has the fixLocation written on its source, false too, and with none that of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><point name="P">(1,2)</point><point name="Pf" fixLocation>(1,2)</point><point name="Pu" fixLocation="false">(1,2)</point></setup>
+    <math copy="$P" name="no0"/><vector copy="$P" name="no1"/><math copy="$Pf" name="nf0"/><vector copy="$Pf" name="nf1"/><math copy="$Pu" name="nu0"/><vector copy="$Pu" name="nu1"/>
+    <p fixLocation><math copy="$P" name="po0"/><vector copy="$P" name="po1"/><math copy="$Pf" name="pf0"/><vector copy="$Pf" name="pf1"/><math copy="$Pu" name="pu0"/><vector copy="$Pu" name="pu1"/></p>
+    <p fixLocation="false"><math copy="$P" name="uo0"/><vector copy="$P" name="uo1"/><math copy="$Pf" name="uf0"/><vector copy="$Pf" name="uf1"/><math copy="$Pu" name="uu0"/><vector copy="$Pu" name="uu1"/></p>
+    <group fixLocation><math copy="$P" name="go0"/><vector copy="$P" name="go1"/><math copy="$Pf" name="gf0"/><vector copy="$Pf" name="gf1"/><math copy="$Pu" name="gu0"/><vector copy="$Pu" name="gu1"/></group>
+    <graph fixLocation><math copy="$P" name="ho0"/><vector copy="$P" name="ho1"/><math copy="$Pf" name="hf0"/><vector copy="$Pf" name="hf1"/><math copy="$Pu" name="hu0"/><vector copy="$Pu" name="hu1"/></graph>
+    <p name="vn">$no0.fixLocation $no1.fixLocation|$nf0.fixLocation $nf1.fixLocation|$nu0.fixLocation $nu1.fixLocation</p>
+    <p name="vp">$po0.fixLocation $po1.fixLocation|$pf0.fixLocation $pf1.fixLocation|$pu0.fixLocation $pu1.fixLocation</p>
+    <p name="vu">$uo0.fixLocation $uo1.fixLocation|$uf0.fixLocation $uf1.fixLocation|$uu0.fixLocation $uu1.fixLocation</p>
+    <p name="vg">$go0.fixLocation $go1.fixLocation|$gf0.fixLocation $gf1.fixLocation|$gu0.fixLocation $gu1.fixLocation</p>
+    <p name="vh">$ho0.fixLocation $ho1.fixLocation|$hf0.fixLocation $hf1.fixLocation|$hu0.fixLocation $hu1.fixLocation</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false|true true|false false" }
+        - { name: vp, shows: "true true|true true|false false" }
+        - { name: vu, shows: "false false|true true|false false" }
+        - { name: vg, shows: "true true|true true|false false" }
+        - { name: vh, shows: "true true|true true|false false" }
+expectedFailures:
+    cells:
+        ref: "#5001"
+        reason: "a math or a vector copied from a point is refused"
+        fails:
+            - 'after the load: vn shows'
+            - 'after the load: vp shows'
+            - 'after the load: vu shows'
+            - 'after the load: vg shows'
+            - 'after the load: vh shows'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"no0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"no1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"nf0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"nf1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"nu0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"nu1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"po0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"po1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"pf0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"pf1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"pu0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"pu1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"uo0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"uo1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"uf0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"uf1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"uu0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"uu1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"go0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"go1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"gf0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"gf1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"gu0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"gu1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"ho0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"ho1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"hf0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"hf1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"hu0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"hu1\"/>"'
+```
+
+```yaml case
+name: "a copy of a property takes no fixLocation from its source, only that of the paragraph, group or graph it sits in"
+doenetML: |
+    <setup><math name="m">y</math><math name="mf" fixLocation>y</math><math name="mu" fixLocation="false">y</math><point name="P">(1,2)</point><point name="Pf" fixLocation>(1,2)</point><point name="Pu" fixLocation="false">(1,2)</point></setup>
+    <math copy="$m.value" name="no0"/><math copy="$P.x" name="no1"/><text copy="$m.value" name="no2"/><math copy="$mf.value" name="nf0"/><math copy="$Pf.x" name="nf1"/><text copy="$mf.value" name="nf2"/><math copy="$mu.value" name="nu0"/><math copy="$Pu.x" name="nu1"/><text copy="$mu.value" name="nu2"/>
+    <p fixLocation><math copy="$m.value" name="po0"/><math copy="$P.x" name="po1"/><text copy="$m.value" name="po2"/><math copy="$mf.value" name="pf0"/><math copy="$Pf.x" name="pf1"/><text copy="$mf.value" name="pf2"/><math copy="$mu.value" name="pu0"/><math copy="$Pu.x" name="pu1"/><text copy="$mu.value" name="pu2"/></p>
+    <p fixLocation="false"><math copy="$m.value" name="uo0"/><math copy="$P.x" name="uo1"/><text copy="$m.value" name="uo2"/><math copy="$mf.value" name="uf0"/><math copy="$Pf.x" name="uf1"/><text copy="$mf.value" name="uf2"/><math copy="$mu.value" name="uu0"/><math copy="$Pu.x" name="uu1"/><text copy="$mu.value" name="uu2"/></p>
+    <group fixLocation><math copy="$m.value" name="go0"/><math copy="$P.x" name="go1"/><text copy="$m.value" name="go2"/><math copy="$mf.value" name="gf0"/><math copy="$Pf.x" name="gf1"/><text copy="$mf.value" name="gf2"/><math copy="$mu.value" name="gu0"/><math copy="$Pu.x" name="gu1"/><text copy="$mu.value" name="gu2"/></group>
+    <graph fixLocation><math copy="$m.value" name="ho0"/><math copy="$P.x" name="ho1"/><text copy="$m.value" name="ho2"/><math copy="$mf.value" name="hf0"/><math copy="$Pf.x" name="hf1"/><text copy="$mf.value" name="hf2"/><math copy="$mu.value" name="hu0"/><math copy="$Pu.x" name="hu1"/><text copy="$mu.value" name="hu2"/></graph>
+    <p name="vn">$no0.fixLocation $no1.fixLocation $no2.fixLocation|$nu0.fixLocation $nu1.fixLocation $nu2.fixLocation</p>
+    <p name="vn2">$nf0.fixLocation $nf1.fixLocation $nf2.fixLocation</p>
+    <p name="vp">$po0.fixLocation $po1.fixLocation $po2.fixLocation|$pf0.fixLocation $pf1.fixLocation $pf2.fixLocation</p>
+    <p name="vp2">$pu0.fixLocation $pu1.fixLocation $pu2.fixLocation</p>
+    <p name="vu">$uo0.fixLocation $uo1.fixLocation $uo2.fixLocation|$uu0.fixLocation $uu1.fixLocation $uu2.fixLocation</p>
+    <p name="vu2">$uf0.fixLocation $uf1.fixLocation $uf2.fixLocation</p>
+    <p name="vg">$go0.fixLocation $go1.fixLocation $go2.fixLocation|$gf0.fixLocation $gf1.fixLocation $gf2.fixLocation</p>
+    <p name="vg2">$gu0.fixLocation $gu1.fixLocation $gu2.fixLocation</p>
+    <p name="vh">$ho0.fixLocation $ho1.fixLocation $ho2.fixLocation|$hf0.fixLocation $hf1.fixLocation $hf2.fixLocation</p>
+    <p name="vh2">$hu0.fixLocation $hu1.fixLocation $hu2.fixLocation</p>
+expect:
+    showsOf:
+        - { name: vn, shows: "false false false|false false false" }
+        - { name: vn2, shows: "false false false" }
+        - { name: vp, shows: "true true true|true true true" }
+        - { name: vp2, shows: "true true true" }
+        - { name: vu, shows: "false false false|false false false" }
+        - { name: vu2, shows: "false false false" }
+        - { name: vg, shows: "true true true|true true true" }
+        - { name: vg2, shows: "true true true" }
+        - { name: vh, shows: "true true true|true true true" }
+        - { name: vh2, shows: "true true true" }
+expectedFailures:
+    cells:
+        ref: "#4994"
+        reason: "a copy of a property takes the fixLocation written on its source"
+        fails:
+            - 'after the load: vn2 shows'
+            - 'after the load: vp2 shows'
+            - 'after the load: vu2 shows'
+            - 'after the load: vg2 shows'
+            - 'after the load: vh2 shows'
+```
+
+```yaml case
+name: a copy of a text or a math made by extend from a point fixed only by its graph has its value and isn't fixed, and one written fixed on the way is
+principle: COPIES-2.1
+doenetML: |
+    <graph fixed><point name="P">(1,2)</point></graph>
+    <p><math extend="$P" name="m"/> <text extend="$m" name="u"/> <text extend="$m" fixed name="f"/></p>
+    <p name="v"><text copy="$u" name="w"/> <math copy="$m" name="x"/> <text copy="$f" name="g"/></p>
+    <p name="p">$w.fixed $x.fixed $g.fixed</p>
+expect: { showsOf: [{ name: v, shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 )" }, { name: p, shows: "false false true" }] }
+expectedFailures:
+    cells:
+        ref: "#5003, #5002"
+        reason: "the copies are fixed, though only the source's graph is, and the texts are empty"
+        fails:
+            - 'after the load: v shows'
+            - 'after the load: p shows'
+    js:
+        ref: "#5003"
+        reason: "the copies are fixed, though only the source's graph is"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a copy follows the reference in its source's fixed, over its paragraph's, not a change to the source, nor what fixes the source from outside
+principle: [COPIES-1.4, COPIES-2.1, ATTRIBUTES-2.4]
+doenetML: |
+    <booleanInput name="bi"/> <booleanInput name="bi2" prefill="true"/> <booleanInput name="bf" bindValueTo="$m5.fixed"/>
+    <setup><math name="m" fixed="$bi" fixLocation="$bi">x</math><math name="m2" fixed="$bi2">x</math><math name="m4" fixed="false">x</math><math name="m5" fixed>x</math><math extend="$m5" name="r5"/></setup>
+    <p fixed><math name="m3">x</math> <math copy="$m" name="d"/> <math copy="$m4" name="d4"/></p> <p fixed="false"><math copy="$m2" name="d2"/></p>
+    <p><math copy="$m" name="c"/> <math copy="$m2" name="c2"/> <math copy="$m3" name="c3"/> <math copy="$r5" name="c5"/></p>
+    <p name="p">$m.fixed $c.fixed $d.fixed|$m.fixLocation $c.fixLocation|$m2.fixed $c2.fixed $d2.fixed</p>
+    <p name="q">$c3.fixed $d4.fixed|$m5.fixed $c5.fixed</p>
+    <p name="r">$r5.fixed</p>
+expect: { showsOf: [{ name: p, shows: "false false false|false false|true true true" }, { name: q, shows: "false false|true true" }, { name: r, shows: "true" }] }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "true true true|true true|true true true" }] } }
+    - { do: setBoolean, name: bi2, value: false, expect: { showsOf: [{ name: p, shows: "true true true|true true|false false false" }] } }
+    - { do: setBoolean, name: bf, value: false, expect: { showsOf: [{ name: p, shows: "true true true|true true|false false false" }, { name: q, shows: "false false|false true" }, { name: r, shows: "false" }] } }
+expectedFailures:
+    cells:
+        ref: "#5000"
+        reason: "the extend stays fixed when its source is unfixed"
+        fails:
+            - 'after step 3 (setBoolean): r shows'
+```
+
+```yaml case
+name: a copy of a property or a list's entry isn't fixed by the paragraph its source sits in, and one of an entry follows the fixed written on the list
+principle: COPIES-1.5
+doenetML: |
+    <p fixed><math name="m">x</math> <point name="P">(1,2)</point> <list type="math" name="ml">a b</list> <sequence name="s" length="2"/></p>
+    <booleanInput name="bi"/> <list type="math" name="l" fixed="$bi">a b</list>
+    <p><math copy="$m.value" name="a"/> <math copy="$P.x" name="b"/> <math copy="$ml[1]" name="c"/> <number copy="$s[1]" name="d"/> <math copy="$l[1]" name="e"/></p>
+    <p name="p">$a.fixed $b.fixed|$e.fixed</p>
+    <p name="q">$c.fixed $d.fixed</p>
+expect: { showsOf: [{ name: p, shows: "false false|false" }, { name: q, shows: "false false" }] }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "false false|true" }, { name: q, shows: "false false" }] } }
+expectedFailures:
+    cells:
+        ref: "#4995, #3803"
+        reason: "a copy of an entry is fixed by the paragraph the list sits in, and so is one of a sequence's entry"
+        fails:
+            - 'after the load: q shows'
+            - 'after step 1 (setBoolean): q shows'
+```
+
+```yaml case
+name: a copy made after the reader changes its source's fixed or fixLocation doesn't take the change, through a reload
+principle: COPIES-1.2
+doenetML: |
+    <booleanInput name="bf" bindValueTo="$m.fixed"/> <booleanInput name="bl" bindValueTo="$P.fixLocation"/> <booleanInput name="show"/>
+    <math name="m">x</math> <graph><point name="P">(1,2)</point></graph>
+    <section name="w"><conditionalContent condition="$show"><graph><point copy="$P" name="Q"/></graph><p><math copy="$m" name="c"/> $c.fixed $Q.fixLocation</p></conditionalContent></section>
+    <section name="w2"><conditionalContent condition="$show"><p><math copyWithState="$m" name="cs"/> $cs.fixed</p></conditionalContent></section>
+    <p name="p">$m.fixed $P.fixLocation</p>
+expect: { showsOf: [{ name: p, shows: "false false" }] }
+steps:
+    - { do: setBoolean, name: bf, value: true, expect: { showsOf: [{ name: p, shows: "true false" }] } }
+    - { do: setBoolean, name: bl, value: true, expect: { showsOf: [{ name: p, shows: "true true" }] } }
+    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "true true" }, { name: w, shows: "[graph: point] x false false" }, { name: w2, shows: "x true" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "true true" }, { name: w, shows: "[graph: point] x false false" }, { name: w2, shows: "x true" }] } }
+expectedFailures:
+    js:
+        ref: "#3243"
+        reason: "the copyWithState doesn't have the reader's change to fixed"
+        fails:
+            - 'after step 3 (setBoolean): w2 shows'
+            - 'after step 4 (reload): w2 shows'
 ```
 
 ---

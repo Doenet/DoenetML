@@ -3297,6 +3297,65 @@ expectedFailures:
             - 'after step 2 (reload): unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
 ```
 
+```yaml case
+name: a list input bound to an extend of a list with entries of its own writes each entry and refuses another count, and one with none takes any count, as its source does
+doenetML: |
+    <mathInput name="mi" list>$e</mathInput> <mathInput name="mi2" list>$e2</mathInput>
+    <p name="p"><list name="l" type="math">1 2</list>|<list name="e" extend="$l">3 4</list>|<list name="l2" type="math">1 2</list>|<list name="e2" extend="$l2"/></p>
+expect: { showsOf: [{ name: p, shows: "1, 2|1, 2, 3, 4|1, 2|1, 2" }] }
+steps:
+    - { do: typeMath, name: mi, value: "5,6,7,8", expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8|1, 2|1, 2" }] } }
+    - { do: typeMath, name: mi, value: "1,2,3", expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8|1, 2|1, 2" }] } }
+    - { do: typeMath, name: mi2, value: "5,6,7", expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8|5, 6, 7|5, 6, 7" }] } }
+expectedFailures:
+    cells:
+        ref: "#4973"
+        reason: "the source's entries keep their values"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 3 (typeMath): p shows'
+```
+
+```yaml case
+name: an updateValue of an extend of a list with entries of its own writes each entry, its source's too
+doenetML: |
+    <updateValue name="u4" target="$e" newValue="5,6,7,8"/>
+    <p name="p"><list name="l" type="math">1 2</list>|<list name="e" extend="$l">3 4</list></p>
+expect: { showsOf: [{ name: p, shows: "1, 2|1, 2, 3, 4" }] }
+steps:
+    - { do: click, name: u4, expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8" }] } }
+expectedFailures:
+    cells:
+        ref: "#4973"
+        reason: "the source's entries keep their values"
+        fails:
+            - 'after step 1 (click): p shows'
+```
+
+```yaml case
+name: an updateValue written with another count than an extend of a list with entries of its own has is an error at load
+doenetML: |
+    <p name="b"><updateValue name="u3" target="$e" newValue="1,2,3"/></p>
+    <p name="p"><list name="l" type="math">1 2</list>|<list name="e" extend="$l">3 4</list></p>
+expect:
+    showsOf: [{ name: b, shows: "⟦⟧" }, { name: p, shows: "1, 2|1, 2, 3, 4" }]
+    diagnostics: [{ level: error, marks: '<updateValue name="u3" target="$e" newValue="1,2,3"/>', quotes: ["$e"] }]
+expectedFailures:
+    cells:
+        ref: "#4112"
+        reason: "no error at load, and the button is made"
+        fails:
+            - 'after the load: b shows'
+            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$e\" newValue=\"1,2,3\"/>"'
+    js:
+        ref: "#4112"
+        reason: "no error at load, and the button is made"
+        fails:
+            - 'after the load: b shows'
+            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$e\" newValue=\"1,2,3\"/>"'
+```
+
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares
 
 **Rule.** A `<callAction target="$x" actionName="…">` runs the named action of `x`, as clicking

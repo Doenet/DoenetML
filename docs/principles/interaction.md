@@ -728,6 +728,28 @@ expectedFailures:
             - "after step 6 (typeMath): p shows"
 ```
 
+```yaml case
+name: an entry of a list of numbers written as a text or read from a text input refuses a letter typed into an input bound to it, and passes a number
+doenetML: |
+    <textInput name="ti" prefill="3"/> <mathInput name="mi" bindValueTo="$l[1]"/> <mathInput name="mi2" bindValueTo="$k[1]"/>
+    <p name="p">$ti|<list name="l" type="number">$ti 2</list></p>
+    <p name="q"><list name="k" type="number"><text name="t">4</text> 2</list>|$t</p>
+expect: { showsOf: [{ name: p, shows: "3|3, 2" }, { name: q, shows: "4, 2|4" }] }
+steps:
+    - { do: typeMath, name: mi, value: "x", expect: { showsOf: [{ name: p, shows: "3|3, 2" }] } }
+    - { do: typeMath, name: mi, value: "8", expect: { showsOf: [{ name: p, shows: "8|8, 2" }, { name: q, shows: "4, 2|4" }] } }
+    - { do: typeMath, name: mi2, value: "x", expect: { showsOf: [{ name: q, shows: "4, 2|4" }] } }
+    - { do: typeMath, name: mi2, value: "9", expect: { showsOf: [{ name: p, shows: "8|8, 2" }, { name: q, shows: "9, 2|9" }] } }
+expectedFailures:
+    cells:
+        ref: "#4452"
+        reason: "a number typed changes nothing"
+        fails:
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 4 (typeMath): p shows'
+            - 'after step 4 (typeMath): q shows'
+```
+
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
 
 **Rule.** An input the reader types into, a `<textInput>` or a `<mathInput>`, has two values. Its
