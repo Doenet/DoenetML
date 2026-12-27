@@ -3490,7 +3490,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: n shows'
             - 'after the load: q shows'
-            - 'after the load: t shows'
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
@@ -3577,19 +3576,10 @@ expectedFailures:
         reason: "an extend of a collect, a substitute or a split is refused, and a reference to a split shows nothing"
         fails:
             - 'after the load: pk2 shows'
-            - 'after the load: pu2 shows'
-            - 'after the load: pt2 shows'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" name=\"k2\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" hide=\"false\" styleNumber=\"2\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$k2\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" name=\"u2\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" hide=\"false\" styleNumber=\"2\"/>"'
-            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\"/>"'
-            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\" name=\"t2\"/>"'
-            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\" hide=\"false\" styleNumber=\"2\"/>"'
-            - 'after the load: unexpected error cells-banned at "<split copy=\"$t2\"/>"'
 ```
 
 ```yaml case
@@ -3684,15 +3674,6 @@ expect:
         - { level: error, marks: '<selectFromSequence extend="$f" exclude="4"/>', quotes: [exclude, "$f"], code: doenet-e0056 }
         - { level: error, marks: '<shuffle extend="$h" type="math"/>', quotes: [type, "$h"], code: doenet-e0056 }
         - { level: error, marks: '<conditionalContent extend="$c" condition="true"/>', quotes: [condition, "$c"], code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#4985"
-        reason: "a selectFromSequence takes the attribute, and the error for a shuffle's type marks the attribute, not the extend"
-        fails:
-            - 'after the load: pf shows'
-            - 'after the load: no error at "<selectFromSequence extend=\"$f\" from=\"1\"/>"'
-            - 'after the load: no error at "<shuffle extend=\"$h\" type=\"math\"/>"'
-            - 'after the load: unexpected error doenet-e0056 at "type=\"math\""'
 ```
 
 ```yaml case
@@ -3722,18 +3703,9 @@ expectedFailures:
         ref: "#4985, #4755"
         reason: "an extend of a collect is refused, a sort and a sortIndices take the attribute, and the error for their type marks the attribute"
         fails:
-            - 'after the load: po shows'
-            - 'after the load: psi shows'
             - 'after the load: no error at "<collect extend=\"$k\" maxNumber=\"1\"/>"'
-            - 'after the load: no error at "<sort extend=\"$o\" sortByProp=\"text\"/>"'
-            - 'after the load: no error at "<sort extend=\"$o\" type=\"text\"/>"'
-            - 'after the load: no error at "<sortIndices extend=\"$si\" sortByProp=\"text\"/>"'
-            - 'after the load: no error at "<sortIndices extend=\"$si\" sortByComponent=\"1\"/>"'
-            - 'after the load: no error at "<sortIndices extend=\"$si\" sortVectorsBy=\"magnitude\"/>"'
-            - 'after the load: no error at "<sortIndices extend=\"$si\" type=\"text\"/>"'
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"pk\"><collect name=\"k\" componentType=\"text\" from=\"$g\"/>|<collect extend=\"$k\" componentType=\"number\"/>|<collect extend=\"$k\" from=\"$h\"/>|<collect extend=\"$k\" maxNumber=\"1\"/></p>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" maxNumber=\"1\"/>"'
-            - 'after the load: unexpected error doenet-e0056 at "type=\"text\""'
 ```
 
 ```yaml case
@@ -3758,27 +3730,6 @@ expect:
         - { level: error, marks: '<substitute extend="$u" replacement="c"/>', quotes: [replacement, "$u"], code: doenet-e0056 }
         - { level: error, marks: '<substitute extend="$u" type="math"/>', quotes: [type, "$u"], code: doenet-e0056 }
         - { level: error, marks: '<split extend="$t" splitBy="character"/>', quotes: [splitBy, "$t"], code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#4985, #4754, #4932"
-        reason: "a sequence takes the attribute, and an extend of a substitute or a split is refused"
-        fails:
-            - 'after the load: pn shows'
-            - 'after the load: no error at "<sequence extend=\"$n\" from=\"2\"/>"'
-            - 'after the load: no error at "<sequence extend=\"$n\" to=\"5\"/>"'
-            - 'after the load: no error at "<sequence extend=\"$n\" step=\"2\"/>"'
-            - 'after the load: no error at "<sequence extend=\"$n\" length=\"2\"/>"'
-            - 'after the load: no error at "<sequence extend=\"$n\" exclude=\"2\"/>"'
-            - 'after the load: no error at "<sequence extend=\"$n\" type=\"letters\"/>"'
-            - 'after the load: no error at "<substitute extend=\"$u\" match=\"c\"/>"'
-            - 'after the load: no error at "<substitute extend=\"$u\" replacement=\"c\"/>"'
-            - 'after the load: no error at "<substitute extend=\"$u\" type=\"math\"/>"'
-            - 'after the load: no error at "<split extend=\"$t\" splitBy=\"character\"/>"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence extend=\"$n\" type=\"letters\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" match=\"c\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" replacement=\"c\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" type=\"math\"/>"'
-            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\" splitBy=\"character\"/>"'
 ```
 
 ```yaml case
@@ -3818,28 +3769,12 @@ expectedFailures:
         ref: "#4985"
         reason: "an attribute that decides the content is applied, with no error"
         fails:
-            - 'after the load: prn shows'
-            - 'after the load: ppn shows'
             - 'after the load: psr shows'
-            - 'after the load: psp shows'
             - 'after the load: psm shows'
-            - 'after the load: no error at "<selectRandomNumbers extend=\"$rn\" numToSelect=\"2\"/>"'
-            - 'after the load: no error at "<selectRandomNumbers extend=\"$rn\" from=\"1\"/>"'
-            - 'after the load: no error at "<selectRandomNumbers extend=\"$rn\" type=\"uniform\"/>"'
-            - 'after the load: no error at "<selectPrimeNumbers extend=\"$pn\" numToSelect=\"2\"/>"'
-            - 'after the load: no error at "<selectPrimeNumbers extend=\"$pn\" to=\"7\"/>"'
-            - 'after the load: no error at "<selectPrimeNumbers extend=\"$pn\" withReplacement=\"true\"/>"'
-            - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" numSamples=\"3\"/>"'
-            - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" type=\"gaussian\"/>"'
-            - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" to=\"5\"/>"'
             - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" variantDeterminesSeed=\"true\"/>"'
-            - 'after the load: no error at "<samplePrimeNumbers extend=\"$sp\" numSamples=\"3\"/>"'
-            - 'after the load: no error at "<samplePrimeNumbers extend=\"$sp\" from=\"2\"/>"'
-            - 'after the load: no error at "<samplePrimeNumbers extend=\"$sp\" exclude=\"5\"/>"'
             - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" numInCategories=\"1 1\"/>"'
             - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" numDraws=\"2\"/>"'
             - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" type=\"hypergeometric\"/>"'
-            - 'after the load: unexpected error cells-choice-domain at "<selectPrimeNumbers extend=\"$pn\" numToSelect=\"2\"/>"'
 ```
 
 ```yaml case
@@ -3860,7 +3795,6 @@ expectedFailures:
         ref: "#4987, #4985"
         reason: "only the repeat's first problem is reported, and the sampler takes its attributes"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no error at "<repeat extend=\"$r\" for=\"3\" valueName=\"w\"><text>b</text></repeat>"'
             - 'after the load: no error at "<sampleRandomNumbers extend=\"$s\" numSamples=\"3\" mean=\"5\"/>"'
 ```
@@ -3923,12 +3857,8 @@ expectedFailures:
         ref: "#4986"
         reason: "children in an extend of a shuffle, a sort, a sortIndices or an intersection are added to the source's, with no error"
         fails:
-            - 'after the load: ph shows'
-            - 'after the load: po shows'
             - 'after the load: psi shows'
             - 'after the load: gi shows'
-            - 'after the load: no error at "<shuffle extend=\"$h\"><text>b</text></shuffle>"'
-            - 'after the load: no error at "<sort extend=\"$o\"><number>0</number></sort>"'
             - 'after the load: no error at "<sortIndices extend=\"$si\"><number>0</number></sortIndices>"'
             - 'after the load: no error at "<intersection extend=\"$i\">$l3</intersection>"'
             - 'after the load: unexpected warning doenet-w0055 at "<intersection extend=\"$i\">$l3</intersection>"'
@@ -3959,21 +3889,13 @@ expectedFailures:
         reason: "an iteration picked by a value is refused"
         fails:
             - 'after the load: pr shows'
-            - 'after the load: no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after the load: unexpected error cells-unsupported at "$r[$n]"'
-            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 1 (click): pr shows'
-            - 'after step 1 (click): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 1 (click): unexpected error cells-unsupported at "$r[$n]"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 2 (reload): pr shows'
-            - 'after step 2 (reload): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "$r[$n]"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 3 (click): pr shows'
-            - 'after step 3 (click): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 3 (click): unexpected error cells-unsupported at "$r[$n]"'
-            - 'after step 3 (click): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
 ```
 
 ```yaml case
@@ -4044,6 +3966,7 @@ expectedFailures:
             - 'after step 2 (reload): pd shows'
             - 'after step 3 (choose): pd shows'
             - 'after step 4 (choose): pd shows'
+            - "after the load: pd shows \"＿ \", expected \"＿ ＿\""
 ```
 
 ```yaml case
@@ -4083,7 +4006,7 @@ expectedFailures:
             - 'after the load: no error at "<option extend=\"$o\"/>"'
             - 'after the load: no error at "$o"'
             - 'after the load: unexpected error doenet-e0002 at "<else extend=\"$e\"/>"'
-            - 'after the load: unexpected error doenet-w0104 at "$o"'
+            - "after the load: unexpected error doenet-e0104 at \"$o\""
 ```
 
 ```yaml case

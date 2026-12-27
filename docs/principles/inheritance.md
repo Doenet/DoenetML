@@ -5417,11 +5417,6 @@ doenetML: |
     <p name="p">$c.fixed $d.fixed $e.fixed</p>
 expect: { showsOf: [{ name: p, shows: "true true true" }] }
 expectedFailures:
-    cells:
-        ref: "#4996"
-        reason: "the extend of the extend that writes false reports false"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#3204"
         reason: "the extend that writes false, and the extend of it, report false"
@@ -6594,12 +6589,6 @@ doenetML: |
     <p name="p">$w.fixed $x.fixed $g.fixed</p>
 expect: { showsOf: [{ name: v, shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 )" }, { name: p, shows: "false false true" }] }
 expectedFailures:
-    cells:
-        ref: "#5003, #5002"
-        reason: "the copies are fixed, though only the source's graph is, and the texts are empty"
-        fails:
-            - 'after the load: v shows'
-            - 'after the load: p shows'
     js:
         ref: "#5003"
         reason: "the copies are fixed, though only the source's graph is"
@@ -6628,7 +6617,7 @@ expectedFailures:
         ref: "#5000"
         reason: "the extend stays fixed when its source is unfixed"
         fails:
-            - 'after step 3 (setBoolean): r shows'
+            - "after step 3 (setBoolean): q shows \"false false|false false\", expected \"false false|false true\""
 ```
 
 ```yaml case

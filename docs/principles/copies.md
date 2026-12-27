@@ -3868,9 +3868,9 @@ expectedFailures:
         reason: "a collect of annotations is refused"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"annotation\""'
             - 'after the load: unexpected error cells-not-indexable at "$c[1].text"'
             - 'after the load: unexpected error cells-not-indexable at "$c[2].text"'
+            - "after the load: unexpected error doenet-w0073 at \"componentType=\\\"annotation\\\"\""
 ```
 
 ```yaml case
@@ -3888,15 +3888,6 @@ expect:
 steps:
     - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "7, 2|1, 2, 3, 4|1, 2, 3, 4|1, 2" }, { name: q, shows: "4 4|1|1|1|1" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "7, 2|1, 2, 3, 4|1, 2, 3, 4|1, 2" }, { name: q, shows: "4 4|1|1|1|1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4438"
-        reason: "the copies' entries follow the source's"
-        fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): q shows'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): q shows'
 ```
 
 ```yaml case
@@ -3951,7 +3942,6 @@ expectedFailures:
             - 'after the load: r shows'
             - 'after the load: s shows'
             - 'after the load: unexpected error cells-unsupported-attribute at "copy=\"$cv\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"b\""'
             - 'after the load: unexpected error cells-unsupported at "<curve name=\"e\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><vector>(3,4)</vector> $v</bezierControls></curve>"'
             - 'after the load: unexpected error cells-unsupported at "<curve name=\"f\" through=\"(0,0) (2,2)\"><bezierControls><vector>(3,4)</vector> $v</bezierControls></curve>"'
             - 'after the load: unexpected error cells-unsupported at "<curve name=\"g\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><math>(7,8)</math></bezierControls></curve>"'
@@ -3975,7 +3965,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no warning at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"b\""'
             - 'after the load: unexpected error cells-unsupported at "<curve name=\"g\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls></curve>"'
 ```
 
@@ -3986,12 +3975,6 @@ doenetML: |
     <choiceInput name="b" copy="$a"><choice>c</choice></choiceInput>
     <p name="p">$b.choiceTexts</p>
 expect: { showsOf: [{ name: p, shows: "a, b, c" }] }
-expectedFailures:
-    cells:
-        ref: "#4426"
-        reason: "the source's choices are left out"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -4847,15 +4830,6 @@ expect:
         - { level: error, marks: '<sequence extend="$s[1]"/>', quotes: [<sequence>, "$s[1]"], code: doenet-e0071 }
         - { level: error, marks: '<sequence copy="$P.xs[2]"/>', quotes: [<sequence>, "$P.xs[2]"], code: doenet-e0071 }
         - { level: error, marks: '<sampleRandomNumbers extend="$rs[$k]"/>', quotes: [<sampleRandomNumbers>, "$rs[$k]"], code: doenet-e0071 }
-expectedFailures:
-    cells:
-        ref: "#3811, #3794"
-        reason: "an iteration picked by a value is refused, with an error of its own"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<sequence extend=\"$rs[$k]\" to=\"5\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$rs[$k]\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$rs[$k]\" to=\"5\"/>"'
 ```
 
 ```yaml case
@@ -4874,7 +4848,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no warning at "<sequence extend=\"$rs[$n]\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$rs[$n]\"/>"'
 ```
 
 ```yaml case
@@ -4894,7 +4867,7 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no info at "<sequence extend=\"$rs[$n]\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$rs[$n]\"/>"'
+            - "after the load: unexpected error doenet-e0065 at \"<sequence extend=\\\"$rs[$n]\\\"/>\""
 ```
 
 ```yaml case

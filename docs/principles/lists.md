@@ -7685,16 +7685,6 @@ expect:
     diagnostics:
         - { level: warning, marks: $b, code: doenet-w0203 }
         - { level: warning, marks: $b, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#5008"
-        reason: "the boolean counts as 1 with no warning among maths or numbers, and is refused among texts"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'after the load: no warning at "$b"'
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"text\">$b, 2</list>"'
 ```
 
 ```yaml case
@@ -8292,17 +8282,6 @@ steps:
       expect:
           showsOf: [{ name: p, shows: "1, 2, 6|a, b, 7|1, 2, ＿|a, b, L" }, { name: q, shows: "(1, 2), ＿" }]
           diagnostics: [{ level: warning, marks: "$b", code: doenet-w0203 }, { level: warning, marks: "$b", code: doenet-w0203 }]
-expectedFailures:
-    cells:
-        ref: "#4971, #4541"
-        reason: "a boolean in the list of points makes it an arity error"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: no warning at "$b"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$b</list>"'
-            - 'after step 1 (typeText): q shows'
-            - 'after step 1 (typeText): no warning at "$b"'
-            - 'after step 1 (typeText): unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$b</list>"'
 ```
 
 ```yaml case
@@ -8747,13 +8726,6 @@ expect:
         - { name: w, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
         - { name: cr, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
         - { name: wr, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
-expectedFailures:
-    cells:
-        ref: "#4972"
-        reason: "the entries written in the copy are left out"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: cr shows'
 ```
 
 ```yaml case
@@ -8820,10 +8792,6 @@ expectedFailures:
         ref: "#4971, #4972"
         reason: "an interval is (NaN, ＿) with no warning, and what is written in the copy is left out"
         fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
             - 'after the load: no warning at "<list type=\"point\" copy=\"$l\"><interval>(7,8)</interval></list>"'
             - 'after the load: no warning at "<list type=\"point\">$l <interval>(7,8)</interval></list>"'
             - 'after the load: no warning at "<list type=\"point\" copy=\"$l\">$rInterval</list>"'
@@ -8858,12 +8826,6 @@ expect:
         - { level: warning, marks: '$rM', code: doenet-w0203 }
         - { level: warning, marks: '$rIon', code: doenet-w0203 }
 expectedFailures:
-    cells:
-        ref: "#4972"
-        reason: "the entries written in the copy are left out"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: cr shows'
     js:
         ref: "#3263"
         reason: "a line, an m or an ion is an error at the list"
@@ -8899,13 +8861,6 @@ expect:
         - { name: w, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
         - { name: cr, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
         - { name: wr, shows: "(1, 2), (5, 6), (3, 4), (5, 6)" }
-expectedFailures:
-    cells:
-        ref: "#4972"
-        reason: "the entries written in the copy are left out"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: cr shows'
 ```
 
 ```yaml case
@@ -8972,10 +8927,6 @@ expectedFailures:
         ref: "#4971, #4972"
         reason: "an interval is (NaN, ＿) with no warning, and what is written in the copy is left out"
         fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
             - 'after the load: no warning at "<list type=\"vector\" copy=\"$l\"><interval>(7,8)</interval></list>"'
             - 'after the load: no warning at "<list type=\"vector\">$l <interval>(7,8)</interval></list>"'
             - 'after the load: no warning at "<list type=\"vector\" copy=\"$l\">$rInterval</list>"'
@@ -9010,12 +8961,6 @@ expect:
         - { level: warning, marks: '$rM', code: doenet-w0203 }
         - { level: warning, marks: '$rIon', code: doenet-w0203 }
 expectedFailures:
-    cells:
-        ref: "#4972"
-        reason: "the entries written in the copy are left out"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: cr shows'
     js:
         ref: "#3263"
         reason: "a line, an m or an ion is an error at the list"
@@ -9601,16 +9546,12 @@ expectedFailures:
         fails:
             - 'after the load: c shows'
             - 'after the load: a shows'
-            - 'after the load: cr shows'
-            - 'after the load: ar shows'
             - 'after the load: c2 shows'
             - 'after the load: a2 shows'
             - 'after the load: cr2 shows'
             - 'after the load: ar2 shows'
             - 'after the load: unexpected error doenet-e0076 at "<tupleList copy=\"$l\"><line equation=\"y=x\"/> <function>x</function></tupleList>"'
             - 'after the load: unexpected error doenet-e0076 at "<tupleList><line equation=\"y=x\"/> <function>x</function></tupleList>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tupleList copy=\"$l\">$rLine, $rFunction</tupleList>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tupleList>$rLine, $rFunction</tupleList>"'
             - 'after the load: unexpected error cells-no-default-prop at "<tupleList copy=\"$l\"><ion symbol=\"Na\" charge=\"1\"/></tupleList>"'
             - 'after the load: unexpected error cells-no-default-prop at "<tupleList><ion symbol=\"Na\" charge=\"1\"/></tupleList>"'
             - 'after the load: unexpected error cells-no-default-prop at "<tupleList copy=\"$l\">$rIon</tupleList>"'
@@ -11470,7 +11411,8 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unsupported at "<sort name=\"s2\">$l2</sort>"'
+            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"e9\\\" extend=\\\"$s2[1]\\\"/>\""
+            - "after the load: unexpected error cells-no-entry at \"$s2[2]\""
 ```
 
 ```yaml case

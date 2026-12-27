@@ -138,6 +138,10 @@ Confirmed fixed since pass 21: interaction "an entry equal to the value…"; sub
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
 
+## Pass 26 (8875b9c6c1)
+
+Green: principles 21713/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0 (batched), clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #5007, with stream 6's fixes for the two regressions its cases exposed (9edeb977d1 for 9905df262c, fa5a51f470 for 19ae23c479). 35 stale markers cleared. Six cases #5007 added (copies ×2, inheritance, lists, references ×2) are re-recorded for cells-exit. What they record are cells gaps, unowned: w0073 at `componentType="annotation"`; e0065 at `<sequence extend="$rs[$n]"/>`; a copy's fixed after a setBoolean; cells-arity-mismatch and cells-no-entry for a point from a sort's entry; e0104 at a bare reference to an extended option. No net harness change.
+
 ## Pass 25 (1f39d5bd44)
 
 Green: principles 21283/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0 (batched), clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #4963 (copies) and #4962 (chart specs), merged by stream 6. 25 stale markers cleared (most of #4963's copies drifts). Seven cases new to this branch (copies.md ×5 from #4963, chart.md ×2 from #4962) had markers written against main's core and are re-recorded for cells-exit. What they record are cells gaps on the new cases, unowned: a collect made by extending another (`<collect extend="$A.c"/>`) is cells-bad-collect; a module attribute on a copyWithState (`<module copyWithState="$c1" k="2"/>`) is e0070 and its names don't resolve; e0105 at `$n`; chart showLegend and axis labels. The harness change since pass 24 is stream 6's visibility fix (37061c2b7a).

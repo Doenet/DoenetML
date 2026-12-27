@@ -711,14 +711,6 @@ steps:
     - { do: typeMath, name: mi, value: "8", expect: { showsOf: [{ name: p, shows: "8|8, 2" }, { name: q, shows: "4, 2|4" }] } }
     - { do: typeMath, name: mi2, value: "x", expect: { showsOf: [{ name: q, shows: "4, 2|4" }] } }
     - { do: typeMath, name: mi2, value: "9", expect: { showsOf: [{ name: p, shows: "8|8, 2" }, { name: q, shows: "9, 2|9" }] } }
-expectedFailures:
-    cells:
-        ref: "#4452"
-        reason: "a number typed changes nothing"
-        fails:
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 4 (typeMath): q shows'
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value

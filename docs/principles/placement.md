@@ -523,10 +523,8 @@ expectedFailures:
         reason: "the attribute in another letter case is undeclared, the undeclared one is no error, and the message has the name without its $"
         fails:
             - 'after the load: sg shows'
-            - 'after the load: sh shows'
             - 'after the load: no error at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
             - 'after the load: no error at "<module extend=\"$m\" name=\"g\" Item=\"c\"/>"'
-            - 'after the load: no error at "displayDigits=\"3\""'
             - 'after the load: unexpected error doenet-e0060 at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
             - 'after the load: unexpected error doenet-e0004 at "Item=\"c\""'
     js:
