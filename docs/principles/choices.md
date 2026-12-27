@@ -7413,8 +7413,10 @@ doenetML: |
 expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
 steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
-    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 5, expect: { variant: 2, showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, variant: 6, expect: { variant: 3, showsOf: [{ name: p, shows: "«c»" }] } }
 ```
 
 ```yaml case
@@ -7425,8 +7427,10 @@ doenetML: |
 expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
 steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
-    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 5, expect: { variant: 2, showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, variant: 6, expect: { variant: 3, showsOf: [{ name: p, shows: "«c»" }] } }
 ```
 
 ```yaml case
@@ -7821,11 +7825,11 @@ name: a select with numToSelect 0 whose options name variants is in error, and a
 doenetML: |
     <p name="z">|<select name="z1" numToSelect="0"><option selectForVariants="a">p</option><option selectForVariants="b c">q</option></select>|</p>
     <p name="p"><select>u v w</select></p>
-expect: { variantNames: [a, b, c], diagnostics: &err [{ level: error, marks: '<select name="z1" numToSelect="0"><option selectForVariants="a">p</option><option selectForVariants="b c">q</option></select>' }], showsOf: [{ name: p, shows: "«a»" }] }
+expect: { variantNames: [a, b, c], diagnostics: &err [{ level: error, marks: '<select name="z1" numToSelect="0"><option selectForVariants="a">p</option><option selectForVariants="b c">q</option></select>' }], showsOf: [{ name: z, shows: "|⟦e0032⟧|" }, { name: p, shows: "«a»" }] }
 steps:
-    - { do: load, variant: 2, expect: { diagnostics: *err, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
-    - { do: load, variant: 3, expect: { diagnostics: *err, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }] } }
-    - { do: load, variant: 4, expect: { diagnostics: *err, variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 2, expect: { diagnostics: *err, showsOf: [{ name: z, shows: "|⟦e0032⟧|" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, variant: 3, expect: { diagnostics: *err, showsOf: [{ name: z, shows: "|⟦e0032⟧|" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }] } }
+    - { do: load, variant: 4, expect: { diagnostics: *err, variant: 1, showsOf: [{ name: z, shows: "|⟦e0032⟧|" }, { name: p, shows: "«a»" }] } }
 ```
 
 ```yaml case
@@ -8033,18 +8037,18 @@ expectedFailures:
 name: a problem and extends of the two problems a select picks each show one of their own variants, the same in every load of a variant
 variants: [1, 2, 3, 4, 5, 6]
 doenetML: |
-    <problem name="p0"><title>N</title><variantControl numVariants="2"/><p>Number: <selectFromSequence name="n" to="10"/> <boolean>$n >= 1 and $n &lt;= 10</boolean></p></problem>
+    <problem name="p0"><title>Number</title><variantControl numVariants="2"/><p>Number: <selectFromSequence name="n" to="10"/> <boolean>$n >= 1 and $n &lt;= 10</boolean></p></problem>
     <setup><select name="s" numToSelect="2" withReplacement>
-      <option><problem name="problem"><title>W</title><variantControl numVariants="3"/><p>Word: <select type="text" name="w">angry bad churlish</select> <boolean><indexOf type="text" target="$w">bad angry churlish</indexOf> >= 1</boolean></p></problem></option>
-      <option><problem name="problem"><title>N</title><variantControl numVariants="2"/><p>Number: <selectFromSequence name="n" to="10"/> <boolean>$n >= 1 and $n &lt;= 10</boolean></p></problem></option>
+      <option><problem name="problem"><title>Word</title><variantControl numVariants="3"/><p>Word: <select type="text" name="w">angry bad churlish</select> <boolean><indexOf type="text" target="$w">bad angry churlish</indexOf> >= 1</boolean></p></problem></option>
+      <option><problem name="problem"><title>Number</title><variantControl numVariants="2"/><p>Number: <selectFromSequence name="n" to="10"/> <boolean>$n >= 1 and $n &lt;= 10</boolean></p></problem></option>
     </select></setup>
     <problem extend="$s[1].problem" name="p1"/>
     <problem extend="$s[2].problem" name="p2"/>
 expect:
     numVariants: 50
-    showsOf: [{ name: p0, shows: "«x» true" }, { name: p1, shows: "«y» true" }, { name: p2, shows: "«z» true" }]
+    showsOf: [{ name: p0, shows: "NumberNumber: «x» true" }, { name: p1, shows: "«t»«t»: «y» true" }, { name: p2, shows: "«u»«u»: «z» true" }]
 steps:
-    - { do: load, expect: { showsOf: [{ name: p0, shows: "«x» true" }, { name: p1, shows: "«y» true" }, { name: p2, shows: "«z» true" }] } }
+    - { do: load, expect: { showsOf: [{ name: p0, shows: "NumberNumber: «x» true" }, { name: p1, shows: "«t»«t»: «y» true" }, { name: p2, shows: "«u»«u»: «z» true" }] } }
 expectedFailures:
     cells:
         ref: "#3894"
