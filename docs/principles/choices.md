@@ -7581,10 +7581,11 @@ expectedFailures:
 
 ```yaml case
 name: a reference in one attribute is an error there, and the others are followed
-doenetML: <number name="m">3</number><variantControl numVariants="$m" variantNames="x y" variantsToExclude="y"/><selectFromSequence to="1000"/>
-expect: { numVariants: 99, variant: x, diagnostics: [{ level: error, marks: 'numVariants="$m"' }] }
+doenetML: <number name="m">3</number><variantControl numVariants="$m" variantsToExclude="b"/><selectFromSequence to="1000"/>
+expect: { numVariants: 99, variant: a, diagnostics: [{ level: error, marks: 'numVariants="$m"' }] }
 steps:
     - { do: load, variant: 2, expect: { variant: c, diagnostics: [{ level: error, marks: 'numVariants="$m"' }] } }
+    - { do: load, variant: 2, doenetML: '<text name="v">x</text><variantControl numVariants="3" variantNames="x y z" variantsToInclude="$v" variantsToExclude="y"/><selectFromSequence to="1000"/>', expect: { variantNames: [x, z], variant: z, diagnostics: [{ level: error, marks: 'variantsToInclude="$v"' }] } }
     - { do: load, doenetML: '<text name="v">x</text><text name="w">y</text><variantControl numVariants="3" variantNames="$v $w" variantsToInclude="$v"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantNames="$v $w"' }, { level: error, marks: 'variantsToInclude="$v"' }] } }
     - { do: load, doenetML: '<boolean name="b">false</boolean><variantControl numVariants="3" uniqueVariants="$b" variantsToInclude="a c"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'uniqueVariants="$b"' }] } }
     # uniqueVariants is read as not written, true: no more variants than combinations
