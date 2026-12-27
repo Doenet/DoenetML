@@ -334,6 +334,25 @@ steps:
 
 ```yaml case
 principle: CHOICES-2.11
+name: an aside or a proof with a variantControl has its variants, with their names when it is the whole document
+doenetML: <aside><variantControl numVariants="2" variantNames="cat dog"/><p name="p"><selectFromSequence to="1000"/></p></aside>
+expect: { variantNames: [cat, dog], showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 2, expect: { variant: dog, showsOf: [{ name: p, shows: "«≠a»" }] } }
+    - { do: load, variant: 2, doenetML: '<proof><variantControl numVariants="2" variantNames="cat dog"/><p name="p"><selectFromSequence to="1000"/></p></proof>', expect: { variantNames: [cat, dog], variant: dog } }
+expectedFailures:
+    cells:
+        ref: "#5050"
+        reason: "the variantControl is ignored: there are 100 variants, from a, not cat and dog"
+        fails:
+            - "after the load: the variants are named"
+            - 'after step 1 (load): variant "b" is loaded'
+            - "after step 2 (load): the variants are named"
+            - 'after step 2 (load): variant "b" is loaded'
+```
+
+```yaml case
+principle: CHOICES-2.11
 name: two problems of two variants each give the document four, all different
 doenetML: |
     <problem name="A"><variantControl numVariants="2"/><p name="p"><selectFromSequence name="s" from="1" to="1000"/></p></problem>

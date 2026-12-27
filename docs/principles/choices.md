@@ -8003,8 +8003,8 @@ section's variants can rely on what each of them is, wherever the section is use
 **Related.** CHOICES-1.6, CHOICES-1.7, CHOICES-2.10.
 
 **Status.** Holds on the JavaScript core. Known violations: #3894 (the cells core refuses an extend of
-what a select picks); and the cells core ignores a `<variantControl>` in an `<aside>` or a `<proof>`,
-which has no issue yet. What `<variantControl>` itself does is in
+what a select picks); and #5050 (the cells core ignores a `<variantControl>` in an `<aside>` or a
+`<proof>`). What `<variantControl>` itself does is in
 [its own page](../tags/variantControl.md).
 
 **Cases.**
