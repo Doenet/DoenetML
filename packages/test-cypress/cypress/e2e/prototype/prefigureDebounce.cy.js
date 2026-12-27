@@ -20,8 +20,6 @@ import {
     waitPastDebounceWindow,
 } from "../../support/prefigure";
 
-const OLDER_RESPONSE_DELAY_MS = 1800;
-
 describe(
     "Prototype PreFigure debounce guards",
     { tags: ["@group3"] },
@@ -54,23 +52,30 @@ describe(
             waitPastDebounceWindow();
             expectBuildRequestCount(requestTracker, 1);
 
+            holdDebouncedBuilds();
             // The original sent eight `movePoint`s with `callAction1`,
             // which the prototype has none of: here P is dragged on the
             // JSXGraph board the PreFigure graph extends, which moves it
             // as rapidly.
             dragInGraph("#g", [0, 0], [3.5, 3.5]);
 
-            cy.wait(REQUEST_SETTLE_BUFFER_MS + 400);
+            cy.get("#Px").should("have.text", "3.5");
+            cy.wait(REQUEST_SETTLE_BUFFER_MS);
             expectBuildRequestCount(requestTracker, 1);
 
+            cy.tick(PREFIGURE_BUILD_DEBOUNCE_MS);
             waitForBuildRequestCount(requestTracker, 2);
         });
 
         it("renders only the latest build when an older response arrives later", () => {
+            let sendOlderResponse;
+            const olderResponseReleased = new Promise((resolve) => {
+                sendOlderResponse = resolve;
+            });
             requestTracker = installPrefigureBuildIntercept((requestNumber) => {
                 if (requestNumber === 1) {
                     return {
-                        delay: OLDER_RESPONSE_DELAY_MS,
+                        sendAfter: olderResponseReleased,
                         svg: `<svg xmlns=\"http://www.w3.org/2000/svg\"><text>older-response</text></svg>`,
                     };
                 }
@@ -90,8 +95,9 @@ describe(
             waitForBuildRequestCount(requestTracker, 2);
 
             cy.get("#prefig").should("contain.text", "latest-response");
-            // the older response would arrive in this time
-            cy.wait(OLDER_RESPONSE_DELAY_MS);
+            cy.then(() => sendOlderResponse());
+            // time for the older response to arrive and be drawn, if it were
+            cy.wait(1000);
             cy.get("#prefig").should("contain.text", "latest-response");
             cy.get("#prefig").should("not.contain.text", "older-response");
         });
