@@ -26,12 +26,12 @@ With unique variants, two variants never draw the same, so `«≠a»` in another
 
 ## How many variants
 
-### variantControl.num-variants: `numVariants` is how many variants there are, 100 unless written
+### variantControl.num-variants: `numVariants` is how many variants there are, 100 unless it or `variantNames` is written
 
 **Statement.** `numVariants="5"` gives a document five variants, or as many as there are combinations
 of its selections, when those are fewer (CHOICES-2.10): `numVariants="10"` for a letter from `x` to
-`z` gives three. With no `numVariants`, or no `<variantControl>`, it is 100, except where the variants
-are named: then CHOICES-2.10 says how many there are.
+`z` gives three. With no `numVariants`, or no `<variantControl>`, it is 100, unless `variantNames` is
+written: then, where the combinations are counted, it is the number of names (CHOICES-2.10).
 
 ```yaml case
 principle: CHOICES-2.10
