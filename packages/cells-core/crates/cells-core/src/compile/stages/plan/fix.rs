@@ -614,6 +614,20 @@ impl<'a> Planning<'a> {
         let writes = |at: (TemplateId, ElemId), by_case: bool| {
             (writer.as_ref()).is_some_and(|w| w.case.is_some() == by_case && (w.t, w.e) == at)
         };
+        // One that writes it itself has its own, which no container's
+        // write reaches; so has a clone whose original writes it
+        // (INHERITANCE-1.7).
+        let own = self.rd.own_row(t, e);
+        let node = own.attr_node(self.rd.dast, HOLD_PROPS[k]);
+        if (node != NodeId::NONE && self.rd.dast.attr(node, HOLD_PROPS[k]).is_some())
+            || (own.cloned)
+                && (self.tables[t.index()].plans[e.index()]
+                    .extend
+                    .or(own.extend))
+                .is_some_and(|p| self.original_writes(t, p, HOLD_PROPS[k]))
+        {
+            return None;
+        }
         let (mut at, mut hops) = ((t, e), 0);
         loop {
             let (up, ue, row) = self.rd.enclosing_row(at.0, at.1)?;
@@ -875,14 +889,13 @@ impl<'a> Planning<'a> {
             }
         }
         if of_prop {
-            // One a request may set (the source names it): the literal
-            // written on the holder, as the load gives it (INHERITANCE-1.5),
-            // a constant no change through it reaches.
-            let written = match self.written_flag(t, holder, name)? {
-                Some(Some(Source::Leaf(Leaf::Const(v) | Leaf::Given(v, _)))) => v,
-                _ => 0.0,
-            };
-            return Ok(Some(Source::constant(written)));
+            // One a request may set (the source names it): what the
+            // literals on the holder and around it give, as the load gives
+            // it (INHERITANCE-1.5, 1.6), a constant no change through it
+            // reaches.
+            let at_load = (self.rd.static_target(&self.ar, t, holder))
+                .and_then(|(rt, re)| self.static_flag_as(rt, re, k, 0, true));
+            return Ok(Some(Source::constant(at_load.unwrap_or(0.0))));
         }
         let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, holder, name) else {
             return Ok(None);
@@ -1019,6 +1032,20 @@ impl<'a> Planning<'a> {
         k: usize,
         depth: u32,
     ) -> Option<f64> {
+        self.static_flag_as(t, e, k, depth, false)
+    }
+
+    /// [`Self::static_flag`], or with `as_written`, what the literals give
+    /// even where a reference names the flag, so a write may change it
+    /// later: the flag as the load gives it.
+    fn static_flag_as(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        k: usize,
+        depth: u32,
+        as_written: bool,
+    ) -> Option<f64> {
         let name = HOLD_PROPS[k];
         let literal = |giver: Giver<'_>| {
             let text = self.rd.attr_text(giver.attr);
@@ -1037,7 +1064,7 @@ impl<'a> Planning<'a> {
                 || (self.rd.nearest_attr(t, e, name, true).is_none()
                     && self.named_giver(t, e, k).is_none())
         };
-        if self.is_among(t, e, &self.flag_holders[k]) && its_own() {
+        if !as_written && self.is_among(t, e, &self.flag_holders[k]) && its_own() {
             return None;
         }
         if row.node != NodeId::NONE
@@ -1100,7 +1127,7 @@ impl<'a> Planning<'a> {
                     None
                 } else {
                     let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
-                    Some(self.static_flag(rt, re, k, depth + 1))
+                    Some(self.static_flag_as(rt, re, k, depth + 1, as_written))
                 }
             }
             Some(_) if depth >= 32 => return None,
