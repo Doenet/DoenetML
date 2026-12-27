@@ -79,7 +79,6 @@ prefigure/chart-pie.test.ts
 prefigure/chart-point.test.ts
 prefigure/chart-prefigure-live-validation.test.ts
 prefigure/chart-scale.test.ts
-prefigure/chart.test.ts
 prefigure/formula-utils.test.ts
 prefigure/graph-prefigure-core.test.ts
 prefigure/graph-prefigure-field.test.ts
@@ -113,12 +112,10 @@ tagSpecific/lorem.test.ts
 tagSpecific/matrix.test.ts
 tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
-tagSpecific/parabola.test.ts
 tagSpecific/pegboard.test.ts
 tagSpecific/piecewisefunction.test.ts
 tagSpecific/pretzel.test.ts
 tagSpecific/ray.test.ts
-tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
 tagSpecific/singlecharactercomponents.test.ts
 tagSpecific/slopeField.test.ts
