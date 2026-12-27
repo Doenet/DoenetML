@@ -412,7 +412,8 @@ With no `seeds`, the seeds are `1`, `2`, `3` and so on, by each variant's place 
 variant and leaves the others as they were with none written.
 
 There must be a seed for every variant: with fewer, none of those written is used, with a warning at
-`seeds` that says how many are needed.
+`seeds` that says how many are needed. Where there are too few because a reference beside them is
+ignored, the error at the reference is enough (DIAGNOSTICS-2.4).
 
 The `seeds` of a problem or a section are those of its own variants, in their order.
 

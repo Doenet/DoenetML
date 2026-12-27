@@ -7636,6 +7636,18 @@ steps:
     - { do: load, doenetML: '<text name="v">7</text><variantControl numVariants="1" seeds="$v"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'seeds="$v"' }] } }
 ```
 
+```yaml case
+principle: [DIAGNOSTICS-2.4, variantControl.seeds]
+name: a seed left short by a reference beside it has only the error at seeds, and no warning for too few
+# one of ten billion numbers, so a repeat by chance is negligible
+doenetML: <text name="v">7</text><variantControl numVariants="2" seeds="5 $v"/><p name="p"><selectFromSequence length="10000000000"/></p>
+variants: [1]
+expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'seeds="5 $v"' }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="2"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, doenetML: '<variantControl numVariants="2" seeds="5 7"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«≠a»" }] } }
+```
+
 ### CHOICES-2.10: unique variants are different combinations of the document's selections
 
 **Rule.** With unique variants (the default), each variant is a different combination of the
@@ -7678,7 +7690,7 @@ wording and link), #3888 (one info in a document, at its first such selection on
 `<selectRandomNumbers>` of a discrete `type`), #2942 (the cells core doesn't count a
 `<selectPrimeNumbers>`), #5049 (on the cells core, a selection of nothing makes variants repeat),
 #5060 (a selection in error makes variants repeat: most on the JavaScript core, some on the cells
-core).
+core) and #5061 (on both cores, a `<selectRandomNumbers>` of nothing or in error does).
 
 **Cases.**
 
@@ -8192,6 +8204,29 @@ expectedFailures:
             - "p shows"
             - "after step 3 (load): variant 4 is loaded, expected 1"
             - "the document has 100 variants"
+```
+
+```yaml case
+name: a selectRandomNumbers of nothing, or in error, adds no variants
+doenetML: <selectRandomNumbers numToSelect="0"/><p><select>u v w</select></p>
+expect: { numVariants: 3 }
+steps:
+    - { do: load, doenetML: '<selectRandomNumbers type="gaussian" standardDeviation="-1"/><p><select>u v w</select></p>', expect: { numVariants: 3, diagnostics: [{ level: error, marks: 'standardDeviation="-1"' }] } }
+expectedFailures:
+    js:
+        ref: "#5061, #3938"
+        reason: "there are 100 variants, not 3 (#5061), and the error is at the tag, not the attribute (#3938)"
+        fails:
+            - "after the load: the document has 100 variants"
+            - "after step 1 (load): the document has 100 variants"
+            - 'after step 1 (load): no error at "standardDeviation=\"-1\""'
+            - 'after step 1 (load): unexpected error doenet-w0126 at "<selectRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
+    cells:
+        ref: "#5061"
+        reason: "there are 100 variants, not 3"
+        fails:
+            - "after the load: the document has 100 variants"
+            - "after step 1 (load): the document has 100 variants"
 ```
 
 ```yaml case
