@@ -894,6 +894,15 @@ impl<'a> Analysis<'a> {
         Some(text.split_whitespace().map(str::to_string).collect())
     }
 
+    /// The variant names `variantsToInclude` or `variantsToExclude` of the
+    /// element at `n` lists, between spaces or commas, as the current
+    /// core's (`a, c, d`).
+    fn listed_names(&self, n: NodeId, name: &str) -> Option<Vec<String>> {
+        let a = self.rd.dast.attr(n, name)?;
+        let text = self.rd.attr_text(a)?;
+        Some(split_names(&text))
+    }
+
     /// The errors in the attributes of the `<variantControl>` at `n`, each
     /// at its attribute, as the current core's (`utils/variants.ts`):
     /// a reference in any of them (`doenet-e0085`: the variants are
@@ -989,7 +998,10 @@ impl<'a> Analysis<'a> {
         // Each as its author wrote it.
         let as_written = |names: &str| -> Vec<String> {
             (d.attr_peek(n, names).and_then(|a| self.rd.attr_text(a)))
-                .map(|t| t.split_whitespace().map(str::to_string).collect())
+                .map(|t| match names {
+                    "variantsToInclude" | "variantsToExclude" => split_names(&t),
+                    _ => t.split_whitespace().map(str::to_string).collect(),
+                })
                 .unwrap_or_default()
         };
         let own_names = as_written("variantNames");
@@ -1125,10 +1137,10 @@ impl<'a> Analysis<'a> {
             seeds: self.words(n, "seeds"),
             // An empty `variantsToInclude` is ignored, with an error.
             include: self
-                .words(n, "variantsToInclude")
+                .listed_names(n, "variantsToInclude")
                 .filter(|v| !v.is_empty())
                 .map(lower),
-            exclude: self.words(n, "variantsToExclude").map(lower),
+            exclude: self.listed_names(n, "variantsToExclude").map(lower),
             unique,
         }
     }
@@ -1935,6 +1947,14 @@ fn unique_order(n: u64, max_index: u64) -> Vec<u64> {
         out.push(at_j);
     }
     out
+}
+
+/// The names in `text`, between spaces or commas.
+fn split_names(text: &str) -> Vec<String> {
+    text.split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 #[cfg(test)]
