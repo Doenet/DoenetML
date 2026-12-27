@@ -1559,7 +1559,7 @@ impl<'c> Stamp<'c> {
                         return match mt
                             .default_prop()
                             .and_then(|dp| mt.prop_index(dp))
-                            .filter(|&q| q < self.n_public(m))
+                            .filter(|&q| q < self.n_public(m) && self.has_port(m, q))
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
@@ -1579,6 +1579,13 @@ impl<'c> Stamp<'c> {
                         };
                     }
                     match self.member_cell(Comp::Made(w), m, port) {
+                        // A member still being placed, with no ports yet:
+                        // what the stand-in is made for reads it, a loop
+                        // (`<math extend="$s"/>` in an option of `s`).
+                        SameCell::At(q) if !self.has_port(m, q) => {
+                            self.fail(Error::Cycle(self.comp_label(m)));
+                            self.missing()
+                        }
                         SameCell::At(q) => self.slot(m, q),
                         SameCell::PastHidden => self.constant(1.0),
                         SameCell::Is(v) => self.constant(v as f64),
@@ -2669,7 +2676,9 @@ impl<'c> Stamp<'c> {
     /// Whether component `c`'s `expr` is a math cell.
     pub(super) fn is_symbolic(&self, c: Comp) -> bool {
         match self.component_type(c).prop_index("expr") {
-            Some(pi) if pi < self.n_public(c) => {
+            // One still being placed (a loop through a select) has no
+            // ports to read yet, whatever its type has.
+            Some(pi) if pi < self.n_public(c) && self.has_port(c, pi) => {
                 self.value_type(self.slot(c, pi)) == PortType::Math
             }
             _ => false,
