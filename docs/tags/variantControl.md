@@ -152,6 +152,20 @@ steps:
 ```
 
 ```yaml case
+name: among more combinations than are counted, a number past the variants goes around them, up or down, and each variant has its own draw
+# one of ten billion numbers, so a repeat by chance is negligible
+doenetML: <p name="p"><selectFromSequence length="10000000000"/></p>
+variants: [1]
+expect: { showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 2, expect: { variant: 2, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, variant: 12402, expect: { variant: 2, showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, variant: -2098, expect: { variant: 2, showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, variant: 7703, expect: { variant: 3, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }] } }
+    - { do: load, variant: -326096, expect: { variant: 4, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }] } }
+```
+
+```yaml case
 name: a number asked for that isn't whole is rounded to the nearest, and then goes around, with no diagnostic
 doenetML: |
     <variantControl numVariants="5"/>
@@ -1013,6 +1027,26 @@ expectedFailures:
             - "after the load (variant 3): t shows"
             - "after step 1 (load) (variant 3): t shows"
             - "after step 2 (load) (variant 3): t shows"
+```
+
+```yaml case
+principle: variantControl.unique-variants
+name: where the variants around them are not unique, problems are not in the same ones of their variants in every variant of the document
+# two problems of a thousand variants each, so a repeat by chance is negligible
+doenetML: |
+    <variantControl numVariants="30" uniqueVariants="false"/>
+    <problem name="A"><variantControl numVariants="1000"/><p><selectFromSequence name="n" to="1000000"/></p></problem>
+    <problem name="B"><variantControl numVariants="1000"/><p><selectFromSequence name="n" to="1000000"/></p></problem>
+    <p name="p">$A.n $B.n</p>
+expect: { showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }] } }
+    # more combinations than are counted
+    - { do: load, variant: 1, doenetML: &many '<p><selectFromSequence length="100000"/></p><p><selectFromSequence length="100000"/></p><problem name="A"><variantControl numVariants="1000"/><p><selectFromSequence name="n" to="1000000"/></p></problem><problem name="B"><variantControl numVariants="1000"/><p><selectFromSequence name="n" to="1000000"/></p></problem><p name="p">$A.n $B.n</p>', expect: { showsOf: [{ name: p, shows: "«m»" }] } }
+    - { do: load, variant: 2, doenetML: *many, expect: { showsOf: [{ name: p, shows: "«≠m»" }] } }
+    # a selection that can't be counted
+    - { do: load, variant: 1, doenetML: &after '<problem name="A"><variantControl numVariants="1000"/><p><selectFromSequence name="n" to="1000000"/></p></problem><problem name="B"><variantControl numVariants="1000"/><p><selectFromSequence name="n" to="1000000"/></p></problem><p name="p">$A.n $B.n</p><number name="k">5</number><p><selectFromSequence to="$k"/></p>', expect: { showsOf: [{ name: p, shows: "«k»" }], diagnostics: &i [{ level: info, marks: '<selectFromSequence to="$k"/>' }] } }
+    - { do: load, variant: 2, doenetML: *after, expect: { showsOf: [{ name: p, shows: "«≠k»" }], diagnostics: *i } }
 ```
 
 ```yaml case
