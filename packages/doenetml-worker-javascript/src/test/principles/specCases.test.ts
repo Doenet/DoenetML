@@ -755,22 +755,24 @@ describe("Spec-file cases", () => {
         ).eqls(["step 1: only a setStyleOverrides has styleOverrides"]);
     });
 
-    it("refuses a check of variants that isn't a count or a number loaded", () => {
-        const problems = (variants: unknown) =>
-            caseProblems({ name: "x", doenetML: "", expect: { variants } });
-        expect(problems({ count: 3 })).eqls([]);
-        expect(problems({ count: 3, loaded: 2 })).eqls([]);
-        const notMapping =
-            "expect: variants is not a mapping with a count or loaded";
-        expect(problems(3)).eqls([notMapping]);
-        expect(problems({})).eqls([notMapping]);
-        expect(problems({ number: 3 })).eqls([
-            'expect: variants: unknown key "number"',
-        ]);
-        expect(problems({ count: 0, loaded: "2" })).eqls([
-            "expect: variants.count is not a whole number from 1",
-            "expect: variants.loaded is not a whole number from 1",
-        ]);
+    it("refuses a check of variants that isn't a number of them, their names or the one loaded", () => {
+        const problems = (expect: Record<string, unknown>) =>
+            caseProblems({ name: "x", doenetML: "", expect });
+        expect(
+            problems({ numVariants: 2, variantNames: ["a", "b"], variant: 2 }),
+        ).eqls([]);
+        expect(problems({ variant: "b" })).eqls([]);
+        for (const [numVariants, variantNames, variant] of [
+            [0, [], 0],
+            ["3", "a b", 1.5],
+            [2.5, ["a", 2], ""],
+        ]) {
+            expect(problems({ numVariants, variantNames, variant })).eqls([
+                "expect: numVariants is not a whole number from 1",
+                "expect: variantNames is not a list of names",
+                "expect: variant is not a whole number from 1 or a name",
+            ]);
+        }
     });
 
     it("refuses a «≠a» whose «a» nothing before it writes", () => {

@@ -115,13 +115,14 @@ export type Expectation = {
      * checked when left out. */
     accessibility?: ExpectedAccessibility[];
     references?: ReferenceCheck[];
-    /** The document's variants, as each core reports them to a host. */
-    variants?: VariantsCheck;
+    /** How many variants the document has, as each core tells a host. */
+    numVariants?: number;
+    /** All of their names, in order. */
+    variantNames?: string[];
+    /** The variant loaded, whatever was asked for: its number, from 1, or
+     * its name when written as text. */
+    variant?: number | string;
 };
-
-/** A check of the document's variants: how many it has (`count`), and which
- * of them is loaded (`loaded`, from 1), whatever number was asked for. */
-export type VariantsCheck = { count?: number; loaded?: number };
 
 export type Step = (
     | { do: "typeMath"; name: string; value: string }
@@ -255,9 +256,10 @@ const EXPECT_KEYS = new Set([
     "diagnostics",
     "accessibility",
     "references",
-    "variants",
+    "numVariants",
+    "variantNames",
+    "variant",
 ]);
-const VARIANTS_KEYS = new Set(["count", "loaded"]);
 const ACCESSIBILITY_KEYS = new Set(["level", "marks", "code"]);
 const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
 const CORE_NAMES = new Set(["js", "cells"]);
@@ -294,20 +296,29 @@ function differsProblems(expectations: [string, any][]): string[] {
     return problems;
 }
 
-/** What is wrong with a check of the document's variants. */
-function variantsProblems(v: any, where: string): string[] {
-    if (!isMapping(v) || Object.keys(v).length === 0) {
-        return [`${where}: variants is not a mapping with a count or loaded`];
-    }
+/** What is wrong with an expectation's checks of the document's variants. */
+function variantsProblems(e: any, where: string): string[] {
+    const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 1;
+    const isName = (v: unknown) => typeof v === "string" && v !== "";
+    const { numVariants, variantNames, variant } = e;
     const problems: string[] = [];
-    for (const [key, value] of Object.entries(v)) {
-        if (!VARIANTS_KEYS.has(key)) {
-            problems.push(`${where}: variants: unknown key "${key}"`);
-        } else if (!Number.isInteger(value) || (value as number) < 1) {
-            problems.push(
-                `${where}: variants.${key} is not a whole number from 1`,
-            );
-        }
+    if (numVariants !== undefined && !isCount(numVariants)) {
+        problems.push(`${where}: numVariants is not a whole number from 1`);
+    }
+    if (
+        variantNames !== undefined &&
+        !(
+            Array.isArray(variantNames) &&
+            variantNames.length > 0 &&
+            variantNames.every(isName)
+        )
+    ) {
+        problems.push(`${where}: variantNames is not a list of names`);
+    }
+    if (variant !== undefined && !isCount(variant) && !isName(variant)) {
+        problems.push(
+            `${where}: variant is not a whole number from 1 or a name`,
+        );
     }
     return problems;
 }
@@ -502,9 +513,7 @@ export function caseProblems(c: any): string[] {
                 }
             }
         }
-        if (e.variants !== undefined) {
-            problems.push(...variantsProblems(e.variants, where));
-        }
+        problems.push(...variantsProblems(e, where));
         if (e.renders !== undefined) {
             problems.push(...rendersProblems(e.renders, where));
         }

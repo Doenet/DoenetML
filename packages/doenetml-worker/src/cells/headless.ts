@@ -346,6 +346,8 @@ async function createCore(
         },
         variantIndex: doc.variant.index,
         numVariants: doc.variant.count,
+        variantNames: doc.getDocumentStructure()
+            .allPossibleVariants as string[],
 
         async setStyleOverrides(overrides) {
             live();

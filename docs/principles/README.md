@@ -428,7 +428,7 @@ variants), then the check:
 | `shows` | `after the load: shows` |
 | `showsOf` | `after the load: p shows`, or `after the load: showsOf p:` when nothing is drawn for it |
 | `renders` | `after the load: renders P: movable`, the field after the name (`style.markerColor`); in a tabular, its path (`renders t: rows[2].cells[1].hAlign`), or `renders t: rows:` for a list's length |
-| `variants` | `after the load: the document has 3 variants`, or `after the load: variant 2 is loaded` |
+| `numVariants`, `variantNames`, `variant` | `after the load: the document has 3 variants`, `after the load: the variants are named`, `after the load: variant 2 is loaded` |
 | a reference | `after step 1 (drag): $P.x is` (`$P.x at $sec is` for one written elsewhere) |
 | a diagnostic missing | `after the load: no warning at "<point name=\"P\">[5,6]</point>"`, its marks as JSON |
 | a diagnostic not expected | `after the load: unexpected error cells-bad-math at "<point name=\"P\">1</point>"` |
@@ -571,10 +571,11 @@ An `expect` has any of:
   A failure reads `no accessibility level 1 at "<graph"` or `unexpected accessibility level 1
   doenet-a0001 at "<graph": …`. Those a reference check's `<setup>` causes are left out.
 
-- `variants`: the document's variants, as the core tells a host: `{ count, loaded }`, at least one
-  of them. `count` is how many the document has, and `loaded` the number, from 1, of the one
-  loaded, which may not be the number asked for (a case's `variants: [5]` of a document with three
-  variants loads its second). **Only what is written is compared.**
+- `numVariants`, `variantNames`, `variant`: the document's variants, as the core tells a host.
+  `numVariants` is how many it has; `variantNames` all their names, in order (`[cat, dog, c]`);
+  `variant` the one loaded, by number from 1 (`variant: 2`) or by name (`variant: dog`). The one
+  loaded may not be the number asked for: a case's `variants: [5]` of a document with three
+  variants loads its second. **Only what is written is compared.**
 
 - `showsOf`: what single drawn components show, each `{ name, shows }`: `name` the
   component, a path from the root as a step's name is (`p`, `sec.p`, `r[2].m`); `shows` what that

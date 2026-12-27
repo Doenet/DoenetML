@@ -1794,38 +1794,54 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toMatch(/^after step 1 \(choose\): ci shows "\[bird, cat\]"/);
             });
 
-            it("reads how many variants a document has, and which is loaded", async () => {
+            it("reads how many variants a document has, their names, and which is loaded", async () => {
                 // A selection of three, whose three variants are its picks.
+                const select = (n: number) =>
+                    `<variantControl variantNames="cat dog"/><selectFromSequence from="1" to="${n}"/>`;
                 const run = (
-                    variant: number,
-                    count: number,
-                    loaded: number,
-                    then: number,
+                    asked: number,
+                    expect: Expectation,
+                    then: Expectation,
                 ) =>
                     failures(
                         {
-                            doenetML: '<selectFromSequence from="1" to="3"/>',
-                            variants: [variant],
-                            expect: { variants: { count, loaded } },
+                            doenetML: select(3),
+                            variants: [asked],
+                            expect,
                             steps: [
                                 {
                                     do: "load",
-                                    doenetML:
-                                        '<selectFromSequence from="1" to="5"/>',
-                                    expect: { variants: { count: then } },
+                                    doenetML: select(4),
+                                    expect: then,
                                 },
                             ],
                         },
                         core,
                     );
-                expect(await run(2, 3, 2, 5)).eq("");
+                const names = ["cat", "dog", "c"];
+                const right = { numVariants: 3, variantNames: names };
+                const then = { numVariants: 4 };
+                expect(await run(2, { ...right, variant: 2 }, then)).eq("");
+                expect(await run(2, { ...right, variant: "dog" }, then)).eq("");
                 // A number past the last wraps around.
-                expect(await run(5, 3, 2, 5)).eq("");
-                expect(await run(2, 4, 1, 3)).eq(
+                expect(await run(5, { ...right, variant: 2 }, then)).eq("");
+                expect(
+                    await run(
+                        2,
+                        {
+                            numVariants: 4,
+                            variantNames: ["dog", "cat", "c"],
+                            variant: 1,
+                        },
+                        { numVariants: 3, variant: "cat" },
+                    ),
+                ).eq(
                     [
                         "after the load (variant 2): the document has 3 variants, expected 4",
+                        'after the load (variant 2): the variants are named ["cat","dog","c"], expected ["dog","cat","c"]',
                         "after the load (variant 2): variant 2 is loaded, expected 1",
-                        "after step 1 (load) (variant 2): the document has 5 variants, expected 3",
+                        "after step 1 (load) (variant 2): the document has 4 variants, expected 3",
+                        'after step 1 (load) (variant 2): variant "dog" is loaded, expected "cat"',
                     ].join("\n"),
                 );
             });
