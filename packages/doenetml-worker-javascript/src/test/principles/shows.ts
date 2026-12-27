@@ -21,7 +21,9 @@
  *   when it draws nothing), from the elements `./graphics.ts` finds drawn
  *   in it. A `[graph]` written in a case matches any graph
  *   (`showsMatch`).
- * - An `<answer>` shows as `[answer]`.
+ * - A `<pretzel>` shows its problems in the order drawn, each as the answer
+ *   beside it, its box and its statement.
+ * - Any other `<answer>` shows as `[answer]`.
  * - An error box shows as `⟦` its code `⟧` (`⟦e0104⟧`), or `⟦⟧` when the
  *   flat DAST does not name it; `canonicalShows` compares every box as `⟦⟧`.
  * - A box drawn inside a value, an input, a graph or an answer shows right
@@ -362,8 +364,13 @@ function renderer(flatDast: HeadlessFlatDast) {
             const listed = kinds.length > 0 ? ` ${kinds.join(", ")}` : "";
             return `[graph:${listed}]${boxesInside(el)}`;
         }
+        const places = placesOf(el);
+        if (places) return places.map(render).join("");
         if (OPAQUE.has(el.name)) return `[${el.name}]${boxesInside(el)}`;
-        if (el.name.endsWith("Input")) return inputText(el) + boxesInside(el);
+        // A pretzel's box is a text input on the JavaScript core, and an
+        // element of its own on the cells core.
+        if (el.name.endsWith("Input") || el.name === "_pretzelResponse")
+            return inputText(el) + boxesInside(el);
         if (VALUES.has(el.name)) {
             // A value sent with nothing to draw is a blank: the JavaScript
             // core sends a blank (its `_blank` renderer) with only `hidden`.
@@ -509,6 +516,26 @@ function renderer(flatDast: HeadlessFlatDast) {
         return titleOf(el) + buttonLabel(el) + el.children.map(render).join("");
     }
 
+    /** What a `<pretzel>` of the cells core draws, in the order drawn: for
+     * each problem, the answer beside it, its box and its statement. That
+     * core names them by element id in `places`, a `null` for one a problem
+     * lacks; the JavaScript core sends them as children, so this is `null`,
+     * as it is for any other element. */
+    function placesOf(element: Element): HeadlessFlatDastContent[] | null {
+        const { places } = propsOf(element);
+        if (
+            element.type !== "element" ||
+            (element as HeadlessFlatDastElement).name !== "pretzel" ||
+            !Array.isArray(places)
+        ) {
+            return null;
+        }
+        return (places as Record<string, number | null>[])
+            .flatMap((place) => [place.answer, place.response, place.statement])
+            .filter((id) => typeof id === "number")
+            .map((id) => ({ id, annotation: "original" }));
+    }
+
     /** The title an element names by its element's id (`props.title`, a
      * division's or a table's, which their renderers draw first), when
      * that element isn't among its children: both cores send a section's
@@ -601,7 +628,10 @@ function renderer(flatDast: HeadlessFlatDast) {
                 );
                 if (inTitle !== null) return inTitle;
             }
-            const inside = drawnId(element.children ?? [], componentIdx);
+            const inside = drawnId(
+                placesOf(element) ?? element.children ?? [],
+                componentIdx,
+            );
             if (inside !== null) return inside;
         }
         return null;

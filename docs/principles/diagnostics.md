@@ -4898,6 +4898,27 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-index at "<p name=\"p\">$l[<number bogusAttr=\"1\">2</number>]</p>"'
 ```
 
+```yaml case
+name: link and blink are attributes a point does not have, each an error at it on a point, a copy and an extend; the copy stays a copy and the extend follows
+principle: [COPIES-1.1, REFERENCES-1.4]
+doenetML: |
+    <graph><point name="P">(1,2)</point><point name="A" link="false">(1,2)</point><point name="C" copy="$P" link="true"/><point name="E" extend="$P" link="False"/><point name="B" blink="false">(1,2)</point><point name="D" copy="$P" blink="true"/><point name="F" extend="$P" blink="False"/></graph>
+    <p name="p">$C $E|$D $F</p>
+expect: { showsOf: [{ name: p, shows: "(1,2) (1,2)|(1,2) (1,2)" }], diagnostics: [{ level: error, marks: link="false" }, { level: error, marks: link="true" }, { level: error, marks: link="False" }, { level: error, marks: blink="false" }, { level: error, marks: blink="true" }, { level: error, marks: blink="False" }] }
+steps:
+    - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(1,2) (3,4)|(1,2) (3,4)" }], diagnostics: [{ level: error, marks: link="false" }, { level: error, marks: link="true" }, { level: error, marks: link="False" }, { level: error, marks: blink="false" }, { level: error, marks: blink="true" }, { level: error, marks: blink="False" }] } }
+```
+
+```yaml case
+name: an attribute whose name starts with an underscore is an error at it on a copy, which stays a copy
+principle: COPIES-1.1
+doenetML: |
+    <graph><point name="P">(1,2)</point><point name="C" copy="$P" _link="true"/></graph><p name="p">$P $C</p>
+expect: { showsOf: [{ name: p, shows: "(1,2) (1,2)" }], diagnostics: [{ level: error, marks: _link="true" }] }
+steps:
+    - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(3,4) (1,2)" }], diagnostics: [{ level: error, marks: _link="true" }] } }
+```
+
 ---
 
 ## Diagnostics over time

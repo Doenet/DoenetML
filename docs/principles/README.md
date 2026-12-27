@@ -1025,7 +1025,9 @@ The rendered document as one line of text, in document order:
   `“` and `”`, an `<sq>` between `‘` and `’`.
 - A blank in typeset math shows as `＿`, whether a core writes `＿` or the line the JavaScript core
   draws for an empty input written there (`\underline{\hspace{2em}}`).
-- An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.
+- A `<pretzel>` shows its problems in the order drawn, each as the answer beside it, its box in
+  brackets as an input's (`[]` when empty) and its statement. Its answers are text the reader sees.
+- Any other `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.
 - A `<feedback>` shows its `feedbackText`, which its renderer draws before its children (a
   feedback made from an award's or a choice's `feedbackText` or `feedbackCodes`), then its
   children.

@@ -261,3 +261,74 @@ steps:
               - { name: nums, shows: "«c»" }
     - { do: drag, name: P, to: [9, 7], expect: { shows: "[graph: point, point, point] «c»" } }
 ```
+
+```yaml case
+name: a copyWithState of a group that addChildren adds to a graph holds the points where they were left when it acted, and stays there as they are dragged on, through a reload
+principle: COPIES-1.2
+doenetML: |
+    <graph><group name="gr"><point name="P"/><point name="Q"/></group></graph><graph name="g2"/>
+    <callAction name="take1" target="$g2" actionName="addChildren"><label>Take</label><group copyWithState="$gr"/></callAction>
+    <p name="s1">$gr.P $gr.Q</p><p name="t1"><collect componentType="point" from="$g2"/></p>
+expect: { showsOf: [{ name: s1, shows: "(0,0) (0,0)" }, { name: t1, shows: "" }] }
+steps:
+    - { do: drag, name: "gr.P", to: [-1, 7], expect: { showsOf: [{ name: s1, shows: "(-1,7) (0,0)" }, { name: t1, shows: "" }] } }
+    - { do: drag, name: "gr.Q", to: [5, 3], expect: { showsOf: [{ name: s1, shows: "(-1,7) (5,3)" }, { name: t1, shows: "" }] } }
+    - { do: click, name: take1, expect: { showsOf: [{ name: s1, shows: "(-1,7) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
+    - { do: drag, name: "gr.P", to: [2, -9], expect: { showsOf: [{ name: s1, shows: "(2,-9) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
+    - { do: drag, name: "gr.Q", to: [1, 8], expect: { showsOf: [{ name: s1, shows: "(2,-9) (1,8)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: s1, shows: "(2,-9) (1,8)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
+```
+
+```yaml case
+name: a copyWithState of a repeatForSequence that addChildren adds to a graph holds the points where they were left when it acted, and stays there as extends of them are dragged on
+principle: [COPIES-1.2, INHERITANCE-2.3]
+doenetML: |
+    <graph><repeatForSequence name="r" length="2" valueName="i"><point>(1, <number copyWithState="$i"/>)</point></repeatForSequence><setup><point name="P" extend="$r[1]"/><point name="Q" extend="$r[2]"/></setup></graph><graph name="g2"/>
+    <callAction name="take1" target="$g2" actionName="addChildren"><label>Take</label><repeatForSequence copyWithState="$r"/></callAction>
+    <p name="s1">$P $Q</p><p name="t1"><collect componentType="point" from="$g2"/></p>
+expect: { showsOf: [{ name: s1, shows: "(1,1) (1,2)" }, { name: t1, shows: "" }] }
+steps:
+    - { do: drag, name: "P", to: [-1, 7], expect: { showsOf: [{ name: s1, shows: "(-1,7) (1,2)" }, { name: t1, shows: "" }] } }
+    - { do: drag, name: "Q", to: [5, 3], expect: { showsOf: [{ name: s1, shows: "(-1,7) (5,3)" }, { name: t1, shows: "" }] } }
+    - { do: click, name: take1, expect: { showsOf: [{ name: s1, shows: "(-1,7) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
+    - { do: drag, name: "P", to: [2, -9], expect: { showsOf: [{ name: s1, shows: "(2,-9) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
+    - { do: drag, name: "Q", to: [1, 8], expect: { showsOf: [{ name: s1, shows: "(2,-9) (1,8)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
+expectedFailures:
+    cells:
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences), so the copy isn't shown"
+        fails:
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
+            - 'after step 1 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
+            - 'after step 2 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
+            - 'after step 3 (click): t1 shows'
+            - 'after step 3 (click): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
+            - 'after step 4 (drag): t1 shows'
+            - 'after step 4 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
+            - 'after step 5 (drag): t1 shows'
+            - 'after step 5 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
+```
+
+```yaml case
+name: a copyWithState of a group holding a repeat that addChildren adds to a graph holds the points where they were left when it acted, and stays there as extends of them are dragged on
+principle: [COPIES-1.2, INHERITANCE-2.3]
+doenetML: |
+    <graph><group name="gr"><setup><sequence name="s" length="2"/></setup><repeat name="r" for="$s" valueName="i"><point>(1, <number copy="$i"/>)</point></repeat><setup><point name="P" extend="$r[1]"/><point name="Q" extend="$r[2]"/></setup></group></graph><graph name="g2"/>
+    <callAction name="take1" target="$g2" actionName="addChildren"><label>Take</label><group copyWithState="$gr"/></callAction>
+    <p name="s1">$gr.P $gr.Q</p><p name="t1"><collect componentType="point" from="$g2"/></p>
+expect: { showsOf: [{ name: s1, shows: "(1,1) (1,2)" }, { name: t1, shows: "" }] }
+steps:
+    - { do: drag, name: "gr.P", to: [-1, 7], expect: { showsOf: [{ name: s1, shows: "(-1,7) (1,2)" }, { name: t1, shows: "" }] } }
+    - { do: drag, name: "gr.Q", to: [5, 3], expect: { showsOf: [{ name: s1, shows: "(-1,7) (5,3)" }, { name: t1, shows: "" }] } }
+    - { do: click, name: take1, expect: { showsOf: [{ name: s1, shows: "(-1,7) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
+    - { do: drag, name: "gr.P", to: [2, -9], expect: { showsOf: [{ name: s1, shows: "(2,-9) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
+    - { do: drag, name: "gr.Q", to: [1, 8], expect: { showsOf: [{ name: s1, shows: "(2,-9) (1,8)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
+expectedFailures:
+    cells:
+        ref: "#4433"
+        reason: "in a copyWithState of a group, the repeat starts from its source as written, not from what the reader did"
+        fails:
+            - 'after step 3 (click): t1 shows'
+            - 'after step 4 (drag): t1 shows'
+            - 'after step 5 (drag): t1 shows'
+```
