@@ -3652,6 +3652,24 @@ impl<'a> Planning<'a> {
         }
         let shown = crate::compile::display_of(self.rd.dast, &self.ar.refs[p.index()]);
         let message = crate::compile::read::boolean_as_number(&shown);
+        // A `<boolean>` written in the list is warned at, as written: its
+        // piece's reference was made by the compile, at no node.
+        let plan = &self.ar.refs[p.index()];
+        let at = match plan.steps.last() {
+            Some(&Step::Elem(x)) if plan.node == NodeId::NONE => {
+                let rt = self.rd.template_up(t, plan.hops);
+                Some(self.rd.referent_row(rt, x).node)
+            }
+            _ => None,
+        };
+        let p = match at.filter(|&n| n != NodeId::NONE) {
+            Some(node) => {
+                let mut written = self.ar.refs[p.index()].clone();
+                written.node = node;
+                self.ar.push_ref(written)
+            }
+            None => p,
+        };
         Some(self.ar.mix_ref(p, &message))
     }
 
