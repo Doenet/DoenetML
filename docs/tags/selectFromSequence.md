@@ -279,6 +279,46 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"2.4\""'
 ```
 
+```yaml case
+principle: ANSWERS-1.1
+name: an award that is one of two values selected gives credit for that one, a number, a math or a letter, and not for the other
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p name="picks"><selectFromSequence name="s1" from="1" to="20" exclude="2 3 4 5 6 8 9 11 12 13 14 15 16 17 19" excludeCombinations="(1 7) (1 10) (7 10) (20 1)" numToSelect="2"/> | <selectFromSequence name="s2" type="math" from="x" step="h" length="7" exclude="x+h x+2h x+3h x+5h" excludeCombinations="(x x+4h) (x+6h x)" numToSelect="2"/> | <selectFromSequence name="s3" type="letters" from="a" to="i" exclude="b c d e f h" excludeCombinations="(a i) (i g)" numToSelect="2"/></p>
+    <p><answer name="a1"><mathInput name="mi1"/><award><math>$s1[1]</math></award></answer> <answer name="a2"><mathInput name="mi2"/><award><math>$s2[2]</math></award></answer> <answer name="a3"><textInput name="ti3"/><award><text>$s3[1]</text></award></answer></p>
+    <updateValue name="f1" target="$mi1" newValue="$s1[1]"/><updateValue name="f2" target="$mi2" newValue="$s2[2]"/><updateValue name="f3" type="text" target="$ti3" newValue="$s3[1]"/>
+    <updateValue name="o1" target="$mi1" newValue="$s1[2]"/><updateValue name="o2" target="$mi2" newValue="$s2[1]"/><updateValue name="o3" type="text" target="$ti3" newValue="$s3[2]"/>
+    <updateValue name="w1" target="$mi1" newValue="$s1[1]X"/><updateValue name="w2" target="$mi2" newValue="$s2[2]X"/><updateValue name="w3" type="text" target="$ti3" newValue="$s3[1]X"/>
+    <p name="credit">$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved</p><p name="entered">$mi1 | $mi2 | $ti3</p>
+variants: [1, 2, 3, 4]
+expect: { showsOf: [{ name: credit, shows: "0 0 0" }, { name: picks, shows: "«m», «m2» | «x1», «x» | «l», «l2»" }] }
+steps:
+    - { do: click, name: f1, expect: {} }
+    - { do: click, name: f2, expect: {} }
+    - { do: click, name: f3, expect: { showsOf: [{ name: entered, shows: "«m» | «x» | «l»" }] } }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: { showsOf: [{ name: credit, shows: "1 1 1" }] } }
+    - { do: click, name: w1, expect: {} }
+    - { do: click, name: w2, expect: {} }
+    - { do: click, name: w3, expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: { showsOf: [{ name: credit, shows: "0 0 0" }] } }
+    - { do: click, name: f1, expect: {} }
+    - { do: click, name: f2, expect: {} }
+    - { do: click, name: f3, expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: { showsOf: [{ name: credit, shows: "1 1 1" }] } }
+    - { do: click, name: o1, expect: {} }
+    - { do: click, name: o2, expect: {} }
+    - { do: click, name: o3, expect: { showsOf: [{ name: entered, shows: "«m2» | «x1» | «l2»" }] } }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: { showsOf: [{ name: credit, shows: "0 0 0" }] } }
+```
+
 ## Leaving combinations out
 
 ### selectFromSequence.exclude-combinations: `excludeCombinations` leaves out combinations of picks

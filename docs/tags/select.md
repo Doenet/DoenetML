@@ -320,6 +320,31 @@ expect: { shows: "|«q1»-«r1»||«q2»-«r2»||«q3»-«r3»| |«q2»-«r2»| 
 ```
 
 ```yaml case
+principle: ANSWERS-1.1
+name: an award that is the pick of a select inside a picked option gives credit for what the option shows
+variants: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+doenetML: |
+    <select name="s">
+      <option><p name="p">Color: <select name="item"><option><text>red</text></option><option><text>green</text></option></select></p><p name="k"><boolean><indexOf type="text" target="$item">red green</indexOf> >= 1</boolean></p></option>
+      <option><p name="p">Number: <select name="item"><option><text><selectFromSequence from="1000" to="1001"/></text></option><option><text><selectFromSequence from="-11" to="-10"/></text></option></select></p><p name="k"><boolean><indexOf type="text" target="$item">1000 1001 -11 -10</indexOf> >= 1</boolean></p></option>
+      <option><p name="p">Letter: <select name="item"><option><selectFromSequence type="letters" from="a" to="b"/></option></select></p><p name="k"><boolean><indexOf type="text" target="$item">a b</indexOf> >= 1</boolean></p></option>
+      <option><p name="p">Variable: <select type="text" name="item">u v</select></p><p name="k"><boolean><indexOf type="text" target="$item">u v</indexOf> >= 1</boolean></p></option>
+    </select>
+    <p name="q">Enter $s.item: <answer name="ans"><textInput name="ti"/><award><text>$(s.item)</text></award></answer></p>
+    <updateValue name="fill" type="text" target="$ti" newValue="$s.item"/>
+    <updateValue name="wrong" type="text" target="$ti" newValue="$(s.item)X"/>
+    <p name="credit">$ans.creditAchieved</p><p name="entered">$ti</p>
+expect: { numVariants: 10, showsOf: [{ name: q, shows: "Enter «x»: [answer]" }, { name: p, shows: "«kind»: «x»" }, { name: k, shows: "true" }, { name: credit, shows: "0" }] }
+steps:
+    - { do: click, name: fill, expect: { showsOf: [{ name: entered, shows: "«x»" }] } }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: credit, shows: "1" }] } }
+    - { do: click, name: wrong, expect: { showsOf: [{ name: entered, shows: "«x»X" }] } }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: credit, shows: "0" }] } }
+    - { do: click, name: fill, expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: credit, shows: "1" }] } }
+```
+
+```yaml case
 # CHOICES-1.5 and CHOICES-1.8: r is a text in the first option and a one-pick selectFromSequence of
 # letters, which stands for its text, in the second: one type, so $o[k].r is visible.
 name: picks whose options hold a selectFromSequence in a setup, or one named directly, show the same draws through an extend and their names

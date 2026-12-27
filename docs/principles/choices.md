@@ -654,7 +654,8 @@ changed, as a sampler should.
 
 **Related.** CHOICES-1.1, CHOICES-2.2, REPEATS-1.3, SAVING-1.1.
 
-**Status.** Holds.
+**Status.** Known violation: #5046 (on the JavaScript core, a repeat over the list a condition shows
+draws again when the condition switches).
 
 **Cases.**
 
@@ -818,6 +819,49 @@ steps:
     - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w»" } }
+```
+
+```yaml case
+name: an iteration added in a group or an item of a shuffle draws the same after a load or a reload
+doenetML: |
+    <mathInput name="mi" prefill="2"/><setup><sequence name="seq" to="$mi"/></setup>
+    <group><p name="a"><repeatForSequence from="1" to="$mi"><selectFromSequence from="1" to="1000"/></repeatForSequence></p><p>x</p></group>
+    <shuffle><p name="b"><repeatForSequence from="1" to="$mi"><selectFromSequence from="1" to="1000"/></repeatForSequence></p><p>x</p></shuffle>
+    <group><p name="c"><repeat for="$seq" valueName="v"><selectFromSequence from="1" to="1000"/></repeat></p><p>x</p></group>
+    <shuffle><p name="d"><repeat for="$seq" valueName="v"><selectFromSequence from="1" to="1000"/></repeat></p><p>x</p></shuffle>
+variants: [1, 2, 3]
+expect: { shows: "[2] «all»", showsOf: [{ name: a, shows: "«a», «b»" }, { name: c, shows: "«e», «f»" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { shows: "[3] «grown»", showsOf: [{ name: a, shows: "«a», «b», «i»" }, { name: c, shows: "«e», «f», «k»" }] } }
+    - { do: reload, expect: { shows: "[3] «grown»" } }
+    - { do: load, expect: { shows: "[2] «all»" } }
+    - { do: typeMath, name: mi, value: "3", expect: { shows: "[3] «grown»" } }
+```
+
+```yaml case
+principle: CHOICES-1.1
+name: a repeat over the list of a condition keeps each position's selection when the condition switches to a list of other values
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b"><list type="number">3 4</list></case><else><list type="number">1 2</list></else></conditionalContent>
+    <group><p name="p"><repeat for="$cc"><selectFromSequence from="1" to="1000"/></repeat></p></group>
+    <p name="q">$cc</p>
+variants: [1, 2, 3]
+expect: { showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "1, 2" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "3, 4" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "1, 2" }] } }
+expectedFailures:
+    js:
+        ref: "#5046"
+        reason: "the numbers are drawn again each time the condition switches"
+        fails:
+            - "after step 1 (setBoolean) (variant 1): p shows"
+            - "after step 2 (setBoolean) (variant 1): p shows"
+            - "after step 1 (setBoolean) (variant 2): p shows"
+            - "after step 2 (setBoolean) (variant 2): p shows"
+            - "after step 1 (setBoolean) (variant 3): p shows"
+            - "after step 2 (setBoolean) (variant 3): p shows"
 ```
 
 ### CHOICES-2.4: a selection never fails by chance
@@ -7008,6 +7052,50 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0100 at "<math extend=\"$s[2]\"/>"'
 ```
 
+```yaml case
+principle: ANSWERS-1.1
+name: an award that is a selection of numbers gives credit for the number selected, and not for it times a letter
+doenetML: |
+    <p><selectFromSequence name="s1" from="1" to="2000000000" exclude="2000000000 3000000000"/> <selectFromSequence name="s2" from="1" to="20" exclude="2 3 4 5 6 8 9 11 12 13 14 15 16 17 19"/></p>
+    <p><answer name="a1"><mathInput name="mi1"/><award>$s1</award></answer> <answer name="a2"><mathInput name="mi2"/><award>$s2</award></answer></p>
+    <updateValue name="f1" target="$mi1" newValue="$s1"/><updateValue name="f2" target="$mi2" newValue="$s2"/>
+    <updateValue name="w1" target="$mi1" newValue="$s1 X"/><updateValue name="w2" target="$mi2" newValue="$s2 X"/>
+    <p name="credit">$a1.creditAchieved $a2.creditAchieved</p><p name="entered">$mi1 | $mi2</p><p name="selected">$s1 | $s2</p>
+variants: [1, 2, 3, 4]
+expect: { showsOf: [{ name: credit, shows: "0 0" }, { name: selected, shows: "«m» | «n»" }] }
+steps:
+    - { do: click, name: f1, expect: {} }
+    - { do: click, name: f2, expect: { showsOf: [{ name: entered, shows: "«m» | «n»" }] } }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: { showsOf: [{ name: credit, shows: "1 1" }] } }
+    - { do: click, name: w1, expect: {} }
+    - { do: click, name: w2, expect: { showsOf: [{ name: entered, shows: "«m» X | «n» X" }] } }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: { showsOf: [{ name: credit, shows: "0 0" }] } }
+    - { do: click, name: f1, expect: {} }
+    - { do: click, name: f2, expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: { showsOf: [{ name: credit, shows: "1 1" }] } }
+```
+
+```yaml case
+name: a repeat over a conditional reads the values of the list shown, and follows a switch
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b"><list type="number">3 4</list></case><else><list type="number">1 2</list></else></conditionalContent>
+    <p name="p"><repeat for="$cc" valueName="v">$v</repeat></p>
+expect: { showsOf: [{ name: p, shows: "1, 2" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "3, 4" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "3, 4" }] } }
+expectedFailures:
+    cells:
+        ref: "#5047"
+        reason: "the core stops, so the document does not load"
+        fails:
+            - "does not load"
+```
+
 ## Variants
 
 ### CHOICES-1.6: the same variant gives the same selections
@@ -7053,6 +7141,21 @@ steps:
     - { do: load, expect: { shows: "«all»" } }
     - { do: load, variant: 2, expect: { shows: "«≠all»" } }
     - { do: load, variant: 7, expect: { shows: "«≠all»" } }
+```
+
+```yaml case
+name: selections in repeats inside the items of a shuffle or a group are the same in every load of a variant, and after a reload
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <shuffle><p>a <repeatForSequence from="1" to="2"><selectFromSequence from="1" to="1000"/></repeatForSequence></p><p>x</p></shuffle>
+    <shuffle><p>b <repeat for="1 2"><selectFromSequence from="1" to="1000"/></repeat></p><p>c <repeat for="1 2"><selectFromSequence from="1" to="1000"/></repeat></p></shuffle>
+    <shuffle><p>d <repeatForSequence from="1" to="2"><group><selectFromSequence from="1" to="1000"/></group></repeatForSequence></p><p>e <repeatForSequence from="1" to="2"><group><selectFromSequence from="1" to="1000"/></group></repeatForSequence></p></shuffle>
+    <group><p>f <repeatForSequence from="1" to="2"><selectFromSequence from="1" to="1000"/></repeatForSequence></p><p>g <repeat for="1 2"><selectFromSequence from="1" to="1000"/></repeat></p><p>h <repeatForSequence from="1" to="2"><group><selectFromSequence from="1" to="1000"/></group></repeatForSequence></p></group>
+variants: [1, 2, 3]
+expect: { shows: "«all»" }
+steps:
+    - { do: reload, expect: { shows: "«all»" } }
+    - { do: load, expect: { shows: "«all»" } }
 ```
 
 ### CHOICES-1.7: adding content that isn't random doesn't change a variant's selections
@@ -7111,6 +7214,41 @@ steps:
           <repeatForSequence from="1" to="4" indexName="i"><point>($i, 2$i)</point></repeatForSequence>
           <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
       expect: { shows: "«a» (1,2), (2,4), (3,6), (4,8) «b»" }
+```
+
+```yaml case
+name: a seed's draw stays the same when content that isn't random is added, among more combinations than are counted
+doenetML: <variantControl numVariants="4" seeds="9026 ab32 0m3pf lm2hA"/><text>hi</text><p name="p"><selectFromSequence length="10000000000"/></p>
+variants: [1, 2]
+expect: { showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="4" seeds="9026 ab32 0m3pf lm2hA"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - do: load
+      doenetML: |
+          <variantControl numVariants="4" seeds="9026 ab32 0m3pf lm2hA"/>
+          <mathInput name="mi"/><answer name="ans">1</answer><math simplify>$mi+$ans</math><text>bye!</text>
+          <p name="p"><selectFromSequence length="10000000000"/></p>
+      expect: { showsOf: [{ name: p, shows: "«a»" }] }
+```
+
+```yaml case
+name: an input, an answer, a solution, a group, a repeat and sections added around selections change none of them
+doenetML: |
+    <p name="p"><selectFromSequence from="1" to="1000"/> <select>a b c d e f g h i j k l m n o p q r s t u v w x y z</select></p>
+    <section><variantControl/><p name="q"><selectFromSequence to="1000"/></p></section>
+variants: [1, 2, 3]
+expect: { showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "«b»" }] }
+steps:
+    - do: load
+      doenetML: |
+          <text>hi</text><mathInput name="mi"/><answer name="ans">1</answer><math simplify>$mi+$ans</math>
+          <p name="p"><selectFromSequence from="1" to="1000"/> <select>a b c d e f g h i j k l m n o p q r s t u v w x y z</select></p>
+          <solution>Hello</solution>
+          <group><p>one</p><p>two</p></group>
+          <repeat for="1 2 3 4" valueName="v" indexName="i"><p>$i, $v</p></repeat>
+          <section><variantControl/><title>Number</title><p name="q"><selectFromSequence to="1000"/></p></section>
+          <section><title>New section</title><p>content</p></section>
+      expect: { showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "«b»" }] }
 ```
 
 ### CHOICES-2.9: a `<variantControl>` that can't be honored is an error at its attribute, and the document still loads
@@ -7294,9 +7432,8 @@ section's variants can rely on what each of them is, wherever the section is use
 
 **Related.** CHOICES-1.6, CHOICES-1.7, CHOICES-2.10.
 
-**Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core ignores
-`<variantControl>` and reports one variant; it seeds each selection from the variant and the
-selection's stable key, which isn't this scheme).
+**Status.** Holds, apart from #3894 (the cells core refuses an extend of what a select picks). What
+`<variantControl>` itself does is in [its own page](../tags/variantControl.md).
 
 **Cases.**
 
@@ -7322,6 +7459,127 @@ steps:
     - do: load
       doenetML: <selectFromSequence from="1" to="1000"/><section><variantControl numVariants="1"/><p>|<selectFromSequence from="1" to="1000"/>|</p></section>
       expect: { shows: «b» |«a»| }
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: an extend of the problem a select picks shows each variant of each problem once
+doenetML: |
+    <setup><select name="s">
+      <option><problem name="problem"><title>Words</title><variantControl numVariants="3" variantNames="a b c"/><p>Word: <select><option selectForVariants="b"><text>bad</text></option><option selectForVariants="a"><text>angry</text></option><option selectForVariants="c"><text>churlish</text></option></select></p></problem></option>
+      <option><problem name="problem"><title>Numbers</title><variantControl numVariants="2"/><p>Number: <selectFromSequence to="10"/></p></problem></option>
+    </select></setup>
+    <problem extend="$s.problem" name="p"/>
+expect: { numVariants: 5, diagnostics: &info [{ level: info, marks: '<select><option selectForVariants="b"><text>bad</text></option><option selectForVariants="a"><text>angry</text></option><option selectForVariants="c"><text>churlish</text></option></select>' }], showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, expect: { diagnostics: *info, showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 2, expect: { diagnostics: *info, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, variant: 3, expect: { diagnostics: *info, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }] } }
+    - { do: load, variant: 4, expect: { diagnostics: *info, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }] } }
+    - { do: load, variant: 5, expect: { diagnostics: *info, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }] } }
+expectedFailures:
+    cells:
+        ref: "#3894"
+        reason: "the extend of the problem picked is refused (cells-uncopyable-type), so it shows no variant"
+        fails:
+            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s.problem\" name=\"p\"/>"'
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
+            - "after step 4 (load): p shows"
+            - "after step 5 (load): p shows"
+```
+
+```yaml case
+name: a problem and extends of the two problems a select picks each show one of their own variants, the same in every load of a variant
+variants: [1, 2, 3, 4, 5, 6]
+doenetML: |
+    <problem name="p0"><title>N</title><variantControl numVariants="2"/><p>Number: <selectFromSequence name="n" to="10"/> <boolean>$n >= 1 and $n &lt;= 10</boolean></p></problem>
+    <setup><select name="s" numToSelect="2" withReplacement>
+      <option><problem name="problem"><title>W</title><variantControl numVariants="3"/><p>Word: <select type="text" name="w">angry bad churlish</select> <boolean><indexOf type="text" target="$w">bad angry churlish</indexOf> >= 1</boolean></p></problem></option>
+      <option><problem name="problem"><title>N</title><variantControl numVariants="2"/><p>Number: <selectFromSequence name="n" to="10"/> <boolean>$n >= 1 and $n &lt;= 10</boolean></p></problem></option>
+    </select></setup>
+    <problem extend="$s[1].problem" name="p1"/>
+    <problem extend="$s[2].problem" name="p2"/>
+expect:
+    numVariants: 50
+    showsOf: [{ name: p0, shows: "«x» true" }, { name: p1, shows: "«y» true" }, { name: p2, shows: "«z» true" }]
+steps:
+    - { do: load, expect: { showsOf: [{ name: p0, shows: "«x» true" }, { name: p1, shows: "«y» true" }, { name: p2, shows: "«z» true" }] } }
+expectedFailures:
+    cells:
+        ref: "#3894"
+        reason: "the extend of the problem picked is refused (cells-uncopyable-type), so it shows no variant"
+        fails:
+            - "after the load (variant 1): p1 shows"
+            - "after the load (variant 1): p2 shows"
+            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s[1].problem\" name=\"p1\"/>"'
+            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s[2].problem\" name=\"p2\"/>"'
+            - "after step 1 (load) (variant 1): p1 shows"
+            - "after step 1 (load) (variant 1): p2 shows"
+            - "after the load (variant 2): p1 shows"
+            - "after the load (variant 2): p2 shows"
+            - "after step 1 (load) (variant 2): p1 shows"
+            - "after step 1 (load) (variant 2): p2 shows"
+            - "after the load (variant 3): p1 shows"
+            - "after the load (variant 3): p2 shows"
+            - "after step 1 (load) (variant 3): p1 shows"
+            - "after step 1 (load) (variant 3): p2 shows"
+            - "after the load (variant 4): p1 shows"
+            - "after the load (variant 4): p2 shows"
+            - "after step 1 (load) (variant 4): p1 shows"
+            - "after step 1 (load) (variant 4): p2 shows"
+            - "after the load (variant 5): p1 shows"
+            - "after the load (variant 5): p2 shows"
+            - "after step 1 (load) (variant 5): p1 shows"
+            - "after step 1 (load) (variant 5): p2 shows"
+            - "after the load (variant 6): p1 shows"
+            - "after the load (variant 6): p2 shows"
+            - "after step 1 (load) (variant 6): p1 shows"
+            - "after step 1 (load) (variant 6): p2 shows"
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: a problem with no variantControl among the options of a select counts each of its selections
+doenetML: |
+    <setup><select name="s">
+      <option><problem name="problem"><title>Words</title><variantControl numVariants="2"/><p>Word: <select type="text">angry bad churlish</select></p></problem></option>
+      <option><problem name="problem"><title>Numbers</title><p>Number: <selectFromSequence to="3"/></p></problem></option>
+    </select></setup>
+    <problem extend="$s.problem" name="p"/>
+expect: { numVariants: 5, showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }] } }
+expectedFailures:
+    cells:
+        ref: "#3894"
+        reason: "the extend of the problem picked is refused (cells-uncopyable-type), so it shows no variant"
+        fails:
+            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s.problem\" name=\"p\"/>"'
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
+            - "after step 4 (load): p shows"
+            - "after step 5 (load): p shows"
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: problems written in the options of a select give a variant for each of theirs
+doenetML: |
+    <p>Do one:</p>
+    <select><option><problem name="p"><title>Words</title><variantControl numVariants="3"/><p>Word: <select type="text">angry bad churlish</select></p></problem></option>
+    <option><problem name="p"><title>Numbers</title><p>Number: <selectFromSequence to="2"/></p></problem></option></select>
+expect: { numVariants: 5, showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }] } }
+    - { do: load, variant: 6, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
 ```
 
 ---

@@ -494,6 +494,22 @@ steps:
               - { ref: $ci.selectedIndex, value: 4 }
 ```
 
+```yaml case
+principle: CHOICES-2.10
+name: two shuffled choice inputs give four variants, all different, and choice inputs that aren't shuffled add none
+doenetML: |
+    <choiceInput name="c1" shuffleOrder><choice>a</choice><choice>b</choice></choiceInput>
+    <choiceInput name="c2" shuffleOrder inline><choice>a</choice><choice>b</choice></choiceInput>
+    <choiceInput name="c3"><choice>a</choice><choice>b</choice></choiceInput>
+    <choiceInput name="c4" inline><choice>a</choice><choice>b</choice></choiceInput>
+    <p name="p">$c1.choiceTexts | $c2.choiceTexts</p><p name="q">$c3.choiceTexts | $c4.choiceTexts</p>
+expect: { numVariants: 4, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "a, b | a, b" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "a, b | a, b" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "a, b | a, b" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "a, b | a, b" }] } }
+```
+
 ## Starting chosen
 
 ### choiceInput.preselect: `preselectChoice` and `preSelect` choose a choice to start from

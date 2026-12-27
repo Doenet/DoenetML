@@ -122,7 +122,6 @@ utils/statePersistenceRace.test.ts
 utils/statePersistenceTimers.test.ts
 utils/validCombinations.test.ts
 utils/valueFunctions.test.ts
-variants/specifySingleVariant.test.ts
 variants/uniqueVariants.test.ts
 variants/unknownVariantNames.test.ts
 variants/variantControlFallbacks.test.ts
