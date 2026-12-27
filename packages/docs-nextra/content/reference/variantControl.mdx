@@ -81,10 +81,14 @@ rest. The cases are described with each attribute below.
 ```
 
 
-Without `<variantControl>{:dn}` the document would generate many more
-variants than five. Setting `numVariants="5"` caps the available variants to
-the first five seeds, which is useful when assigning the document to a small
-class.
+Without `<variantControl>{:dn}` the document would have a variant for each
+of the 26 letters. Setting `numVariants="5"` limits it to five, all
+different, which is useful when assigning the document to a small class.
+
+With no `numVariants`, a document has at most 100 variants. Write a larger
+`numVariants` to allow more, up to 1000. A number that isn't whole is rounded
+(`numVariants="3.5"` gives four variants), one below 1 gives one variant, and
+one above 1000 gives 1000.
 
 
 
@@ -164,6 +168,9 @@ the keys used by the [`<option selectForVariants="...">{:dn}`](option)
 attribute, which pins specific options to specific named variants
 instead of leaving the selection to chance.
 
+Write `numVariants` with the names, as above, so that the document has a
+variant for each name and no others.
+
 Each name must be different, compared without case: `Alpha` and `alpha` are
 the same name. A name written again is ignored, with an error, and the first
 is kept.
@@ -191,6 +198,9 @@ is kept.
 delivered; `variantsToExclude` does the opposite. Both take variant names,
 not indices. Without `variantNames`, the variants are named `a`, `b`, `c`, …,
 so `a c e g i` are the first, third, fifth, seventh and ninth of the ten.
+The variants left are numbered from 1, those of `variantsToInclude` in the
+order it names them: with `variantsToInclude="d b"`, variant 1 is `d` and
+variant 2 is `b`.
 Names are compared without case. A name that is not a variant's is ignored,
 with an error, and the other names are used; if `variantsToInclude` names no
 variant at all, every variant is included. With unique variants, the
@@ -198,8 +208,9 @@ extras dropped because there are not enough distinguishable outputs are
 not variants: in the `uniqueVariants` example above, with six variants,
 `g` is not a variant's name.
 
-An empty `variantsToInclude=""` is ignored, with an error, as is an empty
-`numVariants=""`, or one that isn't a number (`numVariants="abc"`). If the
+An empty `variantsToInclude=""` is ignored, with an error, as is a
+`numVariants` that isn't a number (`numVariants="abc"`). An empty
+`numVariants=""` is reported too, and read as if it weren't written. If the
 names left
 no variant at all (`variantsToExclude` naming every variant, or every one
 `variantsToInclude` names), both are ignored, with an error, and every
@@ -208,3 +219,66 @@ variant is included.
 A `<variantControl>{:dn}` in a [`<problem>{:dn}`](problem) or other section
 sets that section's variants, whether or not the variants of the document,
 or of a section around it, are unique.
+
+
+
+---
+
+### Attribute Example: seeds
+
+
+```doenet-editor-horiz
+<variantControl numVariants="4" uniqueVariants="false"
+  seeds="1 2 30 4" />
+
+<problem>
+  <p name="p">Add the numbers
+    <selectFromSequence name="n" from="1" to="100" numToSelect="3" />.
+  </p>
+  <p>
+    <answer>
+      <label>Sum</label>
+      <sum>$n</sum>
+    </answer>
+  </p>
+</problem>
+```
+
+```yaml expect
+variants: [1]
+expect: { showsOf: [{ name: p, shows: "Add the numbers «a»." }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "Add the numbers «b»." }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "Add the numbers «c»." }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "Add the numbers «d»." }] } }
+    - { do: load, variant: 1, doenetML: &none '<variantControl numVariants="4" uniqueVariants="false"/><problem><p name="p">Add the numbers <selectFromSequence name="n" from="1" to="100" numToSelect="3"/>.</p><p><answer><label>Sum</label><sum>$n</sum></answer></p></problem>', expect: { showsOf: [{ name: p, shows: "Add the numbers «a»." }] } }
+    - { do: load, variant: 2, doenetML: *none, expect: { showsOf: [{ name: p, shows: "Add the numbers «b»." }] } }
+    - { do: load, variant: 3, doenetML: *none, expect: { showsOf: [{ name: p, shows: "Add the numbers «≠c»." }] } }
+    - { do: load, variant: 4, doenetML: *none, expect: { showsOf: [{ name: p, shows: "Add the numbers «d»." }] } }
+```
+
+
+A variant whose random choices are drawn independently draws them from its
+*seed*: the same seed always gives the same draws. Without `seeds`, the seeds
+are `1`, `2`, `3` and so on, one for each variant in order.
+
+That lets you replace one variant and keep the others. Suppose you don't like
+the numbers that variant 3 gets. Write out the seeds the variants already
+have, and change the third to anything else, as here: `seeds="1 2 30 4"` gives
+variant 3 new numbers, and variants 1, 2 and 4 are what they were without
+`seeds`. A seed can be any word or number.
+
+Write as many seeds as `numVariants` says (100 if you don't write it). If there
+are fewer, none of them is used. The seeds go with the variants as they are before
+`variantsToInclude` or `variantsToExclude` picks among them.
+
+With unique variants, the default, seeds usually change nothing. Doenet counts
+the different versions the document can have, and gives each variant one of
+them without using its seed. That is why the example has
+`uniqueVariants="false"`. Seeds do matter where the versions can't be counted
+or are too many to count. The samples of a
+[`<sampleRandomNumbers variantDeterminesSeed>{:dn}`](sampleRandomNumbers) and
+the words of a [`<lorem>{:dn}`](lorem) are always drawn from the seed.
+
+The `seeds` of a `<variantControl>{:dn}` in a [`<problem>{:dn}`](problem) or
+other section work the same way, for the variants of that section.

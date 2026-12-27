@@ -8058,6 +8058,12 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a text made from a variantControl is an error at the text
+doenetML: <variantControl name="vc" numVariants="3"/><p>a <text extend="$vc"/> b</p>
+expect: { shows: "a ⟦⟧ b", diagnostics: [{ level: error, marks: '<text extend="$vc"/>', quotes: ["$vc", "<text>", "<variantControl>"] }] }
+```
+
+```yaml case
 name: a point or a vector from a conditional of references, from a group of it, or from a group holding a point made from it, follows the math the case names, and a drag writes that math, through a reload
 principle: [REFERENCES-1.4, LISTS-2.4]
 # a button writes the tuple, so the math never holds what is no tuple (#3949)
