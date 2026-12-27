@@ -1692,6 +1692,55 @@ expectedFailures:
             - 'after step 1 (reload): no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
 ```
 
+```yaml case
+name: a math from a select that writes no numToSelect is its pick; from one that writes 2, or a reference whose value is 1, it is an error, and an index gives a pick
+principle: REFERENCES-2.2
+doenetML: |
+    <setup><number name="n">1</number></setup>
+    <select name="s1"><option><math>x</math></option></select>
+    <select name="s2" numToSelect="2"><option><math>y</math></option><option><math>z</math></option></select>
+    <select name="s3" numToSelect="$n"><option><math>z</math></option></select>
+    <p name="p"><math extend="$s1"/>|<math extend="$s2"/>|<math extend="$s3"/></p>
+    <p name="q"><math extend="$s2[1]"/>|<math extend="$s2[2]"/></p><p name="r">$s2[1]|$s2[2]</p>
+expect: { showsOf: [{ name: p, shows: "x|⟦⟧|⟦⟧" }, { name: q, shows: "«a»|«b»" }, { name: r, shows: "«a»|«b»" }], diagnostics: [{ level: info, marks: '<select name="s3" numToSelect="$n"><option><math>z</math></option></select>' }, { level: error, marks: '<math extend="$s2"/>' }, { level: error, marks: '<math extend="$s3"/>' }] }
+```
+
+```yaml case
+name: a number from a selectFromSequence that picks two is an error
+principle: REFERENCES-2.2
+doenetML: |
+    <selectFromSequence name="s" from="4" to="9" numToSelect="2"/>
+    <p name="p">[<number extend="$s"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: '<number extend="$s"/>' }] }
+```
+
+```yaml case
+name: a tag from a collect, a sequence or an intersection is an error even while it holds one, and one from its first entry is made
+principle: REFERENCES-2.2
+doenetML: |
+    <setup><group name="g"><math>x</math></group><line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/></setup>
+    <setup><collect name="c" componentType="math" from="$g"/><sequence name="q" length="1"/><intersection name="i">$l1 $l2</intersection></setup>
+    <p name="p"><math extend="$c"/>|<number extend="$q"/>|<point extend="$i"/></p>
+    <p name="e"><math extend="$c[1]"/>|<number extend="$q[1]"/>|<point extend="$i[1]"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧" }, { name: e, shows: "x|1|(0.5, 0.5)" }], diagnostics: [{ level: error, marks: '<math extend="$c"/>' }, { level: error, marks: '<number extend="$q"/>' }, { level: error, marks: '<point extend="$i"/>' }] }
+```
+
+```yaml case
+name: a math from a repeat of one iteration is an error, and one from the iteration is made
+principle: REFERENCES-2.2
+doenetML: |
+    <repeat name="r" for="1" valueName="v"><math>$v</math></repeat>
+    <p name="p"><math extend="$r"/></p><p name="q"><math extend="$r[1]"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "1" }], diagnostics: [{ level: error, marks: '<math extend="$r"/>' }] }
+expectedFailures:
+    cells:
+        ref: "#5013"
+        reason: "no error, and a blank in place of the math"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<math extend=\"$r\"/>"'
+```
+
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
 
 **Rule.**
@@ -4284,6 +4333,40 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an index into a group of one math beside a setup is into the math, an error at the reference where it has no entries
+principle: REFERENCES-2.2
+doenetML: |
+    <group name="g"><setup><number name="n">3</number></setup><math>x</math></group>
+    <p name="p"><math extend="$g[1]"/></p>
+expect: { showsOf: [{ name: p, shows: "＿⟦⟧" }], diagnostics: [{ level: error, marks: "$g[1]" }] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "an index into a math of one value is a warning (w0100) at the tag and a blank with no box, not an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$g[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "<math extend=\"$g[1]\"/>"'
+```
+
+```yaml case
+name: on a tag, a property the one component of a group doesn't have is an error at the reference, and one it has is made
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><group name="g"><text>a</text></group><group name="h"><point>(1,2)</point></group></setup>
+    <p name="p">[<text extend="$g.nothing"/>]</p><p name="q"><math extend="$h.x"/></p>
+expect: { showsOf: [{ name: p, shows: "[＿⟦⟧]" }, { name: q, shows: "1" }], diagnostics: [{ level: error, marks: $g.nothing }] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a blank with a warning (w0104) at the tag, not an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$g.nothing"'
+            - 'after the load: unexpected warning doenet-w0104 at "<text extend=\"$g.nothing\"/>"'
+```
+
+```yaml case
 principle: [DIAGNOSTICS-2.7, NAMES-1.7, DIAGNOSTICS-2.4]
 name: "an index after a group whose one component is a reference passes to what that names: a paragraph takes none, and a name in error or a cycle reports only its own error, before the reference is expanded too; a group of two indices into itself is an error at each reference, whether as a cycle or as an index error is not specified"
 doenetML: $g[1]<group name="g">$x</group><p name="x">hello</p><p name="p">[$g[1]]</p>
@@ -5890,6 +5973,50 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<and>1 < 2, 3 > 2</and>"'
+```
+
+```yaml case
+name: a copy of a sort, an indexOf, a tally or a sortIndices that writes another type reads the text written in its source as that type
+doenetML: |
+    <p name="s"><sort name="a">10 3 1/2</sort>|<sort copy="$a" type="text"/>|<sort copy="$a" type="number"/>|<sort copy="$a"/></p>
+    <p name="t"><sort name="b" type="text">10 3 1</sort>|<sort copy="$b" type="number"/></p>
+    <p name="i"><indexOf name="c" target="1">01 1</indexOf>|<indexOf copy="$c" type="text"/></p>
+    <p name="u"><tally name="d">1 01 1</tally>|<tally copy="$d" type="text"/></p>
+    <p name="v"><sortIndices name="e">10 3 1</sortIndices>|<sortIndices copy="$e" type="text"/></p>
+expect: { showsOf: [{ name: s, shows: '\frac{1}{2}, 3, 10|1/2, 10, 3|0.5, 3, 10|\frac{1}{2}, 3, 10' }, { name: t, shows: "1, 10, 3|1, 3, 10" }, { name: i, shows: "1|2" }, { name: u, shows: "3|1, 2" }, { name: v, shows: "3, 2, 1|3, 1, 2" }] }
+```
+
+```yaml case
+name: a copy, with a type of its own, of a sort that a group's extend holds sorts what the source holds as that type
+principle: COPIES-2.4
+doenetML: |
+    <group name="A" hide><group name="g"><sort name="s">10 3 1</sort></group></group><group name="B" hide><group name="gB" extend="$A.g"/></group>
+    <p name="p"><sort copy="$B.gB.s" type="text" hide="false"/></p>
+expect: { showsOf: [{ name: p, shows: "1, 10, 3" }] }
+expectedFailures:
+    cells:
+        ref: "#4897"
+        reason: "an attribute on a copy of what an extend made is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "<sort copy=\"$B.gB.s\" type=\"text\" hide=\"false\"/>"'
+```
+
+```yaml case
+name: a copy that writes type number, of a sort of texts or of numbers holding references to numbers, sorts them all as numbers
+principle: LISTS-2.5
+doenetML: |
+    <setup><number name="x">5</number><number name="y">20</number></setup>
+    <p name="p"><sort name="t" type="text">$x 10 3 $y</sort>|<sort copy="$t" type="number"/></p><p name="q"><sort name="s">10 $x 3 1/2</sort>|<sort copy="$s" type="number"/></p>
+expect: { showsOf: [{ name: p, shows: "10, 20, 3, 5|3, 5, 10, 20" }, { name: q, shows: '\frac{1}{2}, 3, 5, 10|0.5, 3, 5, 10' }] }
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "a type written on a sort does not convert an item of another type: the sort and its copy are errors (e0076)"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0076 at "<sort name=\"t\" type=\"text\">$x 10 3 $y</sort>"'
+            - 'after the load: unexpected error doenet-e0076 at "<sort copy=\"$t\" type=\"number\"/>"'
 ```
 
 ### LISTS-1.7: a math is one value; several values are a `<list>`
@@ -10714,6 +10841,79 @@ expectedFailures:
             - 'no error at "<group><list name=\"a\" type=\"math\">1 2</list><setup><'
             - 'no error at "$g"'
             - 'no error at "<group> <!-- a comment --> <list name=\"d\" type=\"math\">1 '
+```
+
+```yaml case
+name: in a list of maths, a reference to an extend of a group that adds a second math, or to a group of a math and a coordinate, is an error at it
+principle: PLACEMENT-1.2
+doenetML: |
+    <setup><point name="P">(1,2)</point><group name="g"><math>1</math></group><group name="h" extend="$g"><math>2</math></group><group name="k"><math>1</math>$P.x</group></setup>
+    <p name="p">[<list type="math">$h</list>] [<list type="math">$k</list>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿⟦⟧] [＿⟦⟧]" }], diagnostics: [{ level: error, marks: $h }, { level: error, marks: $k }] }
+expectedFailures:
+    js:
+        ref: "#2847"
+        reason: "each group is read as two entries, with no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$h"'
+            - 'after the load: no error at "$k"'
+```
+
+```yaml case
+name: in a list of numbers, a group of an integer and a number, or in a list of maths, one of a math and a text, by reference, is an error at it
+doenetML: |
+    <setup><group name="g"><integer>3</integer><number>0.5</number></group><group name="h"><math>1</math><text>t</text></group></setup>
+    <p name="p">[<list type="number">$g</list>] [<list type="math">$h</list>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿⟦⟧] [＿⟦⟧]" }], diagnostics: [{ level: error, marks: $g }, { level: error, marks: $h }] }
+expectedFailures:
+    js:
+        ref: "#2847"
+        reason: "each group is read as two entries, with no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$g"'
+            - 'after the load: no error at "$h"'
+```
+
+```yaml case
+name: in a list of maths, a reference to an iteration of two maths is an error at it
+doenetML: |
+    <repeat name="r" for="1 2" valueName="v"><math>$v</math><math>2</math></repeat>
+    <p name="p">[<list type="math">$r[2]</list>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿⟦⟧]" }], diagnostics: [{ level: error, marks: '$r[2]' }] }
+expectedFailures:
+    js:
+        ref: "#2847"
+        reason: "the iteration is read as two entries, with no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$r[2]"'
+    cells:
+        ref: "#4586"
+        reason: "the error is at the whole list (cells-bad-math), a box in its place, not at the reference"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$r[2]"'
+            - 'after the load: unexpected error cells-bad-math at "<list type=\"math\">$r[2]</list>"'
+```
+
+```yaml case
+name: a list of maths copied from a group, or an iteration, of a math and a text is an error at the list
+principle: COPIES-2.2
+doenetML: |
+    <setup><group name="g"><math>1</math><text>t</text></group><repeat name="r" for="1 2" valueName="v"><math>$v</math><text>t</text></repeat></setup>
+    <p name="p"><list type="math" copy="$g"/>|<list type="math" copy="$r[1]"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: '<list type="math" copy="$g"/>' }, { level: error, marks: '<list type="math" copy="$r[1]"/>' }] }
+```
+
+```yaml case
+name: a list of maths copied from an extend of a group that adds a text, or from a group of a math, a text and a coordinate, is an error at the list
+principle: [COPIES-2.2, PLACEMENT-1.2]
+doenetML: |
+    <setup><point name="P">(1,2)</point><group name="g"><math>1</math></group><group name="h" extend="$g"><text>q</text></group><group name="k"><math>1</math><text>a</text>$P.x</group></setup>
+    <p name="p">[<list type="math" copy="$h"/>]</p><p name="q">[<list type="math" copy="$k"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: '<list type="math" copy="$h"/>' }, { level: error, marks: '<list type="math" copy="$k"/>' }] }
 ```
 
 ### LISTS-1.9: an operator on one value, given a list, applies to each entry

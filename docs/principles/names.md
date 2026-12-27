@@ -902,6 +902,47 @@ expect:
 ```
 
 ```yaml case
+name: a tag between the brackets made from a conditional is the index the case shown gives, through a reload
+principle: REFERENCES-2.2
+doenetML: |
+    <booleanInput name="b"/><setup><list name="l" type="math">7 8</list><conditionalContent name="cc"><case condition="$b"><integer>1</integer></case><else><integer>2</integer></else></conditionalContent></setup>
+    <p name="p">[$l[<integer extend="$cc"/>]]</p>
+expect: { showsOf: [{ name: p, shows: "[8]" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[7]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[7]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
+            - 'after step 2 (reload): p shows'
+            - 'after step 2 (reload): unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
+```
+
+```yaml case
+name: a tag between the brackets made from a conditional with no case shown is missing, with an info, and so is the entry, with no error
+principle: [REFERENCES-1.1, VALUES-1.2]
+doenetML: |
+    <booleanInput name="b"/><setup><list name="l" type="math">1 2</list><conditionalContent name="cc"><case condition="$b"><integer>1</integer></case></conditionalContent></setup>
+    <p name="p">[$l[<integer extend="$cc"/>]]</p>
+expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: [{ level: info, marks: '<integer extend="$cc"/>' }, { level: info, marks: '$l[<integer extend="$cc"/>]' }] }
+expectedFailures:
+    cells:
+        ref: "#4187"
+        reason: "a tag between the brackets is refused as an index"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-bad-index at "$l[<integer extend=\"$cc\"/>]"'
+            - 'after the load: no info at "<integer extend=\"$cc\"/>"'
+            - 'after the load: no info at "$l[<integer extend=\"$cc\"/>]"'
+```
+
+```yaml case
 name: a number the DoenetML fixes, written as a tag between the brackets, past the end is a blank and a warning
 principle: [DIAGNOSTICS-2.2]
 doenetML: |
@@ -3529,6 +3570,178 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "1, 2" }]
     diagnostics: [{ level: error, marks: "$c[3]" }]
+```
+
+```yaml case
+name: a point in a conditional in a group extending the group is a cycle, an error at the extend, and the rest is shown
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <p name="p"><group name="h"><conditionalContent><case condition="true"><point extend="$h"/></case></conditionalContent></group></p><p name="q">after</p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<point extend="$h"/>', code: doenet-e0005 }] }
+```
+
+```yaml case
+name: maths in two groups, each extending the other's group, are a cycle, an error at each extend, and the rest is shown
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
+doenetML: |
+    <p name="p"><group name="k"><math extend="$l"/></group><group name="l"><math extend="$k"/></group></p><p name="q">after</p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<math extend="$l"/>', code: doenet-e0005 }, { level: error, marks: '<math extend="$k"/>', code: doenet-e0005 }] }
+expectedFailures:
+    cells:
+        ref: "#5013"
+        reason: "only one of the two extends is an error, and the other is a blank"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<math extend=\"$k\"/>"'
+```
+
+```yaml case
+name: a math in a select's option extending the select is a cycle, an error at the extend, and the rest is shown
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <p name="p"><select name="s"><option><math extend="$s"/></option></select></p><p name="q">after</p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<math extend="$s"/>', code: doenet-e0005 }] }
+expectedFailures:
+    cells:
+        ref: "#5013"
+        reason: "the error is at the whole select, not at the extend"
+        fails:
+            - 'after the load: no error at "<math extend=\"$s\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<select name=\"s\"><option><math extend=\"$s\"/></option></select>"'
+```
+
+```yaml case
+name: a math in a group of two extending the group is an error at the extend, once, and the rest is shown
+principle: [REFERENCES-2.2, DIAGNOSTICS-2.5]
+doenetML: |
+    <p name="p"><group name="g"><text>a</text><math extend="$g"/></group></p><p name="q">after</p>
+expect: { showsOf: [{ name: p, shows: "a⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<math extend="$g"/>' }] }
+```
+
+```yaml case
+name: a math in a repeat extending the repeat is an error at the extend, once, and the rest is shown
+principle: [REFERENCES-2.2, DIAGNOSTICS-2.5]
+doenetML: |
+    <p name="p"><repeat name="r" for="1 2"><math extend="$r"/></repeat></p><p name="q">after</p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<math extend="$r"/>' }] }
+expectedFailures:
+    cells:
+        ref: "#5013"
+        reason: "no error, and a blank in each iteration"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<math extend=\"$r\"/>"'
+```
+
+```yaml case
+name: a math extending a conditional whose case names a second one, whose case names the math, is a cycle, an error at each reference on it; the rest is shown, and a text from a third one, of the second or a math, is its own error
+principle: [REFERENCES-2.2, DIAGNOSTICS-2.5]
+# the text is written first, so that what the second one holds is read before the cycle is
+doenetML: |
+    <booleanInput name="b"/>
+    <p name="w"><conditionalContent name="W"><case condition="$b">$X</case><else><math>3</math></else></conditionalContent></p><p name="q">[<text extend="$W"/>]</p>
+    <p name="x"><conditionalContent name="X"><case condition="$b">$c</case><else><text>t</text></else></conditionalContent></p>
+    <p name="y"><conditionalContent name="Y"><case condition="$b">$X</case><else><math>2</math></else></conditionalContent></p>
+    <p name="p">[<math name="c" extend="$Y"/>]</p>
+expect: { showsOf: [{ name: x, shows: "⟦⟧t" }, { name: y, shows: "⟦⟧2" }, { name: w, shows: "3" }, { name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: '<math name="c" extend="$Y"/>' }, { level: error, marks: '<text extend="$W"/>' }] }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box at the place of a case not shown"
+        fails:
+            - 'after the load: x shows'
+            - 'after the load: y shows'
+    cells:
+        ref: "#5013"
+        reason: "only the extend is an error; the two references in the cases have none, and no box"
+        fails:
+            - 'after the load: x shows'
+            - 'after the load: y shows'
+            - 'after the load: no error at "$c"'
+            - 'after the load: no error at "$X"'
+```
+
+```yaml case
+name: a math extending a conditional whose case names a second one, whose case names the math, with nothing else made from either, is a cycle, an error at each reference on it
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <booleanInput name="b"/>
+    <p name="x"><conditionalContent name="X"><case condition="$b">$c</case><else><text>t</text></else></conditionalContent></p>
+    <p name="y"><conditionalContent name="Y"><case condition="$b">$X</case><else><math>2</math></else></conditionalContent></p>
+    <p name="p">[<math name="c" extend="$Y"/>]</p>
+expect: { showsOf: [{ name: x, shows: "⟦⟧t" }, { name: y, shows: "⟦⟧2" }, { name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: '<math name="c" extend="$Y"/>' }] }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box at the place of a case not shown"
+        fails:
+            - 'after the load: x shows'
+            - 'after the load: y shows'
+    cells:
+        ref: "#5013"
+        reason: "only the extend is an error; the two references in the cases have none, and no box"
+        fails:
+            - 'after the load: x shows'
+            - 'after the load: y shows'
+            - 'after the load: no error at "$c"'
+            - 'after the load: no error at "$X"'
+```
+
+```yaml case
+name: a repeat holding an index into itself is a cycle, one error at the reference, and the rest is shown
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <repeat name="r1" for="1 2" valueName="v">$r1[1]</repeat><p name="q">after</p>
+expect: { showsOf: [{ name: q, shows: "after" }], diagnostics: [{ level: error, marks: '$r1[1]' }] }
+```
+
+```yaml case
+name: maths in the cases of two conditionals, each extending the other conditional, are a cycle, an error at each extend at load, and the else of each is shown
+principle: DIAGNOSTICS-1.1
+doenetML: |
+    <booleanInput name="b"/><p name="p2">[<conditionalContent name="c1"><case condition="$b"><math extend="$c2"/></case><else><math>1</math></else></conditionalContent>|<conditionalContent name="c2"><case condition="$b"><math extend="$c1"/></case><else><math>2</math></else></conditionalContent>]</p>
+expect: { showsOf: [{ name: p2, shows: "[⟦⟧1|⟦⟧2]" }], diagnostics: &d8 [{ level: error, marks: '<math extend="$c2"/>' }, { level: error, marks: '<math extend="$c1"/>' }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p2, shows: "[⟦⟧|⟦⟧]" }], diagnostics: *d8 } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p2, shows: "[⟦⟧1|⟦⟧2]" }], diagnostics: *d8 } }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box at the place of a case not shown"
+        fails:
+            - 'after the load: p2 shows'
+            - 'after step 2 (setBoolean): p2 shows'
+    cells:
+        ref: "#5013"
+        reason: "one error, at the whole first conditional, in place of one at each extend"
+        fails:
+            - 'after the load: p2 shows'
+            - 'after the load: no error at "<math extend=\"$c2\"/>"'
+            - 'after the load: no error at "<math extend=\"$c1\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<conditionalContent name=\"c1\"><case condition=\"$b\"><math extend=\"$c2\"/></case><else><math>1</math></else></conditionalContent>"'
+            - 'after step 1 (setBoolean): p2 shows'
+            - 'after step 1 (setBoolean): no error at "<math extend=\"$c2\"/>"'
+            - 'after step 1 (setBoolean): no error at "<math extend=\"$c1\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<conditionalContent name=\"c1\"><case condition=\"$b\"><math extend=\"$c2\"/></case><else><math>1</math></else></conditionalContent>"'
+            - 'after step 2 (setBoolean): p2 shows'
+            - 'after step 2 (setBoolean): no error at "<math extend=\"$c2\"/>"'
+            - 'after step 2 (setBoolean): no error at "<math extend=\"$c1\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "<conditionalContent name=\"c1\"><case condition=\"$b\"><math extend=\"$c2\"/></case><else><math>1</math></else></conditionalContent>"'
+```
+
+```yaml case
+name: maths in three groups, each extending the next group, are a cycle, an error at each extend
+doenetML: |
+    <p name="p3">[<group name="k1"><math extend="$k2"/></group>|<group name="k2"><math extend="$k3"/></group>|<group name="k3"><math extend="$k1"/></group>]</p>
+expect: { showsOf: [{ name: p3, shows: "[⟦⟧|⟦⟧|⟦⟧]" }], diagnostics: [{ level: error, marks: '<math extend="$k2"/>' }, { level: error, marks: '<math extend="$k3"/>' }, { level: error, marks: '<math extend="$k1"/>' }] }
+expectedFailures:
+    cells:
+        ref: "#5013"
+        reason: "an error at the first extend only, and a blank in place of the others"
+        fails:
+            - 'after the load: p3 shows'
+            - 'after the load: no error at "<math extend=\"$k3\"/>"'
+            - 'after the load: no error at "<math extend=\"$k1\"/>"'
 ```
 
 ## Tier 3
