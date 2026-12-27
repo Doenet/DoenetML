@@ -3224,6 +3224,20 @@ expectedFailures:
             - 'after the load: no error at "<math extend=\"$m\"><math>2</math></math>"'
 ```
 
+```yaml case
+name: an extend of a select in a module that writes a numToSelect is one error, and its box in each copy of the module, through a reload
+doenetML: |
+    <variantControl uniqueVariants="false"/><p><select name="s" type="number">0 1 2 3 4 5 6 7 8 9</select></p>
+    <setup><module name="m"><moduleAttributes><integer name="k">2</integer></moduleAttributes><p name="p"><select extend="$s" numToSelect="$k"/></p></module></setup>
+    <module name="m1" copy="$m"/><module name="mw" copyWithState="$m1" k="4"/><module name="mc" copy="$mw" k="5"/>
+expect: &boxed
+    showsOf: [{ name: m1.p, shows: "⟦⟧" }, { name: mw.p, shows: "⟦⟧" }, { name: mc.p, shows: "⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: '<select extend="$s" numToSelect="$k"/>', quotes: [numToSelect] }
+steps:
+    - { do: reload, expect: *boxed }
+```
+
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
 
 **Rule.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of p's `t`, linked to

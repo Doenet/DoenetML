@@ -990,11 +990,21 @@ expect:
 
 ## Errors
 
-### matrixInput.size-attribute: a size that is no number, or negative, is an error at the attribute
+### matrixInput.size-attribute: a size that is no number, or negative, is an error at the attribute; one that isn't whole is rounded
 
 **Statement.** `numRows` or `numColumns` written as text that isn't a number, or as a negative
 number, is an error at the attribute: the input is made as if it weren't written, and an error box
-follows it (DIAGNOSTICS-2.8).
+follows it (DIAGNOSTICS-2.8). A size that isn't a whole number is rounded to the nearest one, with
+no diagnostic: `numRows="2.5"` is `3`, and `numColumns="1.4"` is `1`.
+
+```yaml case
+name: a size that isn't whole is rounded to the nearest whole number
+doenetML: |
+    <matrixInput name="mi" numRows="2.5" numColumns="1.4"/>
+    <p name="p">$mi.numRows $mi.numColumns</p>
+expect:
+    showsOf: [{ name: p, shows: "3 1" }]
+```
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
@@ -1064,6 +1074,4 @@ expectedFailures:
 - **`padZeros` and `avoidScientificNotation`** on its value: not stated. With
   `prefill="0.0000000007"`, the JavaScript core shows `0.0000000007000000000`, the cells core
   `0.000000000700`.
-- **A size that isn't a whole number**: not stated. Both cores round it, with no diagnostic:
-  `numRows="2.5"` is `3` and `numColumns="1.4"` is `1`.
 - **`minComponentWidth`**, the least width of each box: not stated.

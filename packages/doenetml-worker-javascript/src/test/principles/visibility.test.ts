@@ -168,18 +168,24 @@ export function mark(root: DastRoot): Marks {
     };
     const rewritten = new Set<string>();
     for (const c of root.children) findCopies(c as DastNodes);
-    // The copies written outside any branch or iteration, each with the
-    // name it copies through. One with no name is given one, to find what
-    // it holds in what is sent.
+    // The copies written outside any iteration, each with the name it
+    // copies through: one in a branch of another conditional keeps the
+    // case it was made from too (COPIES-1.1). One with no name is given
+    // one, to find what it holds in what is sent.
     const copies: { name: string; of: string }[] = [];
+    // What extends each name (`<conditionalContent extend="$cc" name="e"/>`):
+    // a name in its cases is reached through it too.
+    const extenders = new Map<string, string[]>();
     const findKept = (node: DastNodes) => {
         if (!isElement(node)) return;
-        if (
-            REPEATS.has(node.name) ||
-            node.name === "select" ||
-            node.name === "conditionalContent"
-        ) {
-            return;
+        if (REPEATS.has(node.name)) return;
+        const extended = (
+            node.attributes as Record<string, any>
+        ).extend?.children?.find((c: any) => c.type === "macro");
+        const own = attrText(node, "name")?.trim();
+        if (extended?.path?.length === 1 && own) {
+            const of = extended.path[0].name;
+            extenders.set(of, [...(extenders.get(of) ?? []), own]);
         }
         const attrs = node.attributes as Record<string, any>;
         const macro = (attrs.copy ?? attrs.copyWithState)?.children?.find(
@@ -281,6 +287,10 @@ export function mark(root: DastRoot): Marks {
             const n = Number(attrText(node, "numToSelect") ?? "1");
             if (node.name === "conditionalContent" || Number.isInteger(n)) {
                 const names = namesIn(node, new Set());
+                const own = attrText(node, "name")?.trim();
+                for (const e of own ? (extenders.get(own) ?? []) : []) {
+                    names.add(e);
+                }
                 const group = {
                     what: `<${node.name}>`,
                     max: node.name === "select" ? n : 1,
