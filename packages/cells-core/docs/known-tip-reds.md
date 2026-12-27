@@ -25,10 +25,10 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
+| Cypress e2e-group3 `prototype/odesystemTag.cy.js` "solves and plots in the browser": "segments in the longest non-axis path: expected 100 to be above 100". The core sends 200 samples for the curve, the first 100 NaN (the numerical solution has no value over part of the range); since ed7c7ab05d (12-25, CORE-REQUESTS row 232) the prototype draws a missing sample as a gap, not at 0 | exposed by ed7c7ab05d; the NaN samples are older (also red at 18636631a4) | its session has ended: **UNOWNED** | listed (stream 6) | 2026-12-26 23:30, 547409dcab |
 | `inheritance.md` "a number, math or letters value takes what is typed into an input with fixed=\"false\"", "fixed=\"false\" on what a repeatForSequence repeats…"; `interaction.md` "a math that adds a repeat's value to another number…": a new cells-request-lands-nowhere at `bindValueTo="$rN[2]"` | 1c251c4326 (#3793, #3802), bisected natively | its session has ended: **UNOWNED** (no orchestrator; stream 6 won't take core fixes) | listed | 2026-12-26 21:40, 98494928bb |
 | `interaction.md` ×5 on lists of points or vectors set to entries of another dimension: the load-time cells-arity-mismatch at the `<updateValue>` is gone (error boxes shown as blanks), w0223 on click; "arithmetic on tuples written to a list of vectors…" step 4 shows `(1, 2)` for `(3, 3)` | a0413a9b32 (#4106, #4108, #4120), bisected natively (the arithmetic case not bisected) | its session has ended: **UNOWNED** (no orchestrator; stream 6 won't take core fixes) | listed | 2026-12-26 21:40, 98494928bb |
 | `interaction.md` "a list of points of one, two and three coordinates, of point tags…": an unexpected doenet-e0064 | 121d6a0136 (#4735), bisected natively | its session has ended: **UNOWNED** | listed | 2026-12-26 21:40, 98494928bb |
-| `diagnostics.md` "an array isn't coordinates of a point or a vector…": after typeMath, an unexpected i0053 at `<point name="E">$mi</point>` and `<vector name="F">` | not bisected (needs a step); after typing (5,6) the info still reads [5,6] | stream 6 | sent the steps | 2026-12-26 21:40, 98494928bb |
 | parity lock `matrixinput.cy.js:10` pixels: CI only, 0.123% | the CI runner; identical locally | — | recorded CI-only (b864cddd6c) | 2026-12-26 21:40, 98494928bb |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
@@ -137,6 +137,10 @@ Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no
 Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 23 (547409dcab)
+
+No change from pass 22 apart from `diagnostics.md` "an array isn't coordinates…", which stream 6 closed as by design (ec08e952f5, ADR 0013). Green: principles 20226/0 FAIL, docs 4950, PreTeXt 1835, perf, parity lock 0 new, doenetml-core 284. Cargo ran in batches: the full build needs about 25G of disk.
 
 ## Pass 22 (98494928bb)
 
