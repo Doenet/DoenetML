@@ -518,15 +518,31 @@ doenetML: |
     <p name="p">$ci.choiceTexts</p><p name="q"><sort>$ci.choiceTexts</sort></p><p name="v">$ci</p>
 expect: { variantNames: [a, b, c, d, e, f], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "blue, green, red" }] }
 steps:
-    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "blue, green, red" }] } }
-    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "blue, green, red" }] } }
-    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "blue, green, red" }] } }
-    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "blue, green, red" }] } }
-    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«x2», «y2», «z2»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x2»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y2»" }] } }
+    - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z2»" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«x3», «y3», «z3»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x3»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y3»" }] } }
+    - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z3»" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«x4», «y4», «z4»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x4»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y4»" }] } }
+    - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z4»" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«x5», «y5», «z5»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x5»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y5»" }] } }
+    - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z5»" }] } }
+    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«x6», «y6», «z6»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x6»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y6»" }] } }
+    - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z6»" }] } }
     - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«x», «y», «z»" }, { name: p, shows: "«a»" }] } }
     - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x»" }] } }
     - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y»" }] } }
     - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z»" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x»" }] } }
 ```
 
 ```yaml case
@@ -538,15 +554,31 @@ doenetML: |
     <p name="p">$ci.choiceTexts</p><p name="q"><sort>$ci.choiceTexts</sort></p><p name="v">$ci</p>
 expect: { variantNames: [a, b, c, d, e, f], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "blue, green, red" }] }
 steps:
-    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "blue, green, red" }] } }
-    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "blue, green, red" }] } }
-    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "blue, green, red" }] } }
-    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "blue, green, red" }] } }
-    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«x2», «y2», «z2»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x2»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y2»" }] } }
+    - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z2»" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«x3», «y3», «z3»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x3»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y3»" }] } }
+    - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z3»" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«x4», «y4», «z4»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x4»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y4»" }] } }
+    - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z4»" }] } }
+    - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«x5», «y5», «z5»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x5»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y5»" }] } }
+    - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z5»" }] } }
+    - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«x6», «y6», «z6»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "blue, green, red" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x6»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y6»" }] } }
+    - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z6»" }] } }
     - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«x», «y», «z»" }, { name: p, shows: "«a»" }] } }
     - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x»" }] } }
     - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y»" }] } }
     - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: v, shows: "«z»" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x»" }] } }
 ```
 
 ```yaml case
@@ -557,12 +589,19 @@ doenetML: |
     <p name="p">$ci.choiceTexts</p><p name="q"><boolean>$n = 1 or $n = 2</boolean></p><p name="v">$ci</p>
 expect: { variantNames: [a, b, c, d], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
 steps:
-    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
-    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
-    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«x2», «y2»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x2»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y2»" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«x3», «y3»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x3»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y3»" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«x4», «y4»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x4»" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y4»" }] } }
     - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«x», «y»" }, { name: p, shows: "«a»" }] } }
     - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x»" }] } }
     - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y»" }] } }
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x»" }] } }
 ```
 
 ## Starting chosen

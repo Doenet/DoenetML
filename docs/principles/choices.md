@@ -58,7 +58,8 @@ choose from the variant.
 
 **Related.** CHOICES-1.2, CHOICES-1.6, CHOICES-2.1, CHOICES-2.3, COPIES-1.3, SAVING-1.1.
 
-**Status.** Holds.
+**Status.** Known violation: #5046 (on the JavaScript core, a repeat over the list a condition shows
+draws again when the condition switches).
 
 **Cases.**
 
@@ -5929,7 +5930,8 @@ only says how bare text becomes options.
 **Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
 
 **Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank), #4447 (the cells core
-refuses a `<conditionalContent>` among a `<choiceInput>`'s choices).
+refuses a `<conditionalContent>` among a `<choiceInput>`'s choices), #5047 (the cells core doesn't load
+a document with a repeat over a conditional whose `valueName` is read).
 
 **Cases.**
 
@@ -7881,8 +7883,32 @@ doenetML: |
 expect: { variantNames: [a, b, c, d], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
 steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v2r1» «v2r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v2r2» «v2r2» 2" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v2r3» «v2r3» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v2r4» «v2r4» 4" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v3r1» «v3r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v3r2» «v3r2» 2" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v3r3» «v3r3» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v3r4» «v3r4» 4" }] } }
     - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v4r1» «v4r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v4r2» «v4r2» 2" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v4r3» «v4r3» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v4r4» «v4r4» 4" }] } }
     - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
     - { do: typeMath, name: ans1, value: "1", expect: {} }
     - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«r1» «r1» 1" }] } }
@@ -7976,8 +8002,10 @@ section's variants can rely on what each of them is, wherever the section is use
 
 **Related.** CHOICES-1.6, CHOICES-1.7, CHOICES-2.10.
 
-**Status.** Holds, apart from #3894 (the cells core refuses an extend of what a select picks). What
-`<variantControl>` itself does is in [its own page](../tags/variantControl.md).
+**Status.** Holds on the JavaScript core. Known violations: #3894 (the cells core refuses an extend of
+what a select picks); and the cells core ignores a `<variantControl>` in an `<aside>` or a `<proof>`,
+which has no issue yet. What `<variantControl>` itself does is in
+[its own page](../tags/variantControl.md).
 
 **Cases.**
 

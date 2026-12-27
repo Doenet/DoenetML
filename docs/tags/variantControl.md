@@ -29,7 +29,8 @@ With unique variants, two variants never draw the same, so `«≠a»` in another
 
 **Statement.** `numVariants="5"` gives a document five variants, or as many as there are combinations
 of its selections, when those are fewer (CHOICES-2.10): `numVariants="10"` for a letter from `x` to
-`z` gives three. With no `numVariants`, or no `<variantControl>`, it is 100.
+`z` gives three. With no `numVariants`, or no `<variantControl>`, it is 100, except where the variants
+are named: then CHOICES-2.10 says how many there are.
 
 ```yaml case
 principle: CHOICES-2.10
@@ -320,6 +321,19 @@ steps:
 
 ```yaml case
 principle: CHOICES-2.11
+name: a section, an exercise, a theorem or a part with a variantControl has its variants, with their names when it is the whole document
+doenetML: <section><variantControl numVariants="2" variantNames="cat dog"/><p name="p"><selectFromSequence to="1000"/></p></section>
+expect: { variantNames: [cat, dog], showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 2, expect: { variant: dog, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, variant: 2, doenetML: '<exercise><variantControl numVariants="2" variantNames="cat dog"/><p name="p"><selectFromSequence to="1000"/></p></exercise>', expect: { variantNames: [cat, dog], variant: dog, showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, variant: 2, doenetML: '<theorem><variantControl numVariants="2" variantNames="cat dog"/><p name="p"><selectFromSequence to="1000"/></p></theorem>', expect: { variantNames: [cat, dog], variant: dog, showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, variant: 2, doenetML: '<part><variantControl numVariants="2" variantNames="cat dog"/><p name="p"><selectFromSequence to="1000"/></p></part>', expect: { variantNames: [cat, dog], variant: dog, showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, doenetML: '<exercise><variantControl numVariants="2"/><p><selectFromSequence to="1000"/></p></exercise><theorem><variantControl numVariants="3"/><p><selectFromSequence to="1000"/></p></theorem>', expect: { numVariants: 6 } }
+```
+
+```yaml case
+principle: CHOICES-2.11
 name: two problems of two variants each give the document four, all different
 doenetML: |
     <problem name="A"><variantControl numVariants="2"/><p name="p"><selectFromSequence name="s" from="1" to="1000"/></p></problem>
@@ -344,8 +358,32 @@ doenetML: |
 expect: { variantNames: [a, b, c, d], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
 steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v2r1» «v2r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v2r2» «v2r2» 2" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v2r3» «v2r3» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v2r4» «v2r4» 4" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v3r1» «v3r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v3r2» «v3r2» 2" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v3r3» «v3r3» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v3r4» «v3r4» 4" }] } }
     - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v4r1» «v4r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v4r2» «v4r2» 2" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v4r3» «v4r3» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v4r4» «v4r4» 4" }] } }
     - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
     - { do: typeMath, name: ans1, value: "1", expect: {} }
     - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«r1» «r1» 1" }] } }
@@ -374,8 +412,32 @@ doenetML: |
 expect: { variantNames: [a, b, c, d], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
 steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v2r1» «v2r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v2r2» «v2r2» 2" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v2r3» «v2r3» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v2r4» «v2r4» 4" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v3r1» «v3r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v3r2» «v3r2» 2" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v3r3» «v3r3» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v3r4» «v3r4» 4" }] } }
     - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: ans1, value: "1", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v4r1» «v4r1» 1" }] } }
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«v4r2» «v4r2» 2" }] } }
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v4r3» «v4r3» 3" }] } }
+    - { do: typeMath, name: ans2, value: "4", expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: t, shows: "«v4r4» «v4r4» 4" }] } }
     - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
     - { do: typeMath, name: ans1, value: "1", expect: {} }
     - { do: submit, name: ans1, expect: { showsOf: [{ name: r, shows: "«r1» «r1» 1" }] } }
@@ -402,7 +464,19 @@ doenetML: |
 expect: { variantNames: [first, second, third], variant: first, showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
 steps:
     - { do: load, variant: 2, expect: { variant: second, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: ans, value: "5", expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "«v2r1» «v2r1» 5" }] } }
+    - { do: typeMath, name: ans, value: "6", expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "«v2r2» «v2r2» 6" }] } }
+    - { do: typeMath, name: ans, value: "7", expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "«v2r3» «v2r3» 7" }] } }
     - { do: load, variant: 3, expect: { variant: third, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: q, shows: "true" }] } }
+    - { do: typeMath, name: ans, value: "5", expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "«v3r1» «v3r1» 5" }] } }
+    - { do: typeMath, name: ans, value: "6", expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "«v3r2» «v3r2» 6" }] } }
+    - { do: typeMath, name: ans, value: "7", expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "«v3r3» «v3r3» 7" }] } }
     - { do: load, variant: 4, expect: { variant: first, showsOf: [{ name: p, shows: "«a»" }] } }
     - { do: typeMath, name: ans, value: "5", expect: {} }
     - { do: submit, name: ans, expect: { showsOf: [{ name: r, shows: "«r1» «r1» 5" }] } }
@@ -421,30 +495,53 @@ name: problems whose own variants are not unique have a variant of the document 
 doenetML: |
     <problem><variantControl numVariants="2" uniqueVariants="false"/><p>Enter <selectFromSequence from="1000000" to="2000000" name="m"/>: <answer name="ans1"><mathInput name="mi1"/><award>$m</award></answer></p></problem>
     <problem><variantControl numVariants="2" uniqueVariants="false"/><p>Enter <selectFromSequence from="3000000" to="5000000" name="n"/>: <answer name="ans2"><mathInput name="mi2"/><award>$n</award></answer></p></problem>
-    <updateValue name="f1" target="$mi1" newValue="$m"/><updateValue name="f2" target="$mi2" newValue="$n"/>
-    <updateValue name="w1" target="$mi1" newValue="$m+1"/><updateValue name="w2" target="$mi2" newValue="$n+1"/>
+    <triggerSet name="fill"><updateValue target="$mi1" newValue="$m"/><updateValue target="$mi2" newValue="$n"/></triggerSet>
+    <triggerSet name="wrong"><updateValue target="$mi1" newValue="$m+1"/><updateValue target="$mi2" newValue="$n+1"/></triggerSet>
     <p name="p">$m $n</p><p name="q"><boolean>$m >= 1000000 and $m &lt;= 2000000 and $n >= 3000000 and $n &lt;= 5000000</boolean></p>
     <p name="pm">$m</p><p name="pn">$n</p>
     <p name="cm">$ans1.submittedResponse</p><p name="cn">$ans2.submittedResponse</p><p name="c">$ans1.creditAchieved $ans2.creditAchieved</p>
 expect: { variantNames: [a, b, c, d], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }] }
 steps:
-    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
-    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
-    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
-    - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-    - { do: load, variant: 1, expect: { showsOf: [{ name: pm, shows: "«m»" }, { name: pn, shows: "«n»" }] } }
-    - { do: click, name: f1, expect: {} }
-    - { do: click, name: f2, expect: {} }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: pm, shows: "«m2»" }, { name: pn, shows: "«n2»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: q, shows: "true" }] } }
+    - { do: click, name: fill, expect: {} }
     - { do: submit, name: ans1, expect: {} }
-    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m»" }, { name: cn, shows: "«n»" }, { name: c, shows: "1 1" }] } }
-    - { do: click, name: w1, expect: {} }
-    - { do: click, name: w2, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m2»" }, { name: cn, shows: "«n2»" }, { name: c, shows: "1 1" }] } }
+    - { do: click, name: wrong, expect: {} }
     - { do: submit, name: ans1, expect: {} }
-    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«≠m»" }, { name: cn, shows: "«≠n»" }, { name: c, shows: "0 0" }] } }
-    - { do: click, name: f1, expect: {} }
-    - { do: click, name: f2, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«≠m2»" }, { name: cn, shows: "«≠n2»" }, { name: c, shows: "0 0" }] } }
+    - { do: click, name: fill, expect: {} }
     - { do: submit, name: ans1, expect: {} }
-    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m»" }, { name: cn, shows: "«n»" }, { name: c, shows: "1 1" }] } }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m2»" }, { name: cn, shows: "«n2»" }, { name: c, shows: "1 1" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: pm, shows: "«m3»" }, { name: pn, shows: "«n3»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }, { name: q, shows: "true" }] } }
+    - { do: click, name: fill, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m3»" }, { name: cn, shows: "«n3»" }, { name: c, shows: "1 1" }] } }
+    - { do: click, name: wrong, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«≠m3»" }, { name: cn, shows: "«≠n3»" }, { name: c, shows: "0 0" }] } }
+    - { do: click, name: fill, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m3»" }, { name: cn, shows: "«n3»" }, { name: c, shows: "1 1" }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: pm, shows: "«m4»" }, { name: pn, shows: "«n4»" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: q, shows: "true" }] } }
+    - { do: click, name: fill, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m4»" }, { name: cn, shows: "«n4»" }, { name: c, shows: "1 1" }] } }
+    - { do: click, name: wrong, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«≠m4»" }, { name: cn, shows: "«≠n4»" }, { name: c, shows: "0 0" }] } }
+    - { do: click, name: fill, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m4»" }, { name: cn, shows: "«n4»" }, { name: c, shows: "1 1" }] } }
+    - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }, { name: pm, shows: "«m1»" }, { name: pn, shows: "«n1»" }] } }
+    - { do: click, name: fill, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m1»" }, { name: cn, shows: "«n1»" }, { name: c, shows: "1 1" }] } }
+    - { do: click, name: wrong, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«≠m1»" }, { name: cn, shows: "«≠n1»" }, { name: c, shows: "0 0" }] } }
+    - { do: click, name: fill, expect: {} }
+    - { do: submit, name: ans1, expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m1»" }, { name: cn, shows: "«n1»" }, { name: c, shows: "1 1" }] } }
 ```
 
 ## Open items
