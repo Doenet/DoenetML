@@ -1176,6 +1176,18 @@ expect:
         - { level: error, marks: 'to="$b + 2"' }
 ```
 
+```yaml case
+name: a selection in a module that reads a point's coordinate is one error at it, however many copies the module has
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><module name="m"><moduleAttributes><integer name="k">2</integer></moduleAttributes><point name="P">($k, 0)</point><p name="p"><select numToSelect="$P.x" type="number">0 1 2 3 4 5 6 7 8 9</select></p></module></setup>
+    <module name="m1" copy="$m"/><module name="mw" copyWithState="$m1" k="4"/>
+expect:
+    showsOf: [{ name: m1.p, shows: "⟦⟧" }, { name: mw.p, shows: "⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: 'numToSelect="$P.x"', quotes: ["$P.x"] }
+```
+
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
 
 **Rule.** Selections that read each other form an order, and ranges flow forward through it: a
@@ -5668,6 +5680,32 @@ steps:
           shows: "«b» [⟦⟧]"
           diagnostics:
               - { level: error, marks: '$s[1].x', code: doenet-e0095 }
+```
+
+```yaml case
+name: a text copied from a name in a group in a case that the else's group lacks is an error, the same after the case changes and a reload
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$n = 1"><group name="g"><text name="x">one</text> <text name="y">only one</text></group></case><else><group name="g"><text name="x">other</text></group></else></conditionalContent>
+    <p name="q"><text copy="$cc.y"/></p>
+expect: { showsOf: [{ name: q, shows: "＿ ⟦⟧" }], references: [{ ref: $cc.x, value: one }], diagnostics: &d [{ level: error, marks: $cc.y, code: doenet-e0093 }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: &e { showsOf: [{ name: q, shows: "＿ ⟦⟧" }], references: [{ ref: $cc.x, value: other }], diagnostics: *d } }
+    - { do: reload, expect: *e }
+expectedFailures:
+    js:
+        ref: "#3886, #2674"
+        reason: "the error is at the whole tag, not at the reference, and only its box is shown, without the blank"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "$cc.y"'
+            - 'after the load: unexpected error doenet-e0093 at "<text copy=\"$cc.y\"/>"'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 1 (typeMath): no error at "$cc.y"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0093 at "<text copy=\"$cc.y\"/>"'
+            - 'after step 2 (reload): q shows'
+            - 'after step 2 (reload): no error at "$cc.y"'
+            - 'after step 2 (reload): unexpected error doenet-e0093 at "<text copy=\"$cc.y\"/>"'
 ```
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
