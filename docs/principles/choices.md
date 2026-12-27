@@ -7272,7 +7272,7 @@ and the document loads with a fallback:
 | Written | Result |
 |---|---|
 | `<variantControl numVariants="3" variantsToInclude=""/><p>hi</p>` | shows `hi`; an error at `variantsToInclude=""` |
-| `<variantControl numVariants="3" variantNames="a b a"/><p>hi</p>` | shows `hi`; an error at `variantNames="a b a"` |
+| `<variantControl numVariants="3" variantNames="a b a" uniqueVariants="false"/><p>hi</p>` | shows `hi`; an error at `variantNames="a b a"` |
 | `<variantControl numVariants="$n"/><number name="n">3</number><p>hi</p>` | shows `3 hi`; an error at `numVariants="$n"`: "references can't be read there" |
 
 **Related.** DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, CHOICES-2.10.
@@ -7296,7 +7296,7 @@ expect:
 
 ```yaml case
 name: a variant name written twice is an error at variantNames
-doenetML: <variantControl numVariants="3" variantNames="a b a"/><p>hi</p>
+doenetML: <variantControl numVariants="3" variantNames="a b a" uniqueVariants="false"/><p>hi</p>
 expect:
     shows: hi
     diagnostics:
@@ -7640,6 +7640,10 @@ Ideally a selection whose options or parameters read another selection is counte
 that each variant is still a different combination. Where the combinations can't be counted,
 variants aren't claimed to be unique, and naming variants then needs `numVariants`.
 
+A selection of nothing (a `numToSelect` of 0) is one combination, whatever else is written on it,
+and so is a selection in error: the rest of the document keeps its own variants. What a `<lorem>`
+writes is not a selection, and isn't counted (`lorem.words-from-variant`).
+
 Today the count stops at these parameters: a reference in `to`, `from`, `numToSelect` or
 `exclude`, even one that reads another selection; `excludeCombinations`, `selectWeight`,
 `selectForVariants` and `coprime`, except a `coprime` that does nothing because every count the load
@@ -7666,7 +7670,8 @@ whose options depend on another selection claims more variants than it has), #32
 wording and link), #3888 (one info in a document, at its first such selection only; an info for
 `sort` and for a selection in error), #3932 (no info for a computed `numToSelect` on a
 `<selectRandomNumbers>` of a discrete `type`), #2942 (the cells core doesn't count a
-`<selectPrimeNumbers>`), #5049 (on the cells core, a selection of nothing makes variants repeat).
+`<selectPrimeNumbers>`), #5049 (on the cells core, a selection of nothing makes variants repeat),
+#5060 (a selection in error makes variants repeat: any on the JavaScript core, some on the cells core).
 
 **Cases.**
 
@@ -8157,6 +8162,47 @@ steps:
     - { do: load, variant: 2, expect: { diagnostics: *err, showsOf: [{ name: z, shows: "|⟦e0032⟧|" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
     - { do: load, variant: 3, expect: { diagnostics: *err, showsOf: [{ name: z, shows: "|⟦e0032⟧|" }, { name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }] } }
     - { do: load, variant: 4, expect: { diagnostics: *err, variant: 1, showsOf: [{ name: z, shows: "|⟦e0032⟧|" }, { name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: a selection in error adds no variants, so the rest of the document keeps its own
+doenetML: <selectFromSequence from="1" to="3" numToSelect="5"/><p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }], diagnostics: &err [{ level: error, marks: '<selectFromSequence from="1" to="3" numToSelect="5"/>' }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }], diagnostics: *err } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }], diagnostics: *err } }
+    - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }], diagnostics: *err } }
+    - { do: load, variant: 1, doenetML: '<select numToSelect="5">a b</select><p name="p"><select>u v w</select></p>', expect: { numVariants: 3, diagnostics: [{ level: error, marks: '<select numToSelect="5">a b</select>' }] } }
+    - { do: load, variant: 1, doenetML: '<selectFromSequence from="5" to="1"/><p name="p"><select>u v w</select></p>', expect: { numVariants: 3, diagnostics: [{ level: error, marks: '<selectFromSequence from="5" to="1"/>' }] } }
+    - { do: load, variant: 1, doenetML: '<selectFromSequence from="1" to="3" exclude="1 2 3"/><p name="p"><select>u v w</select></p>', expect: { numVariants: 3, diagnostics: [{ level: error, marks: '<selectFromSequence from="1" to="3" exclude="1 2 3"/>' }] } }
+    - { do: load, variant: 1, doenetML: '<selectPrimeNumbers from="24" to="28"/><p name="p"><select>u v w</select></p>', expect: { numVariants: 3, diagnostics: [{ level: error, marks: '<selectPrimeNumbers from="24" to="28"/>' }] } }
+expectedFailures:
+    js:
+        ref: "#5060"
+        reason: "there are 100 variants, not 3, so the letters repeat"
+        fails:
+            - "after the load: the variants are named"
+            - "p shows"
+            - "after step 3 (load): variant 4 is loaded, expected 1"
+            - "the document has 100 variants"
+```
+
+```yaml case
+name: a selection in error from a coprime that no two of its values can meet adds no variants
+doenetML: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/><p><select>u v w</select></p>
+expect: { numVariants: 3, diagnostics: [{ level: error, marks: '<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>' }] }
+expectedFailures:
+    js:
+        ref: "#5060, #3888"
+        reason: "there are 100 variants, not 3 (#5060), with an info that they may repeat (#3888)"
+        fails:
+            - "after the load: the document has 100 variants"
+            - 'after the load: unexpected info doenet-i0026 at "<selectFromSequence from='
+    cells:
+        ref: "#5060"
+        reason: "there are 100 variants, not 3"
+        fails:
+            - "after the load: the document has 100 variants"
 ```
 
 ```yaml case

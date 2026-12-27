@@ -78,8 +78,7 @@ expect: { variantNames: [a, b, c] }
 ### variantControl.num-variants-limits: `numVariants` is rounded to a whole number from 1 to 1000
 
 **Statement.** A `numVariants` that isn't whole is rounded to the nearest whole number
-(ATTRIBUTES-1.1). Below 1 it is 1, and above 1000 it is 1000: whether a diagnostic says so is an open
-item.
+(ATTRIBUTES-1.1). Below 1 it is 1, and above 1000 it is 1000, with a warning at the attribute.
 
 ```yaml case
 name: numVariants that isn't whole is rounded
@@ -87,6 +86,29 @@ doenetML: <variantControl numVariants="3.5"/><selectFromSequence length="1000000
 expect: { variantNames: [a, b, c, d] }
 steps:
     - { do: load, doenetML: '<variantControl numVariants="3.4"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 3 } }
+```
+
+```yaml case
+name: a numVariants below 1 is 1 and one above 1000 is 1000, with a warning at it
+doenetML: <variantControl numVariants="0"/><selectFromSequence length="10000000000"/>
+expect: { variantNames: [a], diagnostics: [{ level: warning, marks: 'numVariants="0"' }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="-3.5"/><selectFromSequence length="10000000000"/>', expect: { variantNames: [a], diagnostics: [{ level: warning, marks: 'numVariants="-3.5"' }] } }
+    - { do: load, doenetML: '<variantControl numVariants="10000"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 1000, diagnostics: [{ level: warning, marks: 'numVariants="10000"' }] } }
+    - { do: load, doenetML: '<variantControl numVariants="1"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 1 } }
+    - { do: load, doenetML: '<variantControl numVariants="1000"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 1000 } }
+expectedFailures:
+    js:
+        ref: "#5059"
+        reason: "the number of variants is right, and there is no warning"
+        fails: &nowarnFails
+            - 'after the load: no warning at "numVariants=\"0\""'
+            - 'after step 1 (load): no warning at "numVariants=\"-3.5\""'
+            - 'after step 2 (load): no warning at "numVariants=\"10000\""'
+    cells:
+        ref: "#5059"
+        reason: "the number of variants is right, and there is no warning"
+        fails: *nowarnFails
 ```
 
 ### variantControl.unique-variants: with `uniqueVariants="false"` each variant draws on its own
@@ -113,7 +135,9 @@ steps:
 **Statement.** The page that shows a document asks for a variant by its number, from 1. A number past
 the last variant counts on from the first, and one below 1 counts back from the last: of five
 variants, 6 and 101 are the first, 0 is the fifth and -52 the third. A document with one variant
-loads it whatever number is asked for.
+loads it whatever number is asked for. A number that isn't whole is first rounded to the nearest, so
+2.5 is the third, and what isn't a number loads the first. None of this has a diagnostic: what a page
+asks for isn't something the document's author wrote.
 
 ```yaml case
 name: a number past the variants goes around them, up or down
@@ -125,6 +149,94 @@ expect: { variant: 3, shows: "«a»" }
 steps:
     - { do: load, variant: 3, expect: { variant: 3, shows: "«a»" } }
     - { do: load, variant: 0, expect: { variant: 5, shows: "«≠a»" } }
+```
+
+```yaml case
+name: a number asked for that isn't whole is rounded to the nearest, and then goes around, with no diagnostic
+doenetML: |
+    <variantControl numVariants="5"/>
+    <p><selectFromSequence from="1" to="1000"/></p>
+variants: [3]
+expect: { variant: 3, shows: "«c»" }
+steps:
+    - { do: load, variant: 2, expect: { variant: 2, shows: "«b»" } }
+    - { do: load, variant: 2.5, expect: { variant: 3, shows: "«c»" } }
+    - { do: load, variant: 2.48, expect: { variant: 2, shows: "«b»" } }
+    - { do: load, variant: 2607.48, expect: { variant: 2, shows: "«b»" } }
+expectedFailures:
+    js:
+        ref: "#5058"
+        reason: "the number of the variant is right, but its draw is another one's, and there is an info that the number must be whole"
+        fails:
+            - 'after step 2 (load) (variant 3): shows'
+            - 'after step 2 (load) (variant 3): unexpected info doenet-i0011 at ""'
+            - 'after step 3 (load) (variant 3): shows'
+            - 'after step 3 (load) (variant 3): unexpected info doenet-i0011 at ""'
+            - 'after step 4 (load) (variant 3): shows'
+            - 'after step 4 (load) (variant 3): unexpected info doenet-i0011 at ""'
+```
+
+```yaml case
+name: among more combinations than are counted, a number asked for that isn't whole draws as the nearest whole one, and what isn't a number as the first
+# one of ten billion numbers, so a repeat by chance is negligible
+doenetML: <p name="p"><selectFromSequence length="10000000000"/></p>
+variants: [1]
+expect: { showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }] } }
+    - { do: load, variant: 52102.48, expect: { variant: 2, showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, variant: .nan, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    js:
+        ref: "#5058"
+        reason: "there is an info that what is asked for must be a whole number"
+        fails:
+            - 'after step 2 (load) (variant 1): unexpected info doenet-i0011 at ""'
+            - 'after step 3 (load) (variant 1): unexpected info doenet-i0010 at ""'
+```
+
+```yaml case
+name: a named variant picks its option, asked for by a number that isn't whole or by what isn't a number
+doenetML: |
+    <variantControl numVariants="5" variantNames="avocado broccoli carrot dill eggplant" uniqueVariants="false"/>
+    <p><select name="s">
+      <option selectForVariants="dill"><math name="x">d</math></option>
+      <option selectForVariants="carrot"><math name="x">c</math></option>
+      <option selectForVariants="eggplant"><math name="x">e</math></option>
+      <option selectForVariants="avocado"><math name="x">a</math></option>
+      <option selectForVariants="broccoli"><math name="x">b</math></option>
+    </select></p>
+variants: [3]
+expect: { variant: carrot, shows: "c" }
+steps:
+    - { do: load, variant: 4.5, expect: { variant: eggplant, shows: "e" } }
+    - { do: load, variant: .nan, expect: { variant: avocado, shows: "a" } }
+expectedFailures:
+    js:
+        ref: "#5058"
+        reason: "there is an info that what is asked for must be a whole number"
+        fails:
+            - 'after step 1 (load) (variant 3): unexpected info doenet-i0011 at ""'
+            - 'after step 2 (load) (variant 3): unexpected info doenet-i0010 at ""'
+```
+
+```yaml case
+name: asked for what isn't a number, a document loads its first variant, with no diagnostic
+doenetML: |
+    <variantControl numVariants="5"/>
+    <p><selectFromSequence from="1" to="1000"/></p>
+variants: [1]
+expect: { variant: 1, shows: "«a»" }
+steps:
+    - { do: load, variant: 3, expect: { variant: 3, shows: "«≠a»" } }
+    - { do: load, variant: .nan, expect: { variant: 1, shows: "«a»" } }
+expectedFailures:
+    js:
+        ref: "#5058"
+        reason: "the number of the variant is 1, but its draw is another one's, and there is an info that what is asked for must be a number"
+        fails:
+            - 'after step 2 (load) (variant 1): shows'
+            - 'after step 2 (load) (variant 1): unexpected info doenet-i0010 at ""'
 ```
 
 ```yaml case
@@ -147,7 +259,8 @@ steps:
 without case and told to the page in lowercase. A variant given no name is named by a letter, `a` for
 the first, `b` for the second, then `aa`, `ab` and so on after `z`; a letter that is already one of
 `variantNames` is passed over, and the variants after it take the letters that follow: `cat c` names
-four variants `cat`, `c`, `d` and `e`. Names past the number of variants are not used.
+four variants `cat`, `c`, `d` and `e`. Names past the number of variants are not used, with a warning
+at `variantNames`, also when it is the combinations that are fewer than the names.
 
 ```yaml case
 name: variants are named by letters, a to z and then aa
@@ -167,6 +280,28 @@ steps:
     - { do: load, variant: 4, expect: { variant: "1" } }
     - { do: load, doenetML: '<variantControl numVariants="4" variantNames="Cat dOg"/><selectFromSequence to="1000"/>', variant: 2, expect: { variantNames: [cat, dog, c, d], variant: dog } }
     - { do: load, doenetML: '<variantControl numVariants="4" variantNames="cat c"/><selectFromSequence to="1000"/>', variant: 3, expect: { variantNames: [cat, c, d, e], variant: d } }
+```
+
+```yaml case
+name: names past the number of variants are not used, with a warning at variantNames, where numVariants or the combinations are fewer
+doenetML: <variantControl numVariants="2" variantNames="cat dog cow"/><selectFromSequence to="1000"/>
+expect: { variantNames: [cat, dog], diagnostics: [{ level: warning, marks: 'variantNames="cat dog cow"' }] }
+steps:
+    - { do: load, doenetML: '<variantControl variantNames="cat dog cow"/><selectFromSequence to="2"/>', expect: { variantNames: [cat, dog], diagnostics: [{ level: warning, marks: 'variantNames="cat dog cow"' }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" variantNames="cat dog cow"/><selectFromSequence to="2"/>', expect: { variantNames: [cat, dog], diagnostics: [{ level: warning, marks: 'variantNames="cat dog cow"' }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" variantNames="cat dog cow"/><selectFromSequence to="3"/>', expect: { variantNames: [cat, dog, cow] } }
+expectedFailures:
+    js:
+        ref: "#5059"
+        reason: "the names are right, and there is no warning"
+        fails: &nameFails
+            - 'after the load: no warning at "variantNames=\"cat dog cow\""'
+            - 'after step 1 (load): no warning at "variantNames=\"cat dog cow\""'
+            - 'after step 2 (load): no warning at "variantNames=\"cat dog cow\""'
+    cells:
+        ref: "#5059"
+        reason: "the names are right, and there is no warning"
+        fails: *nameFails
 ```
 
 ```yaml case
@@ -206,7 +341,9 @@ steps:
 
 **Statement.** With `variantsToInclude`, the document has only the variants it names, and with
 `variantsToExclude`, all but those it names; with both, those included and not excluded. Each variant
-left keeps its name and shows what it showed without them, and they are numbered again from 1.
+left keeps its name and shows what it showed without them, and they are numbered again from 1. With
+`variantsToInclude`, they are in the order it names them: with `variantsToInclude="d b"`, variant 1 is
+`d`.
 
 ```yaml case
 name: the variants included, or not excluded, keep their names and what they show, and are numbered from 1
@@ -224,6 +361,18 @@ steps:
 ```
 
 ```yaml case
+name: the variants included are in the order variantsToInclude names them, each showing what it showed
+doenetML: <variantControl numVariants="5"/><p><selectFromSequence to="1000"/></p>
+variants: [4]
+expect: { variant: d, shows: "«d»" }
+steps:
+    - { do: load, variant: 2, expect: { variant: b, shows: "«b»" } }
+    - { do: load, variant: 1, doenetML: &two '<variantControl numVariants="5" variantsToInclude="d b"/><p><selectFromSequence to="1000"/></p>', expect: { variantNames: [d, b], variant: d, shows: "«d»" } }
+    - { do: load, variant: 2, doenetML: *two, expect: { variant: b, shows: "«b»" } }
+    - { do: load, variant: 2, doenetML: '<variantControl numVariants="5" variantsToInclude="d a b" variantsToExclude="a"/><p><selectFromSequence to="1000"/></p>', expect: { variantNames: [d, b], variant: b, shows: "«b»" } }
+```
+
+```yaml case
 name: names in variantsToInclude and variantsToExclude are compared without case, and the spaces around them do not count
 doenetML: <variantControl numVariants="4" variantNames="Apple banana cherry" variantsToInclude="APPLE Cherry D" variantsToExclude="CHERRY"/><selectFromSequence to="1000"/>
 expect: { variantNames: [apple, d] }
@@ -234,12 +383,22 @@ steps:
 
 ## Seeds
 
-### variantControl.seeds: variants with the same seed draw the same
+### variantControl.seeds: a variant draws from its seed, the `seeds` written or `1`, `2`, `3` and so on
 
 **Statement.** `seeds` lists a seed for each variant, in order. What a variant draws from its seed,
 rather than as one of the document's combinations, is what that seed gives, whatever the variant's
 number: the selections of a document whose variants aren't unique (`uniqueVariants="false"`, or more
-combinations than are counted), and a sampler with `variantDeterminesSeed`.
+combinations than are counted), and a sampler with `variantDeterminesSeed`. A draw that is one of the
+document's combinations is the same whatever the seeds.
+
+With no `seeds`, the seeds are `1`, `2`, `3` and so on, by each variant's place before
+`variantsToInclude` and `variantsToExclude` choose among them. So `seeds="1 20 3"` changes the second
+variant and leaves the others as they were with none written.
+
+There must be a seed for every variant: with fewer, none of those written is used, with a warning at
+`seeds` that says how many are needed.
+
+The `seeds` of a problem or a section are those of its own variants, in their order.
 
 ```yaml case
 name: the seeds written in another order give the draws in that order
@@ -271,6 +430,107 @@ steps:
           <p name="p"><selectFromSequence to="1000000" numToSelect="3"/></p>
           <p name="q"><sampleRandomNumbers numSamples="3" variantDeterminesSeed/></p>
       expect: { showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "«b»" }] }
+```
+
+```yaml case
+name: with no seeds, the seeds are 1, 2, 3 and so on, so writing them changes nothing, and writing another for the second variant changes only it
+# one of ten billion numbers, so a repeat by chance is negligible
+doenetML: <variantControl numVariants="3"/><p name="p"><selectFromSequence length="10000000000"/></p>
+variants: [1, 2, 3]
+expect: { showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="3" seeds="1 2 3"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 1, expect: { showsOf: [{ name: p, shows: "«v1»" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«v2»" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«v3»" }] } }
+    - { do: load, variant: 1, doenetML: &one '<variantControl numVariants="3" seeds="1 20 3"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«v1»" }] } }
+    - { do: load, variant: 2, doenetML: *one, expect: { showsOf: [{ name: p, shows: "«≠v2»" }] } }
+    - { do: load, variant: 3, doenetML: *one, expect: { showsOf: [{ name: p, shows: "«v3»" }] } }
+```
+
+```yaml case
+name: a seed written for the second variant changes only it, with uniqueVariants false and for a sampler with variantDeterminesSeed
+# three draws compared together, so a repeat by chance is negligible
+doenetML: |
+    <variantControl numVariants="3" uniqueVariants="false"/>
+    <p name="p"><selectFromSequence to="1000000" numToSelect="3"/></p>
+    <p name="q"><sampleRandomNumbers numSamples="3" variantDeterminesSeed/></p>
+variants: [1]
+expect: { showsOf: [{ name: p, shows: "«p1»" }, { name: q, shows: "«q1»" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«p2»" }, { name: q, shows: "«q2»" }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«p3»" }, { name: q, shows: "«q3»" }] } }
+    - do: load
+      variant: 1
+      doenetML: &one |
+          <variantControl numVariants="3" uniqueVariants="false" seeds="1 20 3"/>
+          <p name="p"><selectFromSequence to="1000000" numToSelect="3"/></p>
+          <p name="q"><sampleRandomNumbers numSamples="3" variantDeterminesSeed/></p>
+      expect: { showsOf: [{ name: p, shows: "«p1»" }, { name: q, shows: "«q1»" }] }
+    - { do: load, variant: 2, doenetML: *one, expect: { showsOf: [{ name: p, shows: "«≠p2»" }, { name: q, shows: "«≠q2»" }] } }
+    - { do: load, variant: 3, doenetML: *one, expect: { showsOf: [{ name: p, shows: "«p3»" }, { name: q, shows: "«q3»" }] } }
+```
+
+```yaml case
+name: the variants left by variantsToExclude or variantsToInclude keep the seeds of their places
+# one of ten billion numbers, so a repeat by chance is negligible
+doenetML: <variantControl numVariants="3"/><p name="p"><selectFromSequence length="10000000000"/></p>
+variants: [1]
+expect: { showsOf: [{ name: p, shows: "«v1»" }] }
+steps:
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«v3»" }] } }
+    - { do: load, variant: 2, doenetML: '<variantControl numVariants="3" variantsToExclude="b"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { variant: c, showsOf: [{ name: p, shows: "«v3»" }] } }
+    - { do: load, variant: 2, doenetML: '<variantControl numVariants="3" seeds="1 20 3" variantsToExclude="b"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { variant: c, showsOf: [{ name: p, shows: "«v3»" }] } }
+    - { do: load, variant: 2, doenetML: '<variantControl numVariants="3" seeds="1 2 30" variantsToExclude="b"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { variant: c, showsOf: [{ name: p, shows: "«≠v3»" }] } }
+    - { do: load, variant: 1, doenetML: '<variantControl numVariants="3" seeds="1 20 3" variantsToInclude="c a"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { variant: c, showsOf: [{ name: p, shows: "«v3»" }] } }
+    - { do: load, variant: 2, doenetML: '<variantControl numVariants="3" seeds="1 20 3" variantsToInclude="c a"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { variant: a, showsOf: [{ name: p, shows: "«v1»" }] } }
+```
+
+```yaml case
+name: a draw that is one of the combinations counted is the same whatever the seeds
+doenetML: <variantControl numVariants="3"/><p name="p"><selectFromSequence to="1000"/></p>
+variants: [1, 2, 3]
+expect: { showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="3" seeds="7 8 9"/><p name="p"><selectFromSequence to="1000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: with fewer seeds than variants none is used, with a warning at seeds that says how many are needed
+# one of ten billion numbers, so a repeat by chance is negligible
+doenetML: <variantControl numVariants="3" seeds="50 20"/><p name="p"><selectFromSequence length="10000000000"/></p>
+variants: [1, 2]
+expect: { numVariants: 3, showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: warning, marks: 'seeds="50 20"', quotes: ["3"] }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="3"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" seeds="50 20 70"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«≠a»" }] } }
+expectedFailures:
+    js:
+        ref: "#5059"
+        reason: "the seeds are not used, and there is no warning"
+        fails: &seedFails
+            - 'after the load (variant 1): no warning at "seeds=\"50 20\"" quoting ["3"]'
+            - 'after the load (variant 2): no warning at "seeds=\"50 20\"" quoting ["3"]'
+    cells:
+        ref: "#5059"
+        reason: "the seeds are not used, and there is no warning"
+        fails: *seedFails
+```
+
+```yaml case
+name: a problem's seeds are those of its own variants, alone and beside other content
+# one of ten billion numbers, so a repeat by chance is negligible
+doenetML: <problem><variantControl numVariants="3"/><p name="p"><selectFromSequence length="10000000000"/></p></problem>
+variants: [1]
+expect: { showsOf: [{ name: p, shows: "«v1»" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«v2»" }] } }
+    - { do: load, variant: 1, doenetML: &alone '<problem><variantControl numVariants="3" seeds="1 20 3"/><p name="p"><selectFromSequence length="10000000000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«v1»" }] } }
+    - { do: load, variant: 2, doenetML: *alone, expect: { showsOf: [{ name: p, shows: "«≠v2»" }, { name: p, shows: "«new»" }] } }
+    # beside other content, a problem with one variant left shows that one
+    - { do: load, variant: 1, doenetML: '<p>hi</p><problem><variantControl numVariants="3" seeds="1 20 3" variantsToInclude="a"/><p name="p"><selectFromSequence length="10000000000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«v1»" }] } }
+    - { do: load, variant: 1, doenetML: '<p>hi</p><problem><variantControl numVariants="3" seeds="1 20 3" variantsToInclude="b"/><p name="p"><selectFromSequence length="10000000000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«new»" }] } }
+    - { do: load, variant: 1, doenetML: '<p>hi</p><problem><variantControl numVariants="3" variantsToInclude="b"/><p name="p"><selectFromSequence length="10000000000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«v2»" }] } }
 ```
 
 ## In a problem or a section
@@ -810,19 +1070,3 @@ steps:
     - { do: submit, name: ans1, expect: {} }
     - { do: submit, name: ans2, expect: { showsOf: [{ name: cm, shows: "«m1»" }, { name: cn, shows: "«n1»" }, { name: c, shows: "1 1" }] } }
 ```
-
-## Open items
-
-- **A variant asked for by what isn't a whole number**: not stated. A page may ask for 2.5 or for
-  what is no number. Both cores round the one and load the first variant for the other; the
-  JavaScript core also gives an info, with no place in the DoenetML, and the cells core none.
-- **A `numVariants` below 1 or above 1000**: whether it has a diagnostic is not stated, so no case
-  shows one. Both cores give none.
-- **More `variantNames` than variants**: whether the names left over have a diagnostic is not stated, so
-  no case shows any. Both cores give none, for `numVariants="2" variantNames="cat dog cow"` and
-  also where the combinations are what makes there be fewer variants than names, as with
-  `variantNames="cat dog cow"` and a number from 1 to 2.
-- **Fewer `seeds` than variants**: not stated. Both cores ignore every seed written, with no
-  diagnostic.
-- **`variantsToInclude` in another order**: not stated. Both cores number the variants in the order
-  `variantsToInclude` names them.

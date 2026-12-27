@@ -195,6 +195,9 @@ is kept.
 delivered; `variantsToExclude` does the opposite. Both take variant names,
 not indices. Without `variantNames`, the variants are named `a`, `b`, `c`, …,
 so `a c e g i` are the first, third, fifth, seventh and ninth of the ten.
+The variants left are numbered from 1, those of `variantsToInclude` in the
+order it names them: with `variantsToInclude="d b"`, variant 1 is `d` and
+variant 2 is `b`.
 Names are compared without case. A name that is not a variant's is ignored,
 with an error, and the other names are used; if `variantsToInclude` names no
 variant at all, every variant is included. With unique variants, the
@@ -212,3 +215,66 @@ variant is included.
 A `<variantControl>{:dn}` in a [`<problem>{:dn}`](problem) or other section
 sets that section's variants, whether or not the variants of the document,
 or of a section around it, are unique.
+
+
+
+---
+
+### Attribute Example: seeds
+
+
+```doenet-editor-horiz
+<variantControl numVariants="4" uniqueVariants="false"
+  seeds="1 2 30 4" />
+
+<problem>
+  <p name="p">Add the numbers
+    <selectFromSequence name="n" from="1" to="100" numToSelect="3" />.
+  </p>
+  <p>
+    <answer>
+      <label>Sum</label>
+      <sum>$n</sum>
+    </answer>
+  </p>
+</problem>
+```
+
+```yaml expect
+variants: [1]
+expect: { showsOf: [{ name: p, shows: "Add the numbers «a»." }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "Add the numbers «b»." }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "Add the numbers «c»." }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "Add the numbers «d»." }] } }
+    - { do: load, variant: 1, doenetML: &none '<variantControl numVariants="4" uniqueVariants="false"/><problem><p name="p">Add the numbers <selectFromSequence name="n" from="1" to="100" numToSelect="3"/>.</p><p><answer><label>Sum</label><sum>$n</sum></answer></p></problem>', expect: { showsOf: [{ name: p, shows: "Add the numbers «a»." }] } }
+    - { do: load, variant: 2, doenetML: *none, expect: { showsOf: [{ name: p, shows: "Add the numbers «b»." }] } }
+    - { do: load, variant: 3, doenetML: *none, expect: { showsOf: [{ name: p, shows: "Add the numbers «≠c»." }] } }
+    - { do: load, variant: 4, doenetML: *none, expect: { showsOf: [{ name: p, shows: "Add the numbers «d»." }] } }
+```
+
+
+A variant whose random choices are drawn independently draws them from its
+*seed*: the same seed always gives the same draws. Without `seeds`, the seeds
+are `1`, `2`, `3` and so on, one for each variant in order.
+
+That lets you replace one variant and keep the others. Suppose you don't like
+the numbers that variant 3 gets. Write out the seeds the variants already
+have, and change the third to anything else, as here: `seeds="1 2 30 4"` gives
+variant 3 new numbers, and variants 1, 2 and 4 are what they were without
+`seeds`. A seed can be any word or number.
+
+Write a seed for every variant. If there are fewer seeds than variants, none
+of them is used. The seeds go with the variants as they are before
+`variantsToInclude` or `variantsToExclude` picks among them.
+
+With unique variants, the default, seeds usually change nothing. Doenet counts
+the different versions the document can have, and gives each variant one of
+them without using its seed. That is why the example has
+`uniqueVariants="false"`. Seeds do matter where the versions can't be counted
+or are too many to count, and for a
+[`<sampleRandomNumbers variantDeterminesSeed>{:dn}`](sampleRandomNumbers),
+whose samples are always drawn from the seed.
+
+The `seeds` of a `<variantControl>{:dn}` in a [`<problem>{:dn}`](problem) or
+other section work the same way, for the variants of that section.
