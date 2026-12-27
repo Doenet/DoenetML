@@ -138,6 +138,10 @@ Confirmed fixed since pass 21: interaction "an entry equal to the value…"; sub
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
 
+## Pass 25 (1f39d5bd44)
+
+Green: principles 21283/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0 (batched), clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #4963 (copies) and #4962 (chart specs), merged by stream 6. 25 stale markers cleared (most of #4963's copies drifts). Seven cases new to this branch (copies.md ×5 from #4963, chart.md ×2 from #4962) had markers written against main's core and are re-recorded for cells-exit. What they record are cells gaps on the new cases, unowned: a collect made by extending another (`<collect extend="$A.c"/>`) is cells-bad-collect; a module attribute on a copyWithState (`<module copyWithState="$c1" k="2"/>`) is e0070 and its names don't resolve; e0105 at `$n`; chart showLegend and axis labels. The harness change since pass 24 is stream 6's visibility fix (37061c2b7a).
+
 ## Pass 24 (d55b0a1bbc)
 
 Green: principles 20889/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0 (batched), clippy, fmt, doenetml-core 284, parity lock 0 new. The 7 drifts of #4924's tag specs (matrixInput ×4, pluralize, setSmallToZero, split) were stale markers and are cleared, with 14 others (21 in all). Eight cases that main's #4921 added (diagnostics.md ×1, names.md ×6, references.md ×1) had markers written against main's core; as new spec cases their markers are re-recorded for cells-exit (doenet-i0054 on an index a reader enters, e0105 at `$a.h`, w0163 at a tag between index brackets, cells-unsupported for content in an extend of a conditional's graph). The pass 22 rows are unchanged. The copies.md visibility red on 402ed4d412 was the harness, which stream 6 fixed.
