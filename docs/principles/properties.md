@@ -1009,6 +1009,44 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a line's entry names are still read, with a warning, and a copy of one holds the point as it was written
+principle: [COPIES-1.5, COPIES-1.1]
+doenetML: |
+    <graph><line name="l" through="(1,2) (3,4)"/><point name="A" copy="$l.point1"/><point name="B" copy="$l.point2"/></graph>
+expect: { renders: { A: { coords: [1, 2] }, B: { coords: [3, 4] } }, diagnostics: [{ level: warning, marks: $l.point1 }, { level: warning, marks: $l.point2 }] }
+steps:
+    - { do: drag, name: l, to: [[-8, -5], [-6, -3]], expect: { renders: { l: { points: [[-8, -5], [-6, -3]] }, A: { coords: [1, 2] }, B: { coords: [3, 4] } }, diagnostics: [{ level: warning, marks: $l.point1 }, { level: warning, marks: $l.point2 }] } }
+    - { do: drag, name: A, to: [6, -3], expect: { renders: { l: { points: [[-8, -5], [-6, -3]] }, A: { coords: [6, -3] }, B: { coords: [3, 4] } }, diagnostics: [{ level: warning, marks: $l.point1 }, { level: warning, marks: $l.point2 }] } }
+    - { do: drag, name: B, to: [-9, -8], expect: { renders: { l: { points: [[-8, -5], [-6, -3]] }, A: { coords: [6, -3] }, B: { coords: [-9, -8] } }, diagnostics: [{ level: warning, marks: $l.point1 }, { level: warning, marks: $l.point2 }] } }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$l.point1"'
+            - 'after the load: no warning at "$l.point2"'
+            - 'after step 1 (drag): no warning at "$l.point1"'
+            - 'after step 1 (drag): no warning at "$l.point2"'
+            - 'after step 2 (drag): no warning at "$l.point1"'
+            - 'after step 2 (drag): no warning at "$l.point2"'
+            - 'after step 3 (drag): no warning at "$l.point1"'
+            - 'after step 3 (drag): no warning at "$l.point2"'
+    cells:
+        ref: "#4358"
+        reason: "a point copied from an entry of the line's points is refused, so it isn't shown and can't be dragged"
+        fails:
+            - 'after the load: renders A: it is not drawn'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\" copy=\"$l.point1\"/>"'
+            - 'after the load: renders B: it is not drawn'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" copy=\"$l.point2\"/>"'
+            - 'after step 1 (drag): renders A: it is not drawn'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<point name=\"A\" copy=\"$l.point1\"/>"'
+            - 'after step 1 (drag): renders B: it is not drawn'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<point name=\"B\" copy=\"$l.point2\"/>"'
+            - 'after step 2 (drag): Error: no drag for a <_error>'
+```
+
+```yaml case
 name: a vector's entry names are still read, with a warning
 doenetML: <vector name="v" tail="(1,5)" head="(7,3)"/><p>$v.x1 $v.x2 $v.headX1 $v.headX2</p>
 expect:

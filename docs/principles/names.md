@@ -1171,12 +1171,12 @@ expectedFailures:
 ```yaml case
 name: an index after a copy of a group of one reference to a sequence selects its term, as after the group, as the sequence's terms change
 doenetML: |
-    <mathInput name="n" prefill="1"/><p name="ps"><sequence name="s" from="$n" length="2"/></p>
+    <setup><number name="n">1</number></setup><updateValue name="uv" target="$n" newValue="5"/><p name="ps"><sequence name="s" from="$n" length="2"/></p>
     <setup><group name="g">$s</group><group name="c" copy="$g"/></setup>
     <p name="p">$g[1]|$g[2]|$g</p><p name="q">$c[1]|$c[2]|$c</p>
 expect: { showsOf: [{ name: ps, shows: "1, 2" }, { name: p, shows: "1|2|1, 2" }, { name: q, shows: "1|2|1, 2" }] }
 steps:
-    - { do: typeMath, name: n, value: "5", expect: { showsOf: [{ name: ps, shows: "5, 6" }, { name: p, shows: "5|6|5, 6" }, { name: q, shows: "5|6|5, 6" }] } }
+    - { do: click, name: uv, expect: { showsOf: [{ name: ps, shows: "5, 6" }, { name: p, shows: "5|6|5, 6" }, { name: q, shows: "5|6|5, 6" }] } }
 ```
 
 ```yaml case

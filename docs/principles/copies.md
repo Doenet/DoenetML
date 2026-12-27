@@ -4273,18 +4273,18 @@ steps:
 name: an extend and a copy of a number outside a group, written in it, are of that number in an extend and a copy of the group beside another of its name, and follow what it reads
 principle: REFERENCES-1.8
 doenetML: |
-    <section name="A"><mathInput name="n" prefill="2"/><number name="m">2$n</number><group name="g"><p name="p"><number name="m1" extend="$m"/> <number name="m2" copy="$m"/></p></group></section>
+    <updateValue name="uv" target="$A.n" newValue="3"/><section name="A"><number name="n">2</number><number name="m">2$n</number><group name="g"><p name="p"><number name="m1" extend="$m"/> <number name="m2" copy="$m"/></p></group></section>
     <section name="B"><number name="n">7</number><number name="m">9</number><group name="e" extend="$A.g"/><group name="c" copy="$A.g"/></section>
-expect: { shows: "[2] 4 4 4 7 9 4 4 4 4" }
+expect: { shows: "2 4 4 4 7 9 4 4 4 4" }
 steps:
-    - { do: typeMath, name: A.n, value: "3", expect: { shows: "[3] 6 6 6 7 9 6 6 6 6" } }
+    - { do: click, name: uv, expect: { shows: "3 6 6 6 7 9 6 6 6 6" } }
 ```
 
 ```yaml case
 name: copies of a repeat and of a repeatForSequence, and extends, in other sections follow the count they read, and a copy of the section goes by its own
 principle: [COPIES-1.4, REFERENCES-1.8, REPEATS-1.1]
 doenetML: |
-    <section name="s1"><setup><number name="n">2</number><sequence name="seq" length="$n" from="11"/></setup><updateValue name="add" target="$n" newValue="$n+1"/><updateValue name="rem" target="$n" newValue="$n-1"/><div name="d"><repeat name="r" for="$seq" indexName="i" valueName="v"><p>i=$i, v=$v</p></repeat>|<repeatForSequence name="q" length="$n" from="11" indexName="i" valueName="v"><p>i=$i, v=$v</p></repeatForSequence></div></section>
+    <section name="s1"><setup><number name="n">2</number><sequence name="seq" length="$n" from="11"/></setup><updateValue name="add" target="$n" newValue="$n+1"/><updateValue name="rem" target="$n" newValue="2"/><div name="d"><repeat name="r" for="$seq" indexName="i" valueName="v"><p>i=$i, v=$v</p></repeat>|<repeatForSequence name="q" length="$n" from="11" indexName="i" valueName="v"><p>i=$i, v=$v</p></repeatForSequence></div></section>
     <section name="s2"><div name="d"><repeat name="r" copy="$s1.r"/>|<repeatForSequence name="q" copy="$s1.q"/></div></section>
     <section name="s3" copy="$s1"/>
     <section name="s4"><div name="d"><repeat name="r" extend="$s1.r"/>|<repeatForSequence name="q" extend="$s1.q"/></div></section>

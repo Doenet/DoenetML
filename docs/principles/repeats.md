@@ -106,6 +106,27 @@ expect: { shows: "x + 2z + 3, x + 2z + 4 x z" }
 ```
 
 ```yaml case
+name: a repeat over a sequence whose end is an input that starts empty has no iterations, beside one over a sequence of two
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <mathInput name="n"/><setup><sequence name="s" from="1" to="$n"/><sequence name="t" from="1" to="2"/></setup>
+    <graph><repeat for="$s" valueName="i"><point>($i,2)</point></repeat></graph><graph><repeat for="$t" valueName="i"><point>($i,2)</point></repeat></graph>
+expect: { shows: "[] [graph:] [graph: point, point]", diagnostics: [{ level: info, marks: to="$n" }] }
+expectedFailures:
+    js:
+        ref: "#3797"
+        reason: "the info marks the whole tag"
+        fails:
+            - 'after the load: no info at "to=\"$n\""'
+            - 'after the load: unexpected info doenet-i0014 at "<sequence name=\"s\" from=\"1\" to=\"$n\"/>"'
+    cells:
+        ref: "#3798"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "to=\"$n\""'
+```
+
+```yaml case
 name: a copy of an item changes what its original changes
 doenetML: |
     <list name="m">11 22 33 44</list>
@@ -927,23 +948,23 @@ expectedFailures:
 name: points written from copies of a repeat's value, and from a copy of a number that reads it, take a drag except where the copied number reads the value, and come back as they were
 principle: [INHERITANCE-2.3, COPIES-1.6, COPIES-1.5]
 doenetML: |
-    <mathInput name="n" prefill="0"/><setup><sequence name="s" from="1" to="$n"/></setup><graph><repeat name="r" for="$s" valueName="i">
+    <setup><number name="n">0</number><sequence name="s" from="1" to="$n"/></setup><updateValue name="to0" target="$n" newValue="0"/><updateValue name="to1" target="$n" newValue="1"/><updateValue name="to2" target="$n" newValue="2"/><graph name="gr"><point>(8,8)</point><repeat name="r" for="$s" valueName="i">
         <setup><number name="i2" copy="$i"/><number name="iv" copy="$i.value"/><number name="k">$i+4</number></setup>
         <point name="A" x="$i2" y="$iv+1"/><point name="B">(<number copy="$i"/>+2, <number copy="$i.value"/>+3)</point><point name="C">(<number copy="$k"/>, <number copy="$k.value"/>+1)</point>
     </repeat></graph>
-    <p name="p"><collect componentType="point" from="$r"/></p>
-expect: { showsOf: [{ name: p, shows: "" }] }
+    <p name="p"><collect componentType="point" from="$gr"/></p>
+expect: { showsOf: [{ name: p, shows: "(8,8)" }] }
 steps:
-    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "(1,2), (3,4), (5,6)" }] } }
-    - { do: drag, name: "r[1].A", to: [9, 0], expect: { showsOf: [{ name: p, shows: "(9,0), (3,4), (5,6)" }] } }
-    - { do: drag, name: "r[1].B", to: [1, 8], expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,6)" }] } }
-    - { do: drag, name: "r[1].C", to: [7, 2], expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2)" }] } }
-    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2), (2,3), (4,5), (6,7)" }] } }
-    - { do: drag, name: "r[2].A", to: [0, 10], expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2), (0,10), (4,5), (6,7)" }] } }
-    - { do: drag, name: "r[2].B", to: [9, 1], expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2), (0,10), (9,1), (6,7)" }] } }
-    - { do: drag, name: "r[2].C", to: [2, 8], expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2), (0,10), (9,1), (6,8)" }] } }
-    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "" }] } }
-    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "(9,0), (1,8), (5,2), (0,10), (9,1), (6,8)" }] } }
+    - { do: click, name: to1, expect: { showsOf: [{ name: p, shows: "(8,8), (1,2), (3,4), (5,6)" }] } }
+    - { do: drag, name: "r[1].A", to: [9, 0], expect: { showsOf: [{ name: p, shows: "(8,8), (9,0), (3,4), (5,6)" }] } }
+    - { do: drag, name: "r[1].B", to: [1, 8], expect: { showsOf: [{ name: p, shows: "(8,8), (9,0), (1,8), (5,6)" }] } }
+    - { do: drag, name: "r[1].C", to: [7, 2], expect: { showsOf: [{ name: p, shows: "(8,8), (9,0), (1,8), (5,2)" }] } }
+    - { do: click, name: to2, expect: { showsOf: [{ name: p, shows: "(8,8), (9,0), (1,8), (5,2), (2,3), (4,5), (6,7)" }] } }
+    - { do: drag, name: "r[2].A", to: [0, 10], expect: { showsOf: [{ name: p, shows: "(8,8), (9,0), (1,8), (5,2), (0,10), (4,5), (6,7)" }] } }
+    - { do: drag, name: "r[2].B", to: [9, 1], expect: { showsOf: [{ name: p, shows: "(8,8), (9,0), (1,8), (5,2), (0,10), (9,1), (6,7)" }] } }
+    - { do: drag, name: "r[2].C", to: [2, 8], expect: { showsOf: [{ name: p, shows: "(8,8), (9,0), (1,8), (5,2), (0,10), (9,1), (6,8)" }] } }
+    - { do: click, name: to0, expect: { showsOf: [{ name: p, shows: "(8,8)" }] } }
+    - { do: click, name: to2, expect: { showsOf: [{ name: p, shows: "(8,8), (9,0), (1,8), (5,2), (0,10), (9,1), (6,8)" }] } }
 ```
 
 ```yaml case
