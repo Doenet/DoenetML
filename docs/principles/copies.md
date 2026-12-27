@@ -2910,6 +2910,23 @@ expect:
         - { name: s2.q, shows: "«b»" }
 steps:
     - { do: reload, expect: { showsOf: *orders } }
+expectedFailures:
+    cells:
+        ref: "#5043"
+        reason: "a copy or an extend of a pretzel, or of what holds one, draws no box for its problems"
+        fails:
+            - "after the load (variant 1): s2.p shows"
+            - "after the load (variant 1): s2.q shows"
+            - "after step 1 (reload) (variant 1): s2.p shows"
+            - "after step 1 (reload) (variant 1): s2.q shows"
+            - "after the load (variant 2): s2.p shows"
+            - "after the load (variant 2): s2.q shows"
+            - "after step 1 (reload) (variant 2): s2.p shows"
+            - "after step 1 (reload) (variant 2): s2.q shows"
+            - "after the load (variant 3): s2.p shows"
+            - "after the load (variant 3): s2.q shows"
+            - "after step 1 (reload) (variant 3): s2.p shows"
+            - "after step 1 (reload) (variant 3): s2.q shows"
 ```
 
 ```yaml case

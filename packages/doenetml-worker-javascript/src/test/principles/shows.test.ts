@@ -513,23 +513,45 @@ describe("shows", () => {
         ).toBe("[][dog][bird, cat]");
     });
 
-    it("shows a pretzel's problems in the order of the places it names, by id", () => {
+    it("shows a pretzel's problems in the order drawn, from its children or from the places it names", () => {
         const p = (text: string): Node => ({ name: "p", children: [text] });
-        // The pretzel is element 0, and the `<p>`s are 1 to 4.
+        const text = "A2[1]P1A1[]P2";
+        expect(
+            shows(
+                flat({
+                    name: "pretzel",
+                    children: [
+                        p("A2"),
+                        { name: "textInput", props: { text: "1" } },
+                        p("P1"),
+                        p("A1"),
+                        { name: "textInput", props: { text: "" } },
+                        p("P2"),
+                    ],
+                }),
+            ),
+        ).toBe(text);
+        // The elements of `places`, by id: the pretzel is element 0.
         expect(
             shows(
                 flat({
                     name: "pretzel",
                     props: {
                         places: [
-                            { answer: 4, response: null, statement: 1 },
-                            { answer: 2, response: null, statement: null },
+                            { answer: 5, response: 2, statement: 1 },
+                            { answer: 3, response: 4, statement: null },
                         ],
                     },
-                    children: [p("P1"), p("A1"), p("P2"), p("A2")],
+                    children: [
+                        p("P1"),
+                        { name: "_pretzelResponse", props: { value: "1" } },
+                        p("A1"),
+                        { name: "_pretzelResponse", props: { value: "" } },
+                        p("A2"),
+                    ],
                 }),
             ),
-        ).toBe("A2P1A1");
+        ).toBe("A2[1]P1A1[]");
     });
 
     it("shows a feedback's feedbackText before its children, and only its children without one", () => {

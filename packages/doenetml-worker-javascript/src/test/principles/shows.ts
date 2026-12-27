@@ -363,9 +363,7 @@ function renderer(flatDast: HeadlessFlatDast) {
             return `[graph:${listed}]${boxesInside(el)}`;
         }
         // The cells core sends a pretzel's boxes in the order drawn, as the ids
-        // of what is in each, not as children. A problem's box (its `response`)
-        // is an element of its own there and shows nothing, where the JavaScript
-        // core's, a text input, shows as `[]`.
+        // of what is in each, not as children
         if (el.name === "pretzel" && Array.isArray(props.places)) {
             return (props.places as Record<string, number | null>[])
                 .flatMap((place) => [
@@ -381,7 +379,10 @@ function renderer(flatDast: HeadlessFlatDast) {
                 .join("");
         }
         if (OPAQUE.has(el.name)) return `[${el.name}]${boxesInside(el)}`;
-        if (el.name.endsWith("Input")) return inputText(el) + boxesInside(el);
+        // A pretzel's box is a text input on the JavaScript core, and an
+        // element of its own on the cells core.
+        if (el.name.endsWith("Input") || el.name === "_pretzelResponse")
+            return inputText(el) + boxesInside(el);
         if (VALUES.has(el.name)) {
             // A value sent with nothing to draw is a blank: the JavaScript
             // core sends a blank (its `_blank` renderer) with only `hidden`.
