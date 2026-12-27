@@ -7268,6 +7268,11 @@ and the document loads with a fallback:
 - valid names that exclude every variant include every variant, as when `variantsToInclude`
   names none.
 
+An empty `numVariants` isn't one of these: like any attribute of one value written empty, it is read
+as not written, with a warning (DIAGNOSTICS-2.8). A `numVariants` out of range, names past the number
+of variants and too few `seeds` have a warning too, and not an error
+(`variantControl.num-variants-limits`, `variantControl.names`, `variantControl.seeds`).
+
 **Examples.**
 | Written | Result |
 |---|---|

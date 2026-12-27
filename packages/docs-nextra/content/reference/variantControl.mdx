@@ -205,8 +205,9 @@ extras dropped because there are not enough distinguishable outputs are
 not variants: in the `uniqueVariants` example above, with six variants,
 `g` is not a variant's name.
 
-An empty `variantsToInclude=""` is ignored, with an error, as is an empty
-`numVariants=""`, or one that isn't a number (`numVariants="abc"`). If the
+An empty `variantsToInclude=""` is ignored, with an error, as is a
+`numVariants` that isn't a number (`numVariants="abc"`). An empty
+`numVariants=""` is read as if it weren't written. If the
 names left
 no variant at all (`variantsToExclude` naming every variant, or every one
 `variantsToInclude` names), both are ignored, with an error, and every
@@ -264,17 +265,17 @@ have, and change the third to anything else, as here: `seeds="1 2 30 4"` gives
 variant 3 new numbers, and variants 1, 2 and 4 are what they were without
 `seeds`. A seed can be any word or number.
 
-Write a seed for every variant. If there are fewer seeds than variants, none
-of them is used. The seeds go with the variants as they are before
+Write as many seeds as `numVariants` says (100 if you don't write it). If there
+are fewer, none of them is used. The seeds go with the variants as they are before
 `variantsToInclude` or `variantsToExclude` picks among them.
 
 With unique variants, the default, seeds usually change nothing. Doenet counts
 the different versions the document can have, and gives each variant one of
 them without using its seed. That is why the example has
 `uniqueVariants="false"`. Seeds do matter where the versions can't be counted
-or are too many to count, and for a
-[`<sampleRandomNumbers variantDeterminesSeed>{:dn}`](sampleRandomNumbers),
-whose samples are always drawn from the seed.
+or are too many to count. The samples of a
+[`<sampleRandomNumbers variantDeterminesSeed>{:dn}`](sampleRandomNumbers) and
+the words of a [`<lorem>{:dn}`](lorem) are always drawn from the seed.
 
 The `seeds` of a `<variantControl>{:dn}` in a [`<problem>{:dn}`](problem) or
 other section work the same way, for the variants of that section.
