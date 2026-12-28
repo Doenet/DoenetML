@@ -718,6 +718,7 @@ export type MessageKey =
     | "type-change-property-not-one-value"
     | "type-change-value-not-convertible"
     | "attribute-empty"
+    | "attribute-empty-ignored"
     | "attribute-not-a-number"
     | "children-invalid-attribute-format"
     | "children-invalid"
@@ -1757,6 +1758,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "type-change-property-not-one-value",
     "type-change-value-not-convertible",
     "attribute-empty",
+    "attribute-empty-ignored",
     "attribute-not-a-number",
     "children-invalid-attribute-format",
     "children-invalid",

@@ -99,3 +99,36 @@ fn num_variants_is_read_as_a_number_and_an_aside_has_variants() {
     ));
     assert_eq!(names, ["cat", "dog"]);
 }
+
+/// A `numVariants` that is no number is an error at it, one written with
+/// no value too (`true`), and an empty one a warning; each is read as not
+/// written, and the other attributes are followed (#5053, #5055, #5065).
+#[test]
+fn a_num_variants_that_is_no_number_is_read_as_not_written() {
+    let codes = |src: &str| -> (usize, Vec<String>) {
+        let doc = load(src).unwrap();
+        let codes = (doc.diagnostics().iter())
+            .map(|d| d.code.to_string())
+            .collect();
+        (doc.all_possible_variants().0.len(), codes)
+    };
+    for bad in ["abc", "3x", "Infinity", "$"] {
+        let (n, c) = codes(&format!(
+            r#"<variantControl numVariants="{bad}" variantsToExclude="a"/>{DRAW}"#
+        ));
+        assert_eq!((n, c), (99, vec!["doenet-e0089".to_string()]), "{bad}");
+    }
+    let (n, c) = codes(&format!(
+        r#"<variantControl numVariants variantsToExclude="a"/>{DRAW}"#
+    ));
+    assert_eq!((n, c), (99, vec!["doenet-e0089".to_string()]));
+    for empty in ["", "   "] {
+        let (n, c) = codes(&format!(
+            r#"<variantControl numVariants="{empty}" variantsToExclude="a"/>{DRAW}"#
+        ));
+        assert_eq!((n, c), (99, vec!["doenet-w0277".to_string()]), "{empty:?}");
+    }
+    // A number, as any is read, is no diagnostic.
+    let (n, c) = codes(&format!(r#"<variantControl numVariants="2+2"/>{DRAW}"#));
+    assert_eq!((n, c), (4, vec![]));
+}

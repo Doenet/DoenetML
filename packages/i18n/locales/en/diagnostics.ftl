@@ -2269,6 +2269,12 @@ type-change-value-not-convertible =
 # DoenetML and stays in English.
 attribute-empty = The `{ $attribute }` attribute is empty, and it needs a value. Write one, as `{ $attribute }="…"`, or remove the attribute.
 
+# An attribute read before anything else in the document (such as
+# `numVariants` on a `<variantControl>`), written empty: `numVariants=""`. It
+# is read as though it weren't written. $attribute is its name, DoenetML, which
+# stays in English.
+attribute-empty-ignored = The `{ $attribute }` attribute is empty, so it is read as not written. Write a value, or remove the attribute.
+
 # An attribute that needs a number, read before anything else in the
 # document (such as `numVariants` on a `<variantControl>`), written as text
 # that isn't one: `numVariants="abc"`. The attribute is ignored. $attribute

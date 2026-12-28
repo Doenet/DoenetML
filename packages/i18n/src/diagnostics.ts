@@ -366,6 +366,7 @@ const DOENET_DIAGNOSTIC_CODES = {
     "doenet-w0274": "variant-names-unused",
     "doenet-w0275": "variant-seeds-no-effect",
     "doenet-w0276": "variant-seeds-too-few",
+    "doenet-w0277": "attribute-empty-ignored",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",

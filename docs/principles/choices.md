@@ -7254,14 +7254,6 @@ expectedFailures:
             - 'after step 2 (load): unexpected error doenet-e0072 at "numVariants=\"\""'
             - 'after step 3 (load): no warning at "numVariants=\"\""'
             - 'after step 3 (load): unexpected error doenet-e0072 at "numVariants=\"\""'
-    cells:
-        ref: "#5055"
-        reason: "an empty numVariants gives no warning"
-        fails:
-            - 'after the load: no warning at "numVariants=\"\""'
-            - 'after step 1 (load): no warning at "numVariants=\"   \""'
-            - 'after step 2 (load): no warning at "numVariants=\"\""'
-            - 'after step 3 (load): no warning at "numVariants=\"\""'
 ```
 
 ```yaml case
@@ -7274,16 +7266,6 @@ steps:
     - { do: load, variant: 2, doenetML: '<variantControl numVariants="Infinity" variantsToInclude="d b"/><selectFromSequence to="1000"/>', expect: { variantNames: [d, b], variant: b, diagnostics: [{ level: error, marks: 'numVariants="Infinity"' }] } }
     - { do: load, variant: 1, doenetML: '<variantControl numVariants="$" variantsToExclude="a"/><selectFromSequence to="1000"/>', expect: { numVariants: 99, variant: b, diagnostics: [{ level: error, marks: 'numVariants="$"' }] } }
     - { do: load, doenetML: '<variantControl numVariants="x$m"/><number name="m">3</number><selectFromSequence to="1000"/>', expect: { numVariants: 100, diagnostics: [{ level: error, marks: 'numVariants="x$m"' }, { level: error, marks: 'numVariants="x$m"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5053"
-        reason: "a numVariants that is no number gives no error"
-        fails:
-            - 'after the load: no error at "numVariants=\"abc\""'
-            - 'after step 1 (load): no error at "numVariants=\"3x\""'
-            - 'after step 2 (load): no error at "numVariants=\"Infinity\""'
-            - 'after step 3 (load): no error at "numVariants=\"$\""'
-            - 'after step 4 (load): no error at "numVariants=\"x$m\""'
 ```
 
 ```yaml case
@@ -7293,13 +7275,6 @@ doenetML: <variantControl numVariants uniqueVariants="false"/><selectFromSequenc
 expect: { numVariants: 100, variant: a, diagnostics: [{ level: error, marks: numVariants }] }
 steps:
     - { do: load, variant: 1, doenetML: '<variantControl numVariants variantsToExclude="a"/><selectFromSequence to="1000"/>', expect: { numVariants: 99, variant: b, diagnostics: [{ level: error, marks: numVariants }] } }
-expectedFailures:
-    cells:
-        ref: "#5065"
-        reason: "read as not written, with no diagnostic"
-        fails:
-            - 'after the load: no error at "numVariants"'
-            - 'after step 1 (load): no error at "numVariants"'
 ```
 
 ```yaml case
