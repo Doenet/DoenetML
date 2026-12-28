@@ -4,8 +4,9 @@ Status: proposed 2026-12-28. Nothing is implemented yet. Three of its
 choices are the maintainer's, made 2026-12-28 in the core-API discussion:
 an element type describes meaning, not pixels; specialized widgets stay
 types of their own; a renderer does not see the author's component type.
-Decision 10 (styles are sent once and referenced by id) and Decision 11
-(a boolean is sent with the document's word for it) are the
+Decision 10 (styles are sent once and referenced by id), Decision 11 (a
+boolean is sent with the document's word for it) and Decision 12 (a math
+value is its LaTeX and its number, with no text form) are the
 maintainer's, 2026-12-28. The rest is proposed for the maintainer's
 decision. It refines ADR 0120's
 Decision 3 ("the schema describes props by type and by context") and its
@@ -142,11 +143,7 @@ sends the element whole.
 What many types share is one type in the API, not a set of loose
 properties repeated per contract:
 
-- **`MathValue`**: `{ latex: string; text: string; number?: number }`. The
-  LaTeX to typeset, the engine's text for a text-only or spoken renderer,
-  and the number when the value is one. It replaces `latex`,
-  `renderMode`, the `{ "math_object": ... }` encoding of the old Rust
-  core, and the `numerical…` duplicates.
+- **`MathValue`**: `{ latex: string; number?: number }` (Decision 12).
 - **`BooleanValue`**: `{ value: boolean | null; text: string }`
   (Decision 11).
 - **A label is an element.** An object's label is `label?: ComponentIdx`,
@@ -310,7 +307,7 @@ in the document's language, and its value isn't", `docs/tags/boolean.md`),
 while the same boolean shown on its own shows "true"; and a toggle button's
 label takes a third set of words, the renderer's own (`tContent`).
 
-1. **A boolean is a `BooleanValue`**, a shared part like `MathValue`:
+1. **A boolean is a `BooleanValue`**, a shared part:
 
    ```ts
    interface BooleanValue {
@@ -339,6 +336,47 @@ label takes a third set of words, the renderer's own (`tContent`).
 This replaces the `value` that is a boolean or the blank's string, and the
 renderer's words for a boolean.
 
+### 12. A math value is its LaTeX and its number
+
+Decided by the maintainer, 2026-12-28.
+
+```ts
+interface MathValue {
+    latex: string;   // the math as the document shows it
+    number?: number; // its value, when it is a number
+}
+```
+
+1. **`latex` is the content.** It is the LaTeX `$m.latex` gives, with the
+   document's display settings applied (digits, padding, ...): the core
+   decides how the math is written, and every renderer that shows math
+   (the viewer, PreTeXt and print, a graph's labels) typesets it.
+2. **`number` is there for what needs a value**: a position in a graph, a
+   slider, a chart. It replaces the `numerical…` duplicates.
+3. **No text form.** A text notation of the math (what `$m.text` gives) is
+   not sent. No renderer reads one: the viewer's speech for screen readers
+   comes from its math engine (MathJax builds it from the LaTeX), PreTeXt
+   and print use the LaTeX, and consumers that are not renderers (grading,
+   analytics, the editor) read the math itself with `readProperties`, not
+   the tree. A text would send every math twice, computed again on every
+   change that moves it.
+4. **Speech is the renderer's.** How math is spoken (ClearSpeak or
+   MathSpeak, terse or verbose, how a reader steps through an expression)
+   is the reader's preference and the platform's, as light or dark is, so
+   the renderer builds it from the content.
+5. **What could be added.** If a consumer comes to need the core's exact
+   text, it is an optional `text`, sent by the core: a renderer does not
+   derive one from the LaTeX, because the LaTeX is a presentation form
+   (`\frac`, `\,`, `\text{…}`), and parsing it back gives something near
+   `$m.text`, not the same, in each renderer that tries. If one comes to
+   need the expression's structure (speech a reader can step through
+   without MathJax, a native accessible view), it is MathML made by the
+   core, not a spoken string. Neither is needed now.
+
+This replaces `latex` and `renderMode` as loose properties, the
+`{ "math_object": ... }` encoding of the old Rust core, and the
+`numerical…` duplicates.
+
 ## Considered options
 
 - **Keep the author's tags, and type each component's properties.** One
@@ -361,6 +399,12 @@ renderer's words for a boolean.
   taking the next number, derived words and dark-mode colors), which about
   33 principle cases test in the core today. Rejected by the maintainer:
   it is logic every consumer has to understand.
+- **A math value with a text form**, the core's text notation or a spoken
+  form. The text notation has no reader among the renderers; a spoken form
+  would need a speech engine in the core (none exists in Rust, and the
+  Speech Rule Engine is a large JavaScript library with rules per
+  language), and would fix speech that is the reader's preference.
+  Rejected by the maintainer.
 - **A boolean's value only, worded by each renderer.** The meaning alone,
   but every renderer (viewer, PreTeXt, print, a screen reader) would need
   words of its own that match the core's, and today's split shows they
@@ -429,8 +473,6 @@ working.
 
 1. **The list and the names** in Decision 9: which merges hold (whether
    `segment` and `ray` stay apart from `line`), and the names themselves.
-2. **`MathValue`'s `text`**: the engine's text form, or a spoken form for
-   screen readers, or both.
-3. **List-item layout** (`listItemInlineAlignment`,
+2. **List-item layout** (`listItemInlineAlignment`,
    `renderInlineForListItem`): whether "this block leads a list item" is a
    property of meaning the core decides, or the renderer's own layout.
