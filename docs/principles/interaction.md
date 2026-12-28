@@ -3088,16 +3088,10 @@ steps:
               - { name: p, shows: "(2, 2), (3, 4, 5) | (3, 3), (3, 4, 5)" }
 expectedFailures:
     cells:
-        ref: "#2989, #4850"
-        reason: "a list of tags of different dimensions drops a third coordinate, and an input bound to it takes nothing; an input bound to the tail takes nothing"
+        ref: "#4850"
+        reason: "the tail of an entry never takes a change"
         fails:
-            - 'after the load: unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
-            - 'after step 1 (click): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
             - 'after step 2 (typeMath): t shows'
-            - 'after step 2 (typeMath): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
-            - 'after step 3 (typeMath): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 4 (typeMath): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
 ```
 
 ```yaml case
@@ -3184,31 +3178,6 @@ expectedFailures:
     js:
         ref: "#4120"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 5 (click): b shows'
-            - 'after step 5 (click): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 5 (click): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 6 (drag): b shows'
-            - 'after step 6 (drag): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 6 (drag): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the actions; an input bound to the entry has a warning at load and takes nothing"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
@@ -3549,28 +3518,6 @@ expectedFailures:
             - 'after step 7 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
             - 'after step 8 (typeMath): b shows'
             - 'after step 8 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-    cells:
-        ref: "#4120, #2989"
-        reason: "no error at load at the action; an entry of three components from a math is blank, with an info"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 4 (click): b shows'
-            - 'after step 4 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 6 (reload): b shows'
-            - 'after step 6 (reload): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 7 (typeMath): b shows'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 8 (typeMath): b shows'
-            - 'after step 8 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
 ```
 
 ```yaml case
@@ -3676,28 +3623,6 @@ expectedFailures:
     js:
         ref: "#4120"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 5 (click): b shows'
-            - 'after step 5 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 6 (drag): b shows'
-            - 'after step 6 (drag): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 7 (reload): b shows'
-            - 'after step 7 (reload): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 8 (typeMath): b shows'
-            - 'after step 8 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the action; the inputs have a warning at load and take nothing"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
@@ -4856,44 +4781,30 @@ expectedFailures:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after the load: no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 1 (click): b shows'
             - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 2 (typeMath): b shows'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 3 (typeMath): b shows'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 4 (click): b shows'
             - 'after step 4 (click): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 4 (click): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 4 (click): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 4 (click): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 4 (click): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 5 (typeMath): b shows'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 6 (typeMath): b shows'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
 ```
 
@@ -5319,19 +5230,6 @@ expectedFailures:
             - 'after step 2 (click): b shows'
             - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-    cells:
-        ref: "#4120, #4854"
-        reason: "no error at load at the actions; the constraint to the list is refused"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 1 (drag): b shows'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
 ```
 
 ```yaml case
@@ -5379,23 +5277,6 @@ expectedFailures:
             - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
-    cells:
-        ref: "#2989, #4120"
-        reason: "a list of tags of different dimensions is an arity error; no error at load at an action"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: k shows'
-            - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"l\"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<constrainTo>$l</constrainTo>"'
-            - 'after step 1 (drag): p shows'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
-            - 'after step 1 (drag): unexpected error cells-arity-mismatch at "<list name=\"l\"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>"'
-            - 'after step 1 (drag): unexpected error cells-boxed-referent at "<constrainTo>$l</constrainTo>"'
 ```
 
 ```yaml case
@@ -5457,20 +5338,11 @@ expectedFailures:
             - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
     cells:
-        ref: "#4120, #4854, #4856"
-        reason: "no error at load at the actions; the constraint to the list is refused; the drag does nothing"
+        ref: "#4856"
+        reason: "the drag of a vector's head, an entry of a list over a value, does nothing"
         fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
             - 'after step 1 (drag): p shows'
-            - 'after step 1 (drag): b shows'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
             - 'after step 2 (click): p shows'
-            - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
 ```
 
 ```yaml case
@@ -5520,22 +5392,10 @@ expectedFailures:
             - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
     cells:
-        ref: "#2989, #4120"
-        reason: "a list of tags of different dimensions is an arity error; no error at load at an action"
+        ref: "#4856"
+        reason: "the drag of a vector's head, an entry of a list over a value, does nothing"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: k shows'
-            - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"l\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<constrainTo>$l</constrainTo>"'
             - 'after step 1 (drag): p shows'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
-            - 'after step 1 (drag): unexpected error cells-arity-mismatch at "<list name=\"l\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>"'
-            - 'after step 1 (drag): unexpected error cells-boxed-referent at "<constrainTo>$l</constrainTo>"'
 ```
 
 ```yaml case
@@ -5590,16 +5450,11 @@ expectedFailures:
             - 'after the load: renders l3[2]: it does not resolve'
             - 'after step 1 (drag): Error: "l1[2]" does not resolve: notFound'
     cells:
-        ref: "#2989, #4856"
-        reason: "a list of tags of different dimensions is an arity error; the drag of a vector of the list does nothing"
+        ref: "#4856"
+        reason: "the drag of a vector's head, an entry of a list over a value, does nothing"
         fails:
-            - 'after the load: p shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l2\\\"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>\": prop 'coords' of <pointList> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l4\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 1 (drag): p shows'
-            - "after step 1 (drag): unexpected error cells-arity-mismatch at \"<list name=\\\"l2\\\"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>\": prop 'coords' of <pointList> expects 2 cell(s) but the reference supplies 1"
-            - "after step 1 (drag): unexpected error cells-arity-mismatch at \"<list name=\\\"l4\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 2 (drag): Error: "l2[2]" does not resolve: notFound'
+            - 'after step 3 (drag): p shows'
+            - 'after step 4 (drag): p shows'
 ```
 
 ```yaml case

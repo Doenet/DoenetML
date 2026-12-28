@@ -220,3 +220,28 @@ fn the_head_of_an_entry_of_a_list_keeps_its_dimension() {
         assert_eq!(told.len(), usize::from(error), "{target} {value}: {told:?}");
     }
 }
+
+/// A list of point tags of different dimensions keeps each one's (#2989):
+/// shown as written, and a write of another dimension to one of them, or
+/// of another count to the list, can never act. Its own text is its own.
+#[test]
+fn a_list_of_point_tags_of_different_dimensions_keeps_each_ones() {
+    let tags = r#"<graph><list name="l"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list></graph><p name="p">$l | $l[2] | $l[3]</p>"#;
+    let own = r#"<graph><list name="l" type="point">(7,8,9) (1,1) 2</list></graph><p name="p">$l | $l[2] | $l[3]</p>"#;
+    for (base, target, value, error) in [
+        (tags, "$l[2]", "(1,1,1)", true),
+        (tags, "$l[2]", "(1,3)", false),
+        (tags, "$l", "(1,1) (2,2,2) 3", true),
+        (tags, "$l", "(1,2) (3,4,5)", true),
+        (tags, "$l", "(1,2,3) (3,4) 5", false),
+        (own, "$l", "(1,2) (3,4,5)", false),
+        (own, "$l[2]", "(1,1,1)", true),
+    ] {
+        let told = told(&format!(
+            r#"{base}<updateValue name="u" target="{target}" newValue="{value}"/>"#
+        ));
+        assert_eq!(told.len(), usize::from(error), "{target} {value}: {told:?}");
+    }
+    let d = load(tags).unwrap();
+    assert_eq!(text(&d, "p"), "(7, 8, 9), (1, 1), 2 | (1, 1) | 2");
+}

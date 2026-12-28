@@ -4529,13 +4529,33 @@ impl<'a> PlanCtx<'_, 'a> {
     /// piece is a reference alone, which may stand for any number.
     pub(crate) fn ref_written_items(&self, p: RefId) -> Option<usize> {
         self.ref_written_pieces(p)?;
-        let node = self.ref_written_row(p)?.node;
+        let row = self.ref_written_row(p)?;
+        let node = row.node;
         let d = self.p.rd.dast;
+        let mut elems = row.children.iter().filter_map(|c| match c {
+            super::Child::Elem(e) => Some(*e),
+            _ => None,
+        });
         let mut text = String::new();
         for &k in d.children(node) {
             match d.kind(k) {
                 NodeKind::Text => text.push_str(d.str(k)),
                 NodeKind::Macro => text.push('\u{1}'),
+                // A point or a vector written in it is one item of its own
+                // (#2989).
+                NodeKind::Element => {
+                    let e = elems.next()?;
+                    let own = self.p.rd.own_row(self.t, e);
+                    if own.node != k
+                        || !matches!(
+                            own.component_type.text_kind(),
+                            Some(crate::components::TextKind::Coords(..))
+                        )
+                    {
+                        return None;
+                    }
+                    text.push_str(" \u{2} ");
+                }
                 _ => return None,
             }
         }
@@ -4783,7 +4803,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// <point>(5,6)</point></list>`): a piece of text its tuple's, a point
     /// or a vector its own, decided by the DoenetML or None. None for a
     /// list that writes anything else, or one in another template (#4120).
-    pub(crate) fn list_written_dims(&mut self, p: RefId) -> Option<Vec<Option<usize>>> {
+    /// With `own` false, a piece of text is None: the list's own, whose
+    /// dimension a write may change.
+    pub(crate) fn list_written_dims(&mut self, p: RefId, own: bool) -> Option<Vec<Option<usize>>> {
         if self.p.ar.refs[p.index()].hops != 0 {
             return None;
         }
@@ -4810,7 +4832,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 NodeKind::Text => out.extend(
                     crate::components::values::list::split_pieces(d.str(k))
                         .iter()
-                        .map(|t| crate::compile::tuple_dims(t)),
+                        .map(|t| crate::compile::tuple_dims(t).filter(|_| own)),
                 ),
                 NodeKind::Macro => {
                     let q = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, k).ok()?;
@@ -4993,6 +5015,12 @@ impl<'a> PlanCtx<'_, 'a> {
                 plan.steps.truncate(n - 2);
                 k
             }
+            // An iteration of a list over a value (#2989).
+            ([Step::Elem(_), Step::Iter(index)], []) => {
+                let k = index.constant_value()?;
+                plan.steps.truncate(n - 1);
+                k
+            }
             _ => return None,
         };
         if k < 1 {
@@ -5018,7 +5046,10 @@ impl<'a> PlanCtx<'_, 'a> {
         {
             // Its entries written otherwise too (`$V (3,4,5)`): each as
             // decided at the load.
-            return self.list_written_dims(q)?.get(k as usize - 1).copied()?;
+            return self
+                .list_written_dims(q, true)?
+                .get(k as usize - 1)
+                .copied()?;
         }
         let text: String = d.children(node).iter().map(|&n| d.str(n)).collect();
         let pieces = crate::components::values::list::split_pieces(&text);

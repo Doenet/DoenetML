@@ -722,16 +722,17 @@ fn a_shape_in_the_plane_warns_of_a_third_coordinate_it_drops() {
 }
 
 /// A list of points that can't keep a point of three coordinates beside
-/// the others (one written as a component, or beside a pair holding a
-/// reference) warns that it drops the third (#2989).
+/// the others (beside a pair holding a reference) warns that it drops the
+/// third; one written as a component keeps it, as a reference does
+/// (#2989, INTERACTION-1.6).
 #[test]
 fn a_list_of_pairs_warns_of_a_third_coordinate_it_drops() {
     let points = r#"<point name="F">(5,6,7)</point><number name="n">2</number>"#;
     for (list, expected, warns) in [
         (
             r#"<list type="point"><point>(1,2,3)</point> (3,4)</list>"#,
-            "(1, 2), (3, 4)",
-            1,
+            "(1, 2, 3), (3, 4)",
+            0,
         ),
         (
             r#"<list type="point">$F ($n,2)</list>"#,
@@ -740,8 +741,8 @@ fn a_list_of_pairs_warns_of_a_third_coordinate_it_drops() {
         ),
         (
             r#"<list type="vector"><vector>(1,2,3)</vector></list>"#,
-            "(1, 2)",
-            1,
+            "(1, 2, 3)",
+            0,
         ),
         (
             r#"<list type="point"><point>(1,2)</point> (3,4)</list>"#,

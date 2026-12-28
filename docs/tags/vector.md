@@ -317,15 +317,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(0, 0, 0) | (0, 0) (1, 1) (1, 1) | 0 2 | (0, 0)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a list of tags of different dimensions is an arity error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"l\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>"'
-            - 'after step 1 (reload): p shows'
-            - 'after step 1 (reload): unexpected error cells-arity-mismatch at "<list name=\"l\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>"'
 ```
 
 ```yaml case

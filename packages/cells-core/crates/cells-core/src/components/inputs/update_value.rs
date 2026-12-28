@@ -275,13 +275,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // entry has another, both as the DoenetML writes them, can never
         // act, and the first such entry is named (ACTIONS-1.4,
         // INTERACTION-1.6, #4120).
-        if !whole
+        // So does a point or a vector a list over a value reads, one written
+        // in it or a reference (#2989); its own text is its own.
+        let written = match &attrs.target {
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if whole => {
+                ctx.list_written_dims(*p, false)
+            }
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => {
+                ctx.reference_entries(*p).and_then(|entries| {
+                    ctx.list_written_dims(*p, true)
+                        .filter(|written| written.len() == entries.len())
+                })
+            }
+            _ => None,
+        };
+        if let Some(written) = written
             && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
-            && let Some(entries) = ctx.reference_entries(*p)
-            && let Some(written) = ctx.list_written_dims(*p)
-            && written.len() == entries.len()
             && let Some(given) = entry_dims(ctx, attrs.newValue.as_ref())?
-            && given.len() == entries.len()
+            && given.len() == written.len()
         {
             for (k, (&dims, &found)) in written.iter().zip(&given).enumerate() {
                 if let Some(found) = found
