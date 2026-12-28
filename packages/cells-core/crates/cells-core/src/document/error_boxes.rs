@@ -115,6 +115,29 @@ impl Document {
             }
             false
         };
+        // Whether a component is in the document's tree, under its root.
+        let attached = |c: CompIdx| {
+            let mut at = c;
+            while let Some(p) = self.parent(at) {
+                at = p;
+            }
+            self.component_type(at).plays(Role::Root)
+        };
+        // Whether `x` is `of`, or refers to it through references.
+        let refers_to = |x: CompIdx, of: CompIdx| {
+            let mut at = x;
+            for _ in 0..n {
+                if at == of {
+                    return true;
+                }
+                let r = self.components.referent[at.index()];
+                if r == CompIdx::NONE {
+                    return false;
+                }
+                at = r;
+            }
+            false
+        };
         let mut out = Vec::new();
         for (i, chain, cause) in chains.iter() {
             if chain.is_empty() {
@@ -129,10 +152,24 @@ impl Document {
             }
             // The component made for the cause, else for the nearest
             // element around it (an attribute's tag, a case not made).
+            // One the document holds: an argument of `$$f(...)` is made
+            // as an input of the function's evaluate and placed nowhere,
+            // so its box goes with the evaluate's, around it (#5081).
             let Some((k, cs)) = chain
                 .iter()
                 .enumerate()
-                .find_map(|(k, a)| by_node.get(a).map(|cs| (k, cs)))
+                .find_map(|(k, a)| {
+                    by_node
+                        .get(a)
+                        .filter(|cs| cs.iter().any(|&c| attached(c)))
+                        .map(|cs| (k, cs))
+                })
+                .or_else(|| {
+                    chain
+                        .iter()
+                        .enumerate()
+                        .find_map(|(k, a)| by_node.get(a).map(|cs| (k, cs)))
+                })
             else {
                 continue;
             };
@@ -153,13 +190,30 @@ impl Document {
             // for its clones not shown (in an award's copy, say); else at
             // each, moved out to where it would be.
             let shown: Vec<CompIdx> = cs.iter().copied().filter(|c| rendered[c.index()]).collect();
-            let cs: &[CompIdx] = if shown.is_empty() { cs } else { &shown };
+            let mut cs: Vec<CompIdx> = if shown.is_empty() { cs.clone() } else { shown };
+            // An extend or a copy of an element around the cause shows its
+            // box again, at the clone of the cause it holds; a reference
+            // to the cause alone shows none (#5081).
+            let clones: Vec<CompIdx> = CompIdx::below(n)
+                .filter(|&x| rendered[x.index()] && !cs.contains(&x))
+                .filter(|&x| {
+                    cs.iter().any(|&c| {
+                        x != c
+                            && refers_to(x, c)
+                            && matches!(
+                                (self.parent(x), self.parent(c)),
+                                (Some(px), Some(pc)) if px != pc && refers_to(px, pc)
+                            )
+                    })
+                })
+                .collect();
+            cs.extend(clones);
             let place = match cause {
                 Cause::Reference if k == 0 => BoxPlace::Instead,
                 Cause::MadeChild => BoxPlace::Before,
                 _ => BoxPlace::After,
             };
-            for &c in cs {
+            for &c in &cs {
                 // Before the answer or the choice input holding it.
                 let c = match cause {
                     Cause::MadeChild if k == 0 => self.parent(c).unwrap_or(c),

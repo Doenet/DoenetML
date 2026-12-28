@@ -3361,12 +3361,6 @@ expect:
         - { level: error, marks: $e, code: doenet-e0104 }
         - { level: error, marks: '$$g($$h(<math name="m">x</math>))', code: doenet-e0104 }
         - { level: error, marks: '$$h(<math name="m">x</math>)', code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#5081"
-        reason: "no box for the function reference in the arguments, nor for what is in a tag there"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -3396,12 +3390,6 @@ expect:
     shows: "＿ + 1 ⟦⟧ ＿ + 1 ⟦⟧ ＿ + 1 ⟦⟧ ＿ + 1"
     diagnostics:
         - { level: error, marks: $typo, code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#5081"
-        reason: "no box in the extend or the copy"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -3976,12 +3964,6 @@ expect:
     diagnostics:
         - { level: error, marks: $$f(2), quotes: [$$f(2)], code: doenet-e0104 }
         - { level: error, marks: $$g.bogus(2), quotes: [$$g.bogus(2)], code: doenet-e0106 }
-expectedFailures:
-    cells:
-        ref: "#5083"
-        reason: "each point is refused, a second error at its tag"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
