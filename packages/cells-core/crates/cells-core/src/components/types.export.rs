@@ -348,6 +348,7 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("group", &["rendered"]),
     ("sampleRandomNumbers", &["variantDeterminesSeed"]),
     ("samplePrimeNumbers", &["variantDeterminesSeed"]),
+    ("sampleMultivariateRandomNumber", &["variantDeterminesSeed"]),
     (
         "module",
         &["hide", "disabled", "isResponse", "rendered", "asList"],

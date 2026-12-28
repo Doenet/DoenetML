@@ -114,7 +114,7 @@ evaluate.assumptions               #2866
 evaluate@format                    #2866
 extractMath@assumptions            #2866
 extractMath.assumptions            #2866
-extractMath@parseScientificNotation #2866
+extractMath@parseScientificNotation #2866  accepted: the current core declares it and never reads it: its text is read without scientific notation
 functionIterates@asList            #2866
 functionIterates@forceSymbolic     #2866
 indexOf@asList                     #2866
@@ -147,7 +147,6 @@ pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
 pretzel@disableAfterCorrect        #2866
 pretzel@displayDigitsForResponses  #2866
-sampleMultivariateRandomNumber@variantDeterminesSeed #2866
 searchSorted@asList                #2866
 searchSorted.numItems              #4191
 wrapFunctionPeriodic@extrema       #2866  accepted: the current core declares it and never gives it a value
