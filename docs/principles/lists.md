@@ -11231,14 +11231,11 @@ expect:
         - { ref: "$n.fixed", value: false }
 expectedFailures:
     cells:
-        ref: "#3508, #4378"
-        reason: "a number's anchor and draggable have no value, and a property after an index into a list whose entry is written as text, or comes from a reference, is too deep"
+        ref: "#3508"
+        reason: "a number's anchor, read as a point, has no coordinates (`$n.anchor` too)"
         fails:
             - 'after the load: $nl[1].anchor is'
-            - 'after the load: $nl[2].fixed is'
             - 'after the load: $nlFixed[1].anchor is'
-            - 'after the load: $nlFixed[1].fixed is'
-            - 'after the load: $nlFixed[2].fixed is'
 ```
 
 ```yaml case
