@@ -12,7 +12,7 @@ on 12-26; those lines are carried over.
 | --- | --- | --- |
 | 1. The specification holds | fail | 6,605 cases; 823 carry a `cells` marker: 641 to do, 182 accepted divergences |
 | 2. Nothing silently missing | gap | 152 schema gaps; 26 docs examples known to fail, 4,952 of 4,952 as recorded |
-| 3. Every consumer on the core API | gap | #2930 and #2934 open; 12 of 249 parity rows open, 6 of them on the core |
+| 3. Every consumer on the core API | gap | #2930 and #2934 open; 11 of 249 parity rows open, 5 of them on the core |
 | 4. Students' work is safe | fail | 83 marked cases fail at a reload, none of them only there |
 | 5. No known crash from author input | fail | The nightly fuzzer on `main` failed its last 9 runs; 12-28 found 2 panics that are on the tip too |
 | 6. Not worse for students | pass | CI's Viewer Perf on `d65aece56`: first render 0.32×, drag 0.02×, key 0.03× |
@@ -44,9 +44,9 @@ on 12-26; those lines are carried over.
 
 ## 3. Every consumer on the core API: gap
 
-- **Parity rows:** 249 in [CORE-REQUESTS.md](../../test-cypress/parity/CORE-REQUESTS.md), 12 open by what
-  each row says (P2's recount, which agrees with the row texts). 6 are on the core: 29, 44, 54, 56, 68
-  and 187. 4 are with P2: 119 and 120 (`<animateFromSequence>`) and 140 and 151 (the math parse layer).
+- **Parity rows:** 249 in [CORE-REQUESTS.md](../../test-cypress/parity/CORE-REQUESTS.md), 11 open by what
+  each row says (P2's recount, which agrees with the row texts). 5 are on the core: 29, 44, 56, 68 and 187
+  (54 is a refused divergence, decided in #4057 on 12-23). 4 are with P2: 119 and 120 (`<animateFromSequence>`) and 140 and 151 (the math parse layer).
   41 is with P1, and 234 waits on spec #4807. The other 18 whose status doesn't say "fixed" are passing,
   withdrawn, decided, not reproduced, or folded into another row.
 - **Parity lock:** CI's job is green on `d65aece56`.
