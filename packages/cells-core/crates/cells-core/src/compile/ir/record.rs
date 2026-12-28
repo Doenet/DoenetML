@@ -390,6 +390,16 @@ impl Record {
         }
     }
 
+    /// A `TextOrRef`: the text written, or the reference.
+    pub(crate) fn text_or_ref(&self, attr: Attr) -> Option<crate::components::OrRef<String>> {
+        use crate::components::OrRef;
+        match self.get(attr) {
+            AttrValue::Text(t) => Some(OrRef::Literal(t.clone())),
+            AttrValue::Ref(p) => Some(OrRef::Ref(*p)),
+            _ => None,
+        }
+    }
+
     /// A `Choice`: the one written, none when absent.
     pub(crate) fn choice(&self, attr: Attr) -> Option<&'static str> {
         match self.get(attr) {
@@ -2440,7 +2450,9 @@ impl Reader<'_> {
             }
             // One reference, for the planner to read as the document runs;
             // an expression is refused (ATTRIBUTES-1.2).
-            AttrKind::ChoiceOrRef(_) | AttrKind::LengthOrRef if self.attr_text(a).is_none() => {
+            AttrKind::ChoiceOrRef(_) | AttrKind::LengthOrRef | AttrKind::TextOrRef
+                if self.attr_text(a).is_none() =>
+            {
                 let m = self.single_macro(a).ok_or_else(|| {
                     Error::Unsupported(format!(
                         "'{}' written as an expression: write it in a named <text> or <math> and reference it",
@@ -2503,7 +2515,7 @@ impl Reader<'_> {
                     _ => AttrValue::Content(v),
                 }
             }
-            AttrKind::Text => match self.attr_text(a) {
+            AttrKind::Text | AttrKind::TextOrRef => match self.attr_text(a) {
                 Some(text) => AttrValue::Text(text),
                 None => AttrValue::Absent,
             },

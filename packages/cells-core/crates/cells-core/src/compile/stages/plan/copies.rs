@@ -2329,6 +2329,19 @@ impl<'a> Planning<'a> {
         let (Some(value), Some(expr)) = (port("value"), port("expr")) else {
             return Vec::new();
         };
+        // A math whose `simplify` is a reference holds its expression as
+        // written under the simplify (`SymKind::NormalizeBy`).
+        let expr = match wiring.source_of(expr) {
+            Some(Source::Flow(Flow::Op(op, args)))
+                if matches!(**op, OpSpec::Sym(SymKind::NormalizeBy { .. })) =>
+            {
+                match args.first() {
+                    Some(&Arg::Own(made)) => made,
+                    _ => expr,
+                }
+            }
+            _ => expr,
+        };
         let own = |k: usize, or: Port| {
             let id = GivenId::Children(k as u32);
             (id, wiring.given_port(id).unwrap_or(or))

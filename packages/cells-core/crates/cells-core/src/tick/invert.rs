@@ -2266,7 +2266,10 @@ impl RequestEngine<'_> {
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
-                        SymKind::Normalize { .. } | SymKind::MathOnBlank | SymKind::TextOnBlank
+                        SymKind::Normalize { .. }
+                            | SymKind::NormalizeBy { .. }
+                            | SymKind::MathOnBlank
+                            | SymKind::TextOnBlank
                     ) =>
                 {
                     let inputs = self.program.operands_at(start, 1);
