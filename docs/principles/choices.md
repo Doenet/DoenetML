@@ -8249,16 +8249,6 @@ steps:
     - { do: load, variant: 3, expect: { diagnostics: *info, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }] } }
     - { do: load, variant: 4, expect: { diagnostics: *info, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }] } }
     - { do: load, variant: 5, expect: { diagnostics: *info, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }] } }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "the extend of the problem picked is refused (cells-uncopyable-type), so it shows no variant"
-        fails:
-            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s.problem\" name=\"p\"/>"'
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 4 (load): p shows"
-            - "after step 5 (load): p shows"
 ```
 
 ```yaml case
@@ -8277,37 +8267,6 @@ expect:
     showsOf: [{ name: p0, shows: "NumberNumber: «x» true" }, { name: p1, shows: "«t»«t»: «y» true" }, { name: p2, shows: "«u»«u»: «z» true" }]
 steps:
     - { do: load, expect: { showsOf: [{ name: p0, shows: "NumberNumber: «x» true" }, { name: p1, shows: "«t»«t»: «y» true" }, { name: p2, shows: "«u»«u»: «z» true" }] } }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "the extend of the problem picked is refused (cells-uncopyable-type), so it shows no variant"
-        fails:
-            - "after the load (variant 1): p1 shows"
-            - "after the load (variant 1): p2 shows"
-            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s[1].problem\" name=\"p1\"/>"'
-            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s[2].problem\" name=\"p2\"/>"'
-            - "after step 1 (load) (variant 1): p1 shows"
-            - "after step 1 (load) (variant 1): p2 shows"
-            - "after the load (variant 2): p1 shows"
-            - "after the load (variant 2): p2 shows"
-            - "after step 1 (load) (variant 2): p1 shows"
-            - "after step 1 (load) (variant 2): p2 shows"
-            - "after the load (variant 3): p1 shows"
-            - "after the load (variant 3): p2 shows"
-            - "after step 1 (load) (variant 3): p1 shows"
-            - "after step 1 (load) (variant 3): p2 shows"
-            - "after the load (variant 4): p1 shows"
-            - "after the load (variant 4): p2 shows"
-            - "after step 1 (load) (variant 4): p1 shows"
-            - "after step 1 (load) (variant 4): p2 shows"
-            - "after the load (variant 5): p1 shows"
-            - "after the load (variant 5): p2 shows"
-            - "after step 1 (load) (variant 5): p1 shows"
-            - "after step 1 (load) (variant 5): p2 shows"
-            - "after the load (variant 6): p1 shows"
-            - "after the load (variant 6): p2 shows"
-            - "after step 1 (load) (variant 6): p1 shows"
-            - "after step 1 (load) (variant 6): p2 shows"
 ```
 
 ```yaml case
@@ -8326,16 +8285,6 @@ steps:
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }] } }
     - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }] } }
     - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }] } }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "the extend of the problem picked is refused (cells-uncopyable-type), so it shows no variant"
-        fails:
-            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s.problem\" name=\"p\"/>"'
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 4 (load): p shows"
-            - "after step 5 (load): p shows"
 ```
 
 ```yaml case

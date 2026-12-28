@@ -352,7 +352,15 @@ impl Outlining<'_> {
             // when it is that option (#3894).
             None if let Some((st, x, k)) = self.several_options_pick(t, p) => {
                 self.settled.pick_copies.insert((t, e), p);
-                return self.copy_pick_of_several(t, e, p, (st, x), k);
+                return self.copy_pick_of_several(t, e, p, (st, x), k, None);
+            }
+            // A name every option of a select holds, read whole through
+            // a pick (`<problem extend="$s.problem"/>`): as a pick of
+            // several, each option a copy of what it names (#3894).
+            None if let Some((st, x, k, xs)) = self.named_in_each_option(p) => {
+                self.settled.pick_copies.insert((t, e), p);
+                self.ar.ref_mut(p).steps.pop();
+                return self.copy_pick_of_several(t, e, p, (st, x), k, Some(&xs));
             }
             // An interface name of a conditional read whole (`<p
             // copy="$cc.p"/>`): the copy holds a conditional following
@@ -830,10 +838,61 @@ impl Outlining<'_> {
         .then_some((st, x, k))
     }
 
+    /// The select whose pick reference `p` reads interface name `path` of
+    /// (`$s.problem`, `$s[2].problem`), by a literal index `k`, with no
+    /// prop, when each of its options has one element of that name, of
+    /// no value type and no collection (a section, a problem, a
+    /// paragraph): the select, `k`, and that element in each option. One of
+    /// values is read through the interface's stand-in.
+    fn named_in_each_option(&self, p: RefId) -> Option<(TemplateId, ElemId, u32, Vec<ElemId>)> {
+        let plan = &self.ar.refs[p.index()];
+        let n = plan.steps.len();
+        if plan.prop.is_some() || !plan.entries.is_empty() || n < 3 {
+            return None;
+        }
+        let Step::Iface(cid, path) = &plan.steps[n - 1] else {
+            return None;
+        };
+        let Step::Item(Collection::Picks, ip) = &plan.steps[n - 2] else {
+            return None;
+        };
+        let k = u32::try_from(ip.constant_value()?)
+            .ok()
+            .filter(|&k| k >= 1)?;
+        let def = &self.settled.choices[cid.index()];
+        if def.reactive || def.branches.is_empty() || path.is_empty() {
+            return None;
+        }
+        let rd = self.rd();
+        let xs: Vec<ElemId> = (def.branches.iter())
+            .map(|&b| match rd.iface_hit(b, path) {
+                NameHit::One(x) => Some(x),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        let ty0 = self.outlined(def.branches[0]).elems[xs[0].index()].component_type;
+        let all_same = (def.branches.iter().zip(&xs)).all(|(&b, &x)| {
+            let el = &self.outlined(b).elems[x.index()];
+            el.component_type == ty0 && !matches!(el.body, Body::Choice(_))
+        });
+        // A collection (a repeat) is no component a copy is made of: an
+        // error where it is read (REFERENCES-2.2).
+        if !all_same
+            || ty0.copyable()
+            || ty0.plays(Role::Group)
+            || rd.iface_collection(*cid, path).is_some()
+            || (def.branches.iter().zip(&xs)).any(|(&b, &x)| rd.collection_item(b, x).is_some())
+        {
+            return None;
+        }
+        Some((def.at.0, def.at.1, k, xs))
+    }
+
     /// Give copy `e` of template `t`, of pick `k` of select `sel` (reference
     /// `p`), a select picking as that pick does: one option per option of
     /// `sel`, each a copy of that option's element read through the pick
-    /// when it is that option ([`Step::InOption`]).
+    /// when it is that option ([`Step::InOption`]): its one element, or
+    /// `named[i]` in option `i`.
     fn copy_pick_of_several(
         &mut self,
         t: TemplateId,
@@ -841,6 +900,7 @@ impl Outlining<'_> {
         p: RefId,
         sel: (TemplateId, ElemId),
         k: u32,
+        named: Option<&[ElemId]>,
     ) -> Result<()> {
         let Body::Choice(cid) = self.outlined(sel.0).elems[sel.1.index()].body else {
             unreachable!("a pick's select is a choice")
@@ -854,11 +914,14 @@ impl Outlining<'_> {
         followed.steps.pop();
         let follows = self.ar.push_ref(followed);
         let mut branches = Vec::with_capacity(def.branches.len());
-        for &b in &def.branches {
-            let x = self
-                .rd()
-                .one_elem(b)
-                .expect("each option holds one element");
+        for (i, &b) in def.branches.iter().enumerate() {
+            let x = match named {
+                Some(xs) => xs[i],
+                None => self
+                    .rd()
+                    .one_elem(b)
+                    .expect("each option holds one element"),
+            };
             let ty = self.outlined(b).elems[x.index()].component_type;
             let bt = self.push_template(Some((t, ne)));
             let r = self.add_synthetic(bt, ty, StrId::NONE);
@@ -1018,7 +1081,7 @@ impl Outlining<'_> {
                         let rp = self.ar.push_ref(through);
                         let r = self.add_synthetic(bt, Role::Group.ty(), StrId::NONE);
                         self.outlined_mut(bt).elems[r.index()].copy = copy;
-                        self.copy_pick_of_several(bt, r, rp, (b, x), k)?;
+                        self.copy_pick_of_several(bt, r, rp, (b, x), k, None)?;
                         r
                     }
                 };
