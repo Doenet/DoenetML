@@ -988,25 +988,6 @@ steps:
     - { do: load, variant: 2, doenetML: *sa, expect: { showsOf: [{ name: p, shows: "«a»" }] } }
     - { do: load, variant: 3, doenetML: *sa, expect: { showsOf: [{ name: p, shows: "«a»" }] } }
     - { do: load, variant: 4, doenetML: *sa, expect: { showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5056"
-        reason: "the problem's variant draws another number than it does alone"
-        fails:
-            - "after step 3 (load): p shows"
-            - "after step 4 (load): p shows"
-            - "after step 5 (load): p shows"
-            - "after step 6 (load): p shows"
-            - "after step 7 (load): p shows"
-            - "after step 8 (load): p shows"
-            - "after step 9 (load): p shows"
-            - "after step 10 (load): p shows"
-            - "after step 11 (load): p shows"
-            - "after step 12 (reload): p shows"
-            - "after step 13 (load): p shows"
-            - "after step 14 (load): p shows"
-            - "after step 15 (load): p shows"
-            - "after step 16 (load): p shows"
 ```
 
 ```yaml case
@@ -1028,22 +1009,6 @@ steps:
     # more combinations than are counted
     - { do: load, variant: 1, doenetML: &many '<p><selectFromSequence length="100000"/></p><p><selectFromSequence length="100000"/></p><problem><variantControl numVariants="3" variantsToInclude="c"/><p name="p"><selectFromSequence to="1000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«c»" }] } }
     - { do: load, variant: 2, doenetML: *many, expect: { showsOf: [{ name: p, shows: "«c»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5056"
-        reason: "the problem's variant draws another number than it does alone"
-        fails:
-            - "after step 1 (load) (variant 3): p shows"
-            - "after step 2 (load) (variant 3): p shows"
-            - "after step 3 (load) (variant 3): p shows"
-            - "after step 4 (load) (variant 3): p shows"
-            - "after step 5 (load) (variant 3): p shows"
-            - "after step 6 (load) (variant 3): p shows"
-            - "after step 7 (load) (variant 3): p shows"
-            - "after step 8 (load) (variant 3): p shows"
-            - "after step 9 (load) (variant 3): p shows"
-            - "after step 10 (load) (variant 3): p shows"
-            - "after step 11 (load) (variant 3): p shows"
 ```
 
 ```yaml case
@@ -1056,14 +1021,6 @@ steps:
     - { do: load, variant: 1, doenetML: &x '<variantControl numVariants="30" uniqueVariants="false"/><p><selectFromSequence to="2"/></p><section><variantControl numVariants="3" variantNames="x X z y" variantsToInclude="y q"/><p name="p"><selectFromSequence to="1000"/></p></section>', expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: &e [{ level: error, marks: 'variantNames="x X z y"' }, { level: error, marks: 'variantsToInclude="y q"' }] } }
     - { do: load, variant: 2, doenetML: *x, expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: *e } }
     - { do: load, variant: 1, doenetML: '<number name="k">5</number><p><selectFromSequence to="$k"/></p><problem><variantControl numVariants="3" variantsToInclude="c q"/><p name="p"><selectFromSequence to="1000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«c»" }], diagnostics: [{ level: info, marks: '<selectFromSequence to="$k"/>' }, { level: error, marks: 'variantsToInclude="c q"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5056, #5051"
-        reason: "the variant draws another number than it does alone, and the unknown name gives no error"
-        fails:
-            - "after step 1 (load) (variant 3): p shows"
-            - "after step 2 (load) (variant 3): p shows"
-            - "after step 3 (load) (variant 3): p shows"
 ```
 
 ```yaml case
@@ -1090,20 +1047,6 @@ expect: { numVariants: 30, showsOf: [{ name: t, shows: "true" }] }
 steps:
     - { do: load, doenetML: '<p><selectFromSequence length="100000"/></p><p><selectFromSequence length="100000"/></p><problem name="A"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="B"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="C"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="D"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><p name="t"><boolean>$A.n = $B.n or $A.n = $C.n or $A.n = $D.n or $B.n = $C.n or $B.n = $D.n or $C.n = $D.n</boolean></p>', expect: { numVariants: 100, showsOf: [{ name: t, shows: "true" }] } }
     - { do: load, doenetML: '<problem name="A"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="B"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="C"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><problem name="D"><variantControl numVariants="3"/><p><selectFromSequence name="n" to="1000"/></p></problem><p name="t"><boolean>$A.n = $B.n or $A.n = $C.n or $A.n = $D.n or $B.n = $C.n or $B.n = $D.n or $C.n = $D.n</boolean></p><number name="k">5</number><p><selectFromSequence to="$k"/></p>', expect: { numVariants: 100, showsOf: [{ name: t, shows: "true" }], diagnostics: [{ level: info, marks: '<selectFromSequence to="$k"/>' }] } }
-expectedFailures:
-    cells:
-        ref: "#5056"
-        reason: "problems alike draw different numbers in the same one of their variants"
-        fails:
-            - "after the load (variant 1): t shows"
-            - "after step 1 (load) (variant 1): t shows"
-            - "after step 2 (load) (variant 1): t shows"
-            - "after the load (variant 2): t shows"
-            - "after step 1 (load) (variant 2): t shows"
-            - "after step 2 (load) (variant 2): t shows"
-            - "after the load (variant 3): t shows"
-            - "after step 1 (load) (variant 3): t shows"
-            - "after step 2 (load) (variant 3): t shows"
 ```
 
 ```yaml case

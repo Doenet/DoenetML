@@ -3587,6 +3587,7 @@ impl<'c> Builder<'c> {
                 // (ADR 0085).
                 Leaf::Scope(ScopeConst::Draw) => {
                     let (scope, t, e) = self.draw_site(inst.scope, inst.template, inst.elem)?;
+                    self.settle_sections(scope, t, e);
                     match self.forced_draw(scope, t, e) {
                         Some(v) => BuiltSource::Const(v),
                         None => {

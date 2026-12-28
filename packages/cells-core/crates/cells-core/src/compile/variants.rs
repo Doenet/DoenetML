@@ -269,7 +269,12 @@ impl Variants {
 
     /// `getUniqueVariant` of a section or the document with its variants
     /// `v`, at variant `index`.
-    fn unique_of_section(&self, k: usize, v: &SectionVariants, index: u64) -> Option<Desired> {
+    pub(crate) fn unique_of_section(
+        &self,
+        k: usize,
+        v: &SectionVariants,
+        index: u64,
+    ) -> Option<Desired> {
         let unique = *v.unique_indices.get(index as usize - 1)?;
         if !v.unique {
             return Some(Desired {

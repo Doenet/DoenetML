@@ -444,3 +444,31 @@ fn a_shuffle_of_values_has_an_order_in_each_variant() {
         assert_eq!(variant.all_possible.len(), 100);
     }
 }
+
+/// CHOICES-2.11 (#5056): what each of a problem's own variants selects
+/// doesn't depend on what is outside it, also where the variants around it
+/// aren't unique.
+#[test]
+fn a_problem_selects_what_it_selects_alone_where_the_variants_around_it_are_not_unique() {
+    let problem = |include: &str| {
+        format!(
+            r#"<problem><variantControl numVariants="3" variantsToInclude="{include}"/><p><selectFromSequence name="n" to="1000"/></p></problem>"#
+        )
+    };
+    for include in ["a", "b", "c"] {
+        let alone = value(&load_variant(&problem(include), 1.0), "n");
+        for outside in [
+            r#"<variantControl numVariants="30" uniqueVariants="false"/><p><selectFromSequence to="2"/></p>"#,
+            r#"<number name="k">5</number><p><selectFromSequence to="$k"/></p>"#,
+        ] {
+            let src = format!("{outside}{}", problem(include));
+            for i in [1.0, 2.0, 4.0] {
+                assert_eq!(
+                    value(&load_variant(&src, i), "n"),
+                    alone,
+                    "{src} variant {i}"
+                );
+            }
+        }
+    }
+}
