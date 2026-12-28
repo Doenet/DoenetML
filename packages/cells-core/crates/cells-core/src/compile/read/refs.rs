@@ -5890,9 +5890,22 @@ impl<'a> SourceReader<'a> {
                             }
                             // A `<matrix>` has no coordinates: `.x` names
                             // nothing on it (LISTS-1.3, #3241).
+                            // A repeat's value, where its `for` writes each
+                            // item as a tuple, reads its entry the same way
+                            // (LISTS-1.3, #3241). Over what isn't written
+                            // so the item's type is settled later, so the
+                            // name stays refused.
                             if sel.is_none()
                                 && !component_type.def().flags.matrix
-                                && let Some(hsel) = component_type.handle_sel()
+                                && let Some(hsel) = component_type.handle_sel().or_else(|| {
+                                    (self.iteration_math_item(cur_t, e)
+                                        && named_entry(name).is_some_and(|k| {
+                                            (self.entries_written_in_for(cur_t))
+                                                .is_some_and(|n| k as usize <= n)
+                                        }))
+                                    .then(|| component_type.default_sel())
+                                    .flatten()
+                                })
                                 && let Some(k) = named_entry(name)
                             {
                                 entries.push(EntryIndex {
@@ -8424,10 +8437,16 @@ impl<'a> SourceReader<'a> {
         {
             return false;
         }
+        self.written_scalar(el.node)
+    }
+
+    /// Whether element node `n` is written as a scalar, as
+    /// [`Self::holds_scalar`] says.
+    fn written_scalar(&self, n: NodeId) -> bool {
         let d = self.dast;
-        let children = d.children(el.node);
+        let children = d.children(n);
         if children.is_empty()
-            || d.attr_peek(el.node, "format").is_some()
+            || d.attr_peek(n, "format").is_some()
             || children
                 .iter()
                 .any(|&c| d.kind(c) != crate::dast::NodeKind::Text)
@@ -8448,6 +8467,54 @@ impl<'a> SourceReader<'a> {
                         | Token::Opaque(_)
                 )
             })
+    }
+
+    /// Whether element `e` of template `t` is the item an iteration makes
+    /// for its value, of no element written, its value a math (a tuple, an
+    /// entry of a math list).
+    fn iteration_math_item(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = self.elem(t, e);
+        e.index() == 0
+            && el.node == NodeId::NONE
+            && el.component_type.handle_sel().is_none()
+            && (el.component_type.default_sel())
+                .and_then(|sel| el.component_type.sel_type(sel))
+                .and_then(|ty| ty.value_kind())
+                == Some(ValueKind::Math)
+    }
+
+    /// The most entries an item of the repeat that template `t` iterates
+    /// over has, where its `for` writes each one, as a scalar (none) or a
+    /// tuple (`for="(1,2) (3,4)"`): a coordinate's name past them names
+    /// nothing (LISTS-1.3). None where some item isn't written so.
+    fn entries_written_in_for(&self, t: TemplateId) -> Option<usize> {
+        let (pt, pe) = self.outlined(t).parent?;
+        let node = self.elem(pt, pe).node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let d = self.dast;
+        let pieces = d.attr_children(d.attr(node, "for")?);
+        let mut most = None;
+        for &n in pieces {
+            let k = match d.kind(n) {
+                NodeKind::Element if self.written_scalar(n) => 0,
+                NodeKind::Element => {
+                    let kids = d.children(n);
+                    if d.attr_peek(n, "format").is_some()
+                        || kids.iter().any(|&c| d.kind(c) != NodeKind::Text)
+                    {
+                        return None;
+                    }
+                    let mt = self.math_text(kids).ok()?;
+                    expr::tuple_entries(mt.tokens())?.len()
+                }
+                NodeKind::Text if d.str(n).trim().is_empty() => continue,
+                _ => return None,
+            };
+            most = Some(most.map_or(k, |m: usize| m.max(k)));
+        }
+        most
     }
 
     /// Whether element `e` of template `t` is a math written as text that is
