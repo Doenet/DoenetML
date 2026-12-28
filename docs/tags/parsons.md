@@ -77,13 +77,6 @@ doenetML: |
     </parsons>
     <p name="q">$p.numBlocks $p.numBlocksNeeded</p>
 expect: { showsOf: [{ name: q, shows: "11 11" }] }
-expectedFailures:
-    cells:
-        ref: "#4926"
-        reason: "a problem of more than ten blocks is refused"
-        fails:
-            - "after the load: q shows"
-            - "after the load: unexpected error cells-unsupported"
 ```
 
 ## The order
