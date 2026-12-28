@@ -281,21 +281,6 @@ expect:
         - { level: error, marks: '<sequence extend="$s" to="8"/>', code: doenet-e0056 }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧]" }], diagnostics: *e } }
-expectedFailures:
-    cells:
-        ref: "#4985, #3894"
-        reason: "an extend of a sequence that writes `to` is applied, with no error, and one of a sequence in an iteration or a pick is another error"
-        fails:
-            - 'after the load (variant 1): no error at "<sequence extend=\"$s\" to=\"5\"/>"'
-            - 'after the load (variant 1): no error at "<sequence extend=\"$s\" to=\"8\"/>"'
-            - 'after step 1 (setBoolean) (variant 1): p shows'
-            - 'after step 1 (setBoolean) (variant 1): no error at "<sequence extend=\"$s\" to=\"5\"/>"'
-            - 'after step 1 (setBoolean) (variant 1): no error at "<sequence extend=\"$s\" to=\"8\"/>"'
-            - 'after the load (variant 2): no error at "<sequence extend=\"$s\" to=\"5\"/>"'
-            - 'after the load (variant 2): no error at "<sequence extend=\"$s\" to=\"8\"/>"'
-            - 'after step 1 (setBoolean) (variant 2): p shows'
-            - 'after step 1 (setBoolean) (variant 2): no error at "<sequence extend=\"$s\" to=\"5\"/>"'
-            - 'after step 1 (setBoolean) (variant 2): no error at "<sequence extend=\"$s\" to=\"8\"/>"'
 ```
 
 ```yaml case
@@ -3787,12 +3772,6 @@ expectedFailures:
         reason: "the graph draws the box below it, from its list of the errors its points left out, which the runner doesn't read"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#5077"
-        reason: "the point is drawn with no coordinates, and a drag gives it none"
-        fails:
-            - 'after the load: renders P: coords'
-            - 'after step 1 (drag): renders P: coords'
 ```
 
 ```yaml case
@@ -3817,12 +3796,8 @@ expectedFailures:
         ref: "#3295, #5077"
         reason: "the removed <constraints> is taken for a tag, and an attractTo holding an unknown tag makes the whole point the error"
         fails:
-            - 'after the load: renders Q: coords'
             - 'after the load: renders R: it'
-            - 'after the load: no error at "<constraints><constrainToGrid/></constraints>"'
             - 'after the load: unexpected error cells-boxed-referent at "<attractTo><foo/></attractTo>"'
-            - 'after step 1 (drag): renders Q: coords'
-            - 'after step 1 (drag): no error at "<constraints><constrainToGrid/></constraints>"'
             - 'after step 1 (drag): unexpected error cells-boxed-referent at "<attractTo><foo/></attractTo>"'
             - 'after step 2 (drag): Error: no drag for a <_error>'
 ```
@@ -4013,8 +3988,6 @@ expectedFailures:
         reason: "each point is refused, a second error at its tag"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" x=\"$$f(2)\" y=\"3\" />"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\" x=\"1\" y=\"$$g.bogus(2)\" />"'
 ```
 
 ```yaml case
@@ -6278,7 +6251,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no warning at "withReplacement=\"\""'
             - 'after the load: no error at "<select numToSelect=\"3\" withReplacement=\"\"><option>a</option></select>"'
-            - 'after the load: no warning at "hide=\"\""'
 ```
 
 ---
