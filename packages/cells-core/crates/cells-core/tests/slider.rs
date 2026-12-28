@@ -337,3 +337,22 @@ fn a_slider_whose_values_are_not_written_has_no_items() {
         }
     }
 }
+
+/// A slider's `initialValue` that reads the slider itself, whole or by its
+/// value, is a cycle: an error at the reference, and the slider starts as
+/// with none; the rest renders (NAMES-1.7, #5175).
+#[test]
+fn an_initial_value_that_reads_the_slider_is_an_error() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<slider name="i" initialValue="$i.value"/><slider name="k" initialValue="$k+1"/>
+           <slider name="t" initialValue="$t"><number>1</number><number>5</number></slider><p name="end">end</p>"#,
+    )
+    .unwrap();
+    let cycles = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-e0005")
+        .count();
+    assert_eq!(cycles, 3, "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("end").unwrap()), "end");
+}

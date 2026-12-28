@@ -281,7 +281,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // value it is bound to.
     let preliminary: Wire = match attrs.bindValueTo {
         Some(p) => bound(ctx, &mut wiring, p).into(),
-        None => super::slider::starts_at(&mut wiring, attr::initialValue, attrs.initialValue),
+        None => {
+            // One that reads the slider itself is a cycle (#5175).
+            let initial = attrs.initialValue.filter(|s| !ctx.reads_itself(s));
+            super::slider::starts_at(&mut wiring, attr::initialValue, initial)
+        }
     };
     let at = Props::PORTS;
     let pre = at.preliminaryValue;

@@ -6591,6 +6591,45 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.follow_dims.push(super::FollowDims { at, p, how });
     }
 
+    /// Whether `source`, planned from one of the element's attributes,
+    /// reads the element itself (`initialValue="$i.value"` on slider
+    /// `i`): a cycle, an error at each such reference (NAMES-1.7,
+    /// #5175), and the attribute is then as not written.
+    pub(crate) fn reads_itself(&mut self, source: &Source) -> bool {
+        let mut refs = Vec::new();
+        let mut of = |a: &Arg| {
+            if let Arg::Ref(p, _) = *a {
+                refs.push(p);
+            }
+        };
+        match source {
+            Source::Flow(Flow::Alias(a)) => of(a),
+            Source::Flow(Flow::Op(_, args)) => args.iter().for_each(of),
+            Source::Flow(Flow::Math(id) | Flow::MathHandle(id, _) | Flow::SymExpr(id, _)) => {
+                self.p.ar.arena.cell_leaves(*id, &mut refs);
+            }
+            _ => {}
+        }
+        let own: Vec<RefId> = refs
+            .into_iter()
+            .filter(|&p| self.target_elem(p) == Some(self.e))
+            .collect();
+        for &p in &own {
+            let m = self.p.ar.refs[p.index()].node;
+            if m == NodeId::NONE {
+                continue;
+            }
+            let label = self.p.ar.ref_display(self.p.rd.dast, p).to_string();
+            let error = Error::CycleAt {
+                label,
+                marks: vec![m],
+                boxes: Vec::new(),
+            };
+            self.p.ar.error_at(m, &error);
+        }
+        !own.is_empty()
+    }
+
     /// The element of the element's own template that reference `p`
     /// names, if it names one.
     pub(crate) fn target_elem(&self, p: RefId) -> Option<ElemId> {
