@@ -55,3 +55,31 @@ fn a_chain_after_an_entry_is_still_built() {
         doc.diagnostics()
     );
 }
+
+/// An entry of a list whose content is another list's entries, read
+/// inside a repeat: held as the component it is, which is planned outside
+/// the repeat (it was read in the repeat's own body, a panic).
+#[test]
+fn an_entry_of_a_list_of_entries_read_in_a_repeat_is_held_as_its_source() {
+    for (doenetml, p, q) in [
+        (
+            r#"<list type="math" name="ml"><math fixed>a</math><math>b</math></list><list type="math" name="l2">$ml</list><repeat for="1" valueName="v" name="r"><math extend="$l2[1]" name="m"/><math extend="$l2[2]" name="n"/></repeat><p name="p">$r[1].m.fixed $r[1].n.fixed</p><math extend="$l2[1]" name="o"/><p name="q">$o.fixed</p>"#,
+            "true false",
+            "true",
+        ),
+        (
+            r#"<list type="math" name="ml"><math fixed>a</math><math>b</math></list><list type="math" name="l2">$ml[2] $ml[1]</list><repeat for="1" valueName="v" name="r"><math extend="$l2[1]" name="m"/><math extend="$l2[2]" name="n"/></repeat><p name="p">$r[1].m.fixed $r[1].n.fixed</p><math extend="$l2[2]" name="o"/><p name="q">$o.fixed</p>"#,
+            "false true",
+            "true",
+        ),
+    ] {
+        for load in [load, load_unpruned] {
+            let doc = load(doenetml).unwrap();
+            assert_eq!(
+                (text(&doc, "p").as_str(), text(&doc, "q").as_str()),
+                (p, q),
+                "{doenetml}"
+            );
+        }
+    }
+}
