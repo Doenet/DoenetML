@@ -5212,7 +5212,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The value reference `p` names, as it is written: the text of a
-    /// `<number>`, `<math>` or `<text>` that writes text alone, one that
+    /// `<number>`, `<math>`, `<text>` or `<boolean>` that writes text alone, one that
     /// extends or holds another such, or a list's entry written so. None
     /// where only a build knows it. Whether a reader can change it is not
     /// told: what is made from the text must read `p` too.
@@ -5265,7 +5265,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let d = self.p.rd.dast;
         if d.kind(row.node) != NodeKind::Element
-            || !matches!(d.str(row.node), "number" | "math" | "text")
+            || !matches!(d.str(row.node), "number" | "math" | "text" | "boolean")
             || !d
                 .attrs(row.node)
                 .all(|a| matches!(d.attr_name(a), "name" | "hide" | "extend" | "copy"))

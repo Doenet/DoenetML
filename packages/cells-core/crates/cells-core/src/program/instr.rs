@@ -1190,15 +1190,13 @@ pub enum SymKind {
     /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
     /// empty for anything else: an `<eigenDecomposition>`.
     Eigen,
-    /// Inputs (math, pattern, parameters, excluded matches), math cells:
-    /// whether the math matches the pattern ([`crate::sym::pattern`]), and
-    /// the list of what each parameter matched: two outputs, the list
-    /// first (the empty list for no match), then 1 or 0. A
-    /// `<matchesPattern>`.
-    MatchPattern {
-        /// How it matches.
-        opts: crate::sym::PatternOpts,
-    },
+    /// Inputs (math, pattern, parameters, excluded matches), math cells,
+    /// then how it matches ([`crate::sym::PatternOpts`], in its order),
+    /// each 1 for on: whether the math matches the pattern
+    /// ([`crate::sym::pattern`]), and the list of what each parameter
+    /// matched: two outputs, the list first (the empty list for no
+    /// match), then 1 or 0. A `<matchesPattern>`.
+    MatchPattern,
     /// Inputs (math, math, variable), math cells: 1 when the two are
     /// factored the same way in the variable
     /// ([`crate::sym::factoring`]), else 0: a `<hasSameFactoring>`.
@@ -1840,7 +1838,7 @@ impl SymKind {
             SymKind::IntervalEnds { vars, .. } => 4 * vars as usize,
             SymKind::PanelLayout { n } => 2 * n as usize + 3,
             SymKind::ParseLength | SymKind::OnFunction { .. } => 2,
-            SymKind::MatchPattern { .. } => 2,
+            SymKind::MatchPattern => 2,
             SymKind::PeriodicSet { .. } => 3,
             SymKind::Interpolate { pieces, .. } => {
                 crate::sym::interpolate::HEAD_OUT
@@ -2263,7 +2261,7 @@ impl SymKind {
                 | SymKind::MatrixLines { .. }
                 | SymKind::Eigen
                 // Its first output, the matches.
-                | SymKind::MatchPattern { .. }
+                | SymKind::MatchPattern
                 | SymKind::OdeSolution { .. }
         ) || matches!(self, SymKind::Chem { f } if f.makes_math())
     }
@@ -2527,7 +2525,7 @@ impl OpSpec {
                 | SymKind::MatrixLines { .. }
                 | SymKind::Eigen,
             ) => 1,
-            OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
+            OpSpec::Sym(SymKind::MatchPattern) => 9,
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
             OpSpec::Sym(SymKind::SplitPiece) => 3,
@@ -2981,9 +2979,7 @@ mod arity {
             OpSpec::Sym(SymKind::MatrixLines { cols: false }),
             OpSpec::Sym(SymKind::StyleText { list: 0 }),
             OpSpec::Sym(SymKind::Eigen),
-            OpSpec::Sym(SymKind::MatchPattern {
-                opts: crate::sym::PatternOpts::default(),
-            }),
+            OpSpec::Sym(SymKind::MatchPattern),
             OpSpec::Sym(SymKind::SameFactoring {
                 opts: crate::sym::FactoringOpts::default(),
             }),
@@ -3172,7 +3168,7 @@ mod arity {
                     SymKind::SubstituteText => 79,
                     SymKind::SetToList => 80,
                     SymKind::Eigen => 81,
-                    SymKind::MatchPattern { .. } => 82,
+                    SymKind::MatchPattern => 82,
                     SymKind::SameFactoring { .. } => 83,
                     SymKind::SplitCount { .. } => 84,
                     SymKind::SplitPiece => 85,

@@ -76,6 +76,49 @@ impl Outlining<'_> {
         })
     }
 
+    /// The boolean attribute `a`, one reference alone, names, where its
+    /// text is known at load: a `<boolean>` that writes `true` or `false`
+    /// alone, with no extend or copy. None for any other.
+    fn known_flag(&mut self, t: TemplateId, scope: ElemId, a: crate::dast::AttrId) -> Option<bool> {
+        let d = self.dast;
+        let &[m] = d.attr_children(a) else {
+            return None;
+        };
+        if d.kind(m) != NodeKind::Macro {
+            return None;
+        }
+        let p = Reader::new(self.dast, &self.settled)
+            .plan_ref(&mut self.ar, t, scope, m)
+            .ok()?;
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        let (at, x) = self.rd().static_target(&self.ar, t, p)?;
+        let row = &self.outlined(at).elems[x.index()];
+        let node = row.node;
+        if row.extend.is_some()
+            || row.cloned
+            || node == NodeId::NONE
+            || d.kind(node) != NodeKind::Element
+            || d.str(node) != "boolean"
+            || !d
+                .attrs(node)
+                .all(|a| matches!(d.attr_name(a), "name" | "hide"))
+        {
+            return None;
+        }
+        let kids = d.children(node);
+        let text: String = (kids.iter())
+            .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
+            .collect::<Option<String>>()?;
+        match text.trim() {
+            t if t.eq_ignore_ascii_case("true") => Some(true),
+            t if t.eq_ignore_ascii_case("false") => Some(false),
+            _ => None,
+        }
+    }
+
     pub(super) fn add_choice(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<()> {
         let d = self.dast;
         // A choice a prop picks among is reactive; one with none is made at
@@ -371,7 +414,14 @@ impl Outlining<'_> {
                 // One only as `1` is written: `01` is a count that happens
                 // to be 1, so a collection (CHOICES-1.8, #3860).
                 Some(a) if let Some(text) = self.rd().attr_text(a) => {
-                    let num = self.rd().literal_attr(a, "numToSelect")?;
+                    // Constant math is its value, read here too (`1+2`,
+                    // ATTRIBUTES-1.1, #5085).
+                    let num = match self.rd().literal_attr(a, "numToSelect") {
+                        Ok(num) => num,
+                        Err(error) => crate::compile::constant_math(text.trim())
+                            .filter(|n| !n.is_nan())
+                            .ok_or(error)?,
+                    };
                     (num != 1.0 || text.trim() == "1").then_some(num)
                 }
                 Some(_) => None,
@@ -388,11 +438,21 @@ impl Outlining<'_> {
             if let Some(num) = num.filter(|&n| n > crate::limits::MAX_PICKS as f64) {
                 return Err(crate::limits::too_many_picks(num));
             }
-            (
-                num.map(|n| n as u32),
-                count_at,
-                self.rd().attr_flag(replacement_node, "withReplacement"),
-            )
+            // One reference to a boolean whose text is known at load is
+            // that boolean (#3004); one a build alone knows is an error at
+            // it, as the draws are planned by it.
+            let with_replacement = match d.attr(replacement_node, "withReplacement") {
+                Some(a) if self.rd().attr_text(a).is_none() => {
+                    let scope = self.outlined(t).elems[e.index()].name_scope;
+                    self.known_flag(t, scope, a).ok_or_else(|| {
+                        Error::AttributeWrittenAsReference {
+                            attr: "withReplacement".into(),
+                        }
+                    })?
+                }
+                _ => self.rd().attr_flag(replacement_node, "withReplacement"),
+            };
+            (num.map(|n| n as u32), count_at, with_replacement)
         };
         let mut templates = Vec::with_capacity(branches.len());
         written_in.resize(branches.len(), None);

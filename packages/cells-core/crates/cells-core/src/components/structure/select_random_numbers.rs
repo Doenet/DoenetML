@@ -174,6 +174,33 @@ pub(super) fn picks(
     }
 }
 
+/// Whether a selection draws with replacement, from its `withReplacement`:
+/// as written, or one reference to a boolean whose text is known at load
+/// (`withReplacement="$b"`, `<boolean name="b">true</boolean>`, #3004).
+/// What it draws is planned by it, so one a build alone knows is an error
+/// at it, as before.
+pub(super) fn replacement(ctx: &PlanCtx<'_, '_>, written: &Source) -> Result<bool> {
+    let known = match written {
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v != 0.0),
+        Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => {
+            ctx.known_text(*p).and_then(|t| {
+                let t = t.trim();
+                if t.eq_ignore_ascii_case("true") {
+                    Some(true)
+                } else if t.eq_ignore_ascii_case("false") {
+                    Some(false)
+                } else {
+                    None
+                }
+            })
+        }
+        _ => None,
+    };
+    known.ok_or_else(|| Error::AttributeWrittenAsReference {
+        attr: "withReplacement".into(),
+    })
+}
+
 /// How many values a sampler draws, from its literal count attribute
 /// `attr`, up to `most`: one a reference gives is rounded as one written is (`Dast::round_counts`).
 pub(super) fn draw_count(attr: &str, n: Result<f64>, most: usize) -> Result<usize> {

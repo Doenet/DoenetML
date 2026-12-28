@@ -361,13 +361,6 @@ expectedFailures:
         reason: "an info beside the error, that the number of picks isn't a whole number from 0"
         fails:
             - 'after the load: unexpected info doenet-i0022 at "<select numToSelect=\"1+2\"><option>a</option></select>"'
-    cells:
-        ref: "#5085"
-        reason: "a numToSelect written as a sum is refused, an error at it"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: no error at "<select numToSelect=\"1+2\"><option>a</option></select>"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"1+2\""'
 ```
 
 ```yaml case

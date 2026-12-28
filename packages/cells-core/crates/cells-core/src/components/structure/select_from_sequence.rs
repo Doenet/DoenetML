@@ -70,7 +70,7 @@ component! {
         excludeCombinations: Entries,
         coprime: Bool(false),
         sort: Text,
-        withReplacement: Bool(false),
+        withReplacement: Flag(false),
         hide: Flag(false),
     }
     static_count: count,
@@ -214,7 +214,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let (from, step, to) = bounds(&attrs)?;
     let order = order(attrs.sort)?;
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
-    let replace = attrs.withReplacement;
+    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
     // One number drawn has no factor in common with another: `coprime`
     // does nothing, a warning at it (#3933).
     if coprime && live.is_none() && n <= 1 {
@@ -469,7 +469,7 @@ fn plan_typed(
         })
         .collect();
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
-    let replace = attrs.withReplacement;
+    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
     // One letter drawn is a text, as the current core reads it: beside a
     // `<text>` in a branch interface, the two join (CORE-REQUESTS row 71).
     if kind == SeqKind::Letters && n == 1 {

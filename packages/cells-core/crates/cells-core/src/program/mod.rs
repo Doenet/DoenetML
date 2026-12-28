@@ -1686,7 +1686,15 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = engine.store(e).to_value();
         }
-        SymKind::MatchPattern { opts } => {
+        SymKind::MatchPattern => {
+            let on = |k: usize| v(k) == 1.0;
+            let opts = crate::sym::PatternOpts {
+                implicit_identities: on(4),
+                permutations: on(5),
+                numeric: on(6),
+                variables: on(7),
+                with_blanks: on(8),
+            };
             let found = match handle(v(0)) {
                 Some(h) => {
                     let at = |k: usize| handle(v(k)).map(|p| engine.expr(p));

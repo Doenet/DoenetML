@@ -7857,13 +7857,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#3004"
-        reason: "withReplacement with a reference is an error at it, shown in place of each selection"
-        fails:
-            - "z shows"
-            - "unexpected error doenet-e0090 at"
 ```
 
 ```yaml case
