@@ -176,7 +176,7 @@ doenetML: <p name="a" NAME="b">Hello</p><p name="q">$a.text</p>
 expect:
     showsOf: [{ name: a, shows: Hello }, { name: q, shows: Hello }]
     diagnostics:
-        - { level: error, marks: NAME="b", quotes: [NAME], code: doenet-e0004 }
+        - { level: error, marks: NAME="b", quotes: [NAME, name], code: doenet-e0004 }
 expectedFailures:
     cells:
         ref: "#5094"
@@ -4205,6 +4205,25 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error doenet-e0005 at "$s.ownNumber"'
+```
+
+```yaml case
+name: a paragraph whose hide reads its own text, where the text is a section's number, is no cycle, in a repeat too
+principle: PROPERTIES-2.2
+doenetML: |
+    <section name="t"/>
+    <p>hi</p>
+    <p name="q" hide="$q.text='2'">$t.sectionNumber</p>
+    <repeatForSequence to="1"><p name="r" hide="$r.text='2'">$t.sectionNumber</p></repeatForSequence>
+expect: { shows: "hi 1 1" }
+expectedFailures:
+    js:
+        ref: "#5075"
+        reason: "a false cycle: an error at the reference to the number, and in the repeat at the reference to the text"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0005 at "$t.sectionNumber"'
+            - 'after the load: unexpected error doenet-e0005 at "$r.text"'
 ```
 
 ```yaml case

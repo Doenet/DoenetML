@@ -1678,7 +1678,8 @@ name: a series in a chart, an award in an answer and a legend in a graph, writte
 doenetML: |
     <chart type="bar"><shortDescription>s</shortDescription><repeat for="1 2" valueName="v"><series>$v</series></repeat></chart>
     <chart type="bar"><shortDescription>s</shortDescription><group><series>1 2</series></group></chart>
-    <answer name="a"><mathInput name="mj"/><group><award><when>$mj=x</when></award></group></answer>
+    <chart type="bar"><shortDescription>s</shortDescription><series>1 2</series></chart>
+    <answer name="a"><mathInput name="mj"/><group><award><when>$mj=x</when></award></group><award credit="0.5"><when>$mj=y</when></award></answer>
     <graph><legend/><point>(1,2)</point></graph>
     <p name="p">$a.creditAchieved</p>
 expect: { showsOf: [{ name: p, shows: "0" }] }
@@ -3881,8 +3882,8 @@ steps:
     - { do: drag, name: P, to: [3.3, 4.4], expect: { renders: { P: { coords: [3.3, 4.4] } }, diagnostics: *e } }
 expectedFailures:
     js:
-        ref: "#2825"
-        reason: "no error box below the graph"
+        ref: "docs/principles/README.md, `shows`"
+        reason: "the graph draws the box below it, from its list of the errors its points left out, which the runner doesn't read"
         fails:
             - 'after the load: shows'
     cells:
@@ -3979,8 +3980,9 @@ doenetML: |
     </section>
     <graph><point name="Q" coords="(4,5)"
     </graph>
-    <p>c</p>
+    <p name="p">c</p>
 expect:
+    showsOf: [{ name: p, shows: c }]
     renders:
         s: { boxed: true }
         Q: { coords: [4, 5] }
@@ -4145,7 +4147,7 @@ expect:
 ```
 
 ```yaml case
-name: a reference that names nothing in a case's condition, an award's credit and a hide is one error at each, with a box after the tag, and the rest renders
+name: a reference that names nothing in a case's condition, an award's credit and a hide is one error at each, and the rest renders
 doenetML: |
     <conditionalContent><case condition="$typo"><p>case</p></case><else><p>else</p></else></conditionalContent>
     <answer name="ans"><mathInput name="mi"/><award credit="$typo2"><when>$mi=1</when></award></answer>
@@ -4237,18 +4239,25 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an answer whose feedback holds a reference that names nothing works, and its box follows the answer
+name: an answer whose feedback, written after it, holds a reference that names nothing works, with the box where the feedback is
 doenetML: |
     <answer name="a"><mathInput name="mi"/><award name="aw">x</award></answer>
     <feedback condition="$aw"><p>good $typo</p></feedback>
     <p name="p">$a.creditAchieved</p>
 expect:
-    showsOf: [{ name: p, shows: "0" }]
+    shows: "[answer] ⟦⟧ 0"
     diagnostics: &e
         - { level: error, marks: $typo, code: doenet-e0104 }
 steps:
     - { do: typeMath, name: mi, value: x, expect: { diagnostics: *e } }
-    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: *e } }
+    - { do: submit, name: a, expect: { shows: "[answer] good ＿ ⟦⟧ 1", diagnostics: *e } }
+expectedFailures:
+    cells:
+        ref: "#5081, #5088"
+        reason: "no box while the feedback isn't shown, and once it is, the box is in the paragraph, in the place of the reference"
+        fails:
+            - 'after the load: shows'
+            - 'after step 2 (submit): shows'
 ```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
@@ -6127,10 +6136,11 @@ steps:
 name: an attribute a paragraph, a number or a point doesn't have, with a value or none, is an error at it, and the attributes the tag has still apply
 doenetML: |
     <p name="p" bar>x</p>
-    <p name="q"><number displayDigits="2" baz="3">1.2345</number></p>
+    <p name="q"><number name="n" displayDigits="2" baz="3">1.2345</number></p>
     <graph><point name="P" qux="1" styleNumber="2">(1,2)</point></graph>
+    <p name="r">$n</p>
 expect:
-    showsOf: [{ name: p, shows: "x" }]
+    showsOf: [{ name: p, shows: "x" }, { name: r, shows: "1.2" }]
     renders:
         P: { coords: [1, 2], style: { markerStyle: square } }
     diagnostics:
@@ -6168,12 +6178,12 @@ expect:
 name: an attribute the tag doesn't have is an error at it on an extend, a copy and a copyWithState of a math, a property, a section, a group and a list, each made without it
 doenetML: |
     <setup><math name="m">x</math><point name="P">(1,2)</point><section name="s"><title>hi</title></section><group name="g"><text>t</text></group><list name="l">y z</list></setup>
-    <p name="p1"><math extend="$m" blink="a"/> <math copy="$m" blink="b"/> <math copyWithState="$m" blink="c"/> <math extend="$P.x" blink="d"/></p>
+    <p name="p1"><math name="a" extend="$m" blink="a"/> <math name="b" copy="$m" blink="b"/> <math name="c" copyWithState="$m" blink="c"/> <math name="d" extend="$P.x" blink="d"/></p>
     <section name="s2" extend="$s" blink="e"/>
-    <p name="p2">$s2.title</p>
-    <p name="p3"><list extend="$l" blink="f"/>|<list copy="$l" blink="g"/>|<math extend="$m" Blink="h"/>|<group extend="$g" blink="i"/></p>
+    <p name="p3"><list name="f" extend="$l" blink="f"/>|<list name="h" copy="$l" blink="g"/>|<math name="k" extend="$m" Blink="h"/>|<group name="i" extend="$g" blink="i"/></p>
+    <p name="p2">$s2.title|$a|$b|$c|$d|$f|$h|$k|$i</p>
 expect:
-    showsOf: [{ name: p2, shows: "hi" }]
+    showsOf: [{ name: p2, shows: "hi|x|x|x|1|y, z|y, z|x|t" }]
     diagnostics:
         - { level: error, marks: blink="a", quotes: [blink], code: doenet-e0004 }
         - { level: error, marks: blink="b", quotes: [blink], code: doenet-e0004 }
@@ -6283,15 +6293,15 @@ doenetML: |
 expect:
     shows: "true"
     diagnostics:
-        - { level: warning, marks: mean="3", quotes: [mean, <sampleRandomNumbers>, uniform], code: doenet-w0217 }
-        - { level: warning, marks: variance="2", quotes: [variance, uniform], code: doenet-w0217 }
-        - { level: warning, marks: from="3", quotes: [from, gaussian], code: doenet-w0217 }
-        - { level: warning, marks: to="5", quotes: [to, gaussian], code: doenet-w0217 }
-        - { level: warning, marks: mean="4", quotes: [mean, uniform], code: doenet-w0217 }
-        - { level: warning, marks: variance="5", quotes: [variance, <selectRandomNumbers>, discreteUniform], code: doenet-w0217 }
-        - { level: warning, marks: from="6", quotes: [from, gaussian], code: doenet-w0217 }
-        - { level: warning, marks: mean="7", quotes: [mean, uniform], code: doenet-w0217 }
-        - { level: warning, marks: mean="8", quotes: [mean, uniform], code: doenet-w0217 }
+        - { level: warning, marks: mean="3", quotes: [mean, <sampleRandomNumbers>, uniform, gaussian, poisson], code: doenet-w0217 }
+        - { level: warning, marks: variance="2", quotes: [variance, uniform, gaussian], code: doenet-w0217 }
+        - { level: warning, marks: from="3", quotes: [from, gaussian, uniform, discreteUniform], code: doenet-w0217 }
+        - { level: warning, marks: to="5", quotes: [to, gaussian, uniform, discreteUniform], code: doenet-w0217 }
+        - { level: warning, marks: mean="4", quotes: [mean, uniform, gaussian, poisson], code: doenet-w0217 }
+        - { level: warning, marks: variance="5", quotes: [variance, <selectRandomNumbers>, discreteUniform, gaussian], code: doenet-w0217 }
+        - { level: warning, marks: from="6", quotes: [from, gaussian, uniform, discreteUniform], code: doenet-w0217 }
+        - { level: warning, marks: mean="7", quotes: [mean, uniform, gaussian, poisson], code: doenet-w0217 }
+        - { level: warning, marks: mean="8", quotes: [mean, uniform, gaussian, poisson], code: doenet-w0217 }
 ```
 
 ```yaml case
@@ -6318,11 +6328,11 @@ doenetML: |
     <p>a</p>
 expect:
     diagnostics:
-        - { level: warning, marks: yMin="2", quotes: [yMin, pie], code: doenet-w0217 }
-        - { level: warning, marks: bins="3", quotes: [bins, pie], code: doenet-w0217 }
-        - { level: warning, marks: markers, quotes: [markers, bar], code: doenet-w0217 }
-        - { level: warning, marks: yMin="0", quotes: [yMin, pie], code: doenet-w0217 }
-        - { level: warning, marks: bins="4", quotes: [bins, pie], code: doenet-w0217 }
+        - { level: warning, marks: yMin="2", quotes: [yMin, pie, bar, line, scatter, box, histogram], code: doenet-w0217 }
+        - { level: warning, marks: bins="3", quotes: [bins, pie, histogram], code: doenet-w0217 }
+        - { level: warning, marks: markers, quotes: [markers, bar, line], code: doenet-w0217 }
+        - { level: warning, marks: yMin="0", quotes: [yMin, pie, bar, line, scatter, box, histogram], code: doenet-w0217 }
+        - { level: warning, marks: bins="4", quotes: [bins, pie, histogram], code: doenet-w0217 }
 expectedFailures:
     cells:
         ref: "#5089"
