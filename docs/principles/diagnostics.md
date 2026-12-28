@@ -6362,6 +6362,35 @@ expect:
         - { level: error, marks: foo="h", quotes: [foo, <row>], code: doenet-e0004 }
 ```
 
+```yaml case
+name: a withReplacement or a hide written empty is read as not written, with a warning at it, so a select that can't make its picks is an error, and the paragraph shows
+doenetML: |
+    <p name="p">[<select numToSelect="3" withReplacement=""><option>a</option></select>]</p>
+    <p name="q" hide="">b</p>
+expect:
+    shows: "[⟦⟧] b"
+    diagnostics:
+        - { level: warning, marks: withReplacement="" }
+        - { level: error, marks: '<select numToSelect="3" withReplacement=""><option>a</option></select>', code: doenet-e0035 }
+        - { level: warning, marks: hide="" }
+expectedFailures:
+    js:
+        ref: "#5100"
+        reason: "no warning at either, and an info at the select"
+        fails:
+            - 'after the load: no warning at "withReplacement=\"\""'
+            - 'after the load: no warning at "hide=\"\""'
+            - 'after the load: unexpected info doenet-i0024 at "<select numToSelect=\"3\" withReplacement=\"\"><option>a</option></select>"'
+    cells:
+        ref: "#5099"
+        reason: "each is read as true, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "withReplacement=\"\""'
+            - 'after the load: no error at "<select numToSelect=\"3\" withReplacement=\"\"><option>a</option></select>"'
+            - 'after the load: no warning at "hide=\"\""'
+```
+
 ---
 
 ## Diagnostics over time
