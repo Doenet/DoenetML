@@ -38,6 +38,7 @@ pub(crate) mod tabular;
 pub(crate) use tabular::row;
 pub(crate) mod markup;
 pub(crate) mod media;
+pub(crate) mod prefigure_formula;
 pub(crate) mod reference;
 pub mod section;
 pub(crate) mod side_by_side;

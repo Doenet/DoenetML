@@ -3582,7 +3582,10 @@ mod tests {
         // at the load is no tuple is missing, with an info (#4480).
         // `bare_call_written`: `$$s`, with no parentheses, is an error at
         // the reference (#5118).
-        const PLAN_CTX_METHODS: usize = 311;
+        // `inner_functions`: a formula PreFigure can't evaluate, in a
+        // function a graph it draws holds, is a warning at load
+        // (CORE-REQUESTS row 187).
+        const PLAN_CTX_METHODS: usize = 312;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

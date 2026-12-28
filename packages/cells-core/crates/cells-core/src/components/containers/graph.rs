@@ -633,8 +633,88 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
             }
             _ => {}
         }
+        // A formula PreFigure can't evaluate isn't drawn (`doenet-w0170`):
+        // a curve's, a region's or a field's functions, or a function
+        // drawn on its own.
+        let drawers = ["curve", "regionBetweenCurves", "slopeField", "vectorField"];
+        let functions = match tag {
+            "curve" | "regionBetweenCurves" | "slopeField" | "vectorField" => {
+                ctx.inner_functions(&r.inner, false, FORMULA_ATTRS)
+            }
+            "function"
+                if r.within
+                    .is_none_or(|w| !drawers.contains(&reached[w - 1].ty.tag())) =>
+            {
+                ctx.inner_functions(&r.inner, true, FORMULA_ATTRS)
+            }
+            _ => Vec::new(),
+        };
+        let field = matches!(tag, "slopeField" | "vectorField");
+        let functions = &functions[..functions.len().min(if field { 1 } else { 2 })];
+        let several = field || (tag == "curve" && functions.len() == 2);
+        for (text, attrs) in functions {
+            let Some(feature) = formula_feature(text.as_deref(), attrs, several, field) else {
+                continue;
+            };
+            ctx.warn_at_child(
+                &r.inner,
+                "doenet-w0170",
+                |subject| {
+                    format!(
+                        "{subject}: the PreFigure renderer cannot evaluate '{feature}' in this formula; formula not drawn."
+                    )
+                },
+                &[("feature", feature.clone())],
+            );
+        }
     }
     annotation_warnings(ctx, &reached, &flag);
+}
+
+/// The attributes of a `<function>` [`formula_feature`] reads: its
+/// variables, then those that make it no formula.
+const FORMULA_ATTRS: &[&str] = &[
+    "variables",
+    "variable",
+    "through",
+    "minima",
+    "maxima",
+    "extrema",
+    "formula",
+    "hide",
+];
+
+/// What in the formula of a `<function>`, `text` when written as text
+/// alone, with its [`FORMULA_ATTRS`] `attrs`, PreFigure can't evaluate
+/// (`prefigure_formula`): a free symbol but its variables among it, those
+/// written, else `x`; when `several` (a parametric curve's or a field's,
+/// whose variables PreFigure renames) and none are written, any symbol. A
+/// `field`'s outputs are each a formula.
+fn formula_feature(
+    text: Option<&str>,
+    attrs: &[Option<String>],
+    several: bool,
+    field: bool,
+) -> Option<String> {
+    if attrs[2..].iter().any(Option::is_some) {
+        return None;
+    }
+    let text = text?;
+    if text.trim().is_empty() {
+        return None;
+    }
+    let written = attrs[0].as_ref().or(attrs[1].as_ref()).map(|v| {
+        v.split(|c: char| c.is_whitespace() || c == ',')
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    });
+    let allowed = match written {
+        Some(vs) => Some(vs),
+        None if several => None,
+        None => Some(vec!["x".to_string()]),
+    };
+    super::prefigure_formula::unsupported_feature(text, allowed.as_deref(), field)
 }
 
 /// PreFigure's warnings about the annotations it walks, those of the

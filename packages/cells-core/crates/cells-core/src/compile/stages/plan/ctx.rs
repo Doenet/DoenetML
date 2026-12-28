@@ -3745,6 +3745,46 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(text.split_whitespace().collect::<Vec<_>>().join(" "))
     }
 
+    /// The `<function>`s written in a child reached by
+    /// [`Self::children_through`], or the child itself when `itself`, each
+    /// as its text, when it is text alone, and attribute `name`'s text
+    /// for each of `attrs` it writes as text alone.
+    pub(crate) fn inner_functions(
+        &self,
+        child: &Inner,
+        itself: bool,
+        attrs: &[&str],
+    ) -> Vec<(Option<String>, Vec<Option<String>>)> {
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let node = rd.owned_row(self.t, self.e, child.0).node;
+        if node == NodeId::NONE {
+            return Vec::new();
+        }
+        let nodes: Vec<NodeId> = if itself {
+            vec![node]
+        } else {
+            (d.children(node).iter().copied())
+                .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "function")
+                .collect()
+        };
+        nodes
+            .into_iter()
+            .map(|n| {
+                let text = d
+                    .children(n)
+                    .iter()
+                    .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
+                    .collect::<Option<String>>();
+                let written = attrs
+                    .iter()
+                    .map(|a| d.attr_peek(n, a).and_then(|a| rd.attr_text(a)))
+                    .collect();
+                (text, written)
+            })
+            .collect()
+    }
+
     /// The text of `nodes`, an attribute's children, when they are text
     /// alone (`domain="5"`, `domain=""`): None when a reference or an
     /// element is among them.
