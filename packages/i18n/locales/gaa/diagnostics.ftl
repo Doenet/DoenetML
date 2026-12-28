@@ -473,6 +473,10 @@ reference-no-referent = Anaaa nɔ ko kɛha tsɔɔmɔ: `{ $reference }`
 
 reference-multiple-referents = Ana nibii babaoo kɛha tsɔɔmɔ: `{ $reference }`
 
+reference-names-nothing = Anaaa nɔ ko kɛha tsɔɔmɔ: `{ $reference }`
+
+reference-names-several = Ana nibii babaoo kɛha tsɔɔmɔ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` okadi { $attribute } su ejaaa.

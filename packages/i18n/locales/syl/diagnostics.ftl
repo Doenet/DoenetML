@@ -514,6 +514,10 @@ reference-no-referent = সন্দর্ভের লাগি কোনো �
 
 reference-multiple-referents = সন্দর্ভের লাগি একের বেশি লক্ষ্য পাওয়া গেছে: `{ $reference }`
 
+reference-names-nothing = সন্দর্ভের লাগি কোনো লক্ষ্য পাওয়া গেছে নায়: `{ $reference }`
+
+reference-names-several = সন্দর্ভের লাগি একের বেশি লক্ষ্য পাওয়া গেছে: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-র { $attribute } বৈশিষ্ট্যের ভুল ছাঁচ।

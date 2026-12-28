@@ -73,7 +73,7 @@ what it supports.
 - Fixtures that carried ignored attributes changed: the golden
   `circles.doenet` and `lines.doenet` wrote `constrainTo` as an attribute,
   which is not one `<point>` has, so their points were unconstrained;
-  they now use `<constraints>`, which adds two live instructions to the
+  they now write `<constrainTo>` in the point, which adds two live instructions to the
   golden census (`tests/live.rs`). `sticky.doenet` loses `filled`, and
   `fixtures/sir.doenet` loses `draggable="false"` on its polylines,
   `columnHeaders` and `margins`; the core read none of them, so no value

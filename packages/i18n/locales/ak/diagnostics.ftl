@@ -446,6 +446,10 @@ reference-no-referent = Wɔanhunu biribiara mmaa nkyerɛ: `{ $reference }`
 
 reference-multiple-referents = Wɔhunuu nneɛma pii maa nkyerɛ: `{ $reference }`
 
+reference-names-nothing = Wɔanhunu biribiara mmaa nkyerɛ: `{ $reference }`
+
+reference-names-several = Wɔhunuu nneɛma pii maa nkyerɛ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Nhyehyɛeɛ no nteɛ mma `<{ $componentType }>` su { $attribute }.

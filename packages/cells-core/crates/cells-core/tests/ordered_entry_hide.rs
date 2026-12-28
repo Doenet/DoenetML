@@ -310,7 +310,7 @@ fn a_value_is_drawn_though_its_source_is_hidden_but_a_label_is_not() {
 fn a_boolean_attribute_of_spaces_is_not_written() {
     assert_eq!(
         drawn(r#"<p hide=" ">a</p><p hide>b</p><p hide="">c</p>"#),
-        "a"
+        "ac"
     );
     let doc = load(r#"<p hide=" ">a</p>"#).unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0072"));

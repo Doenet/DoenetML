@@ -526,6 +526,10 @@ reference-no-referent = Innersuussutimut referent nassaarineqanngilaq: `{ $refer
 
 reference-multiple-referents = Innersuussutimut referent-it arlallit nassaarineqarput: `{ $reference }`
 
+reference-names-nothing = Innersuussutimut referent nassaarineqanngilaq: `{ $reference }`
+
+reference-names-several = Innersuussutimut referent-it arlallit nassaarineqarput: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-ip attributianut { $attribute } formati eqqunngilaq.

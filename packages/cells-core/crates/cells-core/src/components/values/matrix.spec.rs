@@ -112,7 +112,7 @@ spec! {
                   <math name="i" createIntervals>(1,2)</math>
                   <boolean name="v">$A[1] = ⟨1,2⟩</boolean><boolean name="n">$A[1] = $i</boolean>
                   <p>$A.x</p>"#;
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-e0106"]
         expect { "v.value" = 1, "n.value" = 0 }
     }
 
@@ -173,7 +173,8 @@ spec! {
         doenet r#"<matrix name="m"><row>1 2</row><row>3 4</row></matrix>
                   <text name="b">$m.text|$m.isNumber|$m.numListItems</text>"#;
         expect { "b.value" = "[[1, 2], [3, 4]]|false|1" }
-        diagnostics []
+        // Its other name for `numDimensions`, retired (#3585).
+        diagnostics ["cells-renamed-prop"]
     }
 
     // Its entries' text is read as its reading settings say, a row's and
@@ -198,7 +199,7 @@ spec! {
                   <math name="a1" extend="$a[1][1]"/><math name="a2" extend="$a[1][2]"/>
                   <math name="b2" extend="$b[1][2]"/><math name="c1" extend="$c[1][1]"/>"#;
         expect { "a1.expr" = "5", "a2.expr" = "x + x", "b2.expr" = "2 x",
-                 "c1.expr" = "x^2 + x", "d.expr" = "x^2 + x" }
+                 "c1.expr" = "x^2 + x", "d.expr" = "[[x^2 + x]]" }
     }
 
     case "a simplify it does not take is an error at it, and the matrix is made without it" {

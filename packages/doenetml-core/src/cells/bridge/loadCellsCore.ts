@@ -74,6 +74,12 @@ export function resetCellsCore() {
     memoryPromise = init().then((output) => (currentMemory = output.memory));
 }
 
+/** Settled once the current instance is ready: after a reset, when its new
+ * instance is; nothing before the first instantiation. */
+export async function cellsCoreReady(): Promise<void> {
+    await memoryPromise;
+}
+
 /** The current instance's memory, or null before the first instantiation.
  * Until a reset's new instance is ready, the old one's: a load then fails,
  * and the caller loads again. */
@@ -126,6 +132,9 @@ export type CellsLoadOptions = {
      * input or answer gives feedback, so `$ans.feedbacks` is empty (true by
      * default). */
     showFeedback?: boolean;
+    /** The host's `solutionDisplayMode`: `displayed`, every solution's
+     * `open` is true, and `none`, false (`button` by default). */
+    solutionDisplayMode?: string;
     /** References to show apart from the document (a core API
      * `showReference`, ADR 0120): each its reference and the path to where
      * it stands, as DAST macro nodes (`./showReference.ts`), the path none
@@ -161,6 +170,7 @@ export function loadCellsDocumentNow(
         sites,
         showCorrectness,
         showFeedback,
+        solutionDisplayMode,
     }: CellsLoadOptions = {},
 ): CellsBridge {
     const start = performance.now();
@@ -187,6 +197,8 @@ export function loadCellsDocumentNow(
         sites && sites.length > 0 ? JSON.stringify(sites) : undefined,
         showCorrectness,
         showFeedback,
+        undefined,
+        solutionDisplayMode,
     );
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);

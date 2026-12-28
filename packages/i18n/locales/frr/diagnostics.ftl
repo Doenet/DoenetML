@@ -517,6 +517,10 @@ reference-no-referent = Nian betäägen för jü referens fünen: `{ $reference 
 
 reference-multiple-referents = Moor betäägen för jü referens fünen: `{ $reference }`
 
+reference-names-nothing = Nian betäägen för jü referens fünen: `{ $reference }`
+
+reference-names-several = Moor betäägen för jü referens fünen: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ai jülti formaat för dåt atribut { $attribute } foon en `<{ $componentType }>`.

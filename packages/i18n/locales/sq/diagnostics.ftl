@@ -479,6 +479,10 @@ reference-no-referent = Nuk u gjet objekt për referencën: `{ $reference }`
 
 reference-multiple-referents = U gjetën disa objekte për referencën: `{ $reference }`
 
+reference-names-nothing = Nuk u gjet objekt për referencën: `{ $reference }`
+
+reference-names-several = U gjetën disa objekte për referencën: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format i pavlefshëm i atributit { $attribute } të `<{ $componentType }>`.

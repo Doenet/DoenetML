@@ -117,17 +117,16 @@ spec! {
         expect { "m0.expr" = "[[a, b], [c, d], [q, ＿]]", "m1.expr" = "[[a, b], [c, d], [q, ＿]]" }
     }
 
-    // ADR 0064 §1: math text written as a tuple holds its entries, whose
-    // count is fixed, as a `<matrix>`'s.
-    case "bound to a tuple, typing writes its entry and a resize is dropped" {
+    // A math that names nothing takes a tuple of another size (#3480); one
+    // whose entry names a value has as many as are written.
+    case "bound to a tuple, typing writes its entry, and a resize only what holds one" {
         doenet r#"<math name="t">(a,b)</math>
                   <matrixInput name="mi" bindValueTo="$t"/>"#;
         expect { "mi.expr" = "[[a], [b]]" }
         request { "mi[2][1][1].expr" = "q" }
         expect { "t.expr" = "(a, q)" }
         request { "mi.numRows" = 3 }
-        dropped(1)
-        expect { "t.expr" = "(a, q)", "mi.numRows" = 2 }
+        expect { "t.expr" = "(a, q, ＿)", "mi.numRows" = 3 }
     }
 
     // ADR 0094: what a shrink cut off comes back when it grows again.
@@ -165,5 +164,76 @@ spec! {
         expect { "m.expr" = "[[a], [b]]", "v.expr" = "[[a], [b]]" }
         request { "mi[1][1][1].expr" = "c" }
         expect { "m.expr" = "[[c], [b]]", "v.expr" = "[[c], [b]]" }
+    }
+
+    // An extend is the same input (REFERENCES-1.9): its boxes and its size
+    // are its source's, whichever is written.
+    case "an extend has its source's boxes and size" {
+        doenet r#"<matrixInput name="mi" prefill="(a,b)^T"/><matrixInput name="m2" extend="$mi"/>"#;
+        expect { "m2.expr" = "[[a, b]]" }
+        request { "mi[1][1][1].expr" = "p" }
+        expect { "m2.expr" = "[[p, b]]", "m2[1][1][1].expr" = "p" }
+        request { "m2[1][1][2].expr" = "q" }
+        expect { "mi.expr" = "[[p, q]]", "mi[1][1][2].expr" = "q" }
+        request { "m2.numRows" = 2 }
+        expect { "mi.expr" = "[[p, q], [＿, ＿]]", "m2.numRows" = 2 }
+        request { "m2[2][1][1].expr" = "r" }
+        expect { "mi.expr" = "[[p, q], [r, ＿]]" }
+    }
+
+    // A copy is an input of its own, made as its source was (COPIES-1.1).
+    case "a copy has boxes and a size of its own" {
+        doenet r#"<matrixInput name="mi" prefill="(a,b)^T" defaultEntry="0"/><matrixInput name="m3" copy="$mi"/>"#;
+        request { "mi[1][1][1].expr" = "p" }
+        request { "m3[1][1][2].expr" = "q" }
+        request { "m3.numRows" = 2 }
+        expect { "mi.expr" = "[[p, b]]", "m3.expr" = "[[a, q], [0, 0]]" }
+    }
+
+    case "in a container extended or copied" {
+        doenet r#"<group name="g"><matrixInput name="mi" numColumns="2"/></group>
+                  <group name="e" extend="$g"/><group name="c" copy="$g"/><group name="ee" extend="$e"/>"#;
+        request { "g.mi[1][1][1].expr" = "p" }
+        request { "e.mi[1][1][2].expr" = "q" }
+        request { "c.mi[1][1][2].expr" = "z" }
+        expect { "g.mi.expr" = "[[p, q]]", "e.mi.expr" = "[[p, q]]", "ee.mi.expr" = "[[p, q]]", "c.mi.expr" = "[[＿, z]]" }
+        request { "ee.mi.numColumns" = 1 }
+        expect { "g.mi.expr" = "[[p]]", "c.mi.numColumns" = 2 }
+    }
+
+    case "an extend and a copy of one whose prefill is followed" {
+        doenet r#"<mathInput name="m" prefill="a"/><matrixInput name="mi" prefill="($m,b)^T"/>
+                  <matrixInput name="m2" extend="$mi"/><matrixInput name="m3" copy="$mi"/>"#;
+        request { "m.expr" = "c" }
+        expect { "mi.expr" = "[[c, b]]", "m2.expr" = "[[c, b]]", "m3.expr" = "[[c, b]]" }
+        request { "m2[1][1][1].expr" = "p" }
+        request { "m.expr" = "d" }
+        expect { "mi.expr" = "[[p, b]]", "m2.expr" = "[[p, b]]", "m3.expr" = "[[d, b]]" }
+    }
+
+    case "a bound one in a container extended or copied" {
+        doenet r#"<mathInput name="m" prefill="(a,b)"/><group name="g"><matrixInput name="mi" bindValueTo="$m"/></group>
+                  <group name="e" extend="$g"/><group name="c" copy="$g"/>"#;
+        request { "e.mi[1][1][1].expr" = "p" }
+        request { "c.mi[2][1][1].expr" = "q" }
+        expect { "m.expr" = "(p, q)", "g.mi.expr" = "[[p], [q]]", "e.mi.expr" = "[[p], [q]]", "c.mi.expr" = "[[p], [q]]" }
+    }
+
+    case "an extend with settings of its own" {
+        doenet r#"<matrixInput name="mi" numColumns="2"/><matrixInput name="m2" extend="$mi" showSizeControls="false" hide><label>L</label></matrixInput>"#;
+        request { "m2[1][1][1].expr" = "p" }
+        expect { "mi.expr" = "[[p, ＿]]" }
+    }
+
+    // Refused rather than boxes no typing reaches.
+    case "an extend with a size of its own is refused" {
+        doenet r#"<matrixInput name="mi" numColumns="2"/><matrixInput name="m2" extend="$mi" numRows="2"/>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    // Refused rather than boxes that forget what was typed.
+    case "a copyWithState is refused" {
+        doenet r#"<group name="g"><matrixInput name="mi"/></group><group copyWithState="$g"/><matrixInput copyWithState="$g.mi"/>"#;
+        diagnostics["cells-uncopyable-type", "cells-unsupported"]
     }
 }

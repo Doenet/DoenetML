@@ -445,6 +445,10 @@ reference-no-referent = Ayikho into ekhonjiwe etholakele kule nkomba: `{ $refere
 
 reference-multiple-referents = Kutholakale izinto eziningi ezikhonjiwe kule nkomba: `{ $reference }`
 
+reference-names-nothing = Ayikho into ekhonjiwe etholakele kule nkomba: `{ $reference }`
+
+reference-names-several = Kutholakale izinto eziningi ezikhonjiwe kule nkomba: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ifomethi ayivumelekile esicini { $attribute } se-`<{ $componentType }>`.

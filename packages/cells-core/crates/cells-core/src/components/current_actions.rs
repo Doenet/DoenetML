@@ -3,453 +3,211 @@
 //! the classes they extend), and the ones every component has. A
 //! `<callAction>` naming one of these that the cells core lacks is a gap
 //! of this core, a warning; naming one the tag has in neither core is an
-//! author's error (ACTIONS-1.5). Generated from those sources on
-//! 2026-12-22; add a row by hand when the current core gains an action.
+//! author's error (ACTIONS-1.5). A component is measured on screen where
+//! its tag has `recordVisibilityChange` (`Document::records_visibility`).
+//! The current core's test src/test/cells/currentActions.test.ts holds the
+//! table to its classes, and writes it again when they change.
 
 /// The actions every component of the current core has.
 pub(crate) const EVERY_TAG: &[&str] = &["copyDoenetMLToClipboard"];
 
-/// Each tag's own actions in the current core, by tag.
-pub(crate) const BY_TAG: &[(&str, &[&str])] = &[
+/// Each tag's actions in the current core: tags that have the same, then
+/// those actions, each separated by a space.
+pub(crate) const BY_TAGS: &[(&str, &str)] = &[
     (
         "DiscreteSimulationResultList",
-        &["onChange", "recordVisibilityChange"],
-    ),
-    ("_dynamicChildren", &["addChildren", "deleteChildren"]),
-    (
-        "_fractionInputComponent",
-        &["focusChanged", "updateRawValue", "updateValue"],
-    ),
-    ("_input", &["focusChanged"]),
-    (
-        "_listIndexOperator",
-        &["mathClicked", "mathFocused", "moveMath"],
-    ),
-    ("_matchingItem", &["recordVisibilityChange"]),
-    (
-        "_mathListInput",
-        &["focusChanged", "moveInput", "updateRawValue", "updateValue"],
-    ),
-    ("_mathOperator", &["mathClicked", "mathFocused", "moveMath"]),
-    (
-        "_mathOperatorOneInput",
-        &["mathClicked", "mathFocused", "moveMath"],
+        "onChange recordVisibilityChange",
     ),
     (
-        "_matrixComponentInput",
-        &["focusChanged", "updateRawValue", "updateValue"],
+        "abs argMax argMin ceil clampNumber convertSetToList coords count \
+         electronConfiguration evaluate extractMath floor gcd interval intervalList lcm m \
+         math mathList matrix matrixColumn matrixRow max md mdn me mean median men min \
+         mod mrow periodicSet product rightHandSide round setSmallToZero sign \
+         standardDeviation subsetOfReals sum tupleList variance wrapNumberPeriodic",
+        "mathClicked mathFocused moveMath",
     ),
     (
-        "_repeatPointList",
-        &["movePoint", "pointClicked", "pointFocused", "switchPoint"],
+        "activity aside definition example exercise exercises externalContent note \
+         objectives paragraphs part problem problems proof question section \
+         standinForFutureLayoutTag subsection subsubsection task theorem",
+        "addChildren closeSection deleteChildren recordVisibilityChange revealSection \
+         submitAllAnswers",
     ),
-    ("_variableName", &["mathClicked", "mathFocused", "moveMath"]),
     (
         "animateFromSequence",
-        &[
-            "advanceAnimation",
-            "changedAnimationOn",
-            "startAnimation",
-            "stopAnimation",
-            "toggleAnimation",
-        ],
+        "advanceAnimation changedAnimationOn startAnimation stopAnimation toggleAnimation",
     ),
-    ("answer", &["submitAnswer"]),
+    ("answer", "submitAnswer"),
     (
-        "bestFitLine",
-        &["lineClicked", "lineFocused", "moveLine", "switchLine"],
+        "bestFitLine equilibriumLine line",
+        "lineClicked lineFocused moveLine switchLine",
     ),
-    ("blockQuote", &["recordVisibilityChange"]),
     (
-        "booleanInput",
-        &["focusChanged", "moveInput", "updateBoolean"],
+        "blockQuote caption card cascade chart description displayDoenetML embed figure \
+         orbitalDiagram pre premise response sbsGroup sideBySide stack summaryStatistics \
+         table",
+        "recordVisibilityChange",
     ),
+    ("booleanInput", "focusChanged moveInput updateBoolean"),
     (
         "callAction",
-        &["callAction", "callActionIfTriggerNewlyTrue", "moveButton"],
+        "callAction callActionIfTriggerNewlyTrue moveButton",
     ),
-    ("caption", &["recordVisibilityChange"]),
-    ("card", &["recordVisibilityChange"]),
     (
         "cardSort",
-        &[
-            "clearMatches",
-            "recordVisibilityChange",
-            "setMatch",
-            "setMatchWith",
-            "submitAnswer",
-        ],
+        "clearMatches recordVisibilityChange setMatch setMatchWith submitAnswer",
     ),
-    ("cascade", &["recordVisibilityChange"]),
-    ("chart", &["recordVisibilityChange"]),
-    ("choiceInput", &["focusChanged", "updateSelectedIndices"]),
+    (
+        "cascadeMessage conclusion div document introduction li ol p statement ul",
+        "recordVisibilityChange submitAllAnswers",
+    ),
+    ("choiceInput", "focusChanged updateSelectedIndices"),
     (
         "circle",
-        &[
-            "changeRadius",
-            "changeVectorControlDirection",
-            "circleClicked",
-            "circleFocused",
-            "curveClicked",
-            "curveFocused",
-            "moveCircle",
-            "moveControlVector",
-            "moveThroughPoint",
-            "switchCurve",
-        ],
+        "changeRadius changeVectorControlDirection circleClicked circleFocused \
+         curveClicked curveFocused moveCircle moveControlVector moveThroughPoint \
+         switchCurve",
     ),
     (
-        "cobwebPolyline",
-        &[
-            "finalizePolylinePosition",
-            "movePolyline",
-            "movePolylineCenter",
-            "polylineClicked",
-            "polylineFocused",
-            "reflectPolyline",
-        ],
+        "cobwebPolyline polyline",
+        "finalizePolylinePosition movePolyline movePolylineCenter polylineClicked \
+         polylineFocused reflectPolyline",
     ),
     (
         "codeEditor",
-        &[
-            "recordVisibilityChange",
-            "updateImmediateValue",
-            "updateValue",
-        ],
+        "recordVisibilityChange updateImmediateValue updateValue",
     ),
-    ("coords", &["mathClicked", "mathFocused", "moveMath"]),
     (
-        "curve",
-        &[
-            "changeVectorControlDirection",
-            "curveClicked",
-            "curveFocused",
-            "moveControlVector",
-            "moveThroughPoint",
-            "switchCurve",
-        ],
+        "controlVectors vector vectorList",
+        "moveVector moveVectorSinglePoint vectorClicked vectorFocused",
     ),
-    ("description", &["recordVisibilityChange"]),
+    (
+        "curve equilibriumCurve parabola",
+        "changeVectorControlDirection curveClicked curveFocused moveControlVector \
+         moveThroughPoint switchCurve",
+    ),
     (
         "discreteSimulationResultPolyline",
-        &[
-            "finalizePolylinePosition",
-            "movePolyline",
-            "polylineClicked",
-            "polylineFocused",
-        ],
-    ),
-    ("document", &["recordVisibilityChange", "submitAllAnswers"]),
-    (
-        "electronConfiguration",
-        &["mathClicked", "mathFocused", "moveMath"],
-    ),
-    ("embed", &["recordVisibilityChange"]),
-    (
-        "endpoint",
-        &["movePoint", "pointClicked", "pointFocused", "switchPoint"],
+        "finalizePolylinePosition movePolyline polylineClicked polylineFocused",
     ),
     (
-        "equilibriumCurve",
-        &[
-            "changeVectorControlDirection",
-            "curveClicked",
-            "curveFocused",
-            "moveControlVector",
-            "moveThroughPoint",
-            "switchCurve",
-        ],
+        "endpoint equilibriumPoint point pointList",
+        "movePoint pointClicked pointFocused switchPoint",
     ),
     (
-        "equilibriumLine",
-        &["lineClicked", "lineFocused", "moveLine", "switchLine"],
+        "extractMathOperator h intComma latex pluralize text textList topic",
+        "moveText textClicked textFocused",
     ),
+    ("feedback", "recordVisibilityChange updateHide"),
+    ("fractionInput", "focusChanged"),
     (
-        "equilibriumPoint",
-        &["movePoint", "pointClicked", "pointFocused", "switchPoint"],
+        "givenAnswer solution",
+        "closeSolution recordVisibilityChange revealSolution",
     ),
-    ("evaluate", &["mathClicked", "mathFocused", "moveMath"]),
-    ("feedback", &["recordVisibilityChange", "updateHide"]),
-    ("figure", &["recordVisibilityChange"]),
     (
         "graph",
-        &[
-            "addChildren",
-            "changeAxisLimits",
-            "deleteChildren",
-            "recordVisibilityChange",
-        ],
+        "addChildren changeAxisLimits deleteChildren recordVisibilityChange",
     ),
-    (
-        "hint",
-        &["closeHint", "recordVisibilityChange", "revealHint"],
-    ),
+    ("hint", "closeHint recordVisibilityChange revealHint"),
     (
         "image",
-        &[
-            "imageClicked",
-            "imageFocused",
-            "moveImage",
-            "recordVisibilityChange",
-        ],
+        "imageClicked imageFocused moveImage recordVisibilityChange",
     ),
-    ("intComma", &["moveText", "textClicked", "textFocused"]),
-    ("integer", &["moveNumber", "numberClicked", "numberFocused"]),
-    ("interval", &["mathClicked", "mathFocused", "moveMath"]),
-    ("label", &["labelClicked", "labelFocused", "moveLabel"]),
     (
-        "line",
-        &["lineClicked", "lineFocused", "moveLine", "switchLine"],
+        "integer number numberList",
+        "moveNumber numberClicked numberFocused",
     ),
+    ("label xLabel yLabel", "labelClicked labelFocused moveLabel"),
     (
         "lineSegment",
-        &[
-            "lineSegmentClicked",
-            "lineSegmentFocused",
-            "moveLineSegment",
-            "moveLineSegmentSinglePoint",
-        ],
+        "lineSegmentClicked lineSegmentFocused moveLineSegment moveLineSegmentSinglePoint",
     ),
     (
         "matching",
-        &[
-            "clearMatches",
-            "recordVisibilityChange",
-            "setMatch",
-            "submitAnswer",
-        ],
+        "clearMatches recordVisibilityChange setMatch submitAnswer",
     ),
-    ("math", &["mathClicked", "mathFocused", "moveMath"]),
     (
         "mathInput",
-        &["focusChanged", "moveInput", "updateRawValue", "updateValue"],
+        "focusChanged moveInput updateRawValue updateValue",
     ),
-    ("matrix", &["mathClicked", "mathFocused", "moveMath"]),
-    ("number", &["moveNumber", "numberClicked", "numberFocused"]),
-    ("orbitalDiagram", &["recordVisibilityChange"]),
+    ("matrixInput", "focusChanged updateNumColumns updateNumRows"),
     (
         "orbitalDiagramInput",
-        &[
-            "addBox",
-            "addDownArrow",
-            "addRow",
-            "addUpArrow",
-            "recordVisibilityChange",
-            "removeArrow",
-            "removeBox",
-            "removeRow",
-            "selectBox",
-            "selectRow",
-            "updateRowText",
-        ],
+        "addBox addDownArrow addRow addUpArrow recordVisibilityChange removeArrow \
+         removeBox removeRow selectBox selectRow updateRowText",
     ),
-    ("p", &["recordVisibilityChange", "submitAllAnswers"]),
-    (
-        "parabola",
-        &[
-            "changeVectorControlDirection",
-            "curveClicked",
-            "curveFocused",
-            "moveControlVector",
-            "moveThroughPoint",
-            "switchCurve",
-        ],
-    ),
-    ("parsons", &["focusChanged", "updateArrangement"]),
-    ("periodicSet", &["mathClicked", "mathFocused", "moveMath"]),
-    ("pluralize", &["moveText", "textClicked", "textFocused"]),
-    (
-        "point",
-        &["movePoint", "pointClicked", "pointFocused", "switchPoint"],
-    ),
-    (
-        "pointList",
-        &["movePoint", "pointClicked", "pointFocused", "switchPoint"],
-    ),
+    ("paginator", "recordVisibilityChange setPage"),
+    ("parsons", "focusChanged updateArrangement"),
     (
         "polygon",
-        &[
-            "finalizePolylinePosition",
-            "movePolygon",
-            "movePolygonCenter",
-            "movePolyline",
-            "movePolylineCenter",
-            "polygonClicked",
-            "polygonFocused",
-            "polylineClicked",
-            "polylineFocused",
-            "reflectPolygon",
-            "reflectPolyline",
-        ],
+        "finalizePolylinePosition movePolygon movePolygonCenter movePolyline \
+         movePolylineCenter polygonClicked polygonFocused polylineClicked polylineFocused \
+         reflectPolygon reflectPolyline",
     ),
-    (
-        "polyline",
-        &[
-            "finalizePolylinePosition",
-            "movePolyline",
-            "movePolylineCenter",
-            "polylineClicked",
-            "polylineFocused",
-            "reflectPolyline",
-        ],
-    ),
-    ("premise", &["recordVisibilityChange"]),
-    ("pretzel", &["recordVisibilityChange", "submitAnswer"]),
-    ("ray", &["moveRay", "rayClicked", "rayFocused"]),
+    ("pretzel", "recordVisibilityChange submitAnswer"),
+    ("ray", "moveRay rayClicked rayFocused"),
     (
         "rectangle",
-        &[
-            "changeHeight",
-            "changeWidth",
-            "finalizePolylinePosition",
-            "movePolygon",
-            "movePolygonCenter",
-            "movePolyline",
-            "movePolylineCenter",
-            "moveRectangleCenter",
-            "polygonClicked",
-            "polygonFocused",
-            "polylineClicked",
-            "polylineFocused",
-            "reflectPolygon",
-            "reflectPolyline",
-        ],
+        "changeHeight changeWidth finalizePolylinePosition movePolygon movePolygonCenter \
+         movePolyline movePolylineCenter moveRectangleCenter polygonClicked \
+         polygonFocused polylineClicked polylineFocused reflectPolygon reflectPolyline",
     ),
-    ("ref", &["navigateToTarget"]),
+    ("ref", "navigateToTarget"),
     (
         "regularPolygon",
-        &[
-            "changeRadius",
-            "finalizePolylinePosition",
-            "movePolygon",
-            "movePolygonCenter",
-            "movePolyline",
-            "movePolylineCenter",
-            "polygonClicked",
-            "polygonFocused",
-            "polylineClicked",
-            "polylineFocused",
-            "reflectPolygon",
-            "reflectPolyline",
-        ],
+        "changeRadius finalizePolylinePosition movePolygon movePolygonCenter movePolyline \
+         movePolylineCenter polygonClicked polygonFocused polylineClicked polylineFocused \
+         reflectPolygon reflectPolyline",
     ),
-    ("response", &["recordVisibilityChange"]),
-    ("sampleMultivariateRandomNumber", &["resample"]),
-    ("samplePrimeNumbers", &["resample"]),
-    ("sampleRandomNumbers", &["resample"]),
-    // Not `resample`, which the current core gives it through the sampler
-    // it extends: a selection is made once (sampleRandomNumbers.select-no-resample).
-    ("slider", &["changeValue"]),
+    (
+        "sampleMultivariateRandomNumber samplePrimeNumbers sampleRandomNumbers",
+        "resample",
+    ),
+    ("slider", "changeValue"),
+    ("span", "submitAllAnswers"),
     (
         "spreadsheet",
-        &[
-            "addChildren",
-            "deleteChildren",
-            "onChange",
-            "recordVisibilityChange",
-        ],
+        "addChildren deleteChildren onChange recordVisibilityChange",
     ),
-    ("stickyGroup", &["addChildren", "deleteChildren"]),
-    ("subsetOfReals", &["mathClicked", "mathFocused", "moveMath"]),
+    ("stickyGroup", "addChildren deleteChildren"),
     (
         "subsetOfRealsInput",
-        &[
-            "addPoint",
-            "clear",
-            "deletePoint",
-            "movePoint",
-            "recordVisibilityChange",
-            "setToR",
-            "toggleInterval",
-            "togglePoint",
-        ],
+        "addPoint clear deletePoint movePoint recordVisibilityChange setToR \
+         toggleInterval togglePoint",
     ),
-    ("summaryStatistics", &["recordVisibilityChange"]),
-    ("table", &["recordVisibilityChange"]),
     (
         "tabular",
-        &["addChildren", "deleteChildren", "recordVisibilityChange"],
+        "addChildren deleteChildren recordVisibilityChange",
     ),
-    ("text", &["moveText", "textClicked", "textFocused"]),
     (
         "textInput",
-        &[
-            "focusChanged",
-            "moveInput",
-            "updateImmediateValue",
-            "updateValue",
-        ],
+        "focusChanged moveInput updateImmediateValue updateValue",
     ),
     (
         "triangle",
-        &[
-            "finalizePolylinePosition",
-            "movePolygon",
-            "movePolygonCenter",
-            "movePolyline",
-            "movePolylineCenter",
-            "moveTriangleCenter",
-            "polygonClicked",
-            "polygonFocused",
-            "polylineClicked",
-            "polylineFocused",
-            "reflectPolygon",
-            "reflectPolyline",
-        ],
+        "finalizePolylinePosition movePolygon movePolygonCenter movePolyline \
+         movePolylineCenter moveTriangleCenter polygonClicked polygonFocused \
+         polylineClicked polylineFocused reflectPolygon reflectPolyline",
     ),
     (
         "triggerSet",
-        &[
-            "moveButton",
-            "triggerActions",
-            "triggerActionsIfTriggerNewlyTrue",
-        ],
+        "moveButton triggerActions triggerActionsIfTriggerNewlyTrue",
     ),
     (
         "updateValue",
-        &["moveButton", "updateValue", "updateValueIfTriggerNewlyTrue"],
-    ),
-    (
-        "vector",
-        &[
-            "moveVector",
-            "moveVectorSinglePoint",
-            "vectorClicked",
-            "vectorFocused",
-        ],
-    ),
-    (
-        "vectorList",
-        &[
-            "moveVector",
-            "moveVectorSinglePoint",
-            "vectorClicked",
-            "vectorFocused",
-        ],
+        "moveButton updateValue updateValueIfTriggerNewlyTrue",
     ),
     (
         "video",
-        &[
-            "pauseVideo",
-            "playVideo",
-            "recordVideoCompleted",
-            "recordVideoPaused",
-            "recordVideoReady",
-            "recordVideoSkipped",
-            "recordVideoSourceChanged",
-            "recordVideoStarted",
-            "recordVideoWatched",
-            "recordVisibilityChange",
-            "setTime",
-        ],
+        "pauseVideo playVideo recordVideoCompleted recordVideoPaused recordVideoReady \
+         recordVideoSkipped recordVideoSourceChanged recordVideoStarted \
+         recordVideoWatched recordVisibilityChange setTime",
     ),
 ];
 
 /// Whether the current core gives a `<tag>` the action `name`.
 pub(crate) fn has(tag: &str, name: &str) -> bool {
+    let holds = |words: &str, word: &str| words.split(' ').any(|w| w.eq_ignore_ascii_case(word));
     EVERY_TAG.iter().any(|a| a.eq_ignore_ascii_case(name))
-        || BY_TAG
-            .iter()
-            .find(|(t, _)| t.eq_ignore_ascii_case(tag))
-            .is_some_and(|(_, acts)| acts.iter().any(|a| a.eq_ignore_ascii_case(name)))
+        || (BY_TAGS.iter()).any(|(tags, acts)| holds(tags, tag) && holds(acts, name))
 }

@@ -22,6 +22,17 @@ pub(crate) enum ComboEntry {
     Ref(RefId),
 }
 
+/// The error of a choice that can't be made whatever is drawn, with the
+/// current core's code for it and its words.
+pub(crate) fn refused(code: &'static str, message: &str) -> Error {
+    Error::UnusableParameters {
+        code,
+        attr: None,
+        message: message.into(),
+        args: Vec::new(),
+    }
+}
+
 /// The combinations `excludeCombinations` lists, each as many entries as
 /// the selection draws values: a parenthesized group (`(1 _ 3)`), a group
 /// with references in it (`($a 2)`), or a reference to a list (`$ec`),
@@ -33,6 +44,18 @@ pub(crate) fn parse(
     n: usize,
 ) -> Result<Vec<Vec<ComboEntry>>> {
     let tag = ctx.component_type().tag();
+    // Brackets that don't balance are ignored, which leaves no combination
+    // to read (LISTS-1.6, #4691).
+    if ctx.brackets_ignored(Some("excludeCombinations")) {
+        return Err(Error::UnusableParameters {
+            code: "cells-bad-attribute-value",
+            attr: Some("excludeCombinations".into()),
+            message: format!(
+                "the brackets in the `excludeCombinations` of `<{tag}>` don't all match, so it names no combinations: write each in brackets of its own, as in `(1 2) (2 1)`"
+            ),
+            args: crate::diagnostics::unbalanced("excludeCombinations").to_vec(),
+        });
+    }
     let text_entries = |text: &str, out: &mut Vec<ComboEntry>| {
         for token in text.split(|c: char| c.is_whitespace() || c == ',') {
             match token {

@@ -480,6 +480,10 @@ reference-no-referent = রেফারেন্সের জন্য কোন
 
 reference-multiple-referents = রেফারেন্সের জন্য একাধিক লক্ষ্য পাওয়া গেছে: `{ $reference }`
 
+reference-names-nothing = রেফারেন্সের জন্য কোনো লক্ষ্য পাওয়া যায়নি: `{ $reference }`
+
+reference-names-several = রেফারেন্সের জন্য একাধিক লক্ষ্য পাওয়া গেছে: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-এর { $attribute } অ্যাট্রিবিউটের বিন্যাস অবৈধ।

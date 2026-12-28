@@ -222,13 +222,11 @@ steps:
               a.P: { style: { markerColor: "#4477aa" } }
 expectedFailures:
     cells:
-        ref: "#4203"
-        reason: "a palette from a reference is ignored, with a warning: the default palette"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that a value typed may be none a palette has is said at load and stays"
         fails:
-            - "after the load: renders a.P: style.markerColor"
-            - 'after the load: unexpected warning cells-unsupported at "<stylePalette palette=\"$pal\"/>'
-            - "after step 1 (typeText): renders a.P: style.markerColor"
-            - 'after step 1 (typeText): unexpected warning cells-unsupported at "<stylePalette palette=\"$pal\"/>'
+            - 'after the load: unexpected info cells-setting-default at "palette=\"$pal\""'
+            - 'after step 1 (typeText): unexpected info cells-setting-default at "palette=\"$pal\""'
 ```
 
 ### stylePalette.default: with no palette, the default palette's styles; `<stylePalette/>` selects it
@@ -323,14 +321,6 @@ expect:
         s1.A: { style: { markerColor: "#0072b2" } }
         s2.B: { style: { markerColor: "#0072b2" } }
         s3.C: { style: { markerColor: "#0072b2" } }
-expectedFailures:
-    cells:
-        ref: "#4195"
-        reason: "a palette a group, a repeat or a case puts in a section is ignored: the default blue"
-        fails:
-            - "after the load: renders s1.A: style.markerColor"
-            - "after the load: renders s2.B: style.markerColor"
-            - "after the load: renders s3.C: style.markerColor"
 ```
 
 ```yaml case

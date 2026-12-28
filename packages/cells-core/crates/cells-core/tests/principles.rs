@@ -227,12 +227,12 @@ fn values_1_2_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
     assert!(
         doc.diagnostics()
             .iter()
-            .filter(|d| d.code.starts_with("doenet-w010") || d.code == "cells-unknown-prop")
+            .filter(|d| d.code.starts_with("doenet-w010") || d.code == "doenet-e0106")
             .all(|d| d.kind == DiagnosticKind::Error),
         "{:?}",
         doc.diagnostics()
     );
-    for (code, n) in [("doenet-w0104", 2), ("doenet-w0105", 1)] {
+    for (code, n) in [("doenet-e0104", 2), ("doenet-e0105", 1)] {
         assert_eq!(
             doc.diagnostics().iter().filter(|d| d.code == code).count(),
             n,
@@ -599,7 +599,7 @@ fn references_2_2_a_number_reads_a_text_as_math_does() {
     assert!(missing(&doc, "nblank", "value"));
     assert_eq!(v(&doc, "i", "value"), 1.0);
     assert_eq!(v(&doc, "e", "value"), 0.5);
-    assert_eq!(text(&doc, "l"), "7, 0.5, ＿, 1");
+    assert_eq!(text(&doc, "l"), "7, 0.5, NaN, 1");
     assert!(
         doc.diagnostics()
             .iter()
@@ -864,7 +864,7 @@ fn d75_an_index_that_can_never_give_anything_is_an_error() {
         .map(|d| d.message.as_str())
         .collect();
     // `$P[3]` is the point's `z`, the blank for a point of two (#2989).
-    assert_eq!(never.len(), 2, "{never:?}");
+    assert_eq!(never.len(), 3, "{never:?}");
     assert_eq!(text(&doc, "a"), "＿");
     assert!(
         never
@@ -1215,7 +1215,7 @@ fn names_2_1_an_attribute_sees_its_tags_children_first() {
     )
     .unwrap();
     assert!(
-        doc.diagnostics().iter().all(|d| d.code != "doenet-w0105"),
+        doc.diagnostics().iter().all(|d| d.code != "doenet-e0105"),
         "{:?}",
         doc.diagnostics()
     );
@@ -1233,7 +1233,7 @@ fn names_1_2_the_nearest_of_two_nested_names_wins() {
     )
     .unwrap();
     assert!(
-        doc.diagnostics().iter().all(|d| d.code != "doenet-w0105"),
+        doc.diagnostics().iter().all(|d| d.code != "doenet-e0105"),
         "{:?}",
         doc.diagnostics()
     );
@@ -1241,14 +1241,14 @@ fn names_1_2_the_nearest_of_two_nested_names_wins() {
     assert_eq!(doc.value("b", "value"), Some(3.0));
 }
 
-/// NAMES-1.3 (#3078, decided on #2880): an index is rounded to an integer,
-/// read live or written as a literal, into a list, a point's coordinates
-/// and a repeat's iterations; one that rounds below 1 names nothing.
+/// NAMES-1.3 (#3078, decided on #2880): a computed index is rounded to an
+/// integer, into a list, a point's coordinates and a repeat's iterations;
+/// one that rounds below 1 names nothing.
 #[test]
 fn names_1_3_an_index_is_rounded() {
     let mut doc = load(
         r#"<list name="l">10 20 30</list><mathInput name="i" prefill="2.4"/>
-           <number name="a">$l[$i]</number><number name="b">$l[2.6]</number>
+           <number name="a">$l[$i]</number><number name="b">$l[$i+0.2]</number>
            <point name="P">(3,4)</point><number name="c">$P.coords[$i]</number>
            <repeat name="r" for="1 2 3" valueName="v"><number name="n">$v</number></repeat>
            <number name="d">$r[$i].n</number>"#,
@@ -1259,9 +1259,50 @@ fn names_1_3_an_index_is_rounded() {
     assert_eq!(v(&doc, "c", "value"), 4.0);
     assert_eq!(v(&doc, "d", "value"), 2.0);
     type_into(&mut doc, "i", "1.5");
+    let each = load(
+        r#"<list name="l">10 20 30</list><repeat for="1 2" valueName="v" indexName="k"><number name="n">$l[$k+0.6]</number></repeat>
+           <p name="p">$l[$k2-0.6]</p><number name="k2">2</number>"#,
+    )
+    .unwrap();
+    assert!(
+        !each
+            .diagnostics()
+            .iter()
+            .any(|d| format!("{:?}", d.kind) == "Error"),
+        "{:?}",
+        each.diagnostics()
+    );
     assert_eq!(v(&doc, "a", "value"), 20.0);
     type_into(&mut doc, "i", "0.4");
     assert!(v(&doc, "a", "value").is_nan());
+}
+
+/// An index written as a number that is no whole number is an error, not
+/// rounded (DIAGNOSTICS-2.7, #3078, #4416); `2.0` is a whole number.
+#[test]
+fn a_written_index_that_is_no_whole_number_is_an_error() {
+    let list = r#"<list name="l">10 20 30</list>"#;
+    let several = r#"<answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">x</choice><choice>y</choice></choiceInput></answer>"#;
+    let repeat =
+        r#"<repeat name="r" for="1 2 3" valueName="v"><number name="n">$v</number></repeat>"#;
+    for (source, reads) in [
+        (list, "<p>$l[1.5]</p>"),
+        (list, "<number>$l[1.5]</number>"),
+        (list, r#"<number extend="$l[2.6]"/>"#),
+        (r#"<point name="P">(3,4)</point>"#, "<p>$P[1.5]</p>"),
+        (repeat, "<p>$r[1.5].n</p>"),
+        (several, r#"<text extend="$a.currentResponses.ci[1.5]"/>"#),
+        (several, "<p>$a.currentResponses.ci[1.5]</p>"),
+    ] {
+        let doc = load(&format!("{source}{reads}")).unwrap();
+        let errors = (doc.diagnostics().iter())
+            .filter(|d| format!("{:?}", d.kind) == "Error")
+            .count();
+        assert_eq!(errors, 1, "{reads}: {:?}", doc.diagnostics());
+    }
+    let doc = load(&format!(r#"{list}<number name="n">$l[2.0]</number>"#)).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(v(&doc, "n", "value"), 20.0);
 }
 
 /// REFERENCES-1.9 (#3015): an extend of an answer is the same answer, its
@@ -1613,10 +1654,10 @@ fn a_literal_index_that_names_nothing_is_an_error_wherever_it_is_read() {
     for (read, codes, shown) in [
         (
             "<boolean>$l[6] = 1</boolean>",
-            vec!["cells-bad-index"],
+            vec!["cells-no-entry"],
             "false",
         ),
-        ("<math>$l[6]+1</math>", vec!["cells-bad-index"], "＿ + 1"),
+        ("<math>$l[6]+1</math>", vec!["cells-no-entry"], "＿ + 1"),
         ("$l[2][1]", vec!["cells-no-entry"], "＿"),
         ("<boolean>$l[$i] = 1</boolean>", vec![], "false"),
         ("<boolean>$l[2] = 2</boolean>", vec![], "true"),
@@ -1641,12 +1682,12 @@ fn an_attribute_value_that_cant_be_read_is_as_if_not_written() {
     for (src, code, shown) in [
         (
             r#"<answer name="a" weight="x">y</answer><p name="p">$a.weight</p>"#,
-            "cells-bad-number",
+            "doenet-i0051",
             "1",
         ),
         (
             r#"<answer name="a" maxNumAttempts="x">y</answer><p name="p">$a.maxNumAttempts</p>"#,
-            "cells-bad-number",
+            "doenet-i0051",
             "∞",
         ),
         (
@@ -1681,7 +1722,7 @@ fn what_is_made_from_nothing_has_one_error() {
     ] {
         assert_eq!(
             errors_and_shown(src),
-            (vec!["doenet-w0104"], shown.to_string()),
+            (vec!["doenet-e0104"], shown.to_string()),
             "{src}"
         );
     }
@@ -1870,7 +1911,7 @@ fn unnamed_components_booleans_as_numbers_and_empty_equations_are_told() {
 fn a_sequences_invalid_parameters_are_told_and_not_read() {
     const EMPTY: &str = "doenet-e0072";
     const VALUE: &str = "cells-bad-attribute-value";
-    const NUMBER: &str = "cells-bad-number";
+    const NUMBER: &str = "doenet-i0051";
     for (src, codes, shown) in [
         (r#"<sequence name="s" length="-0.4"/>"#, vec![], ""),
         (
@@ -1922,17 +1963,17 @@ fn an_error_quotes_what_the_author_wrote() {
     const OPTION: &str = r#"<select name="s"><option name="o"><math>a</math></option></select>"#;
     const GROUP: &str = r#"<setup><group name="g"><math>3</math><text>4</text></group></setup>"#;
     for (before, src, code, quotes) in [
-        ("", "<p>$$f(2)</p>", "doenet-w0104", vec!["`$$f(2)`"]),
+        ("", "<p>$$f(2)</p>", "doenet-e0104", vec!["`$$f(2)`"]),
         (
             "<math name=\"m\">2</math>",
             "<p>$$f($m, 3)</p>",
-            "doenet-w0104",
+            "doenet-e0104",
             vec!["`$$f($m, 3)`"],
         ),
         (
             "",
             r#"<evaluate function="$f" input="2"/>"#,
-            "doenet-w0104",
+            "doenet-e0104",
             vec!["'$f'"],
         ),
         (
@@ -2237,6 +2278,101 @@ fn a_blank_the_document_can_come_to_is_an_info() {
     }
 }
 
+/// Brackets that don't balance are ignored in every list written as text,
+/// which is said once, whatever they leave unreadable (LISTS-1.6, #4691).
+#[test]
+fn unbalanced_brackets_are_said_once() {
+    for (src, code, kind) in [
+        ("<sum>1 2)</sum>", "doenet-i0058", "Warning"),
+        ("<and>true (false</and>", "doenet-i0058", "Warning"),
+        ("<count>1 (2</count>", "doenet-i0058", "Warning"),
+        ("<list>1 (2</list>", "doenet-i0058", "Warning"),
+        ("<sort>3 (1</sort>", "doenet-i0058", "Warning"),
+        ("<shuffle>3 (1</shuffle>", "doenet-i0058", "Warning"),
+        (r#"<sort type="text">b) a</sort>"#, "doenet-i0058", "Info"),
+        (
+            r#"<graph decorative><curve through="(0,0) (1,1)"><bezierControls>(1,1) (2,2</bezierControls></curve></graph>"#,
+            "doenet-i0058",
+            "Warning",
+        ),
+        (
+            r#"<function minima="(1, 2) (3, 4"/>"#,
+            "cells-bad-attribute-value",
+            "Error",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = (doc.diagnostics().iter())
+            .map(|d| (d.code, format!("{:?}", d.kind)))
+            .collect();
+        assert_eq!(found, [(code, kind.to_string())], "{src}");
+    }
+    for src in ["<sum>1 (2)</sum>", "<list>(1, 2] [3, 4)</list>"] {
+        assert!(load(src).unwrap().diagnostics().is_empty(), "{src}");
+    }
+}
+
+/// An item of a tally that equals no category is an info where every item is
+/// written there, as text or as a tag's (#4180), a number with no value
+/// among them.
+#[test]
+fn a_tally_s_item_outside_its_categories_is_an_info() {
+    for (items, outside) in [
+        ("<number>1</number><number>x</number>", true),
+        ("<number>1</number><number>3</number>", true),
+        ("<number>1</number><number>4/2</number>", false),
+        ("1 2 1", false),
+        ("1 5", true),
+        ("<math>x</math><number>1</number>", true),
+    ] {
+        let doc = load(&format!(r#"<tally categories="1 2">{items}</tally>"#)).unwrap();
+        let found = doc.diagnostics().iter().any(|d| d.code == "doenet-i0050");
+        assert_eq!(found, outside, "{items}: {:?}", doc.diagnostics());
+    }
+    let doc = load(r#"<tally categories="NaN 1"><number>x</number><number>1</number></tally>"#);
+    assert!(doc.unwrap().diagnostics().is_empty());
+    // As a text, a number is its value's, not what is written.
+    let doc = load(r#"<tally type="text" categories="0.5"><number>1/2</number></tally>"#).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+}
+
+/// A `callAction`'s target that is a property is quoted as written (#4573).
+#[test]
+fn a_target_that_is_a_property_is_quoted() {
+    let doc = load(
+        r#"<point name="p">(1,2)</point><callAction target="$p.xs[1]" actionName="movePoint"><label>X</label></callAction>"#,
+    )
+    .unwrap();
+    assert!(
+        (doc.diagnostics().iter()).any(|d| d.message.contains(r#"target="$p.xs[1]""#)),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A literal index past an end the DoenetML fixes is an error in what an
+/// action acts on or waits for too (DIAGNOSTICS-2.7, #4696).
+#[test]
+fn an_action_on_an_entry_past_a_fixed_end_is_an_error() {
+    for (reference, bad) in [("$pl[5]", true), ("$pl[2]", false)] {
+        for action in [
+            format!(
+                r#"<updateValue target="$n" newValue="1" triggerWhenObjectsClicked="{reference}"/>"#
+            ),
+            format!(
+                r#"<callAction target="{reference}" actionName="pointClicked"><label>C</label></callAction>"#
+            ),
+        ] {
+            let doc = load(&format!(
+                r#"<graph decorative><list name="pl" type="point">(1,2) (3,4)</list></graph><number name="n">0</number>{action}"#
+            ))
+            .unwrap();
+            let found = doc.diagnostics().iter().any(|d| d.code == "cells-no-entry");
+            assert_eq!(found, bad, "{action}: {:?}", doc.diagnostics());
+        }
+    }
+}
+
 /// A short description that shows math by a reference is read as one that
 /// holds it (#4247), a number or a text not.
 #[test]
@@ -2263,7 +2399,7 @@ fn a_value_an_attribute_cannot_take_is_an_error_at_it() {
         ),
         (
             r#"<function variables="">x^2</function>"#,
-            Some("cells-bad-variable"),
+            Some("doenet-w0017"),
             "variables",
         ),
         (

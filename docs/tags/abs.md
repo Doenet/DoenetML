@@ -28,12 +28,6 @@ principle: VALUES-2.3
 name: with no content, or of a blank, the blank is kept
 doenetML: <p>[<abs/>] [<abs><math/></abs>]</p>
 expect: { shows: "[|＿|] [|＿|]" }
-expectedFailures:
-    cells:
-        ref: "#4721"
-        reason: "an abs with no content is NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Writing back

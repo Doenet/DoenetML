@@ -10,7 +10,7 @@
  * formats with the same Fluent this package bundles and declares.
  */
 export { FluentBundle, FluentResource } from "@fluent/bundle";
-export { intlLocale } from "./intl";
+export { formatDecimalString, intlLocale } from "./intl";
 export {
     negotiateLocales,
     normalizeLocaleTag,

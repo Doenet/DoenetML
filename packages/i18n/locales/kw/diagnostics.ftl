@@ -413,6 +413,10 @@ composite-circular-dependency =
 reference-no-referent = Ny veu kevys kevarwodhyas vyth rag an kevarwodh: `{ $reference }`
 reference-multiple-referents = Kevys lies kevarwodhyas rag an kevarwodh: `{ $reference }`
 
+reference-names-nothing = Ny veu kevys kevarwodhyas vyth rag an kevarwodh: `{ $reference }`
+
+reference-names-several = Kevys lies kevarwodhyas rag an kevarwodh: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format anwiw rag an wnas { $attribute } a `<{ $componentType }>`.

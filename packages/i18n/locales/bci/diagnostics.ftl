@@ -453,6 +453,10 @@ reference-no-referent = B'a wunman deɛ referans nga kle i: `{ $reference }`
 
 reference-multiple-referents = Be wunnin like kpanngban mɔ referans nga kle be: `{ $reference }`
 
+reference-names-nothing = B'a wunman deɛ referans nga kle i: `{ $reference }`
+
+reference-names-several = Be wunnin like kpanngban mɔ referans nga kle be: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Sɛsalɛ'n timan kpa mma `<{ $componentType }>` atribi { $attribute }.

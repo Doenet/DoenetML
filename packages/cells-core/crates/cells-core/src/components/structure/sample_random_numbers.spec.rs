@@ -18,9 +18,9 @@ spec! {
         expect { "s.numItems" = 1, "in.value" = 1 }
     }
 
-    case "a sample count that is no whole number is refused" {
+    case "a sample count that is no whole number is rounded, a half up (#3937)" {
         doenet r#"<sampleRandomNumbers name="s" numSamples="2.5"/>"#;
-        diagnostics["cells-bad-attribute-value"]
+        expect { "s.numItems" = 3 }
     }
 
     case "the distribution's moments" {

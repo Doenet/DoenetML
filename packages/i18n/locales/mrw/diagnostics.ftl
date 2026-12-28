@@ -524,6 +524,10 @@ reference-no-referent = Da mailay a pëtoroon o reference: `{ $reference }`
 
 reference-multiple-referents = Madakël a pëtoroon a miyailay o reference: `{ $reference }`
 
+reference-names-nothing = Da mailay a pëtoroon o reference: `{ $reference }`
+
+reference-names-several = Madakël a pëtoroon a miyailay o reference: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Di ontol a format o { $attribute } a attribute o `<{ $componentType }>`.

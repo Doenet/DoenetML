@@ -546,6 +546,10 @@ reference-no-referent = Азхьарԥш азы иазку акгьы иԥшаа
 
 reference-multiple-referents = Азхьарԥш азы иазку рацәак иԥшааит: `{ $reference }`
 
+reference-names-nothing = Азхьарԥш азы иазку акгьы иԥшаам: `{ $reference }`
+
+reference-names-several = Азхьарԥш азы иазку рацәак иԥшааит: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` атрибут { $attribute } аформат ииашам.

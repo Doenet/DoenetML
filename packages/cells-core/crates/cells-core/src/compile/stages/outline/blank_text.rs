@@ -211,9 +211,13 @@ fn leaves_out_child_errors(tag: &str) -> bool {
 
 /// Whether an element with tag `tag` keeps its children as the text it
 /// edits, never as components: one whose content is another document's
-/// source (`source_content`, a `<codeEditor>`'s, ADR 0118).
+/// source (`source_content`, a `<codeEditor>`'s, ADR 0118) or source to
+/// show (`shows_source`, a `<displayDoenetML>`'s, ADR 0119).
 fn keeps_children_as_text(tag: &str) -> bool {
-    crate::components::ComponentType::from_tag(tag).is_some_and(|t| t.def().flags.source_content)
+    crate::components::ComponentType::from_tag(tag).is_some_and(|t| {
+        let flags = &t.def().flags;
+        flags.source_content || flags.shows_source
+    })
 }
 
 /// Whether node `n` is or holds, as [`parse_holders`] counts, an error node

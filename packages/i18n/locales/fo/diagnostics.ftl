@@ -479,6 +479,10 @@ reference-no-referent = Einki mál varð funnið fyri tilvísingina: `{ $referen
 
 reference-multiple-referents = Fleiri mál vórðu funnin fyri tilvísingina: `{ $reference }`
 
+reference-names-nothing = Einki mál varð funnið fyri tilvísingina: `{ $reference }`
+
+reference-names-several = Fleiri mál vórðu funnin fyri tilvísingina: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ógildugt snið á eginleikanum { $attribute } á `<{ $componentType }>`.

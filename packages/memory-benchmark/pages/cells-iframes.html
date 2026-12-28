@@ -11,7 +11,8 @@
             // (/rust/?core=cells), each given the document through the
             // page's window hook. ?doc= selects the document from
             // /doenetml-source; ?sharedCore=parent hosts every iframe's
-            // core on one worker (the viewer page's own option).
+            // core on one worker (the viewer page's own option), and
+            // ?sharedSpeech=parent their MathJax speech workers.
             const params = new URLSearchParams(location.search);
             const n = parseInt(params.get("n") ?? "1", 10);
             const doc = params.get("doc") ?? "default";
@@ -19,6 +20,9 @@
                 "/rust/?core=cells" +
                 (params.get("sharedCore") === "parent"
                     ? "&sharedCore=parent"
+                    : "") +
+                (params.get("sharedSpeech") === "parent"
+                    ? "&sharedSpeech=parent"
                     : "");
             window.__done = false;
             window.__initializedCount = 0;

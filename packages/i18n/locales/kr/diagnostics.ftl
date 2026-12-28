@@ -473,6 +473,10 @@ reference-no-referent = Cirǝwu-ro ndu rukcǝni: `{ $reference }`
 
 reference-multiple-referents = Cirǝwu-ro nduwa kura rukcǝna: `{ $reference }`
 
+reference-names-nothing = Cirǝwu-ro ndu rukcǝni: `{ $reference }`
+
+reference-names-several = Cirǝwu-ro nduwa kura rukcǝna: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-be alama { $attribute }-be suratu ngǝlani.

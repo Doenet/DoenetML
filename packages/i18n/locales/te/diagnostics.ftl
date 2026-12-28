@@ -476,6 +476,10 @@ reference-no-referent = ఈ నిర్దేశానికి ఏదీ క�
 
 reference-multiple-referents = ఈ నిర్దేశానికి పలు లక్ష్యాలు కనిపించాయి: `{ $reference }`
 
+reference-names-nothing = ఈ నిర్దేశానికి ఏదీ కనిపించలేదు: `{ $reference }`
+
+reference-names-several = ఈ నిర్దేశానికి పలు లక్ష్యాలు కనిపించాయి: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` యొక్క { $attribute } లక్షణానికి చెల్లని రూపం.

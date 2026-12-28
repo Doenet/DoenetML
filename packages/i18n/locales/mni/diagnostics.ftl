@@ -476,6 +476,10 @@ reference-no-referent = মরীগী পান্দম অমত্তা �
 
 reference-multiple-referents = মরীগী পান্দম কয়া ফংলে: `{ $reference }`
 
+reference-names-nothing = মরীগী পান্দম অমত্তা ফংদে: `{ $reference }`
+
+reference-names-several = মরীগী পান্দম কয়া ফংলে: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-গী { $attribute } এট্রিবিউটগী অরানবা মওং।

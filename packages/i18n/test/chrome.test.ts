@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { FluentBundle } from "@fluent/bundle";
 
 import { createChromeTranslator, EN_CHROME_TRANSLATOR } from "../src/chrome";
 import { PSEUDO_LOCALE, PSEUDO_RTL_LOCALE } from "../src/pseudo";
@@ -273,6 +274,25 @@ describe("createChromeTranslator", () => {
     it("answers in English for the default locale", () => {
         const t = createChromeTranslator("en");
         expect(t("answer-correct")).toBe("Correct");
+    });
+
+    it("parses the English catalogs once, not a chrome copy beside them", () => {
+        // A second parse held a second 0.6 MB string and catalog in every
+        // viewer on a page (the memory benchmark's per-viewer breakdown).
+        const added = vi.spyOn(FluentBundle.prototype, "addResource");
+        try {
+            const t = createChromeTranslator("en");
+            expect(added).toHaveBeenCalledTimes(1);
+            // Every namespace still answers through it.
+            expect(t("answer-correct")).toBe("Correct");
+            expect(t("keyboard-close")).toBe("Close Keyboard");
+            added.mockClear();
+            // A language over English: its own catalog, then English once.
+            createChromeTranslator("es", ES);
+            expect(added).toHaveBeenCalledTimes(2);
+        } finally {
+            added.mockRestore();
+        }
     });
 
     it("answers in Spanish once the catalog is supplied", () => {

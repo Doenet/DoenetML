@@ -48,7 +48,7 @@ pub(crate) mod inline {
             /// text is its children's.
             "insert",
         }
-        flags: [container],
+        flags: [container, gathered_whole],
         props {
             // What it shows in text, read back (`$e.text`): its children's
             // text, between its delimiters; made only where read (ADR 0127).
@@ -163,7 +163,7 @@ pub(crate) mod block {
             /// `<blockQuote>`: a quotation set off as a block.
             "blockQuote",
         }
-        flags: [container],
+        flags: [container, gathered_whole],
         list_item: Wrapper,
         planner: Props,
     }

@@ -58,10 +58,26 @@ impl<'a> Rows<'a> {
         Rows { whole }
     }
 
+    /// Whether `e` is a list whose `extend` is read as its content, as
+    /// outlining settled it.
+    pub(super) fn extends_as_content(&self, t: TemplateId, e: ElemId) -> bool {
+        self.whole.settled().extend_as_content.contains(&(t, e))
+    }
+
     /// Whether the item of the repeat whose body is `sub` is a record
     /// (CHOICES-1.5), as outlining settled it.
     pub(super) fn item_is_record(&self, sub: TemplateId) -> bool {
         self.whole.settled().records.contains_key(&sub)
+    }
+
+    /// The select whose picks `e`, a repeat outlining made, is over (#4531).
+    pub(super) fn repeats_picks_of(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        if !self.own_row(t, e).node.is_none() {
+            return None;
+        }
+        let made = &self.whole.settled().pick_repeats;
+        let mut of = made.iter().filter(|&(&(rt, _), &r)| rt == t && r == e);
+        of.next().map(|(&(_, select), _)| select)
     }
 
     /// Whether `e` is a sort or a shuffle a list names whole whose
@@ -215,6 +231,13 @@ impl<'a> Rows<'a> {
         }
     }
 
+    /// The `<case>` branch template `t` is written in, where it writes
+    /// attribute `name`.
+    pub(super) fn case_writing(&self, t: TemplateId, name: &str) -> Option<NodeId> {
+        let case = self.whole.outlined(t).written_in?;
+        self.dast.attr(case, name).map(|_| case)
+    }
+
     /// The row of element `k`, which is under element `e` of template `t`
     /// and which `e`'s plan is made of: an answer's input or award, a
     /// choice input's choice, an input a type owns (ADR 0045), a list's
@@ -237,7 +260,8 @@ impl<'a> Rows<'a> {
                 return true;
             }
             if scope == ROOT_SCOPE || scope == k {
-                return false;
+                // The document made around what is written holds it all.
+                return t == TemplateId::new(0) && e == ElemId::new(0);
             }
             k = scope;
         }

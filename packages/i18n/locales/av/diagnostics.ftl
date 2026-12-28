@@ -520,6 +520,10 @@ reference-no-referent = Ссылкаялъе жаваб кколеб жо бат
 
 reference-multiple-referents = Ссылкаялъе жаваб кколел гӀемерал жал ратана: `{ $reference }`
 
+reference-names-nothing = Ссылкаялъе жаваб кколеб жо батичӀо: `{ $reference }`
+
+reference-names-several = Ссылкаялъе жаваб кколел гӀемерал жал ратана: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` абуралъул { $attribute } абураб атрибуталъул формат мекъаб буго.

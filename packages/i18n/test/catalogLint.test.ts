@@ -1341,8 +1341,11 @@ describe("catalogs of one lexifier that are not each other's copy", () => {
         // since the `ray-dimension-mismatch` and `vector-dimension-mismatch`
         // translations were dropped from every catalog but `en` (#2778):
         // they ignored the arguments that say what disagrees, and the two
-        // rendered them differently.
-        expect(all.shared).toBe(386);
+        // rendered them differently. Two higher since the translations of
+        // `reference-no-referent` and `reference-multiple-referents` were
+        // carried over to `reference-names-nothing` and
+        // `reference-names-several`, the errors those situations now have.
+        expect(all.shared).toBe(388);
         expect(all.differ).toBeGreaterThanOrEqual(339);
     });
 
@@ -1361,8 +1364,10 @@ describe("catalogs of one lexifier that are not each other's copy", () => {
             const { shared, differ } = differing(a, b, ["diagnostics"]);
             // two lower since the `ray-dimension-mismatch` and
             // `vector-dimension-mismatch` translations were dropped (#2778),
-            // as is the `gcf`/`gcr` floor: the two rendered them differently
-            expect(shared).toBe(218);
+            // as is the `gcf`/`gcr` floor: the two rendered them differently;
+            // two higher since `reference-names-nothing` and
+            // `reference-names-several` have translations
+            expect(shared).toBe(220);
             expect(differ).toBeGreaterThanOrEqual(floor);
         },
     );

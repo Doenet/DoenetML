@@ -12,7 +12,7 @@ spec! {
 
     case "of a reference, and of nothing" {
         doenet r#"<number name="n">-0.5</number><sign name="a">$n</sign><sign name="b"/>"#;
-        expect { "a.value" = -1, "b.value" = f64::NAN }
+        expect { "a.value" = -1, "b.value" = crate::program::MISSING }
     }
 
     case "a request cannot change it" {

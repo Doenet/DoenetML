@@ -71,13 +71,6 @@ expect:
     shows: "[graph: point] after"
     renders:
         P: { coords: [2, 1] }
-expectedFailures:
-    cells:
-        ref: "#4165"
-        reason: "a bare reference to a half plane is an error, with an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ## Constraining a point

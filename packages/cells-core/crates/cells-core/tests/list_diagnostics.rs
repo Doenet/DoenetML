@@ -186,7 +186,7 @@ fn a_repeat_of_inputs_in_a_list_is_an_error() {
         ("<list><circle/> <mathInput/></list>", "doenet-e0076"),
         (
             r#"<list><conditionalContent><case condition="true"><textInput/></case></conditionalContent> <text>a</text></list>"#,
-            "doenet-e0076",
+            "doenet-e0100",
         ),
     ] {
         let (errors, _) = errors_and_shown(&format!(r#"<p name="p">{list}</p>"#));

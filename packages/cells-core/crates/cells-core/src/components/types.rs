@@ -536,6 +536,7 @@ impl ComponentType {
             // What the core makes of an element the author named otherwise.
             MathValue | Tuple => Presents(Math),
             PointListEntry => Presents(Point),
+            CaseCondition => Presents(Case),
             OverValueMathList => Presents(MathList),
             OverValueNumberList => Presents(NumberList),
             OverValueTextList => Presents(TextList),
@@ -554,7 +555,7 @@ impl ComponentType {
 
             // Typed from what is written in it.
             Group | Select | ConditionalContent | Case | Collect | RepeatFor
-            | RepeatForSequence | RepeatForTypedSequence | RepeatForStructuralSequence | Sequence
+            | RepeatForSequence | RepeatForTypedSequence | RepeatForLetterSequence | RepeatForMathSequence | Sequence
             | AddedChildren
             | SelectFromSequence | Sort
             | Shuffle | Response => ByElement,
@@ -572,6 +573,12 @@ impl ComponentType {
             // An `<m>` shows its math: read where a value is, it is the
             // math of its LaTeX (#4267).
             InlineMath => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+                prop: "math",
+                ty: Math,
+            })),
+            // A `<latex>` is the math its LaTeX writes, and that math's
+            // number (VALUES-2.7, #4516).
+            Latex => Named(Typing::of(Content).stands_in(StandsIn::IsItsValue {
                 prop: "math",
                 ty: Math,
             })),
@@ -651,7 +658,6 @@ impl ComponentType {
             | PostponeRenderContainer
             | Table
             | SbsGroup
-            | Latex
             | Pretext
             | Article
             | Book
@@ -815,6 +821,22 @@ pub fn join_lists(types: &[ComponentType]) -> Option<ComponentType> {
 }
 
 impl ComponentType {
+    /// Whether a component of the type takes a child `<{tag}>` that
+    /// describes it, a `<shortDescription>` or a `<title>`: what an author
+    /// who writes it as an attribute is told to write.
+    pub(crate) fn takes_child(self, tag: &str) -> bool {
+        match tag {
+            "shortDescription" => self.def().needs.is_some(),
+            _ => self.prop_index(tag).is_some(),
+        }
+    }
+
+    /// Whether prop `name` is a whole number (`numItems`), which no display
+    /// setting rounds.
+    pub(crate) fn is_whole_number_prop(self, name: &str) -> bool {
+        self.prop_type(name) == Some(PropType::Is(ComponentType::Integer))
+    }
+
     /// The item type of a list of numbers or of maths (a math, a number,
     /// an integer); none for any other type.
     /// The item type of a typed list (`TypeDecl::ListOf`).
@@ -920,19 +942,41 @@ pub enum ExtendAs {
 /// `$x` written.
 pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> ExtendAs {
     // A referent boxed by an error of its own is the box's to report.
-    if from == to || from.plays(super::Role::Refused) {
+    // Every `<repeatForSequence>` is one tag, whatever its values.
+    if from.same_tag_as(to) || from.plays(super::Role::Refused) {
         return ExtendAs::Copy;
     }
     // A choice input of maths and one of texts are one tag, which
-    // outlining settles by its choices (#3731): one made from the other,
-    // with choices of its own, isn't made yet (#4426).
-    if super::is_choice_input(from) && super::is_choice_input(to) {
-        return ExtendAs::NotBuilt;
+    // outlining settles by its choices (#3731).
+    if super::one_tag(from, to) {
+        return ExtendAs::Copy;
     }
     let (Some(have), Some(want)) = (AuthorType::of(from), AuthorType::of(to)) else {
         return ExtendAs::Copy;
     };
     let read = |prop: Option<&'static str>| prop.map_or(ExtendAs::Copy, ExtendAs::Prop);
+    // An `<integer>` of what a `<number>` can be made from is that number,
+    // rounded, as `extend="$x.value"` is (#4494).
+    if to == ComponentType::Integer && from != to {
+        let number = extend_as(from, ComponentType::Number, referent);
+        if from == ComponentType::Number {
+            return read(from.default_prop());
+        }
+        if matches!(number, ExtendAs::Prop(_)) {
+            return number;
+        }
+    }
+    // A text of a `<latex>` is the LaTeX itself, not its math's text.
+    if from == ComponentType::Latex && is_a(to, ComponentType::Text) {
+        return read(Some("value"));
+    }
+    // An angle's measure is no tuple of coordinates and no matrix, which
+    // are maths elsewhere (REFERENCES-2.2, #4515).
+    if to == ComponentType::Angle && matches!(from, ComponentType::Coords | ComponentType::Matrix) {
+        return ExtendAs::NotA(Some(format!(
+            "An angle is made only from its measure, a math, a number or a text: to show it as it is, write ${referent}"
+        )));
+    }
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),
         Fit::StandsIn { prop, then } if then.is_none_or(Conversion::is_built) => read(Some(prop)),
@@ -1005,4 +1049,23 @@ fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<Stri
         return Some(format!("For its text, write <text extend=\"${x}.text\"/>"));
     }
     None
+}
+
+/// Whether a component of type `ty` can stand for whichever of several of
+/// its type an index from a value names (`$r[$i]`, REFERENCES-1.3): its
+/// props are all it shows. Content shows its children, as an input of
+/// choices does.
+pub(crate) fn chosen_by_index(ty: ComponentType) -> bool {
+    !(ty.is_input() && ty.def().children.built())
+        && ty.copyable()
+        && (ty.list_entry().is_some()
+            || ty.plays(crate::components::Role::MathValue)
+            || ty.typing().is_some_and(|t| t.kind != TypeKind::Content))
+}
+
+/// Whether `sel` reads a list, or one of its sequences, whole: of the item
+/// an index from a value names, as many as that one has.
+pub(crate) fn reads_whole_list(sel: crate::components::PropSel) -> bool {
+    use crate::components::{PropAt, PropSel};
+    matches!(sel, PropSel::At(PropAt::List | PropAt::Sequence(_)))
 }

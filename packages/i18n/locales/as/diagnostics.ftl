@@ -480,6 +480,10 @@ reference-no-referent = ৰেফাৰেন্সৰ বাবে কোনো
 
 reference-multiple-referents = ৰেফাৰেন্সৰ বাবে একাধিক লক্ষ্য পোৱা গৈছে: `{ $reference }`
 
+reference-names-nothing = ৰেফাৰেন্সৰ বাবে কোনো লক্ষ্য পোৱা নগ'ল: `{ $reference }`
+
+reference-names-several = ৰেফাৰেন্সৰ বাবে একাধিক লক্ষ্য পোৱা গৈছে: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-ৰ { $attribute } এট্ৰিবিউটৰ বিন্যাস অবৈধ।

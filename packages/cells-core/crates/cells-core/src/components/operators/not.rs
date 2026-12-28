@@ -36,7 +36,8 @@ component! {
 /// Its content as a `<boolean>`'s (`values::boolean::plan`), negated.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let children = Attrs::of(ctx.record()).children;
-    if let Some(tag) = &children.element {
+    // An evaluation, `$$f(2)`, is read in the condition.
+    if let Some(tag) = children.element.as_ref().filter(|t| *t != "evaluate") {
         return Err(Error::Unsupported(format!("a <{tag}> inside a <not>")));
     }
     let mut wiring = ElemWiring::of(ComponentType::Not);

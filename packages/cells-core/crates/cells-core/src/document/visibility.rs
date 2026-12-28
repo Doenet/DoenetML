@@ -10,6 +10,7 @@
 //! the reader acting. None of it is a cell: no value of the document
 //! follows it, and a save does not keep it.
 
+use crate::order::Gather;
 use std::collections::BTreeMap;
 
 use super::{CompIdx, Document};
@@ -88,7 +89,7 @@ impl Document {
             .map(|(comp, seconds)| (comp, seconds.round()))
             .filter(|&(_, seconds)| seconds.is_finite() && seconds != 0.0)
             .map(|(comp, seconds)| (comp.get().to_string(), serde_json::Value::from(seconds)))
-            .collect();
+            .gathered();
         if result.is_empty() {
             return None;
         }
@@ -165,6 +166,53 @@ mod tests {
         doc.record_visibility(root, true, 0.0);
         doc.record_visibility(root, false, 400.0);
         assert_eq!(doc.take_visibility_event(500.0), None);
+    }
+
+    /// Every tag the current core measures is measured, those that inherit
+    /// the action too (CORE-REQUESTS row 249).
+    #[test]
+    fn a_tag_that_inherits_the_action_is_measured() {
+        for (tag, outer) in [
+            ("section", ""),
+            ("subsection", ""),
+            ("subsubsection", ""),
+            ("paragraphs", ""),
+            ("aside", ""),
+            ("problem", ""),
+            ("exercise", ""),
+            ("question", ""),
+            ("task", "problem"),
+            ("part", "problem"),
+            ("example", ""),
+            ("definition", ""),
+            ("note", ""),
+            ("theorem", ""),
+            ("proof", ""),
+            ("objectives", ""),
+            ("introduction", ""),
+            ("conclusion", ""),
+            ("statement", "problem"),
+            ("solution", ""),
+            ("givenAnswer", ""),
+            ("div", ""),
+            ("ol", ""),
+            ("ul", ""),
+            ("li", "ol"),
+            ("sbsGroup", ""),
+            ("sideBySide", ""),
+            ("stack", "sideBySide"),
+            ("pre", ""),
+            ("paginator", ""),
+        ] {
+            let inner = format!(r#"<{tag} name="x">a</{tag}>"#);
+            let doc = load(&match outer {
+                "" => inner,
+                _ => format!("<{outer}>{inner}</{outer}>"),
+            });
+            let x = doc.resolve_path("x").unwrap_or_else(|| panic!("<{tag}>"));
+            assert!(doc.records_visibility(x), "<{tag}>");
+            assert!(doc.records_visibility(doc.root), "the document");
+        }
     }
 
     #[test]

@@ -118,7 +118,7 @@ spec! {
         expect { "n.value" = 7.4, "s.value" = 7 }
         // An emptied input puts the slider at `from`.
         request { "n.value" = f64::NAN }
-        expect { "n.value" = f64::NAN, "s.value" = 0 }
+        expect { "n.value" = crate::program::MISSING, "s.value" = 0 }
     }
 
     case "bindValueTo a derived value: the request continues down the chain" {

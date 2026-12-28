@@ -127,16 +127,17 @@ fn interned_ids_survive_a_rebuild() {
 
 #[test]
 fn text_in_arithmetic_or_beside_a_number_is_refused_by_what_it_is() {
-    for src in [
-        r#"<textInput name="ti"/><boolean>$ti + 1 = 2</boolean>"#,
-        r#"<textInput name="ti"/><number name="n">3</number><boolean>$ti = $n</boolean>"#,
-    ] {
-        let (code, what) = load_error(src);
-        assert!(
-            code == "cells-unsupported" && what.contains("text value"),
-            "{src}: {code} {what}"
-        );
-    }
+    let src = r#"<textInput name="ti"/><number name="n">3</number><boolean>$ti != $n</boolean>"#;
+    let (code, what) = load_error(src);
+    assert!(
+        code == "cells-unsupported" && what.contains("text value"),
+        "{src}: {code} {what}"
+    );
+    // A text in arithmetic is compared as the words written, as in the
+    // current core: never equal to a number.
+    let doc = load(r#"<textInput name="ti" prefill="1"/><boolean name="b">$ti + 1 = 2</boolean>"#)
+        .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("b").unwrap()), "false");
 }
 
 // A choice's interface name holds what its branches hold: the value of a
@@ -182,8 +183,8 @@ fn a_text_extending_a_text_places_as_text() {
 
 /// An extend shares what its referent holds even when it writes settings
 /// of its own (`expanded`, a size, `hide`): what is typed in either is
-/// both's (REFERENCES-1.9, textInput.expanded). One writing its own
-/// `prefill` holds its own text, as a math input's does.
+/// both's (REFERENCES-1.9, textInput.expanded). So is it of one writing a
+/// `prefill`, which does nothing there.
 #[test]
 fn an_extend_writing_settings_shares_the_text() {
     let mut doc = load(
@@ -192,10 +193,9 @@ fn an_extend_writing_settings_shares_the_text() {
     )
     .unwrap();
     type_text(&mut doc, "ti", "abc");
-    for name in ["y", "z"] {
+    for name in ["y", "z", "q"] {
         assert_eq!(text(&doc, name), "abc", "{name}");
     }
-    assert_eq!(text(&doc, "q"), "own");
     type_text(&mut doc, "y", "def");
     assert_eq!(text(&doc, "ti"), "def");
     assert_eq!(text(&doc, "z"), "def");
@@ -292,4 +292,61 @@ fn typing_over_a_missing_value_enters_it() {
     doc.act(a, "updateValue", &[]);
     assert_eq!(doc.value("ci", "selectedIndex"), Some(3.0));
     assert_eq!(text(&doc, "a"), "maybe");
+}
+
+/// A prefill that names a value of another kind is its text, followed until
+/// something is entered, as one of text and references is.
+#[test]
+fn a_prefill_naming_a_value_that_is_no_text_is_what_it_shows() {
+    for (named, want) in [
+        (r#"<number name="n">3</number>"#, "3"),
+        (
+            r#"<number name="n" displayDigits="3">3.14159</number>"#,
+            "3.14",
+        ),
+        (r#"<math name="n">x+1</math>"#, "x + 1"),
+        (r#"<boolean name="n">true</boolean>"#, "true"),
+        (r#"<point name="n">(1,2)</point>"#, "(1, 2)"),
+        (r#"<mathInput name="n" prefill="x+1"/>"#, "x + 1"),
+        (r#"<text name="n">cat</text>"#, "cat"),
+    ] {
+        let doc = cells_core::testing::test_utils::load(&format!(
+            r#"{named}<textInput name="i" prefill="$n"/><p name="p">$i</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), want, "{named}");
+    }
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="n" prefill="1"/><textInput name="i" prefill="$n"/><p name="p">$i|$n</p>"#,
+    )
+    .unwrap();
+    common::type_into(&mut doc, "n", "2y");
+    assert_eq!(common::text(&doc, "p"), "2 y|2 y");
+    let i = doc.resolve_path("i").unwrap();
+    let id = doc.typed_text("mine");
+    doc.act(i, "updateImmediateValue", &[id]);
+    doc.act(i, "updateValue", &[]);
+    common::type_into(&mut doc, "n", "3");
+    assert_eq!(common::text(&doc, "p"), "mine|3");
+}
+
+/// `$i.prefill` is what is written, the input bound or not, a reference to a
+/// math or a formula too; a blank one where none is written.
+#[test]
+fn its_prefill_is_read_bound_or_not() {
+    for (attrs, math, text) in [
+        ("prefill='x+1'", "x + 1", "x+1"),
+        ("prefill='x+1' bindValueTo='$b'", "x + 1", "x+1"),
+        ("prefill='$c' bindValueTo='$b'", "z", "z"),
+        ("prefill='$c+1'", "z + 1", "z+1"),
+        ("prefill='$c+1' bindValueTo='$b'", "z + 1", "z+1"),
+        ("bindValueTo='$b'", "＿", ""),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><math name="b">y</math><math name="c">z</math></setup><mathInput name="i" {attrs}/><textInput name="j" {attrs}/><p name="p">$i.prefill|$j.prefill</p>"#
+        ))
+        .unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), format!("{math}|{text}"), "{attrs}");
+    }
 }

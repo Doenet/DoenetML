@@ -81,13 +81,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: unexpected warning doenet-w0181 at "$cl[1].numColumns"'
             - 'after the load: unexpected warning doenet-w0107 at "<table name=\"t\"><title>F</title><row>'
-    cells:
-        ref: "#1335, #3846"
-        reason: "no tabular is made (the rows are drawn as the table's children), and a collect of tabulars is cells-bad-collect-type"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-not-indexable at "$cl[1].numColumns"'
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"tabular\""'
 ```
 
 ```yaml case
@@ -109,11 +102,6 @@ expectedFailures:
         fails:
             - "after the load: renders t: tabular:"
             - 'after the load: unexpected warning doenet-w0107 at "<table name=\"t\"><title>F</title><row>'
-    cells:
-        ref: "#1335"
-        reason: "no tabular is made: the rows are drawn bare in the table"
-        fails:
-            - "after the load: renders t: tabular:"
 ```
 
 ```yaml case
@@ -135,11 +123,6 @@ expectedFailures:
         fails:
             - "after the load: renders t: tabular:"
             - 'after the load: unexpected warning doenet-w0107 at "<table name=\"t\"><title>F</title><caption>'
-    cells:
-        ref: "#1335"
-        reason: "no tabular is made: the rows are drawn bare in the table"
-        fails:
-            - "after the load: renders t: tabular:"
 ```
 
 ## The title
@@ -247,17 +230,6 @@ doenetML: <document lang="es"><table name="t"><tabular><row><cell>1</cell></row>
 expect:
     showsOf:
         - { name: p, shows: "Tabla 1|1" }
-expectedFailures:
-    js:
-        ref: "#4027"
-        reason: "the name stays English: the language a document declares is not loaded where the case runs"
-        fails:
-            - "after the load: p shows"
-    cells:
-        ref: "#4027"
-        reason: "the name stays English: no catalog for the language a document declares is loaded where the case runs"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

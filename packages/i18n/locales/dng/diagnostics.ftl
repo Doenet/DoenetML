@@ -522,6 +522,10 @@ reference-no-referent = Җә гә ссылка җы ди дунщи җаобуҗ
 
 reference-multiple-referents = Җә гә ссылка җы ди дунщи җаоҗо бу җы йигә: `{ $reference }`
 
+reference-names-nothing = Җә гә ссылка җы ди дунщи җаобуҗо: `{ $reference }`
+
+reference-names-several = Җә гә ссылка җы ди дунщи җаоҗо бу җы йигә: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ди { $attribute } җә гә атрибут ди формат будуй.

@@ -473,6 +473,10 @@ reference-no-referent = Ga go seo se hweditšwego bakeng sa setšhupetšo: `{ $r
 
 reference-multiple-referents = Go hweditšwe dilo tše dintši bakeng sa setšhupetšo: `{ $reference }`
 
+reference-names-nothing = Ga go seo se hweditšwego bakeng sa setšhupetšo: `{ $reference }`
+
+reference-names-several = Go hweditšwe dilo tše dintši bakeng sa setšhupetšo: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Sebopego se se fošagetšego sa seka { $attribute } sa `<{ $componentType }>`.

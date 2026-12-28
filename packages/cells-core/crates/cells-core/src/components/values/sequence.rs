@@ -157,7 +157,10 @@ fn values(attrs: Attrs) -> Result<Values> {
     );
     let (from, step, length) =
         sequence_parameters(given.0, given.1, given.2, given.3).ok_or_else(|| {
-            Error::Unsupported("<sequence> with from, to, step and length all given".into())
+            Error::UnsupportedFor {
+                reason: "allFour",
+                message: "<sequence> with from, to, step and length all given".into(),
+            }
         })?;
     let exclude = exclude
         .into_iter()
@@ -178,6 +181,18 @@ fn values(attrs: Attrs) -> Result<Values> {
         )
         .collect(),
     ))
+}
+
+/// Whether a sequence of kind `kind` written with those `from`, `to`,
+/// `step` and `length` has more values than a static one holds
+/// ([`MAX_SEQUENCE`]), whose count is then read as a structural one's is.
+pub(crate) fn is_long(kind: SeqKind, [from, to, step, length]: [Option<f64>; 4]) -> bool {
+    let most = MAX_SEQUENCE as f64;
+    let count = match kind {
+        SeqKind::Number => sequence_parameters(from, to, step, length).map(|p| p.2),
+        _ => length,
+    };
+    count.is_some_and(|n| n.is_finite() && n > most)
 }
 
 /// How many values its record makes: a reference to it among a list's

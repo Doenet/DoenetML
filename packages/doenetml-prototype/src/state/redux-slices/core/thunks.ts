@@ -17,7 +17,11 @@ import {
 } from "../../core-worker-pool";
 import type { AppDispatch, RootState } from "../../store";
 import type { CoreWorker, DoenetInstance } from "../../instance";
-import { isStaleLoad, sendDiagnostics } from "../../instance";
+import {
+    isStaleLoad,
+    sendDiagnostics,
+    whenLoadOvertaken,
+} from "../../instance";
 import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
@@ -387,9 +391,24 @@ export const coreThunks = {
                 return;
             }
 
+            const generation = instance.loadGeneration;
             try {
-                // The worker returns the updates the action caused.
-                const updates = await worker.dispatchAction(action);
+                // The worker returns the updates the action caused. A load
+                // started meanwhile replaces this worker, which may never
+                // answer: the action then settles at once, so a field
+                // waiting on it takes the new document's values, and an
+                // answer that comes anyway is dropped, as a stale load's is.
+                const { overtaken, cancel } = whenLoadOvertaken(instance);
+                const updates = await Promise.race([
+                    worker.dispatchAction(action),
+                    overtaken.then(() => undefined),
+                ]).finally(cancel);
+                if (
+                    updates === undefined ||
+                    isStaleLoad(instance, generation)
+                ) {
+                    return;
+                }
                 // An action that changed nothing on screen (an Enter that
                 // committed what the core already had) is no store update:
                 // every rendered element's selector would run for nothing.

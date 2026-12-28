@@ -485,6 +485,10 @@ reference-no-referent = Һылтанма өсөн объект табылман�
 
 reference-multiple-referents = Һылтанма өсөн бер нисә объект табылды: `{ $reference }`
 
+reference-names-nothing = Һылтанма өсөн объект табылманы: `{ $reference }`
+
+reference-names-several = Һылтанма өсөн бер нисә объект табылды: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементының { $attribute } атрибутының форматы дөрөҫ түгел.

@@ -488,13 +488,16 @@ const CURVE_TYPES = new Set(["curve", "equilibriumCurve"]);
 const planeCurve: CellsAdapter = (el, { graph }) => {
     const p = el.data.props;
     const flipFunction = p.flipFunction === true;
-    // The cells core cuts a function graph to the graph's range unwidened;
-    // the JS core's range is recomputed here. TODO(#2925): a written
-    // `parMin` or `parMax` on a function curve is not seen.
+    // The view sends a function curve's range as the JS core's `Curve.js`
+    // gives it (CORE-REQUESTS row 189): a written `parMin` or `parMax`,
+    // else its domain cut to the graph's range widened by a tenth. Only
+    // where it sends none is that range made here.
+    const sent = { parMin: viewBound(p.parMin), parMax: viewBound(p.parMax) };
     const bounds =
-        p.curveType === "function"
+        p.curveType === "function" &&
+        (Number.isNaN(sent.parMin) || Number.isNaN(sent.parMax))
             ? functionBounds(p.fDefinitions, graph, flipFunction)
-            : { parMin: viewBound(p.parMin), parMax: viewBound(p.parMax) };
+            : sent;
     const fDefinitions =
         p.curveType === "bezier"
             ? bezierDefinitions(

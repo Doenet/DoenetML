@@ -477,6 +477,10 @@ reference-no-referent = सन्दर्भस्य कोऽपि लक्
 
 reference-multiple-referents = सन्दर्भस्य बहवः लक्ष्याः प्राप्ताः: `{ $reference }`
 
+reference-names-nothing = सन्दर्भस्य कोऽपि लक्ष्यः न प्राप्तः: `{ $reference }`
+
+reference-names-several = सन्दर्भस्य बहवः लक्ष्याः प्राप्ताः: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` इत्यस्य { $attribute } विशेषणस्य अमान्यं रूपम्।

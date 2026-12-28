@@ -505,6 +505,10 @@ reference-no-referent = بلدِ مرجعِ `{ $reference }` هیچ چیز پی�
 
 reference-multiple-referents = بلدِ مرجعِ `{ $reference }` چند چیز پیدا شد
 
+reference-names-nothing = بلدِ مرجعِ `{ $reference }` هیچ چیز پیدا نشد
+
+reference-names-several = بلدِ مرجعِ `{ $reference }` چند چیز پیدا شد
+
 ## Children that do not match
 
 children-invalid-attribute-format = شکلِ نادرستِ صفتِ { $attribute } سرِ `<{ $componentType }>`.

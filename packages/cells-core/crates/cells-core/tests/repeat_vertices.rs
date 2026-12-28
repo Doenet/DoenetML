@@ -21,7 +21,7 @@ fn an_empty_repeat_among_vertices_adds_none() {
     assert_eq!(
         shown(
             r#"<setup><repeatForSequence name="s" from="1" to="0" valueName="i"></repeatForSequence></setup>
-            <graph shortDescription="g"><polyline name="pl" vertices="(0,0) $s (10,10)"/></graph><p name="q">$pl.numVertices $pl.vertices[2]</p>"#
+            <graph decorative><polyline name="pl" vertices="(0,0) $s (10,10)"/></graph><p name="q">$pl.numVertices $pl.vertices[2]</p>"#
         ),
         "2 (10, 10)"
     );
@@ -32,7 +32,7 @@ fn a_repeat_of_points_among_vertices_adds_one_per_iteration() {
     assert_eq!(
         shown(
             r#"<setup><repeatForSequence name="s" from="1" to="2" valueName="i"><point>($i,1)</point></repeatForSequence></setup>
-            <graph shortDescription="g"><polyline name="pl" vertices="(0,0) $s (10,10)"/></graph><p name="q">$pl.numVertices $pl.vertices[3]</p>"#
+            <graph decorative><polyline name="pl" vertices="(0,0) $s (10,10)"/></graph><p name="q">$pl.numVertices $pl.vertices[3]</p>"#
         ),
         "4 (2, 1)"
     );
@@ -45,7 +45,7 @@ fn a_repeat_of_two_points_among_vertices_adds_both() {
         assert_eq!(
             shown(&format!(
                 r#"<setup><repeatForSequence name="s" from="1" to="2" valueName="i"><point>($i,1)</point><point>($i,2)</point></repeatForSequence></setup>
-                <graph shortDescription="g"><polyline name="pl" vertices="{vertices}"/></graph><p name="q">$pl.numVertices $pl.vertices[3]</p>"#
+                <graph decorative><polyline name="pl" vertices="{vertices}"/></graph><p name="q">$pl.numVertices $pl.vertices[3]</p>"#
             )),
             format!("{count} {}", if count == "6" { "(1, 2)" } else { "(2, 1)" })
         );

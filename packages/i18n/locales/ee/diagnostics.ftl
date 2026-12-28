@@ -444,6 +444,10 @@ reference-no-referent = Womekpɔ naneke na asifiafia sia o: `{ $reference }`
 
 reference-multiple-referents = Wokpɔ nu geɖe na asifiafia sia: `{ $reference }`
 
+reference-names-nothing = Womekpɔ naneke na asifiafia sia o: `{ $reference }`
+
+reference-names-several = Wokpɔ nu geɖe na asifiafia sia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ɖoɖoa mesɔ na `<{ $componentType }>` ƒe nɔnɔme { $attribute } o.

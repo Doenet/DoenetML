@@ -480,6 +480,10 @@ reference-no-referent = Сілтемеге нысан табылмады: `{ $re
 
 reference-multiple-referents = Сілтемеге бірнеше нысан табылды: `{ $reference }`
 
+reference-names-nothing = Сілтемеге нысан табылмады: `{ $reference }`
+
+reference-names-several = Сілтемеге бірнеше нысан табылды: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементінің { $attribute } атрибутының пішімі жарамсыз.

@@ -168,7 +168,7 @@ fn named_and_numbered(
 fn no_link_text(ctx: &mut PlanCtx<'_, '_>) -> Wire {
     ctx.warn(
         "cells-ref-no-text",
-        "This <ref> has no content, and what it links to has no title or number to show: it shows ???. Write the link's text inside the <ref>.",
+        "This `<ref>` has no content, and what it links to has no title or number to show, so it shows ???. Write the link's text inside the `<ref>`.",
     );
     Source::Leaf(Leaf::GivenText(Some(ctx.intern("???")))).into()
 }

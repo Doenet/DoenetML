@@ -216,25 +216,21 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         );
     });
 
-    knownFailure(
-        "#3305",
-        "an answer out of attempts doesn't disable its input",
-        "section wide check work out of attempts disables the answers' inputs",
-        () => {
-            loadPrototype(`
+    // once a known failure (#3305); passes on the cells core now
+    it("section wide check work out of attempts disables the answers' inputs", () => {
+        loadPrototype(`
         <problem sectionWideCheckWork maxNumAttempts="1" name="theProblem">
         <p>2x: <answer name="twox">2x</answer></p>
         <p>3x: <answer name="threex">3x</answer></p>
       </problem>
     `);
 
-            cy.get(twox).type("y{enter}", { force: true });
-            cy.get("#theProblem_button").click();
-            cy.get("#theProblem_button").should("be.disabled");
-            cy.get(twox).should("be.disabled");
-            cy.get("#threex textarea").should("be.disabled");
-        },
-    );
+        cy.get(twox).type("y{enter}", { force: true });
+        cy.get("#theProblem_button").click();
+        cy.get("#theProblem_button").should("be.disabled");
+        cy.get(twox).should("be.disabled");
+        cy.get("#threex textarea").should("be.disabled");
+    });
 
     it("section wide check work turned off takes the section's button away", () => {
         loadPrototype(`

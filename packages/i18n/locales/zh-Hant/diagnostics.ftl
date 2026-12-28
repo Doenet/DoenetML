@@ -453,6 +453,10 @@ reference-no-referent = 未找到該參照所指的對象：`{ $reference }`
 
 reference-multiple-referents = 該參照指向了多個對象：`{ $reference }`
 
+reference-names-nothing = 未找到該參照所指的對象：`{ $reference }`
+
+reference-names-several = 該參照指向了多個對象：`{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` 的屬性 { $attribute } 格式無效。

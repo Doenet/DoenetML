@@ -1,6 +1,7 @@
 steps its target through the sequence while on, and loops: cells 25 · essential 5 · constant 14 · instrs 6 · components 4
 the host's clock steps it: once per interval passed, from when it learned the time: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
 far behind the clock, it takes one step and goes on from now: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
+goes on past a thousand values: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
 starts from the value nearest its target's: cells 25 · essential 5 · constant 15 · instrs 5 · components 3
 a mode that runs once stops at the end, and starts over from it: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
 decreasing, and oscillating turns at each end: cells 39 · essential 10 · constant 19 · instrs 10 · components 5

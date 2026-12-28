@@ -303,12 +303,6 @@ doenetML: <m name="m">x^2+y</m><mathInput name="mi">$m</mathInput>
 expect: { shows: "x^2+y [x^{2} + y]" }
 steps:
     - { do: typeMath, name: mi, value: "x^2 y", expect: { shows: "x^{2} y [x^2 y]" } }
-expectedFailures:
-    cells:
-        ref: "#4267"
-        reason: "a write to an m's math is dropped: its LaTeX read as math has no inverse"
-        fails:
-            - "after step 1 (typeMath)"
 ```
 
 ```yaml case

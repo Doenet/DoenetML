@@ -780,11 +780,9 @@ expectedFailures:
         ref: "#4847"
         reason: "fixed=\"false\" is ignored: the value or index takes no change"
         fails:
-            - 'after step 1 (drag): renders r1[2].P: coords is'
             - 'after step 2 (drag): renders r2[3].P: coords is'
             - 'after step 3 (drag): renders r3[2].P: coords is'
             - 'after step 4 (drag): renders r4[3].P: coords is'
-            - 'after step 5 (reload): renders r1[2].P: coords is'
             - 'after step 5 (reload): renders r2[3].P: coords is'
             - 'after step 5 (reload): renders r3[2].P: coords is'
             - 'after step 5 (reload): renders r4[3].P: coords is'
@@ -1148,12 +1146,6 @@ doenetML: |
 expect: { shows: "[1] [] 1" }
 steps:
     - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [2] [], [], [], [] 1" } }
-expectedFailures:
-    cells:
-        ref: "#4436"
-        reason: "content made as the reader types enters the edit of the input typed into"
-        fails:
-            - "after step 1 (editMath): shows"
 ```
 
 ```yaml case
@@ -1230,15 +1222,6 @@ steps:
     - { do: drag, name: P, to: [2, 0], expect: { shows: "[4] [4] [graph] [4] 1" } }
     - { do: drag, name: P, to: [0, 0], expect: { shows: "[4] [4] [graph] 1" } }
     - { do: drag, name: P, to: [2, 0], expect: { shows: "[4] [4] [graph] [4] 1" } }
-expectedFailures:
-    cells:
-        ref: "#4445"
-        reason: "the edit is entered at once, as an extend of the input sits in a case not shown"
-        fails:
-            - "after step 1 (editMath): shows"
-            - "after step 2 (drag): shows"
-            - "after step 3 (drag): shows"
-            - "after step 4 (drag): shows"
 ```
 
 ```yaml case

@@ -54,7 +54,7 @@ spec! {
         doenet r#"<choiceInput name="ci"><label>c</label><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>"#;
         expect {
             "ci.selectedIndex" = crate::program::MISSING, "ci.selectedChoice" = 0,
-            "ci.selectedValue" = "",
+            "ci.selectedValue" = crate::program::MISSING,
         }
         request { "ci.selectedIndex" = 2 }
         expect {
@@ -78,6 +78,35 @@ spec! {
         expect { "s.selectedValue" = "cat" }
         request { "h.selectedIndex" = 4 }
         expect { "h.selectedValue" = "last" }
+    }
+
+    // PLACEMENT-1.2: a group is what it holds.
+    case "a group's choices are the input's, in its place" {
+        doenet r#"<choiceInput name="ci"><choice>owl</choice><group name="g"><label>l</label><choice name="c">cat</choice><group><choice>dog</choice></group></group><choice>ant</choice></choiceInput>
+                  <text name="t">$ci.choiceTexts|$ci.label</text>"#;
+        expect { "t.value" = "owl, cat, dog, ant|l", "ci.numChoices" = 4 }
+        request { "ci.selectedIndex" = 2 }
+        expect { "ci.selectedValue" = "cat", "c.selected" = 1.0 }
+    }
+
+    // One that does more than hold them is no choice of its own.
+    case "a group with an attribute, one in a shuffle and a module among the choices are refused" {
+        doenet r#"<choiceInput><label>l</label><choice>owl</choice><group hide><choice>cat</choice></group></choiceInput>
+                  <choiceInput><label>l</label><shuffle><choice>owl</choice><group><choice>cat</choice><choice>dog</choice></group></shuffle></choiceInput>
+                  <choiceInput><label>l</label><module><choice>cat</choice></module></choiceInput>"#;
+        diagnostics["cells-unsupported", "cells-unsupported", "cells-unsupported"]
+    }
+
+    // choiceInput.choice-reference, #4574: a bare `$c` of a choice is
+    // whether it was submitted.
+    case "a bare reference to a choice among the choices adds none, with a warning" {
+        doenet r#"<choice name="c1">cat</choice><choice name="c2">dog</choice>
+                  <choiceInput name="ci"><label>c</label>$c1 $c2<choice name="c3">cow</choice><choice copy="$c1"/>$c3</choiceInput>
+                  <text name="t">$ci.choiceTexts</text>"#;
+        diagnostics["doenet-w0210", "doenet-w0210", "doenet-w0210"]
+        expect { "t.value" = "cow, cat", "ci.choiceOrder" = [1, 2] }
+        request { "ci.selectedIndex" = 2 }
+        expect { "ci.selectedValue" = "cat" }
     }
 
     // choiceInput.write, #3721.
@@ -158,7 +187,7 @@ spec! {
     case "selectMultiple: each choice holds whether it is chosen" {
         doenet r#"<choiceInput name="ci" selectMultiple><label>c</label><choice name="a">cat</choice><choice name="b">dog</choice><choice name="c">monkey</choice></choiceInput>"#;
         expect { "ci.selectMultiple" = 1, "ci.numSelectedIndices" = 0, "ci.selectedIndex" = M,
-                 "ci.selectedValue" = "", "ci.selectedIndices" = [M, M, M] }
+                 "ci.selectedValue" = crate::program::MISSING, "ci.selectedIndices" = [M, M, M] }
         act("ci", "updateSelectedIndices", [3, 1])
         // In the order chosen, as the current core keeps them.
         expect { "ci.numSelectedIndices" = 2, "ci.selectedIndices" = [3.0, 1.0, M],
@@ -172,7 +201,7 @@ spec! {
         expect { "ci.numSelectedIndices" = 1, "ci.selectedIndices" = [3.0, M, M],
                  "ci.selectedValue" = "monkey", "a.selected" = 0 }
         act("ci", "updateSelectedIndices", [])
-        expect { "ci.numSelectedIndices" = 0, "ci.selectedIndex" = M, "ci.selectedValue" = "" }
+        expect { "ci.numSelectedIndices" = 0, "ci.selectedIndex" = M, "ci.selectedValue" = crate::program::MISSING }
         // A place written to its first entry chooses it there (#3695).
         request { "ci.selectedIndex" = 2 }
         expect { "ci.selectedIndices" = [2.0, M, M], "b.selected" = 1, "b.selectedRank" = 1 }
@@ -300,5 +329,23 @@ spec! {
         doenet r#"<choiceInput labelPosition="start"><label>P</label><choice>a</choice></choiceInput>
                   <choiceInput inline labelPosition="end"><label>P</label><choice>a</choice></choiceInput>"#;
         diagnostics["doenet-w0012"]
+    }
+
+    // The input a copied answer of `<choice>`s makes selects several as its
+    // original's does.
+    case "a copied answer of several choices selects several" {
+        doenet r#"<answer name="a" selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>fox</choice></answer>
+                  <answer copy="$a" name="b"/><text name="t">$b.submittedResponse</text>"#;
+        act("b", "submitAnswer")
+        expect { "b.numSubmissions" = 1, "a.numSubmissions" = 0, "b.credit" = 0, "t.value" = "" }
+    }
+
+    // #3984: a place for each value chosen.
+    case "the values chosen are the targets of an indexOf" {
+        doenet r#"<choiceInput name="ci" selectMultiple><label>l</label><choice preSelect>cat</choice><choice>dog</choice><choice preSelect>cow</choice></choiceInput>
+                  <text name="t"><indexOf type="text" target="$ci.selectedValues">$ci.choiceTexts</indexOf>|<indexOf type="text" target="$ci">dog cow</indexOf></text>"#;
+        expect { "t.value" = "1, 3|0, 2" }
+        request { "ci.selectedIndex" = 2 }
+        expect { "t.value" = "2, 3|1, 2" }
     }
 }

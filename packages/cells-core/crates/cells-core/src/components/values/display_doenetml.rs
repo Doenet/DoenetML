@@ -11,8 +11,7 @@ component! {
     /// `text`) is the string id of that DoenetML, as the current core's
     /// `requestComponentDoenetML` trims a component's children: a leading
     /// and a trailing line break dropped and their shared indent taken
-    /// off. The DoenetML is written back from the normalized source, so
-    /// what the normalizer changed shows changed, and a comment is gone.
+    /// off. It is the source as written (`Dast::content_source`).
     tags: ["displayDoenetML"],
     flags: [copyable, shows_source],
     value: Text,

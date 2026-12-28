@@ -550,6 +550,10 @@ reference-no-referent = Wangin ma koneyuk nu ke reference: `{ $reference }`
 
 reference-multiple-referents = Ma pus koneyuk nu ke reference: `{ $reference }`
 
+reference-names-nothing = Wangin ma koneyuk nu ke reference: `{ $reference }`
+
+reference-names-several = Ma pus koneyuk nu ke reference: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Lumah lun attribute { $attribute } lun `<{ $componentType }>` tia fal.

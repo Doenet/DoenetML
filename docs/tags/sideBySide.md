@@ -140,11 +140,6 @@ expectedFailures:
             - "after the load: renders u1: widths"
             - "after the load: renders u2: widths"
             - "after the load: renders u3: widths"
-    cells:
-        ref: "#4359"
-        reason: "loose text gets no panel"
-        fails:
-            - "after the load: renders u2: widths"
 ```
 
 ### sideBySide.widths: the panels share the width equally, unless widths, margins and vAligns say otherwise

@@ -439,6 +439,10 @@ reference-no-referent = 参照先が見つかりません: `{ $reference }`
 
 reference-multiple-referents = 参照先が複数見つかりました: `{ $reference }`
 
+reference-names-nothing = 参照先が見つかりません: `{ $reference }`
+
+reference-names-several = 参照先が複数見つかりました: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` の属性 { $attribute } の書式が無効です。

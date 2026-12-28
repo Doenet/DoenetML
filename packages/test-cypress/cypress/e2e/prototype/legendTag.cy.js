@@ -691,48 +691,44 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a legend can gain and lose its box while it is shown",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    // once a known failure (#2921); passes on the cells core now
+    it("a legend can gain and lose its box while it is shown", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <booleanInput name="bi" prefill="false" />
     <graph>
         <function name="f">x^2</function>
         <legend boxed="$bi"><label forObject="$f">a label</label></legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.contains(".jxgbox .JXGtext", "a label").should("be.visible");
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "not.exist",
+                },
+                "*",
             );
+        });
 
-            cy.get("#bi").click();
+        cy.contains(".jxgbox .JXGtext", "a label").should("be.visible");
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "not.exist",
+        );
 
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
-            cy.contains(".jxgbox .JXGtext", "a label").should("be.visible");
+        cy.get("#bi").click();
 
-            cy.get("#bi").click();
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+        cy.contains(".jxgbox .JXGtext", "a label").should("be.visible");
 
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "not.exist",
-            );
-            cy.contains(".jxgbox .JXGtext", "a label").should("be.visible");
-        },
-    );
+        cy.get("#bi").click();
+
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "not.exist",
+        );
+        cy.contains(".jxgbox .JXGtext", "a label").should("be.visible");
+    });
 
     knownFailure(
         "#2921",
@@ -953,50 +949,46 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         );
     });
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a legend's labels follow a layer that changes",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    // once a known failure (#2921); passes on the cells core now
+    it("a legend's labels follow a layer that changes", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <mathInput name="lay" prefill="1" />
     <graph>
         <function name="f">x^2</function>
         <legend layer="$lay"><label forObject="$f">a label</label></legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            // JSXGraph draws these labels as HTML overlaid on the board and turns
-            // the layer into the node's z-index — `10 * layer + TEXT_LAYER_OFFSET`,
-            // the same arithmetic the swatches use. A reused label cannot be given
-            // a new layer, so a legend whose layer changed has to be given a new
-            // label, or its labels would keep ordering by the old one while its
-            // swatches moved to the new.
-            cy.contains(".jxgbox .JXGtext", "a label").should(
-                "have.css",
-                "z-index",
-                "16",
+                },
+                "*",
             );
+        });
 
-            cy.get("#lay textarea").type("{end}{backspace}3{enter}", {
-                force: true,
-            });
+        // JSXGraph draws these labels as HTML overlaid on the board and turns
+        // the layer into the node's z-index — `10 * layer + TEXT_LAYER_OFFSET`,
+        // the same arithmetic the swatches use. A reused label cannot be given
+        // a new layer, so a legend whose layer changed has to be given a new
+        // label, or its labels would keep ordering by the old one while its
+        // swatches moved to the new.
+        cy.contains(".jxgbox .JXGtext", "a label").should(
+            "have.css",
+            "z-index",
+            "16",
+        );
 
-            cy.contains(".jxgbox .JXGtext", "a label").should(
-                "have.css",
-                "z-index",
-                "36",
-            );
-        },
-    );
+        cy.get("#lay textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
+
+        cy.contains(".jxgbox .JXGtext", "a label").should(
+            "have.css",
+            "z-index",
+            "36",
+        );
+    });
 
     it("an unboxed legend draws no box", () => {
         cy.window().then(async (win) => {

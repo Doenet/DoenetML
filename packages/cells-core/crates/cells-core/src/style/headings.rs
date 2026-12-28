@@ -177,11 +177,11 @@ impl HeadingColors {
                     continue;
                 }
                 let mode = if dark { " (dark mode)" } else { "" };
-                let mut args = BTreeMap::new();
-                args.insert("colorName", s.name.clone());
-                args.insert("ratio", ratio.to_string());
-                args.insert("threshold", TEXT_THRESHOLD.to_string());
-                args.insert("mode", if dark { "dark" } else { "light" }.to_string());
+                let mut args = Vec::new();
+                args.push(("colorName", s.name.clone()));
+                args.push(("ratio", ratio.to_string()));
+                args.push(("threshold", TEXT_THRESHOLD.to_string()));
+                args.push(("mode", if dark { "dark" } else { "light" }.to_string()));
                 out.push(Diagnostic::accessibility(
                     1,
                     "doenet-a0006",

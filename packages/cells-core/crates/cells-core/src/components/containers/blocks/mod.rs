@@ -60,7 +60,7 @@ containers! {
 
     /// `<solution>`: a block the reader reveals; `open` is its own state
     /// (0 or 1). The sections inside it are numbered among themselves.
-    solution: ["solution"] with [navigation] {
+    solution: ["solution"] with [navigation, solution] {
         props {
             open: attr(0.0) { interactive, rendered },
         }
@@ -162,7 +162,7 @@ containers! {
     /// `<givenAnswer>`: a `<solution>` the reader reveals under the name
     /// "Answer" (the current core's `GivenAnswer` extends `Solution`);
     /// `open` is its own state (0 or 1).
-    given_answer: ["givenAnswer"] with [navigation] {
+    given_answer: ["givenAnswer"] with [navigation, solution] {
         props {
             open: attr(0.0) { interactive, rendered },
         }
@@ -314,6 +314,8 @@ pub(crate) mod proof {
             completedColorRequiresCredit: by_planner { boolean, derived },
         }
         presentation {
+            // Its heading's depth (proof.depth).
+            level,
             boxed,
             postponeRendering,
             // Whether its heading bar shows its credit rather than its
@@ -324,8 +326,6 @@ pub(crate) mod proof {
             submitLabelNoCorrectness,
         }
         attributes {
-            // Its heading's depth, as written (proof.depth); the view reads it.
-            level: Text,
             // The digits its credit shows where a reference reads it.
             displayDigitsForCreditAchieved: Text,
             collapsible: Flag(true),
@@ -340,9 +340,11 @@ pub(crate) mod proof {
             // items (a literal on is refused, the planner's).
             asList: LiteralFlag,
             weight: Value,
-            aggregateScores: LiteralFlag,
+            aggregateScores: OptFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
+            // Read by the answers in it (`nearest_attr`, #3221).
+            disableAfterCorrect: LiteralFlag,
             showCorrectness: OptFlag,
             colorCorrectness: OptFlag,
         }
@@ -426,7 +428,7 @@ pub(crate) mod proof {
             sectionNumber: Source::constant(crate::program::MISSING).into(),
             title: title.into(),
             weightWritten: weight_written,
-            aggregateScores: Wire::constant(f64::from(aggregate)),
+            aggregateScores: aggregate,
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),

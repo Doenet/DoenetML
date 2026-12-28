@@ -473,6 +473,10 @@ reference-no-referent = A ku kumekanga nchumu eka nkombo: `{ $reference }`
 
 reference-multiple-referents = Ku kumeke swilo swo tala eka nkombo: `{ $reference }`
 
+reference-names-nothing = A ku kumekanga nchumu eka nkombo: `{ $reference }`
+
+reference-names-several = Ku kumeke swilo swo tala eka nkombo: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Xivumbeko lexi hoxeke xa xihlawulekisi { $attribute } xa `<{ $componentType }>`.

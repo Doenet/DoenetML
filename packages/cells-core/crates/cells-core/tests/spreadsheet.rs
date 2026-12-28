@@ -297,8 +297,8 @@ fn a_prefill_from_a_reference_is_followed_until_typed_over() {
 }
 
 /// A cell read as a point (`pointsInCells`, #2970): a tuple of two its
-/// coordinates, by any address a cell has; anything else a point with
-/// none.
+/// coordinates, by any address a cell has; anything else the
+/// blank (VALUES-1.3, #4592).
 #[test]
 fn the_cells_read_as_points() {
     let doc = load(
@@ -313,5 +313,98 @@ fn the_cells_read_as_points() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     let shows = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
     assert_eq!(shows("p"), "(1, 2) (3, 4) (1, 2) (3, 4) (3, 4)");
-    assert_eq!(shows("q"), "(＿, ＿)");
+    assert_eq!(shows("q"), "＿");
+}
+
+/// A spreadsheet in a copy of what holds it has places of its own
+/// (COPIES-1.1): what was typed in it went to the original's. One in an
+/// extend shares them.
+#[test]
+fn a_spreadsheet_in_a_copied_group_or_module_is_its_own() {
+    let shown = |doc: &Document| doc.rendered_text(doc.resolve_path("q").unwrap());
+    for tag in ["group", "module"] {
+        for (link, typed, both) in [
+            ("copy", "1||7|8", "9||7|8"),
+            ("extend", "7|8|7|8", "9|8|9|8"),
+        ] {
+            let mut doc = load(&format!(
+                r#"<{tag} name="h"><spreadsheet name="v"><row><cell name="c">1</cell></row></spreadsheet></{tag}>
+                   <{tag} {link}="$h" name="w"/>
+                   <p name="q">$h.c.text|$h.v.cellA2.text|$w.c.text|$w.v.cellA2.text</p>"#
+            ))
+            .unwrap();
+            assert_eq!(shown(&doc), "1||1|", "{tag} {link}");
+            assert_eq!(type_at(&mut doc, "w.v", 0, 0, "7"), 0);
+            assert_eq!(type_at(&mut doc, "w.v", 1, 0, "8"), 0);
+            assert_eq!(shown(&doc), typed, "{tag} {link}");
+            assert_eq!(type_at(&mut doc, "h.v", 0, 0, "9"), 0);
+            assert_eq!(shown(&doc), both, "{tag} {link}");
+            let state = doc.save_state();
+            doc.restore_state(&state).unwrap();
+            assert_eq!(shown(&doc), both, "{tag} {link}, reloaded");
+        }
+    }
+}
+
+/// What a copied group holds reads the copy's own spreadsheet: a formula,
+/// a reference to a place, and an extend of the spreadsheet beside it.
+#[test]
+fn what_reads_a_spreadsheet_in_a_copy_reads_the_copys() {
+    let mut doc = load(
+        r#"<group name="h"><spreadsheet name="v" minNumRows="3"><row><cell name="c">1</cell><cell>=A1+4</cell></row></spreadsheet>
+             <spreadsheet name="u" extend="$v"/><text name="z">$v.cellA1.text</text></group>
+           <group copy="$h" name="w"/><group copy="$w" name="x"/>
+           <p name="q">$h.z,$h.v.evaluatedCellB1.text|$w.z,$w.v.evaluatedCellB1.text|$x.z,$x.v.evaluatedCellB1.text</p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &Document| doc.rendered_text(doc.resolve_path("q").unwrap());
+    assert_eq!(shown(&doc), "1,5|1,5|1,5");
+    assert_eq!(type_at(&mut doc, "w.u", 0, 0, "7"), 0);
+    assert_eq!(shown(&doc), "1,5|7,11|1,5");
+}
+
+/// A copy of a group that holds a spreadsheet and an extend or copy of one
+/// of its cells was refused: its extend shows the copy's own spreadsheet,
+/// and its copy of a cell stays as it was made.
+#[test]
+fn a_copied_group_with_a_spreadsheet_and_a_cell_of_it() {
+    for (link, typed) in [("copy", "1,,2|7,8,2|1,,2"), ("extend", "7,8,2|7,8,2|7,8,2")] {
+        let mut doc = load(&format!(
+            r#"<group name="h"><spreadsheet name="v"><row><cell>1</cell><cell>2</cell></row></spreadsheet>
+                 <cell extend="$v.cellA1" name="d"/><cell extend="$v.cellA2" name="e"/><cell copy="$v.cellB1" name="f"/></group>
+               <group {link}="$h" name="w"/><group {link}="$w" name="x"/>
+               <p name="q">$h.d.text,$h.e.text,$h.f.text|$w.d.text,$w.e.text,$w.f.text|$x.d.text,$x.e.text,$x.f.text</p>"#
+        ))
+        .unwrap();
+        let shown = |doc: &Document| doc.rendered_text(doc.resolve_path("q").unwrap());
+        assert_eq!(shown(&doc), "1,,2|1,,2|1,,2", "{link}");
+        assert_eq!(type_at(&mut doc, "w.v", 0, 0, "7"), 0);
+        assert_eq!(type_at(&mut doc, "w.v", 1, 0, "8"), 0);
+        assert_eq!(shown(&doc), typed, "{link}");
+        let state = doc.save_state();
+        doc.restore_state(&state).unwrap();
+        assert_eq!(shown(&doc), typed, "{link}, reloaded");
+    }
+}
+
+/// `$c.number` is NaN where the cell's math has none, a blank's too, as a
+/// math's and a text's are (math.number, text.properties); it was a blank.
+/// A number computed from the blank cell is still a blank (VALUES-2.3).
+#[test]
+fn the_number_of_a_blank_cell_is_nan() {
+    let mut doc = load(
+        r#"<mathInput name="mi"/><spreadsheet name="s" minNumRows="2" minNumColumns="3">
+<row><cell name="a"/><cell name="b">x(</cell><cell name="c"><math/></cell></row>
+<row><cell name="d">$mi</cell><cell name="e">5</cell></row></spreadsheet>
+<cell name="f"/><cell name="g"><math>2+1</math></cell>
+<p name="p">$a.number|$b.number|$c.number|$d.number|$e.number|$f.number|$g.number|$s.cellA1.number|$s.cellC2.number|$s.cellB2.number</p>
+<p name="q"><number>$s.cellA1+1</number>|<number>$s.cellC2+1</number>|<number>$s.cellA2+1</number>|<number>$s.cellA2</number></p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(shown(&doc, "p"), "NaN|NaN|NaN|NaN|5|NaN|3|NaN|NaN|5");
+    assert_eq!(shown(&doc, "q"), "＿|＿|＿|＿");
+    type_into(&mut doc, "mi", "4");
+    assert_eq!(shown(&doc, "p"), "NaN|NaN|NaN|4|5|NaN|3|NaN|NaN|5");
+    assert_eq!(shown(&doc, "q"), "＿|＿|5|4");
 }

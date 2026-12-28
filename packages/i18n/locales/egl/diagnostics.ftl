@@ -508,6 +508,10 @@ reference-no-referent = Inción referänt truvè pr al riferimänt: `{ $referenc
 
 reference-multiple-referents = Pió referént truvè pr al riferimänt: `{ $reference }`
 
+reference-names-nothing = Inción referänt truvè pr al riferimänt: `{ $reference }`
+
+reference-names-several = Pió referént truvè pr al riferimänt: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Furmè brîṡa vàlid pr l atribût { $attribute } ed `<{ $componentType }>`.

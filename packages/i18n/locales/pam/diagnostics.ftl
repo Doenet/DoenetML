@@ -455,6 +455,10 @@ reference-no-referent = Alang mekit a tinuturu ning referensia: `{ $reference }`
 
 reference-multiple-referents = Dakal a mekit a tinuturu ning referensia: `{ $reference }`
 
+reference-names-nothing = Alang mekit a tinuturu ning referensia: `{ $reference }`
+
+reference-names-several = Dakal a mekit a tinuturu ning referensia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ali balido a pormat ning atributo a { $attribute } ning `<{ $componentType }>`.

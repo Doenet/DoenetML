@@ -454,6 +454,10 @@ reference-no-referent = Mayong nakuang tinutukdo kan reperensiya: `{ $reference 
 
 reference-multiple-referents = Dakol an nakuang tinutukdo kan reperensiya: `{ $reference }`
 
+reference-names-nothing = Mayong nakuang tinutukdo kan reperensiya: `{ $reference }`
+
+reference-names-several = Dakol an nakuang tinutukdo kan reperensiya: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Bakong balidong pormat kan atributong { $attribute } kan `<{ $componentType }>`.

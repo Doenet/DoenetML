@@ -96,7 +96,7 @@ fn round_floor_min_max_div_inverses() {
            <number name="f">floor($a)</number>
            <number name="mn">min($a, $b)</number>
            <number name="mx">max($a, $b)</number>
-           <number name="d">$a / $b</number>"#,
+           <number name="d">$a / 5</number>"#,
     )
     .unwrap();
     doc.request_unchecked(&[req(&doc, "r", "value", 3.7)]);
@@ -123,7 +123,7 @@ fn round_floor_min_max_div_inverses() {
 /// both lead to state (ADR 0026, decision 3); a sum's and a difference's
 /// doesn't run backward, its request dropped (ADR 0026, amended).
 #[test]
-fn binary_inverses_write_the_first_argument() {
+fn arithmetic_of_two_changeable_values_writes_neither() {
     let mut doc = load(
         r#"<numberInput name="a" value="2"/><numberInput name="b" value="5"/>
            <number name="s">$a + $b</number>
@@ -132,23 +132,14 @@ fn binary_inverses_write_the_first_argument() {
            <number name="q">$a / $b</number>"#,
     )
     .unwrap();
-    for name in ["s", "d"] {
+    for name in ["s", "d", "m", "q"] {
         let tick = doc.request_unchecked(&[req(&doc, name, "value", 12.0)]);
-        assert_eq!(
-            tick.dropped.len(),
-            1,
-            "{name}: a sum of two changeable values"
-        );
+        assert_eq!(tick.dropped.len(), 1, "{name}: two changeable values");
         assert_eq!(
             (doc.value("a", "value"), doc.value("b", "value")),
             (Some(2.0), Some(5.0))
         );
     }
-    round_trip(&mut doc, "m", "value", 20.0);
-    assert_eq!(doc.value("a", "value"), Some(4.0));
-    round_trip(&mut doc, "q", "value", 2.0);
-    assert_eq!(doc.value("a", "value"), Some(10.0));
-    assert_eq!(doc.value("b", "value"), Some(5.0));
 }
 
 #[test]

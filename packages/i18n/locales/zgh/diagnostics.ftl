@@ -474,6 +474,10 @@ reference-no-referent = ⵓⵍⴰⵛ ⴰⵛⴻⵎⵎⴰ ⵢⴻⵜⵜⵡⴰⴼⴻ
 
 reference-multiple-referents = ⵜⵜⵡⴰⴼⴻⵏ ⵡⴰⵟⴰⵙ ⵏ ⵜⵖⴰⵡⵙⵉⵡⵉⵏ ⵉ ⵜⵎⴻⵖⵕⵉⵜ: `{ $reference }`
 
+reference-names-nothing = ⵓⵍⴰⵛ ⴰⵛⴻⵎⵎⴰ ⵢⴻⵜⵜⵡⴰⴼⴻⵏ ⵉ ⵜⵎⴻⵖⵕⵉⵜ: `{ $reference }`
+
+reference-names-several = ⵜⵜⵡⴰⴼⴻⵏ ⵡⴰⵟⴰⵙ ⵏ ⵜⵖⴰⵡⵙⵉⵡⵉⵏ ⵉ ⵜⵎⴻⵖⵕⵉⵜ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = ⴰⵎⴰⵙⴰⵍ ⴰⵔⴰⵎⴻⵖⵜⵓ ⵏ ⵓⵎⴻⵙⵍⴰⵢ { $attribute } ⵏ `<{ $componentType }>`.

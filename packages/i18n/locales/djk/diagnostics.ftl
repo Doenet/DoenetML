@@ -492,6 +492,10 @@ reference-no-referent = Wi no feni no wan sani di a refeensi ya e sori: `{ $refe
 
 reference-multiple-referents = Wi feni moo enke wan sani di a refeensi ya e sori: `{ $reference }`
 
+reference-names-nothing = Wi no feni no wan sani di a refeensi ya e sori: `{ $reference }`
+
+reference-names-several = Wi feni moo enke wan sani di a refeensi ya e sori: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = A foomati fu a atribut { $attribute } fu `<{ $componentType }>` no bun.

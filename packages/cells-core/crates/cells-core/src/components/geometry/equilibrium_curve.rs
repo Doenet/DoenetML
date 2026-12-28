@@ -43,6 +43,13 @@ component! {
         domainMinClosed2: by_planner,
         domainMaxClosed2: by_planner,
         evalExpr: by_planner,
+        // The spline of an interpolated function it is the graph of, as the
+        // function's own (`splineKnots`), what the PreFigure drawing reads
+        // (CORE-REQUESTS row 191); then a parametric curve's second's.
+        splineKnots: by_planner { rendered, private },
+        splineCoefficients: by_planner { rendered, private },
+        splineKnots2: by_planner { rendered, private },
+        splineCoefficients2: by_planner { rendered, private },
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
@@ -74,6 +81,10 @@ component! {
         numYCriticalPoints: by_planner { derived },
         curvatureChangePoints: by_planner { derived, expr_when: curvatureChangePoints },
         numCurvatureChangePoints: by_planner { derived },
+        // Every control vector, and every control point: each through
+        // point's two sides in turn (ADR 0091, amended).
+        controlVectors: by_planner { derived, expr_when: controlVectors },
+        controlPoints: by_planner { derived, expr_when: controlPoints },
         extrapolateBackwardMode: by_planner { text, derived },
         extrapolateForwardMode: by_planner { text, derived },
     }
@@ -138,7 +149,7 @@ component! {
 const _: () = {
     assert!(
         Props::AT.evalExpr == plain::Props::AT.evalExpr
-            && Props::AT.stable == plain::Props::AT.evalExpr + 1,
+            && Props::AT.stable == plain::Props::AT.evalExpr + 5,
         "an equilibrium curve's props must start as a curve's"
     );
     assert!(
@@ -156,6 +167,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::EquilibriumCurve)?;
     let at = Props::PORTS;
+    plain::plan_controls(
+        ctx,
+        &mut wiring,
+        &mut wires.controls,
+        [at.controlVectors, at.controlPoints],
+    );
     let ends = wires.ends.take();
     plain::plan_spline_extras(
         ctx,

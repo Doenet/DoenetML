@@ -6,6 +6,7 @@
 
 mod common;
 
+use cells_core::api::SolutionDisplayMode;
 use cells_core::testing::test_utils::dast_json;
 use cells_core::{Document, LoadOptions};
 use common::{set, v};
@@ -319,4 +320,48 @@ fn a_write_to_a_capped_literal_limit_survives_a_reload() {
     fresh.restore_state(&saved).unwrap();
     assert_eq!(v(&fresh, "a", "maxNumAttempts"), 2.0, "{saved}");
     assert_eq!(v(&fresh, "a", "numAttemptsLeft"), 2.0);
+}
+
+/// Every solution is open under `displayed`, and none under `none`: its
+/// `open` says so, an extend's and one in an iteration too, and nothing
+/// changes it (solution.display-mode, #4529). What the reader opened is
+/// kept for a host that goes back to the button.
+#[test]
+fn the_display_mode_fixes_whether_a_solution_is_open() {
+    let source = r#"<solution name="s"><p>A</p></solution><solution name="x" extend="$s"/>
+        <repeatForSequence name="r" length="2"><solution name="s"><p>B</p></solution></repeatForSequence>
+        <text name="t">$s.open $x.open $r[2].s.open</text>
+        <updateValue name="u" target="$s.open" newValue="!$s.open" type="boolean"/>"#;
+    let shown = |doc: &Document| doc.text_value(doc.cell("t", "value").unwrap());
+    let load = |mode| {
+        load_with(
+            source,
+            LoadOptions {
+                solution_display_mode: mode,
+                ..Default::default()
+            },
+        )
+    };
+    let mut doc = load(SolutionDisplayMode::Button);
+    assert_eq!(shown(&doc), "false false false");
+    set(&mut doc, "x", "open", 1.0);
+    assert_eq!(shown(&doc), "false true false");
+    let mut saved = doc.save_state();
+    for (mode, open) in [
+        (SolutionDisplayMode::Displayed, "true true true"),
+        (SolutionDisplayMode::None, "false false false"),
+    ] {
+        let mut doc = load(mode);
+        assert_eq!(shown(&doc), open);
+        assert_eq!(doc.diagnostics().len(), 0, "{:?}", doc.diagnostics());
+        doc.restore_state(&saved).unwrap();
+        assert_eq!(shown(&doc), open);
+        let u = doc.resolve_path("u").unwrap();
+        doc.act(u, "updateValue", &[]);
+        assert_eq!(shown(&doc), open);
+        saved = doc.save_state();
+    }
+    let mut doc = load(SolutionDisplayMode::Button);
+    doc.restore_state(&saved).unwrap();
+    assert_eq!(shown(&doc), "false true false");
 }

@@ -152,12 +152,18 @@ pub(crate) mod controls {
             },
             false => Wire::absent(),
         };
+        let [previous, next, page] = [
+            ("previousLabel", "paginator-previous", "Previous"),
+            ("nextLabel", "paginator-next", "Next"),
+            ("pageLabel", "paginator-page", "Page"),
+        ]
+        .map(|(name, id, english)| label(ctx, &mut wiring, name, (id, english)));
         wiring.set_planned(Planned {
             currentPage: current,
             numPages: pages,
-            previousLabel: label(ctx, "previousLabel", "paginator-previous", "Previous")?,
-            nextLabel: label(ctx, "nextLabel", "paginator-next", "Next")?,
-            pageLabel: label(ctx, "pageLabel", "paginator-page", "Page")?,
+            previousLabel: previous?,
+            nextLabel: next?,
+            pageLabel: page?,
             disabledDirectly: disabled_directly,
         });
         Ok(wiring)
@@ -166,17 +172,20 @@ pub(crate) mod controls {
     /// Its label `name` where a reference reads it: as written, else the
     /// host's word for message `id`, else `english`, as the current core's
     /// localized default.
-    fn label(ctx: &mut PlanCtx<'_, '_>, name: &str, id: &str, english: &str) -> Result<Wire> {
+    fn label(
+        ctx: &mut PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+        name: &str,
+        (id, english): (&str, &str),
+    ) -> Result<Wire> {
         if !ctx.reads_prop(name) {
             return Ok(Wire::absent());
         }
         let text = match (ctx.written_attr_nodes(name), ctx.written_attr_text(name)) {
             (None, _) => ctx.host_word(id).unwrap_or_else(|| english.into()),
             (Some(_), Some(text)) => text,
-            (Some(_), None) => {
-                return Err(Error::Unsupported(format!(
-                    "<paginatorControls {name}> written with a reference, read back"
-                )));
+            (Some(nodes), None) => {
+                return Ok(Source::own(ctx.text_of_nodes(wiring, &nodes)?).into());
             }
         };
         let id = ctx.intern(&text);

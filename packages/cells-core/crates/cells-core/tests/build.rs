@@ -233,7 +233,7 @@ fn error_cases() {
             .map(|d| d.code)
             .unwrap_or_else(|| panic!("{src}: no error"))
     };
-    assert_eq!(names_nothing(r#"<point x="$nope"/>"#), "doenet-w0104");
+    assert_eq!(names_nothing(r#"<point x="$nope"/>"#), "doenet-e0104");
     // Two siblings with one name load; only a reference that can't tell
     // them apart is an error (NAMES-1.2).
     assert!(

@@ -517,6 +517,10 @@ reference-no-referent = Кӑтԓӑпса пата вєр ӑнт вөйӑтса: 
 
 reference-multiple-referents = Кӑтԓӑпса пата ар вєр вөйӑтса: `{ $reference }`
 
+reference-names-nothing = Кӑтԓӑпса пата вєр ӑнт вөйӑтса: `{ $reference }`
+
+reference-names-several = Кӑтԓӑпса пата ар вєр вөйӑтса: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элемент { $attribute } атрибут формаԓ ям ӑнтөм.

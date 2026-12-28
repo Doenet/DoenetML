@@ -529,6 +529,10 @@ reference-no-referent = Kein Bezug für d Referenz gfunde: `{ $reference }`
 
 reference-multiple-referents = Mehreri Bezüg für d Referenz gfunde: `{ $reference }`
 
+reference-names-nothing = Kein Bezug für d Referenz gfunde: `{ $reference }`
+
+reference-names-several = Mehreri Bezüg für d Referenz gfunde: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ungültigs Format für s Attribut { $attribute } vom ene `<{ $componentType }>`.

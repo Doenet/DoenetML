@@ -476,6 +476,10 @@ reference-no-referent = Δεν βρέθηκε αντικείμενο για τη
 
 reference-multiple-referents = Βρέθηκαν πολλά αντικείμενα για την αναφορά: `{ $reference }`
 
+reference-names-nothing = Δεν βρέθηκε αντικείμενο για την αναφορά: `{ $reference }`
+
+reference-names-several = Βρέθηκαν πολλά αντικείμενα για την αναφορά: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Μη έγκυρη μορφή για το χαρακτηριστικό { $attribute } του `<{ $componentType }>`.

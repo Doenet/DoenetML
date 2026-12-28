@@ -452,6 +452,10 @@ reference-no-referent = Waray nakit-an nga gintutudlok han reperensya: `{ $refer
 
 reference-multiple-referents = Damo an nakit-an nga gintutudlok han reperensya: `{ $reference }`
 
+reference-names-nothing = Waray nakit-an nga gintutudlok han reperensya: `{ $reference }`
+
+reference-names-several = Damo an nakit-an nga gintutudlok han reperensya: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Imbalido nga pormat han atributo nga { $attribute } han `<{ $componentType }>`.

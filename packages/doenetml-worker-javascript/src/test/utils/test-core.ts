@@ -416,7 +416,7 @@ const AVAILABLE_LOCALES = fs
  * tag nothing answers gets nothing and falls back to English, which is what an
  * untranslated locale does anyway.
  */
-function catalogsFor(
+export function catalogsFor(
     locale: string | undefined,
     doenetML: string,
 ): Record<string, string> {

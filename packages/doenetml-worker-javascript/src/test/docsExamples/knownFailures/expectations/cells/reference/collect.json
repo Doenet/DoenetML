@@ -1,9 +1,4 @@
 {
-    "reference/collect.mdx#072c6f0eb2": {
-        "ref": "#4782",
-        "reason": "a bare collect of circles outside a graph shows a separator per circle",
-        "fails": ["after the load: shows"]
-    },
     "reference/collect.mdx#3bea1b015a": {
         "ref": "#3797",
         "reason": "the empty count gives no info",

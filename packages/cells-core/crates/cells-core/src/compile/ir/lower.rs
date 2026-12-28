@@ -13,7 +13,7 @@ use crate::fx::HashMap;
 use std::cell::RefCell;
 
 use math_expressions as me;
-use me::{MathConst, TextToAst};
+use me::{MathConst, Number, TextToAst};
 
 use super::RefId;
 use super::expr::{Arena, Expr, ExprId, Func, Token, spell_into, too_deep};
@@ -120,6 +120,7 @@ pub(crate) fn parse(toks: &[Token], arena: &mut Arena<RefId>) -> Result<ExprId, 
                 arena,
                 leaves,
                 depths,
+                exact: Vec::new(),
             };
             lower.expr(e)
         })
@@ -166,6 +167,10 @@ struct Lower<'a> {
     /// The first node this lowering made, and the depth of each one since.
     base: usize,
     depths: &'a mut Vec<u32>,
+    /// The constants made that are quotients of whole numbers, exact, as the
+    /// current core evaluates arithmetic: `3*10^25` is 3e25 and `1/49*49` 1,
+    /// where the operations on floats give neither.
+    exact: Vec<(ExprId, Number)>,
 }
 
 impl Lower<'_> {
@@ -191,10 +196,44 @@ impl Lower<'_> {
         }
         // A constant folded as it is pushed keeps the depth of the text it
         // was written as, which the engine reads too.
+        let exact = self.exact(&e);
         let id = self.arena.push(e);
+        if let Some(q) = exact {
+            self.arena.nodes[id.index()] = Expr::Num(q.to_f64());
+            self.exact.push((id, q));
+        }
         debug_assert_eq!(id.index(), self.base + self.depths.len());
         self.depths.push(below + 1);
         Ok(id)
+    }
+
+    /// What the operation `e` gives, where each number in it is a whole one or
+    /// one made exactly; none where it has no value.
+    fn exact(&self, e: &Expr<RefId>) -> Option<Number> {
+        let of = |id: &ExprId| match *self.arena.get(*id) {
+            // `-0` is the float's alone: `1/(-0)` is -∞.
+            Expr::Num(v) if v.fract() == 0.0 && v.abs() < 9e15 && v.to_bits() != 1 << 63 => {
+                Some(Number::Int(v as i64))
+            }
+            _ => (self.exact.iter().rev())
+                .find(|(at, _)| at == id)
+                .map(|(_, q)| q.clone()),
+        };
+        let q = match e {
+            Expr::Add(a, b) => of(a)?.add(&of(b)?),
+            Expr::Sub(a, b) => of(a)?.sub(&of(b)?),
+            Expr::Mul(a, b) => of(a)?.mul(&of(b)?),
+            Expr::Div(a, b) => of(a)?.checked_div(&of(b)?)?,
+            Expr::Neg(a) => of(a)?.neg(),
+            Expr::Pow(a, b) => match (of(a)?, of(b)?) {
+                (a, Number::Int(k)) if k.abs() <= 400 && !(k == 0 && a.is_zero()) => {
+                    a.checked_pow_int(k)?
+                }
+                _ => return None,
+            },
+            _ => return None,
+        };
+        q.to_f64().is_finite().then_some(q)
     }
 
     /// What the leaf `cellN<k>` stands for, as a node: a reference or a
@@ -299,6 +338,15 @@ impl Lower<'_> {
                 E::Sym(f) if let Some(func) = Func::named(&f.name()) => {
                     self.call(func, &f.name(), args)
                 }
+                // A logarithm of a base, `log_2(x)`, as the engine evaluates it.
+                E::Index(f, base) if matches!(&**f, E::Sym(f) if f.name() == "log") => {
+                    let [x] = &args[..] else {
+                        return self.written(e);
+                    };
+                    let x = self.call(Func::Ln, "log", std::slice::from_ref(x))?;
+                    let base = self.call(Func::Ln, "log", std::slice::from_ref(&**base))?;
+                    self.push(Expr::Div(x, base))
+                }
                 _ => self.written(e),
             },
             // A subscripted symbol (`x_1`, a function's default variable,
@@ -316,6 +364,7 @@ impl Lower<'_> {
             E::Seq(_, xs) => self.shape(xs.iter()),
             E::Interval { endpoints, .. } => self.shape([&endpoints.0, &endpoints.1].into_iter()),
             E::Matrix(m) => self.shape(m.entries().iter()),
+            E::OtherOp(name, args) if name.name() == "binom" => self.call(Func::NCr, "nCr", args),
             // A unit is its value where math is numeric, as the current
             // core's (math.notation): `50%` is 0.5, `180 deg` is π and `$5`
             // is 5 (the dollar only marks its value). A unit with no value

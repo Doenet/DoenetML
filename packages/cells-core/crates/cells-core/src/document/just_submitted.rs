@@ -2,8 +2,12 @@
 //! amended): set by a submit, and cleared by any tick that changes what
 //! its credit depends on, until the next submit.
 
+use std::sync::Arc;
+
 use super::{CellIdx, Child, CompIdx, Document};
 use crate::components::{ResponseKind, Scored};
+use crate::fx::HashMap;
+use crate::order::InOrder as _;
 
 /// One answer's `justSubmitted` cell and the essential cells its credit
 /// depends on: those its credit reads, through any computation, and those
@@ -13,9 +17,11 @@ use crate::components::{ResponseKind, Scored};
 /// entered clears it where that changes (answer.just-submitted, #3737).
 #[derive(Debug, Clone)]
 pub(crate) struct Watch {
+    /// The answer.
+    comp: CompIdx,
     /// Its `justSubmitted`, an essential cell its submit sets to 1.
     just: CellIdx,
-    /// What its credit depends on, sorted.
+    /// What its credit may depend on, whatever the cells hold, sorted.
     cells: Vec<CellIdx>,
     /// Its `numSubmissions`, `credit` and `creditLive`: a tick that counts
     /// a submission records the credit it then earns (#3009).
@@ -24,6 +30,11 @@ pub(crate) struct Watch {
     /// whether it is a choice's place, where its credit reads one of them
     /// only through whether anything was entered; else none.
     entered: Vec<(CellIdx, CellIdx, bool)>,
+    /// Which of its responses its credit may read, whatever the cells hold.
+    read: Vec<bool>,
+    /// How many cells it reads for all that: a list with more or fewer
+    /// entries, a repeat's among them, is another number.
+    reads: usize,
 }
 
 impl Document {
@@ -32,7 +43,7 @@ impl Document {
         self.built.watches.get_or_init(|| {
             let edits = self.edits();
             CompIdx::below(self.n_components())
-                .filter_map(|c| self.watch(c, &edits))
+                .filter_map(|c| self.watch(c, &edits, None))
                 .collect()
         })
     }
@@ -60,13 +71,21 @@ impl Document {
                     .map(|&cell| (cell, edit)),
             );
         }
-        out.sort_unstable();
+        out.order();
         out
     }
 
     /// The [`Watch`] of `c` when it is an answer: a scored item that
-    /// submits. `edits` are the inputs' edits ([`Self::edits`]).
-    fn watch(&self, c: CompIdx, edits: &[(CellIdx, CellIdx)]) -> Option<Watch> {
+    /// submits. `edits` are the inputs' edits ([`Self::edits`]). Given
+    /// `now`, the `read` of its watch, its `cells` are only those its
+    /// credit depends on while the cells hold what they do: not what is
+    /// behind the branches a choice among several does not pick.
+    fn watch(
+        &self,
+        c: CompIdx,
+        edits: &[(CellIdx, CellIdx)],
+        now: Option<&[bool]>,
+    ) -> Option<Watch> {
         let ty = self.component_type(c);
         ty.def().submit?;
         let Some(Scored::Item {
@@ -116,7 +135,12 @@ impl Document {
                     }
                     continue;
                 }
-                todo.extend(self.program.needs(cell).inputs());
+                let needs = self.program.needs(cell);
+                if now.is_some() {
+                    todo.extend(needs.live_inputs(&self.cells));
+                } else {
+                    todo.extend(needs.inputs());
+                }
             }
             pairs
                 .iter()
@@ -132,7 +156,11 @@ impl Document {
         let hand = ty
             .prop_index("handGraded")
             .is_some_and(|pi| self.cells[cells[pi].index()] == 1.0);
-        if entered.is_none() || hand {
+        if let Some(now) = now {
+            // One behind a branch not picked may still change whether
+            // anything is entered.
+            read = now.to_vec();
+        } else if ty.prop_index("entered").is_none() || hand {
             read.fill(true);
         }
         walk(
@@ -172,17 +200,20 @@ impl Document {
             })
             .collect();
         out.extend(typed);
-        out.sort_unstable();
+        out.order();
         out.dedup();
         let store = match (ty.prop_index("numSubmissions"), ty.prop_index("creditLive")) {
             (Some(n), Some(l)) => Some((cells[n], cells[credit], cells[l])),
             _ => None,
         };
         Some(Watch {
+            comp: c,
             just,
             cells: out,
             store,
             entered,
+            read,
+            reads: seen.iter().filter(|&&s| s).count(),
         })
     }
 
@@ -247,18 +278,60 @@ impl Document {
             if self.cells[w.just.index()] != 1.0 || writes.iter().any(|&(c, _)| c == w.just) {
                 continue;
             }
-            if changed.iter().any(|c| w.cells.binary_search(c).is_ok()) {
+            let on = |w: &Watch| changed.iter().any(|c| w.cells.binary_search(c).is_ok());
+            // Then only where its credit depends on it now: a vertex a
+            // cobweb does not grade can't change it.
+            if on(w)
+                && self
+                    .watch(w.comp, &self.edits(), Some(&w.read))
+                    .is_none_or(|w| on(&w))
+            {
                 clears.push((w.just, 0.0));
             }
         }
         writes.extend(clears);
     }
 
+    /// Note, in the session, which answers were just submitted before the
+    /// rebuild about to be made and which the tick, having changed
+    /// `changed`, submits: a rebuild numbers the cells anew, and
+    /// [`Self::credit_stores`] tells the two apart by this.
+    pub(super) fn note_submitted(&mut self, changed: &[CellIdx]) {
+        let at = |cell: CellIdx| {
+            (cell.index().checked_sub(self.essentials().start))
+                .and_then(|k| self.built.structure.essential_slots.get(k))
+                .copied()
+        };
+        let noted: HashMap<_, _> = self
+            .watches()
+            .iter()
+            .filter(|w| self.cells[w.just.index()] == 1.0)
+            .filter_map(|w| {
+                let now = w.store.is_some_and(|(num, ..)| changed.contains(&num));
+                Some((at(w.just)?, (!now).then_some(w.reads)))
+            })
+            .collect();
+        self.session.submitted = Arc::new(noted);
+    }
+
     /// The writes that record each answer's credit as a submission in
     /// `changed` (its `numSubmissions` counted) left it (#3009): its
-    /// `credit` set to what `creditLive` is now. After a rebuild, whose
-    /// cells are new, each answer just submitted whose credit differs.
-    pub(super) fn credit_stores(&self, changed: &[CellIdx], rebuilt: bool) -> Vec<crate::Request> {
+    /// `credit` set to what `creditLive` is now. The credit is decided at
+    /// the submission, and nothing else changes it. After a rebuild, whose
+    /// cells are new, the answers the tick submitted are those the session
+    /// noted ([`Self::note_submitted`]); one submitted before is no longer
+    /// just submitted where the rebuild changed what its credit reads
+    /// (answer.just-submitted), which keeps the credit it has.
+    pub(super) fn credit_stores(
+        &mut self,
+        changed: &[CellIdx],
+        rebuilt: bool,
+    ) -> Vec<crate::Request> {
+        let noted = std::mem::take(&mut self.session.submitted);
+        if rebuilt && noted.is_empty() {
+            return Vec::new();
+        }
+        let start = self.essentials().start;
         let mut out = Vec::new();
         // Most ticks submit nothing (a drag, a keystroke): no answer, or
         // none of their counts among the cells changed, writes nothing.
@@ -266,14 +339,26 @@ impl Document {
             let Some((num, credit, live)) = w.store else {
                 continue;
             };
+            let value = self.cells[live.index()];
+            let value = if value.is_nan() { 0.0 } else { value };
+            let differs = self.cells[credit.index()] != value;
             let submitted = if rebuilt {
-                self.cells[w.just.index()] == 1.0
+                let note = (w.just.index().checked_sub(start))
+                    .and_then(|k| self.built.structure.essential_slots.get(k))
+                    .and_then(|at| noted.get(at));
+                if let Some(&Some(reads)) = note
+                    && (reads != w.reads || differs)
+                {
+                    out.push(crate::Request {
+                        cell: w.just,
+                        value: 0.0,
+                    });
+                }
+                note == Some(&None)
             } else {
                 changed.contains(&num)
             };
-            let value = self.cells[live.index()];
-            let value = if value.is_nan() { 0.0 } else { value };
-            if submitted && self.cells[credit.index()] != value {
+            if submitted && differs {
                 out.push(crate::Request {
                     cell: credit,
                     value,

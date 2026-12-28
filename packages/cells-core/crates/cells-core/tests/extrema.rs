@@ -53,7 +53,7 @@ fn a_function_through_points_maxima_and_minima_is_a_spline() {
            <function name="g" minima="(0,0)" maxima="(1,1)"/>
            <function name="h" minima="(2,3)" maxima="(4,4)"/>
            <function name="k" extend="$h" maxima="(0,4)"/>
-           <math name="hmax" extend="$h.maxima"/>"#,
+           <math name="hmax" extend="$h.maxima[1]"/>"#,
     );
     close(&at(&mut doc, "f", &[0., 3., 6., -3.]), &[2., 7., 22., 7.]);
     close(
@@ -79,7 +79,7 @@ fn a_spline_follows_the_points_it_is_given() {
              <point name="P">(0,5)</point>
            </graph>
            <function name="f" through="$P (8,4)" maxima="(5,6)"/>
-           <math name="m" extend="$f.maxima"/>"#,
+           <math name="m" extend="$f.maxima[1]"/>"#,
     )
     .unwrap();
     close(&at(&mut doc, "f", &[0., 5., 8.]), &[5., 6., 4.]);

@@ -59,15 +59,17 @@ fn a_title_follows_what_it_references() {
     assert_eq!(text(&doc, "t", "value"), "Topic: one");
 }
 
+/// `<m>` in a title reads as its text (docs/tags/section.md, "a title
+/// holding math is read as text").
 #[test]
-fn a_title_with_an_element_that_has_no_value_reads_as_blank_text() {
+fn a_title_of_notation_reads_as_its_text() {
     let doc = load_unpruned(
         r#"<section name="sec"><title><m>x^2</m></title></section>
 <p><ref name="link" to="$sec"/> <text name="t" extend="$sec.title"/></p>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "sec", "title"), "");
-    assert_eq!(text(&doc, "t", "value"), "");
+    assert_eq!(text(&doc, "sec", "title"), "x²");
+    assert_eq!(text(&doc, "t", "value"), "x²");
 }
 
 /// A proof takes no number: its `ownNumber` and `sectionNumber` are the

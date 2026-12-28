@@ -484,6 +484,10 @@ reference-no-referent = Каҫӑ валли объект тупӑнмарӗ: `{ 
 
 reference-multiple-referents = Каҫӑ валли темиҫе объект тупӑнчӗ: `{ $reference }`
 
+reference-names-nothing = Каҫӑ валли объект тупӑнмарӗ: `{ $reference }`
+
+reference-names-several = Каҫӑ валли темиҫе объект тупӑнчӗ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементӑн { $attribute } атрибучӗн форматне йышӑнмасть.

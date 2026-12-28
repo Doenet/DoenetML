@@ -446,6 +446,10 @@ reference-no-referent = Eloko moko te emonani mpo na elakisi: `{ $reference }`
 
 reference-multiple-referents = Biloko ebele emonani mpo na elakisi: `{ $reference }`
 
+reference-names-nothing = Eloko moko te emonani mpo na elakisi: `{ $reference }`
+
+reference-names-several = Biloko ebele emonani mpo na elakisi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Lolenge ebongi te mpo na ezalela { $attribute } ya `<{ $componentType }>`.

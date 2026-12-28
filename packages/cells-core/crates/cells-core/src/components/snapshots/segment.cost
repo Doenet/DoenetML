@@ -9,6 +9,7 @@ a copy that overrides another attribute shares the endpoints: cells 25 · essent
 fixed: drags are refused: cells 24 · essential 4 · constant 20 · instrs 0 · components 3
 its midpoint, slope and length, each a request may set: cells 52 · essential 20 · constant 22 · instrs 8 · components 6
 one endpoint and a slope: the second a length along it: cells 29 · essential 8 · constant 17 · instrs 1 · components 4
+a midpoint written over an end that is a symbol moves both ends (#3441): cells 63 · essential 20 · constant 22 · instrs 20 · components 7
 a midpoint alone: a unit horizontal segment about it: cells 30 · essential 8 · constant 18 · instrs 1 · components 3
 one endpoint and a midpoint, offset along it: cells 43 · essential 12 · constant 23 · instrs 2 · components 4
 a slope alone from the origin; the whole drag keeps its shape: cells 29 · essential 8 · constant 17 · instrs 1 · components 3

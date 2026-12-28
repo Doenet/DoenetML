@@ -473,6 +473,10 @@ reference-no-referent = Kakuena cintu cisanganyibue ku cilejilu: `{ $reference }
 
 reference-multiple-referents = Bintu bia bungi bisanganyibue ku cilejilu: `{ $reference }`
 
+reference-names-nothing = Kakuena cintu cisanganyibue ku cilejilu: `{ $reference }`
+
+reference-names-several = Bintu bia bungi bisanganyibue ku cilejilu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Mushindu kawuena muimpe wa cimanyinu { $attribute } cia `<{ $componentType }>`.

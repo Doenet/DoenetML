@@ -69,9 +69,7 @@ is planned as its original was (ADR 0056).
 - What the current core's sugar made of the default's content (a point's
   `xs`) is not removed: a default that gives its value by attribute
   keeps it unless the attribute's content says otherwise.
-- `doenet-w0074` (an unnamed component in `<moduleAttributes>`),
-  `doenet-w0075` (a name the module already has as an attribute) and
-  `doenet-e0055` (an attribute naming its own component) are not given;
+- `doenet-w0074` (an unnamed component in `<moduleAttributes>`) is not given;
   an unknown attribute is `cells-unsupported-attribute`, not
   `doenet-e0004`.
 - A module whose copy is in another template (inside a repeat) than its

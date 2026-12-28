@@ -12,17 +12,18 @@
  * which raises them at compile (#2925), so the only warnings returned here are
  * the ones the drawing itself raises.
  *
- * Expected view props of a `chart` element (those marked * are not yet sent
- * by the cells core, which makes some of them only where read; until then
- * each falls back to the JS core's default):
+ * Expected view props of a `chart` element. Those marked * are sent only
+ * where written or used, and each one absent falls back to the JS core's
+ * default:
  * - `chartType`: `bar`, `line`, `scatter`, `pie`, `box`, `histogram`, or null.
- * - `values`*: a chart of bare values' values, numbers (null for none).
+ * - `values`: a chart of bare values' values, numbers (null for none).
  * - `series`*: its `<series>` children, each `{ label, labelHasLatex,
- *   values, x, styleNumber, selectedStyle }`, hidden ones left out.
+ *   values, x, styleNumber, selectedStyle }`, hidden ones left out; `x` is
+ *   absent where none is written.
  * - `categories`: the categories as written (the view sends them split), or
  *   as resolved; positions past them are named by number, as the JS core's.
- * - `aspectRatio`*, `barWidth`*: as resolved by the core.
- * - `width`*: `{ size, isAbsolute }`, as a graph's.
+ * - `aspectRatio`, `barWidth`*: as resolved by the core.
+ * - `width`: `{ size, isAbsolute }`, as a graph's.
  * - `title`*, `xLabel`*, `xLabelHasLatex`*, `yLabel`*, `yLabelHasLatex`*.
  * - `legend`*, `legendPosition`*, `displayValues`*, `markers`*, `layout`*,
  *   `closed`*.
@@ -31,6 +32,8 @@
  * - `selectedStyle`*: the chart's own style, and `sliceStyles`*: a pie's
  *   style for each slice, from the first series' style number on.
  * - `shortDescription`.
+ * - `showBorder`, `displayMode`, `horizontalAlign`: for the renderer's frame,
+ *   not the drawing.
  */
 import type { Translator } from "@doenet/i18n";
 import type { DiagnosticRecord } from "../../diagnostics/types";

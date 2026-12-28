@@ -503,6 +503,10 @@ reference-no-referent = Viittaukselle ei löytynyt kohdetta: `{ $reference }`
 
 reference-multiple-referents = Viittaukselle löytyi useita kohteita: `{ $reference }`
 
+reference-names-nothing = Viittaukselle ei löytynyt kohdetta: `{ $reference }`
+
+reference-names-several = Viittaukselle löytyi useita kohteita: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Virheellinen muoto komponentin `<{ $componentType }>` attribuutille { $attribute }.

@@ -459,6 +459,10 @@ reference-no-referent = Aka uñtawitaki janiwa kunasa jikitkiti: `{ $reference }
 
 reference-multiple-referents = Aka uñtawitaki waljawa jikitawa: `{ $reference }`
 
+reference-names-nothing = Aka uñtawitaki janiwa kunasa jikitkiti: `{ $reference }`
+
+reference-names-several = Aka uñtawitaki waljawa jikitawa: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ukana { $attribute } chimputakix jan aski uñnaqa.

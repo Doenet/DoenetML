@@ -554,6 +554,10 @@ reference-no-referent = Gins de rèferent trovâ por la rèference : `{ $referen
 
 reference-multiple-referents = Plusiors rèferents trovâs por la rèference : `{ $reference }`
 
+reference-names-nothing = Gins de rèferent trovâ por la rèference : `{ $reference }`
+
+reference-names-several = Plusiors rèferents trovâs por la rèference : `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format pas valablo por l'atribut { $attribute } de `<{ $componentType }>`.

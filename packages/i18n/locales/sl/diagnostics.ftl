@@ -516,6 +516,10 @@ reference-no-referent = Za sklic ni najdenega predmeta: `{ $reference }`
 
 reference-multiple-referents = Za sklic je najdenih več predmetov: `{ $reference }`
 
+reference-names-nothing = Za sklic ni najdenega predmeta: `{ $reference }`
+
+reference-names-several = Za sklic je najdenih več predmetov: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Neveljavna oblika atributa { $attribute } pri `<{ $componentType }>`.

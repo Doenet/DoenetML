@@ -1,17 +1,22 @@
 //! The DoenetML of an element's children, written back from the source
-//! (`<displayDoenetML>`, ADR 0119): what the current core slices from the
-//! source as written, made here from the normalized DAST, which keeps no
-//! positions.
+//! (`<displayDoenetML>`, ADR 0119): the slice of the source it was written
+//! as, as the current core's, or, where that isn't at hand
+//! ([`Dast::content_source`](crate::dast::Dast)), made here from the
+//! normalized DAST.
 
 use crate::compile::*;
 
 impl SourceReader<'_> {
-    /// The DoenetML of `nodes` as the current core's
-    /// `requestComponentDoenetML` shows an element's children: each
-    /// written back ([`Self::write_doenetml`]), a leading line break and a
+    /// The DoenetML of element `n`'s children as the current core's
+    /// `requestComponentDoenetML` shows it: as written, or each written
+    /// back ([`Self::write_doenetml`]), a leading line break and a
     /// trailing one (with the spaces after it) dropped, and the indent
     /// every line after the first shares taken off every line.
-    pub(in crate::compile) fn children_doenetml(&self, nodes: &[NodeId]) -> String {
+    pub(in crate::compile) fn children_doenetml(&self, n: NodeId) -> String {
+        if let Some(source) = self.dast.content_source(n) {
+            return dedent(source);
+        }
+        let nodes = self.dast.children(n);
         let mut text = String::new();
         for &n in nodes {
             self.write_doenetml(n, &mut text);

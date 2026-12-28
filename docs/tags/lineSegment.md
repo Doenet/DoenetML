@@ -811,15 +811,6 @@ steps:
               - { ref: "$l.endpoints[1]", value: "((q+8)/2,0)" }
               - { ref: "$l.endpoints[2]", value: "((12-q)/2,0)" }
               - { ref: $a, value: "(q+8)/2" }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "a midpoint written over an end that isn't a number doesn't move the segment"
-        fails:
-            - "after step 2 (typeMath): $l.midpoint is"
-            - "after step 2 (typeMath): $l.endpoints[1] is"
-            - "after step 2 (typeMath): $l.endpoints[2] is"
-            - "after step 2 (typeMath): $a is"
 ```
 
 ```yaml case

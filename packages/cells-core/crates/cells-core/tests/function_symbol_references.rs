@@ -74,4 +74,12 @@ fn a_set_converted_and_a_matrix_read_their_text_with_function_references() {
     );
     assert_eq!(text, "[[x²(2)]]");
     assert!(codes.is_empty(), "{codes:?}");
+    let (text, codes) = shown(
+        &format!(
+            r#"{F}<matrix name="m" numRows="1" referencesAreFunctionSymbols="$f">$f(2)</matrix>"#
+        ),
+        "m",
+    );
+    assert_eq!(text, "[[x²(2)]]");
+    assert!(codes.is_empty(), "{codes:?}");
 }

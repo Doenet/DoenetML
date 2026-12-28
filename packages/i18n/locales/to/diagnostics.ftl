@@ -451,6 +451,10 @@ reference-no-referent = Naʻe ʻikai maʻu ha meʻa ʻoku tuhu ki ai ʻa e fakas
 
 reference-multiple-referents = Naʻe maʻu ha meʻa lahi ʻoku tuhu ki ai ʻa e fakasino: `{ $reference }`
 
+reference-names-nothing = Naʻe ʻikai maʻu ha meʻa ʻoku tuhu ki ai ʻa e fakasino: `{ $reference }`
+
+reference-names-several = Naʻe maʻu ha meʻa lahi ʻoku tuhu ki ai ʻa e fakasino: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fakafuofua taʻetotonu ʻo e ʻatilipiuti { $attribute } ʻo e `<{ $componentType }>`.

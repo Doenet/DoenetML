@@ -518,6 +518,10 @@ reference-no-referent = ای ارجاع ره هیچ مرجع پیدا نوبوس
 
 reference-multiple-referents = ای ارجاع ره ایتا مرجع ویشتر پیدا بوبو: `{ $reference }`
 
+reference-names-nothing = ای ارجاع ره هیچ مرجع پیدا نوبوسته: `{ $reference }`
+
+reference-names-several = ای ارجاع ره ایتا مرجع ویشتر پیدا بوبو: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` مئن { $attribute } ویژگی ره قالب نامعتبر ایسه.

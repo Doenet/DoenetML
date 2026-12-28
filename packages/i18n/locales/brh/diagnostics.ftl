@@ -519,6 +519,10 @@ reference-no-referent = ریفرنس `{ $reference }` کے ہچ مرجع موج�
 
 reference-multiple-referents = ریفرنس `{ $reference }` کے چند مرجع خفتا
 
+reference-names-nothing = ریفرنس `{ $reference }` کے ہچ مرجع موجود اف
+
+reference-names-several = ریفرنس `{ $reference }` کے چند مرجع خفتا
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` نا { $attribute } ایٹریبیوٹ نا فارمیٹ غلط اے۔

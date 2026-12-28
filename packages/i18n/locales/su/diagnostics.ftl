@@ -442,6 +442,10 @@ reference-no-referent = Teu kapanggih nu ditunjuk ku rujukan: `{ $reference }`
 
 reference-multiple-referents = Kapanggih leuwih ti hiji nu ditunjuk ku rujukan: `{ $reference }`
 
+reference-names-nothing = Teu kapanggih nu ditunjuk ku rujukan: `{ $reference }`
+
+reference-names-several = Kapanggih leuwih ti hiji nu ditunjuk ku rujukan: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } tina `<{ $componentType }>` teu bener.

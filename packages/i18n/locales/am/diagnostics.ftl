@@ -436,6 +436,10 @@ reference-no-referent = ለማጣቀሻው ዒላማ አልተገኘም፦ `{ $r
 
 reference-multiple-referents = ለማጣቀሻው በርካታ ዒላማዎች ተገኝተዋል፦ `{ $reference }`
 
+reference-names-nothing = ለማጣቀሻው ዒላማ አልተገኘም፦ `{ $reference }`
+
+reference-names-several = ለማጣቀሻው በርካታ ዒላማዎች ተገኝተዋል፦ `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = የ`<{ $componentType }>` ባሕርይ { $attribute } ቅርጸት ልክ አይደለም።

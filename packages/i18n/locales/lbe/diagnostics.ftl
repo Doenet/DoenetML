@@ -519,6 +519,10 @@ reference-no-referent = `{ $reference }` тӀисса ссылкалун кӀа�
 
 reference-multiple-referents = `{ $reference }` тӀисса ссылкалун чӀярусса кӀанттурду лявкъунни
 
+reference-names-nothing = `{ $reference }` тӀисса ссылкалун кӀану лявкъуну дакъар
+
+reference-names-several = `{ $reference }` тӀисса ссылкалун чӀярусса кӀанттурду лявкъунни
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` тӀисса кӀанттул { $attribute } тӀисса атрибутрал формат къатӀайлассар.

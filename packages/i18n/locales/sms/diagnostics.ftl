@@ -523,6 +523,10 @@ reference-no-referent = Ij kaunnâm vuäǯǯtõõzz uʹvddi: `{ $reference }`
 
 reference-multiple-referents = Kaunneʹšše määŋg vuäǯǯtõõzz uʹvddi: `{ $reference }`
 
+reference-names-nothing = Ij kaunnâm vuäǯǯtõõzz uʹvddi: `{ $reference }`
+
+reference-names-several = Kaunneʹšše määŋg vuäǯǯtõõzz uʹvddi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Kuõskteʹmes hämm attribuutte { $attribute } tän ool: `<{ $componentType }>`.

@@ -9,6 +9,18 @@ use crate::fmath;
 /// entry at a place (0-based) of a list.
 pub(crate) type Operand = (CompIdx, Option<u32>);
 
+/// Whose display settings a component shows by, an index that cells give
+/// choosing among several ([`ComponentTable::settings_by_cell`]).
+#[derive(Debug, Clone)]
+pub struct ChosenSettings {
+    /// What is added to the index's cells.
+    pub base: i64,
+    /// The index's cells, summed; with `true`, subtracted.
+    pub index: Vec<(CellIdx, bool)>,
+    /// What the index names at 1, 2 and so on.
+    pub of: Vec<Option<CompIdx>>,
+}
+
 /// The component table as parallel arrays indexed by [`CompIdx`]. Props are
 /// implicit: component `c` of type `k` owns `prop_cells[prop_base[c] + i]` for
 /// each `i` in `k.prop_defs()`, then two per point of its list, up to
@@ -99,6 +111,14 @@ pub struct ComponentTable {
     /// is added to the index, and its cell: it shows by the settings of
     /// the entry there now (LISTS-1.4, #3810).
     pub entry_by_cell: crate::fx::HashMap<CompIdx, (CompIdx, i64, CellIdx)>,
+    /// Each component showing whichever of several an index cells give
+    /// names (`<math>$r[$i]</math>` of a repeat): it shows by the settings
+    /// of the one there now (VALUES-2.1).
+    pub settings_by_cell: crate::fx::HashMap<CompIdx, ChosenSettings>,
+    /// Each stand-in for whichever component index cells give an `extend`
+    /// names (`<point extend="$r[$i].A"/>`): a reference to the one there
+    /// now ([`Document::referent`]).
+    pub chosen: crate::fx::HashMap<CompIdx, ChosenSettings>,
     /// Each `$ref` child that names its referent's own value by a prop
     /// (`$P.coords`), shown as the referent is: a value, drawn though the
     /// referent is hidden (#3944).
@@ -121,6 +141,15 @@ pub struct ComponentTable {
     /// The cells of the style overrides a component writes as a reference,
     /// by the key's position in `style::OVERRIDES` (#3010).
     pub style_cells: crate::fx::HashMap<(CompIdx, u8), CellIdx>,
+    /// The cells of the values a `<styleDefinition>` or `<stylePalette>`
+    /// writes as a reference, by its node and setting
+    /// (`style::setting_key`), which the scopes' tables are made of (#4203).
+    pub(crate) scope_style_cells: std::collections::BTreeMap<(NodeId, u8), CellIdx>,
+    /// Each `<styleDefinition>` or `<stylePalette>` a repeat, a case or an
+    /// option puts in its scope (`StyleTables::placed`), by its node, with
+    /// the `active` cells of the cases it is in: it is there while they
+    /// are all 1 (#4195).
+    pub(crate) placed_styles: Vec<(NodeId, Vec<CellIdx>)>,
 }
 
 impl ComponentTable {
@@ -258,14 +287,14 @@ impl ComponentTable {
     /// reaches (an iterate's tuple) is not rendered.
     /// The third: drawn in text as its value
     /// ([`Flags::value_in_text`](crate::components::Flags)): a function or
-    /// a line outside a graph.
+    /// a line outside a graph, or in math notation.
     pub fn placement(&self, root: CompIdx) -> (Vec<bool>, Vec<bool>, Vec<bool>) {
         use crate::components::Renders;
         let n = self.component_type.len();
         let (mut rendered, mut in_sticky) = (vec![false; n], vec![false; n]);
         let mut as_value = vec![false; n];
-        let mut stack = vec![(root, false, false)];
-        while let Some((c, in_graph, sticky)) = stack.pop() {
+        let mut stack = vec![(root, false, false, false)];
+        while let Some((c, in_graph, notation, sticky)) = stack.pop() {
             let ty = self.component_type[c.index()];
             match ty.renders() {
                 // One the view reads for its parent: placed, its parts not,
@@ -283,18 +312,20 @@ impl ComponentTable {
                 _ => {}
             }
             rendered[c.index()] = true;
-            as_value[c.index()] = !in_graph && ty.def().flags.value_in_text;
+            as_value[c.index()] = (!in_graph || notation) && ty.def().flags.value_in_text;
             in_sticky[c.index()] = sticky;
             // Its children are parts it draws.
             if ty.renders() == Renders::InGraphAlone {
                 continue;
             }
-            let in_graph = in_graph || ty.graph_bounds().is_some() || ty.is_notation();
+            // Math notation holds what a graph draws, by its value.
+            let notation = notation || ty.is_notation();
+            let in_graph = in_graph || ty.graph_bounds().is_some() || notation;
             let sticky = sticky || ty.is_sticky_group();
             let start = self.child_start[c.index()] as usize;
             for e in &self.child_list[start..start + self.child_count[c.index()] as usize] {
                 if let Some(k) = e.as_comp() {
-                    stack.push((k, in_graph, sticky));
+                    stack.push((k, in_graph, notation, sticky));
                 }
             }
         }
@@ -337,6 +368,12 @@ impl ComponentTable {
             + self.entry_of.capacity() * 12
             + self.row_of_entry.capacity() * 12
             + self.entry_by_cell.capacity() * 24
+            + self.settings_by_cell.capacity() * 64
+            + self
+                .settings_by_cell
+                .values()
+                .map(|s| s.of.capacity() * 8 + s.index.capacity() * 8)
+                .sum::<usize>()
             + self.shown_as_value.capacity() * 4
             + self.response_digits.capacity() * 8
             + self.ref_node.capacity() * 8
@@ -645,23 +682,6 @@ impl Built {
         part.or_else(|| self.prop_slots(comp, "draggable").map(|_| "draggable"))
     }
 
-    /// Whether `comp`'s drag flag for a request on its prop `prop`
-    /// ([`drag_flag`](Self::drag_flag)) is false now, so the core API
-    /// refuses the request (ADR 0120, #3369).
-    /// A value drawn at its anchor has its `draggable` as an echo, planned
-    /// where read or given by a value ([`echo_cell`](Self::echo_cell)).
-    pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
-        match self
-            .drag_flag(comp, prop, item, alone)
-            .and_then(|flag| self.prop_cells(comp, flag))
-        {
-            Some(cells) => cells.iter().any(|c| self.cells[c.index()] == 0.0),
-            None => self
-                .echo_cell(comp, "draggable")
-                .is_some_and(|c| self.cells[c.index()] == 0.0),
-        }
-    }
-
     /// Whether a consumer may request prop `prop` of `comp`, unless a hold
     /// refuses it ([`is_held`](Self::is_held)): it has cells, its
     /// component's definition marks each one interactive, and none is a
@@ -730,6 +750,25 @@ impl Document {
         held(expr).or_else(|| held(self.component_type(c).prop_index("written")?))
     }
 
+    /// The cell of the `text` component `c` draws in place of the one text
+    /// written in it, where a change can be written to it
+    /// ([`Flags::text_drawn`](crate::components::Flags::text_drawn)).
+    pub(crate) fn drawn_text(&self, c: CompIdx) -> Option<CellIdx> {
+        let ty = self.component_type(c);
+        if !ty.def().flags.text_drawn {
+            return None;
+        }
+        let mut children = self.children(c);
+        if !matches!(
+            (children.next(), children.next()),
+            (Some(Child::Text(_)), None)
+        ) {
+            return None;
+        }
+        let cell = *self.comp_cells(c).get(ty.prop_index("text")?)?;
+        self.is_essential(cell).then_some(cell)
+    }
+
     /// The text a component shows, as the current core's `text` state
     /// variable reads it: text children and inline values, through the
     /// active case of a reactive choice only.
@@ -739,7 +778,41 @@ impl Document {
         out
     }
 
+    /// Whether `c` is a list of components made from a name the cases of a
+    /// conditional declare, none of them shown: one blank (LISTS-1.8,
+    /// #3840).
+    pub(crate) fn lists_no_case(&self, c: CompIdx) -> bool {
+        use crate::components::Role;
+        let mut items = self.component_children(c);
+        let (true, Some(choice), None) = (
+            self.component_type(c).plays(Role::ItemList),
+            items.next(),
+            items.next(),
+        ) else {
+            return false;
+        };
+        let mut cases = self.component_children(choice).peekable();
+        cases.peek().is_some()
+            && cases.all(|case| {
+                let ty = self.component_type(case);
+                let mut held = self.component_children(case);
+                ty.plays(Role::Case)
+                    && held
+                        .next()
+                        .is_some_and(|k| self.component_type(k).plays(Role::ItemList))
+                    && held.next().is_none()
+                    && ty
+                        .gate_prop()
+                        .and_then(|active| self.comp_cells(case).get(active))
+                        .is_some_and(|cell| self.cells[cell.index()] != 1.0)
+            })
+    }
+
     fn push_text(&self, c: CompIdx, out: &mut String) {
+        if self.extends_none(c) {
+            out.push('＿');
+            return;
+        }
         let cells = self.comp_cells(c);
         let value = |pi: usize| cells.get(pi).map(|cell| self.cells[cell.index()]);
         let ty = self.component_type(c);
@@ -753,8 +826,8 @@ impl Document {
             return;
         }
         // A `<sort>` or `<shuffle>` of components (LISTS-2.5) shows them
-        // in its order (`componentOrder`, after its entries): content one
-        // after another, objects separated by commas.
+        // in its order (`componentOrder`, after its entries): separated by
+        // commas unless one is a block.
         if ty
             .prop_index("inOrderOfComponents")
             .and_then(value)
@@ -792,16 +865,14 @@ impl Document {
             let n = kids.len();
             let start = ty.prop_defs().len() + n;
             let order = cells.get(start..start + n).unwrap_or(&[]);
+            // A block among them turns the commas off (LISTS-2.1).
+            let block = kids.iter().any(|&k| self.shows_block(k));
             for (i, cell) in order.iter().enumerate() {
                 let at = self.cells[cell.index()];
                 let Some(&k) = (at >= 1.0).then(|| kids.get(at as usize - 1)).flatten() else {
                     continue;
                 };
-                let content = self
-                    .component_type(k)
-                    .typing()
-                    .is_some_and(|t| t.kind == crate::components::types::TypeKind::Content);
-                if i > 0 && !content {
+                if i > 0 && !block {
                     out.push_str(", ");
                 }
                 self.push_text(k, out);
@@ -841,6 +912,13 @@ impl Document {
                 .collect();
             let mut first = true;
             for (k, entry) in entries.chunks(shape.width().max(1)).take(live).enumerate() {
+                // A hidden entry is skipped, whatever hides it (LISTS-1.5).
+                if rows
+                    .get(k)
+                    .is_some_and(|&row| crate::view::read::hides(self, row))
+                {
+                    continue;
+                }
                 let cell = entry[0];
                 let v = self.cells[cell.index()];
                 let display = || self.display_settings(rows.get(k).copied().unwrap_or(c)).0;
@@ -861,21 +939,13 @@ impl Document {
                     }
                     EntryKind::Text => out.push_str(&self.text_value(cell)),
                     EntryKind::Boolean => out.push_str(boolean_text(v)),
-                    // A sort's point, each coordinate as its cell holds it.
                     // A point that is one math (#4070) is that math.
                     EntryKind::Point
                         if entry.get(1).is_some_and(|y| {
                             crate::program::is_whole(v, self.cells[y.index()])
                         }) =>
                     {
-                        out.push_str(&self.held_text(entry[0]));
-                    }
-                    EntryKind::Point if shape.own.is_some() && entry.len() == 2 => {
-                        out.push_str(&format!(
-                            "({}, {})",
-                            self.held_text(entry[0]),
-                            self.held_text(entry[1])
-                        ));
+                        out.push_str(&self.held_display_text(cell, &display()));
                     }
                     EntryKind::Point => {
                         let y = entry.get(1).map_or(f64::NAN, |&c| self.shown_value(c));
@@ -885,13 +955,16 @@ impl Document {
                         if crate::program::is_missing(v) && crate::program::is_missing(y) {
                             out.push_str(BLANK);
                         } else {
-                            // A coordinate that is no number shows its math
-                            // (ADR 0139), as the point itself does.
-                            let shown = |x: f64| match crate::program::symbolic_handle(x) {
-                                Some(h) => self.math.engine.text(crate::sym::Handle::new(h)),
-                                None => format_number(x),
+                            // Rounded as the point itself is (ADR 0107), a
+                            // coordinate that is no number as its math
+                            // (ADR 0139).
+                            let display = display();
+                            let shown = |cell: Option<&CellIdx>| match cell {
+                                Some(&cell) => self.held_display_text(cell, &display),
+                                None => format_number(f64::NAN),
                             };
-                            out.push_str(&format!("({}, {})", shown(v), shown(y)));
+                            let (x, y) = (shown(entry.first()), shown(entry.get(1)));
+                            out.push_str(&format!("({x}, {y})"));
                         }
                     }
                 }
@@ -907,7 +980,8 @@ impl Document {
             self.push_items_text(c, ty, out);
             return;
         }
-        let shown = |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value(cell));
+        let shown =
+            |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value_of(c, cell));
         match ty.text_kind() {
             // One whose text the load doesn't keep (an atom's, drawn from its
             // LaTeX) shows that: its text is none there, not empty.
@@ -949,12 +1023,7 @@ impl Document {
                     && let Some(&h) = cells.get(pi).and_then(|cell| self.sym.exact.get(cell)) =>
             {
                 let (display, _) = self.display_settings(c);
-                out.push_str(
-                    &self
-                        .math
-                        .engine
-                        .display_text(crate::sym::Handle::new(h), &display),
-                );
+                out.push_str(&self.math.engine.display_text(h.typed(), &display));
             }
             Some(TextKind::Math(expr, pi)) if self.has_display_settings(c) => {
                 let (display, _) = self.display_settings(c);
@@ -1034,8 +1103,11 @@ impl Document {
                         None => format_number(f64::NAN),
                     })
                     .collect();
+                // In angle brackets where a vector says so (#3428).
+                let angled = self.component_type(c).angle_position().and_then(value) == Some(1.0);
                 match &entries[..] {
                     [one] => out.push_str(one),
+                    _ if angled => out.push_str(&format!("⟨{}⟩", entries.join(", "))),
                     _ => out.push_str(&format!("({})", entries.join(", "))),
                 }
             }
@@ -1081,12 +1153,15 @@ impl Document {
                     .prop_index("hide")
                     .and_then(value)
                     .is_some_and(|h| h != 0.0 && !h.is_nan()) => {}
-            // `<group displayWithCommas>`: its children are a list (LISTS-1.1), as the
-            // bridge draws it.
-            None if matches!(ty.structure_kind(), Some(StructureKind::Transparent { .. }))
+            // `<group displayWithCommas>`, or a list of components: its
+            // children are a list (LISTS-1.1), as the bridge draws it.
+            None if (matches!(ty.structure_kind(), Some(StructureKind::Transparent { .. }))
+                || ty.plays(crate::components::Role::ItemList))
                 && self
                     .attr_through(c, "asList")
-                    .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false")) =>
+                    .map_or(ty.plays(crate::components::Role::ItemList), |t| {
+                        !t.trim().eq_ignore_ascii_case("false")
+                    }) =>
             {
                 self.push_group_list_text(c, out)
             }
@@ -1136,8 +1211,8 @@ impl Document {
 
     /// The text of list-like `c` (`lists_items`): each item's text, its
     /// whitespace around it dropped, an empty one skipped, separated by
-    /// commas unless `asList="false"` or an item holds a block (a
-    /// container that is no structure, a `<p>` in an iteration).
+    /// commas unless `asList="false"` or an item holds a block (a `<p>` in
+    /// an iteration).
     fn push_items_text(&self, c: CompIdx, ty: ComponentType, out: &mut String) {
         let per_scope = matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }));
         let children: Vec<Child<'_>> = self.children(c).collect();
@@ -1156,10 +1231,14 @@ impl Document {
                 Child::Text(t) => (t.to_string(), None),
                 Child::Component(k) if self.never_rendered(k) => continue,
                 // A hidden item is skipped (LISTS-1.1, ADR 0071).
-                Child::Component(k) if self.hidden_value(k) => continue,
+                Child::Component(k)
+                    if self.hidden_value(k)
+                        || ty.lists_iterations_points() && crate::view::read::hides(self, k) =>
+                {
+                    continue;
+                }
                 Child::Component(k) => {
-                    let kt = self.component_type(k);
-                    block |= kt.container() && kt.structure_kind().is_none();
+                    block |= self.shows_block(k);
                     let scope = per_scope.then(|| self.components.scope[k.index()]);
                     (self.rendered_text(k), scope)
                 }
@@ -1189,33 +1268,23 @@ impl Document {
             _ if block => "",
             _ => ", ",
         };
-        let mut first = true;
-        for item in items.iter().map(|i| i.trim()).filter(|i| !i.is_empty()) {
-            if !first {
-                out.push_str(separator);
-            }
-            out.push_str(item);
-            first = false;
-        }
+        crate::program::texts::join_items(items.iter().map(String::as_str), separator, out);
     }
 
-    /// The text of a container that lists its children (`<group displayWithCommas>`),
-    /// as the current core joins a composite's replacements: each text
-    /// child and each component one part, a blank one (whitespace, or a
-    /// component that shows nothing) no item; with more than one item and
-    /// no block among them, a comma between each two items, in place of
-    /// the blanks between them, and an item a comma follows loses its
-    /// trailing whitespace. The whitespace before the first item and after
-    /// the last stays.
+    /// The text of a container that lists its children (`<group
+    /// displayWithCommas>`): each text child and each component one part of
+    /// [`join_listed`](crate::program::texts::join_listed); with a block
+    /// among them, one after the other.
     fn push_group_list_text(&self, c: CompIdx, out: &mut String) {
-        let mut parts: Vec<(String, bool)> = Vec::new();
+        if self.lists_no_case(c) {
+            out.push_str(BLANK);
+            return;
+        }
+        let mut parts: Vec<String> = Vec::new();
         let mut block = false;
         for ch in self.children(c) {
-            let text = match ch {
-                Child::Text(t) => {
-                    parts.push((t.to_string(), false));
-                    continue;
-                }
+            parts.push(match ch {
+                Child::Text(t) => t.to_string(),
                 Child::Component(k)
                     if self.never_rendered(k)
                         || self.hidden_value(k)
@@ -1224,64 +1293,49 @@ impl Document {
                     String::new()
                 }
                 Child::Component(k) => {
-                    let kt = self.component_type(k);
                     let text = self.rendered_text(k);
-                    block |=
-                        kt.container() && kt.structure_kind().is_none() && !text.trim().is_empty();
+                    block |= !text.trim().is_empty() && self.shows_block(k);
                     text
                 }
-            };
-            parts.push((text, true));
+            });
         }
-        let blank = |p: &(String, bool)| p.0.trim().is_empty();
-        let n_items = parts.iter().filter(|p| !blank(p)).count();
-        if block || n_items < 2 {
-            for (text, _) in parts {
+        if block {
+            for text in parts {
                 out.push_str(&text);
             }
             return;
         }
-        // Between the first item and the last, a blank text child goes (a
-        // comma takes its place); a blank component stays, empty.
-        let first = parts.iter().position(|p| !blank(p)).unwrap_or(0);
-        let last = parts.iter().rposition(|p| !blank(p)).unwrap_or(0);
-        let parts: Vec<String> = parts
-            .into_iter()
-            .enumerate()
-            .filter_map(|(i, (text, component))| {
-                let is_blank = text.trim().is_empty();
-                match () {
-                    _ if i <= first || i >= last => Some(text),
-                    _ if !is_blank => Some(text),
-                    _ if component => Some(String::new()),
-                    _ => None,
+        crate::program::texts::join_listed(&parts, out);
+    }
+
+    /// Whether item `c` of a list is a block, or a composite that shows
+    /// one: a repeat, a group or a chosen case in it (LISTS-2.1).
+    fn shows_block(&self, c: CompIdx) -> bool {
+        let ty = self.component_type(c);
+        if ty.structure_kind().is_none() && !ty.plays(crate::components::Role::ItemList) {
+            return ty.is_block();
+        }
+        ty.gate_prop()
+            .and_then(|active| self.comp_cells(c).get(active))
+            .is_none_or(|cell| self.cells[cell.index()] == 1.0)
+            && self.children(c).any(|ch| match ch {
+                Child::Component(k) => {
+                    !self.never_rendered(k)
+                        && !self.hidden_value(k)
+                        && self.revealed(k) == crate::document::Revealed::Shown
+                        && self.shows_block(k)
                 }
+                Child::Text(_) => false,
             })
-            .collect();
-        let blanks: Vec<bool> = parts.iter().map(|p| p.trim().is_empty()).collect();
-        // A comma in front of every item with an item before it.
-        let mut comma_before = vec![false; parts.len()];
-        let mut item_at_or_after = false;
-        for i in (0..parts.len()).rev() {
-            item_at_or_after |= !blanks[i];
-            comma_before[i] = i > 0 && !blanks[i - 1] && item_at_or_after;
-        }
-        for (i, part) in parts.iter().enumerate() {
-            if comma_before[i] {
-                out.push_str(", ");
-            }
-            if comma_before.get(i + 1).copied().unwrap_or(false) {
-                out.push_str(part.trim_end());
-            } else {
-                out.push_str(part);
-            }
-        }
     }
 
     fn push_children_text(&self, c: CompIdx, out: &mut String) {
         for ch in self.children(c) {
             match ch {
-                Child::Text(t) => out.push_str(t),
+                Child::Text(t) => {
+                    let drawn = self.drawn_text(c).map(|k| self.cells[k.index()]);
+                    out.push_str(drawn.and_then(|id| self.text_of(id)).unwrap_or(t));
+                }
                 // A step a cascade holds back, or a message it does not
                 // show, is not in the text (ADR 0062).
                 Child::Component(k) if self.revealed(k) != crate::document::Revealed::Shown => {}

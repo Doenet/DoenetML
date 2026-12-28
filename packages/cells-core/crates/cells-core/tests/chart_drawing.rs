@@ -102,3 +102,16 @@ fn a_chart_of_a_type_sends_its_frame() {
     assert_eq!(c["displayMode"], json!("inline"));
     assert_eq!(c["horizontalAlign"], json!("center"));
 }
+
+/// A chart's last `<title>`, hidden on its own account, is drawn as no
+/// title, as the current core's `title` (`hiddenIgnoreParent`); one shown
+/// by a condition follows it.
+#[test]
+fn a_chart_draws_no_hidden_title() {
+    let c = sent(r#"<chart type="bar" decorative><title hide>Not this</title>4 9</chart>"#);
+    assert_eq!(c.get("title"), None, "{c}");
+    let c = sent(
+        r#"<boolean name="b">false</boolean><chart type="bar" decorative><title hide="$b">Shown</title>4 9</chart>"#,
+    );
+    assert_eq!(c["title"], json!("Shown"));
+}

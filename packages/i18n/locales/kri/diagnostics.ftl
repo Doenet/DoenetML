@@ -474,6 +474,10 @@ reference-no-referent = Wi nɔ si wetin dis rɛfrɛns de pɔynt to: `{ $referenc
 
 reference-multiple-referents = Wi si bɔku tin we dis rɛfrɛns kin de pɔynt to: `{ $reference }`
 
+reference-names-nothing = Wi nɔ si wetin dis rɛfrɛns de pɔynt to: `{ $reference }`
+
+reference-names-several = Wi si bɔku tin we dis rɛfrɛns kin de pɔynt to: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Di fɔmat pan di attribute { $attribute } pan `<{ $componentType }>` nɔ kɔrɛkt.

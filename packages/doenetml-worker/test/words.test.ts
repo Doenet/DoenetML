@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import type { LocaleData } from "@doenet/i18n";
+import { formatDecimalString, type LocaleData } from "@doenet/i18n";
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import {
     NAME,
@@ -87,6 +87,24 @@ describe("the words of the document's language", () => {
         const { root } = await load(SECTIONS, localeData("en"));
         expect(texts(root)).toEqual(["Section 1", "Example 1", "Problem 2"]);
         expect(labels(root)).toEqual(["Section", "Example", "Problem"]);
+    });
+
+    it("group an intComma's digits as JavaScript does (#3005)", async () => {
+        const values = ["25236501.35", "-1234.50", "007", "-123456789 m"];
+        const source = values
+            .map((v) => `<text><intComma>${v}</intComma></text>`)
+            .join("");
+        const locales = ["en", "en-IN", "es", "hi", "sv", "ar", "pl", "gsw"];
+        for (const locale of locales) {
+            const { root } = await load(source, { locale, resources: {} });
+            const shown = values.map((v) => {
+                const number = /^-?\d+(?:\.\d+)?/.exec(v)![0];
+                return (
+                    formatDecimalString(locale, number) + v.slice(number.length)
+                );
+            });
+            expect(texts(root), locale).toEqual(shown);
+        }
     });
 
     it("follow the host's locale: the titles and the headings", async () => {

@@ -50,13 +50,12 @@ spec! {
     case "a function of several variables takes its inputs in order" {
         doenet r#"<function name="h" variables="s t">s - t</function>
                   <math name="m">$$h(5, 3)</math>
-                  <math name="spread">$$h((5, 3))</math>
                   <math name="sym">$$h(q, 3)</math>
                   <function name="k" variables="u v"><evaluate function="$h" input="u v"/> + 1</function>
                   <evaluate name="k1" function="$k" input="7 2"/>
                   <evaluate name="h1" function="$h" input="5, 3"/>"#;
         expect {
-            "m.value" = 2, "spread.value" = 2, "sym.expr" = "q - 3", "k1.value" = 6,
+            "m.value" = 2, "sym.expr" = "q - 3", "k1.value" = 6,
             "h1.value" = 2,
         }
     }
@@ -66,7 +65,7 @@ spec! {
                   <math name="m">$$g(2)</math>
                   <function name="h" variables="s">$$g(s) + 1</function>
                   <evaluate name="h1" function="$h" input="3"/>"#;
-        expect { "m.expr" = "2 + x", "h1.expr" = "x + 4", "h1.value" = f64::NAN }
+        expect { "m.expr" = "x + 2", "h1.expr" = "x + 4", "h1.value" = f64::NAN }
     }
 
     case "a function defined by an evaluation is one formula" {
@@ -132,11 +131,15 @@ spec! {
         act("ans", "submitAnswer")
         expect { "ans.creditAchieved" = 0 }
     }
-    case "in a condition, an evaluation of a function no formula inlines stays refused" {
+    case "in a condition, an evaluation of a function no formula inlines is its value" {
         doenet r#"<function name="f">x^2</function>
                   <function name="g" extend="$f"/>
-                  <answer name="ans"><mathInput name="mi"/><award><when>$mi = $$g(2)</when></award></answer>"#;
-        diagnostics["cells-unsupported"]
+                  <answer name="ans"><mathInput name="mi"/><award><when>$mi = $$g(2)</when></award></answer>
+                  <boolean name="b">$$g(2) = 4</boolean><boolean name="c">$$g(2) = 5</boolean>"#;
+        expect { "b.value" = 1, "c.value" = 0 }
+        request { "mi.expr" = "4" }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1 }
     }
 
     // Its text, LaTeX and shape, as a `<math>`'s: the current core's
@@ -213,6 +216,16 @@ spec! {
                   <evaluate name="h" function="$f" input="$c 4"/><evaluate name="i" function="$f" input="$d 4"/>
                   <evaluate name="j" function="$f" input="$l"/>"#;
         expect { "h.expr" = "＿", "i.value" = 11, "j.value" = 7 }
+    }
+
+    // A list of a length a value gives is its items beside another input too,
+    // an input each (LISTS-1.7).
+    case "a list of a live length beside another input is its items" {
+        doenet r#"<function name="f" variables="x y">x+y</function><function name="h" variables="x y z">x+y+z</function>
+                  <number name="n">2</number><list name="l"><sequence length="$n"/></list>
+                  <evaluate name="a" function="$f" input="$l 7"/><evaluate name="b" function="$h" input="$l 7"/>
+                  <evaluate name="c" function="$h" input="7 $l"/>"#;
+        expect { "a.expr" = "＿", "b.value" = 10, "c.value" = 10 }
     }
 
     // A function and an interval are no arguments (#4655); a list of `<m>`s

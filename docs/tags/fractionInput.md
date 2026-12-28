@@ -207,19 +207,16 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
             - 'after the load: unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
             - 'after the load: unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
-            - 'after the load: unexpected error cells-banned at "$fr"'
             - "after step 1 (click): p shows"
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
             - 'after step 1 (click): unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
             - 'after step 1 (click): unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
             - 'after step 1 (click): unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
-            - 'after step 1 (click): unexpected error cells-banned at "$fr"'
             - "after step 2 (click): p shows"
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
             - 'after step 2 (click): unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
             - 'after step 2 (click): unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
             - 'after step 2 (click): unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
-            - 'after step 2 (click): unexpected error cells-banned at "$fr"'
 ```
 
 ```yaml case

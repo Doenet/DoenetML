@@ -473,6 +473,10 @@ reference-no-referent = Tihariho ekishangirwe aha kyoreka: `{ $reference }`
 
 reference-multiple-referents = Ebintu bingi bishangirwe aha kyoreka: `{ $reference }`
 
+reference-names-nothing = Tihariho ekishangirwe aha kyoreka: `{ $reference }`
+
+reference-names-several = Ebintu bingi bishangirwe aha kyoreka: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Enshoneka etari yo y'ekiranga { $attribute } kya `<{ $componentType }>`.

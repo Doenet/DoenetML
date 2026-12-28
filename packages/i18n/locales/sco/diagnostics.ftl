@@ -516,6 +516,10 @@ reference-no-referent = Nae referent fund for the reference: `{ $reference }`
 
 reference-multiple-referents = Mony referents fund for the reference: `{ $reference }`
 
+reference-names-nothing = Nae referent fund for the reference: `{ $reference }`
+
+reference-names-several = Mony referents fund for the reference: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = The format for the attribute { $attribute } o `<{ $componentType }>` isna valid.

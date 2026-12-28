@@ -84,9 +84,12 @@ in document order, each to the previous one's result, and
   for a document's draggable points). A vector's `draggable`,
   `headDraggable` and `tailDraggable` move to ADR 0070's rule, the ends'
   flags following the vector's unless given.
+- A list of points of a live length named whole (an `<intersection>`,
+  amended 2026-12-25) is a target for each point it holds, the nearest one
+  winning; one point of a list or of a shape (`$i[2]`, `$s.vertices[2]`) is
+  that point.
 - Not done: a constraint's targets written as elements
-  (`<attractTo><point>(1,-7)</point></attractTo>`, `<intersection>`
-  children), a repeat's components as targets, `<constraintUnion>` and
+  (`<attractTo><point>(1,-7)</point></attractTo>`), a repeat's components as targets, `<constraintUnion>` and
   `<attractToConstraint>`, a curve that is no function as a target, and
   three coordinates. A bare extend of a constrained point shares the
   referent's constrained value, where the current core constrains the copy
@@ -125,6 +128,6 @@ never made, so a name on one was refused as an attribute nothing reads
   reference reads them and does not write them.
 - **Not done:** a name on the other constraints (`<constrainTo>`,
   `<constrainToGrid>`, ...), whose reference pages read none of their
-  props, and on an attraction inside a `<constraints>` group, a
+  props, and on an attraction inside a
   `<conditionalContent>`, or another constraint. Each is still refused as
   an attribute nothing reads.

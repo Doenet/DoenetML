@@ -161,8 +161,8 @@ fn a_site_reports_what_it_causes_and_the_document_does_not() {
             .map(|d| d.code.to_string())
             .collect()
     };
-    assert_eq!(codes(0), ["doenet-w0104"]);
+    assert_eq!(codes(0), ["doenet-e0104"]);
     assert_eq!(codes(1).len(), 1, "{:?}", codes(1));
     assert!(codes(2).is_empty());
-    assert!(doc.diagnostics().iter().all(|d| d.code != "doenet-w0104"));
+    assert!(doc.diagnostics().iter().all(|d| d.code != "doenet-e0104"));
 }

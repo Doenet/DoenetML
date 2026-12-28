@@ -72,6 +72,8 @@ component! {
         completedColorRequiresCredit: by_planner { boolean, derived },
     }
     presentation {
+        // Its heading's depth (aside.depth).
+        level,
         postponeRendering,
         // Whether its heading bar shows its credit rather than its progress.
         completedColorRequiresCredit,
@@ -80,8 +82,6 @@ component! {
         submitLabelNoCorrectness,
     }
     attributes {
-        // Its heading's depth, as written (aside.depth); the view reads it.
-        level: Text,
         // The digits its credit shows where a reference reads it.
         displayDigitsForCreditAchieved: Text,
         includeParentNumber: LiteralFlag,
@@ -98,9 +98,11 @@ component! {
         // (a literal on is refused, the planner's).
         asList: LiteralFlag,
         weight: Value,
-        aggregateScores: LiteralFlag,
+        aggregateScores: OptFlag,
         sectionWideCheckWork: OptFlag,
         maxNumAttempts: Value,
+        // Read by the answers in it (`nearest_attr`, #3221).
+        disableAfterCorrect: LiteralFlag,
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
     }
@@ -152,7 +154,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         sectionNumber: section_number.into(),
         weightWritten: weight_written,
-        aggregateScores: Wire::constant(f64::from(aggregate)),
+        aggregateScores: aggregate,
         showCorrectness: correctness.show.into(),
         colorCorrectness: correctness.color.into(),
         colorCorrectnessWritten: correctness.color_written.into(),

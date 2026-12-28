@@ -8,17 +8,10 @@ use serde_json::Value;
 use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::ValueType;
 
-use super::elements::{Contract, Props, atom_prop_name};
+use super::elements::{Contract, Props, atom_prop_name, props};
 use super::graph::insert_text_style;
-use super::read::{BLANK, Reader, children_of_type, prop_cell};
-use super::values::{embedded_input, format_number_decimals, number_latex};
-
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
-}
+use super::read::{BLANK, Reader, prop_cell};
+use super::values::{embedded_input, md_rows, number_latex};
 
 /// Whether the cell of `c`'s prop `name` holds text (the bridge's
 /// `cell_holds(cell) === "text"`).
@@ -36,7 +29,7 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
     let value = r.num(c, "value");
     let display = r.display(c);
-    let shown = prop_cell(r.doc, c, "value").map_or(value, |cell| r.shown_value(cell));
+    let shown = prop_cell(r.doc, c, "value").map_or(value, |cell| r.doc.shown_value_of(c, cell));
     match r.doc.number_shown_math(c, shown) {
         // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
         // current core holds as math (#3441).
@@ -44,6 +37,55 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
         None if crate::program::is_blank_number(value) => BLANK.into(),
         None => display.number_text(value),
     }
+}
+
+/// Whether number `c` is a reference to a coordinate (`$P.x`,
+/// `$v.head.y`, `$g.vertices[1].x`, each of `$P.xs`): the current core's are maths, so it is
+/// drawn as one, typeset where it is symbolic. A `<number>` an author
+/// writes is a number whatever it reads.
+fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
+    use crate::components::{ComponentType as T, PropType};
+    // An entry of all of them shown whole (`$P.xs`) is a row of the list
+    // made for the reference, which reads the point.
+    let owner_of = |c| doc.components.settings_from.get(&c).copied();
+    let of_list = || {
+        (doc.parent(c))
+            .filter(|&l| doc.written_tag(l).is_none())
+            .and_then(owner_of)
+    };
+    let Some(owner) = owner_of(c).or_else(of_list) else {
+        return false;
+    };
+    let mut root = c;
+    while let Some(r) = doc.referent(root) {
+        root = r;
+    }
+    if doc.written_tag(root) == Some("number") {
+        return false;
+    }
+    let ty = doc.component_type(owner);
+    let Some(cell) = prop_cell(doc, c, "value") else {
+        return false;
+    };
+    // An entry of a math (`$m.x`) is a math too.
+    if doc.is_entry_of_math(c, cell) {
+        return true;
+    }
+    if !ty.is_graphical() {
+        return false;
+    }
+    let of_points = |name: &str| {
+        matches!(
+            ty.prop_type(name),
+            Some(PropType::Is(T::Point | T::Vector) | PropType::ListOf(T::Point))
+        ) && doc
+            .prop_cells(owner, name)
+            .is_some_and(|cells| cells.contains(&cell))
+    };
+    ty.combined_names().any(of_points)
+        || ty
+            .list()
+            .is_some_and(|list| list.names.iter().any(|n| of_points(n)))
 }
 
 /// A boolean prop as a boolean element's value: the blank when it is
@@ -217,7 +259,8 @@ fn insert_template(template: Option<(String, Vec<u32>)>, out: &mut Props) {
 }
 
 /// What a display keeps of its children: an input written in it (an
-/// `<me>`'s), or a row that holds one (an `<md>`'s).
+/// `<me>`'s), or a row that holds one (an `<md>`'s), those of what stands as
+/// its children (a repeat's) too.
 fn display_input_or_row(doc: &Document, k: CompIdx) -> bool {
     embedded_input(doc, k)
         || (doc.component_type(k).tag() == "mrow"
@@ -248,14 +291,25 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         // 0092); fixed by the build, so it reads no cell.
         (
             "number",
-            with(|r, c| {
-                let mut out = props([
-                    ("text", number_text(r, c).into()),
-                    ("clickTarget", r.doc.click_target(c).into()),
-                ]);
-                insert_text_style(r, c, &mut out);
-                out
-            }),
+            Contract {
+                props: Some(|r, c| {
+                    let mut out = if is_coordinate(r.doc, c) {
+                        props([
+                            ("latex", r.value_latex(c).into()),
+                            ("renderMode", render_mode(r, c).into()),
+                        ])
+                    } else {
+                        props([
+                            ("text", number_text(r, c).into()),
+                            ("clickTarget", r.doc.click_target(c).into()),
+                        ])
+                    };
+                    insert_text_style(r, c, &mut out);
+                    out
+                }),
+                name_of: Some(|doc, c, _| is_coordinate(doc, c).then_some("math")),
+                ..Contract::default()
+            },
         ),
         (
             "boolean",
@@ -311,13 +365,12 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 only_children: Some(display_input_or_row),
                 no_children: false,
                 ..bare_with(|r, c| {
-                    let rows = children_of_type(r.doc, c, "mrow").len();
+                    // Rows, one or more, are aligned, those a repeat, a
+                    // group or a reference gives too.
+                    let rows = !md_rows(r, c).is_empty();
                     let mut out = props([
                         ("latex", r.md_latex(c).into()),
-                        (
-                            "renderMode",
-                            if rows > 1 { "align" } else { "display" }.into(),
-                        ),
+                        ("renderMode", if rows { "align" } else { "display" }.into()),
                     ]);
                     insert_template(r.md_template(c), &mut out);
                     insert_text_style(r, c, &mut out);
@@ -409,18 +462,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "integer",
             with(|r, c| {
-                let decimals = r.doc.attr_through(c, "displayDecimals");
-                let text = match prop_cell(r.doc, c, "value") {
-                    None => format_number_decimals(f64::NAN, decimals),
-                    Some(cell) => {
-                        if r.missing_cell(cell) {
-                            BLANK.into()
-                        } else {
-                            format_number_decimals(r.cell(cell), decimals)
-                        }
-                    }
-                };
-                let mut out = props([("text", text.into())]);
+                let mut out = props([("text", number_text(r, c).into())]);
                 insert_text_style(r, c, &mut out);
                 out
             }),
@@ -585,16 +627,3 @@ const BOOLEAN_OPERATORS: [&str; 12] = [
     "hasSameFactoring",
     "matchesPattern",
 ];
-
-#[cfg(test)]
-mod tests {
-    use super::super::graph::math_number;
-
-    #[test]
-    fn a_tuple_entry_has_six_significant_digits() {
-        assert_eq!(math_number(1.0 / 3.0), "0.333333");
-        assert_eq!(math_number(123_456_789.0), "123457000");
-        assert_eq!(math_number(2.0), "2");
-        assert_eq!(math_number(f64::NAN), "NaN");
-    }
-}

@@ -529,6 +529,10 @@ reference-no-referent = Про одклик ся не найшов жаден р
 
 reference-multiple-referents = Про одклик ся найшло веце референтів: `{ $reference }`
 
+reference-names-nothing = Про одклик ся не найшов жаден референт: `{ $reference }`
+
+reference-names-several = Про одклик ся найшло веце референтів: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Неправилный формат атрібуту { $attribute } у `<{ $componentType }>`.

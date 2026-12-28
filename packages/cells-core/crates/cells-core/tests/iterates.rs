@@ -222,10 +222,7 @@ fn function_iterates_count_is_rounded_and_a_missing_or_negative_one_is_an_error(
     assert_eq!((shown.as_str(), diags.len()), ("[2, 4, 8] [8] 3", 0));
     let (shown, diags) = iterates_of(f, r#"function="$f" initialValue="1" numIterates="-2""#);
     assert_eq!(shown, "[] [1] 0");
-    assert_eq!(
-        diags,
-        [("cells-bad-number".into(), Some("numIterates".into()))]
-    );
+    assert_eq!(diags, [("doenet-i0051".into(), Some("numIterates".into()))]);
     let (shown, diags) = iterates_of(f, r#"function="$f" initialValue="1""#);
     assert_eq!(shown, "[] [1] 0");
     assert_eq!(diags, [("cells-iterates-cannot".into(), None)]);
@@ -239,16 +236,22 @@ fn function_iterates_with_no_function_or_sizes_that_differ_is_an_error() {
     let (shown, diags) = iterates_of("", r#"initialValue="1" numIterates="2""#);
     assert_eq!(shown, "[] [＿] 0");
     assert_eq!(diags, [("cells-iterates-cannot".into(), None)]);
-    for (pre, initial) in [
+    for (pre, initial, code) in [
         (
             r#"<function name="f" variables="x y">x+y</function>"#,
             "(1,2)",
+            "doenet-w0056",
         ),
         (
             r#"<function name="f" variables="u v">(v, u+v)</function>"#,
             "1",
+            "cells-iterates-cannot",
         ),
-        (r#"<function name="f">2x</function>"#, "(1,2)"),
+        (
+            r#"<function name="f">2x</function>"#,
+            "(1,2)",
+            "cells-iterates-cannot",
+        ),
     ] {
         let (shown, diags) = iterates_of(
             pre,
@@ -257,8 +260,154 @@ fn function_iterates_with_no_function_or_sizes_that_differ_is_an_error() {
         assert!(shown.starts_with("[＿, ＿]"), "{pre} {initial}: {shown}");
         assert_eq!(
             diags,
-            [("cells-iterates-cannot".into(), Some("function".into()))],
+            [(code.into(), Some("function".into()))],
             "{pre} {initial}"
         );
+    }
+}
+
+/// What `iterates` shows of a function written in `pre`, from `initial`.
+fn shown_from(pre: &str, initial: &str, n: usize) -> String {
+    let (shown, diags) = iterates_of(
+        pre,
+        &format!(r#"function="$f" initialValue="{initial}" numIterates="{n}""#),
+    );
+    assert!(diags.is_empty(), "{pre}: {diags:?}");
+    shown.split(']').next().unwrap()[1..].to_string()
+}
+
+/// Each iterate is an evaluation of the function at the one before: a blank
+/// outside its domain, which the next holds as a part, or, of a numerical
+/// function, gives a blank (#4297).
+#[test]
+fn an_iterate_outside_the_functions_domain_is_a_blank() {
+    let f = r#"<function name="f" domain="[0,10]">2x</function>"#;
+    assert_eq!(shown_from(f, "3", 4), "6, 12, ＿, 2 ＿");
+    let numeric = r#"<function name="f" domain="[0,10]" symbolic="false">2x</function>"#;
+    assert_eq!(shown_from(numeric, "3", 4), "6, 12, ＿, ＿");
+    let pair = r#"<function name="f" variables="u v" domain="[0,9] [0,9]">(v, u+v)</function>"#;
+    assert_eq!(
+        shown_from(pair, "(1,1)", 6),
+        "(1, 2), (2, 3), (3, 5), (5, 8), (8, 13), (＿, ＿)"
+    );
+    // The domain of the function it is, or extends.
+    for of in [
+        r#"<function name="f">$g</function>"#,
+        r#"<function name="f" extend="$g"/>"#,
+    ] {
+        let pre = format!(r#"<function name="g" domain="[0,10]">x+4</function>{of}"#);
+        assert_eq!(shown_from(&pre, "1", 4), "5, 9, 13, ＿", "{of}");
+    }
+}
+
+/// A function with no formula, a piecewise one and a derivative iterate as
+/// they are evaluated.
+#[test]
+fn a_function_of_any_kind_iterates() {
+    let interpolated = r#"<function name="g" maxima="(2,5)" minima="(-2,-3)"/>"#;
+    assert_eq!(
+        shown_from(&interpolated.replace("\"g\"", "\"f\""), "1", 3),
+        "3.75, 1.94, 4.99"
+    );
+    // Its formula applies it: twice it, less 1.
+    let applied = format!(r#"{interpolated}<function name="f">2$$g(x)-1</function>"#);
+    assert_eq!(shown_from(&applied, "1", 1), "6.5");
+    let slope = format!(r#"{interpolated}<derivative name="f">$g</derivative>"#);
+    assert_eq!(shown_from(&slope, "1", 2), "2.25, -0.5");
+    let piecewise = r#"<piecewiseFunction name="f"><function domain="(-infinity,1)">x</function><function domain="[1,infinity)">x^2-3</function></piecewiseFunction>"#;
+    assert_eq!(shown_from(piecewise, "3", 3), "6, 33, 1086");
+    let derivative = r#"<function name="g">x^3-3x</function><derivative name="f">$g</derivative>"#;
+    assert_eq!(shown_from(derivative, "1", 3), "0, -3, 24");
+}
+
+/// A symbol in the initial value or the formula stays in the iterates,
+/// written there or held by a math.
+#[test]
+fn iterates_hold_symbols() {
+    let f = r#"<function name="f">x+4</function><math name="m">a</math>"#;
+    assert_eq!(shown_from(f, "a", 2), "a + 4, a + 8");
+    assert_eq!(shown_from(f, "$m", 2), "a + 4, a + 8");
+    let written = r#"<function name="f">a x</function>"#;
+    assert_eq!(shown_from(written, "2", 2), "2 a, 2 a²");
+    let held = r#"<math name="m">b</math><function name="f">$m x</function>"#;
+    assert_eq!(shown_from(held, "3", 2), "3 b, 3 b²");
+}
+
+/// An iterate is what its evaluation shows: a fraction, a root or a
+/// constant stays one, as `$$f(1)` of it does; decimals stay decimals.
+#[test]
+fn iterates_are_exact() {
+    for (f, from, shows) in [
+        ("x/3", "1", "1/3, 1/9"),
+        ("x+1", "1/2", "3/2, 5/2"),
+        ("sqrt(x)", "2", "sqrt(2), sqrt(sqrt(2))"),
+        ("x+pi", "0", "π, 2 π"),
+        ("3.5x(1-x)", "0.4", "0.84, 0.47"),
+    ] {
+        let pre = format!(r#"<function name="f">{f}</function>"#);
+        assert_eq!(shown_from(&pre, from, 2), shows, "{f} from {from}");
+    }
+}
+
+/// `x(1-x)` doubles the digits of an exact number, and the size of an
+/// expression, each time: a large number, or one too long to write, is its
+/// decimal, so any number of iterates loads.
+#[test]
+fn iterates_that_grow_are_bounded() {
+    for m in ["1/3", "0.3"] {
+        let pre = format!(r#"<math name="m">{m}</math><function name="f">5/2 x(1-x)</function>"#);
+        assert!(shown_from(&pre, "$m", 60).ends_with(", 0.6"), "{m}");
+    }
+    let pre = r#"<function name="f">cos(x)-x/3</function>"#;
+    assert!(shown_from(pre, "1", 50).ends_with(", 0.616"));
+}
+
+/// One that holds a symbol has no decimal: too long, it is blank, said at
+/// load at `numIterates`, for a formula that uses its variable twice, not
+/// for a linear one, or one that uses it once.
+#[test]
+fn iterates_too_long_to_compute_are_said() {
+    let codes = |f: &str, from: &str, n: usize| -> Vec<&'static str> {
+        let doc = cells_core::testing::test_utils::load(&format!(
+            r#"<math name="m">b</math><function name="f">{f}</function>
+               <functionIterates name="i" function="$f" initialValue="{from}" numIterates="{n}"/>
+               <p name="p">$i.iterates[{n}]</p>"#
+        ))
+        .unwrap();
+        doc.diagnostics().iter().map(|d| d.code).collect()
+    };
+    for from in ["b", "$m"] {
+        assert_eq!(codes("x(1-x)", from, 30), ["cells-limit-reached"]);
+        assert!(codes("x(1-x)", from, 8).is_empty());
+        assert!(codes("2x+x/3", from, 30).is_empty());
+        assert!(codes("x^2+1", from, 30).is_empty());
+    }
+    assert_eq!(codes("x^2+c x", "1", 30), ["cells-limit-reached"]);
+    assert!(codes("x(1-x)", "1/3", 30).is_empty());
+}
+
+/// The iterates after one too long are blank too, an entry of one among
+/// them: a function of a blank is an expression of the blank, which grew
+/// again, so a load took half a minute.
+#[test]
+fn an_iterate_after_one_too_long_is_blank() {
+    for (f, from, read) in [
+        (r#"<function name="f">x(1-x)</function>"#, "b", ""),
+        (
+            r#"<function name="f" variables="S I">(S-0.2 S I, I+0.2 S I)</function>"#,
+            "(b, 10)",
+            "[2]",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<mathInput name="n" prefill="200"/>{f}
+               <functionIterates name="i" function="$f" initialValue="{from}" numIterates="$n"/>
+               <math name="a">$i.iterates[2]{read}</math><math name="b">$i.iterates[20]{read}</math>
+               <math name="c">$i.iterates[21]{read}</math><math name="d">$i.iterates[200]{read}</math>"#
+        ))
+        .unwrap();
+        let shown = |m: &str| doc.rendered_text(doc.resolve_path(m).unwrap());
+        assert!(shown("a").contains('b'), "{f}: {}", shown("a"));
+        assert_eq!(["b", "c", "d"].map(shown), ["\u{ff3f}"; 3], "{f}");
     }
 }

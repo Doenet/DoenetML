@@ -141,6 +141,7 @@ export async function createJavascriptHeadlessCore({
     flags = {},
     savedState,
     styleOverrides,
+    localeData,
     wasm,
 }: JavascriptHeadlessCoreOptions): Promise<HeadlessCore> {
     await ensureWasmInitialized(wasm);
@@ -185,6 +186,7 @@ export async function createJavascriptHeadlessCore({
 
         jsCore.setSource(doenetML);
         jsCore.setFlags({ ...HEADLESS_DEFAULT_FLAGS, ...flags });
+        if (localeData) jsCore.setLocaleData(localeData);
 
         const initialized = await jsCore.initializeWorker({
             activityId: "",

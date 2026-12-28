@@ -231,7 +231,7 @@ describe("an inline choice input", () => {
 
     test("tells its answer's credit once submitted, by its border and its name", async () => {
         const doc = await open(
-            `<answer><choiceInput inline name="ci" shortDescription="color"><choice credit="1">blue</choice><choice>green</choice></choiceInput></answer>`,
+            `<answer><choiceInput inline name="ci"><shortDescription>color</shortDescription><choice credit="1">blue</choice><choice>green</choice></choiceInput></answer>`,
         );
         await choose("ci", "green");
         doc.submit();

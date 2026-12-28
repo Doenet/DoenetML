@@ -526,6 +526,10 @@ reference-no-referent = Reference `{ $reference }` ke liye koi referent nai mila
 
 reference-multiple-referents = Reference `{ $reference }` ke liye bahut referent milaa
 
+reference-names-nothing = Reference `{ $reference }` ke liye koi referent nai milaa
+
+reference-names-several = Reference `{ $reference }` ke liye bahut referent milaa
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ke attribute { $attribute } ke format galat hai.

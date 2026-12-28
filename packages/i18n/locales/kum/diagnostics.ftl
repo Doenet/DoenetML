@@ -514,6 +514,10 @@ reference-no-referent = Силтев учун объект табылмады: `
 
 reference-multiple-referents = Силтев учун бир нече объект табылды: `{ $reference }`
 
+reference-names-nothing = Силтев учун объект табылмады: `{ $reference }`
+
+reference-names-several = Силтев учун бир нече объект табылды: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` компонентни { $attribute } атрибутуну форматы тюз тюгюл.

@@ -50,15 +50,22 @@ spec! {
         expect { "a.text" = "x 1  z y", "b.text" = "x  y" }
     }
 
-    case "a group with asList, or one by reference, is a text only a build knows" {
+    // LISTS-1.1, PLACEMENT-1.1.
+    case "a group with asList has commas, one by reference is its content" {
         doenet r#"<p name="a"><group asList><number>1</number><number>2</number></group></p>
-                  <group name="g"><number>1</number></group><p name="b">$g</p>
+                  <group name="g"><text>b</text><text>c</text></group><p name="b">a$g</p>
                   <p>$a.text $b.text</p>"#;
-        diagnostics["doenet-w0108", "cells-unsupported", "cells-unsupported"]
+        expect { "a.text" = "1, 2", "b.text" = "abc" }
+        diagnostics["doenet-w0108"]
     }
 
     case "a text only a build knows is not made, with a warning" {
-        doenet r#"<booleanInput name="h"/><p name="a">a<text hide="$h">b</text></p><p>$a.text</p>"#;
+        doenet r#"<p name="a"><repeatForSequence length="2" valueName="v"><repeatForSequence length="2" valueName="w">$v$w.</repeatForSequence></repeatForSequence></p><p>$a.text</p>"#;
         diagnostics["cells-unsupported"]
+    }
+
+    case "a group by reference is its content" {
+        doenet r#"<group name="g"><text>b</text><text>c</text></group><p name="a">a$g</p><p name="t">$a.text</p>"#;
+        expect { "a.text" = "abc" }
     }
 }

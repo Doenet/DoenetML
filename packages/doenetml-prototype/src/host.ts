@@ -268,6 +268,19 @@ export function listenForPageHide(instance: DoenetInstance): () => void {
     const flush = () => flushPendingStateReport(instance);
     const onVisibility = () => {
         if (document.visibilityState === "hidden") flush();
+        // As `DocViewer`'s: the core suspends measuring what is on screen
+        // while the page is hidden, and resumes it when it is shown again
+        // (CORE-REQUESTS row 136).
+        Promise.resolve(
+            instance.worker?.handleVisibilityChange(
+                document.visibilityState === "visible",
+            ),
+        ).catch((err) =>
+            console.warn(
+                "The core could not follow the page's visibility",
+                err,
+            ),
+        );
     };
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onVisibility);

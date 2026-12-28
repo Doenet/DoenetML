@@ -2,6 +2,9 @@
 //! document can reach is rejected at load, whatever the count at load; a
 //! loop that only marches through the iterations is not.
 
+mod common;
+use common::v;
+
 use cells_core::testing::test_utils::{cycle_of, dast_json, load};
 use cells_core::{Document, LoadOptions};
 
@@ -219,4 +222,42 @@ fn a_container_holding_an_answer_that_copies_itself_is_a_cycle() {
         );
         assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "a");
     }
+}
+
+/// A `<collect>` that gathers from itself, or sits in what it gathers from,
+/// is a cycle, marked at its `from` alone: read by a list or a repeat it
+/// overflowed the stack, and in a repeat its items multiplied at each
+/// iteration, in silence.
+#[test]
+fn a_collect_that_gathers_from_itself_is_an_error() {
+    for body in [
+        r#"<collect name="c" componentType="number" from="$c"/><list>$c</list>"#,
+        r#"<collect name="c" componentType="number" from="$c"/><repeat for="$c" valueName="v">$v</repeat>"#,
+        r#"<group name="g"><collect name="c" componentType="number" from="$g"/></group><list>$c</list>"#,
+        r#"<repeatForSequence name="g" length="20"><collect componentType="number" from="$g"/></repeatForSequence>"#,
+        r#"<group name="g"><collect name="a" componentType="number" from="$b"/></group><collect name="b" componentType="number" from="$g"/>"#,
+    ] {
+        let doc = load(&format!(r#"<number name="after">2</number>{body}"#)).unwrap();
+        let cycles = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.message.contains("Circular dependency"))
+            .count();
+        let written = body.matches("from=").count();
+        assert_eq!(cycles, written, "{body}: {:?}", doc.diagnostics());
+        assert_eq!(v(&doc, "after", "value"), 2.0, "{body}");
+    }
+}
+
+/// A repeat over what a cycle boxed is boxed with it, and the rest of the
+/// document loads: all of it was refused.
+#[test]
+fn a_repeat_over_a_cycle_leaves_the_rest() {
+    let doc = load(
+        r#"<number name="after">2</number><sequence name="a" length="$a.numItems"/>
+           <repeat for="$a" valueName="v">$v</repeat>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.diagnostics().len(), 1, "{:?}", doc.diagnostics());
+    assert_eq!(v(&doc, "after", "value"), 2.0);
 }

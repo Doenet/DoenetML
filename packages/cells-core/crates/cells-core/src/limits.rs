@@ -52,9 +52,34 @@ pub(crate) const MAX_MATRIX_ENTRIES: usize = 100_000;
 /// inputs, less the two its size is.
 pub(crate) const MAX_MATRIX_BOXES: usize = u8::MAX as usize - 2;
 
+/// A `<matrixInput>` of `boxes` boxes, over [`MAX_MATRIX_BOXES`].
+pub(crate) fn too_many_boxes(boxes: usize) -> crate::Error {
+    crate::Error::TooLarge(format!(
+        "a <matrixInput> of {boxes} boxes is larger than the core builds: more than \
+         {MAX_MATRIX_BOXES} boxes"
+    ))
+}
+
+/// The most options a `<select>` picks: a pick's place in its option is
+/// held in 16 bits (`pick_position`).
+pub(crate) const MAX_PICKS: usize = u16::MAX as usize;
+
+/// A `<select>` of `picks` picks, over [`MAX_PICKS`].
+pub(crate) fn too_many_picks(picks: f64) -> crate::Error {
+    crate::Error::TooLarge(format!(
+        "a <select> of {picks} picks is larger than the core builds: more than {MAX_PICKS} picks"
+    ))
+}
+
 /// Most values a `<periodicSet>`'s `asList` lists (`minIndexAsList` to
 /// `maxIndexAsList` over every offset): no period starts past it.
 pub(crate) const MAX_PERIODIC_LIST: usize = 1000;
+
+/// The most nodes an expression a function is evaluated at has, in a
+/// `<functionIterates>`: `x(1-x)` doubles them each time, so past it an
+/// iterate is its number, or a blank where it holds a symbol
+/// (`cells-limit-reached`, at load).
+pub(crate) const MAX_INPUT_NODES: usize = 1 << 15;
 
 /// The most choices of a `<choiceInput>` an answer chooses among.
 pub(crate) const MAX_CHOICES: usize = MAX_VEC_IN - 1;
@@ -135,7 +160,7 @@ pub(crate) const MAX_WRITTEN_NODES: usize = 2048;
 /// two bytes; the bound keeps an element's slots few. An element planned
 /// with more is refused with `cells-too-large`, naming what to split, at
 /// whichever stage planned it (`refuse_past_max_ports`).
-pub(crate) const MAX_PORTS: usize = 2048;
+pub(crate) const MAX_PORTS: usize = 4096;
 
 /// The most distinct references in one math template (its leaves).
 pub(crate) const MAX_REFERENCES: usize = u8::MAX as usize;
@@ -161,4 +186,11 @@ const _: () = {
 #[track_caller]
 pub(crate) fn byte(n: usize) -> u8 {
     u8::try_from(n).unwrap_or_else(|_| panic!("a count of {n} where the core holds at most 255"))
+}
+
+/// `n` as the two bytes the core stores the count of a list's entries in.
+/// Panics if `n` exceeds them, which is a core bug.
+#[track_caller]
+pub(crate) fn two_bytes(n: usize) -> u16 {
+    u16::try_from(n).unwrap_or_else(|_| panic!("a count of {n} where the core holds at most 65535"))
 }

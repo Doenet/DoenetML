@@ -8,7 +8,7 @@
 //! it compiles with no error. Then, one document at a time:
 //!
 //! - each schema property `P`: the document and `<p>$x.P</p>`. It is
-//!   **missing** when the core reports it unknown (`cells-unknown-prop`);
+//!   **missing** when the core reports it unknown (`doenet-e0106`);
 //! - each schema attribute `A`: the document with `A` on `x`, at a value of
 //!   its schema type (`value_for`). It is **refused** when the core reports
 //!   it unsupported (`cells-unsupported-attribute`).
@@ -381,7 +381,7 @@ fn main() {
         for p in props.iter().filter(|p| named && !is_deferred(p)) {
             let name = p["name"].as_str().unwrap_or("");
             let found = errors(&document(tag, &cx, true, "", &format!("<p>$x.{name}</p>")));
-            if found.iter().any(|(c, _)| c == "cells-unknown-prop") {
+            if found.iter().any(|(c, _)| c == "doenet-e0106") {
                 report
                     .missing
                     .entry(kind_of(p))

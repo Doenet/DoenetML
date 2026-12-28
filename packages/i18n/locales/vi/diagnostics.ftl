@@ -439,6 +439,10 @@ reference-no-referent = Không tìm thấy đối tượng cho tham chiếu: `{ 
 
 reference-multiple-referents = Tìm thấy nhiều đối tượng cho tham chiếu: `{ $reference }`
 
+reference-names-nothing = Không tìm thấy đối tượng cho tham chiếu: `{ $reference }`
+
+reference-names-several = Tìm thấy nhiều đối tượng cho tham chiếu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Định dạng thuộc tính { $attribute } của `<{ $componentType }>` không hợp lệ.

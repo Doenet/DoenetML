@@ -49,15 +49,18 @@ pub struct Gate {
 }
 
 /// A list whose live length a value gives, whose entries a `<collect>`
-/// gathers: only the live ones, so a change of the length rebuilds.
+/// gathers: only the live ones, so a change of the length rebuilds. Or a
+/// select whose `numToSelect` a value gives, which picks as many.
 #[derive(Debug, Clone, Copy)]
 pub struct Length {
     /// The list's component.
     pub list: CompIdx,
+    /// The prop that holds the length.
+    pub prop: usize,
     /// The scope and the element that name it in every build: its own, or
     /// for a copy those of the list it copies.
     pub key: (ScopeId, NodeId),
-    /// How many entries the build gathered from.
+    /// How many entries the build gathered from, or options it picked.
     pub gathered: u32,
 }
 
@@ -108,6 +111,23 @@ impl ScopeTable {
         let s = ScopeId::from_index(self.entries.len() - 1);
         self.index.insert((parent, node, k), s);
         s
+    }
+
+    /// The table of another compile: each scope keeps its id and is what
+    /// `to` says of it there. One that has no place there keeps its id, and
+    /// no build finds it.
+    pub(crate) fn rekeyed(&self, to: &[Option<(ScopeId, NodeId, u32)>]) -> ScopeTable {
+        let mut table = ScopeTable {
+            entries: self.entries.clone(),
+            index: HashMap::default(),
+        };
+        for (i, at) in to.iter().enumerate().skip(1) {
+            if let Some(at) = *at {
+                table.entries[i] = at;
+                table.index.insert(at, ScopeId::from_index(i));
+            }
+        }
+        table
     }
 
     /// How many scopes the table holds, the document's included.

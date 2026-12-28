@@ -184,14 +184,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
-        reason: "an input extend through an index is refused"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<mathInput extend=\"$r[$i].mi\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput extend=\"$r[$i].mi\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<mathInput extend=\"$r[$i].mi\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<mathInput extend=\"$r[$i].mi\"/>"'
 ```
 
 ```yaml case
@@ -211,9 +207,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0013; the maintainer's decision). The value is not covered by it: a <point> from a <mathInput> whose value turns into no pair is drawn with NaN coordinates (#3163)"
+        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0013; the maintainer's decision)."
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<point name=\"P\" extend=\"$mi\"/>"'
 ```
 
@@ -306,10 +301,9 @@ expectedFailures:
             - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
     cells:
-        ref: "#4455, #4592, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a missing boolean is a blank, not false, and a missing point (＿, ＿); and the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
         fails:
-            - "after the load: r shows"
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc.m\"/>"'
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.n\"/>"'
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<text extend=\"$cc.t\"/>"'
@@ -340,12 +334,6 @@ expectedFailures:
         reason: "the flat document shows the missing point as (0, 0), and a text holding its coordinate shows 0"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#4480"
-        reason: "a point from a math input is refused"
-        fails:
-            - 'after the load: no info at "<point name=\"P\" extend=\"$mi\"/>"'
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -360,11 +348,6 @@ expectedFailures:
     js:
         ref: "#3235"
         reason: "the flat document shows the tag as an empty text"
-        fails:
-            - "after the load: p shows"
-    cells:
-        ref: "#3722"
-        reason: "with nothing chosen, selectedValue is an empty text, not a blank"
         fails:
             - "after the load: p shows"
 ```
@@ -405,22 +388,6 @@ expectedFailures:
             - 'after step 1 (typeMath): p1 shows'
             - 'after step 2 (typeMath): p1 shows'
             - 'after step 3 (reload): p1 shows'
-    cells:
-        ref: "#3794, #3811"
-        reason: "a text from an iteration picked by a value is refused"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: no info at "<text extend=\"$r[$n]\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<text extend=\"$r[$n]\"/>"'
-            - 'after step 1 (typeMath): p1 shows'
-            - 'after step 1 (typeMath): no info at "<text extend=\"$r[$n]\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<text extend=\"$r[$n]\"/>"'
-            - 'after step 2 (typeMath): p1 shows'
-            - 'after step 2 (typeMath): no info at "<text extend=\"$r[$n]\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<text extend=\"$r[$n]\"/>"'
-            - 'after step 3 (reload): p1 shows'
-            - 'after step 3 (reload): no info at "<text extend=\"$r[$n]\"/>"'
-            - 'after step 3 (reload): unexpected error cells-unsupported at "<text extend=\"$r[$n]\"/>"'
 ```
 
 ```yaml case
@@ -472,14 +439,6 @@ steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p1, shows: "[6]|6" }, { name: p2, shows: "[9]|[6]" }] } }
     - { do: typeMath, name: ex, value: "7", expect: { showsOf: [{ name: p1, shows: "[7]|7" }, { name: p2, shows: "[9]|[7]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p1, shows: "[7]|7" }, { name: p2, shows: "[9]|[7]" }] } }
-expectedFailures:
-    cells:
-        ref: "#3794, #3811"
-        reason: "an input made from an iteration picked by a value is refused, so nothing can be typed in it"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"ex\" extend=\"$r[$k]\"/>"'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -499,19 +458,6 @@ expectedFailures:
             - 'after the load: p1 shows'
             - 'after step 1 (typeMath): p1 shows'
             - 'after step 2 (reload): p1 shows'
-    cells:
-        ref: "#3794, #3811"
-        reason: "an input made from an iteration picked by a value is refused"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: no info at "<mathInput name=\"ex\" extend=\"$r[$k]\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"ex\" extend=\"$r[$k]\"/>"'
-            - 'after step 1 (typeMath): p1 shows'
-            - 'after step 1 (typeMath): no info at "<mathInput name=\"ex\" extend=\"$r[$k]\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<mathInput name=\"ex\" extend=\"$r[$k]\"/>"'
-            - 'after step 2 (reload): p1 shows'
-            - 'after step 2 (reload): no info at "<mathInput name=\"ex\" extend=\"$r[$k]\"/>"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<mathInput name=\"ex\" extend=\"$r[$k]\"/>"'
 ```
 
 ```yaml case
@@ -539,21 +485,15 @@ expectedFailures:
         ref: "#4592, #4480, #4957"
         reason: "a point from an entry is shown as (1, ＿), with no info, and the info of the point from the math is at the reference"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no info at "<point extend=\"$l[1]\"/>"'
             - 'after the load: no info at "<point extend=\"$l2[1]\"/>"'
             - 'after the load: no info at "<point extend=\"$m\"/>"'
-            - 'after the load: unexpected info doenet-i0053 at "$m"'
-            - 'after step 1 (typeMath): p shows'
             - 'after step 1 (typeMath): no info at "<point extend=\"$l[1]\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$l2[1]\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$m\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0053 at "$m"'
-            - 'after step 2 (reload): p shows'
             - 'after step 2 (reload): no info at "<point extend=\"$l[1]\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$l2[1]\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$m\"/>"'
-            - 'after step 2 (reload): unexpected info doenet-i0053 at "$m"'
 ```
 
 ```yaml case
@@ -805,15 +745,6 @@ steps:
       name: h
       value: true
       expect: { showsOf: [{ name: k, shows: "[]" }, { name: a, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: a2, shows: "1.2346!|1.2346!|hi!|true!|1!" }, { name: v, shows: "1.2346!|1.2346!" }, { name: v2, shows: "1.2346!|1.2346!" }] }
-expectedFailures:
-    cells:
-        ref: "#4915"
-        reason: "a value read from a property is written at every digit bare, and with the default rounding on the tag"
-        fails:
-            - 'after the load: v shows'
-            - 'after the load: v2 shows'
-            - 'after step 1 (setBoolean): v shows'
-            - 'after step 1 (setBoolean): v2 shows'
 ```
 
 ```yaml case
@@ -863,18 +794,6 @@ steps:
     - do: submit
       name: c
       expect: { showsOf: [{ name: p, shows: "2 1|2 1|1 1" }, { name: q, shows: "x, hello|x, hello|x" }] }
-expectedFailures:
-    cells:
-        ref: "#4916"
-        reason: "an extend written out is not counted as a response"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 3 (submit): p shows'
-            - 'after step 4 (submit): p shows'
-            - 'after step 5 (submit): p shows'
-            - 'after step 5 (submit): q shows'
 ```
 
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
@@ -1372,12 +1291,10 @@ expectedFailures:
             - 'after the load: p3 shows'
             - 'after the load: p4 shows'
     cells:
-        ref: "#4575"
-        reason: "an input in a case makes the list a type mix (e0076 at the list)"
+        ref: "#3312"
+        reason: "commas separate p5's two items (LISTS-1.1), where the case expects none"
         fails:
-            - 'after the load: p3 shows'
-            - 'after the load: no error at "<textInput/>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><conditionalContent><case condition=\"true\"><textInput/></case></conditionalContent> <text>a</text></list>"'
+            - 'after the load: p5 shows'
 ```
 
 ### REFERENCES-1.4: a reference is linked in both directions
@@ -2010,12 +1927,6 @@ steps:
               - { ref: $g2.k.equation, value: "y = -x + 2" }
               - { ref: $g1.k.slope, value: -1 }
               - { ref: $g1.k.yIntercept, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2999"
-        reason: "variables and the coefficients of the variables have no value"
-        fails:
-            - "after the load: $g3.l.variables is"
 ```
 
 ```yaml case
@@ -2126,8 +2037,7 @@ INHERITANCE-1.9. On a copy: COPIES-1.9.
 
 **Status.** Known violations: #2845 (the JavaScript core: `displayWithCommas` isn't a name yet, so an
 extend of a repeat can't write it), #3369 (the cells core: a drag of one end of a vector not
-written with both ends keeps the displacement, not the other end), #4649 (the cells core: a `<label for>` in a
-`<setup>` labels its input, so it isn't reported).
+written with both ends keeps the displacement, not the other end).
 
 **Cases.**
 
@@ -2455,12 +2365,6 @@ expectedFailures:
 name: a reference to a label, and an extend, don't take its for, and one written on the extend applies
 doenetML: <setup><label name="l" for="$mi">L</label></setup><p>$l <label extend="$l"/></p><p><label extend="$l" for="$ti"/></p><mathInput name="mi"/><textInput name="ti"/>
 expect: { shows: "L L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
-expectedFailures:
-    cells:
-        ref: "#4649"
-        reason: "the label in the <setup> still labels the input, so it isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
 ```yaml case
@@ -2528,21 +2432,17 @@ expectedFailures:
             - 'after step 2 (typeMath): v shows'
             - 'after step 3 (typeMath): v shows'
     cells:
-        ref: "#3212, #4597, #4747, #4748"
-        reason: "disabled on a list or a point is refused, an accepted divergence (#3212); a list made from a point doesn't take the point's attributes, and one extending a list through an index an input decides (cells-unsupported)"
+        ref: "#3212, #3949, #4597, #4747"
+        reason: "disabled on a list or a point is refused, an accepted divergence (#3212); a list made from a point doesn't take the point's attributes, and the info at an index a reader enters is decided at compile and kept, doenet-i0054"
         fails:
-            - 'after the load: p3 shows'
             - 'after the load: v shows'
-            - 'after the load: unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
-            - 'after step 1 (setBoolean): p3 shows'
+            - 'after the load: unexpected info doenet-i0054 at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after step 1 (setBoolean): v shows'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
-            - 'after step 2 (typeMath): p3 shows'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0054 at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after step 2 (typeMath): v shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
-            - 'after step 3 (typeMath): p3 shows'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after step 3 (typeMath): v shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after the load: unexpected error cells-unsupported-attribute at "disabled"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "disabled"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "disabled"'
@@ -2757,6 +2657,17 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after step 2 (typeMath): shows'
+            - "after the load: unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
+            - "after the load: unexpected error doenet-e0106 at \"$g2.P\""
+            - "after step 1 (drag): p shows \"( 10, 9 ) ＿⟦e0106⟧ ＿\", expected \"(10, 9) (10, 9) (7, 8)\""
+            - "after step 1 (drag): unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
+            - "after step 1 (drag): unexpected error doenet-e0106 at \"$g2.P\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
+            - "after step 2 (typeMath): unexpected error doenet-e0106 at \"$g2.P\""
+            - "after step 3 (drag): p shows \"( 6, 1 ) ＿⟦e0106⟧ ＿\", expected \"(6, 1) (6, 1) (7, 8)\""
+            - "after step 3 (drag): unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
+            - "after step 3 (drag): unexpected error doenet-e0106 at \"$g2.P\""
+            - "after step 4 (drag): Error: \"g2.Q\" does not resolve: notFound"
 ```
 
 ```yaml case
@@ -3366,8 +3277,8 @@ expectedFailures:
             - 'no info at "$r2[1].P.x"'
             - 'no info at "$r1[1].P.x"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013), #3793, #4646"
-        reason: "the infos stay once the repeats have items; to is ignored, so from 3 to 5 in 2 gives 3, 4; $g4.r1 names the second repeat's points"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the infos stay once the repeats have items"
         fails:
             - 'unexpected info doenet-i0054 at "$r2[1].P.x"'
             - 'unexpected info doenet-i0054 at "$r1[1].P.x"'
@@ -3447,13 +3358,6 @@ name: a label written inside a matrix input's extend is the extend's own
 principle: REFERENCES-1.7
 doenetML: <matrixInput name="mi"><label>A</label></matrixInput><matrixInput name="m2" extend="$mi"><label>L</label></matrixInput><p name="p">$mi.label $m2.label</p>
 expect: { showsOf: [{ name: p, shows: "A L" }] }
-expectedFailures:
-    cells:
-        ref: "#4517"
-        reason: "an extend of a matrix input is refused, and it has no label property"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-banned at "<matrixInput name=\"m2\"'
 ```
 
 ```yaml case
@@ -3484,28 +3388,6 @@ expect:
 steps:
     - { do: typeMath, name: k, value: "1", expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|2|3" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|1|3" }, { name: q2, shows: "a1, a2, a3|a2|a2|a1, a2, a3" }] } }
-expectedFailures:
-    cells:
-        ref: "#3881, #3893, #4584, #4742, #4745"
-        reason: "an extend of a conditional or a select, a copy of a section holding a select, and a repeat made through an index, an iteration or a name in a group in one are refused; a repeat named in the branches is refused (cells-unsupported) where read whole or by index"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: q2 shows'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after step 1 (typeMath): q shows'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after step 2 (setBoolean): q shows'
-            - 'after step 2 (setBoolean): q2 shows'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
 ```
 
 ```yaml case
@@ -3522,14 +3404,6 @@ expect:
         - { level: error, marks: <function extend="$f">x^3</function>, code: doenet-e0057 }
         - { level: error, marks: <mathInput extend="$mi">x</mathInput>, code: doenet-e0057 }
         - { level: error, marks: <booleanInput extend="$bi">true</booleanInput>, code: doenet-e0057 }
-expectedFailures:
-    cells:
-        ref: "#4754"
-        reason: "the extend of the substitute with a replacement, and of the math input with content, are no error; the boolean input's is unsupported"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<substitute extend=\"$s\" replacement=\"z\"/>"'
-            - 'after the load: no error at "<mathInput extend=\"$mi\">x</mathInput>"'
 ```
 
 ```yaml case
@@ -3550,10 +3424,9 @@ expect: { showsOf: [{ name: q, shows: "3 2 3 2 2 3 0 2 0 3 0 3 0 2 2 3 2 2" }] }
 expectedFailures:
     cells:
         ref: "#4755"
-        reason: "an extend of a collect, a select, and a list made from a repeat in a case are refused; a list made from a polygon's vertices counts NaN"
+        reason: "an extend of a collect is refused, so its count is a blank"
         fails:
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"le\" extend=\"$cc.r\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect name=\"rc\" extend=\"$c\"/>"'
 ```
 
@@ -3628,7 +3501,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: n shows'
             - 'after the load: q shows'
-            - 'after the load: t shows'
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
@@ -3715,19 +3587,10 @@ expectedFailures:
         reason: "an extend of a collect, a substitute or a split is refused, and a reference to a split shows nothing"
         fails:
             - 'after the load: pk2 shows'
-            - 'after the load: pu2 shows'
-            - 'after the load: pt2 shows'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" name=\"k2\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" hide=\"false\" styleNumber=\"2\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$k2\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" name=\"u2\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" hide=\"false\" styleNumber=\"2\"/>"'
-            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\"/>"'
-            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\" name=\"t2\"/>"'
-            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\" hide=\"false\" styleNumber=\"2\"/>"'
-            - 'after the load: unexpected error cells-banned at "<split copy=\"$t2\"/>"'
 ```
 
 ```yaml case
@@ -3822,15 +3685,6 @@ expect:
         - { level: error, marks: '<selectFromSequence extend="$f" exclude="4"/>', quotes: [exclude, "$f"], code: doenet-e0056 }
         - { level: error, marks: '<shuffle extend="$h" type="math"/>', quotes: [type, "$h"], code: doenet-e0056 }
         - { level: error, marks: '<conditionalContent extend="$c" condition="true"/>', quotes: [condition, "$c"], code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#4985"
-        reason: "a selectFromSequence takes the attribute, and the error for a shuffle's type marks the attribute, not the extend"
-        fails:
-            - 'after the load: pf shows'
-            - 'after the load: no error at "<selectFromSequence extend=\"$f\" from=\"1\"/>"'
-            - 'after the load: no error at "<shuffle extend=\"$h\" type=\"math\"/>"'
-            - 'after the load: unexpected error doenet-e0056 at "type=\"math\""'
 ```
 
 ```yaml case
@@ -3860,18 +3714,9 @@ expectedFailures:
         ref: "#4985, #4755"
         reason: "an extend of a collect is refused, a sort and a sortIndices take the attribute, and the error for their type marks the attribute"
         fails:
-            - 'after the load: po shows'
-            - 'after the load: psi shows'
             - 'after the load: no error at "<collect extend=\"$k\" maxNumber=\"1\"/>"'
-            - 'after the load: no error at "<sort extend=\"$o\" sortByProp=\"text\"/>"'
-            - 'after the load: no error at "<sort extend=\"$o\" type=\"text\"/>"'
-            - 'after the load: no error at "<sortIndices extend=\"$si\" sortByProp=\"text\"/>"'
-            - 'after the load: no error at "<sortIndices extend=\"$si\" sortByComponent=\"1\"/>"'
-            - 'after the load: no error at "<sortIndices extend=\"$si\" sortVectorsBy=\"magnitude\"/>"'
-            - 'after the load: no error at "<sortIndices extend=\"$si\" type=\"text\"/>"'
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"pk\"><collect name=\"k\" componentType=\"text\" from=\"$g\"/>|<collect extend=\"$k\" componentType=\"number\"/>|<collect extend=\"$k\" from=\"$h\"/>|<collect extend=\"$k\" maxNumber=\"1\"/></p>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" maxNumber=\"1\"/>"'
-            - 'after the load: unexpected error doenet-e0056 at "type=\"text\""'
 ```
 
 ```yaml case
@@ -3896,27 +3741,6 @@ expect:
         - { level: error, marks: '<substitute extend="$u" replacement="c"/>', quotes: [replacement, "$u"], code: doenet-e0056 }
         - { level: error, marks: '<substitute extend="$u" type="math"/>', quotes: [type, "$u"], code: doenet-e0056 }
         - { level: error, marks: '<split extend="$t" splitBy="character"/>', quotes: [splitBy, "$t"], code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#4985, #4754, #4932"
-        reason: "a sequence takes the attribute, and an extend of a substitute or a split is refused"
-        fails:
-            - 'after the load: pn shows'
-            - 'after the load: no error at "<sequence extend=\"$n\" from=\"2\"/>"'
-            - 'after the load: no error at "<sequence extend=\"$n\" to=\"5\"/>"'
-            - 'after the load: no error at "<sequence extend=\"$n\" step=\"2\"/>"'
-            - 'after the load: no error at "<sequence extend=\"$n\" length=\"2\"/>"'
-            - 'after the load: no error at "<sequence extend=\"$n\" exclude=\"2\"/>"'
-            - 'after the load: no error at "<sequence extend=\"$n\" type=\"letters\"/>"'
-            - 'after the load: no error at "<substitute extend=\"$u\" match=\"c\"/>"'
-            - 'after the load: no error at "<substitute extend=\"$u\" replacement=\"c\"/>"'
-            - 'after the load: no error at "<substitute extend=\"$u\" type=\"math\"/>"'
-            - 'after the load: no error at "<split extend=\"$t\" splitBy=\"character\"/>"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence extend=\"$n\" type=\"letters\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" match=\"c\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" replacement=\"c\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute extend=\"$u\" type=\"math\"/>"'
-            - 'after the load: unexpected error cells-banned at "<split extend=\"$t\" splitBy=\"character\"/>"'
 ```
 
 ```yaml case
@@ -3956,28 +3780,12 @@ expectedFailures:
         ref: "#4985"
         reason: "an attribute that decides the content is applied, with no error"
         fails:
-            - 'after the load: prn shows'
-            - 'after the load: ppn shows'
             - 'after the load: psr shows'
-            - 'after the load: psp shows'
             - 'after the load: psm shows'
-            - 'after the load: no error at "<selectRandomNumbers extend=\"$rn\" numToSelect=\"2\"/>"'
-            - 'after the load: no error at "<selectRandomNumbers extend=\"$rn\" from=\"1\"/>"'
-            - 'after the load: no error at "<selectRandomNumbers extend=\"$rn\" type=\"uniform\"/>"'
-            - 'after the load: no error at "<selectPrimeNumbers extend=\"$pn\" numToSelect=\"2\"/>"'
-            - 'after the load: no error at "<selectPrimeNumbers extend=\"$pn\" to=\"7\"/>"'
-            - 'after the load: no error at "<selectPrimeNumbers extend=\"$pn\" withReplacement=\"true\"/>"'
-            - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" numSamples=\"3\"/>"'
-            - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" type=\"gaussian\"/>"'
-            - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" to=\"5\"/>"'
             - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" variantDeterminesSeed=\"true\"/>"'
-            - 'after the load: no error at "<samplePrimeNumbers extend=\"$sp\" numSamples=\"3\"/>"'
-            - 'after the load: no error at "<samplePrimeNumbers extend=\"$sp\" from=\"2\"/>"'
-            - 'after the load: no error at "<samplePrimeNumbers extend=\"$sp\" exclude=\"5\"/>"'
             - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" numInCategories=\"1 1\"/>"'
             - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" numDraws=\"2\"/>"'
             - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" type=\"hypergeometric\"/>"'
-            - 'after the load: unexpected error cells-choice-domain at "<selectPrimeNumbers extend=\"$pn\" numToSelect=\"2\"/>"'
 ```
 
 ```yaml case
@@ -3998,7 +3806,6 @@ expectedFailures:
         ref: "#4987, #4985"
         reason: "only the repeat's first problem is reported, and the sampler takes its attributes"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no error at "<repeat extend=\"$r\" for=\"3\" valueName=\"w\"><text>b</text></repeat>"'
             - 'after the load: no error at "<sampleRandomNumbers extend=\"$s\" numSamples=\"3\" mean=\"5\"/>"'
 ```
@@ -4061,12 +3868,8 @@ expectedFailures:
         ref: "#4986"
         reason: "children in an extend of a shuffle, a sort, a sortIndices or an intersection are added to the source's, with no error"
         fails:
-            - 'after the load: ph shows'
-            - 'after the load: po shows'
             - 'after the load: psi shows'
             - 'after the load: gi shows'
-            - 'after the load: no error at "<shuffle extend=\"$h\"><text>b</text></shuffle>"'
-            - 'after the load: no error at "<sort extend=\"$o\"><number>0</number></sort>"'
             - 'after the load: no error at "<sortIndices extend=\"$si\"><number>0</number></sortIndices>"'
             - 'after the load: no error at "<intersection extend=\"$i\">$l3</intersection>"'
             - 'after the load: unexpected warning doenet-w0055 at "<intersection extend=\"$i\">$l3</intersection>"'
@@ -4097,21 +3900,13 @@ expectedFailures:
         reason: "an iteration picked by a value is refused"
         fails:
             - 'after the load: pr shows'
-            - 'after the load: no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after the load: unexpected error cells-unsupported at "$r[$n]"'
-            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 1 (click): pr shows'
-            - 'after step 1 (click): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 1 (click): unexpected error cells-unsupported at "$r[$n]"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 2 (reload): pr shows'
-            - 'after step 2 (reload): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "$r[$n]"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 3 (click): pr shows'
-            - 'after step 3 (click): no error at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
             - 'after step 3 (click): unexpected error cells-unsupported at "$r[$n]"'
-            - 'after step 3 (click): unexpected error cells-unsupported at "<sequence extend=\"$r[$n]\" to=\"5\"/>"'
 ```
 
 ```yaml case
@@ -4182,6 +3977,7 @@ expectedFailures:
             - 'after step 2 (reload): pd shows'
             - 'after step 3 (choose): pd shows'
             - 'after step 4 (choose): pd shows'
+            - "after the load: pd shows \"＿ \", expected \"＿ ＿\""
 ```
 
 ```yaml case
@@ -4221,7 +4017,7 @@ expectedFailures:
             - 'after the load: no error at "<option extend=\"$o\"/>"'
             - 'after the load: no error at "$o"'
             - 'after the load: unexpected error doenet-e0002 at "<else extend=\"$e\"/>"'
-            - 'after the load: unexpected error doenet-w0104 at "$o"'
+            - "after the load: unexpected error doenet-e0104 at \"$o\""
 ```
 
 ```yaml case
@@ -4283,15 +4079,6 @@ expect: &a
     diagnostics: [{ level: error, marks: '<mathInput extend="$s">y</mathInput>', quotes: [$s] }]
 steps:
     - { do: reload, expect: *a }
-expectedFailures:
-    cells:
-        ref: "#4754"
-        reason: "the content is read, with no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<mathInput extend=\"$s\">y</mathInput>" quoting ["$s"]'
-            - 'after step 1 (reload): shows'
-            - 'after step 1 (reload): no error at "<mathInput extend=\"$s\">y</mathInput>" quoting ["$s"]'
 ```
 
 ```yaml case
@@ -4452,12 +4239,6 @@ expect: &a
     diagnostics: &d [{ level: info, marks: 'styleNumber="2"' }]
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1.23|(1, 2)|2|1" }, { name: q, shows: "1.2" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#5032"
-        reason: "an extend of a math that writes a display setting stops following its source"
-        fails:
-            - "after step 1 (click): q shows"
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -4658,14 +4439,6 @@ doenetML: |
 expect: { shows: "[x]\nx x\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3 | x, 3\n[x]\nx x x x x\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3" }
 steps:
     - { do: typeMath, name: me, value: "y", expect: { shows: "[y]\ny y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3 | y, 3\n[y]\ny y y y y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3" } }
-expectedFailures:
-    cells:
-        ref: "#4437"
-        reason: "a name inside a list in a conditional's or a select's case is an unknown property (#4437: read through a case, not yet); an extend of a select now shows its picks (ADR 0140)"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unknown-prop"
-            - "after step 1 (typeMath)"
 ```
 
 ```yaml case
@@ -5067,7 +4840,7 @@ value), #2646 (a composite holding a reference whose type the DoenetML doesn't d
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
 judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
 integer), #4511 (the cells core refuses a math from a function, and a math or a text from an `<m>`),
-#4515 (and makes an angle from coords or a tuple), #4520 (and refuses a number copied from a text),
+#4520 (and refuses a number copied from a text),
 #4522 (the JavaScript core makes a number from a list of one entry),
 #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's categories shows a
 tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>` with no `<else>`),
@@ -5404,12 +5177,6 @@ steps:
               - { level: error, marks: <p extend="$sg"/>, quotes: [$sg, <p>, <shuffle>], code: doenet-e0064 }
               - { level: error, marks: <text extend="$pl"/>, quotes: [$pl, <text>], code: doenet-e0064 }
               - { level: error, marks: <text extend="$pr"/>, quotes: [$pr, <text>], code: doenet-e0064 }
-expectedFailures:
-    cells:
-        ref: "#3846, #4583, #4176"
-        reason: "a collect of paragraphs is refused, and a shuffle of groups of several is refused"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5449,6 +5216,9 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"m1\">$a</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"m2\">$i</math>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m3\" extend=\"$a\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m4\" extend=\"$i\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m5\" extend=\"$as[1]\"/>"'
 ```
 
 ```yaml case
@@ -5650,16 +5420,6 @@ expect:
         - { level: error, marks: <angle extend="$l"/> }
 steps:
     - { do: reload, expect: { showsOf: [{ name: q, shows: "＿" }], diagnostics: *a } }
-expectedFailures:
-    cells:
-        ref: "#4515"
-        reason: "an angle from coords or a matrix is made, with no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<angle extend=\"$c\"/>"'
-            - 'after the load: no error at "<angle extend=\"$M\"/>"'
-            - 'after step 1 (reload): no error at "<angle extend=\"$c\"/>"'
-            - 'after step 1 (reload): no error at "<angle extend=\"$M\"/>"'
 ```
 
 ```yaml case
@@ -5685,16 +5445,6 @@ expect:
         - { level: info, marks: <angle extend="$m2"/> }
         - { level: info, marks: <angle extend="$m3"/> }
         - { level: info, marks: <angle extend="$t"/> }
-expectedFailures:
-    cells:
-        ref: "#4515"
-        reason: "the angle holds the tuple, the vector or the interval, with no info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<angle extend=\"$m1\"/>"'
-            - 'after the load: no info at "<angle extend=\"$m2\"/>"'
-            - 'after the load: no info at "<angle extend=\"$m3\"/>"'
-            - 'after the load: no info at "<angle extend=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -5734,14 +5484,6 @@ expectedFailures:
         reason: "the flat document shows a missing number as NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4516"
-        reason: "a latex tag is not read as a value"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<number extend=\"$b\"/>"'
-            - 'after the load: unexpected error doenet-e0063 at "<number extend=\"$a\"/>"'
-            - 'after the load: unexpected error doenet-e0063 at "<number extend=\"$b\"/>"'
 ```
 
 ```yaml case
@@ -6180,12 +5922,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4176, #4732"
-        reason: "a group made from an item of a shuffle of groups is refused (cells-path-too-deep), an error box"
+        reason: "a group made from an item of a shuffle of groups is refused (cells-uncopyable-type), an error box"
         fails:
             - 'after the load: q shows'
             - 'after step 1 (setBoolean): q shows'
-            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$sh[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$sh[1]\"/>"'
 ```
 
 ```yaml case
@@ -6372,8 +6114,8 @@ expectedFailures:
             - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
             - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
     cells:
-        ref: "#4594"
-        reason: "a math in error in a case not shown is drawn as an error box"
+        ref: "#4795"
+        reason: "a math in error in a case not shown has its box from the load, as DIAGNOSTICS-1.2 says"
         fails:
             - 'after the load: q shows'
             - 'after step 1 (typeMath): q shows'
@@ -6437,14 +6179,10 @@ steps:
               - { level: error, marks: <math extend="$cc"/>, quotes: [$cc, <math>] }
 expectedFailures:
     cells:
-        ref: "#4457"
-        reason: "a math made from a conditional whose else is empty is an error (e0065), not missing with an info while no case is shown"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at a tag made from a conditional whose else is empty is decided at load and stays, where the case expects it to go once a case is shown"
         fails:
-            - 'after the load: q shows'
-            - 'after the load: no info at "<math extend=\"$cc2\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$cc2\"/>"'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$cc2\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc2\"/>"'
 ```
 
 ```yaml case
@@ -6576,19 +6314,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "skip" }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "jump" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "skip" }] } }
-expectedFailures:
-    cells:
-        ref: "#4896"
-        reason: "a text made from a conditional is refused where a case holds a reference to a text"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -6714,13 +6439,6 @@ doenetML: |
     <setup><math name="m">⟨1,2⟩</math></setup>
     <p name="p"><point extend="$m"/>|<vector copy="$m"/></p>
 expect: { showsOf: [{ name: p, shows: "(1, 2)|(1, 2)" }] }
-expectedFailures:
-    cells:
-        ref: "#4400"
-        reason: "a math holding a vector in angle brackets gives no coordinates: a blank with an info at the reference"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected info doenet-i0053 at "$m"'
 ```
 
 ```yaml case
@@ -6746,13 +6464,6 @@ principle: CHOICES-1.8
 doenetML: |
     <setup><selectFromSequence name="s" from="4" to="4"/></setup><p name="p"><number extend="$s"/></p>
 expect: { showsOf: [{ name: p, shows: "4" }] }
-expectedFailures:
-    cells:
-        ref: "#3861"
-        reason: "a number from a one-pick selectFromSequence is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<number extend=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -6870,16 +6581,6 @@ doenetML: |
     <setup><math name="m">(1,2)</math><conditionalContent name="a"><case condition="true">$m</case></conditionalContent><conditionalContent name="b"><case condition="true"><conditionalContent><case condition="true"><math>(3,4)</math></case></conditionalContent></case></conditionalContent><conditionalContent name="c"><case condition="true"><math>(5,6)</math></case></conditionalContent><group name="g">$c</group><group name="h"><point extend="$c"/></group></setup>
     <p name="p"><point extend="$a"/>|<point extend="$b"/>|<point extend="$g"/>|<vector extend="$h"/></p>
 expect: { showsOf: [{ name: p, shows: "(1, 2)|(3, 4)|(5, 6)|(5, 6)" }] }
-expectedFailures:
-    cells:
-        ref: "#4896, #4957"
-        reason: "a point from a conditional holding a reference is refused, and one from a conditional in a conditional or a group is a blank with an info at the reference"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected info doenet-i0053 at "$c"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$a\"/>"'
-            - 'after the load: unexpected info doenet-i0053 at "$b"'
-            - 'after the load: unexpected info doenet-i0053 at "$g"'
 ```
 
 ```yaml case
@@ -6982,8 +6683,6 @@ expectedFailures:
         ref: "#4592, #4480"
         reason: "the missing point is shown as (NaN, ＿), and there is no info"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<point extend=\"$mi\"/>"'
             - 'after the load: no info at "<point extend=\"$ci\"/>"'
 ```
 
@@ -7033,13 +6732,9 @@ expectedFailures:
         reason: "the info is at the reference, not at the tag that is missing"
         fails:
             - 'after the load: no info at "<point extend=\"$m\"/>"'
-            - 'after the load: unexpected info doenet-i0053 at "$m"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$m\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0053 at "$m"'
             - 'after step 2 (typeMath): no info at "<point extend=\"$m\"/>"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0053 at "$m"'
             - 'after step 3 (reload): no info at "<point extend=\"$m\"/>"'
-            - 'after step 3 (reload): unexpected info doenet-i0053 at "$m"'
 ```
 
 ```yaml case
@@ -7098,18 +6793,6 @@ expectedFailures:
             - 'after step 3 (reload): no error at "<coords extend=\"$l\"/>"'
             - 'after step 3 (reload): unexpected info doenet-e0064 at "<math extend=\"$k\"/>"'
             - 'after step 3 (reload): unexpected info doenet-e0064 at "<coords extend=\"$l\"/>"'
-    cells:
-        ref: "#4284"
-        reason: "a list's maxNumber from an input is refused (cells-banned)"
-        fails:
-            - 'after the load: unexpected error cells-banned at "<list name=\"k\" type=\"math\" maxNumber=\"$n\">1 2</list>"'
-            - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"math\" maxNumber=\"$n\">(1,2) (7,8)</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"k\" type=\"math\" maxNumber=\"$n\">1 2</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"math\" maxNumber=\"$n\">(1,2) (7,8)</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"k\" type=\"math\" maxNumber=\"$n\">1 2</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"math\" maxNumber=\"$n\">(1,2) (7,8)</list>"'
-            - 'after step 3 (reload): unexpected error cells-banned at "<list name=\"k\" type=\"math\" maxNumber=\"$n\">1 2</list>"'
-            - 'after step 3 (reload): unexpected error cells-banned at "<list name=\"l\" type=\"math\" maxNumber=\"$n\">(1,2) (7,8)</list>"'
 ```
 
 ```yaml case
@@ -7193,17 +6876,6 @@ expect: { showsOf: [{ name: p, shows: "2" }, { name: q, shows: "[⟦⟧]" }], di
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5" }, { name: q, shows: "[⟦⟧]" }], diagnostics: *d3 } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "5" }, { name: q, shows: "[⟦⟧]" }], diagnostics: *d3 } }
-expectedFailures:
-    cells:
-        ref: "#4896"
-        reason: "a math from a conditional whose case holds a reference is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -7213,14 +6885,6 @@ doenetML: |
     <setup><math name="y">x+1</math><point name="P">(1,2)</point><group name="g">$y</group><group name="h">$P.x</group></setup>
     <p name="p"><math extend="$g"/>|<math extend="$h"/></p>
 expect: { showsOf: [{ name: p, shows: "x + 1|1" }] }
-expectedFailures:
-    cells:
-        ref: "#3714"
-        reason: "a math from a group holding a reference is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$h\"/>"'
 ```
 
 ```yaml case
@@ -7306,23 +6970,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "2" }] } }
     - { do: setBoolean, name: d, value: true, expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3015, #4896"
-        reason: "a reference to a conditional in an extend of a module is refused (cells-banned), and so is a math from the conditional whose case holds it"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-banned at "$m2.one"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "$m2.one"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "$m2.one"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - 'after step 3 (reload): p shows'
-            - 'after step 3 (reload): unexpected error cells-banned at "$m2.one"'
-            - 'after step 3 (reload): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -7491,17 +7138,6 @@ expect: { showsOf: [{ name: p, shows: "1" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "3" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "3" }] } }
-expectedFailures:
-    cells:
-        ref: "#4494"
-        reason: "an integer from a number is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<integer extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<integer extend=\"$cc\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<integer extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -7584,14 +7220,6 @@ doenetML: |
     <setup><group name="g"><math>1</math><math>2</math></group><collect name="c" componentType="math" from="$g"/><group name="h">$c[1]</group></setup>
     <p name="p"><math extend="$h"/>|<text extend="$h"/></p>
 expect: { showsOf: [{ name: p, shows: "1|1" }] }
-expectedFailures:
-    cells:
-        ref: "#3714"
-        reason: "a tag from a group holding a reference to an entry is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$h\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<text extend=\"$h\"/>"'
 ```
 
 ```yaml case
@@ -7612,8 +7240,10 @@ expectedFailures:
         ref: "#4716"
         reason: "a collect of groups is refused, and so is the index after it; the math is an error too"
         fails:
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"group\""'
             - 'after the load: unexpected error cells-not-indexable at "$c[1]"'
+            - "after the load: p shows \"[＿]\", expected \"[⟦⟧]\""
+            - "after the load: no error at \"<math extend=\\\"$h\\\"/>\""
+            - "after the load: unexpected error doenet-w0073 at \"componentType=\\\"group\\\"\""
 ```
 
 ```yaml case
@@ -7646,16 +7276,10 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<point extend=\"$g\"/>"'
             - 'after the load: no info at "<point extend=\"$cc\"/>"'
-            - 'after the load: unexpected info doenet-i0053 at "$g"'
-            - 'after the load: unexpected info doenet-i0053 at "$cc"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$cc\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0053 at "$g"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0053 at "$cc"'
             - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$cc\"/>"'
-            - 'after step 2 (reload): unexpected info doenet-i0053 at "$g"'
-            - 'after step 2 (reload): unexpected info doenet-i0053 at "$cc"'
 ```
 
 ```yaml case
@@ -7683,22 +7307,16 @@ expectedFailures:
         ref: "#4896"
         reason: "a point from a conditional whose cases hold references is refused"
         fails:
-            - 'after the load: p1 shows'
             - 'after the load: p2 shows'
             - 'after the load: no info at "<point extend=\"$cc\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
             - 'after the load: no info at "<point extend=\"$g\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
-            - 'after step 1 (typeMath): p1 shows'
             - 'after step 1 (typeMath): p2 shows'
             - 'after step 1 (typeMath): no info at "<point extend=\"$cc\"/>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
-            - 'after step 2 (reload): p1 shows'
             - 'after step 2 (reload): p2 shows'
             - 'after step 2 (reload): no info at "<point extend=\"$cc\"/>"'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
 ```
@@ -7713,17 +7331,6 @@ expect: { showsOf: [{ name: p1, shows: "a" }, { name: p2, shows: "7" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p1, shows: "b" }, { name: p2, shows: "8" }] } }
     - { do: reload, expect: { showsOf: [{ name: p1, shows: "b" }, { name: p2, shows: "8" }] } }
-expectedFailures:
-    cells:
-        ref: "#3794, #3811"
-        reason: "a text from an iteration picked by a value is refused"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: unexpected error cells-unsupported at "<text extend=\"$r[$n]\"/>"'
-            - 'after step 1 (click): p1 shows'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<text extend=\"$r[$n]\"/>"'
-            - 'after step 2 (reload): p1 shows'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<text extend=\"$r[$n]\"/>"'
 ```
 
 ```yaml case
@@ -7759,35 +7366,11 @@ expectedFailures:
         ref: "#4957"
         reason: "a point from a conditional, by extend or by copy, is a blank, with an info at the reference"
         fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p5 shows'
-            - 'after the load: unexpected info doenet-i0053 at "$cc"'
-            - 'after step 1 (setBoolean): p1 shows'
             - 'after step 1 (setBoolean): p5 shows'
-            - 'after step 1 (setBoolean): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 2 (drag): p1 shows'
-            - 'after step 2 (drag): p3 shows'
             - 'after step 2 (drag): p5 shows'
-            - 'after step 2 (drag): p7 shows'
-            - 'after step 2 (drag): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 3 (setBoolean): p1 shows'
-            - 'after step 3 (setBoolean): p5 shows'
-            - 'after step 3 (setBoolean): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 4 (drag): p1 shows'
-            - 'after step 4 (drag): p3 shows'
             - 'after step 4 (drag): p5 shows'
-            - 'after step 4 (drag): p7 shows'
-            - 'after step 4 (drag): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 5 (setBoolean): p1 shows'
-            - 'after step 5 (setBoolean): p3 shows'
             - 'after step 5 (setBoolean): p5 shows'
-            - 'after step 5 (setBoolean): p7 shows'
-            - 'after step 5 (setBoolean): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 6 (reload): p1 shows'
-            - 'after step 6 (reload): p3 shows'
             - 'after step 6 (reload): p5 shows'
-            - 'after step 6 (reload): p7 shows'
-            - 'after step 6 (reload): unexpected info doenet-i0053 at "$cc"'
 ```
 
 ```yaml case
@@ -7832,12 +7415,6 @@ expectedFailures:
         reason: "the flat document shows a missing point as (0, 0)"
         fails:
             - 'after the load: q shows'
-    cells:
-        ref: "#4592, #4480"
-        reason: "the missing point is shown as (NaN, ＿), and there is no info"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: no info at "<point extend=\"$mx.value\"/>"'
 ```
 
 ```yaml case
@@ -7874,11 +7451,8 @@ expectedFailures:
         ref: "#4592, #4480"
         reason: "the missing point is shown as (NaN, ＿), and there is no info"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no info at "<point extend=\"$ci\"/>"'
-            - 'after step 1 (choose): p shows'
             - 'after step 1 (choose): no info at "<point extend=\"$ci\"/>"'
-            - 'after step 2 (reload): p shows'
             - 'after step 2 (reload): no info at "<point extend=\"$ci\"/>"'
 ```
 
@@ -7954,15 +7528,6 @@ expect: { showsOf: [{ name: p, shows: "(1, 1)" }] }
 steps:
     - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: p, shows: "(2, 1)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(2, 1)" }] } }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is refused, and so is the point made from the input, and nothing can be chosen"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\" preselectChoice=\"1\"><repeatForSequence length=\"2\" valueName=\"v\"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$ci\"/>"'
-            - 'after step 1 (choose): Error: "ci" is a <_error>: a choose step chooses'
 ```
 
 ```yaml case
@@ -7982,7 +7547,6 @@ expectedFailures:
         ref: "#4592, #4480"
         reason: "the missing point is shown as (＿, ＿), and there is no info"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no info at "<point extend=\"$a.submittedResponses\"/>"'
 ```
 
@@ -8046,23 +7610,6 @@ steps:
     - { do: setBoolean, name: b1, value: true, expect: { showsOf: [{ name: p, shows: "(9, 9)" }] } }
     - { do: setBoolean, name: b2, value: true, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4957"
-        reason: "a point from a conditional in a conditional is a blank, with an info at the reference"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected info doenet-i0053 at "$cc"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 4 (setBoolean): p shows'
-            - 'after step 4 (setBoolean): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 5 (reload): p shows'
-            - 'after step 5 (reload): unexpected info doenet-i0053 at "$cc"'
 ```
 
 ```yaml case
@@ -8093,20 +7640,12 @@ expectedFailures:
         reason: "a point from a conditional whose cases hold references is refused, and so is all that is made from it, so nothing can be dragged"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$cc\" name=\"A\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\" name=\"C\"/>"'
             - 'after step 1 (click): p shows'
-            - 'after step 1 (click): unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
-            - 'after step 1 (click): unexpected error doenet-e0065 at "<point extend=\"$cc\" name=\"A\"/>"'
             - 'after step 1 (click): unexpected error doenet-e0065 at "<point extend=\"$g\" name=\"C\"/>"'
             - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<point extend=\"$cc\" name=\"A\"/>"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<point extend=\"$g\" name=\"C\"/>"'
             - 'after step 3 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<point extend=\"$cc\" name=\"A\"/>"'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<point extend=\"$g\" name=\"C\"/>"'
             - 'after step 4 (drag): Error: no drag for a <_error>'
 ```
@@ -8143,55 +7682,6 @@ steps:
     - { do: drag, name: Q, to: [9, 1], expect: { showsOf: [{ name: p1, shows: "(9, 1)" }, { name: p3, shows: "(9, 1)" }, { name: p5, shows: "(9, 1)" }, { name: p6, shows: "(9, 1)|(9, 1)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p1, shows: "(9, 1)" }, { name: p3, shows: "(9, 1)" }, { name: p5, shows: "(9, 1)" }, { name: p6, shows: "(9, 1)|(9, 1)" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p1, shows: "(9, 1)" }, { name: p3, shows: "(7, 8)" }, { name: p5, shows: "(9, 1)" }, { name: p6, shows: "(9, 1)|(7, 8)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4957"
-        reason: "a point from a group or a conditional is a blank, with an info at the reference"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p3 shows'
-            - 'after the load: p5 shows'
-            - 'after the load: unexpected info doenet-i0053 at "$cc"'
-            - 'after the load: unexpected info doenet-i0053 at "$g"'
-            - 'after step 1 (click): p1 shows'
-            - 'after step 1 (click): p3 shows'
-            - 'after step 1 (click): p5 shows'
-            - 'after step 1 (click): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 1 (click): unexpected info doenet-i0053 at "$g"'
-            - 'after step 2 (setBoolean): p1 shows'
-            - 'after step 2 (setBoolean): p3 shows'
-            - 'after step 2 (setBoolean): p5 shows'
-            - 'after step 2 (setBoolean): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 2 (setBoolean): unexpected info doenet-i0053 at "$g"'
-            - 'after step 3 (drag): p1 shows'
-            - 'after step 3 (drag): p3 shows'
-            - 'after step 3 (drag): p5 shows'
-            - 'after step 3 (drag): p6 shows'
-            - 'after step 3 (drag): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 3 (drag): unexpected info doenet-i0053 at "$g"'
-            - 'after step 4 (setBoolean): p1 shows'
-            - 'after step 4 (setBoolean): p3 shows'
-            - 'after step 4 (setBoolean): p5 shows'
-            - 'after step 4 (setBoolean): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 4 (setBoolean): unexpected info doenet-i0053 at "$g"'
-            - 'after step 5 (drag): p1 shows'
-            - 'after step 5 (drag): p3 shows'
-            - 'after step 5 (drag): p5 shows'
-            - 'after step 5 (drag): p6 shows'
-            - 'after step 5 (drag): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 5 (drag): unexpected info doenet-i0053 at "$g"'
-            - 'after step 6 (reload): p1 shows'
-            - 'after step 6 (reload): p3 shows'
-            - 'after step 6 (reload): p5 shows'
-            - 'after step 6 (reload): p6 shows'
-            - 'after step 6 (reload): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 6 (reload): unexpected info doenet-i0053 at "$g"'
-            - 'after step 7 (setBoolean): p1 shows'
-            - 'after step 7 (setBoolean): p3 shows'
-            - 'after step 7 (setBoolean): p5 shows'
-            - 'after step 7 (setBoolean): p6 shows'
-            - 'after step 7 (setBoolean): unexpected info doenet-i0053 at "$cc"'
-            - 'after step 7 (setBoolean): unexpected info doenet-i0053 at "$g"'
 ```
 
 ```yaml case
@@ -8242,17 +7732,6 @@ expect: { showsOf: [{ name: p, shows: "7" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "8" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "8" }] } }
-expectedFailures:
-    cells:
-        ref: "#3714"
-        reason: "a math from a group holding a reference to an entry is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 1 (click): unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -8680,24 +8159,12 @@ doenetML: |
     <math name="m" splitSymbols="false" functionSymbols="h">xy + h(x)</math>
     <p><math extend="$m"/>|<math extend="$m" splitSymbols="true"/>|<math extend="$m" functionSymbols="g"/>|<math extend="$m.value"/></p>
 expect: { shows: '\operatorname{xy} + h(x) \operatorname{xy} + h(x)|x y + h(x)|\operatorname{xy} + h x|\operatorname{xy} + h(x)' }
-expectedFailures:
-    cells:
-        ref: "#3472"
-        reason: "an extend keeps the source's reading, whatever splitSymbols it writes"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: functionSymbols and splitSymbols written on an extend of a math that writes neither
 doenetML: <setup><math name="m">f(x)+h(x)</math><math name="w">xyz</math></setup><p><math extend="$m" functionSymbols="h"/>|<math extend="$w" splitSymbols="false"/></p>
 expect: { shows: 'f x + h(x)|\operatorname{xyz}' }
-expectedFailures:
-    cells:
-        ref: "#3472"
-        reason: "an extend keeps the source's reading, whatever it writes"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

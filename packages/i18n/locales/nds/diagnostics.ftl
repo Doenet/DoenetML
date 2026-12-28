@@ -476,6 +476,10 @@ reference-no-referent = Keen Objekt för de Verwiesen funnen: `{ $reference }`
 
 reference-multiple-referents = Mehr as een Objekt för de Verwiesen funnen: `{ $reference }`
 
+reference-names-nothing = Keen Objekt för de Verwiesen funnen: `{ $reference }`
+
+reference-names-several = Mehr as een Objekt för de Verwiesen funnen: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ungülltige Form för dat Attribut { $attribute } vun `<{ $componentType }>`.

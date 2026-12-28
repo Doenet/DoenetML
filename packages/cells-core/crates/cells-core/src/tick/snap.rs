@@ -7,6 +7,7 @@
 //! own, or of an axis ([`snap_turn`]).
 
 use crate::fmath;
+use crate::order::InOrder as _;
 use crate::program::Pivot;
 
 pub(crate) type Pt = [f64; 2];
@@ -275,7 +276,7 @@ pub(crate) fn snap_group(
     if dragged.is_empty() {
         return Vec::new();
     }
-    dragged.sort_by_key(|&m| std::cmp::Reverse(n_req(&members[m])));
+    dragged.order_by_key(|&m| std::cmp::Reverse(n_req(&members[m])));
     let mut busy = vec![false; current.len()];
     for &m in &dragged {
         for &i in &members[m].points {
@@ -595,7 +596,7 @@ fn vertex_sub(
             });
         }
     }
-    found.sort_by(|a, b| a.d2.total_cmp(&b.d2));
+    found.order_by(|a, b| a.d2.total_cmp(&b.d2));
     for f in found {
         if !(used[f.v1] || used[f.v2]) {
             used[f.v1] = true;
@@ -643,7 +644,7 @@ fn constrain_edges(
         return verts.to_vec();
     }
     if !enforce_rigid {
-        moved.sort_by(|a, b| a.1.total_cmp(&b.1));
+        moved.order_by(|a, b| a.1.total_cmp(&b.1));
         let mut out = verts.to_vec();
         let mut done = vec![false; n];
         for (k, _, c) in moved {

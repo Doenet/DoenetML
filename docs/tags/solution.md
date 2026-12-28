@@ -93,13 +93,6 @@ steps:
           renders: { sol: { open: true } }
           references:
               - { ref: $sol.open, value: true }
-expectedFailures:
-    cells:
-        ref: "#4529"
-        reason: "open reads 0, though the solution is drawn open"
-        fails:
-            - "after the load: $sol.open is"
-            - "after step 1 (reload): $sol.open is"
 ```
 
 ```yaml case

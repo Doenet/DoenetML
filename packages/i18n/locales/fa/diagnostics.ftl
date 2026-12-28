@@ -461,6 +461,10 @@ reference-no-referent = مرجعی برای ارجاع یافت نشد: `{ $refe
 
 reference-multiple-referents = بیش از یک مرجع برای ارجاع یافت شد: `{ $reference }`
 
+reference-names-nothing = مرجعی برای ارجاع یافت نشد: `{ $reference }`
+
+reference-names-several = بیش از یک مرجع برای ارجاع یافت شد: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = قالب نامعتبر برای ویژگی { $attribute } در `<{ $componentType }>`.

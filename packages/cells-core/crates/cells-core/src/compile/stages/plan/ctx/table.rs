@@ -145,7 +145,7 @@ impl PlanCtx<'_, '_> {
     pub(crate) fn reads_prop(&self, name: &str) -> bool {
         let ty = self.component_type();
         ty.prop_index(name)
-            .is_some_and(|i| !crate::compile::unread_derived(&ty.prop_defs()[i]))
+            .is_some_and(|i| !crate::compile::unread_derived(ty.prop_defs()[i]))
     }
 
     /// The furthest column a `<column>` of the tabular lands at, 0 with
@@ -232,6 +232,23 @@ impl PlanCtx<'_, '_> {
     ) -> Option<(TemplateId, ElemId)> {
         let (t, e, found) = self.non_structure_parent(t, e)?;
         (found.table_part() == Some(part)).then_some((t, e))
+    }
+
+    /// Whether a reference can reach the element: it, or what it is in, has
+    /// a name.
+    pub(crate) fn can_be_named(&self) -> bool {
+        let rd = &self.p.rd;
+        let (mut t, mut e) = (self.t, self.e);
+        if rd.own_row(t, e).name != StrId::NONE {
+            return true;
+        }
+        while let Some((at, ae, row)) = rd.enclosing_row(t, e) {
+            if row.name != StrId::NONE {
+                return true;
+            }
+            (t, e) = (at, ae);
+        }
+        false
     }
 
     /// Element `e`'s nearest ancestor that is no structure (a group, a

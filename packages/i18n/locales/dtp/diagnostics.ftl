@@ -511,6 +511,10 @@ reference-no-referent = Aiso rujukan dijumpai montok: `{ $reference }`
 
 reference-multiple-referents = Waro beberapa rujukan dijumpai montok: `{ $reference }`
 
+reference-names-nothing = Aiso rujukan dijumpai montok: `{ $reference }`
+
+reference-names-several = Waro beberapa rujukan dijumpai montok: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } id `<{ $componentType }>` amu' otopot.

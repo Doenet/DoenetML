@@ -114,3 +114,27 @@ fn displayed_as_inequalities_it_follows_its_variable() {
     assert_eq!(text(&doc, "ineq"), "(1 < y < 3) or (y > 6)");
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A subset that extends an input's, or a property that is one, reads its
+/// own `variable` and shows in its own `displayMode`.
+#[test]
+fn an_extend_of_a_subset_value_has_its_own_settings() {
+    let doc = load(
+        r#"<subsetOfRealsInput name="T" prefill="(0,infinity)"/><subsetOfReals name="S">(0,1)</subsetOfReals>
+        <p name="p"><subsetOfReals extend="$T" displayMode="inequalities"/>|<subsetOfReals extend="$T" variable="y" displayMode="inequalities"/>|<subsetOfReals extend="$T"/>|<subsetOfReals extend="$S.value" displayMode="inequalities"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "x > 0|y > 0|(0, ∞)|0 < x < 1");
+}
+
+/// An extend reads its source's `variable`, where it writes none.
+#[test]
+fn an_extend_is_in_the_variable_of_the_input_it_extends() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<subsetOfRealsInput name="S" variable="t" prefill="t > 0"/>
+           <p name="p"><subsetOfReals extend="$S" displayMode="inequalities"/>; <subsetOfReals extend="$S" variable="u" displayMode="inequalities"/></p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "t > 0; u > 0");
+}

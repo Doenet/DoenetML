@@ -32,9 +32,19 @@ cells-core = { path = "../cells-core", features = ["testing"] }
 # `tests/determinism.rs` runs natively and on wasm32 (#3044).
 wasm-bindgen-test = "0.3"
 
-# wasm-pack runs wasm-opt `-O` on the release build, its default, which
-# shrinks the wasm by a fifth after link-time optimization (2.44 MB to
-# 1.92 MB). It uses the first `wasm-opt` on its PATH, else the binaryen it
+# wasm-pack runs wasm-opt on the shipped build (`custom`: a profile of
+# Cargo's own name, `wasm-release`). Two options matter beyond `-Oz`:
+#
+# - No function is inlined for having a single caller, which binaryen does
+#   to any size by default. It halved the number of functions and made some
+#   huge, which cost 176 kB of the download (2,557 to 2,381 kB at brotli 11,
+#   and 9,057 to 8,992 kB raw, on d1b460a92) and time: a browser compiles a
+#   function when it is first called, and in Chromium the first load of
+#   three documents took a fifth to two fifths less without it.
+# - The functions are put in order of name, so that brotli finds alike ones,
+#   the copies of one generic function above all, near each other (20 kB).
+#
+# wasm-pack uses the first `wasm-opt` on its PATH, else the binaryen it
 # downloads once (117 for wasm-pack 0.15).
 #
 # A binaryen older than 110 must not be on the PATH: it points the
@@ -44,3 +54,9 @@ wasm-bindgen-test = "0.3"
 # 22.04 ship such versions (108 and 105), which is how it was once taken
 # for a corruption of the function table by wasm-opt itself. Every version
 # from 110 to 132 was checked on this output in October 2026.
+[package.metadata.wasm-pack.profile.custom]
+wasm-opt = [
+    "-Oz",
+    "--one-caller-inline-max-function-size=0",
+    "--reorder-functions-by-name",
+]

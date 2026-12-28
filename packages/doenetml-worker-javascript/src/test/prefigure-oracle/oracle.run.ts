@@ -88,7 +88,10 @@ async function jsSide(c: OracleCase) {
         .filter(
             ([, v]: [string, any]) =>
                 (v.componentType === "graph" || v.componentType === "chart") &&
-                typeof v.stateValues?.prefigureXML === "string",
+                typeof v.stateValues?.prefigureXML === "string" &&
+                // A hidden graph or chart renders nothing, so the cells
+                // view, which leaves it out, has nothing to convert.
+                v.stateValues?.hidden !== true,
         )
         .map(([idx, v]: [string, any]) => ({
             idx: Number(idx),

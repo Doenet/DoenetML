@@ -20,10 +20,9 @@ impl<'c> Builder<'c> {
     /// and `percentCreditAchieved`, and every section's `number`: the
     /// aggregates over the scored items and the sibling sections. Runs
     /// after every other prop has its source.
-    pub(in crate::build) fn aggregate_sources(&mut self) {
+    pub(in crate::build) fn aggregate_sources(&mut self) -> Result<()> {
         let root = self.root;
-        // The steps' gates first: the credits read them.
-        let stepped = self.gate_steps();
+        let stepped = self.stepped();
         // A root boxed for an error of its own holds no credit.
         if self.components.component_type[root.index()]
             .aggregate_prop(AggOp::Credit, Collection::ScoredItems)
@@ -39,7 +38,7 @@ impl<'c> Builder<'c> {
             if let Some(Scored::Aggregates { .. }) =
                 self.components.component_type[c.index()].scored()
             {
-                if self.aggregates_scores(c) {
+                if self.aggregates_scores(c).ever() {
                     self.credit(c);
                 } else {
                     self.untracked_credit(c);
@@ -47,6 +46,9 @@ impl<'c> Builder<'c> {
             }
         }
         for (c, steps) in stepped {
+            if self.comp_instance[c.index()].is_none() {
+                continue;
+            }
             self.credit(c);
             self.completed(c, &steps);
         }
@@ -61,9 +63,10 @@ impl<'c> Builder<'c> {
         self.check_work_credits(root);
         self.number_all(root);
         self.num_columns_all();
-        self.grid_sources();
+        self.grid_sources()?;
         self.value_lists();
         self.spreadsheet_sources();
+        Ok(())
     }
 
     /// Place every spreadsheet's cells (ADR 0134): how far they reach, a
@@ -143,11 +146,15 @@ impl<'c> Builder<'c> {
             .collect();
             // The components an iteration holds: its template's.
             let per = match plans.templates[inst.template.index()].row(inst.elem).body {
-                Body::Repeat { template } => plans.templates[template.index()]
-                    .children
-                    .iter()
-                    .filter(|c| !matches!(c, Child::Text(_)))
-                    .count(),
+                Body::Repeat { template } => {
+                    let held = &plans.templates[template.index()];
+                    let shown = |c: &&Child| match c {
+                        Child::Text(_) => false,
+                        Child::Elem(x) => !held.row(*x).component_type.is_aside(),
+                        _ => true,
+                    };
+                    held.children.iter().filter(shown).count()
+                }
                 _ => 1,
             };
             for (pi, first, over, products) in lists {
@@ -157,7 +164,7 @@ impl<'c> Builder<'c> {
                     .into_iter()
                     .flat_map(|s| [s, s])
                     .collect();
-                for item in self.child_comps(c) {
+                for item in self.shown_child_comps(c) {
                     // A collect's copy reads its original's slots; an
                     // iteration's extend its own, which alias them, as the
                     // template graph has it.
@@ -241,26 +248,34 @@ impl<'c> Builder<'c> {
                 let chunk = most / unit * unit;
                 let source = if inputs.len() <= most {
                     self.op_source(OpSpec::Sym(kind), &inputs)
-                } else if chunk == 0 || inputs.len() > 64 * chunk {
+                } else if chunk == 0 {
                     BuiltSource::Const(f64::NAN)
                 } else {
-                    let lists: Vec<SlotId> = inputs
-                        .chunks(chunk)
-                        .map(|some| {
-                            let list = self.op_slot(OpSpec::Sym(kind), some, inst.scope);
-                            self.derived.insert(list, crate::program::ValueType::Math);
-                            self.typed_slots
-                                .push((list, crate::program::ValueType::Math));
-                            list
-                        })
-                        .collect();
-                    let join = SymKind::ListJoin {
-                        n: crate::limits::byte(lists.len()),
+                    let list_slot = |b: &mut Self, spec: SymKind, from: &[SlotId]| {
+                        let list = b.op_slot(OpSpec::Sym(spec), from, inst.scope);
+                        b.derived.insert(list, crate::program::ValueType::Math);
+                        b.typed_slots.push((list, crate::program::ValueType::Math));
+                        list
+                    };
+                    let join = |n: usize| SymKind::ListJoin {
+                        n: crate::limits::byte(n),
                         lists: u64::MAX,
                         kinds: 0,
                         writes: false,
                     };
-                    self.op_source(OpSpec::Sym(join), &lists)
+                    let mut lists: Vec<SlotId> = Vec::new();
+                    for some in inputs.chunks(chunk) {
+                        lists.push(list_slot(self, kind, some));
+                    }
+                    // A join marks up to 64 lists: more are joined in turn.
+                    while lists.len() > 64 {
+                        let mut joined = Vec::new();
+                        for some in lists.chunks(64) {
+                            joined.push(list_slot(self, join(some.len()), some));
+                        }
+                        lists = joined;
+                    }
+                    self.op_source(OpSpec::Sym(join(lists.len())), &lists)
                 };
                 let op = if products {
                     AggOp::Products
@@ -274,8 +289,9 @@ impl<'c> Builder<'c> {
 
     /// Materialize every matrix input's grid (ADR 0045): the matrix of
     /// its boxes' expressions, the item of each item of its iterations, by
-    /// row, its size read from its own ports ([`SymKind::Grid`]).
-    fn grid_sources(&mut self) {
+    /// row, its size read from its own ports ([`SymKind::Grid`]). One of
+    /// more boxes than that reads is refused: its value would be none.
+    fn grid_sources(&mut self) -> Result<()> {
         for c in CompIdx::below(self.components.len()) {
             let i = self.comp_instance[c.index()];
             if i.is_none() {
@@ -325,15 +341,16 @@ impl<'c> Builder<'c> {
                     }
                 }
                 let s = self.slot(c, pi);
-                // More boxes than an instruction reads make no matrix.
-                let source = if inputs.len() > u8::MAX as usize {
-                    BuiltSource::Const(f64::NAN)
-                } else {
-                    self.op_source(OpSpec::Sym(SymKind::Grid), &inputs)
-                };
+                let boxes = inputs.len() - 2;
+                if boxes > crate::limits::MAX_MATRIX_BOXES {
+                    self.fail_at_written(c);
+                    return Err(crate::limits::too_many_boxes(boxes));
+                }
+                let source = self.op_source(OpSpec::Sym(SymKind::Grid), &inputs);
                 self.fill_aggregate(s, AggOp::Grid { rows, cols }, source);
             }
         }
+        Ok(())
     }
 
     /// The components among `c`'s children.
@@ -371,7 +388,19 @@ impl<'c> Builder<'c> {
         let (target, _) = self.resolve(from, inst.scope)?;
         let mut found = Vec::new();
         match target {
-            Resolved::Comp(c) => self.collect_descendants(c, component_type, &mut found),
+            Resolved::Comp(c) => {
+                self.collect_descendants(c, component_type, &mut found);
+                // A container named in a case (`$cc.g`) is gathered from
+                // while the case is shown.
+                let through = self.compiled.plans.refs[from.index()]
+                    .steps
+                    .iter()
+                    .any(|s| matches!(s, Step::InOption(_)));
+                let case = self.components.parent[c.index()];
+                if through && !found.is_empty() && case != CompIdx::NONE {
+                    self.gather_in_case(case, 0, &mut found);
+                }
+            }
             Resolved::Iter(repeat, s) => {
                 for c in self.iteration_components(repeat, s) {
                     if self.components.component_type[c.index()] == component_type {
@@ -405,7 +434,7 @@ impl<'c> Builder<'c> {
             if self.components.component_type[c.index()] == component_type {
                 self.copy_into(copy, c);
                 // One of a list has rows of its own over its entries.
-                self.rows_of(copy, &[]);
+                self.rows_of(copy, &[], &[]);
             } else {
                 self.math_of_row(copy, c, component_type);
             }
@@ -599,7 +628,7 @@ impl<'c> Builder<'c> {
             let made =
                 self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
             self.copy_into(made, c);
-            self.rows_of(made, &[]);
+            self.rows_of(made, &[], &[]);
             self.copy_children(made, c, scope);
             entries.push(ChildEntry::comp(made));
         }
@@ -627,7 +656,7 @@ impl<'c> Builder<'c> {
             let made =
                 self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
             self.copy_into(made, c);
-            self.rows_of(made, &[]);
+            self.rows_of(made, &[], &[]);
             self.copy_children(made, c, scope);
             entries.push(ChildEntry::comp(made));
         }
@@ -714,6 +743,19 @@ impl AggregateTree for Builder<'_> {
 
     fn type_of(&self, c: CompIdx) -> ComponentType {
         self.components.component_type[c.index()]
+    }
+
+    fn written_answer(&self, c: CompIdx) -> Option<bool> {
+        let i = self.comp_instance[c.index()];
+        if i.is_none() {
+            return None;
+        }
+        let inst = self.instances[i.index()];
+        let node = self.compiled.plans.templates[inst.template.index()]
+            .row(inst.elem)
+            .node;
+        (!node.is_none() && self.compiled.dast.str(node) == "answer")
+            .then(|| self.compiled.plans.unscored.contains(&node))
     }
 
     fn all_components(&self) -> Vec<CompIdx> {
@@ -828,17 +870,9 @@ impl AggregateTree for Builder<'_> {
         self.fill_aggregate(s, AggOp::Count, number);
     }
 
-    /// A build knows each step's place.
+    /// A build knows each count.
     fn place(&mut self, _: CompIdx, known: f64, _: bool) -> SlotId {
         self.const_slot(known)
-    }
-
-    fn step_gate(&self, k: CompIdx) -> Option<(CompIdx, SlotId)> {
-        self.step_gates.get(&k).copied()
-    }
-
-    fn set_step_gate(&mut self, k: CompIdx, of: CompIdx, gate: SlotId) {
-        self.step_gates.insert(k, (of, gate));
     }
 
     /// A build counts what it stamped ([`Fill::Counted`]).

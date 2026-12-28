@@ -487,6 +487,10 @@ reference-no-referent = این ارجاع سِری هیچ مرجعی پیدا ن
 
 reference-multiple-referents = این ارجاع سِری یه مرجع جه بیشتر پیدا بیّه: `{ $reference }`
 
+reference-names-nothing = این ارجاع سِری هیچ مرجعی پیدا نیّه: `{ $reference }`
+
+reference-names-several = این ارجاع سِری یه مرجع جه بیشتر پیدا بیّه: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` دله { $attribute } ویژگی نامعتبر قالب دارنه.

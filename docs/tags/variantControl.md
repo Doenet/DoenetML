@@ -992,15 +992,6 @@ expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsTo
 steps:
     - { do: load, doenetML: '<problem><variantControl numVariants="3" variantsToInclude="d"/><p><selectFromSequence to="1000"/></p></problem>', expect: { variantNames: [a, b, c], diagnostics: [{ level: error, marks: 'variantsToInclude="d"', quotes: ["`d`"] }] } }
     - { do: load, doenetML: '<problem><variantControl numVariants="3" variantsToExclude="b d"/><p><selectFromSequence to="1000"/></p></problem>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToExclude="b d"', quotes: ["`d`"] }] } }
-expectedFailures:
-    cells:
-        ref: "#5051"
-        reason: "an unknown name gives no error, and names that leave no variant leave one, a"
-        fails:
-            - 'after the load: no error at "variantsToInclude=\"a d c\""'
-            - "after step 1 (load): the variants are named"
-            - 'after step 1 (load): no error at "variantsToInclude=\"d\""'
-            - 'after step 2 (load): no error at "variantsToExclude=\"b d\""'
 ```
 
 ```yaml case
@@ -1014,15 +1005,6 @@ steps:
     - { do: load, doenetML: '<p>Hello!</p><problem><variantControl numVariants="3" variantsToInclude="b q"/><p name="p"><selectFromSequence to="1000"/></p></problem>', variant: 1, expect: { numVariants: 1, showsOf: [{ name: p, shows: "«b»" }], diagnostics: [{ level: error, marks: 'variantsToInclude="b q"', quotes: ["`q`"] }] } }
     - { do: load, doenetML: &s '<p>Hello!</p><section><variantControl numVariants="3" variantsToExclude="b q"/><p name="p"><selectFromSequence to="1000"/></p></section>', variant: 1, expect: { numVariants: 2, showsOf: [{ name: p, shows: "«≠b»" }, { name: p, shows: "«s»" }], diagnostics: [{ level: error, marks: 'variantsToExclude="b q"', quotes: ["`q`"] }] } }
     - { do: load, doenetML: *s, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠b»" }, { name: p, shows: "«≠s»" }], diagnostics: [{ level: error, marks: 'variantsToExclude="b q"', quotes: ["`q`"] }] } }
-expectedFailures:
-    cells:
-        ref: "#5051"
-        reason: "an unknown name gives no error"
-        fails:
-            - 'after step 2 (load): no error at "variantsToInclude=\"x w\""'
-            - 'after step 3 (load): no error at "variantsToInclude=\"b q\""'
-            - 'after step 4 (load): no error at "variantsToExclude=\"b q\""'
-            - 'after step 5 (load): no error at "variantsToExclude=\"b q\""'
 ```
 
 ```yaml case
@@ -1032,15 +1014,6 @@ doenetML: <p>Hello!</p><problem><variantControl numVariants="2" variantsToExclud
 expect: { numVariants: 2, showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'variantsToExclude="a b"' }] }
 steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }], diagnostics: [{ level: error, marks: 'variantsToExclude="a b"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5051"
-        reason: "names that exclude every variant leave one, a, with no error"
-        fails:
-            - "after the load: the document has 1 variants"
-            - 'after the load: no error at "variantsToExclude=\"a b\""'
-            - "after step 1 (load): p shows"
-            - 'after step 1 (load): no error at "variantsToExclude=\"a b\""'
 ```
 
 ```yaml case
@@ -1158,11 +1131,8 @@ expectedFailures:
         reason: "the variant draws another number than it does alone, and the unknown name gives no error"
         fails:
             - "after step 1 (load) (variant 3): p shows"
-            - 'after step 1 (load) (variant 3): no error at "variantsToInclude=\"y q\""'
             - "after step 2 (load) (variant 3): p shows"
-            - 'after step 2 (load) (variant 3): no error at "variantsToInclude=\"y q\""'
             - "after step 3 (load) (variant 3): p shows"
-            - 'after step 3 (load) (variant 3): no error at "variantsToInclude=\"c q\""'
 ```
 
 ```yaml case
@@ -1177,16 +1147,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: &d [{ level: error, marks: 'variantsToInclude="kiwi"', quotes: ["`kiwi`"] }, { level: error, marks: 'variantsToInclude="grape"', quotes: ["`grape`"] }] }
 steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#5051"
-        reason: "an unknown name gives no error, and leaves each problem one variant, so both show the same in every variant of the document"
-        fails:
-            - 'after the load: no error at "variantsToInclude=\"kiwi\""'
-            - 'after the load: no error at "variantsToInclude=\"grape\""'
-            - "after step 1 (load): p shows"
-            - 'after step 1 (load): no error at "variantsToInclude=\"kiwi\""'
-            - 'after step 1 (load): no error at "variantsToInclude=\"grape\""'
 ```
 
 ```yaml case

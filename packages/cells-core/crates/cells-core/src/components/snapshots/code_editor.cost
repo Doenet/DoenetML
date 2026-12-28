@@ -6,3 +6,4 @@ its children are its text, not components, the indentation they share removed: c
 presentation it reads as the current core does: cells 17 · essential 5 · constant 9 · instrs 3 · components 2
 a name in its content names nothing in the document: cells 18 · essential 5 · constant 10 · instrs 3 · components 3
 invalid markup in its content is its text, with no error: cells 17 · essential 5 · constant 9 · instrs 3 · components 2
+its text keeps what is written: a comment, quotes, an entity, a stray end tag: cells 33 · essential 15 · constant 9 · instrs 9 · components 4

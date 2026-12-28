@@ -941,12 +941,6 @@ steps:
       expect:
           renders:
               free: { center: [2, 3] }
-expectedFailures:
-    cells:
-        ref: "#4062, #3441"
-        reason: "the coordinate that isn't a number is NaN, and the circle moves"
-        fails:
-            - "after step 1 (drag): $c.center is"
 ```
 
 ```yaml case

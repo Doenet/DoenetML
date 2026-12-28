@@ -4,7 +4,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::document::ActionView;
+use crate::document::{ActionView, NO_EDIT};
 use crate::error::Result;
 use crate::program::VecOp;
 use crate::tick::Request;
@@ -12,8 +12,8 @@ use crate::tick::Request;
 component! {
     /// `<codeEditor prefill="..."/>`, or with its content the text it
     /// starts with: `value` is an essential text cell holding `prefill`,
-    /// else its children written back as DoenetML, the indentation they
-    /// share removed (`CodeEditor.js`'s `prefillFromChildren`; its
+    /// else the DoenetML its children were written as, invalid markup
+    /// included, the indentation they share removed (`CodeEditor.js`'s `prefillFromChildren`; its
     /// children are not components), unless `bindValueTo` binds it to
     /// another text. `immediateValue` is the edit in progress: what
     /// `updateImmediateValue` last wrote while `value` is still the value
@@ -81,7 +81,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let prefill_id = ctx.intern(attrs.prefill.as_deref().unwrap_or(""));
     let prefill: Wire = Source::Leaf(Leaf::GivenText(Some(prefill_id))).into();
-    let value: Wire = match attrs.bindValueTo {
+    let value: Wire = match attrs.bindValueTo.filter(|&p| !ctx.names_error(p)) {
         Some(p) => Source::reference(p).into(),
         None => {
             let text = attrs.prefill.unwrap_or_else(|| ctx.children_source());
@@ -105,7 +105,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .into(),
         immediateEdit: Wire::given_text(GivenId::Param(param::IMMEDIATE_EDIT), empty),
         // No string id: no edit yet.
-        immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
+        immediateBase: Wire::param(param::IMMEDIATE_BASE, NO_EDIT),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
         prefill,
@@ -133,18 +133,20 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let edit = view.value(at.immediateEdit);
     // Read from the edit and its base, which are state; by content, since
     // a typed text has an id of its own (ADR 0121).
-    if view.value(at.immediateBase).to_bits() != view.value(at.value).to_bits()
-        || view.text(at.immediateEdit) == view.text(at.value)
-    {
+    if view.value(at.immediateBase).to_bits() != view.value(at.value).to_bits() {
         return Vec::new();
     }
-    // The edit is done with: its base is -1, which no value is (as at
+    // Equal to the value, it changes and triggers nothing.
+    if view.text(at.immediateEdit) == view.text(at.value) {
+        return vec![view.request(at.immediateBase, NO_EDIT)];
+    }
+    // The edit is done with: its base is `NO_EDIT`, which no value is (as at
     // load), so `immediateValue` is `value` again: the edit where the
     // request lands, what was there where it is refused (a value that
     // does not run backward snaps back, as on the current core).
     vec![
         view.request(at.value, edit),
-        view.request(at.immediateBase, -1.0),
+        view.request(at.immediateBase, NO_EDIT),
         view.request(at.valueChanged, 1.0),
         view.request(at.immediateValueChanged, 1.0),
     ]

@@ -494,6 +494,10 @@ reference-no-referent = Ym la shem ei ei ba dei ka reference: `{ $reference }`
 
 reference-multiple-referents = La shem bun ki jingdei ïa ka reference: `{ $reference }`
 
+reference-names-nothing = Ym la shem ei ei ba dei ka reference: `{ $reference }`
+
+reference-names-several = La shem bun ki jingdei ïa ka reference: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format ba ym beit ïa ka attribute { $attribute } jong ka `<{ $componentType }>`.

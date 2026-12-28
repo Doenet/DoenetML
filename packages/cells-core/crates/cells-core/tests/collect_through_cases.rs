@@ -40,7 +40,7 @@ fn the_else_is_gathered_in_its_turn() {
 #[test]
 fn a_shape_over_the_points_gathered_follows_the_case() {
     let mut doc = load(
-        r#"<mathInput name="n" prefill="1"/><graph name="g" shortDescription="g"><point>(1,2)</point><point>(5,2)</point><conditionalContent condition="$n > 2"><point>(3,4)</point></conditionalContent></graph><graph shortDescription="h"><polygon name="p" vertices="$c"/></graph><collect name="c" componentType="point" from="$g"/><p name="q">$p.numVertices</p>"#,
+        r#"<mathInput name="n" prefill="1"/><graph name="g" decorative><point>(1,2)</point><point>(5,2)</point><conditionalContent condition="$n > 2"><point>(3,4)</point></conditionalContent></graph><graph decorative><polygon name="p" vertices="$c"/></graph><collect name="c" componentType="point" from="$g"/><p name="q">$p.numVertices</p>"#,
     )
     .unwrap();
     assert_eq!(shown(&doc), "2");

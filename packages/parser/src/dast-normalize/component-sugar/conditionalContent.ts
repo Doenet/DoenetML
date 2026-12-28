@@ -1,3 +1,4 @@
+import { codedDastError } from "../../coded-dast-error";
 import { DastAttribute, DastElement } from "../../types";
 import { isDastElement } from "../../types-util";
 import { isChildlessCopy, isWrittenWithExtend } from "./utils/extend";
@@ -7,6 +8,10 @@ import { isChildlessCopy, isWrittenWithExtend } from "./utils/extend";
  * 1. If there are no `<case>` or `<else>` children, then wrap all children in a `<case>`
  *   and move the `condition` attribute of the `<conditionalContent>` to the `<case>`.
  * 2. Otherwise, turn any `<else>` children to `<case>`.
+ *
+ * An `<else>` has no `condition`: one written on it is an error at it
+ * (`doenet-e0004`), and the `<else>` is made as if it weren't written
+ * (`conditionalContent.else-no-condition`).
  *
  * In addition, wrap the children of each `<case>` in a `<group>`.
  *
@@ -65,6 +70,25 @@ export function conditionalContentSugar(node: DastElement) {
             // change `else` to a `case`
             child.name = "case";
             nCaseChildren++;
+            const condition = child.attributes.condition;
+            if (condition) {
+                delete child.attributes.condition;
+                child.children.push(
+                    codedDastError({
+                        code: "doenet-e0004",
+                        message:
+                            'Invalid attribute "condition" for a component of type `<else>`.',
+                        args: {
+                            attribute: "condition",
+                            componentType: "else",
+                            suggestion: "",
+                            hasSuggestion: "false",
+                        },
+                        position: condition.position,
+                        source_doc: condition.source_doc,
+                    }),
+                );
+            }
         }
     }
 

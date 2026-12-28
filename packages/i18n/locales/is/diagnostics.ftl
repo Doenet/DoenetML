@@ -476,6 +476,10 @@ reference-no-referent = Ekkert viðfang fannst fyrir tilvísunina: `{ $reference
 
 reference-multiple-referents = Fleiri en eitt viðfang fannst fyrir tilvísunina: `{ $reference }`
 
+reference-names-nothing = Ekkert viðfang fannst fyrir tilvísunina: `{ $reference }`
+
+reference-names-several = Fleiri en eitt viðfang fannst fyrir tilvísunina: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ógilt snið á eigindinni { $attribute } á `<{ $componentType }>`.

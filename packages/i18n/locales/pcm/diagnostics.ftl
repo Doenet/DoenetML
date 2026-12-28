@@ -475,6 +475,10 @@ reference-no-referent = Wi no si wetin dis rẹfrẹns dey point to: `{ $referen
 
 reference-multiple-referents = Wi si many tin wey dis rẹfrẹns fit dey point to: `{ $reference }`
 
+reference-names-nothing = Wi no si wetin dis rẹfrẹns dey point to: `{ $reference }`
+
+reference-names-several = Wi si many tin wey dis rẹfrẹns fit dey point to: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Di fọmat of di attribute { $attribute } of `<{ $componentType }>` no korẹkt.

@@ -484,6 +484,10 @@ reference-no-referent = Ii gávdnon čujuhusa oaivvildeaddji: `{ $reference }`
 
 reference-multiple-referents = Gávdnojedje máŋga čujuhusa oaivvildeaddji: `{ $reference }`
 
+reference-names-nothing = Ii gávdnon čujuhusa oaivvildeaddji: `{ $reference }`
+
+reference-names-several = Gávdnojedje máŋga čujuhusa oaivvildeaddji: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Gustohis hápmi attribuhttii { $attribute } dán alde: `<{ $componentType }>`.

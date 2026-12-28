@@ -503,6 +503,10 @@ reference-no-referent = Seba referansê `{ $reference }` tu merc nêdîya
 
 reference-multiple-referents = Seba referansê `{ $reference }` zaf mercî dîyayî
 
+reference-names-nothing = Seba referansê `{ $reference }` tu merc nêdîya
+
+reference-names-several = Seba referansê `{ $reference }` zaf mercî dîyayî
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` de seba xusûsîyeta { $attribute } formato xelet.

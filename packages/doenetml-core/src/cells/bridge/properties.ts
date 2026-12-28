@@ -56,7 +56,8 @@ export function readProperty(
     // A math's value is a number when the core made it one, and else the
     // expression in its `expr` cell (ADR 0043), as its renderer shows it
     // (`mathLatex` in `./contracts.ts`).
-    if (name === "value" && type === "math") {
+    // So is that of coordinates (`<coords>`).
+    if (name === "value" && (type === "math" || type === "coords")) {
         const [expr] = Array.from(core.prop_cells(c, "expr") as Uint32Array);
         if (
             expr !== undefined &&

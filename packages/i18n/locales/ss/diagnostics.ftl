@@ -473,6 +473,10 @@ reference-no-referent = Akukho lokutfolakele kulenkhomba: `{ $reference }`
 
 reference-multiple-referents = Kutfolwe tintfo letinyenti kulenkhomba: `{ $reference }`
 
+reference-names-nothing = Akukho lokutfolakele kulenkhomba: `{ $reference }`
+
+reference-names-several = Kutfolwe tintfo letinyenti kulenkhomba: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Sakhiwo lesingasiso sesici { $attribute } se-`<{ $componentType }>`.

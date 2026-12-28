@@ -2,7 +2,7 @@ to an address, around content: cells 15 · essential 0 · constant 15 · instrs 
 to a component: cells 23 · essential 1 · constant 22 · instrs 0 · components 6
 its address and its text: cells 36 · essential 1 · constant 35 · instrs 0 · components 11
 to a numbered equation, its tag in parentheses: cells 20 · essential 0 · constant 20 · instrs 0 · components 8
-to an equation of a repeat's iteration, its tag: cells 24 · essential 1 · constant 18 · instrs 3 · components 13
+to an equation of a repeat's iteration, its tag: cells 25 · essential 1 · constant 19 · instrs 3 · components 13
 to what shows nothing a link could name, ??? with a warning: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
 a ref to a titled section whose heading shows its name and number shows them: cells 29 · essential 3 · constant 26 · instrs 0 · components 8
 its text is what it shows: cells 13 · essential 0 · constant 13 · instrs 0 · components 4

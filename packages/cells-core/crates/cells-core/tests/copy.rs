@@ -1441,3 +1441,81 @@ fn a_copy_of_a_maths_value_is_kept_through_a_reload() {
     again.restore_state(&saved).unwrap();
     assert_eq!(text(&again, "t"), "z|2 x|w + 1|full");
 }
+
+/// A copy that can't be made (a `copyWithState` with a `<matrixInput>` in
+/// it, which an extend or a copy takes) is an error at it, and what it is
+/// of shows whole: the clones of a bare `$h` in that, made first, died with
+/// the copy, and the load panicked.
+#[test]
+fn a_copy_that_fails_leaves_what_it_copies_whole() {
+    for how in ["extend", "copy", "copyWithState"] {
+        for tag in ["group", "module"] {
+            let doc = cells_core::testing::test_utils::load(&format!(
+                r#"<{tag} name="g"><group name="h"><p name="x">x</p></group>$h<matrixInput numColumns="2"/></{tag}>
+                   <{tag} {how}="$g"/>"#
+            ))
+            .unwrap();
+            let codes: Vec<&str> = (doc.diagnostics().iter())
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .map(|d| d.code)
+                .collect();
+            let refused: &[&str] = match how {
+                "copyWithState" => &["cells-uncopyable-type"],
+                _ => &[],
+            };
+            assert_eq!(codes, refused, "{tag} {how}");
+            let shown = doc.rendered_text(doc.resolve_path("g").unwrap());
+            assert!(shown.starts_with("xx"), "{tag} {how}: {shown}");
+        }
+    }
+}
+
+/// A math in a copied paragraph is read as the original is: a list in
+/// brackets as its items there (LISTS-2.9), a text as LaTeX.
+#[test]
+fn a_copied_maths_references_are_read_as_the_originals_are() {
+    for list in [
+        r#"<list name="l">1 2 3</list>"#,
+        r#"<sequence name="l" to="$n"/>"#,
+        r#"<repeatForSequence name="l" to="$n" valueName="v"><number>$v</number></repeatForSequence>"#,
+    ] {
+        let doc = load(&format!(
+            r#"<number name="n">3</number><mathInput name="mi" bindValueTo="$n"/>
+               <p name="p">{list} <math>($l)</math> <math>{{$l}}</math> <math>f($l)</math> <math>max($l)</math> <number>max($l)</number></p>
+               <p name="c" copy="$p"/><p name="e" extend="$p"/>"#
+        ))
+        .unwrap();
+        no_errors(&doc);
+        let shows = |name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+        assert_eq!(shows("c"), shows("p"), "{list}");
+        assert_eq!(shows("e"), shows("p"), "{list}");
+        assert!(
+            shows("p").contains("(1, 2, 3) {1, 2, 3} f(1, 2, 3)"),
+            "{}",
+            shows("p")
+        );
+    }
+    let doc = load(
+        r#"<p name="p"><math name="m">x^2</math> <math>$m.latex</math> <text name="t">\frac{x}{2}</text> <math format="latex">$t+1</math></p><p name="c" copy="$p"/>"#,
+    )
+    .unwrap();
+    let shows = |name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(shows("c"), shows("p"));
+}
+
+/// An extend or a copy of a math in a repeat, whose text a group's content
+/// or an evaluation is written into, reads what that text names: it named
+/// the references as planned in the repeat, and the load panicked.
+#[test]
+fn a_math_in_a_repeat_with_content_written_in_is_extended() {
+    let doc = load(
+        r#"<group name="g"><number>3</number> + <number>4</number></group>
+           <repeat name="r" for="5" valueName="v"><function name="f">x$v</function><math name="m">$$f(y)+$g$v</math></repeat>
+           <p><math name="e" extend="$r[1].m"/> <math name="c" copy="$r[1].m"/></p>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(text(&doc, "r[1].m"), "5 y + 3 + 4 * 5");
+    assert_eq!(text(&doc, "e"), text(&doc, "r[1].m"));
+    assert_eq!(text(&doc, "c"), text(&doc, "r[1].m"));
+}

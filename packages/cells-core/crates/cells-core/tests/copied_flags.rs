@@ -1,0 +1,129 @@
+//! `hide` and `disabled` of what is in an extend or a copy of a container,
+//! read from around it (INHERITANCE-1.5, 1.7, 2.4), as a pruned load and an
+//! unpruned one.
+
+mod common;
+
+use cells_core::testing::test_utils::{load, load_unpruned};
+use common::*;
+
+/// Text of `q` in `doenetml`, before and after `b` is set.
+fn before_after(doenetml: &str) -> [String; 2] {
+    let mut out = Vec::new();
+    for mut doc in [load(doenetml).unwrap(), load_unpruned(doenetml).unwrap()] {
+        let before = text(&doc, "q");
+        set(&mut doc, "b", "value", 1.0);
+        out.push([before, text(&doc, "q")]);
+    }
+    assert_eq!(out[0], out[1], "pruned and unpruned: {doenetml}");
+    out.remove(0)
+}
+
+#[test]
+fn a_containers_own_flag_reaches_what_is_in_an_extend_or_a_copy_of_it() {
+    for how in ["extend", "copy"] {
+        for tag in ["group", "section"] {
+            let got = before_after(&format!(
+                r#"<booleanInput name="b"/><{tag} name="G" hide="$b" disabled="$b"><p><mathInput name="A"/><math name="m">x</math></p></{tag}>
+<{tag} {how}="$G" name="H"/><p name="q">$H.hide $H.hidden $H.A.hidden $H.m.hidden $H.disabled $H.A.disabled $H.m.disabled</p>"#
+            ));
+            assert_eq!(got[0], ["false"; 7].join(" "), "{tag} {how}");
+            assert_eq!(got[1], ["true"; 7].join(" "), "{tag} {how}");
+        }
+    }
+}
+
+/// A holder with no name between the copy and the component is on the way.
+#[test]
+fn an_unnamed_holder_inside_the_container_gives_its_flag() {
+    for how in ["extend", "copy"] {
+        let got = before_after(&format!(
+            r#"<booleanInput name="b"/><group name="G"><section hide="$b" disabled="$b"><p><mathInput name="A"/><math name="m">x</math></p></section></group>
+<group {how}="$G" name="H"/><p name="q">$H.A.hidden $H.m.hidden $H.A.disabled $H.m.disabled</p>"#
+        ));
+        assert_eq!(
+            got,
+            ["false false false false", "true true true true"],
+            "{how}"
+        );
+    }
+}
+
+/// What the component writes comes first; what the source has from around
+/// it stays there.
+#[test]
+fn a_components_own_disabled_and_the_sources_surroundings() {
+    let got = before_after(
+        r#"<booleanInput name="b"/><section disabled="$b" hide="$b"><group name="G"><p><mathInput name="A"/></p></group></section>
+<group name="K" disabled="$b"><p><mathInput name="on" disabled/><mathInput name="off" disabled="false"/></p></group>
+<group extend="$G" name="H"/><group extend="$K" name="L"/><p name="q">$H.disabled $H.A.disabled $H.A.hidden $L.on.disabled $L.off.disabled</p>"#,
+    );
+    assert_eq!(
+        got,
+        [
+            "false false false true false",
+            "false false false true false"
+        ]
+    );
+}
+
+/// A copy whose source is fixed stays so in a copy of the group around it,
+/// whatever holds it there, named or not (INHERITANCE-1.7).
+#[test]
+fn a_copy_of_a_fixed_source_is_fixed_in_a_copied_group() {
+    for name in ["", " name=\"n\""] {
+        let doc = load(&format!(
+            r#"<list name="l" type="math" fixed>1 2</list><group name="g"><p fixed="false"{name}><list copy="$l" name="c"/></p></group>
+<group extend="$g" name="h"/><group copy="$g" name="k"/><p name="q">$g.c.fixed $h.c.fixed $k.c.fixed</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "q"), "true true true", "{name}");
+    }
+}
+
+/// The `hide` an extend writes is its own, where a reference names it too.
+#[test]
+fn the_hide_an_extend_writes_beats_its_sources() {
+    for tag in ["math", "text", "number"] {
+        let got = before_after(&format!(
+            r#"<booleanInput name="b"/><p><{tag} name="A" hide="$b">1</{tag}></p>
+<p><{tag} extend="$A" name="Z" hide="false"/><{tag} extend="$A" name="Y" hide/></p><p name="q">$Z.hide $Z.hidden $Y.hide $Y.hidden</p>"#
+        ));
+        assert_eq!(got, ["false false true true"; 2], "{tag}");
+    }
+}
+
+/// A select has the `disabled` it gives what it picks.
+#[test]
+fn a_selects_disabled_is_its_own() {
+    let got = before_after(
+        r#"<booleanInput name="b"/><select name="s" disabled="$b"><option><mathInput name="i"/></option></select><p name="q">$s.disabled $s.i.disabled</p>"#,
+    );
+    assert_eq!(got, ["false false", "true true"]);
+}
+
+/// Through an extend of an extend, and of a copy.
+#[test]
+fn a_flag_goes_through_an_extend_of_an_extend() {
+    let got = before_after(
+        r#"<booleanInput name="b"/><group name="G" disabled="$b"><p><mathInput name="A"/><mathInput name="on" disabled/></p></group>
+<group extend="$G" name="H"/><group extend="$H" name="K"/><group extend="$H" disabled="false" name="L"/>
+<p name="q">$K.A.disabled $K.on.disabled $L.A.disabled $L.on.disabled</p>"#,
+    );
+    assert_eq!(got, ["false true false true", "true true false true"]);
+}
+
+/// An input in the extend takes nothing while the source is disabled.
+#[test]
+fn an_input_in_an_extend_of_a_disabled_container_takes_nothing() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><group name="G" disabled="$b"><p><mathInput name="A"/></p></group><group extend="$G" name="H"/><p name="q">$H.A</p>"#,
+    )
+    .unwrap();
+    set(&mut doc, "b", "value", 1.0);
+    type_into(&mut doc, "H.A", "y");
+    assert_eq!(text(&doc, "q"), "\u{ff3f}");
+    set(&mut doc, "b", "value", 0.0);
+    type_into(&mut doc, "H.A", "y");
+    assert_eq!(text(&doc, "q"), "y");
+}

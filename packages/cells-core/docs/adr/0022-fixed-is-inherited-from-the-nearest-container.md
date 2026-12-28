@@ -25,6 +25,16 @@ template are its `name_scope` chain and the template's parent continues
 it, so the fold costs nothing at tick time, and the one hold mechanism
 `fixed` already had does the rest.
 
+A write to a container's flag reaches what is inside it (#4819). In a
+document whose references name the flag of a container (`$g.fixed`), what
+is inside reads that container's as a reference in place of the constant
+it would be, whether the container writes one or not; the same holds of
+`fixLocation` and `disabled`. An element inside whose own flag a
+reference names has a value of its own too, empty until something writes
+it: from then on the flag is its own (INHERITANCE-1.5). An extend of an
+element so named reads its flag, as both cores' values are one
+(ATTRIBUTES-2.4). Other documents plan and cost as before.
+
 ## Considered options
 
 - Combining every flag on the chain (an OR of the container's and the

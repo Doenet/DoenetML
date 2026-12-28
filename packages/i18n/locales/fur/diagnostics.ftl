@@ -515,6 +515,10 @@ reference-no-referent = Nissun referent cjatât pal riferiment: `{ $reference }`
 
 reference-multiple-referents = Plui referents cjatâts pal riferiment: `{ $reference }`
 
+reference-names-nothing = Nissun referent cjatât pal riferiment: `{ $reference }`
+
+reference-names-several = Plui referents cjatâts pal riferiment: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format no valit pal atribût { $attribute } di `<{ $componentType }>`.

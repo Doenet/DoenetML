@@ -348,9 +348,28 @@ fn null_space(n: usize, a: &[C], lambda: C, scale: f64) -> Vec<Vec<C>> {
                 v[p] = -m[r][free];
             }
             let norm = v.iter().map(|z| z.norm_sqr()).sum::<f64>().sqrt();
-            v.into_iter().map(|z| z / norm).collect()
+            let sign = largest_sign(&v);
+            v.into_iter().map(|z| z * sign / norm).collect()
         })
         .collect()
+}
+
+/// The sign that makes the largest entry of real `v`, the first of equal
+/// ones, positive: which of an eigenvector and its opposite is given. The
+/// current core gives this one of nearly every symmetric matrix; of others
+/// its choice follows no rule. 1 for a complex vector.
+fn largest_sign(v: &[C]) -> f64 {
+    if v.iter().any(|z| z.im.abs() > 1e-14) {
+        return 1.0;
+    }
+    let largest = v.iter().fold(0.0f64, |best, z| {
+        if z.re.abs() > best.abs() * (1.0 + 1e-9) {
+            z.re
+        } else {
+            best
+        }
+    });
+    if largest < 0.0 { -1.0 } else { 1.0 }
 }
 
 /// `v` with roundoff cleared: an imaginary part negligible beside the
@@ -381,6 +400,8 @@ mod tests {
         let (values, vectors) = real(2, &[1.0, 2.0, 2.0, 1.0]);
         assert!((values[0].re + 1.0).abs() < 1e-14 && (values[1].re - 3.0).abs() < 1e-14);
         assert!((vectors[0][1].re / vectors[0][0].re + 1.0).abs() < 1e-14);
+        // Of equal entries the first is positive.
+        assert!(vectors[0][0].re > 0.0 && vectors[1][0].re > 0.0);
         let (values, vectors) = real(2, &[1.0, 2.0, -2.0, 1.0]);
         assert!((values[0] - C::new(1.0, 2.0)).norm() < 1e-14);
         assert!((values[1] - C::new(1.0, -2.0)).norm() < 1e-14);

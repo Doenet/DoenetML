@@ -462,6 +462,10 @@ reference-no-referent = Yo pa jwenn okenn referan pou referans lan: `{ $referenc
 
 reference-multiple-referents = Yo jwenn plizyè referan pou referans lan: `{ $reference }`
 
+reference-names-nothing = Yo pa jwenn okenn referan pou referans lan: `{ $reference }`
+
+reference-names-several = Yo jwenn plizyè referan pou referans lan: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fòma ki pa valab pou atribi { $attribute } yon `<{ $componentType }>`.

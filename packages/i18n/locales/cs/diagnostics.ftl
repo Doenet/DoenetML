@@ -490,6 +490,10 @@ reference-no-referent = Pro odkaz nebyl nalezen žádný cíl: `{ $reference }`
 
 reference-multiple-referents = Pro odkaz bylo nalezeno více cílů: `{ $reference }`
 
+reference-names-nothing = Pro odkaz nebyl nalezen žádný cíl: `{ $reference }`
+
+reference-names-several = Pro odkaz bylo nalezeno více cílů: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Neplatný formát atributu { $attribute } u `<{ $componentType }>`.

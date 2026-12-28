@@ -479,6 +479,10 @@ reference-no-referent = இந்த மேற்கோளுக்கு எத
 
 reference-multiple-referents = இந்த மேற்கோளுக்குப் பல பொருள்கள் காணப்பட்டன: `{ $reference }`
 
+reference-names-nothing = இந்த மேற்கோளுக்கு எதுவும் காணப்படவில்லை: `{ $reference }`
+
+reference-names-several = இந்த மேற்கோளுக்குப் பல பொருள்கள் காணப்பட்டன: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` இன் { $attribute } பண்புக்குத் தவறான வடிவம்.

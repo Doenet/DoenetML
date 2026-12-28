@@ -6,12 +6,10 @@
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
 mod common;
-use common::text;
+use common::{text, type_into};
 
 fn unknown(doc: &Document) -> bool {
-    doc.diagnostics()
-        .iter()
-        .any(|d| d.code == "cells-unknown-prop")
+    doc.diagnostics().iter().any(|d| d.code == "doenet-e0106")
 }
 
 #[test]
@@ -99,7 +97,8 @@ fn a_sampler_excludes_the_entries_of_a_list_static_or_live() {
 #[test]
 fn a_sampler_excludes_every_entry_of_a_long_list() {
     // #3847: a list input of more than 32 entries as the document loads is
-    // read whole, and more than is read of it is refused.
+    // read whole, as is one a reader makes longer, up to what a sampler can
+    // be made to read.
     let to = |n: usize| {
         (1..=n)
             .map(|k| k.to_string())
@@ -117,6 +116,9 @@ fn a_sampler_excludes_every_entry_of_a_long_list() {
     assert_eq!(common::text(&doc, "r"), "41, 41");
     assert_eq!(common::text(&doc, "m"), "41");
     let tick = common::type_into(&mut doc, "ex", &format!("{}, 50", to(40)));
+    assert!(tick.rebuild_failure.is_none());
+    assert_eq!(common::text(&doc, "m"), "41");
+    let tick = common::type_into(&mut doc, "ex", &to(300));
     assert_eq!(tick.rebuild_failure.unwrap().code, "cells-too-large");
     common::type_into(&mut doc, "ex", &to(39));
     assert_eq!(common::text(&doc, "m"), "40.5");
@@ -160,4 +162,76 @@ fn a_multivariate_sampler_reads_a_list_of_categories_by_reference_as_its_entries
     );
     assert_eq!(common::text(&doc, "a"), "2, 3, 4");
     assert_eq!(common::text(&doc, "b"), "true");
+}
+
+/// A sampler draws as many as its count asks for as it grows, up to 1,000; a
+/// change past that is refused. The count is
+/// rounded as a written one is, and none where it is no number.
+#[test]
+fn a_sampler_holds_as_many_as_a_reader_asks_for() {
+    let src = r#"<mathInput name="n" prefill="3"><label>n</label></mathInput><setup><sampleRandomNumbers name="s" numSamples="$n" type="discreteUniform" from="1" to="1"/></setup><p name="p">$s.numItems <sum>$s</sum> <mean>$s</mean></p>"#;
+    let mut doc = load(src).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "3 3 1");
+    for (typed, shown) in [
+        ("100", "100 100 1"),
+        ("255", "255 255 1"),
+        ("256", "256 256 1"),
+        ("1000", "1000 1000 1"),
+        ("1001", "1000 1000 1"),
+        ("2.5", "3 3 1"),
+        ("-1", "0 0 ＿"),
+        ("x", "0 0 ＿"),
+        ("600", "600 600 1"),
+    ] {
+        type_into(&mut doc, "n", typed);
+        assert_eq!(text(&doc, "p"), shown, "{typed}");
+    }
+    let doc = load(&src.replace("prefill=\"3\"", "prefill=\"200\"")).unwrap();
+    assert_eq!(text(&doc, "p"), "200 200 1");
+    let doc = load(&src.replace("prefill=\"3\"", "prefill=\"1200\"")).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("it reads at most 1000")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A sampler of a written count draws up to 1,000, in lots that do not
+/// repeat one another; one of more, or a selection of more than 255, is an
+/// error saying how many it may be.
+#[test]
+fn a_sampler_draws_a_thousand() {
+    let doc = load(
+        r#"<setup><sampleRandomNumbers name="s" numSamples="1000"/></setup><p name="p">$s.numItems</p><p name="q"><max>$s</max></p><p name="v">$s</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "1000");
+    let shown = text(&doc, "v");
+    let values: Vec<&str> = shown.split(", ").collect();
+    assert_eq!(values.len(), 1000);
+    assert!(!shown.contains('＿'));
+    for first in [255, 510, 765] {
+        assert_ne!(values[..10], values[first..first + 10], "{first}");
+    }
+    for (src, says) in [
+        (
+            r#"<sampleRandomNumbers numSamples="1001"/>"#,
+            "a `numSamples` of more than 1000",
+        ),
+        (
+            r#"<selectRandomNumbers numToSelect="256"/>"#,
+            "a `numToSelect` of more than 255",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics().iter().any(|d| d.message.contains(says)),
+            "{:?}",
+            doc.diagnostics()
+        );
+    }
 }

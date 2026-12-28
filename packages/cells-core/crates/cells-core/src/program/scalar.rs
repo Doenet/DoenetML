@@ -20,7 +20,12 @@ impl Op {
     pub fn keeps_symbolic(&self) -> bool {
         matches!(
             self,
-            Op::Copy(..) | Op::Shown(..) | Op::BlankTo(..) | Op::ZeroTo(..) | Op::NumberOrMath(..)
+            Op::Copy(..)
+                | Op::Shown(..)
+                | Op::BlankTo(..)
+                | Op::ZeroTo(..)
+                | Op::NumberOrMath(..)
+                | Op::Length(..)
         )
     }
 }
@@ -181,7 +186,7 @@ fn choice_index(a: f64, n: f64) -> f64 {
 /// relative 1e-15 of an integer is that integer, as the current core's
 /// `<floor>` and `<ceil>` take it, so roundoff does not drop a whole unit.
 #[inline]
-fn snap_to_integer(a: f64, f: fn(f64) -> f64) -> f64 {
+pub(crate) fn snap_to_integer(a: f64, f: fn(f64) -> f64) -> f64 {
     let rounded = js_round(a);
     if ((rounded - a) / a).abs() < 1e-15 {
         rounded
@@ -199,13 +204,14 @@ fn small_to_zero(a: f64, t: f64) -> f64 {
 /// `a` rounded to `d` decimal places (a negative `d` to tens, hundreds,
 /// ...), halves away from zero, through the number's shortest decimal
 /// spelling, as the math engine's `round_numbers_to_decimals`: `0.5555` to
-/// three places is `0.556`. `d` is truncated to an integer.
+/// three places is `0.556`. `d` is rounded to a whole number (ATTRIBUTES-1.1,
+/// #4231).
 pub(crate) fn round_to_decimals(a: f64, d: f64) -> f64 {
     if !a.is_finite() {
         return a;
     }
     math_expressions::Number::from_f64(a)
-        .round_to_decimals(d as i32)
+        .round_to_decimals(js_round(d) as i32)
         .to_f64()
 }
 
@@ -222,9 +228,9 @@ pub(crate) fn log10(a: f64) -> f64 {
 
 /// `a` rounded to `digits` significant digits, as the math engine's
 /// `round_numbers_to_precision`: unchanged when `digits` is below 1 or `a`
-/// is 0. `digits` is truncated to an integer.
+/// is 0. `digits` is rounded to a whole number.
 pub(super) fn round_to_digits(a: f64, digits: f64) -> f64 {
-    let digits = digits as i32;
+    let digits = js_round(digits) as i32;
     if !a.is_finite() || a == 0.0 || digits < 1 {
         return a;
     }
@@ -381,6 +387,27 @@ scalar_ops! {
         exact |d| (b != 0.0 && b.is_finite()).then_some((A, d / b)),
         range: a.times(b),
     }
+    /// `a * b` of a length and a number: as [`Op::Mul`], and where a factor
+    /// is a symbolic number, their product as math (ADR 0139), made where
+    /// the program steps it.
+    MulCoord(a, b) {
+        eval: a * b,
+        exact |d| (b != 0.0 && b.is_finite()).then_some((A, d / b)),
+        range: a.times(b),
+    }
+    /// `a * b` where both inputs lead to state: as [`Op::AddBoth`]
+    /// (INTERACTION-2.2, #3608).
+    MulBoth(a, b) {
+        eval: a * b,
+        drops,
+        range: a.times(b),
+    }
+    /// `a / b` where both inputs lead to state: as [`Op::AddBoth`].
+    DivBoth(a, b) {
+        eval: a / b,
+        drops,
+        range: a.over(b),
+    }
     /// `a / b`.
     Div(a, b) {
         eval: a / b,
@@ -472,6 +499,14 @@ scalar_ops! {
         exact |d| (!d.is_nan()).then_some((A, d)),
         range: a.hull(b),
     }
+    /// `a` while it is a finite number, else `b`: a weight (#4813). An ask
+    /// that isn't finite has no inverse.
+    FiniteTo(a, b) {
+        missing: reads,
+        eval: if a.is_finite() { a } else { b },
+        exact |d| d.is_finite().then_some((A, d)),
+        range: a.hull(b),
+    }
     /// A coordinate's number `a`, or its math `b` where a math it reads
     /// gives none (`(2$m, 2)` of a symbolic `$m`, #4070, or of an empty
     /// input, #4478). An ask goes to the number, whose inverse writes what it
@@ -499,6 +534,13 @@ scalar_ops! {
         exact |d| (!is_missing(d)).then_some((A, d)),
         range: a.hull(b),
     }
+    /// `b` where there is an `a`, and `＿` while `a` is `＿`: how many
+    /// coordinates a point has that is made from what may be none.
+    BlankWith(a, b) {
+        missing: reads,
+        eval: if is_missing(a) { a } else { b },
+        drops,
+    }
     /// `a` to the power `b`.
     Pow(a, b) {
         eval: math_pow(a, b),
@@ -510,6 +552,22 @@ scalar_ops! {
     Sqrt(a) {
         eval: a.sqrt(),
         exact |d| (d >= 0.0).then_some((A, d * d)),
+    }
+    /// `a`, a length: a request for a negative one is dropped (a vector's
+    /// magnitude, #3427), where `VecOp::CircleCenterPoint` alone would
+    /// reverse what it measures.
+    Length(a) {
+        eval: a,
+        exact |d| (d >= 0.0).then_some((A, d)),
+        range: a,
+    }
+    /// `a`, a boolean counted as 1 or 0 (`convertBoolean`): a request for
+    /// any other number is dropped (#3506).
+    CountedBoolean(a) {
+        missing: reads,
+        eval: a,
+        exact |d| (d == 0.0 || d == 1.0).then_some((A, d)),
+        range: a,
     }
     /// `a`: a held element's own cell for a value it reads from another
     /// element's, so the hold is on its cell and not on the other's.
@@ -669,11 +727,11 @@ scalar_ops! {
         drops,
         range: a.monotone(fmath::cbrt),
     }
-    /// `a` rounded up.
+    /// `a` rounded up as [`Op::SnapCeil`], in math text.
     Ceil(a) {
-        eval: a.ceil(),
+        eval: snap_to_integer(a, f64::ceil),
         drops,
-        range: a.monotone(f64::ceil),
+        range: a.monotone(|x| snap_to_integer(x, f64::ceil)),
     }
     /// `e` to the power `a`.
     Exp(a) {
@@ -845,6 +903,8 @@ impl Op {
             *x = match v.passes(k) {
                 Some(i) => cells[operands[i].index()],
                 None if v.picks() => *x,
+                // A coordinate no constraint holds, as it is.
+                None if x.is_nan() && k < 2 && v.constrains() => cells[operands[k].index()],
                 None => unsymbolic(*x),
             };
         }
@@ -855,9 +915,8 @@ impl Op {
     #[inline(always)]
     pub fn operand_range(&self) -> std::ops::Range<usize> {
         match *self {
-            Op::Vec(n, _, _, start) | Op::Sym(n, _, _, start) => {
-                start.index()..start.index() + n as usize
-            }
+            Op::Vec(n, _, _, start) => start.index()..start.index() + n as usize,
+            Op::Sym(n, _, _, start) => start.index()..start.index() + n as usize,
             _ => 0..0,
         }
     }

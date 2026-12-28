@@ -454,14 +454,16 @@ expectedFailures:
             - "after step 4 (wait): o shows"
     cells:
         ref: "#4173"
-        reason: "no error; the interval stays as written, and it never steps"
+        reason: "the errors are decided at load and stay (ADR 0013), where the steps list no diagnostics"
         fails:
-            - "after the load: dpa shows"
-            - "after the load: dpb shows"
-            - "after the load: i shows"
-            - 'after the load: no error at "animationInterval=\"0\""'
-            - 'after the load: no error at "animationInterval=\"-100\""'
-            - "after step 4 (wait): o shows"
+            - 'after step 1 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
+            - 'after step 1 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
+            - 'after step 2 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
+            - 'after step 2 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
+            - 'after step 3 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
+            - 'after step 3 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
+            - 'after step 4 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
+            - 'after step 4 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
 ```
 
 ```yaml case
@@ -500,11 +502,9 @@ expectedFailures:
             - "after step 3 (wait): o shows"
     cells:
         ref: "#4173"
-        reason: "no info; the interval is 0, and it never steps"
+        reason: "read as not written, but with no info"
         fails:
-            - "after the load: i shows"
             - 'after the load: no info at "animationInterval=\"$mi\""'
-            - "after step 3 (wait): o shows"
 ```
 
 ```yaml case

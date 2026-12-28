@@ -42,7 +42,7 @@ describe("missingDiagnosticArgs", () => {
     });
 
     it("is empty for a code the catalog doesn't answer", () => {
-        expect(missingDiagnosticArgs("cells-bad-math")).toEqual([]);
+        expect(missingDiagnosticArgs("cells-internal")).toEqual([]);
         expect(missingDiagnosticArgs("toString")).toEqual([]);
     });
 });

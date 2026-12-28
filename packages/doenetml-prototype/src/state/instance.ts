@@ -57,6 +57,9 @@ export type DoenetInstance = {
      * dropped, so it cannot overwrite the newer load's.
      */
     loadGeneration: number;
+    /** Called once when the load running now is overtaken
+     * (`startNewLoad`): what is waiting on its worker gives up. */
+    onLoadOvertaken?: Set<() => void>;
     /** The source the latest load started with (`setSourceAndStartWorker`),
      * which a failed load's empty diagnostics are of (`failLoad`). */
     loadSource?: string;
@@ -84,6 +87,34 @@ export function createDoenetInstance(
     return { host, loadGeneration: 0 };
 }
 
+/**
+ * Start a load: the one running until now is overtaken, so what waits on
+ * its worker (`whenLoadOvertaken`) gives up. Returns the new load's
+ * generation.
+ */
+export function startNewLoad(instance: DoenetInstance): number {
+    const waiting = instance.onLoadOvertaken;
+    instance.onLoadOvertaken = undefined;
+    instance.loadGeneration++;
+    waiting?.forEach((giveUp) => giveUp());
+    return instance.loadGeneration;
+}
+
+/** A promise that settles once the load running now is overtaken, and
+ * `cancel`, to stop waiting (what waited got its answer). */
+export function whenLoadOvertaken(instance: DoenetInstance): {
+    overtaken: Promise<void>;
+    cancel: () => void;
+} {
+    let giveUp!: () => void;
+    const overtaken = new Promise<void>((resolve) => {
+        giveUp = resolve;
+    });
+    const waiting = (instance.onLoadOvertaken ??= new Set());
+    waiting.add(giveUp);
+    return { overtaken, cancel: () => waiting.delete(giveUp) };
+}
+
 /** Whether the load that started at `generation` has been overtaken by
  * another; a call with no generation is never stale. */
 export function isStaleLoad(instance: DoenetInstance, generation?: number) {
@@ -108,7 +139,7 @@ export async function terminateWorker(instance: DoenetInstance) {
     const { worker, terminate } = instance;
     instance.worker = undefined;
     instance.terminate = undefined;
-    instance.loadGeneration++;
+    startNewLoad(instance);
     if (!terminate) return;
     let timedOut = false;
     if (worker) {

@@ -452,6 +452,10 @@ reference-no-referent = Wala sing nakita nga ginatudlo sang reperensya: `{ $refe
 
 reference-multiple-referents = Madamo ang nakita nga ginatudlo sang reperensya: `{ $reference }`
 
+reference-names-nothing = Wala sing nakita nga ginatudlo sang reperensya: `{ $reference }`
+
+reference-names-several = Madamo ang nakita nga ginatudlo sang reperensya: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Indi balido nga pormat sang atributo nga { $attribute } sang `<{ $componentType }>`.

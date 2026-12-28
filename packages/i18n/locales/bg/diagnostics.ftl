@@ -479,6 +479,10 @@ reference-no-referent = Не е намерен обект за препратк�
 
 reference-multiple-referents = Намерени са няколко обекта за препратката: `{ $reference }`
 
+reference-names-nothing = Не е намерен обект за препратката: `{ $reference }`
+
+reference-names-several = Намерени са няколко обекта за препратката: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Невалиден формат на атрибута { $attribute } на `<{ $componentType }>`.

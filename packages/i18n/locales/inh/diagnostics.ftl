@@ -522,6 +522,10 @@ reference-no-referent = Хьажарна объект ца корайо: `{ $ref
 
 reference-multiple-referents = Хьажарна дукха объекташ корадаь: `{ $reference }`
 
+reference-names-nothing = Хьажарна объект ца корайо: `{ $reference }`
+
+reference-names-several = Хьажарна дукха объекташ корадаь: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элемента { $attribute } атрибута формат нийса яц.

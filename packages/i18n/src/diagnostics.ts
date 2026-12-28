@@ -38,7 +38,7 @@ import { listFormatFor } from "./intl";
 import { createTranslator, type Translator } from "./translator";
 
 /**
- * Every diagnostic code, mapped to the message that renders it.
+ * Every numbered diagnostic code, mapped to the message that renders it.
  *
  * `satisfies` against {@link MessageKey} is load-bearing: `messageKeys.ts` is
  * generated from the English catalogs, so a code pointing at a message that
@@ -49,7 +49,7 @@ import { createTranslator, type Translator } from "./translator";
  * "the end of the range" is a single place to look for rather than something
  * to search the file for.
  */
-export const DIAGNOSTIC_CODES = {
+const DOENET_DIAGNOSTIC_CODES = {
     "doenet-i0001": "line-segment-attributes-ignored-with-endpoints",
     "doenet-i0002": "line-segment-midpoint-offset-without-midpoint",
     "doenet-i0003":
@@ -483,6 +483,85 @@ export const DIAGNOSTIC_CODES = {
     "doenet-a0009": "style-definition-dark-mode-text-canvas-contrast",
 } as const satisfies Record<string, MessageKey>;
 
+/**
+ * The cells core's own codes (`cells-…`) that have an entry, in alphabetical
+ * order. They are not yet in `diagnostic-codes.lock.json`: until a release
+ * has that core, one may still be merged into another or renamed. The codes
+ * with no entry yet are listed in `test/cellsDiagnosticCodes.test.ts`.
+ */
+export const CELLS_DIAGNOSTIC_CODES = {
+    "cells-action-never-acts": "action-can-never-act",
+    "cells-action-refused": "action-refused-now",
+    "cells-action-unsupported": "action-changes-components",
+    "cells-ambiguous-iteration": "reference-iteration-of-several",
+    "cells-answer-in-math": "answer-inside-math",
+    "cells-arity-mismatch": "reference-value-count",
+    "cells-attribute-ignored": "attribute-does-nothing",
+    "cells-bad-attribute-value": "attribute-value-not-taken",
+    "cells-bad-collect": "collect-missing-from-or-component-type",
+    "cells-bad-keyword": "attribute-value-not-a-keyword",
+    "cells-bad-math": "math-not-read",
+    "cells-bad-size": "attribute-value-not-a-size",
+    "cells-bad-style-value": "style-value-not-taken",
+    "cells-banned": "not-allowed-here",
+    "cells-boxed-referent": "reference-to-component-in-error",
+    "cells-choice-domain": "random-numbers-range-empty",
+    "cells-choice-not-constant": "choice-parameter-may-change",
+    "cells-circle-points-in-a-line": "circle-through-points-in-a-line",
+    "cells-clamp-empty-range": "clamp-number-range-empty",
+    "cells-cobweb-point": "cobweb-polyline-point-invalid",
+    "cells-collect-gathers-nothing": "collect-gathers-nothing",
+    "cells-coprime-one": "select-from-sequence-coprime-ignored-for-one",
+    "cells-dropped-coordinate": "coordinate-third-dropped",
+    "cells-dynamic-index": "reference-index-form-unsupported",
+    "cells-entry-name": "reference-entry-by-made-name",
+    "cells-renamed-prop": "reference-renamed-property",
+    "cells-graph-bounds-cross": "graph-bounds-cross",
+    "cells-is-response-outside-award": "is-response-outside-award",
+    "cells-iterates-cannot": "function-iterates-none",
+    "cells-label-labels-nothing": "label-labels-nothing",
+    "cells-legend-label-unpaired": "legend-label-not-drawn",
+    "cells-limit-reached": "cells-limit-reached",
+    "cells-line-one-point": "line-through-one-point-twice",
+    "cells-list-of-lists": "list-of-lists-unsupported",
+    "cells-misplaced-cascade-message": "cascade-message-not-shown",
+    "cells-missing-operand": "math-operand-missing",
+    "cells-no-constraint-object": "constraint-has-no-object",
+    "cells-no-default-prop": "reference-has-no-value",
+    "cells-no-entry": "reference-index-past-the-end",
+    "cells-not-indexable": "reference-index-where-no-entries",
+    "cells-number-of-blank": "number-holds-blank",
+    "cells-padded-coordinate": "coordinate-third-zero",
+    "cells-path-too-deep": "reference-goes-too-far",
+    "cells-preselect-no-choice": "choice-input-preselect-names-none",
+    "cells-quotes-compared": "text-compared-with-quotes",
+    "cells-ref-no-text": "ref-no-text",
+    "cells-repeat-count-reads-iterations": "repeat-count-reads-iterations",
+    "cells-request-lands-nowhere": "change-can-never-land",
+    "cells-request-reaches-its-source-twice": "change-reaches-source-twice",
+    "cells-setting-default": "attribute-default-while-unusable",
+    "cells-side-by-side-not-a-block": "side-by-side-child-not-a-block",
+    "cells-slider-empty-range": "slider-range-empty",
+    "cells-spreadsheet-cell-displaced": "spreadsheet-cell-displaced",
+    "cells-style-definitions-not-needed": "style-definitions-not-needed",
+    "cells-target-no-place": "search-sorted-target-not-a-number",
+    "cells-too-large": "larger-than-can-be-built",
+    "cells-type-cycle": "type-depends-on-itself",
+    "cells-type-several": "type-from-several",
+    "cells-uncopyable-type": "copy-unsupported",
+    "cells-unknown-feedback-code": "feedback-codes-undefined",
+    "cells-unsupported": "not-supported-yet",
+    "cells-unsupported-attribute": "attribute-unsupported",
+    "cells-value-does-not-fit": "reference-value-of-other-type",
+    "cells-wrap-empty-range": "wrap-number-range-empty",
+} as const satisfies Record<`cells-${string}`, MessageKey>;
+
+/** Every code with a message: the registry's and the cells core's own. */
+export const DIAGNOSTIC_CODES = {
+    ...DOENET_DIAGNOSTIC_CODES,
+    ...CELLS_DIAGNOSTIC_CODES,
+} as const satisfies Record<string, MessageKey>;
+
 export type DiagnosticCode = keyof typeof DIAGNOSTIC_CODES;
 
 /**
@@ -556,13 +635,15 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
     ]);
 
 /**
- * The shape every code has to match: `doenet-` + severity letter + 4 digits.
+ * The shape every code has to match: `doenet-` + severity letter + 4 digits,
+ * or `cells-` + words for one of the cells core's own.
  *
  * The rule `lint:i18n` holds a newly registered code to. Not re-exported from
  * the package index: a consumer should look a code up in
  * {@link DIAGNOSTIC_CODES}, never parse it.
  */
-export const DIAGNOSTIC_CODE_PATTERN = /^doenet-[weia]\d{4}$/;
+export const DIAGNOSTIC_CODE_PATTERN =
+    /^(?:doenet-[weia]\d{4}|cells-[a-z]+(?:-[a-z]+)*)$/;
 
 export function isDiagnosticCode(code: string): code is DiagnosticCode {
     return Object.prototype.hasOwnProperty.call(DIAGNOSTIC_CODES, code);

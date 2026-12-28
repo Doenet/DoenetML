@@ -149,13 +149,6 @@ expectedFailures:
         reason: "the document doesn't load"
         fails:
             - "does not load: Error: Can't define from, to, step, and length for sequence"
-    cells:
-        ref: "#3802"
-        reason: "an error box in place of the sequence"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "length=\"2\""'
-            - 'after the load: unexpected error cells-unsupported at "<sequence from=\"1\" to=\"10\" step=\"3\" length=\"2\"/>"'
 ```
 
 ```yaml case

@@ -480,6 +480,10 @@ reference-no-referent = Бастдзинадæн объект нæ ссардæ�
 
 reference-multiple-referents = Бастдзинадæн бирæ объекттæ ссардæуыд: `{ $reference }`
 
+reference-names-nothing = Бастдзинадæн объект нæ ссардæуыд: `{ $reference }`
+
+reference-names-several = Бастдзинадæн бирæ объекттæ ссардæуыд: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементы { $attribute } атрибуты формат раст нæу.

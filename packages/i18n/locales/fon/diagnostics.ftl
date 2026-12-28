@@ -474,6 +474,10 @@ reference-no-referent = È má mɔ nǔ ɖé nú zɔnlin ǎ: `{ $reference }`
 
 reference-multiple-referents = È mɔ nǔ gègě nú zɔnlin: `{ $reference }`
 
+reference-names-nothing = È má mɔ nǔ ɖé nú zɔnlin ǎ: `{ $reference }`
+
+reference-names-several = È mɔ nǔ gègě nú zɔnlin: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` sín attribute { $attribute } sín alɔkpa má sɔgbe ǎ.

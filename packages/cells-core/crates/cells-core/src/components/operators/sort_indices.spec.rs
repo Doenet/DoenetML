@@ -49,6 +49,6 @@ spec! {
     case "an invalid type is reported and dropped" {
         doenet r#"<sortIndices name="s" type="bad">d a b</sortIndices>"#;
         expect { "s.numbers" = [2, 3, 1] }
-        diagnostics["cells-invalid-type"]
+        diagnostics["cells-bad-keyword"]
     }
 }

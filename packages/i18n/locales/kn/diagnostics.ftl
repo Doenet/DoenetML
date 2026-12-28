@@ -476,6 +476,10 @@ reference-no-referent = ಈ ಉಲ್ಲೇಖಕ್ಕೆ ಯಾವುದೂ �
 
 reference-multiple-referents = ಈ ಉಲ್ಲೇಖಕ್ಕೆ ಹಲವು ಗುರಿಗಳು ಕಂಡುಬಂದಿವೆ: `{ $reference }`
 
+reference-names-nothing = ಈ ಉಲ್ಲೇಖಕ್ಕೆ ಯಾವುದೂ ಕಂಡುಬಂದಿಲ್ಲ: `{ $reference }`
+
+reference-names-several = ಈ ಉಲ್ಲೇಖಕ್ಕೆ ಹಲವು ಗುರಿಗಳು ಕಂಡುಬಂದಿವೆ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ನ { $attribute } ಗುಣಕ್ಕೆ ಅಮಾನ್ಯ ರೂಪ.

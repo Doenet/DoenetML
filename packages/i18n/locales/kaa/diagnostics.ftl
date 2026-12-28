@@ -499,6 +499,10 @@ reference-no-referent = Siltemege obekt tabılmadı: `{ $reference }`
 
 reference-multiple-referents = Siltemege bir neshe obekt tabıldı: `{ $reference }`
 
+reference-names-nothing = Siltemege obekt tabılmadı: `{ $reference }`
+
+reference-names-several = Siltemege bir neshe obekt tabıldı: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` niń { $attribute } atributınıń formatı nadurıs.

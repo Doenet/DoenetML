@@ -517,6 +517,10 @@ reference-no-referent = ಉಲ್ಲೇಖೊಗು ಒವ್ವೇ ಗುರಿ
 
 reference-multiple-referents = ಉಲ್ಲೇಖೊಗು ಒಂಜಿಡ್ದ್ ಜಾಸ್ತಿ ಗುರಿ ತಿಕ್ಕ್‌ಂಡ್: `{ $reference }`
 
+reference-names-nothing = ಉಲ್ಲೇಖೊಗು ಒವ್ವೇ ಗುರಿ ತಿಕ್ಕುಜಿ: `{ $reference }`
+
+reference-names-several = ಉಲ್ಲೇಖೊಗು ಒಂಜಿಡ್ದ್ ಜಾಸ್ತಿ ಗುರಿ ತಿಕ್ಕ್‌ಂಡ್: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`ದ { $attribute } ಗುಣೊದ ತಪ್ಪು ರೂಪ.

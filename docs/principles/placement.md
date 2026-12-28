@@ -137,17 +137,6 @@ steps:
     - { do: submit, name: a3, expect: { shows: "[answer] [answer] [answer] [answer] 1 1 1 0" } }
     - { do: typeMath, name: a4, value: "1", expect: {} }
     - { do: submit, name: a4, expect: { shows: "[answer] [answer] [answer] [answer] 1 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3709"
-        reason: "an award in a select, a repeat or a case in an answer is not the answer's: the select's is a warning (w0203), and the other two answers are cells-unsupported and boxed (one in a group is the answer's)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected warning doenet-w0203 at "<select numToSelect=\"1\"><option><award>'
-            - 'unexpected error cells-unsupported at "<answer name=\"a3\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
-            - "(submit): shows"
-            - "after step 5 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -415,12 +404,6 @@ expect:
     shows: "(1, 2) (1, 2) (1, 6) (1, 2) (1, 2) (1, 2) (1, 2) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4)"
     diagnostics:
         - { level: warning, marks: "<point name=\"E\" xs=\"1 2\" displayDigits=\"1\">(5,6)</point>", code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#4459"
-        reason: "a vector default written with `displacement` keeps it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -461,7 +444,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "n"'
-            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" n t/>"'
+            - "after the load: unexpected warning doenet-e0072 at \"n\""
 ```
 
 ```yaml case
@@ -475,13 +458,6 @@ expectedFailures:
     js:
         ref: "#2013"
         reason: "a boolean written empty is false, with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "b=\"\""'
-            - 'after the load: no warning at "c=\"\""'
-    cells:
-        ref: "#4633"
-        reason: "a boolean written empty is true, with no diagnostic"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "b=\"\""'
@@ -502,13 +478,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "n=\"\""'
-    cells:
-        ref: "#4214"
-        reason: "an error at the whole tag, with an error box, not a warning at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "n=\"\""'
-            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" n=\"\"/>"'
 ```
 
 ```yaml case
@@ -558,13 +527,6 @@ steps:
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "0 0" }, { name: q, shows: "2 2" }, { name: m, shows: "2 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#4338"
-        reason: "an entry an award reads beside an input isn't counted as a response"
-        fails:
-            - "after step 3 (submit): q shows"
-            - "after step 6 (submit): q shows"
 ```
 
 ```yaml case
@@ -619,10 +581,8 @@ expectedFailures:
         reason: "the attribute in another letter case is undeclared, the undeclared one is no error, and the message has the name without its $"
         fails:
             - 'after the load: sg shows'
-            - 'after the load: sh shows'
             - 'after the load: no error at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
             - 'after the load: no error at "<module extend=\"$m\" name=\"g\" Item=\"c\"/>"'
-            - 'after the load: no error at "displayDigits=\"3\""'
             - 'after the load: unexpected error doenet-e0060 at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
             - 'after the load: unexpected error doenet-e0004 at "Item=\"c\""'
     js:

@@ -477,6 +477,10 @@ reference-no-referent = Nun fu truvatu nuddu rifirenti pû rifirimentu: `{ $refe
 
 reference-multiple-referents = Foru truvati chiù rifirenti pû rifirimentu: `{ $reference }`
 
+reference-names-nothing = Nun fu truvatu nuddu rifirenti pû rifirimentu: `{ $reference }`
+
+reference-names-several = Foru truvati chiù rifirenti pû rifirimentu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Furmatu non vàlidu pi l'attribbutu { $attribute } di `<{ $componentType }>`.

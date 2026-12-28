@@ -1,5 +1,6 @@
 {
-    "reference/polyline.mdx#1e65e574bc": {
-        "first": "<p>"
+    "reference/polyline.mdx#36459f8186": {
+        "first": "<text>",
+        "cause": "#4120: reflecting a shape with allowReflection=\"false\" written is an error at load, shown as an error box"
     }
 }

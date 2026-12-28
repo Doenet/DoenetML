@@ -84,4 +84,32 @@ spec! {
                   <math name="o" extend="$s.offsets"/><math name="p" extend="$s.period"/><math name="q" extend="$d.offsets"/>"#;
         expect { "o.expr" = "xy, h(x), h(z)", "p.expr" = "2000", "q.expr" = "x y" }
     }
+
+    // The current core's `periodicSetEquality`: a list shows a set of one
+    // offset by dots at both ends and enough of its items in order.
+    case "a list that shows a set matches it (numPeriodicSetMatchesRequired)" {
+        doenet r#"<periodicSet name="s" offsets="pi/4" period="pi"/><periodicSet name="s2" offsets="pi/4 3pi/4" period="pi"/>
+                  <mathInput list name="three" prefill="..., 5pi/4, 9pi/4, 13pi/4, ..."/><mathInput list name="two" prefill="..., pi/4, 5pi/4, ..."/>
+                  <mathInput list name="open" prefill="pi/4, 5pi/4, 9pi/4, ..."/><mathInput list name="skips" prefill="..., pi/4, 5pi/4, 13pi/4, ..."/>
+                  <mathInput list name="off" prefill="..., pi/3, 4pi/3, 7pi/3, ..."/>
+                  <boolean name="a">$three = $s</boolean><boolean name="b">$s = $three</boolean><boolean name="c">$two = $s</boolean>
+                  <boolean name="d" numPeriodicSetMatchesRequired="2">$two = $s</boolean><boolean name="e" numPeriodicSetMatchesRequired="4">$three = $s</boolean>
+                  <boolean name="f">$open = $s</boolean><boolean name="g">$skips = $s</boolean><boolean name="h">$off = $s</boolean><boolean name="i">$three = $s2</boolean>"#;
+        expect { "a.value" = 1, "b.value" = 1, "c.value" = 0, "d.value" = 1, "e.value" = 0,
+                 "f.value" = 0, "g.value" = 0, "h.value" = 0, "i.value" = 0 }
+    }
+
+    case "matchPartial of a periodic set" {
+        doenet r#"<periodicSet name="s" offsets="pi/4" period="pi"/><periodicSet name="s2" offsets="pi/4 3pi/4" period="pi"/>
+                  <mathInput list name="two" prefill="..., pi/4, 5pi/4, ..."/><mathInput list name="open" prefill="pi/4, 5pi/4, 9pi/4"/>
+                  <answer name="a" matchPartial><award><when>$s = $s2</when></award></answer>
+                  <answer name="b" matchPartial><award><when>$two = $s</when></award></answer>
+                  <answer name="c" matchPartial numPeriodicSetMatchesRequired="2"><award><when>$two = $s</when></award></answer>
+                  <answer name="d" matchPartial><award><when>$open = $s</when></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 0.5, "b.credit" = 2.0 / 3.0, "c.credit" = 1, "d.credit" = 0.9 }
+    }
 }

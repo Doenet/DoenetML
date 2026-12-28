@@ -487,6 +487,10 @@ reference-no-referent = მიმართვისთვის ობიექ�
 
 reference-multiple-referents = მიმართვისთვის რამდენიმე ობიექტი მოიძებნა: `{ $reference }`
 
+reference-names-nothing = მიმართვისთვის ობიექტი ვერ მოიძებნა: `{ $reference }`
+
+reference-names-several = მიმართვისთვის რამდენიმე ობიექტი მოიძებნა: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-ის { $attribute } ატრიბუტის არასწორი ფორმატი.

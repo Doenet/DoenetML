@@ -55,7 +55,7 @@ fn an_extend_in_a_repeat_shares_its_referents_cells() {
 /// instruction, and each coordinate's own operator reads it.
 #[test]
 fn a_shared_subexpression_is_lowered_once() {
-    let src = r#"<number name="a">2</number><number name="b">3</number>
+    let src = r#"<numberInput name="a" value="2"/><numberInput name="b" value="3"/>
 <graph><point name="P" x="$a $b + 1" y="$a $b - 1"/></graph>"#;
     let (shared, unshared) = (load(src, true), load(src, false));
     for doc in [&shared, &unshared] {

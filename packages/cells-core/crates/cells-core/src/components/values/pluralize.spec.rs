@@ -24,12 +24,25 @@ spec! {
     }
 
     case "text whose nouns only a part-of-speech model finds is refused" {
-        doenet r#"<pluralize>one big dog</pluralize>"#;
+        doenet r#"<pluralize>two dog run fast</pluralize>"#;
         diagnostics["cells-unsupported"]
     }
 
-    case "text that is not literal is refused" {
-        doenet r#"<text name="t">dog</text><pluralize>$t</pluralize>"#;
+    case "a reference alone is read as it runs" {
+        doenet r#"<text name="t">dog</text><pluralize name="p">$t</pluralize>"#;
+        expect { "p.value" = "dogs" }
+        diagnostics []
+    }
+
+    case "a reference and one word, the reference the number" {
+        doenet r#"<numberInput name="n" value="2"/><pluralize name="p">$n mouse</pluralize>"#;
+        expect { "p.value" = "2 mice" }
+        request { "n.value" = 1 }
+        expect { "p.value" = "1 mouse" }
+    }
+
+    case "a reference and words whose noun can't be told is refused" {
+        doenet r#"<number name="n">2</number><pluralize>$n dog run fast</pluralize>"#;
         diagnostics["cells-unsupported"]
     }
 

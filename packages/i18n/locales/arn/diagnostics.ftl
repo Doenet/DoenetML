@@ -462,6 +462,10 @@ reference-no-referent = Chemnorume peñgelay tüfachi inarumen mew: `{ $referenc
 
 reference-multiple-referents = Fentren peñgey tüfachi inarumen mew: `{ $reference }`
 
+reference-names-nothing = Chemnorume peñgelay tüfachi inarumen mew: `{ $reference }`
+
+reference-names-several = Fentren peñgey tüfachi inarumen mew: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Weda adkünun ti adkünun { $attribute } `<{ $componentType }>` mew.

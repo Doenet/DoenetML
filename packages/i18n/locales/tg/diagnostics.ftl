@@ -488,6 +488,10 @@ reference-no-referent = Барои истинод объект ёфт нашуд
 
 reference-multiple-referents = Барои истинод якчанд объект ёфт шуд: `{ $reference }`
 
+reference-names-nothing = Барои истинод объект ёфт нашуд: `{ $reference }`
+
+reference-names-several = Барои истинод якчанд объект ёфт шуд: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Формати нодурусти атрибути { $attribute }-и `<{ $componentType }>`.

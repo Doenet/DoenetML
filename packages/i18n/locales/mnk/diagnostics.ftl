@@ -473,6 +473,10 @@ reference-no-referent = Feŋ maŋ je yitandiroo la: `{ $reference }`
 
 reference-multiple-referents = Feŋ jamaa jeta yitandiroo la: `{ $reference }`
 
+reference-names-nothing = Feŋ maŋ je yitandiroo la: `{ $reference }`
+
+reference-names-several = Feŋ jamaa jeta yitandiroo la: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` taamanseeroo { $attribute } daajikoo maŋ beŋ.

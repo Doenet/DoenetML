@@ -530,6 +530,10 @@ reference-no-referent = Сюлмафксонтень объект изь муе�
 
 reference-multiple-referents = Сюлмафксонтень лама объект муф: `{ $reference }`
 
+reference-names-nothing = Сюлмафксонтень объект изь муеве: `{ $reference }`
+
+reference-names-several = Сюлмафксонтень лама объект муф: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементэнь { $attribute } атрибутонь форматозо аф виде.

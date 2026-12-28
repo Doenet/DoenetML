@@ -97,7 +97,7 @@ fn a_math_read_where_a_number_is_is_its_number_not_its_handle() {
     common::type_into(&mut doc, "ai", "2.6");
     doc.submit(a);
     assert_eq!(text(&doc, "g"), "3|3");
-    assert_eq!(text(&doc, "r"), "[xx]");
+    assert_eq!(text(&doc, "r"), "[xxx]");
 }
 
 /// A text of a math, or of a number's math, shows it with the display

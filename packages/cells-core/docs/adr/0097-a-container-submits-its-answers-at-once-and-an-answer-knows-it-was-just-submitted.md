@@ -148,3 +148,13 @@ program back from the credit and the live responses
 Containers' `justSubmitted` (`AggOp::JustSubmitted`), `submitAllAnswers`
 and the cascade read it as before. Each answer carries no instructions
 for it now, where it carried five and more.
+
+2026-12-25: a tick that rebuilds the document numbers its cells anew, so
+the walk above can't say what changed. The session notes, over the
+rebuild, which answers the tick submits and, for each submitted before,
+how many cells its credit read (`Document::note_submitted`). Only those
+submitted record a credit; one submitted before is cleared where its
+credit now reads another number of cells or would be another, and keeps
+the credit recorded. (Every answer just submitted recorded its credit
+again after a rebuild, so a repeat made longer after a wrong submission
+could give full credit.)
