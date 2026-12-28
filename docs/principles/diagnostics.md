@@ -5554,7 +5554,9 @@ or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<sli
 written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
 #4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is `convertBoolean=""`),
 #5055 (an empty `numVariants` of a `<variantControl>` is an error on the JavaScript core and silent on
-the cells core), #5065 (an empty `displayDigits` has no warning, and isn't read as not written).
+the cells core), #5104, #5105 (`displayDigits=""`
+has no warning, and isn't read as not written), #5099, #5100 (nor have `withReplacement=""` and
+`hide=""`, which the cells core reads as true).
 
 **Cases.**
 
@@ -6241,14 +6243,14 @@ expect:
         - { level: warning, marks: displayDigits="" }
 expectedFailures:
     js:
-        ref: "#5065"
+        ref: "#5104"
         reason: "no warning, and the digits are read as no value: 12.3456"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: no warning at "displayDigits=\"\""'
     cells:
-        ref: "#5065"
+        ref: "#5105"
         reason: "the digits are read as 1, with no warning"
         fails:
             - 'after the load: p shows'
@@ -6375,7 +6377,7 @@ expect:
         - { level: warning, marks: hide="" }
 expectedFailures:
     js:
-        ref: "#5100"
+        ref: "#5100, #5106"
         reason: "no warning at either, and an info at the select"
         fails:
             - 'after the load: no warning at "withReplacement=\"\""'
