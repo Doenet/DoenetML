@@ -1666,6 +1666,9 @@ impl<'a> Outlining<'a> {
                             .ok_or_else(|| Error::BadCollect.at_attr(d.attr_name(a)))?,
                         d.attr_name(a).to_string(),
                     ),
+                    // A copy or an extend of another collects as that does,
+                    // made a collect again once names resolve.
+                    None if d.extend_attr_count(el) > 0 => return Ok(()),
                     None => return Err(Error::BadCollect),
                 };
                 // A tag in another case is a name, applied with a warning for

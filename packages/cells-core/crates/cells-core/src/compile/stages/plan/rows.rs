@@ -64,6 +64,12 @@ impl<'a> Rows<'a> {
         self.whole.settled().extend_as_content.contains(&(t, e))
     }
 
+    /// The collect `e`, written as a copy or an extend of another with no
+    /// `componentType`, collects as (#4755), as outlining settled it.
+    pub(super) fn collect_copy_of(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.whole.settled().collect_copies.get(&(t, e)).copied()
+    }
+
     /// Whether the item of the repeat whose body is `sub` is a record
     /// (CHOICES-1.5), as outlining settled it.
     pub(super) fn item_is_record(&self, sub: TemplateId) -> bool {

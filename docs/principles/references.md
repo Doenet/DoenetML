@@ -3418,13 +3418,6 @@ doenetML: |
     <list name="rl" extend="$l"/><list name="rlo" extend="$lo"/><sequence name="rsq" extend="$sq"/><collect name="rc" extend="$c"/><sort name="rso" extend="$so"/><shuffle name="rsh" extend="$sh"/><repeat name="rrp" extend="$rp"/><select name="rse" extend="$se"/><list name="rP" extend="$P.xs"/><list name="rpoly" extend="$poly.vertices"/><list name="rle" extend="$le"/></setup>
     <p name="q">$rl.numItems $rlo.numItems $tl.numItems $bl.numItems $il.numItems $rsq.numItems $sq0.numItems $rc.numItems $c0.numItems $rso.numItems $so0.numItems $rsh.numItems $sh0.numItems $rrp.numItems $rse.numItems $rP.numItems $rpoly.numItems $rle.numItems</p>
 expect: { showsOf: [{ name: q, shows: "3 2 3 2 2 3 0 2 0 3 0 3 0 2 2 3 2 2" }] }
-expectedFailures:
-    cells:
-        ref: "#4755"
-        reason: "an extend of a collect is refused, so its count is a blank"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-bad-collect at "<collect name=\"rc\" extend=\"$c\"/>"'
 ```
 
 ```yaml case
@@ -3578,16 +3571,6 @@ expect:
         - { name: pt, shows: "a, b" }
         - { name: pt2, shows: "a, b|a, b|a, b|a, b|a, b" }
         - { name: pi, shows: "(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)|(0.5, 0.5)" }
-expectedFailures:
-    cells:
-        ref: "#4755, #4754, #4932"
-        reason: "an extend of a collect, a substitute or a split is refused, and a reference to a split shows nothing"
-        fails:
-            - 'after the load: pk2 shows'
-            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" name=\"k2\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" hide=\"false\" styleNumber=\"2\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$k2\"/>"'
 ```
 
 ```yaml case
@@ -3706,14 +3689,6 @@ expect:
         - { level: error, marks: '<sortIndices extend="$si" sortByComponent="1"/>', quotes: [sortByComponent, "$si"], code: doenet-e0056 }
         - { level: error, marks: '<sortIndices extend="$si" sortVectorsBy="magnitude"/>', quotes: [sortVectorsBy, "$si"], code: doenet-e0056 }
         - { level: error, marks: '<sortIndices extend="$si" type="text"/>', quotes: [type, "$si"], code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#4985, #4755"
-        reason: "an extend of a collect is refused, a sort and a sortIndices take the attribute, and the error for their type marks the attribute"
-        fails:
-            - 'after the load: no error at "<collect extend=\"$k\" maxNumber=\"1\"/>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pk\"><collect name=\"k\" componentType=\"text\" from=\"$g\"/>|<collect extend=\"$k\" componentType=\"number\"/>|<collect extend=\"$k\" from=\"$h\"/>|<collect extend=\"$k\" maxNumber=\"1\"/></p>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$k\" maxNumber=\"1\"/>"'
 ```
 
 ```yaml case

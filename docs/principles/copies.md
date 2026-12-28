@@ -3808,20 +3808,6 @@ doenetML: |
     <section name="D"><number name="n">4</number><p name="p"><collect copy="$B.c"/>|<collect copy="$B.c2"/>|</p><p name="qc" copy="$B.pc"/></section>
     <section name="U"><p name="p"><collect copy="$B.c"/>|<collect copy="$B.c2"/>|</p></section>
 expect: { showsOf: [{ name: B.pc, shows: "c 1|c 1" }, { name: D.p, shows: "c 1|c 1|" }, { name: D.qc, shows: "c 1|c 1" }, { name: U.p, shows: "c 1|c 1|" }] }
-expectedFailures:
-    cells:
-        ref: "#4954"
-        reason: "the document doesn't load: a copied paragraph holds an extend of a collect"
-        fails:
-            - "after the load: B.pc shows \"⟦cells-bad-collect⟧|⟦cells-bad-collect⟧\", expected \"c 1|c 1\""
-            - "after the load: D.p shows \"⟦cells-bad-collect⟧|⟦cells-bad-collect⟧|\", expected \"c 1|c 1|\""
-            - "after the load: D.qc shows \"⟦cells-bad-collect⟧\", expected \"c 1|c 1\""
-            - "after the load: U.p shows \"⟦cells-bad-collect⟧|⟦cells-bad-collect⟧|\", expected \"c 1|c 1|\""
-            - "after the load: unexpected error cells-bad-collect at \"<collect name=\\\"c\\\" extend=\\\"$A.c\\\"/>\""
-            - "after the load: unexpected error cells-bad-collect at \"<collect name=\\\"c2\\\" extend=\\\"$A.c\\\" styleNumber=\\\"2\\\"/>\""
-            - "after the load: unexpected error cells-bad-collect at \"<collect copy=\\\"$B.c\\\"/>\""
-            - "after the load: unexpected error cells-bad-collect at \"<collect copy=\\\"$B.c2\\\"/>\""
-            - "after the load: unexpected error cells-bad-collect at \"<p name=\\\"qc\\\" copy=\\\"$B.pc\\\"/>\""
 ```
 
 ```yaml case
@@ -3851,19 +3837,6 @@ expect:
         - { name: D.p6, shows: "«a»" }
         - { name: D.p7, shows: "5, 6, 7, 8, 9" }
         - { name: U.p1, shows: "c 1, d|c 1, d" }
-expectedFailures:
-    cells:
-        ref: "#4755"
-        reason: "a copy or an extend of a collect is refused, as if it had no from and no componentType"
-        fails:
-            - 'after the load: D.p1 shows'
-            - 'after the load: U.p1 shows'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$A.g.x\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$B.gB.x\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect name=\"y\" copy=\"$B.gB.x\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$y\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\" maxNumber=\"1\"/>"'
 ```
 
 ```yaml case
@@ -3881,27 +3854,6 @@ steps:
     - { do: click, name: u3, expect: { showsOf: [{ name: p, shows: "t1, t2, t3|t1|t1, t2, t3" }] } }
     - { do: click, name: u0, expect: { showsOf: [{ name: p, shows: "||" }] } }
     - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: "t1|t1|t1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4755"
-        reason: "a copy or an extend of a collect is refused, as if it had no from and no componentType"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\" maxNumber=\"1\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$B.gB.x\"/>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 1 (click): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\"/>"'
-            - 'after step 1 (click): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\" maxNumber=\"1\"/>"'
-            - 'after step 1 (click): unexpected error cells-bad-collect at "<collect extend=\"$B.gB.x\"/>"'
-            - 'after step 2 (click): p shows'
-            - 'after step 2 (click): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\"/>"'
-            - 'after step 2 (click): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\" maxNumber=\"1\"/>"'
-            - 'after step 2 (click): unexpected error cells-bad-collect at "<collect extend=\"$B.gB.x\"/>"'
-            - 'after step 3 (click): p shows'
-            - 'after step 3 (click): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\"/>"'
-            - 'after step 3 (click): unexpected error cells-bad-collect at "<collect copy=\"$B.gB.x\" maxNumber=\"1\"/>"'
-            - 'after step 3 (click): unexpected error cells-bad-collect at "<collect extend=\"$B.gB.x\"/>"'
 ```
 
 ```yaml case
@@ -3934,16 +3886,6 @@ steps:
     - { do: typeMath, name: "w[1]", value: "z", expect: { shows: "[z] [z] [z]|[z]|[z]" } }
     - { do: typeMath, name: "e[1]", value: "y", expect: { shows: "[y] [y] [y]|[y]|[y]" } }
     - { do: reload, expect: { shows: "[y] [y] [y]|[y]|[y]" } }
-expectedFailures:
-    cells:
-        ref: "#4755"
-        reason: "a copy or an extend of a collect is refused, as if it had no from and no componentType, so nothing can be typed in them"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$col\" name=\"c\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copyWithState=\"$col\" name=\"w\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$col\" name=\"e\"/>"'
-            - 'after step 1 (typeMath): Error: "c[1]" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -3962,16 +3904,6 @@ steps:
     - { do: typeMath, name: "e[1]", value: "y", expect: { showsOf: [{ name: p, shows: "[y]|[y]|[y]|[y]" }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "[x+1]|[x+1]|[x+1]|[x+1]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[x+1]|[x+1]|[x+1]|[x+1]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4755"
-        reason: "a copy or an extend of a collect is refused, as if it had no from and no componentType, so nothing can be typed in them"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$col\" name=\"c\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copyWithState=\"$col\" name=\"w\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$col\" name=\"e\"/>"'
-            - 'after step 1 (typeMath): Error: "c[1]" does not resolve: notFound'
 ```
 
 ```yaml case

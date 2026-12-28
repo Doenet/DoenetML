@@ -2034,15 +2034,34 @@ impl<'a> Planning<'a> {
         let Some(Settle::CollectsByAttr(_, attr)) = own_type.def().settle else {
             unreachable!("a collecting element settles what it collects")
         };
-        let m = self
-            .rd
-            .dast
-            .attr(node, attr)
-            .and_then(|a| self.rd.single_macro(a))
-            .ok_or(Error::BadCollect)?;
-        let p = match self.container_in_one_case(t, scope, m) {
-            Some(p) => p,
-            None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
+        // One made from another collect gathers from what that one's
+        // `from` names where it stands, up to its `maxNumber` unless it
+        // writes its own (#4755).
+        if let Some(q) = self.rd.collect_copy_of(t, e) {
+            self.refuse_collect_copy_content(t, e, q)?;
+        }
+        let (p, max_node) = match self.rd.collect_copy_of(t, e) {
+            Some(q) if self.rd.dast.attr_peek(node, attr).is_none() => {
+                let (p, of) = self.gathered_from_by_copy(t, q)?;
+                let max = match self.rd.dast.attr_peek(node, "maxNumber") {
+                    Some(_) => node,
+                    None => of,
+                };
+                (p, max)
+            }
+            _ => {
+                let m = self
+                    .rd
+                    .dast
+                    .attr(node, attr)
+                    .and_then(|a| self.rd.single_macro(a))
+                    .ok_or(Error::BadCollect)?;
+                let p = match self.container_in_one_case(t, scope, m) {
+                    Some(p) => p,
+                    None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
+                };
+                (p, node)
+            }
         };
         if self.ar.refs[p.index()].prop.is_some() {
             return Err(Error::BadCollect);
@@ -2051,19 +2070,128 @@ impl<'a> Planning<'a> {
         // One made again in a copied container, whose source gathers
         // nothing (`componentType="poimt"`) and has the error.
         if !matches!(self.rd.own_row(t, e).body, Body::Collect { .. }) {
-            return Err(Error::BoxedReferent(self.rd.dast.macro_display(m)));
+            return Err(Error::BoxedReferent(
+                self.ar.ref_display(self.rd.dast, p).to_string(),
+            ));
         }
         mark_aggregates(own_type, &mut props);
         if let Some(pi) = own_type.prop_index("hide") {
             props[pi] = self.collect_hide(t, e);
         }
         if let Some(pi) = own_type.prop_index("maxNumber") {
-            props[pi] = Source::constant(self.collect_max(node)?);
+            props[pi] = Source::constant(self.collect_max(max_node)?);
         }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.from = Some(p);
         plan.props = props;
         Ok(())
+    }
+
+    /// A collect written as an extend of another, with an attribute that
+    /// decides what it gathers (`doenet-e0056`), or as a copy or an
+    /// extend with content of its own (`doenet-e0057`), REFERENCES-1.9.
+    fn refuse_collect_copy_content(&self, t: TemplateId, e: ElemId, q: RefId) -> Result<()> {
+        self.refuse_extend_attributes(t, e)?;
+        let d = self.rd.dast;
+        let node = self.rd.own_row(t, e).node;
+        if node.is_none() {
+            return Ok(());
+        }
+        let written_as = (crate::dast::EXTEND_ATTRS.iter())
+            .find_map(|a| d.attr_peek(node, a))
+            .and_then(|a| self.rd.single_macro(a))
+            .map_or_else(
+                || self.ar.ref_display(d, q).to_string(),
+                |m| d.macro_written(m),
+            );
+        if d.copy_kind(node) == Some(CopyKind::Extend)
+            && let Some(a) = ["componentType", "from", "maxNumber"]
+                .iter()
+                .find_map(|n| d.attr_peek(node, n))
+        {
+            return Err(Error::ExtendAttributeChangesContent {
+                attribute: d.attr_name(a).to_string(),
+                referent: format!("${written_as}"),
+                tag: d.str(node).to_string(),
+                source_is_list: None,
+            });
+        }
+        let written = d.children(node).iter().any(|&k| match d.kind(k) {
+            crate::dast::NodeKind::Text => !d.str(k).trim().is_empty(),
+            crate::dast::NodeKind::Other => false,
+            _ => true,
+        });
+        if written {
+            return Err(Error::ExtendChildrenChangeContent {
+                referent: format!("${written_as}"),
+                tag: d.str(node).to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    /// What the collect reference `q` of template `t` names gathers from:
+    /// its `from`, planned where it stands and read from `t`, with the
+    /// node that collect is written as. Refused when that collect is
+    /// inside a repeat or a case the copy is outside of.
+    fn gathered_from_by_copy(&mut self, t: TemplateId, q: RefId) -> Result<(RefId, NodeId)> {
+        let refused = || {
+            Error::Unsupported(
+                "a copy or an extend of a <collect> inside a repeat or a case it is outside of"
+                    .into(),
+            )
+        };
+        let (rt, x) = self
+            .rd
+            .static_target(&self.ar, t, q)
+            .ok_or(Error::BadCollect)?;
+        let row = self.rd.own_row(rt, x);
+        let (of, scope) = match row.node {
+            NodeId::NONE => (row.source(), row.name_scope),
+            node => (node, row.name_scope),
+        };
+        let Some(Settle::CollectsByAttr(_, attr)) = row.component_type.def().settle else {
+            return Err(Error::BadCollect);
+        };
+        // The collect it names is itself a copy of one: that one's.
+        if self.rd.dast.attr_peek(of, attr).is_none()
+            && let Some(inner) = self.rd.collect_copy_of(rt, x)
+        {
+            if inner == q {
+                return Err(Error::BadCollect);
+            }
+            let (p, of) = self.gathered_from_by_copy(rt, inner)?;
+            return Ok((self.ref_read_from(p, rt, t).ok_or_else(refused)?, of));
+        }
+        let m = self
+            .rd
+            .dast
+            .attr(of, attr)
+            .and_then(|a| self.rd.single_macro(a))
+            .ok_or(Error::BadCollect)?;
+        let p = match self.container_in_one_case(rt, scope, m) {
+            Some(p) => p,
+            None => self.rd.plan_ref(&mut self.ar, rt, scope, m)?,
+        };
+        Ok((self.ref_read_from(p, rt, t).ok_or_else(refused)?, of))
+    }
+
+    /// Reference `p`, planned in template `from`, as read from template
+    /// `t`: the same when they are one; with more hops when `from` is
+    /// around `t`; None otherwise.
+    fn ref_read_from(&mut self, p: RefId, from: TemplateId, t: TemplateId) -> Option<RefId> {
+        let mut at = t;
+        let mut up = 0;
+        while at != from {
+            at = self.rd.template_parent(at)?.0;
+            up += 1;
+        }
+        if up == 0 {
+            return Some(p);
+        }
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.hops += up;
+        Some(self.ar.push_ref(plan))
     }
 
     /// The container reference `m` names in the only case of a conditional

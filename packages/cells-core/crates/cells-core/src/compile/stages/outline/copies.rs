@@ -554,6 +554,24 @@ impl Outlining<'_> {
             && self.dast.str(el.node) == "group"
     }
 
+    /// Reference `p`, planned in template `from`, as read from template
+    /// `t`: the same when they are one; with more hops when `from` is
+    /// around `t`; None otherwise.
+    fn ref_read_from(&mut self, p: RefId, from: TemplateId, t: TemplateId) -> Option<RefId> {
+        let mut at = t;
+        let mut up = 0;
+        while at != from {
+            at = self.outlined(at).parent?.0;
+            up += 1;
+        }
+        if up == 0 {
+            return Some(p);
+        }
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.hops += up;
+        Some(self.ar.push_ref(plan))
+    }
+
     /// The one option's template of the select whose pick reference `p`
     /// ends at, by a literal index, with no prop: `$o[2]`, `$o[2].p[1]`.
     /// The iteration template of the repeat reference `p` of template `t`
@@ -1576,6 +1594,20 @@ impl Outlining<'_> {
                     }
                     if collect {
                         let source = self.source_node(ft, c);
+                        // One made from another collect still collects as
+                        // that one does, the source's referent (#4755).
+                        // Its original made from one first, when it is not yet.
+                        let mut collect_body = collect_body;
+                        if !matches!(collect_body, Body::Collect { .. })
+                            && self.plan_extend(ft, c).is_ok()
+                        {
+                            collect_body = self.outlined(ft).elems[c.index()].body.clone();
+                        }
+                        if let Some(&q) = self.settled.collect_copies.get(&(ft, c))
+                            && let Some(q) = self.ref_read_from(q, ft, t)
+                        {
+                            self.settled.collect_copies.insert((t, ne), q);
+                        }
                         {
                             let el = &mut self.outlined_mut(t).elems[ne.index()];
                             el.cloned = false;
@@ -2026,7 +2058,9 @@ impl Outlining<'_> {
         if let Some(p) = self.outlined(t).elems[e.index()].extend {
             return Ok(Some(p));
         }
-        if self.settled.extend_as_content.contains(&(t, e)) {
+        if self.settled.extend_as_content.contains(&(t, e))
+            || self.settled.collect_copies.contains_key(&(t, e))
+        {
             return Ok(None);
         }
         let Elem {
@@ -2105,6 +2139,26 @@ impl Outlining<'_> {
                 self.rd().join_pick(rt, &mut q.steps);
                 p = self.ar.push_ref(q);
             }
+        }
+        // A `<collect>` of no `componentType` of its own, made from
+        // another: it collects as that one does (#4755).
+        if own.def().machinery == Some(Machinery::Collect)
+            && !matches!(self.outlined(t).elems[e.index()].body, Body::Collect { .. })
+        {
+            let plan = &self.ar.refs[p.index()];
+            let of = (plan.prop.is_none() && plan.entries.is_empty())
+                .then(|| self.rd().static_target(&self.ar, t, p))
+                .flatten()
+                .and_then(|(rt, x)| match self.outlined(rt).elems[x.index()].body {
+                    Body::Collect { component_type } => Some(component_type),
+                    _ => None,
+                });
+            let Some(component_type) = of else {
+                return Err(Error::BadCollect);
+            };
+            self.outlined_mut(t).elems[e.index()].body = Body::Collect { component_type };
+            self.settled.collect_copies.insert((t, e), p);
+            return Ok(None);
         }
         // A `<list>` of a repeat, written as nothing but `extend="$r"` or
         // `copy="$r"`: the repeat's values, the reference its content,

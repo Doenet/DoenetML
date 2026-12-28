@@ -344,6 +344,10 @@ pub(in crate::compile) struct Settled {
     /// `<list>$r</list>` reads it (names.md, #3015), not a copy of the
     /// repeat.
     pub(in crate::compile) extend_as_content: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// Each `<collect>` written as a copy or an extend of another, with no
+    /// `componentType` of its own (#4755): the reference to the collect it
+    /// collects as, gathering from what that one's `from` names there.
+    pub(in crate::compile) collect_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
     /// Each `<sort>` or `<shuffle>` a list names whole whose operands are
     /// all points: its entries are points, two cells each.
     pub(in crate::compile) point_orders: crate::fx::HashSet<(TemplateId, ElemId)>,
