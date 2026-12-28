@@ -149,4 +149,13 @@ spec! {
         request { "ma.expr" = "pi/2" }
         expect { "mi.expr" = "π/2", "a.radiansExpr" = "π/2" }
     }
+
+    // Degrees by reference are an expression, as written ones are: the
+    // radians a multiple of pi (C5, the comparison of the two cores).
+    case "degrees by reference to a number of them give radians as a multiple of pi" {
+        doenet r#"<math name="d">90</math><number name="n">60</number>
+                  <angle name="ad" degrees="$d"/><angle name="an" degrees="$n"/>
+                  <text name="t">$ad.radians</text><text name="u">$an.radians</text>"#;
+        expect { "t.value" = "π/2", "u.value" = "π/3" }
+    }
 }

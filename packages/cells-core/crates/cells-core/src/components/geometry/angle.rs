@@ -106,7 +106,17 @@ fn measure(
     let literal = |v: &f64| !in_degrees && *v != PI;
     let expr = match mt.tokens() {
         [Token::Num(v)] | [Token::Op('-'), Token::Num(v)] if literal(v) => None,
-        [Token::Cell(_)] => ctx.operand_expr(&source).map(|id| (id, Kind::ByOperands)),
+        // A reference in degrees is an expression too, a number of them
+        // among them (`degrees="$d"` of a `<math>90</math>` is `pi/2`
+        // radians), as the current core has it.
+        [Token::Cell(_)] => ctx.operand_expr(&source).map(|id| {
+            let kind = if in_degrees {
+                Kind::Symbolic
+            } else {
+                Kind::ByOperands
+            };
+            (id, kind)
+        }),
         _ => Some((ctx.sym_math(nodes, &mt)?, Kind::Symbolic)),
     };
     Ok((Wire::scalar(ctx.number_of_text(source), given), expr))

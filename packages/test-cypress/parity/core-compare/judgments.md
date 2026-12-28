@@ -52,3 +52,14 @@ the cells core. Of the unmarked ones:
 | a blank response shown as `＿` | **cells as the spec states**: VALUES-1.2 |
 | decimals or fractions from a drag through a repeat's value | **open in the spec** (#4066) |
 | a typed entry shown as typed (`1/3`) or as read (`\frac{1}{3}`) | not stated; both pass the case |
+| a math input bound to an angle of `degrees="$d"` (`d` a math of 90) shows `1.570796327`, not `\frac{\pi}{2}` (principles/interaction.md) | **fixed**: degrees by reference are an expression, as written ones are; no tags page for `<angle>`, so the current core |
+| a copy of a list entry (`copy="$l[1]"`) follows the entry's `displayDigits` from an input after it is made (principles/lists.md, step 1: `2.7`, not `2.71828`) | **finding**: COPIES-1.5, "it keeps the display settings the value showed"; the value is held, its settings are read live (beside #4418) |
+| a boolean shows `true`, not `verdadero`, in a `<document lang="es">`; a text input bound to one shows `false` | **cells as the spec states**: boolean.text, "a boolean is shown as the word `true` or `false`"; its `text` is in the language |
+| a section in a solution counted `1 2 3` where the JavaScript core shows blanks (principles/properties.md) | **cells as the spec states**: the case's own title |
+| a piecewise function shows `-f i n <` in the JavaScript core | **cells as the spec states** |
+| a vector written with `x` and `head` that disagree (`<vector x="3" head="5"/>`) is a blank, `(3, 0)` in the JavaScript core (principles/values.md) | not stated past the warning the case checks |
+| nothing chosen in a choice input of maths: a point made from its value is a blank, `(0, 0)` in the JavaScript core (principles/types.md) | **cells as the spec states**: types.md, "Nothing is selected, so the point is missing" |
+| a list input not shown: a submitted list response `[＿]` before any submission (tags/answer.md) | **cells as the spec states**: ANSWERS, a response before the first submission is a blank |
+| an anchor typed as `lowerright` shown as written or as `lowerRight` (tags/graph.md) | not stated; both pass the case |
+| a complex coordinate typed shows `\sqrt{-1}` in the box, `i` in the JavaScript core (tags/point.md) | not stated: the box shows what was typed |
+| a sequence in a row shows `1, 2` where the JavaScript core shows `12` (principles/diagnostics.md) | not stated past the warning the case checks |
