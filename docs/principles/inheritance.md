@@ -4627,9 +4627,8 @@ expect: { showsOf: [{ name: p, shows: "true false false|false" }, { name: q, sho
 expectedFailures:
     cells:
         ref: "#4999, #3803"
-        reason: "an extend of a repeat's value isn't fixed, and a copy of an extend of a sequence's entry is"
+        reason: "an extend of a repeat's value isn't fixed"
         fails:
-            - 'after the load: q shows'
             - 'after the load: t shows'
 ```
 
@@ -6551,12 +6550,6 @@ steps:
     - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "true true true|true true|true true true" }] } }
     - { do: setBoolean, name: bi2, value: false, expect: { showsOf: [{ name: p, shows: "true true true|true true|false false false" }] } }
     - { do: setBoolean, name: bf, value: false, expect: { showsOf: [{ name: p, shows: "true true true|true true|false false false" }, { name: q, shows: "false false|false true" }, { name: r, shows: "false" }] } }
-expectedFailures:
-    cells:
-        ref: "#5000"
-        reason: "the extend stays fixed when its source is unfixed"
-        fails:
-            - "after step 3 (setBoolean): q shows \"false false|false false\", expected \"false false|false true\""
 ```
 
 ```yaml case

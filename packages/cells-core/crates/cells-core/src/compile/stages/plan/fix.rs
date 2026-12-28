@@ -793,6 +793,17 @@ impl<'a> Planning<'a> {
         p: RefId,
         name: &'static str,
     ) -> Result<Option<Option<Source>>> {
+        self.written_flag_at(t, p, name, 0)
+    }
+
+    /// [`Self::written_flag`], `depth` extends deep.
+    fn written_flag_at(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+        depth: u32,
+    ) -> Result<Option<Option<Source>>> {
         let plan = &self.ar.refs[p.index()];
         if plan.names_nothing() || plan.names_a_flag() || plan.hops != 0 {
             return Ok(None);
@@ -804,8 +815,21 @@ impl<'a> Planning<'a> {
             return Ok(None);
         }
         let row = self.rd.referent_row(rt, re);
-        if row.node == NodeId::NONE || row.extend.is_some() {
+        if row.node == NodeId::NONE {
             return Ok(None);
+        }
+        if let Some(q) = row.extend {
+            // An extend that writes none takes what its source writes
+            // (INHERITANCE-1.5), which a copy of it takes as written, not
+            // a change to it (COPIES-1.4, #5000).
+            let writes = self.rd.dast.attr_peek(row.node, name).is_some();
+            if writes || row.cloned || row.copy.unlinked() || depth >= 16 {
+                return Ok(None);
+            }
+            return Ok(match self.written_flag_at(rt, q, name, depth + 1)? {
+                Some(Some(flag)) => Some(Some(flag)),
+                _ => None,
+            });
         }
         let Some(attr) = self.rd.dast.attr(row.node, name) else {
             return Ok(Some(None));
@@ -1044,6 +1068,11 @@ impl<'a> Planning<'a> {
     /// Whether `p`, the referent of a copy, names a value a tag generates:
     /// an entry of it ([`Self::generated_entries`]) or a repeat's value.
     fn copies_generated(&mut self, t: TemplateId, p: RefId, k: usize) -> bool {
+        self.copies_generated_at(t, p, k, 0)
+    }
+
+    /// [`Self::copies_generated`], `depth` extends deep.
+    fn copies_generated_at(&mut self, t: TemplateId, p: RefId, k: usize, depth: u32) -> bool {
         let mut holder = self.ar.refs[p.index()].clone();
         // An item, or an iteration of a tag that makes one an entry.
         let item = holder
@@ -1051,16 +1080,33 @@ impl<'a> Planning<'a> {
             .iter()
             .position(|s| matches!(s, Step::Item(..) | Step::Iter(_)));
         if holder.entries.is_empty() && item.is_none() {
+            if holder.prop.is_some() || k != 0 {
+                return false;
+            }
+            let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                return false;
+            };
+            let row = self.rd.referent_row(rt, re);
             // A repeat's `valueName` or `indexName`, which no source writes.
-            return holder.prop.is_none()
-                && k == 0
-                && self
-                    .rd
-                    .static_target(&self.ar, t, p)
-                    .is_some_and(|(rt, re)| {
-                        let row = self.rd.referent_row(rt, re);
-                        row.node == NodeId::NONE && !row.cloned
-                    });
+            if row.node == NodeId::NONE {
+                return !row.cloned;
+            }
+            // An extend of one that writes no flag is what it extends: a
+            // copy of it is a copy of that generated value (COPIES-1.5,
+            // #4999).
+            let name = HOLD_PROPS[k];
+            return match row.extend {
+                Some(q)
+                    if rt == t
+                        && !row.cloned
+                        && !row.copy.unlinked()
+                        && depth < 16
+                        && self.rd.dast.attr_peek(row.node, name).is_none() =>
+                {
+                    self.copies_generated_at(rt, q, k, depth + 1)
+                }
+                _ => false,
+            };
         }
         if let Some(i) = item {
             holder.steps.truncate(i);

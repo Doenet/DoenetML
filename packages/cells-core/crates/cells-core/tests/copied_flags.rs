@@ -174,3 +174,21 @@ fn a_copy_of_a_prop_or_an_entry_takes_its_flag_from_where_it_sits() {
     assert_eq!(text(&doc, "q"), "false false true");
     assert_eq!(text(&doc, "x"), "true true false");
 }
+
+/// COPIES-1.4 (#5000): a copy of an extend that writes no fixed takes the
+/// fixed its source writes, as written: a reader's change to the source
+/// later doesn't reach it, though it reaches the extend.
+#[test]
+fn a_copy_of_an_extend_takes_the_fixed_its_source_writes() {
+    let mut doc = load(
+        r#"<booleanInput name="bf" bindValueTo="$m5.fixed"/>
+<setup><math name="m5" fixed>x</math><math extend="$m5" name="r5"/><math name="m6">x</math><math extend="$m6" name="r6"/></setup>
+<p fixed><math copy="$r6" name="c6"/></p>
+<p><math copy="$r5" name="c5"/></p>
+<p name="q">$m5.fixed $r5.fixed $c5.fixed $c6.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "true true true true");
+    set(&mut doc, "bf", "value", 0.0);
+    assert_eq!(text(&doc, "q"), "false false true true");
+}
