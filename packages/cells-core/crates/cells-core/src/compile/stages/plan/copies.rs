@@ -1856,7 +1856,14 @@ impl<'a> Planning<'a> {
         // it shares its source's choice and choices (#3692), its `inline`
         // its own. An inline one keeps its planner, which refuses one whose
         // source holds an input in a choice (REFERENCES-1.11).
+        // So is one that writes `disabled`, which holds it always, its own
+        // as the build keeps it: it is the same input again (REFERENCES-1.9,
+        // #4989). One that writes how it looks is not yet: the build gives
+        // such a copy every port of its source's.
         let ty = self.rd.own_row(t, e).component_type;
+        let dast = self.rd.dast;
+        let disabled_written =
+            |o: &str| o.eq_ignore_ascii_case("disabled") && dast.attr_peek(el, o).is_some();
         if ty.def().flags.drawn_extend_is_bare
             && extend.is_some_and(|p| self.extend_referent(t, p).is_some())
             && !has_children
@@ -1868,13 +1875,20 @@ impl<'a> Planning<'a> {
                     || (o.eq_ignore_ascii_case("inline")
                         && self.rd.dast.attr(el, o).is_some()
                         && !self.rd.attr_flag(el, o))
+                    || disabled_written(o)
             })
         {
+            let own_disabled = (own_attrs.iter().any(|o| disabled_written(o)))
+                .then(|| self.rd.attr_flag(el, "disabled"));
             self.plan_bare_copy(t, e);
             if own_attrs.iter().any(|o| o.eq_ignore_ascii_case("inline"))
                 && let Some(pi) = ty.prop_index("inline")
             {
                 self.tables[t.index()].plans[e.index()].props[pi] = Source::constant(0.0);
+            }
+            if let (Some(on), Some(pi)) = (own_disabled, ty.prop_index("disabled")) {
+                self.tables[t.index()].plans[e.index()].props[pi] =
+                    Source::constant(if on { 1.0 } else { 0.0 });
             }
             return Ok(());
         }

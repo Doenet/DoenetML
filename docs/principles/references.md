@@ -3965,16 +3965,6 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: b, shows: "b" }, { name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
     - { do: choose, name: d, text: a, expect: { showsOf: [{ name: b, shows: "b" }, { name: p, shows: "2 b|2 b|false false true" }, { name: pd, shows: "2 b" }] } }
     - { do: choose, name: ci, text: a, expect: { showsOf: [{ name: b, shows: "a" }, { name: p, shows: "1 a|1 a|false false true" }, { name: pd, shows: "1 a" }] } }
-expectedFailures:
-    cells:
-        ref: "#4989"
-        reason: "the disabled extend doesn't share the selection"
-        fails:
-            - 'after step 1 (choose): pd shows'
-            - 'after step 2 (reload): pd shows'
-            - 'after step 3 (choose): pd shows'
-            - 'after step 4 (choose): pd shows'
-            - "after the load: pd shows \"＿ \", expected \"＿ ＿\""
 ```
 
 ```yaml case
