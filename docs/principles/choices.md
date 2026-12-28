@@ -7710,7 +7710,8 @@ info: its error says enough.
 
 Ideally nothing stops the count. The list says only where counting the combinations isn't built
 yet: a stopped count, and its info, are not behavior to aim for, and no core should stop counting
-to match the list. Counting more is always an improvement.
+to match the list. Counting more is always an improvement, for a release that may change what a
+variant shows (CHOICES-1.6).
 
 **Examples.**
 | Written | Result |

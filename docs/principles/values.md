@@ -4429,6 +4429,26 @@ expectedFailures:
 ```
 
 ```yaml case
+name: the space at the end of a text stays between it and the number written after it
+doenetML: |
+    <text name="t">Total:   </text><number name="n">3</number><p name="p">$t$n</p>
+expect:
+    showsOf: [{ name: p, shows: "Total: 3" }]
+    references: [{ ref: $t, value: "Total: " }]
+expectedFailures:
+    js:
+        ref: "#21"
+        reason: "the value keeps every space written"
+        fails:
+            - "after the load: $t is"
+    cells:
+        ref: "#21"
+        reason: "the value keeps every space written"
+        fails:
+            - "after the load: $t is"
+```
+
+```yaml case
 name: a comparison of two texts ignores the spaces at their ends
 doenetML: <text name="t">  a   b  </text><text name="u">a b</text><p><boolean>$t = $u</boolean></p>
 expect: { shows: a b a b true }

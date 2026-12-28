@@ -1219,7 +1219,7 @@ pastes an input (COPIES-1.1): it is a new input where the copy is written, under
 | Written | Result |
 |---|---|
 | `<math><mathInput/></math><p>a</p>` | shows an error box, then `a`; an error at `<mathInput/>` (today `e0100`) |
-| `<tally><group><mathInput/> <math>4</math></group></tally>` | shows an error box, then `1`; an error at `<mathInput/>` |
+| `<tally><group><mathInput/> <math>4</math></group></tally>` | shows `1`, then an error box; an error at `<mathInput/>` |
 | `<shuffle><group><mathInput/> text</group></shuffle>` | shows `[] text` |
 | `<list type="math"><mathInput/> 3</list>` | shows `＿, 3`, then an error box; an error at `<mathInput/>` |
 | `<choiceInput inline><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>` | an error at `<textInput prefill="alpha"/>` |
@@ -3072,8 +3072,9 @@ on a `<list>`'s extend is no error), #2701 (the JavaScript core: rows written in
 `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its source's), #4132 (the
 JavaScript core: an extended solution or collapsible section shares its source's `open`), #4133 (the
 cells core: an extended hint or solution shares it), #4517 (the cells core refuses an extend of a
-`<matrixInput>`), #4518 (and takes text inside the extend of a slider), #4827 (both cores take a
-starting value written on an extend, with no warning), #2825 (the JavaScript core: no error box in a
+`<matrixInput>`), #4518 (and takes text inside the extend of a slider), #4827 (the
+cells core takes a starting value written on an extend, and the JavaScript core a slider's and a
+choice input's; neither warns), #2825 (the JavaScript core: no error box in a
 case that isn't shown).
 
 **Cases.**
@@ -4498,7 +4499,7 @@ steps:
 expectedFailures:
     js:
         ref: "#4827"
-        reason: "a starting value on an extend is taken, with no warning"
+        reason: "a starting value on an extend of these inputs is ignored, but with no warning"
         fails:
             - 'no warning at "prefill=\"4\""'
             - 'no warning at "prefill=\"b\""'
@@ -4515,7 +4516,7 @@ expectedFailures:
             - 'no warning at "bindValueTo=\"$m\""'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeText): shows"
-            - 'after a save and reload: <document> (the document''s child 1)''s child 2 is {"element":"mathInput","props":{"disabled":false,"immediateValueLa'
+            - 'after a save and reload: <document> (the document''s child 1)''s child 2 is {"element":"mathInput","props":{"disabled":false,"immediateValueLatex":"4"'
 ```
 
 ```yaml case
@@ -6161,12 +6162,6 @@ expectedFailures:
             - 'no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
             - "after step 1 (reload): q shows"
             - "after step 2 (setBoolean): q shows"
-    cells:
-        ref: "#4795"
-        reason: "a group in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says"
-        fails:
-            - "after the load: q shows"
-            - "after step 1 (reload): q shows"
 ```
 
 ```yaml case
@@ -6231,12 +6226,16 @@ steps:
       expect:
           showsOf: [{ name: p1, shows: "x + 1 x + 1" }, { name: p2, shows: "a a" }, { name: p3, shows: "1, 2 1, 2" }, { name: p4, shows: "( 0, 0 ), ( 1, 0 ), ( 0, 1 )" }]
 expectedFailures:
-    cells:
-        ref: "#4795, #4444, #4731"
-        reason: "a group in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says; a math copied with state from a list entry, and a list copied from the vertices of a polygon, are refused (cells-unsupported)"
+    js:
+        ref: "#2825"
+        reason: "no error box in the case that isn't shown"
         fails:
-            - 'after the load: q shows'
-            - 'after step 1 (reload): q shows'
+            - "after the load: q shows"
+            - "after step 1 (reload): q shows"
+    cells:
+        ref: "#4444, #4731"
+        reason: "a math copied with state from a list entry, and a list copied from the vertices of a polygon, are refused (cells-unsupported)"
+        fails:
             - 'after step 4 (load): p4 shows'
             - 'after step 4 (load): unexpected error cells-unsupported at "<list copy=\"$poly.vertices\"/>"'
 ```
@@ -6527,11 +6526,15 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c4 } }
     - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c4 } }
 expectedFailures:
-    cells:
-        ref: "#3881, #4730, #4742, #4745"
-        reason: "an extend of a conditional, a copy of a section holding a select and a case made by copy are refused; each repeat is refused (cells-banned) by a message that quotes neither the reference nor the repeat"
+    js:
+        ref: "#2825"
+        reason: "no error box in the case that isn't shown"
         fails:
             - "after the load: q shows"
+    cells:
+        ref: "#4730"
+        reason: "the error of a repeat made from a name after a pick is at the reference, an unknown reference, and doesn't quote the repeat"
+        fails:
             - 'no error at "<repeat extend=\"$s2[2].hidden\"/>" quoting ["$s2[2].hidden","<repeat>"]'
             - 'unexpected error doenet-w0104 at "$s2[2].hidden"'
 ```

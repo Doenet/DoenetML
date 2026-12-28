@@ -41,7 +41,7 @@ expect:
 expectedFailures:
     js:
         ref: "#4778"
-        reason: "the range is the graph's, whatever the function's domain"
+        reason: "a tenth of the graph's width, or its height, is added at each end"
         fails:
             - "after the load: $c.parMin is"
             - "after the load: $c.parMax is"
@@ -51,7 +51,7 @@ expectedFailures:
             - "after the load: $e.parMax is"
     cells:
         ref: "#4778"
-        reason: "the range is the graph's, whatever the function's domain"
+        reason: "a tenth of the graph's width, or its height, is added at each end"
         fails:
             - "after the load: $c.parMin is"
             - "after the load: $c.parMax is"
@@ -82,8 +82,8 @@ expectedFailures:
             - "after the load: renders c: extent"
             - "after the load: renders c: passesThrough"
     cells:
-        ref: "#4778, #2999"
-        reason: "the curve isn't kept to the function's domain"
+        ref: "#2999"
+        reason: "the curve is drawn over the function's whole domain, not kept to the range written"
         fails:
             - "after the load: renders d: extent"
             - "after the load: renders d: passesThrough"
