@@ -871,13 +871,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0218 at "width=\"wide\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"300 furlongs\""'
-    cells:
-        ref: "#5092"
-        reason: "each is drawn at the default width, not the source's"
-        fails:
-            - 'after the load: renders t1: width'
-            - 'after the load: renders t2: width'
-            - 'after the load: renders t3: width'
 ```
 
 ```yaml case

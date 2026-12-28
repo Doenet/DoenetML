@@ -4999,11 +4999,10 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(5, 4)|y = 2 x|5 x" }, { name: q, shows: "3|(5, 6)" }, { name: r, shows: "( 3, 4 )" }] }
 expectedFailures:
     cells:
-        ref: "#4969, #4966"
-        reason: "a point holding a number or a text is refused, and what is written in a copy of an m is added to the source's"
+        ref: "#4969"
+        reason: "a point holding a number or a text is refused, written alone too"
         fails:
             - 'after the load: q shows'
-            - 'after the load: r shows'
             - 'after the load: unexpected error cells-bad-math at "<point copy=\"$P\"><number>3</number></point>"'
             - 'after the load: unexpected error cells-bad-math at "<point copy=\"$P\"><text>(5,6)</text></point>"'
 ```

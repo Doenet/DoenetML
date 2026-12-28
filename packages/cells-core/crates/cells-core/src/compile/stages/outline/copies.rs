@@ -501,10 +501,20 @@ impl Outlining<'_> {
         map.unlinked = unlinked;
         map.elems.insert(r, e);
         let kids = self.clone_children(t, rt, r, scope, &[(r, e)], e)?;
-        // The clones come first, then the copy's own children.
-        self.outlined_mut(t).elems[e.index()]
-            .children
-            .splice(0..0, kids);
+        // The clones come first, then the copy's own children; a copy of
+        // math notation (an `<m>`) with content of its own is that
+        // content, its value (COPIES-1.10, #4969).
+        let el = &self.outlined(t).elems[e.index()];
+        let d = self.dast;
+        let own_content = el.children.iter().any(|c| match c {
+            Child::Text(s) => !d.strings.get(*s).trim().is_empty(),
+            _ => true,
+        });
+        if !(unlinked && el.component_type.is_notation() && own_content) {
+            self.outlined_mut(t).elems[e.index()]
+                .children
+                .splice(0..0, kids);
+        }
         // A pick's content is its clones alone: the copy reads no
         // component of its own through the path.
         if r == ROOT_SCOPE {

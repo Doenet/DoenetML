@@ -72,3 +72,20 @@ fn what_a_copy_does_not_take_is_a_warning_and_left_out() {
         assert_eq!(warned, [("doenet-w0107", true)], "{body}");
     }
 }
+
+/// Content written in a copy of an `<m>` is its notation, in place of the
+/// source's; with none, the source's (#4969).
+#[test]
+fn content_in_a_copy_of_an_m_replaces_the_source() {
+    for (body, shows) in [
+        (r#"<m copy="$mm"><point>(3,4)</point></m>"#, "(3, 4)"),
+        (r#"<m copy="$mm">y</m>"#, "y"),
+        (r#"<m copy="$mm"/>"#, "x"),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><m name="mm">x</m></setup><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), shows, "{body}");
+    }
+}

@@ -332,7 +332,16 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
             attr: name.into(),
             text: text.into(),
         });
-        return default;
+        // An extend's, a copy's or a copyWithState's is its source's
+        // (REFERENCES-1.5, #5092), else the default.
+        return ctx
+            .extend_attr_text(name)
+            .and_then(|source| read_size(&source))
+            .filter(|&(_, unit)| unit != "%" || (name == "height") != expanded)
+            .map_or(default, |(v, unit)| match unit {
+                "%" if v > 100.0 => "100%".into(),
+                _ => format!("{}{unit}", number_text(v)),
+            });
     };
     if name == "height" && !expanded {
         height_ignored(ctx);
