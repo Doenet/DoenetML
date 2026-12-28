@@ -417,6 +417,15 @@ pub enum Error {
         /// Its text, or the value it came to.
         text: String,
     },
+    /// An attribute that needs a value is written empty (`<repeat for="">`):
+    /// an error at the tag, which makes nothing (DIAGNOSTICS-2.8).
+    #[error(
+        "The `{attr}` attribute is empty, and it needs a value. Write one, as `{attr}=\"…\"`, or remove the attribute."
+    )]
+    EmptyAttribute {
+        /// The attribute.
+        attr: String,
+    },
     /// An attribute that takes a reference holds a value written in place
     /// (`bindValueTo="3"`).
     #[error("attribute '{attr}' cannot be '{text}': it takes a reference, such as `$x`")]

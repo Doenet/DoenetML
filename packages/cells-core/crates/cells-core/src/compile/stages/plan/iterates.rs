@@ -1071,6 +1071,14 @@ impl<'a> Planning<'a> {
             let kind = self.item_kind(t, e)?;
             return self.plan_repeat_for_literal(t, e, kind);
         }
+        // Written empty, it names nothing to repeat over: an error at the
+        // tag (DIAGNOSTICS-2.8), as the current core's.
+        let d = self.rd.dast;
+        if let Some(a) = d.attr(el, "for")
+            && (d.attr_is_blank(a) || d.attr_children(a).iter().all(|&n| d.is_bare_true(n)))
+        {
+            return Err(Error::EmptyAttribute { attr: "for".into() });
+        }
         let m = self.attr_macro(el, "repeat", "for")?;
         if let Some(set) = self.rd.record_set(sub) {
             return self.plan_record_items(t, e, el, sub, set, body);

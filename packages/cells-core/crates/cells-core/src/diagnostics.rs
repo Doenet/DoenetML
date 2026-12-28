@@ -453,6 +453,7 @@ impl Error {
             | Error::BadDomain { attr, .. }
             | Error::AtAttr { attr, .. }
             | Error::BadReference { attr, .. }
+            | Error::EmptyAttribute { attr }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::Several(list) => list[0].attribute(),
             Error::RepeatForTypes { .. } => Some("for"),
@@ -795,6 +796,7 @@ impl Error {
                     if text.is_empty() { "some" } else { "other" }.to_string(),
                 ),
             ]),
+            Error::EmptyAttribute { attr } => Vec::from([("attribute", attr.clone())]),
             Error::BadReference { attr, text } => Vec::from([
                 ("attribute", attr.clone()),
                 ("value", text.clone()),
@@ -985,6 +987,7 @@ impl Error {
                 "cells-bad-attribute-value"
             }
             BadKeyword { .. } => "cells-bad-keyword",
+            EmptyAttribute { .. } => "doenet-e0072",
             BadSize { .. } => "cells-bad-size",
             // As the current core words it, but an error (DIAGNOSTICS-2.8).
             BadNumber { .. } => "doenet-i0051",
