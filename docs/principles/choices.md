@@ -3064,8 +3064,8 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$r[1].cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$sec2.cc.x\"/>"'
     cells:
-        ref: "#4626"
-        reason: "a choice input whose choices don't type it is no error"
+        ref: "#5162, #4626"
+        reason: "no error at $ci: by TYPES-2.1 a choice holding $t[1], a text, makes the values texts, decided by what is written; the case expects the JavaScript core's e0091 (#5162)"
         fails:
             - 'after the load: no error at "$ci"'
 ```
