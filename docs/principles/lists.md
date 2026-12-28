@@ -1856,7 +1856,8 @@ name or property after a collection free for the collection's own.
 **Status.** Known violations: #2674 (an error here is a warning, or has no error box: `$l.numComponents`
 is a blank), #2652 (`$g.P[1]`
 through a group holding a list, and `$r[2].g.P` from outside a repeat, are silent blanks), #2569
-(`<collect fixed|disabled|hide>` gives them to what it collects).
+(`<collect fixed|disabled|hide>` gives them to what it collects), #5139 (the cells core's error suggests no index, or one that
+names nothing), #5140 (the cells core: an index into a sort of a repeat's points is a number).
 
 **Cases.**
 
@@ -2826,6 +2827,358 @@ expectedFailures:
             - 'after step 2 (load): unexpected warning doenet-w0200 at "$r.x"'
             - 'after step 2 (load): unexpected warning doenet-w0200 at "$g.x"'
             - 'after step 2 (load): unexpected warning doenet-w0200 at "$s.x"'
+```
+
+```yaml case
+name: a name an item holds, after a repeat of any count, or a select of several, alone or with a property after it, is an error that suggests an index
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <setup><repeat name="r" for="1 2" valueName="v"><point name="P">($v,3)</point><text name="t">a</text></repeat><repeat name="r1" for="5" valueName="v"><point name="P">($v,3)</point></repeat>
+    <select name="s" numToSelect="2"><option><point name="P">(1,2)</point></option><option><point name="P">(3,4)</point></option></select></setup>
+    <p name="p">[$r.P] [$r.P.x] [$r.t] [$r1.P.x] [$s.P.x]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }]
+    diagnostics:
+        - { level: error, marks: $r.P, quotes: [$r.P, "$r[1].P"] }
+        - { level: error, marks: $r.P.x, quotes: [$r.P.x, "$r[1].P.x"] }
+        - { level: error, marks: $r.t, quotes: [$r.t, "$r[1].t"] }
+        - { level: error, marks: $r1.P.x, quotes: [$r1.P.x, "$r1[1].P.x"] }
+        - { level: error, marks: $s.P.x, quotes: [$s.P.x, "$s[1].P.x"] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank with no box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$r.P" quoting ["$r.P","$r[1].P"]'
+            - 'after the load: no error at "$r.P.x" quoting ["$r.P.x","$r[1].P.x"]'
+            - 'after the load: no error at "$r.t" quoting ["$r.t","$r[1].t"]'
+            - 'after the load: no error at "$r1.P.x" quoting ["$r1.P.x","$r1[1].P.x"]'
+            - 'after the load: no error at "$s.P.x" quoting ["$s.P.x","$s[1].P.x"]'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.P"'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.P.x"'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.t"'
+            - 'after the load: unexpected warning doenet-w0200 at "$r1.P.x"'
+            - 'after the load: unexpected warning doenet-w0200 at "$s.P.x"'
+    cells:
+        ref: "#5139"
+        reason: "after a name and a property the suggestion is missing or leaves out the property"
+        fails:
+            - 'after the load: no error at "$r.P.x" quoting ["$r.P.x","$r[1].P.x"]'
+            - 'after the load: no error at "$r1.P.x" quoting ["$r1.P.x","$r1[1].P.x"]'
+            - 'after the load: no error at "$s.P.x" quoting ["$s.P.x","$s[1].P.x"]'
+            - 'after the load: unexpected error cells-path-too-deep at "$r.P.x"'
+            - 'after the load: unexpected error cells-path-too-deep at "$r1.P.x"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.P.x"'
+```
+
+```yaml case
+name: a name inside what a collect gathers, written after the collect, is an error that suggests an index
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <setup><section name="sec"><group><point name="Q">(5,6)</point></group><group><point name="Q">(7,8)</point></group></section><collect name="c" from="$sec" componentType="group"/></setup>
+    <p name="p">[$c.Q]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }]
+    diagnostics: [{ level: error, marks: $c.Q, quotes: [$c.Q, "$c[1].Q"] }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank with no box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$c.Q" quoting ["$c.Q","$c[1].Q"]'
+            - 'after the load: unexpected warning doenet-w0200 at "$c.Q"'
+    cells:
+        ref: "#4716"
+        reason: "a collect of groups is refused"
+        fails:
+            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"group\""'
+```
+
+```yaml case
+name: a name that is an item of a collect, a sort, a shuffle or a list, made there by a repeat or a select, is an error that suggests the index alone
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <setup><section name="sec"><point name="A">(1,2)</point></section><collect name="c" from="$sec" componentType="point"/>
+    <sort name="so"><repeat for="3 1" valueName="v"><point name="P">($v,1)</point></repeat></sort><shuffle name="sh"><select numToSelect="2"><option><text name="T">a</text></option><option><text>b</text></option></select></shuffle>
+    <list name="l" type="point"><repeat for="1 2" valueName="v"><point name="P">($v,1)</point></repeat></list></setup>
+    <p name="p">[$c.A] [$so.P] [$so.P.x] [$sh.T] [$l.P] [$l.P.x]</p><p name="q">$c[1] $so[1] $so[2].x $l[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }, { name: q, shows: "(1,2) (1,1) 3 (2,1)" }]
+    diagnostics:
+        - { level: error, marks: $c.A, quotes: ["$c[1]"] }
+        - { level: error, marks: $so.P, quotes: ["$so[1]"] }
+        - { level: error, marks: $so.P.x, quotes: ["$so[1].x"] }
+        - { level: error, marks: $sh.T, quotes: ["$sh[1]"] }
+        - { level: error, marks: $l.P, quotes: ["$l[1]"] }
+        - { level: error, marks: $l.P.x, quotes: ["$l[1].x"] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank with no box; an error with no box after a list"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$c.A" quoting ["$c[1]"]'
+            - 'after the load: no error at "$so.P" quoting ["$so[1]"]'
+            - 'after the load: no error at "$so.P.x" quoting ["$so[1].x"]'
+            - 'after the load: no error at "$sh.T" quoting ["$sh[1]"]'
+            - 'after the load: unexpected warning doenet-w0200 at "$c.A"'
+            - 'after the load: unexpected warning doenet-w0200 at "$so.P"'
+            - 'after the load: unexpected warning doenet-w0200 at "$so.P.x"'
+            - 'after the load: unexpected warning doenet-w0200 at "$sh.T"'
+    cells:
+        ref: "#5139, #5140, #3822"
+        reason: "no suggestion after a sort or a shuffle, an index into a sort of a repeat's points is a number, and a list of a repeat's points is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "$so.P" quoting ["$so[1]"]'
+            - 'after the load: no error at "$so.P.x" quoting ["$so[1].x"]'
+            - 'after the load: no error at "$sh.T" quoting ["$sh[1]"]'
+            - 'after the load: no error at "$l.P" quoting ["$l[1]"]'
+            - 'after the load: no error at "$l.P.x" quoting ["$l[1].x"]'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"l\" type=\"point\"><repeat for=\"1 2\" valueName=\"v\"><point name=\"P\">($v,1)</point></repeat></list>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$so.P"'
+            - 'after the load: unexpected error cells-path-too-deep at "$so.P.x"'
+            - 'after the load: unexpected error cells-unknown-prop at "$sh.T"'
+            - 'after the load: unexpected error cells-path-too-deep at "$so[2].x"'
+            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at ""'
+```
+
+```yaml case
+name: a property written in another case after a repeat, a collect, a list of points or a sequence is an error that suggests the item's spelling after an index
+principle: [NAMES-1.1, DIAGNOSTICS-2.3]
+doenetML: |
+    <repeat name="r" for="1 2" valueName="v"><point name="P">($v,3)</point></repeat><setup><section name="sec"><point>(1,2)</point></section><collect name="c" from="$sec" componentType="point"/><list name="l" type="point">(1,2) (3,4)</list><sequence name="s" to="3"/></setup>
+    <p name="p">[$r.X] [$r.p] [$c.X] [$l.X] [$s.Value]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }]
+    diagnostics:
+        - { level: error, marks: $r.X, quotes: ["$r[1].x"] }
+        - { level: error, marks: $r.p, quotes: ["$r[1].P"] }
+        - { level: error, marks: $c.X, quotes: ["$c[1].x"] }
+        - { level: error, marks: $l.X, quotes: ["$l[1].x"] }
+        - { level: error, marks: $s.Value, quotes: ["$s[1].value"] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank with no box; an error with no box after a list"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$r.X" quoting ["$r[1].x"]'
+            - 'after the load: no error at "$r.p" quoting ["$r[1].P"]'
+            - 'after the load: no error at "$c.X" quoting ["$c[1].x"]'
+            - 'after the load: no error at "$s.Value" quoting ["$s[1].value"]'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.X"'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.p"'
+            - 'after the load: unexpected warning doenet-w0200 at "$c.X"'
+            - 'after the load: unexpected warning doenet-w0200 at "$s.Value"'
+    cells:
+        ref: "#5139"
+        reason: "the suggestion keeps the case written, or there is none"
+        fails:
+            - 'after the load: no error at "$r.X" quoting ["$r[1].x"]'
+            - 'after the load: no error at "$r.p" quoting ["$r[1].P"]'
+            - 'after the load: no error at "$c.X" quoting ["$c[1].x"]'
+            - 'after the load: no error at "$l.X" quoting ["$l[1].x"]'
+            - 'after the load: no error at "$s.Value" quoting ["$s[1].value"]'
+            - 'after the load: unexpected error cells-unknown-prop at "$r.X"'
+            - 'after the load: unexpected error cells-unknown-prop at "$r.p"'
+            - 'after the load: unexpected error cells-unknown-prop at "$c.X"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l.X"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.Value"'
+```
+
+```yaml case
+name: after an index into a repeat, a select of several, a repeat in a repeat or a list of points, a name or a property is the item's
+principle: LISTS-1.3
+doenetML: |
+    <setup><repeat name="r" for="1 2" valueName="v"><point name="P">($v,3)</point><text name="t">a</text></repeat>
+    <select name="s" numToSelect="2"><option><point name="P">(1,2)</point></option><option><point name="P">(1,4)</point></option></select>
+    <repeat name="o" for="1 2" valueName="v"><group name="G"><math name="m">$v^2</math></group><repeat name="q" for="a b" valueName="w"><text name="t">$v$w</text></repeat></repeat>
+    <list name="l" type="point">(1,2) (3,4)</list></setup>
+    <p name="p">$r[2].P $r[1].P.x $s[2].P.x $o[2].G.m $o[2].q[1].t $l[2].x</p>
+expect: { showsOf: [{ name: p, shows: "(2,3) 1 1 2^{2} 2a 3" }] }
+```
+
+```yaml case
+name: a repeat's value and index names after the repeat are an error, and after an index the iteration's, also where the iteration holds a list
+principle: REPEATS-1.2
+doenetML: |
+    <setup><repeat name="r" for="3 5" valueName="v" indexName="i"><math>$v+1</math></repeat><repeat name="o" for="(1,2) (3,4)" valueName="v" indexName="i"><list type="point">(7,8) (9,10)</list></repeat></setup>
+    <p name="p">[$r.v] [$r.i]</p><p name="q">$r[2].v $r[1].i $o[1].v.x $o[2].v $o[2].i $o[2][2].x</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧]" }, { name: q, shows: "5 1 1 (3,4) 2 9" }]
+    diagnostics: [{ level: error, marks: $r.v }, { level: error, marks: $r.i }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank with no box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$r.v"'
+            - 'after the load: no error at "$r.i"'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.v"'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.i"'
+    cells:
+        ref: "#5141"
+        reason: "a tuple that is a repeat's value has no x"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-unknown-prop at "$o[1].v.x"'
+```
+
+```yaml case
+name: a name after a repeat, written in its own template, is an error at it and no cycle, once
+principle: [NAMES-1.7, DIAGNOSTICS-2.4]
+doenetML: |
+    <p name="p"><repeat name="r" for="1 2" valueName="v"><math name="m">$v + $r.m</math></repeat></p><p name="q">$r[1].m</p>
+expect:
+    showsOf: [{ name: p, shows: "1+＿⟦⟧, 2+＿⟦⟧" }, { name: q, shows: "1+＿" }]
+    diagnostics: [{ level: error, marks: $r.m }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank with no box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$r.m"'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.m"'
+```
+
+```yaml case
+name: a collection reached through a case, a pick or an iteration, at any depth, takes a name or a property after an index only, and its error suggests one
+principle: [CHOICES-1.5, CHOICES-1.8]
+doenetML: |
+    <setup><conditionalContent name="cc"><case condition="true"><conditionalContent><case condition="true"><repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point></repeat></case></conditionalContent></case></conditionalContent>
+    <select name="s"><option><repeat name="q" for="1 2" valueName="v"><point name="Q">($v,2)</point></repeat></option></select>
+    <repeat name="o" for="1"><repeat name="t" for="1 2" valueName="v"><point name="T">($v,3)</point></repeat></repeat>
+    <conditionalContent name="dd"><case condition="true"><list name="l" type="point">(1,2) (3,4)</list></case></conditionalContent></setup>
+    <p name="p">[$cc.r.P] [$r.P] [$s.q.Q] [$o[1].t.T] [$dd.l.x] [$dd.x]</p>
+    <p name="w">$cc.r[2].P $s.q[1].Q.y $o[1].t[2].T $dd.l[2].x $dd[2].x $cc.r.numItems</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }, { name: w, shows: "(2,1) 2 (2,3) 3 3 2" }]
+    diagnostics:
+        - { level: error, marks: $cc.r.P, quotes: ["$cc.r[1].P"] }
+        - { level: error, marks: $r.P, quotes: ["$r[1].P"] }
+        - { level: error, marks: $s.q.Q, quotes: ["$s.q[1].Q"] }
+        - { level: error, marks: "$o[1].t.T", quotes: ["$o[1].t[1].T"] }
+        - { level: error, marks: $dd.l.x, quotes: ["$dd.l[1].x"] }
+        - { level: error, marks: $dd.x, quotes: ["$dd[1].x"] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank with no box; an error with no box after a list"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$cc.r.P" quoting ["$cc.r[1].P"]'
+            - 'after the load: no error at "$r.P" quoting ["$r[1].P"]'
+            - 'after the load: no error at "$s.q.Q" quoting ["$s.q[1].Q"]'
+            - 'after the load: no error at "$o[1].t.T" quoting ["$o[1].t[1].T"]'
+            - 'after the load: unexpected warning doenet-w0200 at "$cc.r.P"'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.P"'
+            - 'after the load: unexpected warning doenet-w0200 at "$s.q.Q"'
+            - 'after the load: unexpected warning doenet-w0200 at "$o[1].t.T"'
+    cells:
+        ref: "#5142, #4584, #5139"
+        reason: "no suggestion, or one from the last name alone; an index after the name of a repeat in a conditional in a conditional, and its numItems, are refused, and an index into a list a conditional shows is a blank"
+        fails:
+            - 'after the load: w shows'
+            - 'after the load: unexpected error cells-banned at "$cc.r[2].P"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc.r.numItems"'
+            - 'after the load: no error at "$cc.r.P" quoting ["$cc.r[1].P"]'
+            - 'after the load: no error at "$r.P" quoting ["$r[1].P"]'
+            - 'after the load: no error at "$s.q.Q" quoting ["$s.q[1].Q"]'
+            - 'after the load: no error at "$o[1].t.T" quoting ["$o[1].t[1].T"]'
+            - 'after the load: no error at "$dd.l.x" quoting ["$dd.l[1].x"]'
+            - 'after the load: no error at "$dd.x" quoting ["$dd[1].x"]'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc.r.P"'
+            - 'after the load: unexpected error cells-unknown-prop at "$r.P"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.q.Q"'
+            - 'after the load: unexpected error cells-unknown-prop at "$o[1].t.T"'
+            - 'after the load: unexpected error cells-unknown-prop at "$dd.l.x"'
+            - 'after the load: unexpected error doenet-w0104 at "$dd.x"'
+```
+
+```yaml case
+name: in an iteration that holds a list, or whose case or pick does, an index after the iteration's is the list's, and a property after the iteration names nothing
+principle: [LISTS-2.4, CHOICES-1.8]
+doenetML: |
+    <setup><repeat name="a" for="1 2" valueName="v"><conditionalContent><case condition="true"><list type="point">(1,2) (3,4)</list></case><else><list type="point">(5,6)</list></else></conditionalContent></repeat>
+    <repeat name="b" for="1 2" valueName="v"><conditionalContent><case condition="true"><point>(1,2)</point></case></conditionalContent></repeat>
+    <repeat name="c" for="1 2" valueName="v"><select><option><list type="point">(1,2) (3,4)</list></option><option><list type="point">(1,6)</list></option></select></repeat>
+    <repeat name="d" for="1 2" valueName="v"><list type="point">(1,2) (3,4)</list></repeat></setup>
+    <p name="p">[$a[1].x] [$c[1].x] [$d[1].x]</p><p name="q">$a[1][2].x $a[1].numItems $b[1].x $c[1][1].x $d[1][2].x</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧]" }, { name: q, shows: "3 2 1 1 3" }]
+    diagnostics: [{ level: error, marks: "$a[1].x" }, { level: error, marks: "$c[1].x" }, { level: error, marks: "$d[1].x" }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "an error with no box"
+        fails:
+            - 'after the load: p shows'
+    cells:
+        ref: "#4584"
+        reason: "an index into the list the case shows is a blank"
+        fails:
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: a tag made from a property after a select of several, a repeat or a list is a blank with its box, an error at the reference, whatever the count, though a component has the name of the property
+principle: [DIAGNOSTICS-2.7, DIAGNOSTICS-2.4]
+doenetML: |
+    <setup><math name="x">1</math><number name="n">1</number><select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select><repeatForSequence name="r" length="$n" valueName="v"><point>($v,1)</point></repeatForSequence><list name="l" type="point">(1,2) (3,4)</list></setup>
+    <p name="p">[<math extend="$s.x"/>] [<math extend="$r.x"/>] [<math extend="$l.x"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿⟦⟧] [＿⟦⟧] [＿⟦⟧]" }]
+    diagnostics: [{ level: error, marks: $s.x }, { level: error, marks: $r.x }, { level: error, marks: $l.x }]
+expectedFailures:
+    js:
+        ref: "#2674, #3886"
+        reason: "a warning at the tag, and a blank with no box; after a list, the error at the tag, and the box alone"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$s.x"'
+            - 'after the load: no error at "$r.x"'
+            - 'after the load: no error at "$l.x"'
+            - 'after the load: unexpected warning doenet-w0200 at "<math extend=\"$s.x\"/>"'
+            - 'after the load: unexpected warning doenet-w0200 at "<math extend=\"$r.x\"/>"'
+            - 'after the load: unexpected error doenet-w0200 at "<math extend=\"$l.x\"/>"'
+```
+
+```yaml case
+name: a collection's own numItems, hide, fixed and disabled, as written on it, the numItems of one in a group in groups, and the maxNumber of a list with no limit
+principle: LISTS-2.4
+doenetML: |
+    <repeat name="r" for="1 2" valueName="v" hide><point>($v,3)</point></repeat>
+    <setup><select name="s" numToSelect="2" fixed><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>
+    <group name="h"><group><group><repeat for="4 5 6" valueName="v"><point name="P">($v,3)</point></repeat></group></group></group><group name="k">$h</group><list name="m">1 2</list></setup>
+    <p name="p">$r.numItems $r.hide $r.fixed $s.numItems $s.fixed $s.disabled $h.numItems $k.numItems $h[2].P.x $k[3].x $m.maxNumber</p>
+expect: { showsOf: [{ name: p, shows: "2 true false 2 true false 3 3 5 6 ∞" }] }
+```
+
+```yaml case
+name: a name written in a list or a sort, or on a tag made with extend or copy there, reaches it after an extend of the list, a group holding it, and in each iteration of a repeat and its copies
+principle: LISTS-2.4
+doenetML: |
+    <setup><list name="l" type="point"><point name="P">(1,2)</point><point>(3,4)</point></list><list name="l2" extend="$l"/><sort name="so"><number name="n">3</number><number>1</number></sort>
+    <math name="m">x</math><list name="k"><math name="h" extend="$m"/><math name="j" copy="$m"/> 2</list><list name="e" extend="$k"/>
+    <group name="g2"><list extend="$l"/></group><group name="g3"><list name="pp" extend="$l"/></group>
+    <repeat name="r" for="1 2" valueName="v"><list name="rl" type="point"><point name="A">($v,2)</point></list><group name="g">$rl</group><point name="q" extend="$g.A"/><math name="w">$g.A.x</math></repeat><repeat name="r2" extend="$r"/><repeat name="r3" copy="$r"/></setup>
+    <p name="p">$l2.P.x $so.n $e.h $e.j $g2.P $g3.P $g3.P.x</p><p name="q">$r[1].q $r[2].w $r2[2].q $r3[2].q</p>
+expect: { showsOf: [{ name: p, shows: "1 3 x x (1,2) (1,2) 1" }, { name: q, shows: "(1,2) 2 (2,2) (2,2)" }] }
+expectedFailures:
+    cells:
+        ref: "#3853"
+        reason: "a name after a group holding an extend of a list names nothing"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unknown-prop at "$g2.P"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g3.P"'
+            - 'after the load: unexpected error cells-path-too-deep at "$g3.P.x"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -4525,6 +4878,31 @@ expectedFailures:
             - 'after step 8 (load): no error at "$g[1]"'
             - 'after step 8 (load): unexpected warning doenet-w0104 at "$g[1]"'
 ```
+
+```yaml case
+name: a property after a one-pick select, an option of which holds several, is an error in every variant that says to name the one meant
+principle: DIAGNOSTICS-2.3
+variants: [1, 2]
+doenetML: |
+    <setup><select name="s"><option><point>(1,2)</point><point>(3,4)</point></option><option><point>(5,6)</point></option></select></setup>
+    <p name="p">[$s.x]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }]
+    diagnostics: [{ level: error, marks: $s.x, quotes: [$s.x, "$s.P.x"] }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and the value or a blank with no box"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'after the load (variant 1): no error at "$s.x" quoting ["$s.x","$s.P.x"]'
+            - 'after the load (variant 1): unexpected warning doenet-w0191 at "$s.x"'
+            - 'after the load (variant 2): p shows'
+            - 'after the load (variant 2): no error at "$s.x" quoting ["$s.x","$s.P.x"]'
+            - 'after the load (variant 2): unexpected warning doenet-w0191 at "$s.x"'
+            - 'after the load (variant 2): unexpected info doenet-w0193 at "$s.x"'
+```
+
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
 
 **Rule.** The items of a `<list>`, a `<sort>` and a `<shuffle>` (and of every tag that computes
@@ -4649,7 +5027,8 @@ types reading each other's entries: the JavaScript core reports only the first, 
 neither), #4619 (the JavaScript core: a list holding an item in error, beside a text, is no type
 mix), #4719 (both cores read an entry's property from the tag written, not the list's type: a
 rectangle's `width` beside a `<polygon>` or a `<triangle>`), #4717 (the cells core refuses a
-`<sort>` of a referenced list of objects).
+`<sort>` of a referenced list of objects), #5150 (the cells core: a reference to a `<matrixInput>` in a
+list or a sort is an error), #5151 (the cells core: a `<matrix>` beside a number or a math is no error).
 
 **Cases.**
 
@@ -5401,6 +5780,27 @@ expect:
     shows: "[x] 0, 3 | 0, 1, 3 | 1, 4 | x, 3 | x, 3 1 [1] 1, 2"
     diagnostics:
         - { level: warning, marks: <mathList>$mi 3</mathList>, code: doenet-w0267 }
+```
+
+```yaml case
+name: a matrix input referenced in a list or a sort is one entry, its matrix
+principle: [REFERENCES-1.11, LISTS-1.3]
+doenetML: |
+    <p name="p1"><list name="l">1 $mi</list></p><p name="p2"><sort>$mi 1</sort></p><p name="p3">$l.numItems</p>
+    <matrixInput name="mi" prefill="(a,b)"/>
+expect:
+    showsOf:
+        - { name: p1, shows: "1, \\begin{bmatrix} a \\ b \\end{bmatrix}" }
+        - { name: p2, shows: "1, \\begin{bmatrix} a \\ b \\end{bmatrix}" }
+        - { name: p3, shows: "2" }
+expectedFailures:
+    cells:
+        ref: "#5150"
+        reason: "an error at each reference, that it would make a list of lists, and a blank for the entry"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - 'after the load: unexpected error cells-list-of-lists at "$mi"'
 ```
 
 ```yaml case

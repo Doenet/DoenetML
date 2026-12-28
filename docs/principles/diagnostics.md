@@ -2622,6 +2622,31 @@ expectedFailures:
             - "after step 1 (typeMath): unexpected warning doenet-w0202 at \"<vector name=\\\"D\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</vector>\": Every coordinate the content of this `<vector>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
 ```
 
+```yaml case
+name: an index below 1 from a number the DoenetML fixes is a warning, and from an input an info, into a list or after a property, quoting the reference whole
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <setup><list name="l">1 2 3</list><point name="P">(1,2)</point><number name="z">0</number><number name="n">-1</number></setup>
+    <mathInput name="i" prefill="-1"/>
+    <p name="p">[$l[$z]] [$l[$n]] [$P.xs[$z]] [$l[$i]] [$P.xs[$i]]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿] [＿] [＿] [＿] [＿]" }]
+    diagnostics:
+        - { level: warning, marks: "$l[$z]", quotes: ["$l[$z]"] }
+        - { level: warning, marks: "$l[$n]", quotes: ["$l[$n]"] }
+        - { level: warning, marks: "$P.xs[$z]", quotes: ["$P.xs[$z]"] }
+        - { level: info, marks: "$l[$i]", quotes: ["$l[$i]"] }
+        - { level: info, marks: "$P.xs[$i]", quotes: ["$P.xs[$i]"] }
+expectedFailures:
+    cells:
+        ref: "principles-alignment.md §4.3"
+        reason: "no value-driven diagnostic: an index the DoenetML fixes out of range reports nothing"
+        fails:
+            - 'after the load: no warning at "$l[$z]" quoting ["$l[$z]"]'
+            - 'after the load: no warning at "$l[$n]" quoting ["$l[$n]"]'
+            - 'after the load: no warning at "$P.xs[$z]" quoting ["$P.xs[$z]"]'
+```
+
 ---
 
 ## What a diagnostic says, and where
@@ -2757,7 +2782,8 @@ and a copy of content holding one shows the error box again; neither reports any
 the select; both cores report at the references into it instead, bare and through groups holding
 it), #4671 (the cells core reports a name a branch declares as a `<collect>` with no `componentType`
 again at the reference, and shows that error's box there, not a blank), #3872 (the JavaScript core:
-that collect is a warning, and a reference to it shows nothing). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
+that collect is a warning, and a reference to it shows nothing), #5138 (the cells core: an index
+after a select in error is a second error). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
 blank does to it).
 
 **Cases.**
@@ -4247,6 +4273,28 @@ expectedFailures:
             - 'after step 2 (submit): shows'
 ```
 
+```yaml case
+name: a reference with an index or a property into a tag in error is a blank and reports nothing more
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><p name="a">x</p><text name="t">a</text></setup><select name="s" extend="$a"/><foo name="f"/><point name="P" extend="$t"/>
+    <p name="p">[$s[1].value] [$s[1]] [$f[1]] [$P[1]]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿] [＿] [＿] [＿]" }]
+    diagnostics:
+        - { level: error, marks: <select name="s" extend="$a"/> }
+        - { level: error, marks: <foo name="f"/> }
+        - { level: error, marks: <point name="P" extend="$t"/> }
+expectedFailures:
+    cells:
+        ref: "#5138"
+        reason: "an index after the select in error is a second error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-not-indexable at "$s[1].value"'
+            - 'after the load: unexpected error cells-not-indexable at "$s[1]"'
+```
+
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
@@ -5492,6 +5540,113 @@ expect:
     diagnostics:
         - { level: error, marks: $typo, quotes: [$typo], code: doenet-e0104 }
         - { level: error, marks: $$f.bogus(2), quotes: [$$f.bogus(2)], code: doenet-e0106 }
+```
+
+```yaml case
+name: an index below 1 written in parentheses, before a property or after a repeat, a property not there with an index after it, and a name nothing has with a path after it, are each one error that quotes the reference
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <setup><list name="l">1 2 3</list><number name="n">5</number><point name="P">(1,2)</point><repeatForSequence name="r" length="3"><text>a</text></repeatForSequence></setup>
+    <p name="p">[$(l[0])] [$l[0].x] [$r[0]] [$n.bogus[1]] [$n.bogus[0]] [$P.bogus[0]] [$nothing.x[2]]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }]
+    diagnostics:
+        - { level: error, marks: "$(l[0])", quotes: ["$l[0]"] }
+        - { level: error, marks: "$l[0].x", quotes: ["$l[0].x"] }
+        - { level: error, marks: "$r[0]", quotes: ["$r[0]"] }
+        - { level: error, marks: "$n.bogus[1]", quotes: ["$n.bogus[1]"] }
+        - { level: error, marks: "$n.bogus[0]", quotes: ["$n.bogus[0]"] }
+        - { level: error, marks: "$P.bogus[0]", quotes: ["$P.bogus[0]"] }
+        - { level: error, marks: "$nothing.x[2]", quotes: ["$nothing.x[2]"] }
+```
+
+```yaml case
+name: a tag made with extend or copy from an index below 1, or from a name two components have, is a blank with its box after it, an error at the reference
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><list name="l">1 2 3</list><group><text name="t">a</text><text name="t">b</text></group></setup>
+    <p name="p">[<math extend="$l[0]"/>] [<math copy="$l[0]"/>] [<text extend="$t"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿⟦⟧] [＿⟦⟧] [＿⟦⟧]" }]
+    diagnostics:
+        - { level: error, marks: "$l[0]" }
+        - { level: error, marks: "$l[0]" }
+        - { level: error, marks: $t }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the box alone, without the blank"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a property not there after an index into a select's picks or a repeat, bare or on a tag, is an error at the reference, and one there is made
+doenetML: |
+    <setup><select name="s" numToSelect="2"><option><math>1</math></option><option><math>1</math></option></select><repeatForSequence name="r" length="2" valueName="v"><math>$v</math></repeatForSequence></setup>
+    <p name="p">[$s[2].bogus] [<math extend="$r[1].bogus"/>] [<math extend="$r[2].value"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [＿⟦⟧] [2]" }]
+    diagnostics: [{ level: error, marks: "$s[2].bogus" }, { level: error, marks: "$r[1].bogus" }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank with no box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$s[2].bogus"'
+            - 'after the load: no error at "$r[1].bogus"'
+            - 'after the load: unexpected warning doenet-w0104 at "$s[2].bogus"'
+            - 'after the load: unexpected warning doenet-w0104 at "<math extend=\"$r[1].bogus\"/>"'
+```
+
+```yaml case
+name: a name that names nothing, in the index or in another attribute of a tag, is an error of its own there, beside an error at an index past an end the DoenetML fixes, or an info where an input leaves the tag missing
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><list name="l">1 2 3</list></setup><mathInput name="i" prefill="0"/>
+    <p name="p">[<math extend="$l[$typo]"/>]</p><p name="q">[<math extend="$l[5]" displayDigits="$typo2"/>]</p><p name="r">[<math extend="$l[$i]" displayDigits="$typo3"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿⟦⟧]" }, { name: r, shows: "[＿⟦⟧]" }]
+    diagnostics:
+        - { level: info, marks: '<math extend="$l[$i]" displayDigits="$typo3"/>' }
+        - { level: error, marks: $typo3 }
+        - { level: error, marks: $typo }
+        - { level: error, marks: "$l[5]" }
+        - { level: error, marks: $typo2 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "an index past an end the DoenetML fixes is an info at the tag"
+        fails:
+            - 'after the load: no error at "$l[5]"'
+            - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$l[5]\" displayDigits=\"$typo2\"/>"'
+```
+
+```yaml case
+name: an updateValue on an index below 1 of a point's coordinates is an error at the reference, and a click changes nothing
+principle: ACTIONS-1.4
+doenetML: |
+    <setup><point name="P">(1,2)</point></setup><p name="p">$P</p>
+    <updateValue name="u" target="$P.xs[0]" newValue="9"/><updateValue name="free" target="$P.xs[2]" newValue="9"/>
+expect: &e
+    showsOf: [{ name: p, shows: "(1,2)" }]
+    diagnostics: [{ level: error, marks: "$P.xs[0]" }]
+steps:
+    - { do: click, name: u, expect: *e }
+    - { do: click, name: free, expect: { showsOf: [{ name: p, shows: "(1,9)" }], diagnostics: [{ level: error, marks: "$P.xs[0]" }] } }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "no error at load, and warnings at each click"
+        fails:
+            - 'after the load: no error at "$P.xs[0]"'
+            - 'after step 1 (click): no error at "$P.xs[0]"'
+            - 'after step 1 (click): unexpected warning doenet-w0104 at "<updateValue name=\"u\" target=\"$P.xs[0]\" newValue=\"9\"/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.xs[0]\" newValue=\"9\"/>"'
+            - 'after step 2 (click): no error at "$P.xs[0]"'
+            - 'after step 2 (click): unexpected warning doenet-w0104 at "<updateValue name=\"u\" target=\"$P.xs[0]\" newValue=\"9\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.xs[0]\" newValue=\"9\"/>"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
