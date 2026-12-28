@@ -1062,6 +1062,26 @@ impl<'a> Planning<'a> {
                 *self.ar.ref_mut(p) = RefPlan::nothing(node);
             }
         }
+        // A container made from a reference that names nothing, with
+        // content of its own, is made without it: a blank, what is written
+        // in it not made, and the error only at the reference
+        // (DIAGNOSTICS-2.7, #4900; ADR 0073 as amended). A value's tag keeps
+        // its content, and a bare one is a copy of nothing, a blank too.
+        if self.made_blank(t, e) {
+            let p = self.rd.own_row(t, e).extend.expect("made from a reference");
+            let shown = self.ar.ref_display(self.rd.dast, p);
+            self.box_in_place(t, e, Error::BoxedReferent(shown));
+            return;
+        }
+        // A tag made from what such a container holds, which isn't made, is
+        // made from nothing (#4900).
+        if let Some(p) = self.rd.own_row(t, e).extend
+            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && self.within_made_blank(rt, re)
+        {
+            let node = self.ar.refs[p.index()].node;
+            *self.ar.ref_mut(p) = RefPlan::nothing(node);
+        }
         let mut r = self
             .plan_elem_body(t, e)
             .and_then(|()| self.check_ports(t, e));
@@ -1090,6 +1110,34 @@ impl<'a> Planning<'a> {
         if let Err(error) = r {
             self.box_in_place(t, e, error);
         }
+    }
+
+    /// Whether element `e` of template `t` is a container made from a
+    /// reference that names nothing, with content of its own: made without
+    /// it, a blank, what is written in it not made (DIAGNOSTICS-2.7,
+    /// #4900).
+    fn made_blank(&self, t: TemplateId, e: ElemId) -> bool {
+        let row = self.rd.own_row(t, e);
+        row.extend
+            .is_some_and(|p| self.ar.refs[p.index()].names_nothing())
+            && !row.cloned
+            && row.node != NodeId::NONE
+            && self.rd.dast.kind(row.node) == NodeKind::Element
+            && row.component_type.container()
+            && self.writes_content(row.node)
+    }
+
+    /// Whether element `e` of template `t` is written in a container
+    /// [`Self::made_blank`], which doesn't make it.
+    fn within_made_blank(&self, t: TemplateId, e: ElemId) -> bool {
+        let mut at = self.rd.own_row(t, e).name_scope;
+        while at != ROOT_SCOPE {
+            if self.made_blank(t, at) {
+                return true;
+            }
+            at = self.rd.own_row(t, at).name_scope;
+        }
+        false
     }
 
     /// The list element `e` of template `t` is written to copy, writing

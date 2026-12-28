@@ -78,6 +78,20 @@ cells, and a planner type reads attributes and children, never a port.
    nothing by any other type (`<text extend="$nope"/>`) stays a copy of
    nothing, the missing value, as ADR 0046 has it.
 
+   *Amended (#4900, following DIAGNOSTICS-2.7):* a container made from
+   a reference that names nothing, with content of its own, is made
+   without it. It is a blank with the reference's error box after it,
+   and a `<group>` or `<list>` holds nothing. What is written in it is
+   not made: a name in it is missing, and a tag made from one is made
+   from nothing, with no error of its own. `<p extend="$p.badProp">
+   there</p>` shows ＿, not " there", and the current core's paragraph
+   is not followed. A value's tag keeps the content it writes
+   (`<text copy="$nothing">x</text>` shows x, its box after it), and so
+   does an element writing only attributes (`<point extend="$nope"
+   x="2"/>`). The container is planned as a box that reports nothing
+   (`Error::BoxedReferent`), which the view shows as the blank, and
+   whose reference's box follows it (`Loaded::made_from_error`).
+
 4. **An index on a prop the type lacks names nothing.** `$p.noSuchProp[1]`
    is the unknown prop's warning, not a path too deep, so the element
    builds with the missing value (decision 3 when it is an extend).
@@ -139,7 +153,7 @@ ends at a port; what changed is how an element reads a port it extends.
 - Tests: `vector.spec.rs` ("an extend of a pair-valued prop is a vector
   of that displacement"), `number_list.spec.rs` ("an extend of a prop is
   the list of that prop's entries"), `tests/extend.rs`
-  (`an_extend_that_names_nothing_extends_nothing`).
+  (`an_extend_that_names_nothing_extends_nothing_or_makes_a_blank`).
   `tests/diagnostics.rs`'s outlining failure under a cloned subtree now
   copies a container holding a repeat, since an extend that names nothing
   no longer fails.

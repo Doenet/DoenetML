@@ -4879,11 +4879,6 @@ expectedFailures:
         reason: "the error box is alone, with no blank before it"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4900"
-        reason: "the graph is made with what is written in it, its box after it, and the name in it is found"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5079,11 +5074,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$p.badProp"'
             - 'after the load: unexpected error doenet-e0106 at "<p extend=\"$p.badProp\"> there</p>"'
-    cells:
-        ref: "#4900"
-        reason: "the paragraph is made with what is written in it"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
