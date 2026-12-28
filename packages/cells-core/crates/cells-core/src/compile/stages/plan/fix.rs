@@ -1151,7 +1151,11 @@ impl<'a> Planning<'a> {
             return Ok(None);
         };
         let graphical = self.rd.own_row(t, e).component_type.is_graphical();
-        self.referent_flag(t, p, name, graphical)
+        let flag = self.referent_flag(t, p, name, graphical)?;
+        // A flag no element writes and no reference names is never set: no
+        // cell to read it by.
+        let never_set = !self.rd.dast.writes_attr(name) && !self.rd.dast.mentions_part(name);
+        Ok(flag.filter(|f| !never_set || matches!(f, Source::Leaf(Leaf::Const(_)))))
     }
 
     /// Whether the element reference `p` names writes attribute `name`
