@@ -898,17 +898,12 @@ impl<'a> Planning<'a> {
         // (INHERITANCE-1.6, #3844).
         if !of_prop
             && (self.rd.dast.writes_attr(name) || self.rd.dast.mentions_part(name))
-            && let [only] = &self.ar.refs[p.index()].entries[..]
-            && let Some(k) = only.index.constant_value()
-            && let Some(x) = self.written_entry(t, holder, k)
+            && let Some((list, k)) = self.entry_by_literal(p)
+            && let Some(own) = self.written_entry_ref(t, list, k, 0)
+            && let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name)
         {
-            let mut own = self.ar.refs[holder.index()].clone();
-            own.steps.push(Step::Elem(x));
-            let own = self.ar.push_ref(own);
-            if let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name) {
-                self.ar.ref_mut(own).prop = Some(named);
-                return Ok(Some(Source::reference(own)));
-            }
+            self.ar.ref_mut(own).prop = Some(named);
+            return Ok(Some(Source::reference(own)));
         }
         // A collect's entry (`$cv[1]`) is a component of its own, held as
         // its source plans it, not as the collect is, for what a graph
@@ -1035,6 +1030,113 @@ impl<'a> Planning<'a> {
             entry || item.is_some(),
             Source::reference(holder),
         )))
+    }
+
+    /// A reference to the component written as entry `k` (from 1) of the
+    /// list `holder` names ([`Self::written_entry`]), or of the list it
+    /// stands for: one that extends a list and writes no content of its
+    /// own (`<list extend="$pl"/>`), one whose content is a reference to
+    /// a list (`<list>$pl</list>`), or one whose content is references
+    /// each to an entry of a list (`<list>$pl[1] $pl[2]</list>`), followed
+    /// to the component written there (INHERITANCE-1.6, #3844). `depth`
+    /// lists deep.
+    fn written_entry_ref(
+        &mut self,
+        t: TemplateId,
+        holder: RefId,
+        k: i64,
+        depth: u32,
+    ) -> Option<RefId> {
+        if let Some(x) = self.written_entry(t, holder, k) {
+            let mut own = self.ar.refs[holder.index()].clone();
+            own.steps.push(Step::Elem(x));
+            return Some(self.ar.push_ref(own));
+        }
+        let (ht, he) = self.rd.static_target(&self.ar, t, holder)?;
+        if depth >= 16 || !self.is_authored_list(ht, he) {
+            return None;
+        }
+        let whole = |s: &Self, q: RefId| {
+            let plan = &s.ar.refs[q.index()];
+            plan.prop.is_none()
+                && plan.entries.is_empty()
+                && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        };
+        let row = self.rd.own_row(ht, he);
+        let content: Vec<Child> = (row.children.iter())
+            .filter(
+                |c| !matches!(c, Child::Text(s) if self.rd.dast.strings.get(*s).trim().is_empty()),
+            )
+            .cloned()
+            .collect();
+        if let Some(q) = row.extend {
+            // A linked extend of a whole list, with no content of its own.
+            if row.copy != CopyKind::Extend || !content.is_empty() || !whole(self, q) {
+                return None;
+            }
+            return self.written_entry_ref(ht, q, k, depth + 1);
+        }
+        // The references its content is: its `$ref` children, or, for a
+        // typed list, which reads its content as its value, the ones
+        // written in it.
+        let d = self.rd.dast;
+        let mut macros = Vec::new();
+        if !content.is_empty() {
+            for c in &content {
+                let Child::Macro(id) = *c else { return None };
+                macros.push(self.rd.ref_child(ht, id).node);
+            }
+        } else if row.node != NodeId::NONE {
+            for &n in d.children(row.node) {
+                match d.kind(n) {
+                    NodeKind::Text if d.str(n).trim().is_empty() => {}
+                    NodeKind::Macro => macros.push(n),
+                    _ => return None,
+                }
+            }
+        }
+        let scope = row.name_scope;
+        let mut refs = Vec::new();
+        for n in macros {
+            refs.push(self.rd.plan_ref_naming(&mut self.ar, ht, scope, n).ok()?);
+        }
+        match refs[..] {
+            // One reference to a whole list: its entries.
+            [q] if whole(self, q) => self.written_entry_ref(ht, q, k, depth + 1),
+            // References each to one entry, by a literal index.
+            _ if !refs.is_empty() => {
+                let q = *refs.get(usize::try_from(k).ok()?.checked_sub(1)?)?;
+                let (list, k) = self.entry_by_literal(q)?;
+                self.written_entry_ref(ht, list, k, depth + 1)
+            }
+            _ => None,
+        }
+    }
+
+    /// Reference `p` as entry `k`, a literal index, of the list the
+    /// returned reference names (`$pl[2]`, by an entry or by an item step
+    /// after elements alone); None for any other.
+    fn entry_by_literal(&mut self, p: RefId) -> Option<(RefId, i64)> {
+        let plan = &self.ar.refs[p.index()];
+        let elems = |steps: &[Step]| steps.iter().all(|s| matches!(s, Step::Elem(_)));
+        let (k, mut list) = match (&plan.entries[..], plan.steps.split_last()) {
+            ([only], _) if plan.prop.is_some() && elems(&plan.steps) => {
+                (only.index.constant_value()?, plan.clone())
+            }
+            ([], Some((Step::Item(Collection::Items | Collection::ListPoints, ip), before)))
+                if plan.prop.is_none() && elems(before) =>
+            {
+                let k = ip.constant_value()?;
+                let mut list = plan.clone();
+                list.steps.pop();
+                (k, list)
+            }
+            _ => return None,
+        };
+        list.entries.clear();
+        list.prop = None;
+        list.then = None;
+        Some((self.ar.push_ref(list), k))
     }
 
     /// The component written as entry `k` (from 1) of the list `holder`
@@ -1270,7 +1372,8 @@ impl<'a> Planning<'a> {
         }
         // An entry of a list of components written in it (`<list><boolean
         // fixed>`) is that component, the copy's source.
-        self.rd
+        if self
+            .rd
             .static_target(&self.ar, t, holder)
             .is_some_and(|(rt, re)| {
                 let row = self.rd.referent_row(rt, re);
@@ -1278,6 +1381,14 @@ impl<'a> Planning<'a> {
                     |c| matches!(*c, Child::Elem(x) if self.rd.own_row(rt, x).node != NodeId::NONE),
                 )
             })
+        {
+            return true;
+        }
+        // So is one of a list that stands for such a list: an extend of
+        // it, or references to it or its entries (#3844).
+        self.entry_by_literal(p)
+            .and_then(|(list, k)| self.written_entry_ref(t, list, k, 0))
+            .is_some()
     }
 
     /// [`Self::referent_writes`], `depth` extends deep: what a linked

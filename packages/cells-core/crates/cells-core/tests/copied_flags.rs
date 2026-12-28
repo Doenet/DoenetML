@@ -192,3 +192,27 @@ fn a_copy_of_an_extend_takes_the_fixed_its_source_writes() {
     set(&mut doc, "bf", "value", 0.0);
     assert_eq!(text(&doc, "q"), "false false true true");
 }
+
+/// A copy or an extend of an entry of a list that stands for a list of
+/// components written in it (an extend of it, a list of a reference to
+/// it, or of references to its entries) takes the flag written on that
+/// component, as one of the list itself does (INHERITANCE-1.6, #3844).
+#[test]
+fn an_entry_through_another_list_takes_the_flag_written_on_its_source() {
+    let mut doc = load(
+        r#"<booleanInput name="b" />
+    <list name="ml"><math fixed="$b">a</math><math>b</math></list>
+    <list name="u">$ml</list><list name="u2">$ml[1] $ml[2]</list><list extend="$ml" name="j"/>
+    <math copy="$u[1]" name="a"/><math copy="$u2[1]" name="c"/><math extend="$j[1]" name="e"/><math copy="$u[2]" name="f"/>
+    <graph>
+    <list type="point" name="pl"><point>(1,2)</point><point fixLocation>(3,4)</point></list>
+    <list type="point" name="o">$pl</list><list type="point" name="o2">$pl[1] $pl[2]</list>
+    <point copy="$o[2]" name="oC2" /><point copy="$o2[2]" name="o2C2" />
+    </graph>
+    <p name="p">$a.fixed $c.fixed $e.fixed $f.fixed $oC2.fixLocation $o2C2.fixLocation</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "false false false false true true");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "true true true false true true");
+}

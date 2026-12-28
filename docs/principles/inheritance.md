@@ -6246,20 +6246,6 @@ steps:
         - { ref: $oE1.fixed, value: true }
         - { ref: $o2C1.fixed, value: true }
         - { ref: $o2E1.fixed, value: true }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "an entry reached through another list (an extend of the list, a list of references to it) doesn't follow the flags written on its source"
-        fails:
-            - "after the load: $jC2.fixLocation is"
-            - "after the load: $oC2.fixLocation is"
-            - "after the load: $o2C2.fixLocation is"
-            - "after step 1 (setBoolean): $jC1.fixed is"
-            - "after step 1 (setBoolean): $jE1.fixed is"
-            - "after step 1 (setBoolean): $oC1.fixed is"
-            - "after step 1 (setBoolean): $oE1.fixed is"
-            - "after step 1 (setBoolean): $o2C1.fixed is"
-            - "after step 1 (setBoolean): $o2E1.fixed is"
 ```
 
 ```yaml case
