@@ -849,6 +849,83 @@ expectedFailures:
             - "after the load: $t.height is"
 ```
 
+```yaml case
+name: a size that can't be read, written on an extend, a copy or a copyWithState, is an error at it, and the size is the source's
+principle: [DIAGNOSTICS-2.8, REFERENCES-1.5]
+doenetML: |
+    <textInput name="t" expanded width="300px"/>
+    <textInput name="t1" extend="$t" width="wide"/>
+    <textInput name="t2" copy="$t" width="-20px"/>
+    <textInput name="t3" copyWithState="$t" width="300 furlongs"/>
+expect:
+    renders:
+        t: { width: "300px" }
+        t1: { width: "300px" }
+        t2: { width: "300px" }
+        t3: { width: "300px" }
+    diagnostics:
+        - { level: error, marks: width="wide" }
+        - { level: error, marks: width="-20px" }
+        - { level: error, marks: width="300 furlongs" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a warning at each, not an error"
+        fails:
+            - 'after the load: no error at "width=\"wide\""'
+            - 'after the load: no error at "width=\"-20px\""'
+            - 'after the load: no error at "width=\"300 furlongs\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"wide\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"300 furlongs\""'
+    cells:
+        ref: "#5092"
+        reason: "each is drawn at the default width, not the source's"
+        fails:
+            - 'after the load: renders t1: width'
+            - 'after the load: renders t2: width'
+            - 'after the load: renders t3: width'
+```
+
+```yaml case
+name: a percentage over 100% written on an extend is read as 100%, with a warning, and not as the source's width
+doenetML: |
+    <textInput name="t" expanded width="300px"/>
+    <textInput name="t1" extend="$t" width="150%"/>
+expect:
+    renders: { t1: { width: "100%" } }
+    diagnostics: [{ level: warning, marks: width="150%" }]
+```
+
+```yaml case
+name: a size takes a number in scientific notation, a unit in any letter case and spaces before it, and a math holding a percentage or a number
+doenetML: |
+    <setup><math name="m">50%</math><math name="n">120</math></setup>
+    <textInput name="t1" expanded width="1e2px"/><textInput name="t2" expanded width="2.5E1%"/>
+    <textInput name="t3" expanded width="5 PX" height="1 In"/><textInput name="t4" expanded width="50 %" height="1 IN"/>
+    <textInput name="t5" expanded width="$m"/><textInput name="t6" expanded width="$n"/>
+expect:
+    renders:
+        t1: { width: "100px" }
+        t2: { width: "25%" }
+        t3: { width: "5px", height: "96px" }
+        t4: { width: "50%", height: "96px" }
+        t5: { width: "50%" }
+        t6: { width: "120px" }
+```
+
+```yaml case
+name: a size that reads an input, before a unit in any letter case or as a whole text, follows what is typed
+principle: VALUES-1.1
+doenetML: |
+    <mathInput name="mi" prefill="6"/><textInput name="ti" prefill="5px"/>
+    <textInput name="a" expanded width="$mi%"/><textInput name="b" expanded width="$mi PX" height="$mi In"/><textInput name="c" expanded width="$ti"/>
+expect: { renders: { a: { width: "6%" }, b: { width: "6px", height: "576px" }, c: { width: "5px" } } }
+steps:
+    - { do: typeMath, name: mi, value: "0.5", expect: { renders: { a: { width: "0.5%" }, b: { width: "0.5px", height: "48px" } } } }
+    - { do: typeText, name: ti, value: "40%", expect: { renders: { c: { width: "40%" } } } }
+```
+
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default
 
 **Statement.** `labelPosition` says which side of its box a text input's label is on: `start` (the

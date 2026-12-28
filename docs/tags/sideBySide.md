@@ -481,3 +481,36 @@ expectedFailures:
             - "after step 4 (reload): renders s: margins"
             - "after step 4 (reload): renders s: valigns"
 ```
+
+```yaml case
+name: in a group of side by sides, a width that can't be read is an error at it, and the side by side takes the group's widths, or a group shares out the whole width
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <sbsGroup widths="30% 60%"><sideBySide name="s0"><p>a</p><p>b</p></sideBySide><sideBySide name="sW" width="-20%"><p>c</p><p>d</p></sideBySide></sbsGroup>
+    <sbsGroup width="-30%"><sideBySide name="gW"><p>e</p><p>f</p></sideBySide></sbsGroup>
+expect:
+    renders:
+        s0: { widths: [30, 60] }
+        sW: { widths: [30, 60] }
+        gW: { widths: [50, 50] }
+    diagnostics:
+        - { level: error, marks: width="-20%" }
+        - { level: error, marks: width="-30%" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a warning at each, not an error"
+        fails:
+            - 'after the load: no error at "width=\"-20%\""'
+            - 'after the load: no error at "width=\"-30%\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"-20%\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"-30%\""'
+    cells:
+        ref: "#5092"
+        reason: "a negative width is taken, with no error"
+        fails:
+            - 'after the load: renders sW: widths'
+            - 'after the load: renders gW: widths'
+            - 'after the load: no error at "width=\"-20%\""'
+            - 'after the load: no error at "width=\"-30%\""'
+```

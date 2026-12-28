@@ -373,6 +373,24 @@ doenetML: |
 expect: { shows: "default custom" }
 ```
 
+```yaml case
+name: a declared asList is one warning at the declaration, written on the definition and on a copy, and keeps its default
+doenetML: |
+    <module name="n" asList="false"><moduleAttributes><text name="asList">d</text></moduleAttributes><p name="p">$asList</p></module>
+    <module name="c" copy="$n" asList="true"/>
+expect:
+    showsOf: [{ name: n.p, shows: "d" }, { name: c.p, shows: "d" }]
+    diagnostics:
+        - { level: warning, marks: '<text name="asList">d</text>', code: doenet-w0075 }
+expectedFailures:
+    cells:
+        ref: "#5076"
+        reason: "asList itself is taken for an attribute a module doesn't have, an error at each"
+        fails:
+            - 'after the load: unexpected error doenet-e0004 at "asList=\"false\""'
+            - 'after the load: unexpected error doenet-e0004 at "asList=\"true\""'
+```
+
 ## Types
 
 ### module.types: a supplied value is read as the declared attribute's type

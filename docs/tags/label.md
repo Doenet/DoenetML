@@ -74,6 +74,17 @@ expectedFailures:
             - 'after the load: no warning at "<label for=\"$i\">D</label>"'
 ```
 
+```yaml case
+name: a for that names nothing, on a label in a graph, is an error at the reference beside the warning that a for does nothing there, and the label is drawn
+principle: DIAGNOSTICS-2.5
+doenetML: <graph name="g"><label name="l" for="$typo">hi</label></graph><p>$l</p>
+expect:
+    shows: "[graph: label] ⟦⟧ hi"
+    diagnostics:
+        - { level: error, marks: $typo, code: doenet-e0104 }
+        - { level: warning, marks: '<label name="l" for="$typo">hi</label>', code: doenet-w0021 }
+```
+
 ### label.alone: a label with no `for` that labels nothing is drawn, with a warning
 
 **Statement.** A `<label>` with no `for`, written where nothing it is in takes a label (in a `<p>` or

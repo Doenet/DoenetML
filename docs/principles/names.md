@@ -169,6 +169,23 @@ expect:
         - { level: error, marks: '<anotherInvalidName copy="$p"/>', code: doenet-e0002 }
 ```
 
+```yaml case
+name: a NAME beside a name is another attribute, one the tag doesn't have, an error at it that suggests name, and the tag keeps its name
+principle: DIAGNOSTICS-2.8
+doenetML: <p name="a" NAME="b">Hello</p><p name="q">$a.text</p>
+expect:
+    showsOf: [{ name: a, shows: Hello }, { name: q, shows: Hello }]
+    diagnostics:
+        - { level: error, marks: NAME="b", quotes: [NAME, name], code: doenet-e0004 }
+expectedFailures:
+    cells:
+        ref: "#5094"
+        reason: "the error is at name=\"a\""
+        fails:
+            - 'after the load: no error at "NAME=\"b\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"a\""'
+```
+
 ### NAMES-2.2: a name made of several words is camelCase
 
 **Rule.** Every tag, attribute and property name made of several words is written in camelCase, as
@@ -2313,6 +2330,40 @@ steps:
               - { name: p, shows: "(4, 5) 5" }
 ```
 
+```yaml case
+name: in a function call, an index after a group of one function, into a group of two, and past a repeat's iterations is an error at the call, and one that names an iteration's function calls it
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><group name="g1"><function>x^2</function></group><group name="g2"><function>x^2</function><function>x^3</function></group><repeat name="r" for="1 2" valueName="v"><function>x^$v</function></repeat></setup>
+    <p name="p">[$$g1[2](2)]</p>
+    <p name="q">[$$g2[1](2)] [$$r[3](2)] [$$r[2](3)]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧] [⟦⟧] [9]" }]
+    diagnostics:
+        - { level: error, marks: "$$g1[2](2)", quotes: ["$$g1[2](2)"], code: doenet-w0180 }
+        - { level: error, marks: "$$g2[1](2)", quotes: ["$$g2[1](2)"], code: doenet-w0188 }
+        - { level: error, marks: "$$r[3](2)", quotes: ["$$r[3](2)"], code: doenet-w0181 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "each is a warning, and shows a blank"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "$$g1[2](2)"'
+            - 'after the load: no error at "$$g2[1](2)"'
+            - 'after the load: no error at "$$r[3](2)"'
+            - 'after the load: unexpected warning doenet-w0180 at "$$g1[2](2)"'
+            - 'after the load: unexpected warning doenet-w0188 at "$$g2[1](2)"'
+            - 'after the load: unexpected warning doenet-w0181 at "$$r[3](2)"'
+    cells:
+        ref: "#4913"
+        reason: "the index after a group of one function has no error, and the call is NaN"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$$g1[2](2)"'
+```
+
 ## Names in copies and other documents
 
 ### NAMES-1.4: names inside a copy, an extend or an iteration are reached through its name
@@ -3047,6 +3098,46 @@ doenetML: |
 expect: { shows: "1 2 1, 2 1 2|5|1 [1, 2, 5] 5" }
 ```
 
+```yaml case
+name: a name in the arguments of a function reference that names nothing is found through an enclosing name and by an extend, and is found first beside the reference
+doenetML: |
+    <section name="g"><p name="p">[$$f(<math name="m">x</math>)] [$g.m] [<math extend="$m"/>]</p></section>
+    <section><math name="n">y</math><p name="q">[$$f(<math name="n">z</math>)] [$n]</p></section>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [x] [x]" }, { name: q, shows: "[⟦⟧] [z]" }]
+    diagnostics:
+        - { level: error, marks: '$$f(<math name="m">x</math>)', quotes: ['$$f(<math name="m">x</math>)'], code: doenet-e0104 }
+        - { level: error, marks: '$$f(<math name="n">z</math>)', quotes: ['$$f(<math name="n">z</math>)'], code: doenet-e0104 }
+```
+
+```yaml case
+name: a name in the arguments of a function reference that names nothing makes the same name ambiguous beside it and from further out, as one in a setup there does
+doenetML: |
+    <section><math name="m">y</math><p>[$$f(<math name="m">x</math>)]</p><p name="p">[$m]</p></section>
+    <section><math name="n">y</math><p>[<setup><math name="n">x</math></setup>]</p><p name="q">[$n]</p></section>
+    <p name="r"><math name="k">y</math>[$$f(<math name="k">z</math>)] [$k]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }, { name: r, shows: "y[⟦⟧] [⟦⟧]" }]
+    diagnostics:
+        - { level: error, marks: '$$f(<math name="m">x</math>)', code: doenet-e0104 }
+        - { level: error, marks: $m, quotes: [$m], code: doenet-e0105 }
+        - { level: error, marks: $n, quotes: [$n], code: doenet-e0105 }
+        - { level: error, marks: '$$f(<math name="k">z</math>)', code: doenet-e0104 }
+        - { level: error, marks: $k, quotes: [$k], code: doenet-e0105 }
+```
+
+```yaml case
+name: a group, and a name in it or in a case, in the arguments of a function reference that names nothing are named from beside it
+doenetML: |
+    <p>[$$f(<group name="k"><math name="m">2</math></group>)] [$k] [$k.m]</p>
+    <p>[$$f(<conditionalContent><case condition="true"><math name="w">3</math></case></conditionalContent>)] [$w]</p>
+expect:
+    shows: "[⟦⟧] [2] [2] [⟦⟧] [3]"
+    diagnostics:
+        - { level: error, marks: '$$f(<group name="k"><math name="m">2</math></group>)', code: doenet-e0104 }
+        - { level: error, marks: '$$f(<conditionalContent><case condition="true"><math name="w">3</math></case></conditionalContent>)', code: doenet-e0104 }
+```
+
 ### NAMES-1.6: content from another document is sealed
 
 **Rule.** Names inside content loaded with `copy="doenet:…"` are invisible to the document, and the
@@ -3111,7 +3202,12 @@ independent one at load, stops the document), #2854 (`disabled` and `styleNumber
 of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` with its label, run
 away), #2699 (a property reference leading back to a list is found only as the document runs),
 #3233 (`xmin="$m4.xmin"` on a copy of a module stops the document), #4623 (the JavaScript
-core: `$l.numItems` written in `l` is a cycle).
+core: `$l.numItems` written in `l` is a cycle), #5075 (the JavaScript core reports cycles that aren't:
+a section's number read by what makes no section, where a reference to what reads it comes before the
+section, not in a `<p>`; the title of a section in a case or an iteration, read before it, not in a
+`<p>`; a section's title in the condition of a `<conditionalContent>` inside it; and a section's number
+as the text of a paragraph whose `hide` reads that text), #5098 (the JavaScript core marks a cycle
+through another attribute of an extend or a copy at the tag, not at the reference).
 
 **Cases.**
 
@@ -3957,6 +4053,341 @@ expectedFailures:
             - 'after the load: p3 shows'
             - 'after the load: no error at "<math extend=\"$k3\"/>"'
             - 'after the load: no error at "<math extend=\"$k1\"/>"'
+```
+
+```yaml case
+name: a math extending itself, and two, three and four extending each other in a ring, are an error at each extend, while a chain from a name that names nothing is one error and blanks
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
+doenetML: |
+    <math extend="$a1" name="a1" />
+    <math extend="$b1" name="b2" />
+    <math extend="$b2" name="b1" />
+    <math extend="$c1" name="c2" />
+    <math extend="$c2" name="c3" />
+    <math extend="$c3" name="c1" />
+    <math extend="$d1" name="d2" />
+    <math extend="$d2" name="d3" />
+    <math extend="$d3" name="d4" />
+    <math extend="$d4" name="d1" />
+    <math extend="$e1" name="e2" />
+    <math extend="$e2" name="e3" />
+    <math extend="$e3" name="e4" />
+    <p name="p">$e2 $e3 $e4</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ ＿ ＿" }]
+    diagnostics:
+        - { level: error, marks: '<math extend="$a1" name="a1" />', code: doenet-e0005 }
+        - { level: error, marks: '<math extend="$b1" name="b2" />', code: doenet-e0005 }
+        - { level: error, marks: '<math extend="$b2" name="b1" />', code: doenet-e0005 }
+        - { level: error, marks: '<math extend="$c1" name="c2" />', code: doenet-e0005 }
+        - { level: error, marks: '<math extend="$c2" name="c3" />', code: doenet-e0005 }
+        - { level: error, marks: '<math extend="$c3" name="c1" />', code: doenet-e0005 }
+        - { level: error, marks: '<math extend="$d1" name="d2" />', code: doenet-e0005 }
+        - { level: error, marks: '<math extend="$d2" name="d3" />', code: doenet-e0005 }
+        - { level: error, marks: '<math extend="$d3" name="d4" />', code: doenet-e0005 }
+        - { level: error, marks: '<math extend="$d4" name="d1" />', code: doenet-e0005 }
+        - { level: error, marks: $e1, code: doenet-e0104 }
+expectedFailures:
+    cells:
+        ref: "#5013"
+        reason: "only the first extend of each ring is an error"
+        fails:
+            - 'after the load: no error at "<math extend=\"$b2\" name=\"b1\" />"'
+            - 'after the load: no error at "<math extend=\"$c2\" name=\"c3\" />"'
+            - 'after the load: no error at "<math extend=\"$c3\" name=\"c1\" />"'
+            - 'after the load: no error at "<math extend=\"$d2\" name=\"d3\" />"'
+            - 'after the load: no error at "<math extend=\"$d3\" name=\"d4\" />"'
+            - 'after the load: no error at "<math extend=\"$d4\" name=\"d1\" />"'
+```
+
+```yaml case
+name: a text holding a reference to itself, and three texts holding references to each other in a ring, are an error at each reference
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <p name="p1"><text name="t1">$t1</text></p>
+    <p name="p2"><text name="u1">$u2</text><text name="u2">$u3</text><text name="u3">$u1</text></p>
+    <p>c</p>
+expect:
+    shows: "⟦⟧ ⟦⟧⟦⟧⟦⟧ c"
+    diagnostics:
+        - { level: error, marks: $t1, code: doenet-e0005 }
+        - { level: error, marks: $u2, code: doenet-e0005 }
+        - { level: error, marks: $u3, code: doenet-e0005 }
+        - { level: error, marks: $u1, code: doenet-e0005 }
+```
+
+```yaml case
+name: a text holding a text that extends it, and two or three texts holding extends of each other in a ring, are an error at each extend
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <text name="v1"><text extend="$v1"/></text>
+    <text name="w1"><text extend="$w2"/></text><text name="w2"><text extend="$w1"/></text>
+    <text name="x1"><text extend="$x2"/></text><text name="x2"><text extend="$x3"/></text><text name="x3"><text extend="$x1"/></text>
+    <p name="p">c</p>
+expect:
+    showsOf: [{ name: p, shows: "c" }]
+    diagnostics:
+        - { level: error, marks: '<text extend="$v1"/>', code: doenet-e0005 }
+        - { level: error, marks: '<text extend="$w2"/>', code: doenet-e0005 }
+        - { level: error, marks: '<text extend="$w1"/>', code: doenet-e0005 }
+        - { level: error, marks: '<text extend="$x2"/>', code: doenet-e0005 }
+        - { level: error, marks: '<text extend="$x3"/>', code: doenet-e0005 }
+        - { level: error, marks: '<text extend="$x1"/>', code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#5013"
+        reason: "each error is at the reference, not at the extend"
+        fails:
+            - 'after the load: no error at "<text extend=\"$v1\"/>"'
+            - 'after the load: no error at "<text extend=\"$w2\"/>"'
+            - 'after the load: no error at "<text extend=\"$w1\"/>"'
+            - 'after the load: no error at "<text extend=\"$x2\"/>"'
+            - 'after the load: no error at "<text extend=\"$x3\"/>"'
+            - 'after the load: no error at "<text extend=\"$x1\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "$v1"'
+            - 'after the load: unexpected error doenet-e0005 at "$w2"'
+            - 'after the load: unexpected error doenet-e0005 at "$w1"'
+            - 'after the load: unexpected error doenet-e0005 at "$x2"'
+            - 'after the load: unexpected error doenet-e0005 at "$x3"'
+            - 'after the load: unexpected error doenet-e0005 at "$x1"'
+```
+
+```yaml case
+name: a section's number read by what makes no section is no cycle, though a reference to a coordinate or a property that reads it is written before the section
+principle: PROPERTIES-2.2
+doenetML: |
+    $r[1].x $cc.q.x $sel.q.x $c2.hidden $c3.hidden
+    <repeatForSequence name="r" to="1"><point>($s.ownNumber,1)</point></repeatForSequence>
+    <conditionalContent name="cc"><case condition="true"><point name="q">($s.ownNumber,2)</point></case></conditionalContent>
+    <select name="sel"><option><point name="q">($s.ownNumber,3)</point></option></select>
+    <conditionalContent name="c2" hide="$s.ownNumber=1"><p>a</p></conditionalContent>
+    <conditionalContent name="c3" hide="$s.sectionNumber=1"><p>b</p></conditionalContent>
+    <section name="s"><p>hi</p></section>
+expect: { shows: "1 1 1 true true (1,1) (1,2) (1,3) hi" }
+expectedFailures:
+    js:
+        ref: "#5075"
+        reason: "a false cycle: an error at each reference to the number, and blanks for what reads it"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0005 at "$s.ownNumber"'
+            - 'after the load: unexpected error doenet-e0005 at "$s.sectionNumber"'
+```
+
+```yaml case
+name: a name in a conditional in a case, and an index, that read a section's number are no cycle, though a reference to each is written before the section
+principle: PROPERTIES-2.2
+doenetML: |
+    $cc.q
+    <conditionalContent name="cc"><case condition="true"><conditionalContent condition="$s.ownNumber=1"><text name="q">a</text></conditionalContent></case></conditionalContent>
+    <list name="l">1 2 3</list>
+    $c2.hidden
+    <conditionalContent name="c2" hide="$l[$s.ownNumber] > 1"><p>b</p></conditionalContent>
+    <section name="s"><p>hi</p></section>
+expect: { shows: "a a 1, 2, 3 false b hi" }
+expectedFailures:
+    js:
+        ref: "#5075"
+        reason: "a false cycle: an error at each reference to the number, and blanks for what reads it"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0005 at "$s.ownNumber"'
+```
+
+```yaml case
+name: a reference to a group holding a section, and a paragraph shown by the number of a section after it, is no cycle
+principle: PROPERTIES-2.2
+doenetML: |
+    $g
+    <group name="g"><section/><conditionalContent condition="$s.ownNumber=3"><p>c</p></conditionalContent></group>
+    <section name="s"><p>hi</p></section>
+expect: { shows: "c c hi" }
+expectedFailures:
+    js:
+        ref: "#5075"
+        reason: "a false cycle: an error at the reference to the number, and blanks for what reads it"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0005 at "$s.ownNumber"'
+```
+
+```yaml case
+name: a paragraph whose hide reads its own text, where the text is a section's number, is no cycle, in a repeat too
+principle: PROPERTIES-2.2
+doenetML: |
+    <section name="t"/>
+    <p>hi</p>
+    <p name="q" hide="$q.text='2'">$t.sectionNumber</p>
+    <repeatForSequence to="1"><p name="r" hide="$r.text='2'">$t.sectionNumber</p></repeatForSequence>
+expect: { shows: "hi 1 1" }
+expectedFailures:
+    js:
+        ref: "#5075"
+        reason: "a false cycle: an error at the reference to the number, and in the repeat at the reference to the text"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0005 at "$t.sectionNumber"'
+            - 'after the load: unexpected error doenet-e0005 at "$r.text"'
+```
+
+```yaml case
+name: a section's title read in a condition inside the section, and one of a section in a case or an iteration read before it, are no cycle
+principle: PROPERTIES-2.2
+doenetML: |
+    $cc.q.title
+    $r[1].q.title
+    <section name="s"><p>hi</p><conditionalContent condition="$s.title='x'"><p>a</p></conditionalContent></section>
+    <conditionalContent name="cc"><case condition="true"><section name="q"/></case></conditionalContent>
+    <repeatForSequence name="r" to="1"><section name="q"/></repeatForSequence>
+expect: { shows: "Section 2 Section 3 hi" }
+expectedFailures:
+    js:
+        ref: "#5075"
+        reason: "a false cycle: an error at the reference in the condition and at each title"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0005 at "$cc.q.title"'
+            - 'after the load: unexpected error doenet-e0005 at "$r[1].q.title"'
+            - 'after the load: unexpected error doenet-e0005 at "$s.title"'
+```
+
+```yaml case
+name: a hide that reads itself through two numbers, and through a section and a number, is an error at each reference on the cycle, and not at one beside it
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <p name="p">hi</p>
+    <number name="a" hide="$b.hide">1</number><number name="b" hide="$a.hide">2</number>
+    <section name="s" hide="$n.hide"/><number name="n" hide="$s.hide and $t.hide">1</number><text name="t">x</text>
+expect:
+    showsOf: [{ name: p, shows: "hi" }]
+    diagnostics:
+        - { level: error, marks: $b.hide, code: doenet-e0005 }
+        - { level: error, marks: $a.hide, code: doenet-e0005 }
+        - { level: error, marks: $n.hide, code: doenet-e0005 }
+        - { level: error, marks: $s.hide, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#2854"
+        reason: "one reference of each cycle is the error, and the other has none"
+        fails:
+            - 'after the load: no error at "$a.hide"'
+            - 'after the load: no error at "$s.hide"'
+```
+
+```yaml case
+name: a point reading its own coordinate, a line reading its own slope and a number reading its own hide are an error at the reference, and the rest renders, after a reload too
+principle: [DIAGNOSTICS-2.5, DIAGNOSTICS-2.6]
+doenetML: |
+    <p name="p">hi</p>
+    <graph><point name="P">($P.x+1, 2)</point><line name="l" through="(0,0) ($l.slope+1,3)"/></graph>
+    <number name="n" hide="$n.hide">1</number>
+expect: &e
+    showsOf: [{ name: p, shows: "hi" }]
+    diagnostics:
+        - { level: error, marks: $P.x, code: doenet-e0005 }
+        - { level: error, marks: $l.slope, code: doenet-e0005 }
+        - { level: error, marks: $n.hide, code: doenet-e0005 }
+steps:
+    - { do: reload, expect: *e }
+```
+
+```yaml case
+name: two points made from each other's coordinates are an error at each of the four references
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <p name="p">hi</p>
+    <point name="P1">($P2.y, $P2.x)</point>
+    <point name="P2">($P1.y, $P1.x)</point>
+expect:
+    showsOf: [{ name: p, shows: "hi" }]
+    diagnostics:
+        - { level: error, marks: $P2.y, code: doenet-e0005 }
+        - { level: error, marks: $P2.x, code: doenet-e0005 }
+        - { level: error, marks: $P1.y, code: doenet-e0005 }
+        - { level: error, marks: $P1.x, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#2854"
+        reason: "only the first reference is an error"
+        fails:
+            - 'after the load: no error at "$P2.x"'
+            - 'after the load: no error at "$P1.y"'
+            - 'after the load: no error at "$P1.x"'
+```
+
+```yaml case
+name: in a repeat or an option, a point or a line reading itself is an error at that reference, and one read beside it is a blank with no error
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <repeatForSequence to="2"><p>$P.y</p><point name="P">($P.x+1, 2)</point></repeatForSequence>
+    <select><option><p>$l.slope</p><line name="l" through="(0,0) ($l.slope+1,3)"/></option></select>
+    <p name="p">hi</p>
+expect:
+    shows: "＿ ⟦⟧ ＿ ⟦⟧ ＿ ⟦⟧ hi"
+    diagnostics:
+        - { level: error, marks: $P.x, code: doenet-e0005 }
+        - { level: error, marks: $l.slope, code: doenet-e0005 }
+```
+
+```yaml case
+name: in a chain of extends or copies of a number, a hide that reads its own is an error at it, where it is written, and at none of the others
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><number name="k">1</number></setup>
+    <p name="p"><number extend="$k" name="j"/> <number extend="$j" name="n"/></p>
+    <p name="q"><number copy="$k" name="j2"/> <number copy="$j2" name="n2"/></p>
+    <number extend="$n" name="m" hide="$m.hide"/>
+    <number copy="$n2" name="m2" hide="$m2.hide"/>
+expect:
+    showsOf: [{ name: p, shows: "1 1" }, { name: q, shows: "1 1" }]
+    diagnostics:
+        - { level: error, marks: $m.hide, code: doenet-e0005 }
+        - { level: error, marks: $m2.hide, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#5098"
+        reason: "each error is at the tag, not at the reference"
+        fails:
+            - 'after the load: no error at "$m.hide"'
+            - 'after the load: no error at "$m2.hide"'
+            - 'after the load: unexpected error doenet-e0005 at "<number extend=\"$n\" name=\"m\" hide=\"$m.hide\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<number copy=\"$n2\" name=\"m2\" hide=\"$m2.hide\"/>"'
+```
+
+```yaml case
+name: six numbers, each reading its own hide, are an error at each, and the rest renders
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <p name="p">hi</p>
+    <number name="a" hide="$a.hide">1</number> <number name="b" hide="$b.hide">2</number> <number name="c" hide="$c.hide">3</number>
+    <number name="d" hide="$d.hide">4</number> <number name="e" hide="$e.hide">5</number> <number name="f" hide="$f.hide">6</number>
+expect:
+    showsOf: [{ name: p, shows: "hi" }]
+    diagnostics:
+        - { level: error, marks: $a.hide, code: doenet-e0005 }
+        - { level: error, marks: $b.hide, code: doenet-e0005 }
+        - { level: error, marks: $c.hide, code: doenet-e0005 }
+        - { level: error, marks: $d.hide, code: doenet-e0005 }
+        - { level: error, marks: $e.hide, code: doenet-e0005 }
+        - { level: error, marks: $f.hide, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#3071"
+        reason: "a sixth cycle stops the document from loading"
+        fails:
+            - 'does not load: Error: Circular dependency involving these components: <number> (line 3).'
+```
+
+```yaml case
+name: a name an iteration makes is reached by its index in a document that has a cycle elsewhere
+principle: [NAMES-1.3, DIAGNOSTICS-2.5]
+doenetML: |
+    <point name="P">($P.x+1, 2)</point>
+    <repeatForSequence name="r2" to="2" valueName="v"><p name="q">$v</p></repeatForSequence>
+    <p name="p">[$r2[2].q.text]</p>
+expect:
+    showsOf: [{ name: p, shows: "[2]" }]
+    diagnostics: [{ level: error, marks: $P.x, code: doenet-e0005 }]
 ```
 
 ## Tier 3

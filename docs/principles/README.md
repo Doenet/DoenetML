@@ -1043,7 +1043,9 @@ The rendered document as one line of text, in document order:
   which code it shows.
 - An error box is where the document draws it: in place of a child in error, before content that
   isn't shown, after a tag. An error box the core draws inside a value, an input, a graph or an
-  answer shows right after it, since none of them shows an error box among its own content.
+  answer shows right after it, since none of them shows an error box among its own content. One
+  the JavaScript core draws below a graph for an error inside a point isn't read yet: the graph's
+  element is sent it apart from its children (`errorsLeftOutBelow`).
 - Content not shown (hidden, a `<setup>`, a case not chosen) shows nothing, but an error box drawn
   at its place shows there.
 
