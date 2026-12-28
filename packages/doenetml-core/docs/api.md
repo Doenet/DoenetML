@@ -3,13 +3,18 @@
 This is how a program talks to a DoenetML core: a viewer, an editor,
 headless grading, PreTeXt export, printing, the language server, a test.
 It explains the API as a consumer uses it. Why it is this way is in
-ADR 0120 (`packages/cells-core/docs/adr/0120-one-core-api-a-synchronous-call-returns-its-diff.md`).
+ADR 0120 (`packages/cells-core/docs/adr/0120-one-core-api-a-synchronous-call-returns-its-diff.md`)
+and, for what an element is, ADR 0146
+(`packages/cells-core/docs/adr/0146-renderers-draw-a-vocabulary-of-what-is-shown-not-the-authors-components.md`).
 
 > **Names.** This page uses the names of ADR 0120's amendment of
 > 2026-12-28, which is accepted and not implemented yet. Until it is,
 > the code uses the old names; the amendment's table maps one to the
 > other (`getFlatDast` for `getTree`, `diff` for `changes`,
 > `changedState` for `properties`, `htmlId` for `anchor`, and so on).
+> What an element is follows ADR 0146, also accepted and not implemented:
+> today an element's `type` is mostly the author's tag and its properties
+> are an untyped map, and the vocabulary replaces them family by family.
 
 The types are declared in Rust (`packages/cells-core/crates/cells-core/src/api.rs`)
 and generated into TypeScript, so the Rust declarations are the
@@ -86,40 +91,56 @@ needs.
 ## The tree
 
 What you render is a tree of elements, sent flat: a map of elements by
-id, in which each element lists its children by id.
+id, in which each element lists its children by id, and the styles the
+elements are drawn in.
 
 ```ts
 interface Tree {
     root: ComponentIdx; // the document element
     elements: Record<ComponentIdx, Element>;
+    styles: Record<StyleId, Style>;
 }
 
 type Child = string | ComponentIdx; // text, or an element
 ```
 
-An element is a component to render, or an error box shown in a
-component's place:
+An element is a component to render, of one of the vocabulary's types,
+or an error box shown in a component's place. `Element` is a union
+discriminated by `type`, generated from the core's Rust declarations, so
+each type's properties are typed:
 
 ```ts
-type Element =
-    | {
-          kind: "component";
-          id: ComponentIdx;
-          type: string; // the renderer to use
-          anchor?: string;
-          properties: Record<string, unknown>;
-          writableProperties: Record<string, WritableProperty>;
-          children: Child[];
-      }
-    | {
-          kind: "error";
-          id: ComponentIdx;
-          message: string;
-          severity: "error" | "warning";
-          position?: Position;
-          children: Child[];
-      };
+type Element = MathElement | ParagraphElement | PointElement | LineElement | ... | ErrorElement;
+
+interface PointElement {
+    kind: "component";
+    type: "point";
+    id: ComponentIdx;
+    anchor?: string;
+    style: StyleId;
+    properties: {
+        coordinates: number[]; // in graph coordinates
+        coordinatesMath: MathValue;
+        label?: ComponentIdx;
+        labelPosition: LabelPosition;
+        layer: number;
+    };
+    writableProperties: Record<string, WritableProperty>;
+    children: Child[];
+}
+
+interface ErrorElement {
+    kind: "error";
+    id: ComponentIdx;
+    message: string;
+    severity: "error" | "warning";
+    position?: Position;
+    children: Child[];
+}
 ```
+
+(The point's fields are illustrative; each type's fields are its Rust
+struct.)
 
 **Rendering.** Start at `root`, look each id up in `elements`, and
 recurse into its `children`. The order of `children` is the order to
@@ -127,22 +148,82 @@ render in; the order of `elements`, and of the ids themselves, means
 nothing. Text children are literal text, with list commas and
 whitespace already where DoenetML puts them.
 
-**`type`** names the renderer: usually the tag (`"point"`, `"p"`), but
-the core may choose another (`"span"` for a named composite, with a
-`wraps` property saying what it wraps).
+**`type`** says what is shown, never which DoenetML component it came
+from. There are about 70 types in families: values (`math`, `text`,
+`boolean`), document structure (`section`, `paragraph`, `figure`, ...),
+inline meaning (`emphasis`, `code`, `link`, ...), lists and tables, things
+to reveal (`disclosure`, `feedbackBox`), graphs (`graph`, `point`, `line`,
+`circle`, `curve`, ...), inputs and controls (`mathInput`, `toggle`,
+`slider`, `button`, `answer`, ...), media, and widgets with an
+interaction of their own (`matching`, `parsons`, `spreadsheet`, ...). The
+list is in ADR 0146, Decision 9. Many components are one type (every
+math value shown in text is a `math`), and one component can be
+different types in different places (a `<point>` in text is a `math`, in
+a graph a `point`). The type alone decides the properties.
 
-**`properties`** are the values the renderer reads, already computed.
-A renderer runs no DoenetML logic. What the host's flags withhold (a
+**The list of types is closed.** A renderer and its core are always the
+same release. Switch on `type` exhaustively (TypeScript checks it, with
+`never` in the default branch), and a type added in a release fails your
+build until you draw it. An unknown type at run time is a bug: show an
+error in its place rather than guess. `core.release` names the release.
+
+**`properties`** are the values the renderer reads, already computed, and
+they say what the thing is, not how one renderer draws it: a curve
+carries its formula and domain, not only samples; coordinates are in
+graph coordinates. A renderer runs no DoenetML logic. What the host's flags withhold (a
 hidden hint, feedback, a solution, credit when `showCorrectness` is
 false) is never in the tree. A number property that may be NaN is
 `number | null`, and null means NaN.
 
-**Elements named by a property.** A few properties name another element
-by id: `labelElementId`, `externalLabelElementId`,
-`descriptionElementId`, `forTargetElementId`. Such an element is in
+**Values.** Two shapes recur in many types:
+
+```ts
+interface MathValue {
+    latex: string; // the math as the document shows it: typeset this
+    number?: number; // its value, when it is a number
+}
+
+interface BooleanValue {
+    value: boolean | null; // null: missing
+    text: string; // the document's word for it, in its language
+}
+```
+
+There is no text form of a math value: typeset the LaTeX, and build
+speech for screen readers from it (MathJax does). Print a boolean's
+`text`, which is the word the document uses everywhere (in Spanish,
+"verdadero"); use `value` to draw it otherwise, as a mark or a switch. A
+toggle button labels its states from its `BooleanValue`. Words that are
+your interface, not the document's (a check-work button's), are yours.
+
+**Labels are elements.** An object's label is `label?: ComponentIdx`, a
+`label` element whose children are its content: text, math, or both.
+There is no flag saying whether a label string has LaTeX in it.
+
+**Elements named by a property.** A label, a description and the like
+are named by a property holding an element's id. Such an element is in
 `elements` but in no list of children; the renderer of the element that
 names it decides where it goes. An element appears in at most one list
 of children.
+
+**Styles.** An element drawn in a style's colors carries `style`, which
+names an entry of the tree's `styles`. The core has resolved everything:
+the style tables of the document's sections, its style number, and the
+attributes written on it (`lineColor`, ...). An entry is complete: line,
+marker, fill, text and background colors, each with its dark-mode value
+and the words that name both, and widths, opacities and line, marker and
+fill styles. Choose light or dark from the reader's setting. A
+`StyleId` is opaque: it is not the author's style number. Many elements
+share an entry, and a changed style definition changes one entry, not
+the elements drawn in it.
+
+**What you lay out is yours.** Where a list item's number sits beside
+what leads the item (on a paragraph's first line, beside a graph's top)
+is not sent. Lay it out from the tree: take the item's first child,
+look through a `block`, `answer`, `sideBySide` or `inline` to its first
+child, and put the number on the first line for text-like types and
+beside the top for the rest. A child that hides or shows changes its
+parent's `children`, so the layout follows it.
 
 **`anchor`** is the element's readable, unique name in the document:
 what a link (`<ref>`) targets, what a page can use as its id, and what
@@ -180,12 +261,13 @@ later call returns only what changed:
 ```ts
 interface TreeChanges {
     elements: Record<ComponentIdx, ElementChange>;
+    styles?: Record<StyleId, Style>; // entries new to the tree, or changed: each whole
 }
 
 type ElementChange =
     | { element: Element } // replace it whole
     | {
-          properties?: Record<string, unknown>; // only those that changed
+          properties?: Record<string, unknown>; // only those that changed: some of its type's properties
           children?: Child[]; // the whole new list
           writableProperties?: Record<string, WritableProperty>; // the whole new set
       };
@@ -194,7 +276,14 @@ type ElementChange =
 Applying them:
 
 ```ts
-function apply(elements: Map<ComponentIdx, Element>, changes: TreeChanges) {
+function apply(
+    elements: Map<ComponentIdx, Element>,
+    styles: Map<StyleId, Style>,
+    changes: TreeChanges,
+) {
+    for (const [id, style] of Object.entries(changes.styles ?? {})) {
+        styles.set(id, style);
+    }
     for (const [key, change] of Object.entries(changes.elements)) {
         const id = Number(key);
         if ("element" in change) {
@@ -221,6 +310,9 @@ Some consequences, with what each looks like:
 
 - **A value changes:** each element that shows it gets a `properties`
   change with that property alone. Nothing else is sent.
+- **A style definition changes:** its entry arrives in `styles`. No
+  element is sent; an element that moves to another style gets a change
+  of its `style`.
 - **An element appears:** it arrives whole, as `{ element }`, and its
   parent gets its new `children`.
 - **An element goes away:** its parent gets its new `children`, without
@@ -239,7 +331,9 @@ element arrives whole instead. So merging `properties` is always right.
 **What you hold is the tree the root reaches.** An element that enters
 the tree arrives whole in that call's result, even if you were sent it
 before. So you may discard any element the root no longer reaches, or
-keep it: both are correct.
+keep it: both are correct. Styles work the same way: a style that an
+element entering the tree names arrives whole if it is new to the tree,
+and you may drop a style no element names, or keep it.
 
 A value sent in a change replaces the old value whole: there are no
 changes inside a property's value or inside a list of children.
@@ -262,8 +356,10 @@ interface PropertyChange {
 doc.request([{ component: inputId, property: "value", value: 3 }]);
 ```
 
-An element's `writableProperties` say what you may request now, by
-property name:
+The property names are the element's: you request the property you
+read (a point's `coordinates`, an input's `value`), in the vocabulary of
+its type. An element's `writableProperties` say what you may request
+now, by property name:
 
 ```ts
 interface WritableProperty {
@@ -272,7 +368,8 @@ interface WritableProperty {
 }
 ```
 
-May you write it whole? `whole`. May you write item `k` alone (with
+This is also what may be dragged: there are no `draggable` or `movable`
+properties. May you write it whole? `whole`. May you write item `k` alone (with
 `index: k`)? `items.includes(k)`. The two are separate because DoenetML
 controls them separately: a polygon may be draggable as a whole while
 its vertices are not (`verticesDraggable="false"`), or the reverse. A
