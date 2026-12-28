@@ -891,8 +891,12 @@ steps:
 computes with as any matrix (REFERENCES-1.3). `<matrixInput extend="$mi"/>` is the same input
 again, with the same boxes and size (REFERENCES-1.3); a `copy` is a new one made from the same
 DoenetML, unlinked (COPIES-1.1). An `<updateValue>` whose target is `$mi` and whose new value is a
-matrix of its size sets the boxes (ACTIONS-1.2). An input made from a math is an error at the tag:
-an input isn't its value (REFERENCES-2.2).
+matrix of its size sets the boxes (ACTIONS-1.2). One whose new value is a matrix of another size
+resizes the input to that size and sets its boxes, unless its size controls are turned off
+(`showSizeControls="false"`): then the change isn't made, with a warning at the `<updateValue>`
+(DIAGNOSTICS-2.4), while an `<updateValue>` of `$mi.numRows` or `$mi.numColumns` still sets the
+size (matrixInput.size). An input made from a math is an error at the tag: an input isn't its value
+(REFERENCES-2.2).
 
 ```yaml case
 name: a bare reference is the matrix, which a math computes with
@@ -1014,6 +1018,66 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an updateValue of the input with a matrix of another size resizes it
+doenetML: |
+    <matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
+    <matrix name="N"><row>5 6 7</row></matrix><updateValue name="u" target="$mi" newValue="$N"/>
+    <p name="p">$mi|$mi.numRows|$mi.numColumns</p>
+expect:
+    showsOf:
+        - { name: p, shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}|2|2" }
+steps:
+    - do: click
+      name: u
+      expect:
+          showsOf:
+              - { name: p, shows: "\\begin{bmatrix} 5 & 6 & 7 \\end{bmatrix}|1|3" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "\\begin{bmatrix} 5 & 6 & 7 \\end{bmatrix}|1|3" }
+expectedFailures:
+    cells:
+        ref: "#4939"
+        reason: "an updateValue of a matrix input changes nothing"
+        fails:
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
+            - "after step 2 (reload): p shows"
+            - 'after step 2 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
+```
+
+```yaml case
+# The updateValue of `$mi` with a matrix of another size isn't written here: when its warning comes
+# isn't stated (Open items).
+name: with its size controls off, an updateValue of its numRows or numColumns still sets its size
+doenetML: |
+    <matrixInput name="mi" format="latex" showSizeControls="false" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
+    <updateValue name="r" target="$mi.numRows" newValue="3"/>
+    <updateValue name="c" target="$mi.numColumns" newValue="1"/>
+    <p name="p">$mi|$mi.numRows|$mi.numColumns</p>
+expect:
+    showsOf:
+        - { name: p, shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}|2|2" }
+steps:
+    - do: click
+      name: r
+      expect:
+          showsOf:
+              - { name: p, shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\ ＿ & ＿ \\end{bmatrix}|3|2" }
+    - do: click
+      name: c
+      expect:
+          showsOf:
+              - { name: p, shows: "\\begin{bmatrix} 1 \\ 3 \\ ＿ \\end{bmatrix}|3|1" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "\\begin{bmatrix} 1 \\ 3 \\ ＿ \\end{bmatrix}|3|1" }
+```
+
+```yaml case
 principle: REFERENCES-2.2
 name: a matrix input made from a math is an error
 doenetML: |
@@ -1091,9 +1155,15 @@ expectedFailures:
   `<vector name="v">(5,6)</vector><matrixInput name="mv" bindValueTo="$v"/>`, setting
   `$mv.numRows` to `3` changes nothing on both cores; the cells core gives an info
   (`doenet-w0223`) at the `<updateValue>`, the JavaScript core nothing.
-- **An `<updateValue>` of the input with a matrix of another size**: not stated. With
-  `newValue="(9,9,9)"` on a 2×2 input, the JavaScript core keeps the input as it was, with no
-  diagnostic; the cells core gives a warning at load at any `<updateValue>` of the input.
+- **An `<updateValue>` of the input with a tuple**: not stated. Whether `newValue="(9,9,9)"` is a
+  matrix, and of which shape, isn't said; on a 2×2 input the JavaScript core keeps the input as it
+  was, with no diagnostic, and the cells core gives a warning at load at any `<updateValue>` of the
+  input. A matrix of another size is decided (matrixInput.references).
+- **When the warning comes for a matrix of another size with the size controls off**: not stated,
+  so no case has such an `<updateValue>`. The DoenetML fixes both sizes, so the action can never
+  act, which for a list of another count ACTIONS-1.4 makes an error at load, at the action. The
+  JavaScript core makes the change, with no warning (#5122); the cells core gives a warning
+  (`doenet-w0223`) at load at any `<updateValue>` of the input, whatever its size (#4939).
 - **A math input bound to the matrix input, given a matrix of another size**: not stated. Typing
   `\begin{bmatrix}3 & 4 & 5\end{bmatrix}` into `<mathInput bindValueTo="$mi"/>` of a 2×1 input
   makes the input 1×3 on the JavaScript core; the cells core changes nothing.

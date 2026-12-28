@@ -23,7 +23,8 @@ What it shares with the other list operators is the principles':
 **Statement.** Without `categories`, the categories are the distinct values among the items, in
 the order a `<sort>` of them would put them (`sort.ascending`), and the tally gives, for each, how
 many items are equal to it. A blank equals nothing, so it is no category and isn't counted
-(LISTS-2.5). No items gives no counts.
+(LISTS-2.5), and so does `NaN`, a number with no value, another `NaN` included: it is no category and
+isn't counted either (LISTS-2.5, decided on #3250). No items gives no counts.
 
 ```yaml case
 name: a count for each distinct value, in ascending order
@@ -73,20 +74,9 @@ expect: { shows: "2" }
 
 ```yaml case
 principle: LISTS-2.5
-name: a number with no value is NaN, not a blank, and the NaNs are one category, after the numbers
-doenetML: <setup><tally name="t"><number>x</number><number>y</number><number>1</number></tally></setup><p>$t | $t.categories[1] $t.categories[2]</p>
-expect: { shows: "1, 2 | 1 NaN" }
-expectedFailures:
-    js:
-        ref: "#4341"
-        reason: "the numbers with no value are left out: 1 | 1 \uff3f"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4342"
-        reason: "the numbers with no value are left out: 1 | 1 \uff3f"
-        fails:
-            - "after the load: shows"
+name: a number with no value is NaN, which equals nothing, another NaN included, so it is no category and isn't counted
+doenetML: <setup><tally name="t"><number>x</number><number>y</number><number>1</number></tally></setup><p>$t | $t.categories</p>
+expect: { shows: "1 | 1" }
 ```
 
 ```yaml case
@@ -174,7 +164,8 @@ steps:
 **Statement.** With `categories`, the tally gives, for each category in the order written, how many
 items are equal to it, `0` for one no item equals. A category named twice is counted in each of its
 places, the same, and is a warning at the tally. An item equal to no category isn't counted, and
-is an info at the tally (DIAGNOSTICS-2.2). `categories=""`, an empty list, could only give an
+is an info at the tally (DIAGNOSTICS-2.2): `NaN` is equal to no category, a category `NaN` included
+(LISTS-2.5). `categories=""`, an empty list, could only give an
 empty tally, so it is an invalid value: an error at the attribute, and the tally counts as if
 `categories` weren't written, with an error box after it (DIAGNOSTICS-2.8). The categories are read
 as the items' type:
@@ -247,22 +238,25 @@ expectedFailures:
 
 ```yaml case
 principle: LISTS-2.5
-name: a category NaN counts the numbers with no value
+name: a category NaN counts no number with no value, which equals nothing, with an info; with type text, the number is the text NaN, which it counts
 doenetML: <p><tally categories="NaN 1"><number>x</number><number>1</number></tally> <tally type="text" categories="NaN 1"><number>x</number><number>1</number></tally></p>
-expect: { shows: "1, 1 1, 1" }
+expect:
+    shows: "0, 1 1, 1"
+    diagnostics:
+        - { level: info, marks: <tally categories="NaN 1"><number>x</number><number>1</number></tally> }
 expectedFailures:
     js:
         ref: "#4341"
-        reason: "the number with no value matches no category: 0, 1, with info i0050"
+        reason: "with type text, the number with no value isn't counted as the text NaN: 0, 1, with info i0050"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected info doenet-i0050 at "<tally categories=\"NaN 1\"><number>x</number><number>1</number></tally>"'
             - 'after the load: unexpected info doenet-i0050 at "<tally type=\"text\" categories=\"NaN 1\"><number>x</number><number>1</number></tally>"'
     cells:
-        ref: "#4342"
-        reason: "the number with no value matches no category: 0, 1"
+        ref: "#4342, #4180"
+        reason: "with type text, the number with no value isn't counted as the text NaN: 0, 1; no info for the item no category counts"
         fails:
             - "after the load: shows"
+            - 'after the load: no info at "<tally categories=\"NaN 1\"><number>x</number><number>1</number></tally>"'
 ```
 
 ```yaml case

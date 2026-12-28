@@ -5504,11 +5504,13 @@ expect:
   declare is the same.
 - **An attribute value the DoenetML shows is invalid** (a keyword the attribute doesn't take, text
   where it reads a number or a boolean) is an error at the attribute, the same as an attribute the
-  tag doesn't have: the tag is made as if it weren't written, and an error box follows it.
+  tag doesn't have: the tag is made as if it weren't written, and an error box follows it. One bad
+  entry of a list attribute is an error at the attribute too; what the tag makes of the list is
+  stated with the tag (ATTRIBUTES-1.1).
 - **An attribute that takes one value, written empty**, is read as not written, with a warning at
   it (#3250). One that reads a number is written empty when it holds only spaces, as spaces around a
   number don't count (ATTRIBUTES-1.1); so is a boolean one, such as `isResponse=" "` (decided on
-  #3250).
+  #3250). One written with no value isn't empty: it is `="true"` (ATTRIBUTES-1.1).
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a

@@ -4969,6 +4969,9 @@ value conversion is checked as values change, and while it fails the tag is miss
   mix is (VALUES-1.4);
 - **an `<angle>`** is a math: read as math's pairs allow, and made only from a math, number or text
   (a text as math); from a math that is not a measure it is missing;
+- **a `<polygon>` from the other kinds of polygon,** a `<rectangle>`, a `<triangle>` or a
+  `<regularPolygon>`, with its vertices; in that direction only, so a rectangle, a triangle or a
+  regular polygon made from a `<polygon>`, or from one another, is an error;
 - **from a composite the DoenetML guarantees stands for one component, of one type:** a
   `<conditionalContent>` each of whose cases and `<else>` holds at most one, all of one type; a
   selection with `numToSelect` left out or written `1`; a `<group>`, `<sort>` or `<shuffle>` holding
@@ -5033,6 +5036,8 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<setup><line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/></setup><intersection name="i">$l1 $l2</intersection><point extend="$i"/>` | shows `(0.5, 0.5)`, then an error box; an error at the `<point>` |
 | `<setup><line name="l" through="(0,0) (1,1)"/></setup><p><text>$l</text></p>` | shows `＿`, with a warning at `$l` (today `w0203`) |
 | `<setup><line name="l" through="(0,0) (1,1)"/></setup><number extend="$l"/>` | shows an error box; an error at the `<number>` |
+| `<graph><rectangle name="r" vertices="(0,0) (2,3)"/><polygon name="p" extend="$r"/></graph>` | a polygon with the rectangle's vertices, (0, 0), (2, 0), (2, 3), (0, 3) |
+| `<graph><polygon name="p" vertices="(0,0) (2,0) (2,3) (0,3)"/><rectangle extend="$p"/></graph>` | the graph is drawn with the polygon, then an error box; an error at the `<rectangle>` |
 | `<point name="P">(1,2)</point><angle extend="$P"/>` | shows `(1, 2)`, then an error box; an error at the `<angle>` |
 | `<math name="m">x</math><label extend="$m"/>` | shows `x`, then an error box; an error at the `<label>` |
 | `<math name="m">x</math><group extend="$m"/>` | shows `x`, then an error box; an error at the `<group>` |
@@ -5066,7 +5071,10 @@ integer), #4511 (the cells core refuses a math from a function, and a math or a 
 #4522 (the JavaScript core makes a number from a list of one entry),
 #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's categories shows a
 tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>` with no `<else>`),
-#4654 (the cells core refuses an atom or an ion in a `<math>`, and a `<math>` made from one).
+#4654 (the cells core refuses an atom or an ion in a `<math>`, and a `<math>` made from one),
+#5108 (the JavaScript core makes a polygon from a rectangle, a triangle or a regular
+polygon with no vertices, and a warning), #5109 (the cells core refuses a polygon made
+from a rectangle or a triangle).
 
 **Cases.**
 
@@ -8284,6 +8292,128 @@ expectedFailures:
         fails:
             - 'after the load: no error at "<repeat extend=\"$l[2]\"/>"'
             - 'after the load: unexpected error doenet-w0180 at "$l[2]"'
+```
+
+```yaml case
+name: a polygon made from a rectangle, a triangle or a regular polygon has its vertices, and a whole drag moves its source
+doenetML: |
+    <graph>
+      <rectangle name="r" vertices="(0,0) (2,3)"/>
+      <polygon name="pr" extend="$r"/>
+      <triangle name="t" vertices="(5,0) (9,0) (5,3)"/>
+      <polygon name="pt" extend="$t"/>
+      <regularPolygon name="rp" numVertices="4" center="(0,7)" circumRadius="1"/>
+      <polygon name="pp" extend="$rp"/>
+    </graph>
+expect:
+    renders:
+        pr: { vertices: [[0, 0], [2, 0], [2, 3], [0, 3]] }
+        pt: { vertices: [[5, 0], [9, 0], [5, 3]] }
+        pp: { vertices: [[1, 7], [0, 8], [-1, 7], [0, 6]] }
+steps:
+    - do: drag
+      name: pr
+      to: [[1, 1], [3, 1], [3, 4], [1, 4]]
+      expect:
+          renders:
+              r: { vertices: [[1, 1], [3, 1], [3, 4], [1, 4]] }
+              pr: { vertices: [[1, 1], [3, 1], [3, 4], [1, 4]] }
+    - do: drag
+      name: pp
+      to: [[2, 6], [1, 7], [0, 6], [1, 5]]
+      expect:
+          renders:
+              rp: { vertices: [[2, 6], [1, 7], [0, 6], [1, 5]] }
+    - do: reload
+      expect:
+          renders:
+              r: { vertices: [[1, 1], [3, 1], [3, 4], [1, 4]] }
+              pp: { vertices: [[2, 6], [1, 7], [0, 6], [1, 5]] }
+expectedFailures:
+    js:
+        ref: "#5108"
+        reason: "a polygon made from a rectangle, a triangle or a regular polygon has no vertices, with a warning about its children"
+        fails:
+            - "after the load: renders"
+            - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pr\" extend=\"$r\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pt\" extend=\"$t\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pp\" extend=\"$rp\"/>"'
+            - "after step 1 (drag): renders"
+            - 'after step 1 (drag): unexpected warning doenet-w0107 at "<polygon name=\"pr\" extend=\"$r\"/>"'
+            - 'after step 1 (drag): unexpected warning doenet-w0107 at "<polygon name=\"pt\" extend=\"$t\"/>"'
+            - 'after step 1 (drag): unexpected warning doenet-w0107 at "<polygon name=\"pp\" extend=\"$rp\"/>"'
+            - "after step 2 (drag): renders"
+            - 'after step 2 (drag): unexpected warning doenet-w0107 at "<polygon name=\"pr\" extend=\"$r\"/>"'
+            - 'after step 2 (drag): unexpected warning doenet-w0107 at "<polygon name=\"pt\" extend=\"$t\"/>"'
+            - 'after step 2 (drag): unexpected warning doenet-w0107 at "<polygon name=\"pp\" extend=\"$rp\"/>"'
+            - "after step 3 (reload): renders"
+            - 'after step 3 (reload): unexpected warning doenet-w0107 at "<polygon name=\"pr\" extend=\"$r\"/>"'
+            - 'after step 3 (reload): unexpected warning doenet-w0107 at "<polygon name=\"pt\" extend=\"$t\"/>"'
+            - 'after step 3 (reload): unexpected warning doenet-w0107 at "<polygon name=\"pp\" extend=\"$rp\"/>"'
+    cells:
+        ref: "#5109"
+        reason: "a polygon made from a rectangle or a triangle is refused, an error at the polygon"
+        fails:
+            - "after the load: renders"
+            - 'after the load: unexpected error doenet-e0065 at "<polygon name=\"pr\" extend=\"$r\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<polygon name=\"pt\" extend=\"$t\"/>"'
+            - "after step 1 (drag): Error: no drag for a <_error>"
+```
+
+```yaml case
+name: a vertex of a polygon made from a triangle drags the triangle's vertex
+doenetML: |
+    <graph>
+      <triangle name="t" vertices="(0,0) (4,0) (0,3)"/>
+      <polygon name="pt" extend="$t"/>
+    </graph>
+expect:
+    renders:
+        pt: { vertices: [[0, 0], [4, 0], [0, 3]] }
+steps:
+    - do: drag
+      name: pt
+      part: 2
+      to: [5, 1]
+      expect:
+          renders:
+              t: { vertices: [[0, 0], [5, 1], [0, 3]] }
+              pt: { vertices: [[0, 0], [5, 1], [0, 3]] }
+expectedFailures:
+    js:
+        ref: "#5108"
+        reason: "a polygon made from a rectangle, a triangle or a regular polygon has no vertices, with a warning about its children"
+        fails:
+            - "after the load: renders"
+            - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pt\" extend=\"$t\"/>"'
+            - "after step 1 (drag): renders"
+            - 'after step 1 (drag): unexpected warning doenet-w0107 at "<polygon name=\"pt\" extend=\"$t\"/>"'
+    cells:
+        ref: "#5109"
+        reason: "a polygon made from a rectangle or a triangle is refused, an error at the polygon"
+        fails:
+            - "after the load: renders"
+            - 'after the load: unexpected error doenet-e0065 at "<polygon name=\"pt\" extend=\"$t\"/>"'
+            - "after step 1 (drag): Error: a <_error> has no part 2 to drag"
+```
+
+```yaml case
+name: a rectangle, a triangle or a regular polygon made from a polygon is an error at the tag
+doenetML: |
+    <graph name="g">
+      <polygon name="p" vertices="(0,0) (2,0) (2,3) (0,3)"/>
+      <rectangle extend="$p"/>
+      <triangle extend="$p"/>
+      <regularPolygon extend="$p"/>
+    </graph>
+    <graph><rectangle name="r"/><triangle extend="$r"/></graph>
+expect:
+    shows: "[graph: polygon]⟦⟧⟦⟧⟦⟧ [graph: rectangle]⟦⟧"
+    diagnostics:
+        - { level: error, marks: '<rectangle extend="$p"/>' }
+        - { level: error, marks: '<triangle extend="$p"/>' }
+        - { level: error, marks: '<regularPolygon extend="$p"/>' }
+        - { level: error, marks: '<triangle extend="$r"/>' }
 ```
 
 ```yaml case

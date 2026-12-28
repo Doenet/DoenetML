@@ -248,7 +248,8 @@ number gives a number (`$$f(2)` of `x^2+1` is `5`), a symbol a formula in it (`$
 `z^2+1`), and a function whose formula is a tuple gives a tuple. It is that value wherever it is
 written, in a paragraph, in a `<number>`, in a `<math>`. An argument that is a reference is
 computed again when it changes (VALUES-1.1). More arguments than the function has inputs is a
-blank, with a warning at the evaluation (LISTS-1.7).
+blank, with a warning at the evaluation (LISTS-1.7). `$$f` with no arguments after it evaluates
+nothing: it is an error, not `$f` (NAMES-1.3).
 
 ```yaml case
 name: a number, a symbol and an expression as the argument
@@ -853,6 +854,13 @@ expect:
 - **A numerical function (`symbolic="false"`) at a number outside its domain**: not stated (open:
   needs a decision).
 - **An evaluation with no argument, `$$f()`**: not stated (open: needs a decision).
+- **Where the error of `$$s` in `copy` or `extend` is marked** (`s` not a function being
+  evaluated): it is an error (NAMES-1.3), but whether it is marked at the tag or at the attribute
+  is not stated (open: needs a decision). In
+  `<math name="s">x+1</math><p><math copy="$$s"/></p><p><math extend="$$s"/></p>` the JavaScript
+  core reads each as `$s`, with no diagnostic; the cells core gives an error at the tag for the
+  `copy` and at the attribute for the `extend`. `$$s` written in content is an error at the
+  reference (NAMES-1.3).
 - **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
 - **Dragging a function's curve**: not stated.
 - **A function interpolated through two points with the same `x`** (`through="(3,4) (3,5)"`):

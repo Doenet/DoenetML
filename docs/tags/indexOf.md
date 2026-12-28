@@ -9,7 +9,7 @@ What it shares with the other list operators is the principles':
 - **A target that isn't among the items** gives `0` (LISTS-2.12).
 - **Its items** are found as a `<list>`'s are, with one type decided at load, and compare as
   LISTS-2.5 says: by value where both have one (`1/2` equals `0.5`), else by their text; a blank
-  equals nothing. Plain text is maths, as its target is, unless `type` says otherwise (TYPES-2.6),
+  equals nothing, and so does `NaN`, another `NaN` included. Plain text is maths, as its target is, unless `type` says otherwise (TYPES-2.6),
   and a `type` written converts an item of another value type, as on a `<list>` (LISTS-2.5).
   A `<group>` of several components is one item, which can't be compared: an error at the indexOf
   (LISTS-2.5).
@@ -27,11 +27,26 @@ and the target are texts, equal only when they are the same text, case included;
 `type="boolean"`, booleans. Its items are
 the values written, text beside a component included, and the values a list or repeat among them
 makes (LISTS-2.5).
+A target that is `NaN`, a number with no value, equals nothing, an item that is `NaN` included, so
+it gives `0` (LISTS-2.5, decided on #3250).
 
 ```yaml case
 name: the first position of an equal item, counted from 1
 doenetML: <p><indexOf target="3">1 3 5 3</indexOf> <indexOf target="1/2">0.5 1</indexOf> <indexOf target="b">a b c</indexOf></p>
 expect: { shows: "2 1 2" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a NaN target equals no item, an item that is NaN included, so it gives 0
+doenetML: <setup><number name="n">x</number></setup><p name="p"><indexOf target="$n">$n y</indexOf> <indexOf target="$n">1 $n</indexOf></p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+expectedFailures:
+    cells:
+        ref: "#4342"
+        reason: "a NaN target is found where it is the first item: 1 0"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -229,6 +244,8 @@ expectedFailures:
 ### indexOf.no-target: with no `target`, it gives 0, with a warning
 
 **Statement.** An indexOf with no `target` written has nothing to look for: it gives `0`, a warning at the indexOf.
+A `target` written with no value isn't this: it is `target="true"` (ATTRIBUTES-1.1), looked for as
+any target is, so among numbers it gives `0`, with no diagnostic.
 
 ```yaml case
 name: no target is a warning, and gives 0
@@ -237,4 +254,25 @@ expect:
     shows: "0"
     diagnostics:
         - { level: warning, marks: <indexOf>1 3 5</indexOf> }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.1
+name: a target written with no value is the target true, looked for as any target, so among numbers 0
+doenetML: |
+    <list type="number" name="l">100 300</list>
+    <p name="p"><indexOf name="io" target>$l</indexOf></p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+expectedFailures:
+    js:
+        ref: "#5065"
+        reason: "an error at the whole tag, an error box in place of the indexOf"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0072 at "<indexOf name=\"io\" target>$l</indexOf>"'
+    cells:
+        ref: "#5065"
+        reason: "read as written empty: an empty list of positions"
+        fails:
+            - "after the load: p shows"
 ```
