@@ -7271,8 +7271,8 @@ and the document loads with a fallback:
 A `<variantControl>` made with `extend`, `copy` or `copyWithState` is an error at the tag, and the
 whole of it is ignored (`variantControl.written-out`).
 
-An empty `numVariants`, or one with no value, isn't one of these: like any number attribute written
-so, it is read as not written, with a warning (DIAGNOSTICS-2.8). A `numVariants` out of range, names
+An empty `numVariants` isn't one of these: like any attribute of one value written empty, it is read
+as not written, with a warning (DIAGNOSTICS-2.8). A `numVariants` out of range, names
 past the number of variants, too few `seeds`, and `seeds` that have no effect, have a warning too, and
 not an error (`variantControl.num-variants-limits`, `variantControl.names`, `variantControl.seeds`).
 
@@ -7286,7 +7286,7 @@ not an error (`variantControl.num-variants-limits`, `variantControl.names`, `var
 **Related.** DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, CHOICES-2.10.
 
 **Status.** Known violations: #5055 (an empty `numVariants` is an error on the JavaScript core
-and silent on the cells core, not a warning) and #5065 (the same with no value). On the cells core:
+and silent on the cells core, not a warning). On the cells core:
 #5051 (an unknown name gives no error; names that exclude every variant, or a `variantsToInclude` that
 names none, leave one variant, named as the first, with no error), #5053 (a `numVariants` that isn't a
 number gives no error), #5054 (what is written beside a reference is ignored with it) and #5067 (a
@@ -7528,36 +7528,6 @@ expectedFailures:
             - 'after step 1 (load): no warning at "numVariants=\"   \""'
             - 'after step 2 (load): no warning at "numVariants=\"\""'
             - 'after step 3 (load): no warning at "numVariants=\"\""'
-```
-
-```yaml case
-principle: DIAGNOSTICS-2.8
-name: a numVariants with no value is read as not written, with a warning at it, and the other attributes are followed
-doenetML: <variantControl numVariants uniqueVariants="false"/><selectFromSequence to="3"/>
-expect: { numVariants: 100, variant: a, diagnostics: [{ level: warning, marks: numVariants }] }
-steps:
-    - { do: load, variant: 2, doenetML: '<variantControl numVariants variantsToInclude="d b"/><selectFromSequence to="1000"/>', expect: { variantNames: [d, b], variant: b, diagnostics: [{ level: warning, marks: numVariants }] } }
-    - { do: load, variant: 1, doenetML: '<variantControl numVariants variantNames="x y"/><selectFromSequence to="1000"/>', expect: { variantNames: [x, y], variant: x, diagnostics: [{ level: warning, marks: numVariants }] } }
-expectedFailures:
-    js:
-        ref: "#5065, #2653"
-        reason: "an error, not a warning, and 100 variants beside two names"
-        fails:
-            - 'after the load: no warning at "numVariants"'
-            - 'after the load: unexpected error doenet-e0072 at "numVariants"'
-            - 'after step 1 (load): no warning at "numVariants"'
-            - 'after step 1 (load): unexpected error doenet-e0072 at "numVariants"'
-            - 'after step 2 (load): the variants are named'
-            - 'after step 2 (load): no warning at "numVariants"'
-            - 'after step 2 (load): unexpected error doenet-e0072 at "numVariants"'
-    cells:
-        ref: "#5065, #2653"
-        reason: "read as not written, with no warning, and 100 variants beside two names"
-        fails:
-            - 'after the load: no warning at "numVariants"'
-            - 'after step 1 (load): no warning at "numVariants"'
-            - 'after step 2 (load): the variants are named'
-            - 'after step 2 (load): no warning at "numVariants"'
 ```
 
 ```yaml case

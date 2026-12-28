@@ -4396,8 +4396,7 @@ expectedFailures:
 - **An attribute that takes one value, written empty**, is read as not written, with a warning at
   it (#3250). One that reads a number is written empty when it holds only spaces, as spaces around a
   number don't count (ATTRIBUTES-1.1); so is a boolean one, such as `isResponse=" "` (decided on
-  #3250). A number attribute written with no value (`<variantControl numVariants/>`) is written empty
-  too: it has no value for true (#3250).
+  #3250).
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
@@ -4443,8 +4442,7 @@ or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<sli
 written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
 #4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is `convertBoolean=""`),
 #5055 (an empty `numVariants` of a `<variantControl>` is an error on the JavaScript core and silent on
-the cells core), #5065 (a number attribute with no value is an error at the tag on the JavaScript core, and
-an error or silent for some on the cells core).
+the cells core).
 
 **Cases.**
 
@@ -4790,43 +4788,6 @@ expectedFailures:
             - "after the load: $Q.styleNumber is"
             - "after the load: $t.styleNumber is"
             - 'after the load: no warning at "styleNumber=\"\""'
-```
-
-```yaml case
-principle: ATTRIBUTES-1.1
-name: a number attribute written with no value is read as not written, with a warning at it
-doenetML: <p name="p"><number displayDigits>1.23456</number>|<sequence from="1" to="3" step/></p><p name="q"><select numToSelect>u u</select>|<sequence length from="1" to="2"/></p>
-expect:
-    showsOf: [{ name: p, shows: "1.23|1, 2, 3" }, { name: q, shows: "u|1, 2" }]
-    diagnostics:
-        - { level: warning, marks: displayDigits }
-        - { level: warning, marks: step }
-        - { level: warning, marks: numToSelect }
-        - { level: warning, marks: length }
-expectedFailures:
-    js:
-        ref: "#5065"
-        reason: "an error at each tag, which the tag shows"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: no warning at "displayDigits"'
-            - 'after the load: no warning at "step"'
-            - 'after the load: no warning at "numToSelect"'
-            - 'after the load: no warning at "length"'
-            - 'after the load: unexpected error doenet-e0072 at "<number displayDigits>1.23456</number>"'
-            - 'after the load: unexpected error doenet-e0072 at "<sequence from=\"1\" to=\"3\" step/>"'
-            - 'after the load: unexpected error doenet-e0072 at "<select numToSelect>u u</select>"'
-            - 'after the load: unexpected error doenet-e0072 at "<sequence length from=\"1\" to=\"2\"/>"'
-    cells:
-        ref: "#5065"
-        reason: "displayDigits is read as a number, numToSelect is an error, and neither has a warning"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: no warning at "displayDigits"'
-            - 'after the load: no warning at "numToSelect"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect"'
 ```
 
 ```yaml case

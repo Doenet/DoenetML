@@ -27,8 +27,7 @@ attribute's type:
   `extend="$t"`;
 - a list attribute is a list of its type: `xs="1 2"` on a `<point>` is two maths;
 - a keyword is read without case: `simplify="FULL"` and `hide="TRUE"` work;
-- an attribute written with no value is its value for true: `simplify` is `full`, `hide` hides. One that
-  reads a number has none, so it is read as not written, with a warning (DIAGNOSTICS-2.8).
+- an attribute written with no value is its value for true: `simplify` is `full`, `hide` hides.
 
 Text that isn't a value of the attribute's type (a keyword the attribute doesn't take, a word
 where it reads a number) is an error at the attribute, and the tag is made as if the attribute

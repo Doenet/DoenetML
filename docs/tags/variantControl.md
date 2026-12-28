@@ -16,8 +16,8 @@ A `<variantControl>` shows nothing. What a variant is, and what holds with or wi
   the document's (CHOICES-2.11);
 - an attribute that can't be followed (a reference, an empty `variantsToInclude`, a name written twice,
   a name that no variant has, names that exclude every variant) is an error at it, and the document
-  loads (CHOICES-2.9), and a `numVariants` written empty or with no value is read as not written, with a
-  warning (DIAGNOSTICS-2.8);
+  loads (CHOICES-2.9), and an empty `numVariants` is read as not written, with a warning
+  (DIAGNOSTICS-2.8);
 - how a list of names is split: LISTS-1.6. Which option a variant's name picks:
   `select.option-select-for-variants`.
 
