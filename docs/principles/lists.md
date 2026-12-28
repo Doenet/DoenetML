@@ -7775,13 +7775,6 @@ expect:
         - { level: error, marks: <sort>$ec<p>b</p><p>a</p></sort>, code: doenet-e0080 }
         - { level: error, marks: for="$ec 1", code: doenet-e0081 }
         - { level: error, marks: for="$e 1", code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#4698"
-        reason: "a sort holding an empty list of content is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s2\" sortByProp=\"text\">$ec</sort>"'
 ```
 
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`

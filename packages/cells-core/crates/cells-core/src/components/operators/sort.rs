@@ -527,10 +527,21 @@ pub(crate) fn none_past_cap(wiring: &mut ElemWiring, live: Port, values: Vec<Wir
 /// for its planner.
 pub(crate) fn wire_order(
     ctx: &mut PlanCtx<'_, '_>,
-    how: How,
+    mut how: How,
     out: Out,
 ) -> Result<(ElemWiring, Wire)> {
     let ty = ctx.component_type();
+    // What holds only lists of components that hold none has nothing to
+    // compare (LISTS-2.5, #4698); beside other items, such a list is
+    // checked as they are.
+    if !how.children.is_empty()
+        && how.children.iter().all(|piece| match piece {
+            ListPiece::Reference(p) => ctx.item_refs(*p).is_some_and(|items| items.is_empty()),
+            _ => false,
+        })
+    {
+        how.children.clear();
+    }
     let by_component = how.sortByComponent;
     let by_tail = how
         .sortVectorsBy
