@@ -4494,18 +4494,6 @@ steps:
       expect:
           renders:
               P7: { coords: [7, 8] }
-expectedFailures:
-    cells:
-        ref: "#4848"
-        reason: "fixed=\"false\" is ignored: the numbers take no drag"
-        fails:
-            - 'after step 1 (drag): renders P1: coords is'
-            - 'after step 2 (drag): renders P2: coords is'
-            - 'after step 3 (drag): renders P3: coords is'
-            - 'after step 4 (drag): renders P4: coords is'
-            - 'after step 5 (drag): renders P5: coords is'
-            - 'after step 6 (drag): renders P6: coords is'
-            - 'after step 7 (drag): renders P7: coords is'
 ```
 
 ```yaml case
@@ -4600,12 +4588,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(1, 1) (7, 2) (1, 3)" }
-expectedFailures:
-    cells:
-        ref: "#4848"
-        reason: "fixed=\"false\" is ignored: the number takes no drag"
-        fails:
-            - 'after step 1 (drag): p shows'
 ```
 
 ```yaml case

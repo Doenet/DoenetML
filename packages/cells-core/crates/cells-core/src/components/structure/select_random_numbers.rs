@@ -795,6 +795,18 @@ fn moments(wiring: &mut ElemWiring, dist: Dist, inputs: Vec<Port>) -> [Port; 3] 
     [ports[0], ports[1], ports[2]]
 }
 
+/// With `fixed` written (`fixed="false"`, `fixed="$f"`), each number a
+/// sampler draws takes a write, which its hold decides, as a
+/// `<selectFromSequence>`'s does (INHERITANCE-2.3, #3892, #4848).
+pub(crate) fn written_over_if_fixed(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) {
+    if ctx.fixed_written() {
+        wiring.written_over_entries(Leaf::Given(
+            crate::compile::api::NO_VALUE,
+            crate::dast::StrId::NONE,
+        ));
+    }
+}
+
 /// A random-number sampler's planner after its count `n`: its record's
 /// parameters ([`RandomParams`]), every one deciding its draw with the
 /// count attribute `$count`, planned by [`plan_random`], and its table's
@@ -862,6 +874,7 @@ macro_rules! plan_random_sampler {
             live: $live,
         };
         let (mut wiring, p) = plan_random($ctx, $n, params)?;
+        $crate::components::structure::select_random_numbers::written_over_if_fixed($ctx, &mut wiring);
         let [means, standard_deviations, variances, weights] =
             $crate::components::structure::distributions::mixture_lists($ctx, &mut wiring, written);
         wiring.set_planned(Planned {
