@@ -305,3 +305,461 @@ conditional case shown (shared with cluster 1). **Estimate:** M (sort over shape
 plus M (a bare reference to a composite gives its components), and S each for an
 atom's symbol and a cell's text.
 
+
+## 6. `fixed` doesn't flow through derived values (16 markers)
+
+**Symptom.** Either the drag or the typing does nothing, or there is an unexpected
+`cells-request-lands-nowhere`.
+
+- `fixed="false"` on a repeat, a chooser (selectRandomNumbers, selectFromSequence),
+  a sequence or a group around them is ignored, so the value takes no change
+  (#4848, #4847, #4999/#3803).
+- A tag made from an entry of a list, a collect or a sort isn't fixed, or fixed in
+  place, as its source is (#3844, 8 markers in lists.md).
+
+**Mechanism.** Whether something is fixed is decided at compile from what is
+written: `compile/stages/plan/ctx.rs` `fixed_written` and `target_writes_false`
+(~4105), and `compile/stages/plan/lists.rs` `fixed_target`/`fixed_target_in` (~640),
+which read `attr_peek(n, "fixed")` along the extend chain.
+
+What is derived from a value or an entry (an iteration's value, a pick, a sorted
+entry) has no inherited `fixed` cell for its source to give it. So a derived
+value is either always constant (picks, iteration values) or always writable
+(entries).
+
+The fix has two parts. First, give derived values their source's (or the
+container's) fixed as a value, the way PROPERTIES/INHERITANCE describe. Second,
+let a `fixed="false"` written on a repeat or a chooser make its values writable,
+with an inverse into the chooser's essential value. The essential value already
+exists for a reload.
+
+- `principles/inheritance.md#a repeat's index takes a drag with fixed="false", and its value only where its for does` (#4847)
+- `principles/inheritance.md#fixed="false" on what a repeatForSequence repeats doesn't unfix its value` (#5164)
+- `principles/inheritance.md#the numbers a selectRandomNumbers, sampleRandomNumbers, selectPrimeNumbers or samplePrimeNumbers picks take a drag with fixed="false"` (#4848)
+- `principles/inheritance.md#a sampler with fixed="false" in each iteration of a repeat takes a drag there alone` (#4848)
+- `principles/inheritance.md#an extend of a sequence's entry or a repeat's value is fixed, a copy of it or of that extend isn't, nor an extend of an entry of a sequence written fixed="false"` (#4999, #3803)
+- `principles/inheritance.md#a copy of a component made from an entry takes what is written on the entry's source` (#3844)
+- `principles/inheritance.md#a copy of an entry of a list of points, or of one reached through another list, takes what is written on the entry's source` (#3844)
+- `principles/interaction.md#a math that adds a repeat's value to another number takes what is typed only where the value is fixed` (#5164)
+- `principles/lists.md#a boolean made from an entry of a list, a collect, a sort or a list of a list is fixed as the entry's source is, one made by copy not by the group its list sits in` (#3844, #4995)
+- `principles/lists.md#the true entry of a shuffle of a list of booleans, the one written fixed, is the one that's fixed` (#3844)
+- `principles/lists.md#a math made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
+- `principles/lists.md#a number made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
+- `principles/lists.md#a text made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
+- `principles/lists.md#a boolean made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
+- `principles/lists.md#an entry of a list or a sort of another list's entries follows its source's fixed, and which entry an index picks` (#3844)
+- `principles/lists.md#a math made from an entry of a list that is a coordinate, a sequence's entry or an entry of a fixed list is fixed, or fixed in place, as that is, in a sort of the list or beside a value too` (#3844)
+
+**Touches:** `compile/stages/plan/ctx.rs`, `compile/stages/plan/lists.rs`, the
+chooser components (`components/structure/select_*.rs`, `sample_*.rs`,
+`repeat_for*.rs`), and `tick/invert` for the new inverses. **Estimate:** M (fixed of
+an entry from its source) plus M (a chooser's or a repeat's values unfixed).
+
+## 7. Variant counting stops or overcounts (15 markers)
+
+**Symptom.** The document has 100 variants where the spec counts 3 or 6, a later
+variant repeats an earlier one, or the wrong variant is loaded. Examples:
+
+- a selection of nothing stops the count (#5049, 7 markers)
+- a selection of primes isn't counted (#2942)
+- numVariants that is empty or not a number gets no diagnostic (#5053, #5055,
+  #5065)
+- a shuffle of items written as text isn't counted (#5068)
+- one error per selection, at the whole tag (#3896)
+- over 70% left out is an error (#4636)
+
+**Mechanism.** `compile/variants.rs` `analyze` / `gather` count each variant
+component's unique variants from literal attributes. A component it can't count
+(a `Stop`, `is_variant_stop`) makes the whole document "draws independently"
+(`MAX_UNIQUE`, 100 variants). The spec counts these exactly:
+
+- a selection of nothing is 1;
+- a selection of primes is C(primes in range, k);
+- an item written as text is one item to a shuffle.
+
+So each gap is a missing case in the per-type count, plus a few of the control
+diagnostics (`control_diagnostics`, `limit_diagnostics`).
+
+- `principles/choices.md#each parameter of a selection that reads an input is an error, at that parameter` (#3896)
+- `principles/choices.md#a selection finds its one valid combination, though most combinations are left out` (#4636)
+- `principles/choices.md#a numVariants that is empty or only spaces is read as not written, with a warning at it, and the other attributes are followed` (#5055)
+- `principles/choices.md#a numVariants that is no number is an error at it, and the other attributes are followed` (#5053)
+- `principles/choices.md#the orders of a shuffle, of a pretzel's problems, of a matching's items and of a card sort's cards are counted` (#5068)
+- `principles/choices.md#several primes are counted in every order, each prime once` (#2942)
+- `principles/choices.md#a select with numToSelect 0 adds no variants, whatever its options hold` (#5049)
+- `principles/choices.md#a selectFromSequence with numToSelect 0 and an empty range adds no variants` (#5049)
+- `principles/choices.md#an extend of a select with numToSelect 0, a reference to it and an extend of a group holding one add no variants` (#5049)
+- `principles/choices.md#a selection with numToSelect 0 adds no variants, and has no info, though it has a weight or reads a reference` (#5049)
+- `principles/choices.md#a selection from a sequence or of primes with numToSelect 0 adds no variants where withReplacement reads a boolean that cannot change` (#3004, #5049)
+- `principles/choices.md#a selectPrimeNumbers with numToSelect 0 adds no variants, whatever its range` (#2942, #5049)
+- `principles/choices.md#a selection with a numToSelect below 0 adds no variants` (#3921, #5049)
+- `principles/choices.md#a selectRandomNumbers of nothing, or in error, adds no variants` (#5061)
+- `principles/choices.md#a selection in error from a coprime that no two of its values can meet adds no variants` (#5060)
+
+**Touches:** `compile/variants.rs` only (the per-type count in `gather`/`product`, and
+`control_diagnostics`). **Estimate:** S–M. It is self-contained, so it is a good
+first cluster for a new stream.
+
+## 8. Module attributes and lists given to a copyWithState of a module (10 markers)
+
+**Symptom.** The cases expect a warning when a module attribute written on a
+copyWithState reaches a select (because the copy keeps its picks), and the core
+gives none (#4941, 5 markers). Other symptoms:
+
+- an attribute reaching an index into a list is taken for a list a reader can
+  change, `doenet-e0070` (#4945)
+- a list given as what a selection excludes fails with "prop 'args' … expects 1
+  cell(s) but the reference supplies 32" (#4944)
+- a copy of a select in a repeat is refused inside a copy of what holds the
+  repeat (#4950)
+
+**Mechanism.** A copyWithState keeps the picks it copies (COPIES-1.1). The
+outline treats a module attribute on it as rewiring the select, not as
+something that "does nothing here, with a warning" (w0186 is given for choices
+but not for selects). Separately, an attribute's list value is not reshaped to
+the exclude list, which is cluster 4's cell-count check again.
+
+- `principles/copies.md#a copy of a copyWithState of a module, or of an extend of one, chooses again by the attribute written on it, while a copyWithState or an extend of either keeps the source's choices, through a reload` (#4941)
+- `principles/copies.md#numToSelect and withReplacement are an error on a copyWithState of a select, the source's own number and a reference too, and none on a copy` (#4941)
+- `principles/copies.md#a module attribute written on a copyWithState and reaching a choice inside, directly, through a number or as a range, is a warning and takes the written value while the choice stays; a copy chooses again, through a reload` (#4941)
+- `principles/copies.md#a module attribute written on a copyWithState and reaching a choice inside through an index is a warning, and the choice stays; a copy chooses again, through a reload` (#4945)
+- `principles/copies.md#a list of numbers or maths given to a copyWithState of a module, and reaching what a choice of numbers inside leaves out, is a warning, and the choice stays, through a reload` (#4944)
+- `principles/copies.md#a list given to a copyWithState of a module, and reaching what a choice of letters or maths inside leaves out, is a warning, and the choice stays, an entry holding a space too, through a reload` (#4944)
+- `principles/copies.md#a module attribute written on a copyWithState and reaching a select in a repeat inside is a warning, and each iteration's choice stays; a copy chooses again, through a reload` (#4941)
+- `principles/copies.md#a module attribute written on a copyWithState and reaching a copy of a select in a repeat inside is a warning, and each iteration's choice stays; a copy chooses again, through a reload` (#4950, #4941)
+- `principles/copies.md#a list of texts given to a copyWithState of a module, and reaching what a choice in a repeat inside leaves out, is a warning, and each iteration's choice stays, through a reload` (#4944)
+- `principles/copies.md#a copyWithState of a module holding a copy of a select whose count the module's attribute gives keeps its picks, with a warning, and a copy of it picks again, through a reload` (#4941)
+
+**Touches:** `compile/stages/outline/copies.rs` and `compile/stages/outline/choice.rs`
+(module attributes on a copyWithState, w0186), `compile/stages/plan/remap.rs` (a
+clone's references into a module), and the exclude reading in
+`components/structure/select_*.rs`. **Estimate:** M.
+
+## 9. A drag or a typed value that should invert through an entry or a derived shape (19 markers)
+
+**Symptom.** Nothing moves. Examples:
+
+- the tail or head of a vector that is a list entry over a value never takes a
+  change (#4850, #4856, 9 markers)
+- a rectangle with a center, a circle through two points, or a non-rigid
+  rectangle doesn't move (#4845)
+- a shape reading a math written as a fraction or a LaTeX tuple doesn't move
+  (#4844)
+- a vertex at `x = 1/3 + 0y` has no x (#4846)
+- a whole list of points keeps a sum of tuples as written (#4857)
+
+**Mechanism.** `document/request.rs` `inverted` uses `tick/invert` to invert a
+request over the formulas that made the value. It inverts only a fixed set of
+forms. A vector entry's head and tail come from `displacement` + tail (an
+inverse it doesn't plan for an entry). A shape's derived points (a center plus
+width and height, through-points) and a value written in a non-normal form
+(a fraction, LaTeX) have no inverse, so the request lands nowhere. #4106 is the
+diagnostic side: a refused click doesn't name the entry.
+
+- `principles/interaction.md#a list of points set to points of another dimension is an error at load naming the entry the DoenetML decides, and an info when clicked only when a value decides every one` (#4106)
+- `principles/interaction.md#arithmetic on tuples, typed or a newValue, is written as the coordinates it gives, or refused when it gives another number of them` (#4857, #2989)
+- `principles/interaction.md#arithmetic on tuples written to a list of vectors, to an entry, to its tail or to the whole list, is written as the coordinates it gives` (#4850)
+- `principles/interaction.md#an entry of a collect, one of two coordinates and one of three, keeps its point's dimension` (#4850, #4120)
+- `principles/interaction.md#a drag of an entry of a list of vectors of two and three components keeps its vector's dimension` (#4856)
+- `principles/interaction.md#once a list of vectors written in it is set as a whole, the tail of an entry still takes a change, from an action or an input` (#4850)
+- `principles/interaction.md#a list whose points come from elsewhere, set to an entry of another dimension, keeps every one: an error at load, or an info when clicked where an input gives the point's coordinates` (#4106)
+- `principles/interaction.md#a vector whose content or displacement is an entry of a list of vectors has the entry's dimension` (#4120, #4850)
+- `principles/interaction.md#the tail of an entry of a list of vectors keeps the entry's dimension` (#4850)
+- `principles/interaction.md#an entry of a collect of a list of vectors keeps the entry's dimension` (#4120, #4850)
+- `principles/interaction.md#a list of vectors of one, two and three coordinates, written in it, keeps each entry's own, shown, referred to, dragged and written` (#4856)
+- `principles/interaction.md#a list of vectors of one, two and three coordinates, of vector tags, keeps each entry's own, shown, referred to, dragged and written` (#4856)
+- `principles/interaction.md#an entry of a list of points or vectors of one, two and three coordinates, dragged, keeps its own dimension` (#4856)
+- `principles/interaction.md#a vertex of a polygon, a polyline, a triangle or a rectangle, or a whole polygon, whose coordinates read one value` (#4845)
+- `principles/interaction.md#a circle's center or a point it goes through, and a point's coords or content, whose coordinates read one value` (#4845)
+- `principles/interaction.md#a rigid polyline, polygon or triangle whose vertices' writes disagree doesn't move, and the value they read stays as it was written` (#4846)
+- `principles/interaction.md#writes that differ by rounding alone, to a math written in LaTeX, agree: the shape moves rigidly, rigid or not` (#4844)
+- `principles/interaction.md#a shape reading a tuple written in LaTeX whole and by its x moves rigidly by where its attracted vertex lands, rigid or not` (#4844)
+- `principles/interaction.md#a whole rectangle whose corners' writes disagree deforms, and a rigid one doesn't move` (#4845)
+
+**Touches:** `tick/invert`, `document/request.rs` (`inverted`), and
+`components/geometry/vector.rs`, `vector_list`, `rectangle` and `circle` (their
+inverses). **Estimate:** M (a vector entry's head and tail) plus M (inverses of
+derived shapes) plus S (a fraction or LaTeX normalized before inverting).
+
+## 10. Content written in a copy: replace, merge or refuse (15 markers)
+
+**Symptom.** What is written in the copy is added to the source's content, or
+ignored, or makes the whole tag an error, where the spec says it replaces the
+value (or follows the source's entries). Examples:
+
+- a copy of a sum, product, mean or max adds to the source (#4948)
+- a matrix row or column, or an m, adds (#4966)
+- content in a copy of a property is ignored (#4521)
+- a copy of a vector property is refused (#4358)
+- a mathInput copy with a prefill ignores the math written (#4951)
+- considerAsResponses drops the source's response (#4965)
+- controlVectors/bezierControls copies are refused (#4967)
+- what a tag can't take replaces its value with no warning (#4968, #4969)
+- a point in a textInput is refused (#4979)
+- an m or a label in a copy of a typed list is a type mix (#4970)
+- a copy of a list of points given a value or an interval (#4971, #4972)
+- an extend's label is left out (#4974)
+
+**Mechanism.** COPIES-1.x has one rule for children written in a copy: for a
+value tag they replace the value; for a list they come after the source's
+entries; what the tag can't take is a warning at the copy. The core has no
+single place for it. Each component's planner decides on its own, and the
+generic path either appends the children (operators, matrix, m) or plans them
+as if no copy were there.
+
+- `principles/copies.md#content written in a copy of a property replaces the value it held` (#4521)
+- `principles/copies.md#content written in a copy of a sum, a product, a mean or a max replaces the source's` (#4948)
+- `principles/copies.md#math written in a copy of a math input is what the copy is bound to, as on an input written on its own, and typing in the copy writes through a formula` (#4951)
+- `principles/copies.md#a response written in a copy of a considerAsResponses comes after the source's, through a reload` (#4965)
+- `principles/copies.md#entries written in a copy of a matrix's row or column replace the source's, a point too, as the coordinates of one row do` (#4966)
+- `principles/copies.md#vectors written in a copy of a controlVectors or a bezierControls replace the source's controls, as on the tag written alone, a math or a reference to a vector too` (#4967)
+- `principles/copies.md#a point written beside a math in a copy of a bezierControls, which takes none, is a warning and is ignored` (#4967)
+- `principles/copies.md#a point, a circle or a label that a copy of a number, a text or a point doesn't take is a warning and is ignored, the label by reference too, through a reload` (#4968)
+- `principles/copies.md#a number, a text, a reference in a tuple, a math or a point written in a copy of a point, a line, a function or an m makes its value, as on the tag written alone` (#4969, #4966)
+- `principles/copies.md#a reference to a point written in a copy of a text or a text input reads its coordinates` (#4979)
+- `principles/lists.md#an m or an ion in a copy of a list of texts is its text after the source's, written there or by reference, as beside a reference to it in a list` (#4970)
+- `principles/lists.md#a function or a label in a copy of a list of booleans is false with a warning, written there or by reference, as beside a reference to it in a list` (#4970)
+- `principles/lists.md#an interval in a copy of a list of points is a blank with a warning, written there or by reference, as beside a reference to it in a list` (#4971, #4972)
+- `principles/lists.md#an interval in a copy of a list of vectors is a blank with a warning, written there or by reference, as beside a reference to it in a list` (#4971, #4972)
+- `principles/lists.md#what a list can't read, written in an extend of it, is an error at the extend, a label or a description too, and its source keeps its entries; a list of texts reads a label` (#4974)
+
+**Touches:** `compile/stages/plan/copies.rs` (`inherit`, the added-children path)
+and the operator, matrix, m, mathInput, considerAsResponses and bezierControls
+planners. **Estimate:** M for a shared "children written in a copy" rule, then S
+per component.
+
+## 11. copyWithState of what changes after load (11 markers)
+
+**Symptom.** One of these:
+
+- In a copyWithState of a group, a repeat starts from its source as written, not
+  from what the reader did (#4433).
+- A copyWithState with children of its own, in a repeat or a case, is refused
+  (#5033).
+- A copyWithState of a pretzel is refused (#5035).
+- A copyWithState of a sampler whose numSamples a conditional gives is refused
+  (#3011).
+- A copyWithState of an extend of a list starts an entry from what was written
+  (#4439).
+- A point copied with state from a conditional follows the case shown, with no
+  info, where the spec says it holds the case shown when it was made (#4957).
+
+**Mechanism.** A copyWithState's clone is planned by
+`compile/stages/plan/remap.rs` (ADR 0056) from its original's plan, and its state
+is seeded from the original's essential state. State that lives in what is
+made at run time has no essential slot that the clone's seed can name. That
+covers a repeat's iterations, a conditional's case, a sampler whose count
+comes from a value, and a list entry written as text. So the clone starts
+fresh or is refused.
+
+- `principles/copies.md#a point copied with state from what a conditional shows keeps the math it was made from as the case changes, through a reload` (#4957)
+- `principles/copies.md#a copyWithState of a group holding a repeatForSequence and extends of its points, made after the extends are dragged, holds them where they were left, and stays there as they are dragged on` (#4433)
+- `principles/copies.md#a copyWithState of a group holding a repeat keeps what was typed when it was made, though more is typed in its source, through a reload` (#4433)
+- `principles/copies.md#a copyWithState of a pretzel keeps the number drawn in each problem` (#5035)
+- `principles/copies.md#a copyWithState of a sampler whose count a conditional written after it gives, in a group or not, shows its draws, which a reload keeps` (#3011)
+- `principles/copies.md#a point copied with state from a math that is no tuple is missing, with an info, and stays so when the math becomes one, through a reload` (#4957)
+- `principles/references.md#a point from an entry of a list that holds a math input or a math of one stays missing, with an info, while each value typed is no tuple, through a reload` (#4592, #4480, #4957)
+- `principles/references.md#a point from a group or a conditional holding a math, and an extend of its paragraph, stay missing, with an info at the point, while each value typed is no tuple, through a reload` (#4957)
+- `principles/references.md#a point from a conditional of tuples and a math from it follow the case shown, a drag writes that case, and a copied point keeps the case it was made from, through a reload` (#4957)
+- `tags/callAction.md#a copyWithState of a group holding a repeat that addChildren adds to a graph holds the points where they were left when it acted, and stays there as extends of them are dragged on` (#4433)
+- `tags/sampleMultivariateRandomNumber.md#a resample and a reload sample nothing again, and keep the error` (#3914, #3074, #3011)
+
+**Touches:** `compile/stages/plan/remap.rs`, the seed path in
+`compile/stages/plan/copies.rs`, and the repeat's and conditional's essential
+state. **Estimate:** L.
+
+## 12. Groups inside collections (9 markers)
+
+**Symptom.** One of these:
+
+- `<collect componentType="group|section">` is "not a known tag" (`doenet-w0073`;
+  #4716, #4346).
+- A collect of annotations is refused (#3846).
+- A list made from iterations that hold a list is an error (#3853,
+  cells-list-of-lists).
+- A reference into an iteration of two maths in a math list is refused
+  (`cells-bad-math`, #4586).
+- An index into a group of several names nothing, where the spec passes it on
+  (#4732, w0188).
+
+**Mechanism.** A collect's componentType is checked against the value tags.
+`compile/stages/plan/lists.rs` (`ListOfLists`, `CollectOfLists`, ~2245–2320) and
+`compile/stages/outline/lists.rs` refuse any list whose item is a composite.
+LISTS-2.x and ADR 0041 want a group collected as a component, and a group's
+sequence spliced where a list reads it.
+
+- `principles/copies.md#a copy of an annotations holds the source's annotation, then the one written in it, and no more` (#3846)
+- `principles/diagnostics.md#an index past the iterations or picks the DoenetML fixes is an error, in a repeat and through groups` (#3853, #4586)
+- `principles/interaction.md#a list holding a select whose numToSelect is a reference, or a copy of it, is a collection, written entry by entry, and another count snaps back; a select that picks one by its tag passes any count` (#3893, #4531)
+- `principles/lists.md#an index after every form of a group of several is an error, whatever the index: an extend, a copy, picks, an extend of an iteration, a collected group, a group in an iteration, one reached by name, past an iteration's content` (#4716, #4714)
+- `principles/lists.md#an index after a group of one passes into its component, which decides what it means, written there, by reference, made by an extend, a copy or a collect, and through groups of references; a scalar, a text, a paragraph and a group of several take none` (#3853)
+- `principles/lists.md#in a list of maths, a reference to an iteration of two maths is an error at it` (#4586)
+- `principles/names.md#a section's number that decides how many sections come before it is an error, through a collect of what is made after the section` (#4346)
+- `principles/references.md#a math from a group holding an entry of a collect of groups, a group of two maths, is an error` (#4716)
+- `tags/collect.md#a tag built on componentType is collected` (#3846)
+
+**Touches:** `components/structure/collect.rs` (componentType),
+`compile/stages/plan/lists.rs` and `compile/stages/outline/lists.rs`. **Estimate:** M.
+Check #4057 (a group of several as one item, parked with the maintainer) first:
+part of this waits on it.
+
+## 13. An attribute the core reads at load, written as a reference (11 markers)
+
+**Symptom.** `doenet-e0090`: "The attribute `simplify` (`type`, `allowPermutations`)
+can't be written with a reference: it is read when the document loads". There
+are also these variants:
+
+- a layout attribute is `cells-banned` (#4032)
+- numToSelect written as a sum (#5085)
+- withReplacement with a reference (#3004)
+- a styleNumber or displayDigits from a reference stays as loaded, or is ignored
+  (#4307, #4419, #4418, #5030)
+
+**Mechanism.** Raised in `compile/stages/link/unread.rs` (~323, ~364),
+`compile/stages/plan/ctx.rs` (~8611) and `style/mod.rs` (~662). These attributes
+pick a plan at compile (which simplifier, which type of list, a layout). The
+spec (#3010) wants them to follow the value. The way the core already handles
+a value it can't plan around is to plan every case and switch on the value at
+run time. That is cheap for a boolean or an enum (simplify, allowPermutations)
+and real work for `type`. displayDigits and styleNumber from a reference are
+the display side: `compile/stages/plan/display.rs` reads them once.
+
+- `principles/attributes.md#a cell's alignment that is one reference reads it, and follows it` (#4032)
+- `principles/copies.md#a copyWithState of a sampler whose type a text written after it gives shows its draws, which a reload keeps` (#3010)
+- `principles/copies.md#a copied group's tag made from a property of a point in it takes the copy's own point, with its display settings; an extend's, the source's` (#4419)
+- `principles/copies.md#an attribute reading a text input in a group, on a math and on an extend, reads the copy's own in a copy of the group and in a copy of that` (#3010)
+- `principles/copies.md#a copy of a math's value keeps the referent of the math's simplify, where its own section has that name too and where it doesn't` (#3010, #4554)
+- `principles/copies.md#a point's coordinates as a list, a vertex, and a number collected from a property follow their source's display settings; a copy of that number keeps them` (#4419, #4418)
+- `principles/copies.md#an attribute written on a copy of a math and on an extend of it, given by an input, is their own, as each of the three values is doubled by a button` (#3010)
+- `principles/copies.md#the displayDigits of a copy of an extend is the source's, or the one the extend writes, also in a copied paragraph` (#5030)
+- `principles/diagnostics.md#a number of picks written as a sum is read at load, so a select that can't make its picks is an error there, and one that can makes them` (#5085)
+- `principles/inheritance.md#a style 0 from an input falls back to the style around a graphical object, or its default, and a text takes it` (#2983, #4307, #4227)
+- `tags/matchesPattern.md#an attribute that says what matches follows a reference` (#4903)
+
+**Touches:** `compile/stages/link/unread.rs`, `compile/stages/plan/ctx.rs`,
+`compile/stages/plan/display.rs` and `style/mod.rs`. **Estimate:** M for the
+boolean/enum attributes switched at run time, M for display settings from
+references, and L for `type`. A maintainer may prefer to accept the load-time
+read as a divergence (it is loud, an error at the attribute). That would be a
+decision, not a fix.
+
+## 14. Not core work: the case and a rule disagree (41 markers)
+
+These markers say the cells core does what a rule (or another case) says, and
+the case expects something else. The core is not where they get fixed: each
+needs a maintainer decision and then a spec edit (a case change or a rule
+change), which only the maintainer's spec sessions make. The main groups:
+
+- **An error box follows a tag whose attribute or child is in error**
+  (DIAGNOSTICS-1.2/2.7/2.8, LISTS-1.7; #4797, #4795, #4785, #3798, #4669, #4773).
+  The cases leave out the box, or put the error at the tag.
+- **The warning for an entry name** (PROPERTIES-1.5; #3448, #4786, 7 markers).
+  The cases read an entry name and list no warning. Being compile-stage, the
+  warning also stays through the steps.
+- **The info for a blank a value decides** (VALUES-1.2; #4776, #4600, #4799,
+  #4592).
+- **Commas between a list's items** (LISTS-1.1/2.1; #3312, #4791).
+- Single conflicts: TYPES-2.1 (#5162), LISTS-2.4 (#4796), LISTS-2.11 (#4822),
+  LISTS-1.3 (#4823), REPEATS-2.1 (#4787), tags/label.md against diagnostics.md
+  (#4779), a list over a repeat of points (#4783), and a collect with no
+  componentType (#3872).
+
+- `principles/actions.md#a property, and a property of a property, is a target, and the change passes back to its source` (#3448, #4786)
+- `principles/answers.md#an index right after the record is an error made into a tag, on the current record, and for an input with no name` (#4797)
+- `principles/answers.md#what is no response of the answer is no field, and a response of one value has no entry` (#4806)
+- `principles/answers.md#a list warning for a list written to hold maths, or whose entries aren't known` (#4785)
+- `principles/choices.md#the move of a line that makes another case shown is kept` (#3448, #4786)
+- `principles/choices.md#in a list, a name of different tags through an iteration or a copy, a name a branch lacks and an input its choices don't type are each one error at the reference` (#5162, #4626)
+- `principles/choices.md#on a tag, with no else, a name is a blank while no case is shown` (#4776)
+- `principles/choices.md#on a tag, with no else, a name is missing while no case is shown and made again each time one is, in a select in the case too` (#4600, #4017, #4776)
+- `principles/choices.md#a name after a tag made from a select is its property; after a group made from it, a name in the options` (#4796)
+- `principles/choices.md#an index after a conditional whose cases hold texts is an error, bare and on a tag, through a change and a reload` (#4799)
+- `principles/diagnostics.md#a label for an input names it; one placed in a graph doesn't` (#4779)
+- `principles/diagnostics.md#a repeat in a branch whose for is an error has only that error` (#4787, #3840)
+- `principles/diagnostics.md#a type a repeatForSequence doesn't take is an error at the attribute, and its values are numbers, as with no type` (#3798)
+- `principles/inheritance.md#a fixed cell refuses a change written to its math` (#3178)
+- `principles/interaction.md#a number times a tuple snaps back; a number times a number runs backward` (#4805)
+- `principles/lists.md#a list of what aren't values given to a function is a blank with a warning at the reference, beside another argument, in an evaluate and in brackets, and one object is the same` (#3312)
+- `principles/lists.md#a list of points, vectors or m's given to a function gives their values, a point is one argument` (#3312)
+- `principles/lists.md#a hidden entry reached through a reference, a sort, a group or a list written in a typed list isn't drawn, and keeps its hide and its place` (#4822)
+- `principles/names.md#an index into a scalar entry of a list the DoenetML fixes is an error, and a point it writes is blank and takes no drag` (#4773)
+- `principles/names.md#an attribute on a module's definition that names its own attribute is an error` (#4797)
+- `principles/names.md#an attribute on a module's definition that names its own attribute is an error, though one is written beside it` (#4797)
+- `principles/names.md#a math in a repeat extending the repeat is an error at the extend, once, and the rest is shown` (#4791)
+- `principles/properties.md#an input bound to a coordinate of a point read from a spreadsheet's cell changes the cell, through a reload too` (#3448, #4786)
+- `principles/properties.md#an input bound to a coordinate of a point read from a spreadsheet's cell holding a math changes the cell` (#3448, #4786)
+- `principles/properties.md#a polygon's entry name is still read, with a warning` (#3448, #4786)
+- `principles/properties.md#a line segment's entry names are still read, with a warning` (#3448, #4786)
+- `principles/references.md#an input under a tag that reads its children is an error at any depth` (#4797)
+- `principles/references.md#an input that is the one component of a group, a repeat's iteration, a case or a nested list in a list is an error at the input; a group of several is content` (#3312)
+- `principles/references.md#a math made from an iteration, a case or a group holding a list is an error at load, whatever the list holds, one entry, none or a count an input decides, in a case not shown too, through a change and a reload` (#4795)
+- `principles/repeats.md#a property after the value, when each item holds several components, is an error at load` (#4791)
+- `principles/types.md#math choices a repeat makes give the choice input math values, decided at load` (#4592)
+- `principles/values.md#a word beside texts in a boolean is a type mix, and an input bound to it snaps back` (#3540)
+- `tags/answer.md#a list of points from a repeat in a repeat` (#4783)
+- `tags/answer.md#a list of maths made of the points of a repeat in a repeat` (#4783)
+- `tags/answer.md#the settings that apply are properties, and what was written isn't` (#4669, #3886)
+- `tags/circle.md#a comma outside brackets in a circle's center is an error, less-than and greater-than signs around it or not` (#4797)
+- `tags/image.md#a code that isn't a license code is an error, and the image has no license` (#4669)
+- `tags/mathInput.md#the value has a math's properties` (#4823)
+- `tags/repeat.md#a written type types every item though the load can't read the for` (#3872, #3826)
+- `tags/sort.md#sortByProp naming a property no item can have keeps the written order, with an error at the attribute, in a sort and a sortIndices` (#4797)
+- `tags/vector.md#a comma outside brackets is an error` (#4797)
+
+**Route:** to the maintainer as a batch, grouped as above. Each group is one
+decision, so the 41 markers take about 6 decisions.
+
+## 15. Diagnostics decided at compile, and the steps that list none (22 markers)
+
+Three kinds, none of them a core build gap:
+
+- **Decided, but the marker still cites only an issue (7).** The reason says
+  "decided 2026-12-21; ADR 0013", but the `ref` cites only #4315, #4176, #3796
+  or #4179. The script therefore counts them as to-do. A marker-only edit,
+  adding the decision to the `ref`, moves them to accepted divergences, if the
+  maintainer agrees that the decision covers them.
+- **A compile-stage diagnostic stays through the steps** (ADR 0013; #3949,
+  #4173, #4773, #4120, #4017). The steps list none. The case or a decision has to
+  move, as in cluster 14.
+- **Bridge and runner side, in my lane (3).**
+  - #3770: a click's info stays through the steps after it, because "the bridge
+    keeps every tick's warnings". This is in `doenetml-core/src/cells/bridge`,
+    and stream P2 (the bridge) takes it.
+  - #4120 (2): "`marks` here is only its start, which the runner compares whole".
+    This is a runner question about the marks comparison, to the harness owner.
+
+- `principles/actions.md#an action whose target is a component named in a case the DoenetML never shows is an error at load, an error box in its place` (#4017, #4120)
+- `principles/actions.md#a fixed target is an error at load; a target fixed by a value that can change is an info when clicked` (#4120, #4101)
+- `principles/actions.md#a newValue from a value that can change that the target can't hold is an info when clicked, and nothing changes` (#3770)
+- `principles/answers.md#an ignored weight is an info while an input decides aggregateScores, and goes when it aggregates` (#3949)
+- `principles/copies.md#a copy of a sequence's entry isn't fixed, takes what is typed, and no longer follows the sequence` (#3949)
+- `principles/interaction.md#an updateValue of another dimension is an error at load for a point, a vector, a line's point, a vertex or an entry written with it, and an info when clicked for a point whose coordinates a math gives` (#4120, #3480)
+- `principles/lists.md#a list among an interval's endpoints, its count from an input, makes it a blank with a warning at the math while it has two items, and leaves a blank endpoint with an info while it has none` (#4176)
+- `principles/lists.md#a repeat of points in brackets is a tuple of them, and an empty one a blank` (#3796)
+- `principles/lists.md#a repeat over a list input gives each bracket its iterations' maths, none while the input is empty` (#4315)
+- `principles/lists.md#a sequence written in the brackets is its items, none while its length is 0, with the info at the sequence, through a reload` (#4315)
+- `principles/lists.md#a sequence among a point's coordinates, referenced or written there, is its items as its length changes, none with the infos, through a reload` (#4315)
+- `principles/lists.md#a sequence and a collect of a repeat counted by an input give each bracket their items as the count changes, none with an info at each blank, through reloads` (#4315)
+- `principles/references.md#an extend of a list takes the attributes written on the list that it doesn't write, through a path decided as the document runs too, and an extend of a point as a list takes the point's; fixed="false" on it can't unfix the list` (#3212, #3949, #4597, #4747)
+- `principles/values.md#a point's content whose value has one coordinate is overridden by x, an info while it is, and gives y when it has two` (#4608, #4853, #3949)
+- `principles/values.md#a vector's content whose value has one coordinate is overridden by x, an info while it is, and gives y when it has two` (#4608, #4853, #3949)
+- `tags/animateFromSequence.md#an animationInterval of 0 or less written in the DoenetML is an error at it, and is read as not written` (#4173)
+- `tags/animateFromSequence.md#an animationInterval that a value gives as 0 or less is read as not written, with an info while it is` (#4173)
+- `tags/choiceInput.md#an updateValue naming no choice, where a choice's text can change, is an info when clicked, and chooses it once it is there` (#3770)
+- `tags/polygon.md#reflectPolygon on a polygon with allowReflection="false" written is an error at load, an error box in its place, rigid or not` (#4120)
+- `tags/polyline.md#a polyline flipped, and one with allowReflection="false" that is an error at load` (#4120)
+- `tags/searchSorted.md#items from an input that are none for now are an info` (#4179)
+- `tags/slider.md#a step of 0 or less is an error, and the slider's step is 1` (#4773)
+
+## Not clustered yet
+
+About 200 markers are left, almost all with one marker per cause. The ones
+that share a little:
+
+- #4315 (points of four coordinates, 7)
+- #3694 (a repeat among a choice input's choices, 4)
+- #5031 (`variable` spelled one way on a copy or an extend, 4)
+- #4900 (an extend of what names nothing still made, 3)
+- #4583/#4653 (the retired typed-list tags named `<list>` in messages, 5)
+- #4987 (only the first problem of several is reported, 3)
+
