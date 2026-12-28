@@ -56,10 +56,10 @@ export function enterErrorState(
     instance.host.setIsInErrorState?.(true);
 }
 
-/** The message of what made a load fail. */
+/** The message of what made a load fail: empty when it had none, which
+ * the viewer shows in the reader's language (`document-load-failed`). */
 export function loadErrorMessage(error: unknown): string {
-    const message = error instanceof Error ? error.message : String(error);
-    return message || "The document could not be loaded.";
+    return error instanceof Error ? error.message : String(error);
 }
 
 /**
