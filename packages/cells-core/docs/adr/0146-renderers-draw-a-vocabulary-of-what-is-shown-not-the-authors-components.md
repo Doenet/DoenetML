@@ -131,9 +131,35 @@ dropped property fails to compile in the core and in every TypeScript
 consumer. A JSON Schema is generated from the same structs, for consumers
 not in TypeScript and for the docs. With a type's properties fixed by its
 struct, ADR 0120 amendment A9 (a change never adds or removes a property)
-holds by construction; a value that may be withheld (credit, when
-`showCorrectness` is false) is an optional field, and its withholding
+holds by construction: an optional field that appears or disappears
 sends the element whole.
+
+**Which fields are optional** (decided by the maintainer, 2026-12-28). In
+the inventory, 310 of the 1,390 (type, property) pairs were sent on only
+some elements of their type: an attribute the author did not write sent
+as nothing (`fixed`, `layer`, `labelTextStyle`), a thing that is not there
+(`labelElementId`), what applies only in some places (a section's
+`submitLabel`, `numSubmissions` and `justSubmitted`, sent only where it
+has check work), and what the flags withhold (`creditAchieved`). A
+renderer had to guess what a missing property meant. In the structs:
+
+1. **A field is required unless its struct marks it optional.** A
+   required field is always present with a value: where the author wrote
+   nothing, the core sends the default (`layer: 0`), never nothing.
+2. **A field is optional only where its absence means something**, and
+   the struct says which of two meanings it has:
+   - **nothing is there**: `label?` (no label), `number?` (the math is not
+     a number), `checkWorkWith?` (no input answers for it);
+   - **withheld by the flags**: credit when `showCorrectness` is false.
+3. **Fields that are there or not together are one optional object**, not
+   several optional fields: a section's check work is
+   `checkWork?: { submitLabel, numSubmissions, justSubmitted, ... }`, and
+   its absence says the section has no check work.
+4. **No field is absent for "use your own default".** A renderer keeps no
+   defaults of the core's.
+
+So a `?` in the generated TypeScript always means "may truly not be
+there", and a missing value is never a guess.
 
 ### 6. Shared parts, defined once
 
