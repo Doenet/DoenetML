@@ -2286,7 +2286,7 @@ impl ComponentType {
             Select => VariantDecl::Select,
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
-            Section => VariantDecl::Section,
+            Section | Aside | Proof => VariantDecl::Section,
             RepeatFor
             | RepeatForTypedSequence
             | RepeatForLetterSequence

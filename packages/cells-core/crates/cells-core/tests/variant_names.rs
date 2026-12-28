@@ -63,3 +63,39 @@ fn where_none_is_left_every_variant_is_included() {
         "`variantsToExclude` names `zz`, which is not a variant of this `<section>`. Its 100 variants are named `a`, `b`, `c`, `d`, `e`, `f`, …, `cv`. The name is ignored."
     );
 }
+
+#[test]
+fn names_split_as_a_list_is_and_kept_beside_a_reference() {
+    // LISTS-1.6: commas where there is one, else spaces.
+    let (names, _) = told(&format!(
+        r#"<variantControl numVariants="3" variantNames="big cat, dog, cow"/>{DRAW}"#
+    ));
+    assert_eq!(names, ["big cat", "dog", "cow"]);
+    // CHOICES-2.9: only the reference is ignored, with an error at it.
+    let (names, errors) = told(&format!(
+        r#"<text name="v">b</text><variantControl numVariants="3" variantsToInclude="a $v c"/>{DRAW}"#
+    ));
+    assert_eq!(names, ["a", "c"]);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].0, "doenet-e0085");
+}
+
+#[test]
+fn a_variant_control_made_from_another_is_one_error_and_ignored() {
+    let (names, errors) = told(&format!(
+        r#"<variantControl extend="$vc"/><variantControl name="vc" numVariants="2"/>{DRAW}"#
+    ));
+    assert_eq!(names, ["a", "b"]);
+    let codes: Vec<&str> = errors.iter().map(|e| e.0.as_str()).collect();
+    assert_eq!(codes, ["doenet-e0088"]);
+}
+
+#[test]
+fn num_variants_is_read_as_a_number_and_an_aside_has_variants() {
+    let (names, _) = told(&format!(r#"<variantControl numVariants="2+2"/>{DRAW}"#));
+    assert_eq!(names.len(), 4);
+    let (names, _) = told(&format!(
+        r#"<aside><variantControl numVariants="2" variantNames="cat dog"/>{DRAW}</aside>"#
+    ));
+    assert_eq!(names, ["cat", "dog"]);
+}

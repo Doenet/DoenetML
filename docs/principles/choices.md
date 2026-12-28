@@ -7301,15 +7301,6 @@ steps:
     - { do: load, doenetML: '<text name="v">a</text><variantControl numVariants="3" variantsToExclude="b $v"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToExclude="b $v"' }] } }
     - { do: load, doenetML: '<text name="v">y</text><variantControl numVariants="3" variantNames="x $v"/><selectFromSequence to="1000"/>', expect: { variantNames: [x, b, c], diagnostics: [{ level: error, marks: 'variantNames="x $v"' }] } }
     - { do: load, doenetML: '<text name="v">a</text><text name="w">b</text><variantControl numVariants="3" variantsToInclude="$v $w c"/><selectFromSequence to="1000"/>', expect: { variantNames: [c], diagnostics: [{ level: error, marks: 'variantsToInclude="$v $w c"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5054"
-        reason: "the names written beside a reference are ignored with it"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 1 (load): the variants are named"
-            - "after step 2 (load): the variants are named"
-            - "after step 3 (load): the variants are named"
 ```
 
 ```yaml case
@@ -7317,12 +7308,6 @@ principle: LISTS-1.6
 name: a name written beside a reference and a comma in variantsToExclude is kept
 doenetML: <text name="v">a</text><variantControl numVariants="3" variantsToExclude="b, $v"/><selectFromSequence to="1000"/>
 expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToExclude="b, $v"' }] }
-expectedFailures:
-    cells:
-        ref: "#5054"
-        reason: "the name written beside a reference is ignored with it"
-        fails:
-            - "after the load: the variants are named"
 ```
 
 ```yaml case
@@ -7347,13 +7332,6 @@ expect: { variant: b, showsOf: [{ name: p, shows: "«b»" }] }
 steps:
     # with the reference ignored, y is the second name
     - { do: load, variant: 1, doenetML: '<module name="m"><moduleAttributes><text name="nm">x</text></moduleAttributes><problem name="q"><variantControl numVariants="3" variantNames="$nm z y" variantsToInclude="y"/><p name="p"><selectFromSequence to="1000"/></p></problem></module>', expect: { numVariants: 1, showsOf: [{ name: m.q.p, shows: "«b»" }], diagnostics: [{ level: error, marks: 'variantNames="$nm z y"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5054"
-        reason: "the names written beside a reference are ignored with it, so y names no variant and the first one is shown"
-        fails:
-            - "after step 1 (load) (variant 2): the document has 3 variants, expected 1"
-            - "after step 1 (load) (variant 2): unexpected error doenet-e0079 at \"variantsToInclude=\\\"y\\\"\""
 ```
 
 ```yaml case
@@ -7364,12 +7342,6 @@ doenetML: <variantControl numVariants="1" seeds="50283"/><p name="p"><selectFrom
 expect: { showsOf: [{ name: p, shows: "«a»" }] }
 steps:
     - { do: load, doenetML: '<text name="v">7</text><variantControl numVariants="1" seeds="50283 $v"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'seeds="50283 $v"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5054"
-        reason: "the seed written beside a reference is ignored with it, so another number is drawn"
-        fails:
-            - "after step 1 (load): p shows"
 ```
 
 ```yaml case

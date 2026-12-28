@@ -703,6 +703,25 @@ pub(in crate::compile) fn analyze(dast: &Dast, settled: &Settled) -> Variants {
             if el.component_type.creates_variants() == Some(VariantDecl::Control)
                 && el.node != NodeId::NONE
             {
+                if a.made_from(el.node) {
+                    // One error at the tag, and the whole of it, the
+                    // attributes written on it with it, is ignored
+                    // (variantControl.written-out).
+                    a.out.diagnostics.push(crate::Diagnostic {
+                        kind: crate::DiagnosticKind::Error,
+                        level: None,
+                        code: "doenet-e0088",
+                        message: "A `<variantControl>` can't be made with `extend`, `copy` or `copyWithState`. A document's variants are decided before any reference in it can be read. Write the attributes on the `<variantControl>` itself.".to_string(),
+                        node: Some(el.node),
+                        args: Default::default(),
+                        attribute: None,
+                    });
+                    let d = a.rd.dast;
+                    for at in d.attrs(el.node) {
+                        let _ = d.attr(el.node, d.attr_name(at));
+                    }
+                    continue;
+                }
                 let _ = a.control(el.node);
                 let found = a.control_diagnostics(el.node);
                 a.out.diagnostics.extend(found);
@@ -890,8 +909,33 @@ impl<'a> Analysis<'a> {
     /// literal.
     fn words(&self, n: NodeId, name: &str) -> Option<Vec<String>> {
         let a = self.rd.dast.attr(n, name)?;
-        let text = self.rd.attr_text(a)?;
+        let text = self.beside_refs(a)?;
         Some(text.split_whitespace().map(str::to_string).collect())
+    }
+
+    /// The text of `<variantControl>` attribute `a` with each reference in
+    /// it ignored, as a space: what is written beside one is kept
+    /// (CHOICES-2.9). Always some: the `Option` is to read as `attr_text`.
+    fn beside_refs(&self, a: crate::dast::AttrId) -> Option<String> {
+        let d = self.rd.dast;
+        let mut s = String::new();
+        for &c in d.attr_children(a) {
+            match d.kind(c) {
+                crate::dast::NodeKind::Text => s.push_str(d.str(c)),
+                crate::dast::NodeKind::Macro | crate::dast::NodeKind::Element => s.push(' '),
+                crate::dast::NodeKind::Other => {}
+            }
+        }
+        Some(s)
+    }
+
+    /// The entries of attribute `name` of `n`, split as a list's text is
+    /// (LISTS-1.6: at commas where there is one, else at spaces); None
+    /// when absent or not literal.
+    fn list(&self, n: NodeId, name: &str) -> Option<Vec<String>> {
+        let a = self.rd.dast.attr(n, name)?;
+        let text = self.beside_refs(a)?;
+        Some(crate::components::values::list::split_pieces(&text))
     }
 
     /// The variant names `variantsToInclude` or `variantsToExclude` of the
@@ -899,7 +943,7 @@ impl<'a> Analysis<'a> {
     /// core's (`a, c, d`).
     fn listed_names(&self, n: NodeId, name: &str) -> Option<Vec<String>> {
         let a = self.rd.dast.attr(n, name)?;
-        let text = self.rd.attr_text(a)?;
+        let text = self.beside_refs(a)?;
         Some(split_names(&text))
     }
 
@@ -938,16 +982,16 @@ impl<'a> Analysis<'a> {
             }
         }
         if let Some(a) = d.attr_peek(n, "variantNames")
-            && let Some(text) = self.rd.attr_text(a)
+            && let Some(text) = self.beside_refs(a)
         {
             let mut seen: Vec<String> = Vec::new();
             let mut repeated: Vec<String> = Vec::new();
-            for w in text.split_whitespace() {
+            for w in crate::components::values::list::split_pieces(&text) {
                 let lower = w.to_lowercase();
                 if !seen.contains(&lower) {
                     seen.push(lower);
                 } else if !repeated.iter().any(|r| r.to_lowercase() == lower) {
-                    repeated.push(w.to_string());
+                    repeated.push(w);
                 }
             }
             if !repeated.is_empty() {
@@ -997,9 +1041,10 @@ impl<'a> Analysis<'a> {
         let available = &variants.all_names[..variants.available];
         // Each as its author wrote it.
         let as_written = |names: &str| -> Vec<String> {
-            (d.attr_peek(n, names).and_then(|a| self.rd.attr_text(a)))
+            (d.attr_peek(n, names).and_then(|a| self.beside_refs(a)))
                 .map(|t| match names {
                     "variantsToInclude" | "variantsToExclude" => split_names(&t),
+                    "variantNames" => crate::components::values::list::split_pieces(&t),
                     _ => t.split_whitespace().map(str::to_string).collect(),
                 })
                 .unwrap_or_default()
@@ -1111,8 +1156,14 @@ impl<'a> Analysis<'a> {
         let d = self.rd.dast;
         let num_variants = d
             .attr(n, "numVariants")
-            .and_then(|a| self.rd.attr_text(a))
-            .and_then(|t| t.trim().parse::<f64>().ok());
+            .and_then(|a| self.beside_refs(a))
+            .and_then(|t| {
+                // Read as any number is (ATTRIBUTES-1.1): `2+2` is 4.
+                let t = t.trim();
+                t.parse::<f64>()
+                    .ok()
+                    .or_else(|| crate::components::operators::sort::real_number(t))
+            });
         let unique = d.attr(n, "uniqueVariants").map(|a| {
             let text = self.rd.attr_text(a).unwrap_or_default();
             let text = text.trim();
@@ -1123,7 +1174,7 @@ impl<'a> Analysis<'a> {
             num_variants,
             // A repeated name is kept where it is first written.
             variant_names: self
-                .words(n, "variantNames")
+                .list(n, "variantNames")
                 .map(lower)
                 .map(|v: Vec<String>| {
                     let mut kept: Vec<String> = Vec::new();
@@ -1145,10 +1196,23 @@ impl<'a> Analysis<'a> {
         }
     }
 
-    /// The `<variantControl>` child of element `(t, e)`, if any.
+    /// Whether the `<variantControl>` at `n` is made from another, with
+    /// `extend`, `copy` or `copyWithState`: an error, and ignored
+    /// (variantControl.written-out).
+    fn made_from(&self, n: NodeId) -> bool {
+        self.rd.dast.attr_peek(n, "extend").is_some()
+    }
+
+    /// The `<variantControl>` child of element `(t, e)` written out, if
+    /// any: one made from another is passed over.
     fn control_child(&self, t: TemplateId, e: ElemId) -> Option<NodeId> {
         self.elem(t, e).children.iter().find_map(|c| match c {
-            Child::Elem(k) if self.is(t, *k, VariantDecl::Control) => Some(self.elem(t, *k).node),
+            Child::Elem(k)
+                if self.is(t, *k, VariantDecl::Control)
+                    && !self.made_from(self.elem(t, *k).node) =>
+            {
+                Some(self.elem(t, *k).node)
+            }
             _ => None,
         })
     }

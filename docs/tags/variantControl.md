@@ -101,11 +101,6 @@ expectedFailures:
         fails:
             - "after the load: the document has 100 variants"
             - 'after the load: unexpected error doenet-e0089 at "numVariants=\"2+2\""'
-    cells:
-        ref: "#5062"
-        reason: "the attribute is ignored, so there are 100 variants"
-        fails:
-            - "after the load: the document has 100 variants"
 ```
 
 ### variantControl.num-variants-limits: `numVariants` is rounded to a whole number from 1 to 1000
@@ -356,13 +351,6 @@ principle: LISTS-1.6
 name: names separated by commas may hold spaces
 doenetML: <variantControl numVariants="3" variantNames="big cat, dog, cow"/><selectFromSequence to="1000"/>
 expect: { variantNames: [big cat, dog, cow], variant: big cat }
-expectedFailures:
-    cells:
-        ref: "#5045"
-        reason: "the names are split at spaces, and keep the commas"
-        fails:
-            - "after the load: the variants are named"
-            - 'after the load: variant "big" is loaded'
 ```
 
 ```yaml case
@@ -669,36 +657,12 @@ steps:
     - { do: load, doenetML: '<variantControl name="vc" numVariants="2"/><variantControl copy="$vc" numVariants="$m"/><number name="m">3</number><selectFromSequence to="1000"/>', expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: '<variantControl copy="$vc" numVariants="$m"/>' }] } }
     - { do: load, doenetML: '<variantControl name="vc" numVariants="2"/><variantControl copyWithState="$vc" numVariants="$m"/><number name="m">3</number><selectFromSequence to="1000"/>', expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: '<variantControl copyWithState="$vc" numVariants="$m"/>' }] } }
     - { do: load, doenetML: '<variantControl extend="$vc"/><variantControl name="vc" numVariants="2"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: '<variantControl extend="$vc"/>' }] } }
-expectedFailures:
-    cells:
-        ref: "#5067"
-        reason: "the errors are at the attributes, not one at the tag, and one written out after it is ignored"
-        fails:
-            - 'after the load: no error at "<variantControl extend=\"$vc\" numVariants=\"$m\"/>"'
-            - 'after the load: unexpected error doenet-e0085 at "extend=\"$vc\""'
-            - 'after the load: unexpected error doenet-e0085 at "numVariants=\"$m\""'
-            - 'after step 1 (load): no error at "<variantControl copy=\"$vc\" numVariants=\"$m\"/>"'
-            - 'after step 1 (load): unexpected error doenet-e0085 at "copy=\"$vc\""'
-            - 'after step 1 (load): unexpected error doenet-e0085 at "numVariants=\"$m\""'
-            - 'after step 2 (load): no error at "<variantControl copyWithState=\"$vc\" numVariants=\"$m\"/>"'
-            - 'after step 2 (load): unexpected error doenet-e0085 at "copyWithState=\"$vc\""'
-            - 'after step 2 (load): unexpected error doenet-e0085 at "numVariants=\"$m\""'
-            - 'after step 3 (load): the variants are named'
-            - 'after step 3 (load): no error at "<variantControl extend=\"$vc\"/>"'
-            - 'after step 3 (load): unexpected error doenet-e0085 at "extend=\"$vc\""'
 ```
 
 ```yaml case
 name: a variantControl made from a section's sets nothing, and the document has the variants of its one section
 doenetML: <variantControl extend="$vc"/><section><variantControl name="vc" numVariants="2"/><selectFromSequence to="1000"/></section>
 expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: '<variantControl extend="$vc"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5067"
-        reason: "the error is at the attribute, not the tag"
-        fails:
-            - 'after the load: no error at "<variantControl extend=\"$vc\"/>"'
-            - 'after the load: unexpected error doenet-e0085 at "extend=\"$vc\""'
 ```
 
 ```yaml case
@@ -708,29 +672,12 @@ doenetML: <problem><variantControl name="vc" numVariants="1"/><select>x y</selec
 expect: { numVariants: 3, diagnostics: [{ level: error, marks: '<variantControl extend="$vc"/>' }] }
 steps:
     - { do: load, doenetML: '<problem><variantControl name="vc" numVariants="1"/><select>x y</select></problem><problem><variantControl extend="$vc" numVariants="2"/><select>u v w</select></problem>', expect: { numVariants: 3, diagnostics: [{ level: error, marks: '<variantControl extend="$vc" numVariants="2"/>' }] } }
-expectedFailures:
-    cells:
-        ref: "#5067"
-        reason: "the error is at the attribute, not the tag, and the numVariants beside it is followed"
-        fails:
-            - 'after the load: no error at "<variantControl extend=\"$vc\"/>"'
-            - 'after the load: unexpected error doenet-e0085 at "extend=\"$vc\""'
-            - 'after step 1 (load): the document has 2 variants'
-            - 'after step 1 (load): no error at "<variantControl extend=\"$vc\" numVariants=\"2\"/>"'
-            - 'after step 1 (load): unexpected error doenet-e0085 at "extend=\"$vc\""'
 ```
 
 ```yaml case
 name: a variantControl extending what nothing is named is an error at the reference and one at the tag
 doenetML: <variantControl extend="$nothing"/><selectFromSequence to="1000"/>
 expect: { numVariants: 100, diagnostics: [{ level: error, marks: $nothing }, { level: error, marks: '<variantControl extend="$nothing"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5067"
-        reason: "the second error is at the attribute, not the tag"
-        fails:
-            - 'after the load: no error at "<variantControl extend=\"$nothing\"/>"'
-            - 'after the load: unexpected error doenet-e0085 at "extend=\"$nothing\""'
 ```
 
 ## In a problem or a section
@@ -817,15 +764,6 @@ expect: { variantNames: [cat, dog], showsOf: [{ name: p, shows: "«a»" }] }
 steps:
     - { do: load, variant: 2, expect: { variant: dog, showsOf: [{ name: p, shows: "«≠a»" }] } }
     - { do: load, variant: 2, doenetML: '<proof><variantControl numVariants="2" variantNames="cat dog"/><p name="p"><selectFromSequence to="1000"/></p></proof>', expect: { variantNames: [cat, dog], variant: dog } }
-expectedFailures:
-    cells:
-        ref: "#5050"
-        reason: "the variantControl is ignored: there are 100 variants, from a, not cat and dog"
-        fails:
-            - "after the load: the variants are named"
-            - 'after step 1 (load): variant "b" is loaded'
-            - "after step 2 (load): the variants are named"
-            - 'after step 2 (load): variant "b" is loaded'
 ```
 
 ```yaml case
@@ -1024,13 +962,6 @@ variants: [3]
 expect: { variant: c, showsOf: [{ name: p, shows: "«c»" }] }
 steps:
     - { do: load, variant: 1, doenetML: '<p>Hello!</p><problem><variantControl numVariants="3" variantsToInclude="$v c"/><p name="p"><selectFromSequence to="1000"/></p></problem><text name="v">a</text>', expect: { numVariants: 1, showsOf: [{ name: p, shows: "«c»" }], diagnostics: [{ level: error, marks: 'variantsToInclude="$v c"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5054"
-        reason: "the name written beside a reference is ignored with it, so the problem has all three variants"
-        fails:
-            - "after step 1 (load) (variant 3): p shows"
-            - "after step 1 (load) (variant 3): the document has 3 variants"
 ```
 
 ```yaml case
