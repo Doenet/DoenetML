@@ -976,14 +976,12 @@ impl Arenas {
     /// An error about `node` that boxes nothing: what it names is built
     /// all the same, holding the blank where the cause is (DIAGNOSTICS-2.5), and
     /// its box is shown where the document places it (DIAGNOSTICS-1.2). Reported
-    /// once per node and message.
+    /// once per node and message; a warning of the same words is another.
     pub(in crate::compile) fn error_at(&mut self, node: NodeId, error: &Error) {
         let d = Diagnostic::error(at_written(node), error);
-        if !self
-            .warnings
-            .iter()
-            .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
-        {
+        if !self.warnings.iter().any(|w| {
+            w.node == d.node && w.code == d.code && w.message == d.message && w.kind == d.kind
+        }) {
             self.warnings.push(d);
         }
     }

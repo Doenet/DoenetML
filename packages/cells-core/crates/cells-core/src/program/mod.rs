@@ -46,11 +46,11 @@ pub use vector::{
     Reduction, Reflex, RegularBy, RigidOpts, Scan, VecOp, fewest_in_sequence, primes_between,
     sequence_count, sequence_index,
 };
+pub(crate) use vector::{MAX_HYPERGEOMETRIC_DRAWS, forced_draw, into_domain};
 pub use vector::{
     MAX_SEQUENCE, WHOLE_STEPS, sequence_last, sequence_parameters, sequence_values,
     sequence_values_to,
 };
-pub(crate) use vector::{forced_draw, into_domain};
 
 /// Whether the mask of what an operator's inverse may write
 /// ([`OpSpec::writes`]) has input `k`: its bit, or bit 63 for every input

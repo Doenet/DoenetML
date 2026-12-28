@@ -2248,7 +2248,7 @@ impl<'a> PlanCtx<'_, 'a> {
         attr: Option<&str>,
         message: &str,
         args: &[(&'static str, String)],
-    ) {
+    ) -> Warned {
         let attr = attr
             .filter(|a| self.written_attr_nodes(a).is_some())
             .map(str::to_string);
@@ -2258,6 +2258,7 @@ impl<'a> PlanCtx<'_, 'a> {
             message: message.into(),
             args: args.to_vec(),
         });
+        Warned::raised()
     }
 
     /// The element's component type.
