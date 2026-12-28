@@ -3079,12 +3079,6 @@ expectedFailures:
         reason: "a warning at the reference too, for the one mistake"
         fails:
             - 'after the load: unexpected warning doenet-w0104 at "$l[<_weird>2</_weird>]"'
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index, an error of its own"
-        fails:
-            - 'after the load: shows'
-            - "after the load: unexpected error doenet-w0163 at \"$l[<_weird>2</_weird>]\""
 ```
 
 ```yaml case
@@ -5911,12 +5905,6 @@ expectedFailures:
         reason: "no error box after an attribute in error"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "bogusAttr=\"1\""'
 ```
 
 ```yaml case

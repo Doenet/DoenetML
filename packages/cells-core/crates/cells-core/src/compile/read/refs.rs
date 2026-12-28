@@ -1667,6 +1667,13 @@ impl<'a> SourceReader<'a> {
                         Step::Iter(ip) | Step::Item(_, ip) => below_one(ip),
                         _ => false,
                     });
+                // An index the parser emptied: its error is the tag's it
+                // lifted out ([`Self::plan_index`]).
+                let emptied = (self.dast.macro_parts(m))
+                    .any(|part| self.dast.part_indices(part).any(<[NodeId]>::is_empty));
+                if bad && emptied {
+                    return Ok(self.nothing(ar, m));
+                }
                 if bad {
                     // One not a number at all is planned as 0, its error given.
                     let not_a_number = crate::Diagnostic::error(
@@ -7355,6 +7362,13 @@ impl<'a> SourceReader<'a> {
         expr: &[NodeId],
         display: impl std::fmt::Display,
     ) -> Result<IndexPlan> {
+        // An index the parser emptied, lifting out a tag whose name is
+        // none (`$l[<_weird>2</_weird>]`): its error is that tag's, and the
+        // reference names nothing (DIAGNOSTICS-2.4, NAMES-1.3), told by no
+        // error of its own.
+        if expr.is_empty() {
+            return Ok(IndexPlan::constant(0));
+        }
         if let Some(plan) = self.index_expr(ar, t, expr) {
             return Ok(plan);
         }
@@ -7460,6 +7474,13 @@ impl<'a> SourceReader<'a> {
             && expr.first() == Some(at)
         {
             return Ok(plan.clone());
+        }
+        // An index the parser emptied, lifting out a tag whose name is
+        // none (`$l[<_weird>2</_weird>]`): its error is that tag's, and the
+        // reference names nothing (DIAGNOSTICS-2.4, NAMES-1.3), told by no
+        // error of its own.
+        if expr.is_empty() {
+            return Ok(IndexPlan::constant(0));
         }
         if let Some(plan) = self.index_expr(ar, t, expr) {
             return Ok(plan);

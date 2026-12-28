@@ -443,6 +443,30 @@ fn unread_attributes(
         {
             continue;
         }
+        // A tag written between a reference's index brackets is made too
+        // (`$l[<number>2</number>]`), so its attributes are checked as any
+        // other's (NAMES-1.3).
+        if dast.kind(n) == NodeKind::Macro {
+            let indexed: Vec<NodeId> = (dast.macro_parts(n))
+                .flat_map(|part| {
+                    dast.part_indices(part)
+                        .flatten()
+                        .copied()
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            stack.extend(indexed.into_iter().rev());
+            continue;
+        }
+        if dast.kind(n) == NodeKind::Element {
+            for a in dast.attrs(n) {
+                stack.extend(
+                    (dast.attr_children(a).iter())
+                        .filter(|&&c| dast.kind(c) == NodeKind::Macro)
+                        .rev(),
+                );
+            }
+        }
         stack.extend(dast.children(n).iter().rev().copied());
     }
     out
