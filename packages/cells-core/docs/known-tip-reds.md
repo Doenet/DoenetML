@@ -140,6 +140,10 @@ Confirmed fixed since pass 21: interaction "an entry equal to the value…"; sub
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
 
+## Pass 30 (ad927d346f)
+
+Green: principles 22841/0 FAIL, docs 4954, PreTeXt 1836, perf, cargo 3395/0, clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #5063 (variants), with stream 6's fix for its include-exclude case. No harness change. 12 stale markers cleared. One case #5063 added is re-recorded for cells-exit (marker ref #5054): choices.md "a module attribute named in the variantControl of a problem in the module…", where after a load of variant 2 the document has 3 variants, not 1, with e0079 at `variantsToInclude="y"`. The wireit caches (22G) were cleared on 12-27 to free disk.
+
 ## Pass 29 (2e2f5f656d)
 
 The tip was idle at f83be7f942 from 12:50 to about 18:30. Green: principles 22658/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0, clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #5052 (variants tests, part 1), which also changed the harness (runCase.ts, specCases.ts and their tests, visibility.test.ts; the prototype team's PR). 2 stale markers cleared. Two cases #5052 added are re-recorded for cells-exit: choices.md "a repeat over a conditional…" (cells-internal; row above) and choices.md "a selection with a numToSelect below 0 adds no variants" (an unexpected i0027 at `<selectFromSequence from="$n" to="5"/>`).
