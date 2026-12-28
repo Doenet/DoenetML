@@ -3817,16 +3817,6 @@ expect:
         - { level: error, marks: '<sortIndices extend="$si"><number>0</number></sortIndices>', quotes: ["$si"], code: doenet-e0057 }
         - { level: error, marks: '<substitute extend="$u">c</substitute>', quotes: ["$u"], code: doenet-e0057 }
         - { level: error, marks: '<intersection extend="$i">$l3</intersection>', quotes: ["$i"], code: doenet-e0057 }
-expectedFailures:
-    cells:
-        ref: "#4986"
-        reason: "children in an extend of a shuffle, a sort, a sortIndices or an intersection are added to the source's, with no error"
-        fails:
-            - 'after the load: psi shows'
-            - 'after the load: gi shows'
-            - 'after the load: no error at "<sortIndices extend=\"$si\"><number>0</number></sortIndices>"'
-            - 'after the load: no error at "<intersection extend=\"$i\">$l3</intersection>"'
-            - 'after the load: unexpected warning doenet-w0055 at "<intersection extend=\"$i\">$l3</intersection>"'
 ```
 
 ```yaml case

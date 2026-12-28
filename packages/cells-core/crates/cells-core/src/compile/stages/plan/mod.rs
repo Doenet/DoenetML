@@ -1581,8 +1581,11 @@ impl<'a> Planning<'a> {
         // A sort or a shuffle makes its items itself: an extend is the same
         // items, and takes no more; a piecewise function is made of the
         // functions in it, as they are.
+        // So do a sortIndices, of the numbers in it, and an intersection, of
+        // the objects in it (#4986).
         let orders = ty.resolve_prop("componentOrder").is_some()
-            || ty.plays(crate::components::Role::PiecewiseFunction);
+            || ty.plays(crate::components::Role::PiecewiseFunction)
+            || matches!(d.str(row.node), "sortIndices" | "intersection");
         // A list's `type` decides how its entries are read, which an extend,
         // the same list again, can't change: an error at it, even naming
         // the source's type (LISTS-2.8, #3075).
