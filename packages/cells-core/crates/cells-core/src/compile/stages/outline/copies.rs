@@ -2164,11 +2164,20 @@ impl Outlining<'_> {
         // One thing that is no list (`<list extend="$a"/>` of an atom, a
         // math, a repeat's `$r[1]`): the list of it alone (LISTS-1.8,
         // #4579).
+        // A group of one stands in as its component (ADR 0076 §5, #4747).
         if blank
             && tag == "list"
             && plan.prop.is_none()
             && plan.entries.is_empty()
-            && let Ok((Some(rt), _)) = self.rd().ref_target(&self.ar, t, p)
+            && let Ok((Some(rt), at)) = self.rd().ref_target(&self.ar, t, p)
+            && let rt = match at {
+                Some((rt_t, re)) if rt.plays(Role::Group) => {
+                    self.rd().stands_in_element(rt_t, re).map_or(rt, |one| {
+                        self.outlined(rt_t).elems[one.index()].component_type
+                    })
+                }
+                _ => rt,
+            }
             && rt.entry_row().is_none()
             && rt.structure_kind().is_none()
             && !rt.plays(Role::Group)
@@ -2444,6 +2453,7 @@ impl Outlining<'_> {
         // as `<list>$r</list>` reads it (names.md, #3015).
         if self.list_of_a_repeat(t, e, a, p) {
             self.settled.extend_as_content.insert((t, e));
+            self.settled.content_extends.insert((t, e), p);
             // A list of components shows its items: the reference is its
             // one child, as written in it.
             if self.outlined(t).elems[e.index()]
@@ -2533,8 +2543,8 @@ impl Outlining<'_> {
             el.planned_as = component_type;
         }
         // A group of one stands in as its one component (§5): the extend
-        // is of it.
-        if !component_type.container()
+        // is of it, a list's too, of that one item (#4747).
+        if (!component_type.container() || component_type.plays(Role::ItemList))
             && component_type.choice_prop().is_none()
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
