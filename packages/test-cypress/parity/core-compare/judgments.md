@@ -33,6 +33,13 @@ one of:
 | complex eigenvectors scaled differently | eigenDecomposition.mdx | each is a unit eigenvector; which one is not stated: **open in the spec** (no tags page) |
 | `<latex>`, `<displayDoenetML>` shown only by the cells core | latex.mdx, displayDoenetML.mdx | JavaScript core shows nothing headless: **harness** |
 | `n = 2` vs `n = 0` in an animation | animateFromSequence.mdx | **parked**: `<animateFromSequence>` is not this stream's |
+| a video's `duration` before the player reports one is `NaN` in the cells core, `＿` in the JavaScript core | video.mdx | **fixed**: a blank until the player says (VALUES-1.2) |
+| `$mi.minWidth` is `50px`, `50` in the JavaScript core | mathInput.mdx | **cells as the spec states**: mathInput.min-width, "`$mi.minWidth` shows the size in its normal form (`120px`)" |
+| a list of an empty list input shows nothing, `＿` in the JavaScript core | variance.mdx | **cells as the spec states**: LISTS, an empty list shows nothing |
+| the sum of no roots is `0`, `＿` in the JavaScript core | mathInput.mdx | **cells as the spec states**: tags/sum.md |
+| a `<math format="latex">` with a text child shows its math, `＿` in the JavaScript core (which the page calls broken) | latex.mdx | cells shows what the page says should work |
+| an orbital diagram input's value shows `[object Object]` in the JavaScript core | orbitalDiagramInput.mdx | **harness** |
+| a figure's description shown in a paginator only by the JavaScript core | paginator.mdx | not judged: how each core's renderer places a description |
 
 ## Spec cases whose shows the case doesn't state at that point
 
@@ -44,7 +51,7 @@ the cells core. Of the unmarked ones:
 | what differs | verdict |
 | --- | --- |
 | an award's `awarded` follows the live input where its `<when>` holds a value element (`<isNumber>$mi</isNumber>`), before any submission (tags/answer.md, "numAwardsCredited read from an input", step 3) | **finding**: tags/answer.md, "`$aw.awarded` is true for the awards the last submission used" |
-| a math input bound to a symbolic coordinate of a shape's point (`$l.midpoint.x`, `$l.endpoints[1].x`) shows nothing, its value blank (tags/lineSegment.md) | **finding**: the coordinate is a table number, NaN where the point is symbolic |
+| a math input bound to a symbolic coordinate of a shape's point (`$l.midpoint.x`, `$l.endpoints[1].x`) shows nothing (tags/lineSegment.md) | **fixed**: its expression is the coordinate as math, as a point's coordinate's is; typed, it translates the segment |
 | a reload after a `load` step loaded the first document | **harness**: fixed in `load.run.ts` |
 | a parabola listed as a curve | **harness** |
 | a chart's data shown as text, a closed solution's content shown | **harness**: what the renderer draws |

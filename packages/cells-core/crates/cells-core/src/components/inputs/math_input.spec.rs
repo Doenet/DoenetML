@@ -364,4 +364,22 @@ spec! {
         request { "a.expr" = "3" }
         expect { "a.value" = 3 }
     }
+
+    // A coordinate of a point a shape has, symbolic, shows in an input
+    // bound to it as its math, as a reference to it does (C5).
+    case "an input bound to a symbolic coordinate of a shape's point shows it" {
+        doenet r#"<mathInput name="a" prefill="q"/>
+                  <lineSegment name="l" endpoints="($a,0) (2,0)"/>
+                  <mathInput name="mi">$l.midpoint.x</mathInput>
+                  <mathInput name="mj">$l.endpoints[1].x</mathInput>
+                  <mathInput name="ms" bindValueTo="$s.midpoint.x"/>
+                  <lineSegment name="s" endpoints="(0,0) (4,0)"/>
+                  <text name="t">$l.midpoint</text><text name="u">$s.midpoint</text>"#;
+        expect { "mi.expr" = "(q + 2)/2", "mj.expr" = "q", "ms.expr" = "2" }
+        // Typed, it translates the segment, as a write to its midpoint does.
+        request { "mi.expr" = "5" }
+        expect { "t.value" = "(5, 0)" }
+        request { "ms.expr" = "3" }
+        expect { "u.value" = "(3, 0)" }
+    }
 }

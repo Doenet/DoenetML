@@ -28,8 +28,11 @@ spec! {
     // #3002, CORE-REQUESTS row 66: what its player reports, as the current
     // core's Video.js keeps it.
     case "a video starts initializing, at 0, with nothing watched" {
-        doenet r#"<video name="v" youtube="tJ4ypc5L6uU"><shortDescription>v</shortDescription></video>"#;
+        doenet r#"<video name="v" youtube="tJ4ypc5L6uU"><shortDescription>v</shortDescription></video>
+                  <text name="d">$v.duration</text>"#;
         expect {
+            // Its duration a blank until the player says (C5).
+            "d.value" = "＿",
             "v.state" = "initializing",
             "v.time" = 0,
             "v.secondsWatched" = 0,
@@ -58,13 +61,14 @@ spec! {
     }
 
     case "a duration reported as 0 keeps the one known, and a new source clears what was watched" {
-        doenet r#"<video name="v" youtube="tJ4ypc5L6uU"><shortDescription>v</shortDescription></video>"#;
+        doenet r#"<video name="v" youtube="tJ4ypc5L6uU"><shortDescription>v</shortDescription></video>
+                  <text name="d">$v.duration</text>"#;
         act("v", "recordVideoReady", [200])
         act("v", "recordVideoWatched", [0, 50, 0])
         expect { "v.duration" = 200, "v.secondsWatched" = 50, "v.fractionWatched" = 0.25 }
         act("v", "setTime", [42])
         expect { "v.time" = 42 }
         act("v", "recordVideoSourceChanged")
-        expect { "v.time" = 0, "v.secondsWatched" = 0, "v.fractionWatched" = 0 }
+        expect { "v.time" = 0, "v.secondsWatched" = 0, "v.fractionWatched" = 0, "d.value" = "＿" }
     }
 }
