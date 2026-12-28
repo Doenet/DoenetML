@@ -3086,12 +3086,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(2, 2), (3, 4, 5) | (3, 3), (3, 4, 5)" }
-expectedFailures:
-    cells:
-        ref: "#4850"
-        reason: "the tail of an entry never takes a change"
-        fails:
-            - 'after step 2 (typeMath): t shows'
 ```
 
 ```yaml case
@@ -3829,16 +3823,6 @@ expectedFailures:
         fails:
             - 'after step 2 (click): p shows'
             - 'after step 3 (typeMath): p shows'
-    cells:
-        ref: "#4850"
-        reason: "the tail of an entry never takes a change"
-        fails:
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 2 (click): p shows'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 3 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
 ```
 
 ```yaml case
@@ -4904,31 +4888,13 @@ expectedFailures:
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
     cells:
         ref: "#4850"
-        reason: "the tail of an entry never takes a change"
+        reason: "the tail of an entry that is a reference to a vector isn't that vector's tail"
         fails:
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (click): p shows'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): p shows'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 3 (click): p shows'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 4 (typeMath): p shows'
-            - 'after step 4 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after step 4 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 4 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 5 (typeMath): p shows'
-            - 'after step 5 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after step 5 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 5 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
 ```
 
 ```yaml case

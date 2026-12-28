@@ -155,6 +155,12 @@ impl ItemCtx<'_> {
     pub(crate) fn computed(&mut self, op: crate::program::OpSpec, args: Vec<Port>) -> Port {
         self.wiring.hidden(Source::computed(op, args))
     }
+
+    /// The hidden ports of the item a vector instruction `op` over its
+    /// ports `args` fills, one per output (a vector's tail and head).
+    pub(crate) fn vector(&mut self, op: crate::program::VecOp, args: Vec<Port>) -> Vec<Port> {
+        self.wiring.hidden_vector(op, args)
+    }
 }
 
 /// Planning, the hidden elements of a repeat's body. Reads the repeat's
