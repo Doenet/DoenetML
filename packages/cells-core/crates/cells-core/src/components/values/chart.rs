@@ -134,6 +134,12 @@ pub(crate) fn which_are_values(
     Some(types.iter().map(is_value).collect())
 }
 
+/// Whether a component of type `ty` may hold items that are lists: a
+/// chart's series, which a repeat may make (DIAGNOSTICS-2.1).
+pub(crate) fn items_may_be_lists(ty: ComponentType) -> bool {
+    ty == ComponentType::Chart
+}
+
 /// The types a chart may be (the current core's `DRAWABLE_TYPES`).
 const TYPES: [&str; 6] = ["bar", "line", "scatter", "pie", "box", "histogram"];
 

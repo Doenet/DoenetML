@@ -2255,8 +2255,12 @@ impl<'a> Planning<'a> {
                     // A reference to a repeat whose iterations each hold a
                     // collection would make its items lists: an error at
                     // the reference, which shows the blank (LISTS-2.11).
-                    // So would a collect of lists.
-                    None if let Some(error) = self.list_of_lists(t, p) => {
+                    // So would a collect of lists. A chart's items may be
+                    // lists, its series (DIAGNOSTICS-2.1).
+                    None if !crate::components::values::chart::items_may_be_lists(
+                        self.rd.own_row(t, e).component_type,
+                    ) && let Some(error) = self.list_of_lists(t, p) =>
+                    {
                         let plan = &self.ar.refs[p.index()];
                         let node = match (&piece_kind, plan.steps.last()) {
                             (ListPiece::Element(_), Some(&Step::Elem(x))) => {
