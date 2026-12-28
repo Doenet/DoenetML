@@ -507,13 +507,17 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
 /// A vector list's entry: entry `k` of the value, drawn from the origin,
 /// its coordinates the entry's, as many as it holds.
 fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Planned {
+    use crate::components::geometry::vector::Props;
     let e = entry(ctx, vector_list::VALUE);
-    let mut coord = |j: f64| {
+    let mut entry_of = |j: f64| {
         let k = ctx.constant(j);
-        let x = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![e, k]);
-        ctx.computed(OpSpec::Sym(SymKind::Coordinate), vec![x])
+        ctx.computed(OpSpec::Sym(SymKind::Entry), vec![e, k])
     };
-    let (x, y, z) = (coord(1.0), coord(2.0), coord(3.0));
+    let (ex, ey) = (entry_of(1.0), entry_of(2.0));
+    let z = {
+        let ez = entry_of(3.0);
+        ctx.computed(OpSpec::Sym(SymKind::Coordinate), vec![ez])
+    };
     let dims = ctx.computed(OpSpec::Sym(SymKind::Count), vec![e]);
     // The tail's third coordinate: 0 for a vector of three, else the blank.
     let three = ctx.constant(3.0);
@@ -526,15 +530,17 @@ fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Pl
     crate::components::geometry::vector::Planned {
         tailX: Wire::constant(0.0),
         tailY: Wire::constant(0.0),
-        headX: Wire::own(x),
-        headY: Wire::own(y),
-        x: Wire::own(x),
-        y: Wire::own(y),
+        // Its head the entry's coordinates, so a drag of it writes the
+        // entry, as a point list's entry takes one (#4856).
+        headX: Wire::computed(OpSpec::Sym(SymKind::Coordinate), vec![ex]),
+        headY: Wire::computed(OpSpec::Sym(SymKind::Coordinate), vec![ey]),
+        x: Wire::own(Props::PORTS.headX),
+        y: Wire::own(Props::PORTS.headY),
         // No magnitude computed for an entry of such a list yet.
         magnitude: Wire::missing(),
-        // As an entry made from text, not draggable.
-        draggable: Wire::constant(0.0),
-        headDraggable: Wire::constant(0.0),
+        // Its head drags, its tail at the origin doesn't.
+        draggable: Wire::constant(1.0),
+        headDraggable: Wire::constant(1.0),
         tailDraggable: Wire::constant(0.0),
         tailZ: Wire::own(tail_z),
         headZ: Wire::own(z),

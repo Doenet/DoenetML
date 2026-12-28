@@ -3340,11 +3340,6 @@ expectedFailures:
         reason: "the case runner's reference to an entry of the list names nothing in the headless adapter"
         fails:
             - 'after step 1 (drag): Error: "vl[1]" does not resolve: notFound'
-    cells:
-        ref: "#4856"
-        reason: "the drag does nothing"
-        fails:
-            - 'after step 1 (drag): p shows'
 ```
 
 ```yaml case
@@ -5328,12 +5323,6 @@ expectedFailures:
             - 'after step 2 (click): b shows'
             - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-    cells:
-        ref: "#4856"
-        reason: "the drag of a vector's head, an entry of a list over a value, does nothing"
-        fails:
-            - 'after step 1 (drag): p shows'
-            - 'after step 2 (click): p shows'
 ```
 
 ```yaml case
@@ -5382,11 +5371,6 @@ expectedFailures:
             - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
-    cells:
-        ref: "#4856"
-        reason: "the drag of a vector's head, an entry of a list over a value, does nothing"
-        fails:
-            - 'after step 1 (drag): p shows'
 ```
 
 ```yaml case
@@ -5440,12 +5424,6 @@ expectedFailures:
             - 'after the load: renders l1[2]: it does not resolve'
             - 'after the load: renders l3[2]: it does not resolve'
             - 'after step 1 (drag): Error: "l1[2]" does not resolve: notFound'
-    cells:
-        ref: "#4856"
-        reason: "the drag of a vector's head, an entry of a list over a value, does nothing"
-        fails:
-            - 'after step 3 (drag): p shows'
-            - 'after step 4 (drag): p shows'
 ```
 
 ```yaml case
