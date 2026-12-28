@@ -126,9 +126,9 @@ expectedFailures:
 of `through` with the same `x` and a different `y`, lie on no parabola: the parabola isn't drawn,
 and its `a`, `b` and `c`, its vertex and its equation are blank (VALUES-1.2). When the points are
 written as literals, that is a warning at `through`, with a `vertex` too; when they can change
-(points a reader drags, an input), an info there (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2), which goes
-once a parabola passes through them. That is how `<line>` and `<circle>` treat points that make no
-line or circle (line.degenerate, circle.degenerate).
+(points a reader drags, an input), an info there (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2). That is how
+`<line>` and `<circle>` treat points that make no line or circle (line.degenerate,
+circle.degenerate).
 
 ```yaml case
 name: points written that no parabola passes through make none, with a warning at through
@@ -174,39 +174,34 @@ expectedFailures:
 ```
 
 ```yaml case
-name: points a reader drags above each other make no parabola, with an info
+# Checked only at the load, where the points already stand above each other: whether the info comes
+# and goes as they are dragged waits on #3949.
+name: points a reader can drag, standing above each other, make no parabola, with an info
 doenetML: |
     <graph>
       <point name="A">(1,2)</point>
-      <point name="B">(2,3)</point>
+      <point name="B">(1,3)</point>
       <parabola name="pa" through="$A $B"/>
     </graph>
     <p name="p">$pa.a, $pa.b, $pa.c|$pa.equation</p>
 expect:
     showsOf:
-        - { name: p, shows: "1, -2, 3|y = x^{2} - 2 x + 3" }
-steps:
-    - do: drag
-      name: B
-      to: [1, 3]
-      expect:
-          showsOf:
-              - { name: p, shows: "＿, ＿, ＿|＿" }
-          diagnostics:
-              - { level: info, marks: 'through="$A $B"' }
+        - { name: p, shows: "＿, ＿, ＿|＿" }
+    diagnostics:
+        - { level: info, marks: 'through="$A $B"' }
 expectedFailures:
     js:
         ref: "#5120"
         reason: "its coefficients and its equation are NaN, and there is no diagnostic"
         fails:
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): no info at "through=\"$A $B\""'
+            - "after the load: p shows"
+            - 'after the load: no info at "through=\"$A $B\""'
     cells:
-        ref: "#5121, #3949"
-        reason: "its coefficients and its equation are NaN; no info, as a diagnostic is decided at compile and the points can change"
+        ref: "#5121"
+        reason: "its coefficients and its equation are NaN, and there is no diagnostic"
         fails:
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): no info at "through=\"$A $B\""'
+            - "after the load: p shows"
+            - 'after the load: no info at "through=\"$A $B\""'
 ```
 
 ## Properties

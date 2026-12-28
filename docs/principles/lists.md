@@ -7661,7 +7661,7 @@ in the type's tag (`<point>`, `<math>`, `<text>`, …), so what converts is what
 `<line>` in a list of numbers or of texts (a line is read only as a math). A `<sequence>` among the
 items is its items (LISTS-2.5), each an entry read so: in a list of points each is a point of one
 dimension, so `(1,2) <sequence from="4" length="2"/>` is `(1,2), 4, 5`, written there or by
-reference (`(1,2) $s`), and in a copy of a list of points too (decided on #3250). A `<group>` of several,
+reference (`(1,2) $s`) (decided on #3250), and so in a copy of a list of points too. A `<group>` of several,
 as an item, is an error too, until a group can be kept whole as a row (LISTS-2.11). An entry of
 the type keeps its identity, with the properties of the list's type, and a change made through an
 entry, such as a drag, goes back through the tag. Which properties can be read from an entry is

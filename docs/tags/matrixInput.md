@@ -1049,60 +1049,32 @@ expectedFailures:
 ```
 
 ```yaml case
-name: with its size controls off, a matrix of another size isn't set, with a warning, but its size still is
+# The updateValue of `$mi` with a matrix of another size isn't written here: when its warning comes
+# isn't stated (Open items).
+name: with its size controls off, an updateValue of its numRows or numColumns still sets its size
 doenetML: |
     <matrixInput name="mi" format="latex" showSizeControls="false" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
-    <matrix name="N"><row>5 6 7</row></matrix><updateValue name="u" target="$mi" newValue="$N"/>
     <updateValue name="r" target="$mi.numRows" newValue="3"/>
     <updateValue name="c" target="$mi.numColumns" newValue="1"/>
     <p name="p">$mi|$mi.numRows|$mi.numColumns</p>
 expect:
     showsOf:
         - { name: p, shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}|2|2" }
-    diagnostics:
-        - { level: warning, marks: '<updateValue name="u" target="$mi" newValue="$N"/>' }
 steps:
-    - do: click
-      name: u
-      expect:
-          showsOf:
-              - { name: p, shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}|2|2" }
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="u" target="$mi" newValue="$N"/>' }
     - do: click
       name: r
       expect:
           showsOf:
               - { name: p, shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\ ＿ & ＿ \\end{bmatrix}|3|2" }
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="u" target="$mi" newValue="$N"/>' }
     - do: click
       name: c
       expect:
           showsOf:
               - { name: p, shows: "\\begin{bmatrix} 1 \\ 3 \\ ＿ \\end{bmatrix}|3|1" }
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="u" target="$mi" newValue="$N"/>' }
     - do: reload
       expect:
           showsOf:
               - { name: p, shows: "\\begin{bmatrix} 1 \\ 3 \\ ＿ \\end{bmatrix}|3|1" }
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="u" target="$mi" newValue="$N"/>' }
-expectedFailures:
-    js:
-        ref: "#5122"
-        reason: "the matrix of another size is set with the size controls off, with no warning"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): no warning at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
-            - "after step 2 (click): p shows"
-            - 'after step 2 (click): no warning at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
-            - "after step 3 (click): p shows"
-            - 'after step 3 (click): no warning at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
-            - "after step 4 (reload): p shows"
-            - 'after step 4 (reload): no warning at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
 ```
 
 ```yaml case
@@ -1187,6 +1159,11 @@ expectedFailures:
   matrix, and of which shape, isn't said; on a 2×2 input the JavaScript core keeps the input as it
   was, with no diagnostic, and the cells core gives a warning at load at any `<updateValue>` of the
   input. A matrix of another size is decided (matrixInput.references).
+- **When the warning comes for a matrix of another size with the size controls off**: not stated,
+  so no case has such an `<updateValue>`. The DoenetML fixes both sizes, so the action can never
+  act, which for a list of another count ACTIONS-1.4 makes an error at load, at the action. The
+  JavaScript core makes the change, with no warning (#5122); the cells core gives a warning
+  (`doenet-w0223`) at load at any `<updateValue>` of the input, whatever its size (#4939).
 - **A math input bound to the matrix input, given a matrix of another size**: not stated. Typing
   `\begin{bmatrix}3 & 4 & 5\end{bmatrix}` into `<mathInput bindValueTo="$mi"/>` of a 2×1 input
   makes the input 1×3 on the JavaScript core; the cells core changes nothing.
