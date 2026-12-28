@@ -1208,10 +1208,35 @@ impl<'c> Stamp<'c> {
                 let walking = self.walking;
                 let (referent, _, _) = self.resolve(p, t);
                 self.walking = walking;
+                // A clone in a copied container holds its original's
+                // ports, its echo too, read by its own references (#4419).
+                if row.cloned
+                    && row.copy.unlinked()
+                    && let At::Comp(Comp::Elem(rt, re)) = referent
+                    && let Some(port) = self.clone_echo_port(t, e, (rt, re), op)
+                {
+                    return self.slot(c, port);
+                }
                 self.echo_node(referent, t, op, depth + 1)
             }
             _ => self.echo_default(op),
         }
+    }
+
+    /// The port of echo row `op` that clone `e` of template `t` holds as
+    /// its original `(rt, re)` does, planned alike.
+    fn clone_echo_port(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        (rt, re): (TemplateId, ElemId),
+        op: u8,
+    ) -> Option<usize> {
+        let plans = &self.c.plans;
+        let original = plans.templates[rt.index()].row(re).node;
+        let port = plans.echoes.get(&(original, op))?.index();
+        let n = |t: TemplateId, e: ElemId| plans.templates[t.index()].plan(e).props.len();
+        (port < n(t, e) && n(t, e) == n(rt, re)).then_some(port)
     }
 
     /// Echo row `op`'s default, a constant.

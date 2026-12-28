@@ -3397,13 +3397,6 @@ expect: { shows: "[3] 1.23|[3] 1.23|[3] 1.23" }
 steps:
     - { do: typeMath, name: g.k, value: "5", expect: { shows: "[5] 1.2346|[5] 1.2346|[3] 1.23" } }
     - { do: typeMath, name: g3.k, value: "2", expect: { shows: "[5] 1.2346|[5] 1.2346|[2] 1.2" } }
-expectedFailures:
-    cells:
-        ref: "#4419"
-        reason: "a point copied with its group shows by the source's displayDigits, where a value gives it: 1.2346"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
