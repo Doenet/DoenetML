@@ -2250,8 +2250,12 @@ impl<'a> Planning<'a> {
                             }
                             _ => plan.node,
                         };
+                        let error = match plan.steps.last() {
+                            Some(Step::Iter(_)) => Error::IterationOfSeveral,
+                            _ => Error::ListOfLists,
+                        };
                         if node != NodeId::NONE {
-                            self.ar.error_at(node, &Error::ListOfLists);
+                            self.ar.error_at(node, &error);
                         }
                         entries.push(ListEntry::Ref(self.nothing_ref(p)));
                     }
@@ -2689,6 +2693,19 @@ impl<'a> Planning<'a> {
     /// LISTS-2.11): `None` for anything else.
     fn group_item(&self, t: TemplateId, p: RefId) -> Option<GroupItem> {
         let plan = &self.ar.refs[p.index()];
+        // One iteration of a repeat whose iterations each hold several
+        // components (`$r[2]`) is as a group of them (LISTS-2.4, #4586).
+        if plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let [.., Step::Elem(x), Step::Iter(_)] = plan.steps[..]
+            && let Body::Repeat { template } = self
+                .rd
+                .referent_row(self.rd.template_up(t, plan.hops), x)
+                .body
+        {
+            let shown = self.rd.values_held(template);
+            return (shown > 1).then_some(GroupItem::Several { collection: false });
+        }
         if plan.prop.is_some()
             || !plan.entries.is_empty()
             || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
@@ -3568,8 +3585,12 @@ impl<'a> Planning<'a> {
                         }
                         _ => plan.node,
                     };
+                    let error = match plan.steps.last() {
+                        Some(Step::Iter(_)) => Error::IterationOfSeveral,
+                        _ => Error::ListOfLists,
+                    };
                     if node != NodeId::NONE {
-                        self.ar.error_at(node, &Error::ListOfLists);
+                        self.ar.error_at(node, &error);
                     }
                     out.push(GivenPoint::Ref(self.nothing_ref(p)));
                 }

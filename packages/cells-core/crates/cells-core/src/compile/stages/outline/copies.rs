@@ -353,8 +353,10 @@ impl Outlining<'_> {
             // An iteration an index a value gives names (`<p
             // extend="$r[$n]">`, #3811): a conditional of a copy of each
             // iteration, the one the index names shown, else a blank.
-            None if let Some(((st, x), n)) = self.iteration_by_index(t, e, p) => {
-                return self.copy_iterations_by_index(t, e, p, (st, x), n);
+            // So is an item of a shuffle or a sort of elements (`$sh[1]`),
+            // the one it puts there.
+            None if let Some((cases, index)) = self.cases_by_index(t, e, p) => {
+                return self.copy_cases_by_index(t, e, p, cases, index);
             }
             // A pick of a select of several options, each holding one
             // element: the copy holds a select picking as that pick does,
@@ -745,17 +747,19 @@ impl Outlining<'_> {
         self.set_choice(t, ne, ChoiceId::from_index(id));
     }
 
-    /// The repeat (with its template) whose iteration container `e` of
-    /// template `t` extends by an index a value gives, through reference
-    /// `p` (`<p extend="$r[$n]">`), and how many iterations it has, when
-    /// its DoenetML fixes that count and `e` writes no element of its own:
-    /// [`Self::copy_iterations_by_index`] makes one case for each.
-    fn iteration_by_index(
-        &self,
+    /// What container `e` of template `t` extends through reference `p`
+    /// by an index a value gives, case by case: the path to each thing the
+    /// index may name, read one template down, and the index. An
+    /// iteration of a repeat whose DoenetML fixes its count (`<p
+    /// extend="$r[$n]">`), or an item of a shuffle or a sort of elements
+    /// (`$sh[1]`, which its order gives). None where `e` writes an element
+    /// of its own: [`Self::copy_cases_by_index`] makes one case for each.
+    fn cases_by_index(
+        &mut self,
         t: TemplateId,
         e: ElemId,
         p: RefId,
-    ) -> Option<((TemplateId, ElemId), usize)> {
+    ) -> Option<(Vec<RefPlan>, IndexPlan)> {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
         if el.node == NodeId::NONE
@@ -764,8 +768,11 @@ impl Outlining<'_> {
         {
             return None;
         }
-        let plan = &self.ar.refs[p.index()];
-        let Some(Step::Iter(ip)) = plan.steps.last() else {
+        let plan = self.ar.refs[p.index()].clone();
+        let (Some(Step::Iter(ip) | Step::Item(Collection::Items, ip)), before) = (
+            plan.steps.last(),
+            &plan.steps[..plan.steps.len().saturating_sub(1)],
+        ) else {
             return None;
         };
         if plan.prop.is_some()
@@ -778,37 +785,86 @@ impl Outlining<'_> {
         {
             return None;
         }
-        let (st, x) = self.repeat_iterated(t, p)?;
-        let n = usize::try_from(self.rd().iterations_at_load(st, x)?).ok()?;
+        let ip = ip.clone();
+        let down = self.ar.plan_down(&plan, 1);
+        let cases: Vec<RefPlan> = match plan.steps.last() {
+            Some(Step::Iter(_)) => {
+                let (st, x) = self.repeat_iterated(t, p)?;
+                let n = usize::try_from(self.rd().iterations_at_load(st, x)?).ok()?;
+                (1..=n)
+                    .map(|k| {
+                        let mut through = down.clone();
+                        if let Some(Step::Iter(at)) = through.steps.last_mut() {
+                            *at = IndexPlan::constant(k as i64);
+                        }
+                        through
+                    })
+                    .collect()
+            }
+            _ => {
+                // The items written as elements of a shuffle or a sort in
+                // this template, reached by names alone.
+                let [.., Step::Elem(x)] = before else {
+                    return None;
+                };
+                if !before.iter().all(|s| matches!(s, Step::Elem(_))) {
+                    return None;
+                }
+                let st = self.rd().template_up(t, plan.hops);
+                let of = &self.outlined(st).elems[x.index()];
+                if !of.component_type.reads_literals_as_math() {
+                    return None;
+                }
+                let items = self.rd().list_items(st, *x);
+                let xs: Vec<ElemId> = items
+                    .iter()
+                    .map(|c| match *c {
+                        Child::Elem(y)
+                            if matches!(self.outlined(st).elems[y.index()].body, Body::Plain) =>
+                        {
+                            Some(y)
+                        }
+                        _ => None,
+                    })
+                    .collect::<Option<_>>()?;
+                xs.into_iter()
+                    .map(|y| {
+                        let mut through = down.clone();
+                        if let Some(last) = through.steps.last_mut() {
+                            *last = Step::Elem(y);
+                        }
+                        through
+                    })
+                    .collect()
+            }
+        };
         (1..MAX_INDEXED_ITERATIONS)
-            .contains(&n)
-            .then_some(((st, x), n))
+            .contains(&cases.len())
+            .then_some((cases, ip))
     }
 
-    /// Make container `e` of template `t`, extending an iteration of the
-    /// repeat `x` of `st`, of `n` iterations, by an index a value gives
-    /// (reference `p`), one holding a conditional whose case `k` is a
-    /// copy of iteration `k` with what `e` writes after it, shown while the
-    /// index is `k`; its last case, shown while the index names none, is
-    /// a blank, without what `e` writes (REFERENCES-1.1, #3811).
-    fn copy_iterations_by_index(
+    /// Make container `e` of template `t`, extending what an index a
+    /// value gives names through reference `p`, one holding a conditional
+    /// whose case `k` is a copy of what `cases[k]` reads with what `e`
+    /// writes after it, shown while the index is `k`; while it names none,
+    /// none is shown, and a container that is no group shows a blank,
+    /// without what it writes (REFERENCES-1.1, #3811).
+    fn copy_cases_by_index(
         &mut self,
         t: TemplateId,
         e: ElemId,
         p: RefId,
-        (_st, _x): (TemplateId, ElemId),
-        n: usize,
+        cases: Vec<RefPlan>,
+        index: IndexPlan,
     ) -> Result<()> {
         let plan = self.ar.refs[p.index()].clone();
-        let Some(Step::Iter(index)) = plan.steps.last().cloned() else {
-            unreachable!("an iteration by index ends at it")
-        };
+        let n = cases.len();
         let (copy, own) = {
             let el = &self.outlined(t).elems[e.index()];
             (el.copy, el.children.clone())
         };
-        // Each case a group of the iteration's content and what `e`
-        // writes, shown in `e` as `<p extend="$r[2]">!</p>` shows them.
+        // Each case a group of what it copies and what `e` writes, shown
+        // in `e` as `<p extend="$r[2]">!</p>` shows them.
         let ty = Role::Group.ty();
         let scope = self.rd().child_scope(t, e);
         let ne = self.push_elem_visible_to(
@@ -819,14 +875,10 @@ impl Outlining<'_> {
             scope,
             e,
         )?;
-        let mut branches = Vec::with_capacity(n + 1);
-        for k in 1..=n {
+        let mut branches = Vec::with_capacity(n);
+        for through in cases {
             let bt = self.push_template(Some((t, ne)));
             let r = self.add_synthetic(bt, ty, StrId::NONE);
-            let mut through = self.ar.plan_down(&plan, 1);
-            if let Some(Step::Iter(ip)) = through.steps.last_mut() {
-                *ip = IndexPlan::constant(k as i64);
-            }
             let rp = self.ar.push_ref(through);
             let el = &mut self.outlined_mut(bt).elems[r.index()];
             el.extend = Some(rp);

@@ -6858,6 +6858,18 @@ impl<'a> SourceReader<'a> {
                             self.at_reference(ar, m, Err(error))?;
                             return Ok(self.nothing(ar, m));
                         }
+                        // An index that an iteration's position gives,
+                        // past them in an iteration the DoenetML fixes:
+                        // an error at the reference, at the load
+                        // (DIAGNOSTICS-2.7, #3853).
+                        if let Some(n) = self.written_iterations(cur_t, e)
+                            && let Some(k) = self.largest_index(t, &ip)
+                            && k > n
+                        {
+                            let has =
+                                crate::error::Holds::Iterations(usize::try_from(n).unwrap_or(0));
+                            ar.error_at(m, &self.past_made(m, cur_t, e, k, has));
+                        }
                         steps.push(Step::Iter(ip));
                         cur_t = template;
                         at = At::Iteration;
@@ -6923,6 +6935,15 @@ impl<'a> SourceReader<'a> {
                             let error = self.past_made(m, cur_t, e, k, has);
                             self.at_reference(ar, m, Err(error))?;
                             return Ok(self.nothing(ar, m));
+                        }
+                        // Likewise past them in an iteration whose
+                        // position gives the index (#3853).
+                        if let Some(n) = def.num_to_select.filter(|&n| n >= 2)
+                            && let Some(k) = self.largest_index(t, &ip)
+                            && k > i64::from(n)
+                        {
+                            let has = crate::error::Holds::Picks(n as usize);
+                            ar.error_at(m, &self.past_made(m, cur_t, e, k, has));
                         }
                         steps.push(Step::Item(Collection::Picks, ip));
                         at = At::SelectPick(cid);
@@ -11529,6 +11550,27 @@ impl<'a> SourceReader<'a> {
 
     /// The error of index `k` written at `m` past what collection `e` of
     /// template `t` makes, which is `has`.
+    /// The largest index `ip`, planned in template `t`, takes where it is
+    /// not one literal: literals and the positions of iterations of
+    /// repeats whose count the DoenetML fixes. None where a cell gives
+    /// one of its terms, or it is a literal (checked as one).
+    pub(in crate::compile) fn largest_index(&self, t: TemplateId, ip: &IndexPlan) -> Option<i64> {
+        if ip.constant_value().is_some() {
+            return None;
+        }
+        ip.terms.iter().try_fold(0i64, |sum, term| {
+            let k = match *term {
+                IndexTerm::Const(k) => k,
+                IndexTerm::Iter(hops) => {
+                    let (pt, re) = self.outlined(self.template_up(t, hops)).parent?;
+                    self.written_iterations(pt, re)?
+                }
+                IndexTerm::Cell(..) => return None,
+            };
+            sum.checked_add(k)
+        })
+    }
+
     pub(in crate::compile) fn past_made(
         &self,
         m: NodeId,

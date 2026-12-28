@@ -5714,15 +5714,6 @@ steps:
       value: true
       expect:
           showsOf: [{ name: q, shows: "12|1, 2|1|1|3|4|5|6|aa" }]
-expectedFailures:
-    cells:
-        ref: "#4176, #4732"
-        reason: "a group made from an item of a shuffle of groups is refused (cells-uncopyable-type), an error box"
-        fails:
-            - 'after the load: q shows'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$sh[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$sh[1]\"/>"'
 ```
 
 ```yaml case
@@ -6614,17 +6605,6 @@ expect: { showsOf: [{ name: p, shows: "bye" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "hi" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "hi" }] } }
-expectedFailures:
-    cells:
-        ref: "#5015"
-        reason: "a text from a conditional holding bare text is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -6656,13 +6636,6 @@ principle: LISTS-2.4
 doenetML: |
     <group name="g">hello</group> <p name="p"><text extend="$g"/></p>
 expect: { showsOf: [{ name: p, shows: "hello" }] }
-expectedFailures:
-    cells:
-        ref: "#5015"
-        reason: "a text from a group holding bare text is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<text extend=\"$g\"/>"'
 ```
 
 ```yaml case

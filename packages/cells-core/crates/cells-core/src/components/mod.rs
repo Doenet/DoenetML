@@ -3587,7 +3587,9 @@ mod tests {
         // (CORE-REQUESTS row 187).
         // `reads_itself`: a slider's initialValue that reads the slider
         // is a cycle (#5175).
-        const PLAN_CTX_METHODS: usize = 313;
+        // `ref_attr_written`: a sort by a prop of a list of objects is of
+        // its items only where the list says no type (#4717, #4719).
+        const PLAN_CTX_METHODS: usize = 314;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

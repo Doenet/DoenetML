@@ -3,7 +3,8 @@
 //! the index names, then what it writes; while the index names none it is
 //! a blank, without what it writes, and a group shows nothing. Names in
 //! it follow the index. An info says at compile that the index may name
-//! nothing (#3949).
+//! nothing (#3949). A group extending an item of a shuffle of elements
+//! holds the one the shuffle puts there.
 
 mod common;
 use cells_core::testing::test_utils::load;
@@ -52,4 +53,22 @@ fn names_in_a_group_by_an_index_follow_it() {
     assert_eq!(text(&doc, "d"), "");
     type_into(&mut doc, "n", "1");
     assert_eq!(text(&doc, "q"), "3|3");
+}
+
+/// A group extending an item of a shuffle of groups (`$sh[1]`) holds the
+/// group the shuffle puts there, in every variant (#4176).
+#[test]
+fn a_group_of_a_shuffle_s_item_is_the_one_it_puts_there() {
+    let src = r#"<shuffle name="sh"><group><text>a</text><text>b</text></group><group><text>c</text><text>d</text></group></shuffle><p name="p1"><group extend="$sh[1]"/>|<group extend="$sh[2]"/></p><p name="p2">$sh</p>"#;
+    let mut seen = Vec::new();
+    for seed in 0..6 {
+        let doc = cells_core::testing::test_utils::load_with_seed(src, seed).unwrap();
+        assert_eq!(codes(&doc), [""; 0]);
+        let shown = text(&doc, "p2").replace(", ", "|");
+        assert_eq!(text(&doc, "p1"), shown, "seed {seed}");
+        seen.push(shown);
+    }
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen, ["ab|cd", "cd|ab"]);
 }

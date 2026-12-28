@@ -365,6 +365,22 @@ impl ComponentType {
         wanted == ComponentType::Math && self.plays(crate::components::Role::MathValue)
     }
 
+    /// Whether a `<collect>` of `wanted` gathers a component of this type:
+    /// one of the tag, a math as [`Self::gathered_as_math`] says, or one of
+    /// a tag built on it, an object that declares it is one (a
+    /// `<triangle>` is a `<polygon>`, `collect.component-type`, #3846).
+    pub fn gathered_by(self, wanted: ComponentType) -> bool {
+        self == wanted || self.gathered_as_math(wanted) || self.built_on(wanted)
+    }
+
+    /// Whether this is an object type built on object type `base`, by the
+    /// relation the types declare, transitively.
+    pub fn built_on(self, base: ComponentType) -> bool {
+        self != base
+            && self.typing().is_some_and(|t| t.kind == TypeKind::Object)
+            && supertypes(self).contains(&base)
+    }
+
     /// Whether the made rows of a list of this type are maths a `<collect>`
     /// of `wanted` gathers ([`Self::gathered_as_math`]).
     pub fn rows_gathered_as_math(self, wanted: ComponentType) -> bool {

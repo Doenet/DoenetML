@@ -2248,7 +2248,7 @@ impl<'a> PlanCtx<'_, 'a> {
         attr: Option<&str>,
         message: &str,
         args: &[(&'static str, String)],
-    ) {
+    ) -> Warned {
         let attr = attr
             .filter(|a| self.written_attr_nodes(a).is_some())
             .map(str::to_string);
@@ -2258,6 +2258,7 @@ impl<'a> PlanCtx<'_, 'a> {
             message: message.into(),
             args: args.to_vec(),
         });
+        Warned::raised()
     }
 
     /// The element's component type.
@@ -4665,6 +4666,21 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn ref_written_alone(&self, p: RefId) -> bool {
         self.ref_written_row(p)
             .is_some_and(|row| row.node != NodeId::NONE && row.extend.is_none())
+    }
+
+    /// What attribute `attr` of the element reference `p` names by a path
+    /// of names alone is written as: `Some(None)` where it isn't written,
+    /// `Some(Some(text))` where it is literal text, None where it is
+    /// written otherwise or there is no element to look at.
+    pub(crate) fn ref_attr_written(&self, p: RefId, attr: &str) -> Option<Option<String>> {
+        let row = self.ref_written_row(p)?;
+        if row.node == NodeId::NONE {
+            return None;
+        }
+        match self.p.rd.dast.attr_peek(row.node, attr) {
+            None => Some(None),
+            Some(a) => self.p.rd.attr_text(a).map(Some),
+        }
     }
 
     fn ref_written_row(&self, p: RefId) -> Option<&Elem> {

@@ -3,7 +3,7 @@
 use super::select_random_numbers::plan_draws;
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::limits::byte;
 use crate::program::{Dist, Reduction, VecOp};
 
@@ -34,8 +34,10 @@ component! {
         // How many are in each category, as a list (`5, 3`), as the
         // current core's (#2866); made only where read (ADR 0127).
         numInCategories: by_planner { text, derived },
-        // Attributes read back as the current core shows them (ADR 0124).
-        r#type: echo_choice(&["hypergeometric"]),
+        // Its type read back (ADR 0124): `type` has no default, so with
+        // none, or one it doesn't take, a blank (#3936); made only where
+        // read (ADR 0127).
+        r#type: by_planner { text, derived },
         // How its numbers show (ADR 0058), as the current core's (#2866).
         displayDigits: display,
         displayDecimals: display,
@@ -83,21 +85,24 @@ const DRAW_ON: DrawOn = DrawOn {
 /// ([`plan_draws`]); without `numDraws`, no value.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
-    match attrs.r#type.as_deref().map(str::trim) {
-        Some(t) if t.eq_ignore_ascii_case("hypergeometric") => {}
-        Some(t) => {
-            return Err(Error::Unsupported(format!(
-                "<sampleMultivariateRandomNumber type=\"{t}\">: only hypergeometric"
-            )));
-        }
-        None => {
-            return Err(Error::UnsupportedFor {
-                reason: "needsType",
-                message: "<sampleMultivariateRandomNumber> without a type: it has no default"
-                    .into(),
-            });
-        }
-    }
+    // `type` has no default: with none, or one it doesn't take, an error
+    // (at `type` for that one, as if it weren't written, the only error)
+    // and nothing sampled (`sampleMultivariateRandomNumber.type`, #3936).
+    let untyped = match attrs.r#type.as_deref().map(str::trim) {
+        Some(t) if t.eq_ignore_ascii_case("hypergeometric") => None,
+        Some(t) => Some(ctx.unusable_parameters(
+                "doenet-i0051",
+                Some("type"),
+                &format!("Invalid value `{t}` for attribute `type`, ignoring it"),
+                &[("value", t.to_string()), ("attribute", "type".into())],
+            )),
+        None => Some(ctx.unusable_parameters(
+                "doenet-w0137",
+                None,
+                "No multivariate distribution was named for this random variable, so nothing was sampled. Give the type attribute the name of a distribution, such as `type=\"hypergeometric\"`.",
+                &[],
+            )),
+    };
     // A list of categories by reference is its entries (#2987).
     attrs.numInCategories = super::select_random_numbers::spliced_numbers(
         ctx,
@@ -124,22 +129,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
     }
     let num_categories = Wire::constant(k as f64);
-    let Some(num_draws) = attrs.numDraws else {
-        let mut wiring = ElemWiring::with_list(ctx.component_type(), k);
-        wiring.set_entries((0..k).map(|_| Wire::absent()).collect());
-        // No draws: no distribution, so no moments, as no values.
-        for name in ["means", "variances"] {
-            wiring.set_sequence(name, (0..k).map(|_| Wire::absent()).collect());
-        }
-        let in_cats = in_categories(ctx, &mut wiring, Err(&attrs.numInCategories));
-        wiring.set_planned(Planned {
-            resampleCount: Wire::param(param::RESAMPLES, 0.0),
-            numCategories: num_categories,
-            numTotal: Wire::absent(),
-            numDraws: Wire::absent(),
-            numInCategories: in_cats,
-        });
-        return Ok(wiring);
+    // `numDraws` has no default: without it, nothing is sampled, the
+    // error at the tag (`sampleMultivariateRandomNumber.unusable-parameters`).
+    let num_draws = match untyped {
+        None => match unusable(ctx, attrs.numDraws.as_ref(), &attrs.numInCategories) {
+            Some(blank) => blank,
+            None => attrs.numDraws.take().unwrap_or_else(Source::absent),
+        },
+        Some(warned) => Source::undefined(warned),
     };
     let dist = Dist::MultivariateHypergeometric;
     let (mut wiring, inputs) = plan_draws(
@@ -178,7 +175,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Source::vector(op, inputs[1..].to_vec()).into()
     };
     let in_cats = in_categories(ctx, &mut wiring, Ok(&inputs[1..]));
+    let r#type = match (untyped, ctx.reads_prop("type")) {
+        (_, false) => Wire::absent(),
+        (None, true) => Wire::from(Source::Leaf(Leaf::GivenText(Some(
+            ctx.intern("hypergeometric"),
+        )))),
+        (Some(_), true) => Wire::from(Source::Leaf(Leaf::missing_text())),
+    };
     wiring.set_planned(Planned {
+        r#type,
         resampleCount: Wire::param(param::RESAMPLES, 0.0),
         numCategories: num_categories,
         numTotal: num_total,
@@ -186,6 +191,82 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         numInCategories: in_cats,
     });
     Ok(wiring)
+}
+
+/// Parameters written as literals that describe no population that can be
+/// drawn from: an error at load at the attribute that can't be drawn from,
+/// at the tag for a missing `numDraws`, whose blank it gives; what it
+/// draws is blanks (`sampleMultivariateRandomNumber.unusable-parameters`,
+/// #3914).
+fn unusable(
+    ctx: &mut PlanCtx<'_, '_>,
+    num_draws: Option<&Source>,
+    categories: &[Source],
+) -> Option<Source> {
+    let literal = |s: &Source| match s {
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
+        _ => None,
+    };
+    let written = |ctx: &PlanCtx<'_, '_>, name: &str| {
+        ctx.written_attr_text(name)
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty())
+    };
+    let in_cats = written(ctx, "numInCategories");
+    let shown_draws = written(ctx, "numDraws");
+    let invalid = |ctx: &mut PlanCtx<'_, '_>, at: Option<&str>| {
+        let cats = in_cats.clone();
+        let draws = shown_draws.clone();
+        ctx.unusable_parameters(
+            "doenet-w0135",
+            at,
+            &format!(
+                "Invalid numInCategories ({}) or numDraws ({}) for a multivariate hypergeometric random variable. numInCategories must list at least one category, each a non-negative whole number, and numDraws must be a non-negative whole number no larger than their total.",
+                cats.as_deref().unwrap_or("not set"),
+                draws.as_deref().unwrap_or("not set"),
+            ),
+            &[
+                ("numInCategories", cats.unwrap_or_else(|| "not-set".into())),
+                ("numDraws", draws.unwrap_or_else(|| "not-set".into())),
+            ],
+        )
+    };
+    let Some(num_draws) = num_draws else {
+        return Some(Source::undefined(invalid(ctx, None)));
+    };
+    let (Some(draws), Some(sizes)) = (
+        literal(num_draws),
+        categories.iter().map(literal).collect::<Option<Vec<f64>>>(),
+    ) else {
+        return None;
+    };
+    if sizes.is_empty() {
+        return None;
+    }
+    let whole = |v: f64| v.is_finite() && v >= 0.0 && v.fract() == 0.0;
+    let total: f64 = sizes.iter().sum();
+    if !sizes.iter().all(|&v| whole(v)) || total > (1u64 << 53) as f64 {
+        invalid(ctx, Some("numInCategories"));
+    } else if !whole(draws) || draws > total {
+        invalid(ctx, Some("numDraws"));
+    } else if draws.min(total - draws) > crate::program::MAX_HYPERGEOMETRIC_DRAWS {
+        let max = crate::program::MAX_HYPERGEOMETRIC_DRAWS;
+        let k = sizes.len();
+        ctx.unusable_parameters(
+            "doenet-w0136",
+            Some("numDraws"),
+            &format!(
+                "Drawing {draws} items from a population of {total} split into {k} categories could need more than {max} random draws for each sample, which would stop the page from responding. Reduce numDraws, bring it closer to numTotal, or use fewer categories."
+            ),
+            &[
+                ("numDraws", draws.to_string()),
+                ("numTotal", total.to_string()),
+                ("numCategories", k.to_string()),
+                ("maxDraws", max.to_string()),
+            ],
+        );
+    }
+    None
 }
 
 /// What its record writes in `numInCategories`, one number per category:

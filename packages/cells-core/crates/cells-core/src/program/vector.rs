@@ -1039,9 +1039,9 @@ impl Dist {
 }
 
 /// The most items a [`Dist::MultivariateHypergeometric`] draws one at a
-/// time; more is no value, as the current core refuses a draw too large to
-/// make promptly.
-const MAX_HYPERGEOMETRIC_DRAWS: f64 = 1e7;
+/// time, of those it takes or, fewer, those it leaves; more is no value,
+/// as a draw too large to make promptly is refused.
+pub(crate) const MAX_HYPERGEOMETRIC_DRAWS: f64 = 1e7;
 
 /// How many of each category `draws` items drawn without replacement
 /// take from a population of the sizes in `sizes`, into `out` (one per
@@ -1054,6 +1054,10 @@ fn multivariate_hypergeometric(draw: f64, draws: f64, sizes: &[f64], out: &mut [
         return;
     }
     let total: f64 = sizes.iter().sum();
+    // Past the most draws, the items left are drawn instead, fewer
+    // (`sampleMultivariateRandomNumber.unusable-parameters`, #3927).
+    let complement = draws > MAX_HYPERGEOMETRIC_DRAWS;
+    let draws = if complement { total - draws } else { draws };
     let mut left: Vec<u64> = sizes.iter().map(|&v| v as u64).collect();
     let mut remaining = total as u64;
     out.fill(0.0);
@@ -1068,6 +1072,11 @@ fn multivariate_hypergeometric(draw: f64, draws: f64, sizes: &[f64], out: &mut [
             k -= *n;
         }
         remaining -= 1;
+    }
+    if complement {
+        for (o, &size) in out.iter_mut().zip(sizes) {
+            *o = size - *o;
+        }
     }
 }
 
@@ -2370,7 +2379,7 @@ fn multivariate_hypergeometric_valid(draws: f64, sizes: &[f64]) -> bool {
         && whole(draws)
         && draws <= total
         && total <= (1u64 << 53) as f64
-        && draws <= MAX_HYPERGEOMETRIC_DRAWS
+        && draws.min(total - draws) <= MAX_HYPERGEOMETRIC_DRAWS
 }
 
 /// Each category's mean, then each one's variance, into `out`, of how

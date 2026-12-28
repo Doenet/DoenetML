@@ -4756,11 +4756,6 @@ expectedFailures:
             - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>","2 iterations"]'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "$g[3]": `$g[3]`: the `<repeat>` made only 2 iterations.'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "$r[3]": `$r[3]`: the `<repeat>` made only 2 iterations.'
-    cells:
-        ref: "#3853, #4586"
-        reason: "an index past the picks taken from an iteration's own value gives no error"
-        fails:
-            - 'after the load: no error at "$s[$i].x"'
 ```
 
 ```yaml case
