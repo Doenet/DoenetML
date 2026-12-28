@@ -63,8 +63,9 @@ reference to one is `cells-unknown-prop`.
    reference keeps a slot when unread, as a flow does (ADR 0123,
    decision 3).
 4. **The view reads the cells.** `Document::style_number` reads the
-   component's `styleNumber` cell where it has one, and the walk of ADR
-   0084 otherwise. `selected_style` is unchanged.
+   component's `styleNumber` cell where it has one of its own, and the
+   walk of ADR 0084 otherwise: a bare reference has its source's cells,
+   which hold the source's whole answer, not what it writes (#5166). `selected_style` is unchanged.
 5. **Diagnostics are the compile's.** A `styleNumber="0"` written on a type
    that draws in a style's colors is an error, and so is a
    `<styleDefinition styleNumber="0">`. A 0 that reaches such a type

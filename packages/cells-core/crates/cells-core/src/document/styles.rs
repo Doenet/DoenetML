@@ -28,9 +28,9 @@ impl Document {
         draggable != Some(0.0) && !set(value(ty.hold_prop(0))) && !set(value(ty.hold_prop(1)))
     }
 
-    /// The style number of `c` (INHERITANCE-1.5): the nearest of it and its referents
-    /// that writes `styleNumber` (a literal, or a cell when its type has
-    /// one), else its parent's, and so on up; with none written, its own
+    /// The style number of `c` (INHERITANCE-1.5): the nearest of it and its
+    /// sources that writes `styleNumber` (a literal or a reference), else
+    /// its parent's, and so on up; with none written, its own
     /// default: 1 for a graphical object, and for what is inside one (a
     /// label takes its object's style), else 0, the page's text. A 0 on a
     /// graphical object or around it is passed over, as style 0 draws no
@@ -43,7 +43,12 @@ impl Document {
             graphical |= self.component_type(p).draws_in_style_colors();
             let mut k = Some(p);
             while let Some(r) = k {
-                if let Some(v) = self.own_style_number(r, &mut reads) {
+                // A cell of `p`'s own holds this whole walk. Of a source,
+                // only what it writes counts: its cell holds its own
+                // answer, its default or its container's included.
+                if (self.gives_style_number(r) || (r == p && self.has_own_style_cell(p)))
+                    && let Some(v) = self.own_style_number(r, &mut reads)
+                {
                     // Style 0 draws no graphics: a 0 written on what draws
                     // in a style's colors, or around it, is read as if it
                     // weren't written (INHERITANCE-1.5): its referent's,
@@ -52,11 +57,63 @@ impl Document {
                         return (v, reads);
                     }
                 }
-                k = self.components.referent(r);
+                k = self.style_source(r);
             }
             at = self.parent(p);
         }
         (if graphical { 1.0 } else { 0.0 }, reads)
+    }
+
+    /// What `c` takes its `styleNumber` from before its container: its
+    /// referent, or, for a made row of a list, what the row names.
+    fn style_source(&self, c: CompIdx) -> Option<CompIdx> {
+        let components = &self.components;
+        components
+            .referent(c)
+            .or_else(|| components.style_from.get(&c).copied())
+    }
+
+    /// Whether `styleNumber` as `c` has it is one that it writes: it writes
+    /// one that counts, or it has no node to write it on (a clone of a
+    /// copy, a made row of a list) and a source of it does. The cell of
+    /// such a clone reads what was copied with it, not its original's
+    /// (INHERITANCE-1.7).
+    fn gives_style_number(&self, c: CompIdx) -> bool {
+        let mut at = Some(c);
+        while let Some(k) = at {
+            if self.writes_own_style_number(k) {
+                return true;
+            }
+            at = self
+                .style_source(k)
+                .filter(|_| self.components.dast_node[k.index()] == crate::dast::NodeId::NONE);
+        }
+        false
+    }
+
+    /// Whether `c` itself writes a `styleNumber` that counts: a reference,
+    /// or a literal that is a number, and not a 0 where it draws in a
+    /// style's colors, which is read as if it weren't written.
+    fn writes_own_style_number(&self, c: CompIdx) -> bool {
+        match self.attr_text(c, "styleNumber") {
+            Some(text) => text.trim().parse::<f64>().is_ok_and(|v| {
+                v.is_finite()
+                    && (v.round() != 0.0 || !self.component_type(c).draws_in_style_colors())
+            }),
+            None => self.references_style(c),
+        }
+    }
+
+    /// Whether `c`'s `styleNumber` cell is its own: a bare reference
+    /// (`$n`) has the cells of its referent, and a list's row that of what
+    /// it names.
+    fn has_own_style_cell(&self, c: CompIdx) -> bool {
+        let cell = |k: CompIdx| {
+            let pi = self.component_type(k).prop_index("styleNumber")?;
+            self.comp_cells(k).get(pi).copied()
+        };
+        let source = self.style_source(c).and_then(cell);
+        cell(c).is_some_and(|own| Some(own) != source)
     }
 
     /// Whether `c`, what it refers to, or what is around it, writes a

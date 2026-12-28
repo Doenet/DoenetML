@@ -798,6 +798,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                style_from: Default::default(),
                 holds_input: Default::default(),
                 hidden_with: Default::default(),
                 hidden_around: Default::default(),

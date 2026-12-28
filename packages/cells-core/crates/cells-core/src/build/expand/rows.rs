@@ -209,6 +209,7 @@ impl<'c> Builder<'c> {
         let Some(pi) = ty.style_prop() else {
             return;
         };
+        self.components.style_from.insert(row, of);
         if let Some(from) = self.slot_or_const(of, pi) {
             let s = self.slot(row, pi);
             self.set_source(s, BuiltSource::Alias(from));
