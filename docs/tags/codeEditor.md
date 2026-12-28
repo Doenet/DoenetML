@@ -85,6 +85,30 @@ expect:
         - { ref: $sel, value: "<selectFromSequence/>\n" }
 ```
 
+```yaml case
+name: an attribute a tag doesn't have and an unknown tag in its content are text, with no error
+doenetML: |
+    <codeEditor name="ce"><math foo="1">x</math><bogus/></codeEditor>
+    <p name="p">$ce</p>
+expect:
+    showsOf: [{ name: p, shows: '<math foo="1">x</math><bogus/>' }]
+```
+
+```yaml case
+name: a reference that names nothing in its content is text, with no error
+doenetML: |
+    <codeEditor name="ce">a $nothing b</codeEditor>
+    <p name="p">$ce</p>
+expect:
+    showsOf: [{ name: p, shows: a $nothing b }]
+expectedFailures:
+    js:
+        ref: "#5070"
+        reason: "an error at the reference, and an error box beside the code editor"
+        fails:
+            - 'after the load: unexpected error doenet-e0104 at "$nothing"'
+```
+
 ### codeEditor.bound: bound to a text, it shows it, and what is entered goes back to it
 
 **Statement.** A code editor with `bindValueTo` shows the text it is bound to, and what the reader

@@ -5336,6 +5336,25 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 2, 3 2x4, 3x6 210, 320 1, 2 11, 24 7, 7 72, 74 24, 36" } }
 ```
 
+```yaml case
+name: a copy of a select in error that writes a number of picks it can make picks, and only the source is in error
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <p name="p">[<select name="s" numToSelect="3"><option><text>a</text></option></select>]</p>
+    <p name="q">[<select copy="$s" numToSelect="1"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[a]" }]
+    diagnostics:
+        - { level: error, marks: <select name="s" numToSelect="3"><option><text>a</text></option></select>, code: doenet-e0035 }
+expectedFailures:
+    cells:
+        ref: "#5079"
+        reason: "the copy is refused too"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-banned at "<select copy=\"$s\" numToSelect=\"1\"/>"'
+```
+
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
 
 **Rule.** What a copy holds is reached through the copy's own name, and is the copy's, not the

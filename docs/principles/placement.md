@@ -149,6 +149,20 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 ```
 
+```yaml case
+name: a repeat of rows in a matrix makes its rows, each read with the row's splitSymbols
+doenetML: |
+    <p name="p"><matrix name="B"><repeat for="1 2" valueName="v"><row splitSymbols="false">$v xy</row></repeat></matrix></p>
+expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & \operatorname{xy} \ 2 & \operatorname{xy} \end{bmatrix}' }] }
+expectedFailures:
+    cells:
+        ref: "#5093"
+        reason: "the matrix is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-no-default-prop at "<matrix name=\"B\"><repeat for=\"1 2\" valueName=\"v\"><row splitSymbols=\"false\">$v xy</row></repeat></matrix>"'
+```
+
 ### PLACEMENT-1.2: a `<group>` is its children
 
 **Rule.** A `<group>` shows what is written in it, in its place, and adds nothing of its own:
@@ -297,6 +311,24 @@ doenetML: |
     <group name="g"><repeat for="1 2" valueName="v"><text>a$v</text></repeat></group> <module name="m"><text>c</text></module>
     <p name="p"><group extend="$g"/>|<group extend="$g"><text>b</text></group>|<module extend="$m"><text>d</text></module></p>
 expect: { showsOf: [{ name: p, shows: "a1, a2|a1, a2b|cd" }] }
+```
+
+```yaml case
+name: a when in a group, referenced in an award, is the award's condition, with no diagnostic where the group is written
+principle: REFERENCES-1.3
+doenetML: |
+    <group name="g"><when>$mj=x</when></group><answer name="b"><mathInput name="mj"/><award>$g</award></answer>
+    <p name="p">$b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: typeMath, name: mj, value: x, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5091"
+        reason: "the award gives no credit"
+        fails:
+            - 'after step 2 (submit): p shows'
 ```
 
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend

@@ -7783,6 +7783,19 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<polyline extend=\"$pg\"/>"'
 ```
 
+```yaml case
+name: a module made from a repeat or a sequence, with an attribute of what it is made from, is one error at the module
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><repeat name="x" for="1 2" valueName="w"><text>$w</text></repeat><sequence name="q" to="3"/></setup>
+    <p>[<module extend="$x" for="3"/>] [<module extend="$q" to="5"/>] c</p>
+expect:
+    shows: "[⟦⟧] [⟦⟧] c"
+    diagnostics:
+        - { level: error, marks: '<module extend="$x" for="3"/>' }
+        - { level: error, marks: '<module extend="$q" to="5"/>' }
+```
+
 ## References inside an extend
 
 ### REFERENCES-1.8: a reference inside an extend means what it means in the source, or its counterpart in the extend
@@ -7860,6 +7873,13 @@ steps:
       name: grp2.cc.uv
       expect:
           shows: "false"
+```
+
+```yaml case
+name: a math in a group's setup that extends the group is made from what the group holds, with no cycle
+principle: NAMES-1.7
+doenetML: <group name="g"><setup><math extend="$g" name="z"/></setup><math>1</math></group><p name="out">$z</p>
+expect: { shows: "1 1" }
 ```
 
 ---

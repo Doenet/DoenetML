@@ -489,8 +489,8 @@ expect:
   them.
 - **A chart in a `<p>`**: not stated. The JavaScript core warns that a `<p>` doesn't take it
   (`w0107`) and draws nothing there; the cells core draws it with no warning.
-- **A `<series>` outside a chart**: not stated. The JavaScript core warns at it (`w0107`), the cells
-  core doesn't; both read its `values`.
+- **What a `<series>` outside a chart gives**: not stated. That it is a warning is DIAGNOSTICS-2.1's
+  (the cells core gives none: #5090); both cores read its `values`.
 - **`numValues`**: not stated. The cells core has it (the number of values), the JavaScript core
   doesn't (error `e0106`), and the schema doesn't list it.
 - **A labeled series with no values**: not stated. The reference page says the legend appears as

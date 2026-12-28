@@ -34,6 +34,44 @@ expect:
         p: { width: 850px }
 ```
 
+```yaml case
+name: a width that can't be read is an error at it, and the image is drawn at the default, or on an extend at its source's
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <image name="i" source="a.png" width="255px"><shortDescription>s</shortDescription></image>
+    <image name="i1" source="a.png" width="wide"><shortDescription>s</shortDescription></image>
+    <image name="i2" source="a.png" width="-20px"><shortDescription>s</shortDescription></image>
+    <image name="i3" extend="$i" width="900 furlongs"/>
+expect:
+    renders:
+        i1: { width: 425px }
+        i2: { width: 425px }
+        i3: { width: 255px }
+    diagnostics:
+        - { level: error, marks: width="wide" }
+        - { level: error, marks: width="-20px" }
+        - { level: error, marks: width="900 furlongs" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a warning at each, not an error"
+        fails:
+            - 'after the load: no error at "width=\"wide\""'
+            - 'after the load: no error at "width=\"-20px\""'
+            - 'after the load: no error at "width=\"900 furlongs\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"900 furlongs\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"wide\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
+    cells:
+        ref: "#5092"
+        reason: "a negative width and one with an unknown unit are read as pixels, neither with a diagnostic"
+        fails:
+            - 'after the load: renders i2: width'
+            - 'after the load: renders i3: width'
+            - 'after the load: no error at "width=\"-20px\""'
+            - 'after the load: no error at "width=\"900 furlongs\""'
+```
+
 ## Description
 
 ### image.description: an image is described by its `<description>`
