@@ -60,3 +60,16 @@ fn a_name_after_a_group_a_nested_case_holds_stays_a_name() {
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("has no `h.x`"), "{errors:?}");
 }
+
+/// A repeat made from a name one case holds and another lacks is the
+/// every-branch error at the reference (`doenet-e0093`), not a refusal of
+/// the repeat (DIAGNOSTICS-2.7, #4745).
+#[test]
+fn a_repeat_made_from_a_name_a_case_lacks_is_the_every_branch_error() {
+    let doc = load(r#"<setup><conditionalContent name="cl"><case condition="false"><repeat name="rl" for="1 2" valueName="v"><text>a$v</text></repeat></case><else><math>1</math></else></conditionalContent></setup><p name="q"><repeat extend="$cl.rl"/>|x</p>"#).unwrap();
+    let errors: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == DiagnosticKind::Error)
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(errors, ["doenet-e0093"]);
+}

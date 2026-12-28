@@ -7118,8 +7118,18 @@ impl<'a> SourceReader<'a> {
         drop(path);
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
-        if prop.is_none() {
-            self.iface_stand_in(&steps, ar.case_copy, ar.evaluated)?;
+        if prop.is_none()
+            && let Err(refused) = self.iface_stand_in(&steps, ar.case_copy, ar.evaluated)
+        {
+            // A name a branch lacks, or of types that differ, is that
+            // every-branch error at the reference, whatever its type
+            // (DIAGNOSTICS-2.7, #4745).
+            if let Some(Step::Iface(cid, id)) = steps.last()
+                && let Some(every) = self.iface_name_differs(*cid, id, m)
+            {
+                return Err(every);
+            }
+            return Err(refused);
         }
         // A `$mi` in a `<when>` that names an input stands for the answer's
         // submitted copy of it (`Settled::submitted`), a fact outlining

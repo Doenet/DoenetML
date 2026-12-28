@@ -4923,14 +4923,6 @@ expectedFailures:
             - 'after step 1 (reload): unexpected warning doenet-w0181 at "<repeat extend=\"$s[3].r\"/>"'
             - 'after step 1 (reload): unexpected warning doenet-w0181 at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
             - 'after step 1 (reload): unexpected warning doenet-w0104 at "<repeat extend=\"$cx.x.y\"/>"'
-    cells:
-        ref: "#3075, #4742, #4745"
-        reason: "a repeat made from a name one branch lacks is refused (cells-banned) at the tag, not an error at the reference"
-        fails:
-            - 'after the load: no error at "$cl.rl"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
-            - 'after step 1 (reload): no error at "$cl.rl"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
 ```
 
 ```yaml case
