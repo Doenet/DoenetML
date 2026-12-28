@@ -70,11 +70,18 @@ component! {
         responseHasBeenSubmitted: by_planner { written_by_action, boolean },
         maxNumAttempts: by_planner { infinite },
         numAttemptsLeft: by_planner { rendered, infinite },
-        // Whether it takes no more submissions: none left. Its `disabled`
-        // holds this too (ADR 0122).
+        // Whether it takes no more submissions: none left, or, with
+        // `disableAfterCorrect`, a submission earned full credit. Its
+        // `disabled` holds this too (ADR 0122).
         closed: by_planner { boolean },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
+        // Whether it shows its correctness and colors it
+        // (answer.show-correctness, answer.color-correctness): its own,
+        // else its container's (INHERITANCE-1.5), as a matching's.
+        showCorrectness: by_planner { boolean, rendered },
+        colorCorrectness: by_planner { boolean, rendered },
+        colorCorrectnessWritten: by_planner { private, boolean },
         // Attributes read back as the current core shows them (ADR 0124).
         matchPartial: echo("false"),
         disableAfterCorrect: echo("false"),
@@ -97,6 +104,15 @@ component! {
         maxNumAttempts: Value,
         maxNumColumns: Value,
         handGraded: Flag(false),
+        showCorrectness: OptFlag,
+        colorCorrectness: OptFlag,
+        // Whether a fully correct submission closes it
+        // (`matching::closed_after`).
+        disableAfterCorrect: LiteralFlag,
+        // Read back as written, and scoring nothing, as the current
+        // core's (its credit is each problem's).
+        matchPartial: Text,
+        displayDigitsForResponses: Text,
     }
     actions { submitAnswer: submit }
     params {
@@ -442,6 +458,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
     };
+    let correctness = ctx.correctness(
+        (attrs.showCorrectness, attrs.colorCorrectness),
+        (at.showCorrectness, at.colorCorrectnessWritten),
+    );
     // Under the host's cap, as an answer's is (#2498).
     let max_num_attempts = crate::components::containers::check_work::capped_max(
         &mut wiring,
@@ -449,6 +469,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.host_attempts_cap(),
     )
     .unwrap_or(Source::constant(f64::INFINITY));
+    let closed = super::matching::closed_after(
+        &mut wiring,
+        "pretzel",
+        attrs.disableAfterCorrect,
+        out_of_attempts,
+        at.credit,
+    )?;
     wiring.set_planned(Planned {
         submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
         numProblems: Wire::constant(n as f64),
@@ -463,9 +490,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         justSubmitted: Wire::param(param::JUST_SUBMITTED, 0.0),
         responseHasBeenSubmitted: Wire::param(param::RESPONSE_HAS_BEEN_SUBMITTED, 0.0),
         numAttemptsLeft: num_attempts_left.into(),
-        closed: Wire::own(out_of_attempts),
+        closed,
         handGraded: Wire::constant(if hand_graded { 1.0 } else { 0.0 }),
         responded: Wire::own(at.responseHasBeenSubmitted),
+        showCorrectness: correctness.show.into(),
+        colorCorrectness: correctness.color.into(),
+        colorCorrectnessWritten: correctness.color_written.into(),
     });
     Ok(wiring)
 }

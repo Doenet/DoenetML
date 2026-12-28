@@ -23,7 +23,7 @@ use crate::program::card_sort::CardSortOut;
 use crate::program::{Reduction, VecOp};
 use crate::tick::Request;
 
-use super::matching::{ItemFeedbackOf, item_feedback};
+use super::matching::{ItemFeedbackOf, closed_after, item_feedback};
 
 /// The most cards of a `<cardSort>`: its grading reads two cells a card,
 /// of at most [`crate::limits::MAX_VEC_IN`].
@@ -75,8 +75,9 @@ component! {
         responseHasBeenSubmitted: by_planner { written_by_action, boolean },
         maxNumAttempts: by_planner { infinite },
         numAttemptsLeft: by_planner { rendered, infinite },
-        // Whether it takes no more submissions: none left. Its `disabled`
-        // holds this too (ADR 0122).
+        // Whether it takes no more submissions: none left, or, with
+        // `disableAfterCorrect`, a submission earned full credit. Its
+        // `disabled` holds this too (ADR 0122).
         closed: by_planner { boolean, unnamed },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
@@ -114,6 +115,10 @@ component! {
         handGraded: Flag(false),
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
+        // Whether a fully correct submission closes it (`closed_after`).
+        disableAfterCorrect: LiteralFlag,
+        // How its responses show, read back as written (`displayDigitsForResponses`).
+        displayDigitsForResponses: Text,
     }
     actions {
         submitAnswer: submit,
@@ -381,6 +386,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         },
     );
     let bool_wire = |b: bool| Wire::constant(if b { 1.0 } else { 0.0 });
+    let closed = closed_after(
+        &mut wiring,
+        "cardSort",
+        attrs.disableAfterCorrect,
+        out_of_attempts,
+        at.credit,
+    )?;
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
         numResponses: Wire::constant(0.0),
@@ -410,7 +422,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         justSubmitted: Wire::param(param::JUST_SUBMITTED, 0.0),
         responseHasBeenSubmitted: Wire::param(param::RESPONSE_HAS_BEEN_SUBMITTED, 0.0),
         numAttemptsLeft: num_attempts_left.into(),
-        closed: Wire::own(out_of_attempts),
+        closed,
         handGraded: bool_wire(hand_graded),
         responded: Wire::own(at.responseHasBeenSubmitted),
         showCorrectness: correctness.show.into(),

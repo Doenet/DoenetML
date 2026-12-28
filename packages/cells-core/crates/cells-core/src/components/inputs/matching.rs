@@ -84,8 +84,9 @@ component! {
         responseHasBeenSubmitted: by_planner { written_by_action, boolean },
         maxNumAttempts: by_planner { infinite },
         numAttemptsLeft: by_planner { rendered, infinite },
-        // Whether it takes no more submissions: none left. Its `disabled`
-        // holds this too (ADR 0122).
+        // Whether it takes no more submissions: none left, or, with
+        // `disableAfterCorrect`, a submission earned full credit. Its
+        // `disabled` holds this too (ADR 0122).
         closed: by_planner { boolean, unnamed },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
@@ -118,6 +119,10 @@ component! {
         handGraded: Flag(false),
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
+        // Whether a fully correct submission closes it (`closed_after`).
+        disableAfterCorrect: LiteralFlag,
+        // How its responses show, read back as written (`displayDigitsForResponses`).
+        displayDigitsForResponses: Text,
     }
     actions { submitAnswer: submit, setMatch: set_match, clearMatches: clear_matches }
     params {
@@ -521,6 +526,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         },
     );
     let bool_wire = |b: bool| Wire::constant(if b { 1.0 } else { 0.0 });
+    let closed = closed_after(
+        &mut wiring,
+        "matching",
+        attrs.disableAfterCorrect,
+        out_of_attempts,
+        at.credit,
+    )?;
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
         numResponses: Wire::constant(m as f64),
@@ -547,7 +559,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         justSubmitted: Wire::param(param::JUST_SUBMITTED, 0.0),
         responseHasBeenSubmitted: Wire::param(param::RESPONSE_HAS_BEEN_SUBMITTED, 0.0),
         numAttemptsLeft: num_attempts_left.into(),
-        closed: Wire::own(out_of_attempts),
+        closed,
         handGraded: bool_wire(hand_graded),
         responded: Wire::own(at.responseHasBeenSubmitted),
         showCorrectness: correctness.show.into(),
@@ -556,6 +568,36 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
     });
     Ok(wiring)
+}
+
+/// Whether a matching, a card sort or a pretzel takes no more
+/// submissions (ADR 0122): none left, `out_of_attempts`, or, with
+/// `disableAfterCorrect` written true, the credit it recorded at a
+/// submission is full, as the current core's `disabled` (a submission
+/// that earned full credit, `hasBeenCorrect`). Written with a reference,
+/// it is refused: only a literal is modelled.
+pub(super) fn closed_after(
+    wiring: &mut ElemWiring,
+    tag: &str,
+    disable_after_correct: Option<Option<bool>>,
+    out_of_attempts: Port,
+    credit: Port,
+) -> Result<Wire> {
+    Ok(match disable_after_correct {
+        None | Some(Some(false)) => Wire::own(out_of_attempts),
+        Some(Some(true)) => {
+            let full = wiring.hidden(Source::op(
+                OpSpec::Le,
+                vec![Arg::Const(1.0), Arg::Own(credit)],
+            ));
+            Source::computed(OpSpec::Max, vec![out_of_attempts, full]).into()
+        }
+        Some(None) => {
+            return Err(Error::Unsupported(format!(
+                "<{tag} disableAfterCorrect> written with a reference: only a literal is modelled"
+            )));
+        }
+    })
 }
 
 /// The mask of the items of `active` (1 for each that takes part) that
