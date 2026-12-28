@@ -200,3 +200,23 @@ fn a_point_given_by_another_one_keeps_its_dimension() {
         assert_eq!(told.len(), usize::from(error), "{target}: {told:?}");
     }
 }
+
+/// The head of an entry of a list of vectors keeps that entry's dimension,
+/// the entry written as a reference or as text (#4120).
+#[test]
+fn the_head_of_an_entry_of_a_list_keeps_its_dimension() {
+    let base = r#"<vector name="V">(1,2)</vector>
+        <p><list name="vl" type="vector">$V (3,4,5) (6,7)</list></p>"#;
+    for (target, value, error) in [
+        ("$vl[1].head", "(1,2,3)", true),
+        ("$vl[1].head", "(4,4)", false),
+        ("$vl[2].head", "(1,1)", true),
+        ("$vl[2].head", "(1,1,1)", false),
+        ("$vl[3].head", "(1,1,1)", true),
+    ] {
+        let told = told(&format!(
+            r#"{base}<updateValue name="u" target="{target}" newValue="{value}"/>"#
+        ));
+        assert_eq!(told.len(), usize::from(error), "{target} {value}: {told:?}");
+    }
+}

@@ -4698,22 +4698,6 @@ expectedFailures:
             - 'after step 4 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
             - 'after step 5 (click): b shows'
             - 'after step 5 (click): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the action; the inputs have a warning at load and take nothing"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 5 (click): b shows'
-            - 'after step 5 (click): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
 ```
 
 ```yaml case
@@ -5013,65 +4997,32 @@ expectedFailures:
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
     cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the actions; the tail takes no change"
+        ref: "#4850"
+        reason: "the tail of an entry never takes a change"
         fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (click): p shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): p shows'
-            - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 3 (click): p shows'
-            - 'after step 3 (click): b shows'
-            - 'after step 3 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 4 (typeMath): p shows'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after step 4 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 4 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 4 (typeMath): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 4 (typeMath): unexpected info doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 4 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
+            - 'after step 4 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
+            - 'after step 4 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
+            - 'after step 4 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 5 (typeMath): p shows'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after step 5 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 5 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 5 (typeMath): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 5 (typeMath): unexpected info doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 5 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
+            - 'after step 5 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
+            - 'after step 5 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
+            - 'after step 5 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
 ```
 
 ```yaml case
@@ -5121,20 +5072,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].head\" newValue=\"(1,1)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].head\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"uTwoZero\" target=\"$two[1].head\" newValue=\"(5,5,0)\"/>"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load at an action on the head of a list's entry"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1].head\" newValue=\"(1,2,3)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].head\" newValue=\"(4,4,0)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u2\" target=\"$vl[2].head\" newValue=\"(1,1)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u3Three\" target=\"$vl[3].head\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].head\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].head\" newValue=\"(4,4,0)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].head\" newValue=\"(1,1)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].head\" newValue=\"(1,1,1)\"/>"'
 ```
 
 ```yaml case

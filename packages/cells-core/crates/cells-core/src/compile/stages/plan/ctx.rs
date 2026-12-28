@@ -4965,8 +4965,17 @@ impl<'a> PlanCtx<'_, 'a> {
     /// load (#2989, ACTIONS-1.3). None for any other reference.
     fn written_entry_dims(&mut self, p: RefId) -> Option<usize> {
         let mut plan = self.p.ar.refs[p.index()].clone();
+        // A vector's head or tail may be read as its coordinates' parts:
+        // the property as written, then.
+        let d = self.p.rd.dast;
+        let written = (plan.node != NodeId::NONE)
+            .then(|| d.macro_path(plan.node).last())
+            .flatten()
+            .map(|&s| d.strings.get(s).trim());
+        let whole = |name: &str| matches!(name, "coords" | "head" | "tail" | "displacement");
         if let Some(rp) = plan.prop
-            && !matches!(rp.name().as_ref(), "coords" | "head" | "displacement")
+            && !whole(rp.name().as_ref())
+            && !written.is_some_and(whole)
         {
             return None;
         }
@@ -4999,14 +5008,17 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let d = self.p.rd.dast;
         let node = row.node;
-        if node == NodeId::NONE
-            || d.children(node).is_empty()
-            || !d
-                .children(node)
-                .iter()
-                .all(|&n| d.kind(n) == NodeKind::Text)
-        {
+        if node == NodeId::NONE || d.children(node).is_empty() {
             return None;
+        }
+        if !d
+            .children(node)
+            .iter()
+            .all(|&n| d.kind(n) == NodeKind::Text)
+        {
+            // Its entries written otherwise too (`$V (3,4,5)`): each as
+            // decided at the load.
+            return self.list_written_dims(q)?.get(k as usize - 1).copied()?;
         }
         let text: String = d.children(node).iter().map(|&n| d.str(n)).collect();
         let pieces = crate::components::values::list::split_pieces(&text);
