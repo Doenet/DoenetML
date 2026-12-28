@@ -9,6 +9,17 @@ use crate::sym::{Bracketed, Handle};
 /// Samples a function curve owns: `Sample` writes this many y-values over
 /// evenly spaced x-values from the graph's `xmin` to `xmax`.
 pub const SAMPLES: usize = 200;
+
+/// Where sample `i` of a curve sampled from `lo` to `hi` is: evenly
+/// spaced, the last at `hi` itself, never a rounding past it (an end of a
+/// domain).
+pub fn sample_at(lo: f64, hi: f64, i: usize) -> f64 {
+    if i + 1 == SAMPLES {
+        hi
+    } else {
+        lo + (hi - lo) / (SAMPLES - 1) as f64 * i as f64
+    }
+}
 const _: () = assert!(
     SAMPLES <= u8::MAX as usize,
     "`Op::Sym` keeps its outputs in a byte"

@@ -2021,7 +2021,7 @@ pub struct Lit(u8);
 
 /// The literals a computed prop's inputs name. A declaration naming any
 /// other fails to compile: add it here.
-const LITS: [f64; 11] = [
+const LITS: [f64; 12] = [
     0.0,
     1.0,
     2.0,
@@ -2033,6 +2033,7 @@ const LITS: [f64; 11] = [
     std::f64::consts::TAU,
     f64::INFINITY,
     f64::NEG_INFINITY,
+    0.1,
 ];
 
 impl Lit {

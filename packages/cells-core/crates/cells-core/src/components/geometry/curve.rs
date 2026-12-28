@@ -956,8 +956,8 @@ fn table(
 /// flipped function's graph is sampled over.
 fn graph_y_range(ctx: &PlanCtx<'_, '_>) -> [Wire; 2] {
     match (
-        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.ymin),
-        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.ymax),
+        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.curveYmin),
+        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.curveYmax),
     ) {
         (Some(ymin), Some(ymax)) => [ymin.into(), ymax.into()],
         _ => [Wire::constant(-10.0), Wire::constant(10.0)],

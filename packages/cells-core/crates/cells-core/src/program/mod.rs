@@ -27,7 +27,8 @@ pub use constrain::Target;
 pub use instr::{
     BEZIER_POINT_CELLS, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
     ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry,
-    SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, simplify_level, substitute_post,
+    SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, sample_at, simplify_level,
+    substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -863,10 +864,9 @@ fn run_tape(
         out.fill(f64::NAN);
         return;
     }
-    let step = (hi - lo) / (SAMPLES - 1) as f64;
     let mut xs = [0.0f64; SAMPLES];
     for (i, x) in xs.iter_mut().enumerate() {
-        *x = lo + step * i as f64;
+        *x = sample_at(lo, hi, i);
     }
     let params: Vec<f64> = inputs[2..].iter().map(|&c| cells[c.index()]).collect();
     tape.eval_many(&params, &xs, out, stack);
@@ -1783,9 +1783,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::SampleQuadratic => {
             let (a, b, c, lo, hi) = (v(0), v(1), v(2), v(3), v(4));
             if lo.is_finite() && hi.is_finite() {
-                let step = (hi - lo) / (SAMPLES - 1) as f64;
                 for (i, o) in out.iter_mut().enumerate() {
-                    let x = lo + step * i as f64;
+                    let x = sample_at(lo, hi, i);
                     *o = (a * x + b) * x + c;
                 }
             } else {
@@ -1864,8 +1863,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             let (lo, hi) = (vals[0], vals[1]);
             if lo.is_finite() && hi.is_finite() {
-                let step = (hi - lo) / (SAMPLES - 1) as f64;
-                let xs: Vec<f64> = (0..SAMPLES).map(|i| lo + step * i as f64).collect();
+                let xs: Vec<f64> = (0..SAMPLES).map(|i| sample_at(lo, hi, i)).collect();
                 eval_function(engine, &vals[2..], &xs, out);
             } else {
                 out.fill(f64::NAN);
@@ -2118,8 +2116,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let (lo, hi) = (v(1), v(2));
             match handle(v(0)) {
                 Some(h) if lo.is_finite() && hi.is_finite() => {
-                    let step = (hi - lo) / (SAMPLES - 1) as f64;
-                    let xs: Vec<f64> = (0..SAMPLES).map(|i| lo + step * i as f64).collect();
+                    let xs: Vec<f64> = (0..SAMPLES).map(|i| sample_at(lo, hi, i)).collect();
                     engine.evaluate_many(h, "x", &xs, out);
                 }
                 _ => out.fill(f64::NAN),

@@ -654,9 +654,11 @@ pub(crate) fn domain_of(ports: Vec<Port>) -> Wire {
 /// The x-range a curve is sampled over: the graph's it sits in, else
 /// [-10, 10].
 pub(crate) fn graph_range(ctx: &PlanCtx<'_, '_>) -> [Wire; 2] {
+    // Past each side of the graph by a tenth of its width, as the current
+    // core's curve samples a function (CORE-REQUESTS row 29).
     match (
-        ctx.enclosing_graph_prop(graph::Props::PORTS.xmin),
-        ctx.enclosing_graph_prop(graph::Props::PORTS.xmax),
+        ctx.enclosing_graph_prop(graph::Props::PORTS.curveXmin),
+        ctx.enclosing_graph_prop(graph::Props::PORTS.curveXmax),
     ) {
         (Some(xmin), Some(xmax)) => [xmin.into(), xmax.into()],
         _ => [Wire::constant(-10.0), Wire::constant(10.0)],

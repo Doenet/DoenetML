@@ -36,11 +36,15 @@ fn an_extend_in_a_graph_samples_over_that_graph() {
 <graph xMin="-2" xMax="20"><function name="g" extend="$f"/></graph>"#,
     );
     assert_eq!(cell(&doc, "f", "xmin"), -10.0);
-    assert_eq!(cell(&doc, "g", "xmin"), -2.0);
-    assert_eq!(cell(&doc, "g", "xmax"), 20.0);
+    // The graph's range and a tenth of it past each side (CORE-REQUESTS
+    // row 29).
+    let past = (20.0 - -2.0) * 0.1;
+    let (lo, hi) = (-2.0 - past, 20.0 + past);
+    assert_eq!(cell(&doc, "g", "xmin"), lo);
+    assert_eq!(cell(&doc, "g", "xmax"), hi);
     let s = samples(&doc, "g");
-    assert_eq!(s[0], -2.0);
-    assert_eq!(s[SAMPLES - 1], 20.0);
+    assert_eq!(s[0], lo);
+    assert!((s[SAMPLES - 1] - hi).abs() < 1e-9, "{}", s[SAMPLES - 1]);
 }
 
 #[test]
@@ -59,10 +63,15 @@ fn an_extend_of_an_ode_solution_function_is_that_solution() {
     let direct = samples(&doc, "direct").to_vec();
     // Before t = 0 the solution has no value; after, it rises toward 2000.
     let missing = direct.iter().filter(|v| v.is_nan()).count();
-    assert!((15..25).contains(&missing), "{missing} samples missing");
-    assert!(direct[SAMPLES - 1] > 1999.0 && direct[SAMPLES - 1] < 2000.0);
+    // Over [-4.2, 22.2], the graph's range and a tenth past each side.
+    assert!((25..40).contains(&missing), "{missing} samples missing");
+    assert!(
+        (direct[SAMPLES - 1] - 2000.0).abs() < 1.0,
+        "{}",
+        direct[SAMPLES - 1]
+    );
     for name in ["bare", "styled"] {
-        assert_eq!(cell(&doc, name, "xmin"), -2.0, "{name}");
+        assert_eq!(cell(&doc, name, "xmin"), -2.0 - 22.0 * 0.1, "{name}");
         let s = samples(&doc, name);
         for (k, (a, b)) in s.iter().zip(&direct).enumerate() {
             assert!(

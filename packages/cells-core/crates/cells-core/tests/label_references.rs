@@ -384,6 +384,11 @@ fn a_point_in_an_m_is_its_coordinates() {
             r#"<graph><point name="P">(-2,4)<label><m>$P</m></label></point></graph>"#,
             r#""labelForGraph":"\\(\\left( -2, 4 \\right)\\)""#,
         ),
+        // An endpoint in its own label, as a point is.
+        (
+            r#"<graph><endpoint name="E" x="-2" y="4"><label><m>E = $E.coords</m></label></endpoint></graph>"#,
+            r#""labelForGraph":"\\(E = \\left( -2, 4 \\right)\\)""#,
+        ),
     ] {
         let doc = cells_core::testing::test_utils::load(src).unwrap();
         let view = cells_core::view::View::new(&doc, Default::default(), Default::default())

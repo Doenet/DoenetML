@@ -337,8 +337,9 @@ impl Reader<'_> {
             return doc.display_latex(cell, &display);
         }
         // A point goes in as its coordinates, a tuple, as it is drawn on
-        // its own (`<m>$P</m>`, `<m>$P.coords</m>`, CORE-REQUESTS row 205).
-        if tag == "point" {
+        // its own (`<m>$P</m>`, `<m>$P.coords</m>`, CORE-REQUESTS row 205),
+        // an endpoint's and an equilibrium point's too.
+        if matches!(tag, "point" | "endpoint" | "equilibriumPoint") {
             return super::graph::point_latex(self, c);
         }
         // So do a vector (its displacement), a line (its equation), an

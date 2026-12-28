@@ -122,7 +122,9 @@ fn a_folded_curve_is_still_drawn() {
                 "{src}: samples[{k}] is not an output"
             );
             assert_eq!(doc.is_const(cell), folds, "{src}: samples[{k}]");
-            let x = -1.0 + 2.0 * k as f64 / (SAMPLES - 1) as f64;
+            // Past each side of the graph by a tenth of its width
+            // (CORE-REQUESTS row 29).
+            let x = -1.2 + 2.4 * k as f64 / (SAMPLES - 1) as f64;
             let y = doc.cells[cell.index()];
             assert!(
                 (y - x * x).abs() < 1e-9,
@@ -205,7 +207,7 @@ fn a_shared_folded_curve_is_still_drawn() {
             "samples[{k}] is not an output"
         );
         assert!(doc.is_const(cell), "samples[{k}] is not folded");
-        let x = -1.0 + 2.0 * k as f64 / (SAMPLES - 1) as f64;
+        let x = -1.2 + 2.4 * k as f64 / (SAMPLES - 1) as f64;
         let y = doc.cells[cell.index()];
         assert!((y - 2.0 * x * x).abs() < 1e-9, "samples[{k}] is {y}");
     }
