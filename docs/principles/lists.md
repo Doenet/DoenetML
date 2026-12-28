@@ -11071,12 +11071,6 @@ expectedFailures:
         reason: "the floor applies to the list as one value: ⌊1.5, 2.5, -3.2⌋"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#1954"
-        reason: "an error: <floor> takes one cell"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<floor>$l</floor>"'
 ```
 
 ```yaml case
@@ -11108,12 +11102,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
-    cells:
-        ref: "#1954"
-        reason: "an error: <floor> takes one cell"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<floor name=\"f\">$l</floor>"'
 ```
 
 ### LISTS-2.12: `<searchSorted>` and `<indexOf>` give `0` for a target that has no place
