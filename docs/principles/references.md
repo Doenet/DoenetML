@@ -3796,19 +3796,6 @@ steps:
     - { do: click, name: one, expect: { showsOf: [{ name: p0, shows: "a1" }, { name: pr, shows: "1" }, { name: p1, shows: "⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *d } }
     - { do: reload, expect: { showsOf: [{ name: p0, shows: "a1" }, { name: pr, shows: "1" }, { name: p1, shows: "⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *d } }
     - { do: click, name: two, expect: *a }
-expectedFailures:
-    cells:
-        ref: "#3794, #3811"
-        reason: "an iteration picked by a value is refused"
-        fails:
-            - 'after the load: pr shows'
-            - 'after the load: unexpected error cells-unsupported at "$r[$n]"'
-            - 'after step 1 (click): pr shows'
-            - 'after step 1 (click): unexpected error cells-unsupported at "$r[$n]"'
-            - 'after step 2 (reload): pr shows'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "$r[$n]"'
-            - 'after step 3 (click): pr shows'
-            - 'after step 3 (click): unexpected error cells-unsupported at "$r[$n]"'
 ```
 
 ```yaml case

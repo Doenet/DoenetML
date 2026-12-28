@@ -722,13 +722,15 @@ impl Outlining<'_> {
 
     /// Make element `ne` of template `t` a reactive choice of `branches`
     /// picking its case by an index (`by`), written in attribute `at`: no
-    /// case is an `<else>`, each shown while what `at` names is there.
+    /// case is an `<else>`, each shown while what `at` names is there. One
+    /// made for a `$ref` child has no attribute: its cases are read as
+    /// a repeat's item's are, by position.
     fn push_by_index(
         &mut self,
         (t, ne): (TemplateId, ElemId),
         branches: &[TemplateId],
         by: ByIndex,
-        at: AttrId,
+        at: Option<AttrId>,
     ) {
         let cases = branches.len();
         let id = self.settled.choices.len();
@@ -739,7 +741,7 @@ impl Outlining<'_> {
             branch_keys: (1..=cases)
                 .map(|k| format!("iteration#{k}").into())
                 .collect(),
-            conditions: vec![Some(at); cases],
+            conditions: vec![at; cases],
             num_to_select: Some(1),
             count_at: None,
             with_replacement: false,
@@ -772,10 +774,7 @@ impl Outlining<'_> {
     ) -> Option<(Vec<RefPlan>, IndexPlan)> {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
-        if el.node == NodeId::NONE
-            || !ty.container()
-            || el.children.iter().any(|c| !matches!(c, Child::Text(_)))
-        {
+        if !ty.container() || el.children.iter().any(|c| !matches!(c, Child::Text(_))) {
             return None;
         }
         let plan = self.ar.refs[p.index()].clone();
@@ -904,10 +903,9 @@ impl Outlining<'_> {
         }
         let count = n as u32;
         let node = self.outlined(t).elems[e.index()].node;
-        let at = self
-            .dast
-            .attr(node, "extend")
-            .expect("an extend writes one");
+        let at = (node != NodeId::NONE)
+            .then(|| self.dast.attr(node, "extend"))
+            .flatten();
         let by = ByIndex {
             index: index.clone(),
             count,
@@ -3454,6 +3452,21 @@ impl Outlining<'_> {
     /// Whether a reference to iteration `it` is a group copying it: one
     /// holding other than one component, or one with text beside it, or one
     /// that is a container with no value to read (a `<p>`) or a repeat, whose components it shows.
+    /// Whether iteration template `it` holds one value and nothing beside
+    /// it, which an index a value gives reads through (`$r[$n]` of a
+    /// repeat of maths).
+    fn holds_one_value(&self, it: TemplateId) -> bool {
+        let mut held = self.outlined(it).children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(Child::Elem(x)), None) = (held.next(), held.next()) else {
+            return false;
+        };
+        let el = &self.outlined(it).elems[x.index()];
+        matches!(el.body, Body::Plain) && el.component_type.copyable()
+    }
+
     fn copied_whole(&self, it: TemplateId) -> bool {
         let mut held = self.outlined(it).children.iter().filter_map(|c| match c {
             Child::Elem(x) => Some(&self.outlined(it).elems[x.index()]),
@@ -3537,6 +3550,24 @@ impl Outlining<'_> {
                     ty.container() || ty.plays(Role::Root)
                 })
                 && self.copied_whole(it)
+            {
+                return Some((p, Role::Group.ty()));
+            }
+            // One by an index a value gives (`$r[$n]`) into iterations
+            // that hold other than one value, which a value is read
+            // through: a group copying the iteration it names, as `<group
+            // extend="$r[$n]"/>` does (#3811, #3794).
+            if let [.., Step::Iter(ip)] = &plan.steps[..]
+                && ip.is_dynamic()
+                && plan.prop.is_none()
+                && owner.is_none_or(|o| {
+                    let ty = self.outlined(t).elems[o.index()].component_type;
+                    ty.container() || ty.plays(Role::Root)
+                })
+                && let Some((st, x)) = self.repeat_iterated(t, p)
+                && let Body::Repeat { template: it } = self.outlined(st).elems[x.index()].body
+                && !self.holds_one_value(it)
+                && self.rd().iterations_at_load(st, x).is_some()
             {
                 return Some((p, Role::Group.ty()));
             }
