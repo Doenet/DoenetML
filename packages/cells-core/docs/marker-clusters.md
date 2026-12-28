@@ -721,7 +721,7 @@ Three kinds, none of them a core build gap:
 - **A compile-stage diagnostic stays through the steps** (ADR 0013; #3949,
   #4173, #4773, #4120, #4017). The steps list none. The case or a decision has to
   move, as in cluster 14.
-- **Bridge and runner side, in my lane (3).**
+- **Bridge and runner side (3).**
   - #3770: a click's info stays through the steps after it, because "the bridge
     keeps every tick's warnings". This is in `doenetml-core/src/cells/bridge`,
     and stream P2 (the bridge) takes it.
