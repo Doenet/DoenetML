@@ -2952,12 +2952,6 @@ expectedFailures:
             - 'after the load: no error at "$r.i"'
             - 'after the load: unexpected warning doenet-w0200 at "$r.v"'
             - 'after the load: unexpected warning doenet-w0200 at "$r.i"'
-    cells:
-        ref: "#5141"
-        reason: "a tuple that is a repeat's value has no x"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$o[1].v.x"'
 ```
 
 ```yaml case
