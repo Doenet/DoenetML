@@ -2677,6 +2677,19 @@ impl<'a> Planning<'a> {
                 // types names the referent's default prop already
                 // (`plan_extend`).
                 if self.ar.refs[p.index()].prop.is_some() {
+                    // Content written in a copy of a property makes the
+                    // value, replacing the one it held (COPIES-1.5,
+                    // COPIES-1.10, #4521): planned as written alone.
+                    if self.rd.own_row(t, e).copy.unlinked()
+                        && matches!(
+                            component_type.def().extend_value,
+                            Some(ExtendValue::Scalar(_) | ExtendValue::Expr(_))
+                        )
+                        && self.writes_content(el)
+                    {
+                        self.tables[t.index()].plans[e.index()].extend = None;
+                        return Ok(ElemShape::ByType(None));
+                    }
                     return Ok(ElemShape::ExtendProp(p));
                 }
                 Some(p)

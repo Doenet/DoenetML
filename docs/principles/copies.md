@@ -4721,12 +4721,6 @@ name: content written in a copy of a property replaces the value it held
 principle: COPIES-1.5
 doenetML: <setup><line name="l" through="(0,0) (1,2)"/></setup><p><number copy="$l.slope"/>|<number copy="$l.slope">5</number>|$l.slope</p>
 expect: { shows: "2|5|2" }
-expectedFailures:
-    cells:
-        ref: "#4521"
-        reason: "the content written is ignored: 2"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4768,12 +4762,6 @@ expect: { showsOf: [{ name: p, shows: '(3,4)|y = 2 x|\frac{\pi}{3}' }, { name: q
 name: content written in a copy of a sum, a product, a mean or a max replaces the source's
 doenetML: <p><sum name="s">1 2</sum>|<sum copy="$s">3</sum>|<product name="t">2 3</product>|<product copy="$t">4</product>|<mean name="a">1 3</mean>|<mean copy="$a">8</mean>|<max name="m">1 2</max>|<max copy="$m">1</max></p>
 expect: { shows: "3|3|6|4|2|8|2|1" }
-expectedFailures:
-    cells:
-        ref: "#4948"
-        reason: "content written in a copy of a sum, a product, a mean or a max is added to the source's"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -4789,9 +4777,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#4951"
-        reason: "math written in a copy of a math input with a prefill is ignored: the copy shows the source's prefill, and typing in it writes nothing"
+        reason: "typing 5 into an input bound to $x+1 writes x = 4, but each input bound to it shows the 5 typed, not 4+1, the input written alone too"
         fails:
-            - 'after the load: p shows'
             - 'after step 1 (typeMath): p shows'
 ```
 

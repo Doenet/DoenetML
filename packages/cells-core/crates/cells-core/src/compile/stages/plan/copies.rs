@@ -2554,6 +2554,12 @@ impl<'a> Planning<'a> {
                     }
                     _ => theirs.without(ty, ty.def().value_attributes),
                 };
+                // An input's content is what it is bound to, before what
+                // its source starts as or is bound to (INTERACTION-1.2,
+                // #4951).
+                if copy.unlinked() {
+                    theirs = theirs.without(ty, &["prefill", "prefillLatex", "bindValueTo"]);
+                }
             }
             // A module's attribute gives the whole value (ADR 0117): a
             // list's entries replace the default's, not follow them
@@ -2562,6 +2568,15 @@ impl<'a> Planning<'a> {
                 record.replacing_over(&theirs)
             } else if copy.unlinked() && crate::components::is_choice_input(ty) {
                 record.adding_to(&theirs)
+            } else if copy.unlinked()
+                && ty.def().children.kind == ChildrenKind::List
+                && !ty.lists_entries()
+            {
+                // Children written in a copy of a value made of a list
+                // (a sum's terms) make its value: they replace the
+                // source's, where a list's come after them (COPIES-1.10,
+                // #4948).
+                record.replacing_over(&theirs)
             } else {
                 record.merged_over(&theirs)
             };
