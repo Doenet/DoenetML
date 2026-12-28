@@ -344,6 +344,10 @@ pub(in crate::compile) struct Settled {
     /// `<list>$r</list>` reads it (names.md, #3015), not a copy of the
     /// repeat.
     pub(in crate::compile) extend_as_content: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// The reference each list of [`Self::extend_as_content`] that a plain
+    /// extend or copy makes reads, whose own `hide` it takes where it
+    /// writes none (INHERITANCE-2.4).
+    pub(in crate::compile) content_extends: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
     /// Each `<collect>` written as a copy or an extend of another, with no
     /// `componentType` of its own (#4755): the reference to the collect it
     /// collects as, gathering from what that one's `from` names there.
