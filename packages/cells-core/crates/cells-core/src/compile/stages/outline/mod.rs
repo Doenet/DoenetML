@@ -1851,7 +1851,16 @@ impl<'a> Outlining<'a> {
                     if tag == "_dynamicChildren" || tag == "_repeatSetup" {
                         continue;
                     }
-                    if self.left_out(t, name_scope, tag) && !self.in_a_member(t, name_scope, n) {
+                    // A case or an else is a branch its conditional reads
+                    // from its own children, never made by what holds it:
+                    // anywhere else it does nothing, as the current core's
+                    // (DIAGNOSTICS-2.1). One made from another is that
+                    // extend's error (REFERENCES-1.9).
+                    let stray_case =
+                        matches!(tag, "case" | "else") && d.attr_peek(n, "extend").is_none();
+                    if (stray_case || self.left_out(t, name_scope, tag))
+                        && !self.in_a_member(t, name_scope, n)
+                    {
                         // In a `<group>` in its owner, or in a type that
                         // lends it to its items, that reads it
                         // (PLACEMENT-1.2, #4255): never made, and no warning.

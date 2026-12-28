@@ -2717,8 +2717,8 @@ mod tests {
             ),
             (
                 el("case").child(el("number").text("1")),
-                "cells-unsupported",
-                "a <case> outside a <conditionalContent>",
+                "doenet-w0107",
+                "Found invalid children: `<case>`",
             ),
         ] {
             let doc = load(document([el("circle").name("c"), free])).unwrap();
