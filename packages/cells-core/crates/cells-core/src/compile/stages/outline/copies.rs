@@ -3701,6 +3701,11 @@ impl Outlining<'_> {
                     // The document shows its children too (REFERENCES-1.2),
                     // and a piecewise function takes a group's functions.
                     ty.container() || ty.plays(Role::Root) || ty.plays(Role::PiecewiseFunction)
+                })
+                || owner.is_some_and(|o| {
+                    // A sort or a shuffle of components moves a group of
+                    // several whole, a copy of it (LISTS-2.5, #3163).
+                    self.orders_groups_copied(t, o) && self.rd().kept_whole(rt, r)
                 });
             // So is a `<sort>` or `<shuffle>` of components (LISTS-2.5),
             // whose children are those it shows.
@@ -3822,6 +3827,38 @@ impl Outlining<'_> {
 
     /// Whether element `e` of template `t` is a `<sort>` or `<shuffle>` of
     /// components (LISTS-2.5), or a copy of one.
+    /// Whether `e` of template `t` shows components in order, a group
+    /// copy among them whose clones are not made yet counted as the group
+    /// it copies (LISTS-2.5, #3163).
+    fn orders_groups_copied(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.component_type.orders_by_draw() {
+            return false;
+        }
+        if self.shows_components_in_order(t, e) {
+            return true;
+        }
+        if el.children.is_empty() {
+            return false;
+        }
+        let rd = self.rd();
+        el.children.iter().all(|c| match *c {
+            Child::Elem(k) => {
+                let kid = &self.outlined(t).elems[k.index()];
+                rd.kept_whole(t, k)
+                    || kid.clones_pending
+                        && kid.component_type.plays(Role::Group)
+                        && kid.extend.is_some_and(|p| {
+                            rd.static_target(&self.ar, t, p)
+                                .is_some_and(|(rt, r)| rd.kept_whole(rt, r))
+                        })
+            }
+            // Another reference among them is decided in its turn.
+            Child::Macro(_) => true,
+            Child::Text(_) => false,
+        })
+    }
+
     fn shows_components_in_order(&self, t: TemplateId, e: ElemId) -> bool {
         self.rd().orders_components(t, e).is_some()
             || self.ref_copies.contains(&(t, e))

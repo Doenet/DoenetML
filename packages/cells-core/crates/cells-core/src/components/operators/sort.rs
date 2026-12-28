@@ -123,6 +123,13 @@ impl crate::components::ComponentType {
         matches!(self, T::Sort | T::Shuffle)
     }
 
+    /// Whether this type puts its operands in an order drawn, comparing
+    /// none: a `<shuffle>`'s, which moves a group of several whole where a
+    /// sort can't compare one (LISTS-2.5, #3163).
+    pub(crate) fn orders_by_draw(self) -> bool {
+        self == crate::components::ComponentType::Shuffle
+    }
+
     /// Whether this type lists values of its operands, of their kind: a
     /// sort or a shuffle its entries, a tally its `categories`.
     pub(crate) fn lists_its_operands(self) -> bool {
