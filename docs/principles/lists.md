@@ -8380,23 +8380,6 @@ expect:
         - { name: w2, shows: "1, 2, \\operatorname{Na}^{+}" }
         - { name: cr2, shows: "1, 2, \\operatorname{Na}^{+}" }
         - { name: wr2, shows: "1, 2, \\operatorname{Na}^{+}" }
-expectedFailures:
-    cells:
-        ref: "#4970, #4654"
-        reason: "a line or a function written there is refused, so the list is an error, and so is an ion, by reference too"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: c2 shows'
-            - 'after the load: w2 shows'
-            - 'after the load: cr2 shows'
-            - 'after the load: wr2 shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"math\" copy=\"$l\"><line equation=\"y=x\"/> <function>x</function></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"math\">$l <line equation=\"y=x\"/> <function>x</function></list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\" copy=\"$l\"><ion symbol=\"Na\" charge=\"1\"/></list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\">$l <ion symbol=\"Na\" charge=\"1\"/></list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\" copy=\"$l\">$rIon</list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\">$l $rIon</list>"'
 ```
 
 ```yaml case
@@ -8538,20 +8521,12 @@ expect:
 expectedFailures:
     cells:
         ref: "#4970"
-        reason: "an m written there is refused, so the list is an error, and so is an ion, by reference too"
+        reason: "an m written there is still refused, so the list is an error"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
-            - 'after the load: c2 shows'
-            - 'after the load: w2 shows'
-            - 'after the load: cr2 shows'
-            - 'after the load: wr2 shows'
             - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\" copy=\"$l\"><m>8</m></list>"'
             - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\">$l <m>8</m></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\" copy=\"$l\"><ion symbol=\"Na\" charge=\"1\"/></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\">$l <ion symbol=\"Na\" charge=\"1\"/></list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"text\" copy=\"$l\">$rIon</list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"text\">$l $rIon</list>"'
 ```
 
 ```yaml case
@@ -8697,7 +8672,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4970"
-        reason: "a function or a label written there is refused, so the list is an error"
+        reason: "a label written there is still refused, so the list is an error"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
@@ -9128,15 +9103,6 @@ expect:
         - { level: error, marks: '<list type="math">$l $rLabel</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="math">$l $rP</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="math">$l $rSpan</list>', code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "a label by reference is an entry, and what else is refused by reference has another error"
-        fails:
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'after the load: no error at "<list type=\"math\" copy=\"$l\">$rLabel</list>"'
-            - 'after the load: no error at "<list type=\"math\">$l $rLabel</list>"'
 ```
 
 ```yaml case
@@ -9184,17 +9150,6 @@ expect:
         - { level: error, marks: '<list type="number">$l $rIon</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="number">$l $rP</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="number">$l $rSpan</list>', code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "an m or a function by reference is an entry, and what else is refused by reference has another error"
-        fails:
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'after the load: no error at "<list type=\"number\" copy=\"$l\">$rM</list>"'
-            - 'after the load: no error at "<list type=\"number\" copy=\"$l\">$rFunction</list>"'
-            - 'after the load: no error at "<list type=\"number\">$l $rM</list>"'
-            - 'after the load: no error at "<list type=\"number\">$l $rFunction</list>"'
 ```
 
 ```yaml case
@@ -9234,15 +9189,6 @@ expect:
         - { level: error, marks: '<list type="text">$l $rFunction</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="text">$l $rP</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="text">$l $rSpan</list>', code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "a function by reference is an entry, and what else is refused by reference has another error"
-        fails:
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'after the load: no error at "<list type=\"text\" copy=\"$l\">$rFunction</list>"'
-            - 'after the load: no error at "<list type=\"text\">$l $rFunction</list>"'
 ```
 
 ```yaml case
@@ -9274,22 +9220,6 @@ expect:
         - { level: error, marks: '<list type="boolean">$l $rCircle</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="boolean">$l $rP</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="boolean">$l $rSpan</list>', code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "a circle, a paragraph or a span by reference is false with a warning, not an error"
-        fails:
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'after the load: no error at "<list type=\"boolean\" copy=\"$l\">$rCircle</list>"'
-            - 'after the load: no error at "<list type=\"boolean\" copy=\"$l\">$rP</list>"'
-            - 'after the load: no error at "<list type=\"boolean\" copy=\"$l\">$rSpan</list>"'
-            - 'after the load: no error at "<list type=\"boolean\">$l $rCircle</list>"'
-            - 'after the load: no error at "<list type=\"boolean\">$l $rP</list>"'
-            - 'after the load: no error at "<list type=\"boolean\">$l $rSpan</list>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rCircle"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rP"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rSpan"'
 ```
 
 ```yaml case
@@ -9325,35 +9255,6 @@ expect:
         - { level: error, marks: '<list type="point">$l $rLabel</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="point">$l $rP</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="point">$l $rSpan</list>', code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4970, #4972"
-        reason: "a circle, a paragraph or a span is a blank with a warning, and a label by reference an entry, not an error, and what is written in a copy is left out"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'after the load: no error at "<list type=\"point\" copy=\"$l\"><circle/></list>"'
-            - 'after the load: no error at "<list type=\"point\" copy=\"$l\"><p>3</p></list>"'
-            - 'after the load: no error at "<list type=\"point\" copy=\"$l\"><span>3</span></list>"'
-            - 'after the load: no error at "<list type=\"point\">$l <circle/></list>"'
-            - 'after the load: no error at "<list type=\"point\">$l <p>3</p></list>"'
-            - 'after the load: no error at "<list type=\"point\">$l <span>3</span></list>"'
-            - 'after the load: no error at "<list type=\"point\" copy=\"$l\">$rCircle</list>"'
-            - 'after the load: no error at "<list type=\"point\" copy=\"$l\">$rLabel</list>"'
-            - 'after the load: no error at "<list type=\"point\" copy=\"$l\">$rP</list>"'
-            - 'after the load: no error at "<list type=\"point\" copy=\"$l\">$rSpan</list>"'
-            - 'after the load: no error at "<list type=\"point\">$l $rCircle</list>"'
-            - 'after the load: no error at "<list type=\"point\">$l $rLabel</list>"'
-            - 'after the load: no error at "<list type=\"point\">$l $rP</list>"'
-            - 'after the load: no error at "<list type=\"point\">$l $rSpan</list>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<circle/>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<p>3</p>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<span>3</span>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rCircle"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rP"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rSpan"'
 ```
 
 ```yaml case
@@ -9389,35 +9290,6 @@ expect:
         - { level: error, marks: '<list type="vector">$l $rLabel</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="vector">$l $rP</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="vector">$l $rSpan</list>', code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4970, #4972"
-        reason: "a circle, a paragraph or a span is a blank with a warning, and a label by reference an entry, not an error, and what is written in a copy is left out"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'after the load: no error at "<list type=\"vector\" copy=\"$l\"><circle/></list>"'
-            - 'after the load: no error at "<list type=\"vector\" copy=\"$l\"><p>3</p></list>"'
-            - 'after the load: no error at "<list type=\"vector\" copy=\"$l\"><span>3</span></list>"'
-            - 'after the load: no error at "<list type=\"vector\">$l <circle/></list>"'
-            - 'after the load: no error at "<list type=\"vector\">$l <p>3</p></list>"'
-            - 'after the load: no error at "<list type=\"vector\">$l <span>3</span></list>"'
-            - 'after the load: no error at "<list type=\"vector\" copy=\"$l\">$rCircle</list>"'
-            - 'after the load: no error at "<list type=\"vector\" copy=\"$l\">$rLabel</list>"'
-            - 'after the load: no error at "<list type=\"vector\" copy=\"$l\">$rP</list>"'
-            - 'after the load: no error at "<list type=\"vector\" copy=\"$l\">$rSpan</list>"'
-            - 'after the load: no error at "<list type=\"vector\">$l $rCircle</list>"'
-            - 'after the load: no error at "<list type=\"vector\">$l $rLabel</list>"'
-            - 'after the load: no error at "<list type=\"vector\">$l $rP</list>"'
-            - 'after the load: no error at "<list type=\"vector\">$l $rSpan</list>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<circle/>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<p>3</p>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<span>3</span>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rCircle"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rP"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rSpan"'
 ```
 
 ```yaml case
@@ -9453,35 +9325,6 @@ expect:
         - { level: error, marks: '<list type="interval">$l $rLabel</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="interval">$l $rP</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="interval">$l $rSpan</list>', code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "a circle, a paragraph or a span is a blank with a warning, and a label by reference an entry, not an error"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'after the load: no error at "<list type=\"interval\" copy=\"$l\"><circle/></list>"'
-            - 'after the load: no error at "<list type=\"interval\" copy=\"$l\"><p>3</p></list>"'
-            - 'after the load: no error at "<list type=\"interval\" copy=\"$l\"><span>3</span></list>"'
-            - 'after the load: no error at "<list type=\"interval\">$l <circle/></list>"'
-            - 'after the load: no error at "<list type=\"interval\">$l <p>3</p></list>"'
-            - 'after the load: no error at "<list type=\"interval\">$l <span>3</span></list>"'
-            - 'after the load: no error at "<list type=\"interval\" copy=\"$l\">$rCircle</list>"'
-            - 'after the load: no error at "<list type=\"interval\" copy=\"$l\">$rLabel</list>"'
-            - 'after the load: no error at "<list type=\"interval\" copy=\"$l\">$rP</list>"'
-            - 'after the load: no error at "<list type=\"interval\" copy=\"$l\">$rSpan</list>"'
-            - 'after the load: no error at "<list type=\"interval\">$l $rCircle</list>"'
-            - 'after the load: no error at "<list type=\"interval\">$l $rLabel</list>"'
-            - 'after the load: no error at "<list type=\"interval\">$l $rP</list>"'
-            - 'after the load: no error at "<list type=\"interval\">$l $rSpan</list>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<circle/>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<p>3</p>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<span>3</span>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rCircle"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rP"'
-            - 'after the load: unexpected warning doenet-w0203 at "$rSpan"'
 ```
 
 ```yaml case
@@ -9498,13 +9341,6 @@ expect:
         - { level: error, marks: '<list type="number" copy="$l">$k</list>', code: doenet-e0076 }
         - { level: error, marks: '<list type="number">$l $k</list>', code: doenet-e0076 }
 expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "a label by reference is an entry, not an error"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: no error at "<list type=\"number\" copy=\"$l\">$k</list>"'
-            - 'after the load: no error at "<list type=\"number\">$l $k</list>"'
     js:
         ref: "#4976"
         reason: "a label written there is read as a number"
@@ -9581,23 +9417,6 @@ expect:
         - { level: warning, marks: '<tupleList><ion symbol="Na" charge="1"/></tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList copy="$l">$rIon</tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList>$rIon</tupleList>', code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4970, #4654"
-        reason: "a line, a function or an ion is refused, so the list is an error"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: a shows'
-            - 'after the load: c2 shows'
-            - 'after the load: a2 shows'
-            - 'after the load: cr2 shows'
-            - 'after the load: ar2 shows'
-            - 'after the load: unexpected error doenet-e0076 at "<tupleList copy=\"$l\"><line equation=\"y=x\"/> <function>x</function></tupleList>"'
-            - 'after the load: unexpected error doenet-e0076 at "<tupleList><line equation=\"y=x\"/> <function>x</function></tupleList>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tupleList copy=\"$l\"><ion symbol=\"Na\" charge=\"1\"/></tupleList>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tupleList><ion symbol=\"Na\" charge=\"1\"/></tupleList>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tupleList copy=\"$l\">$rIon</tupleList>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tupleList>$rIon</tupleList>"'
 ```
 
 ```yaml case
@@ -9648,15 +9467,6 @@ expect:
         - { level: error, marks: '<tupleList>$rL</tupleList>', code: doenet-e0076 }
         - { level: error, marks: '<tupleList>$rP</tupleList>', code: doenet-e0076 }
         - { level: error, marks: '<tupleList>$rS</tupleList>', code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "a label by reference is an entry, and what else is refused by reference has another error"
-        fails:
-            - 'after the load: cr shows'
-            - 'after the load: ar shows'
-            - 'after the load: no error at "<tupleList copy=\"$l\">$rL</tupleList>"'
-            - 'after the load: no error at "<tupleList>$rL</tupleList>"'
 ```
 
 ```yaml case

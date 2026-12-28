@@ -1207,7 +1207,32 @@ impl Outlining<'_> {
             items
                 .iter()
                 .chain(&inputs)
-                .find_map(|&i| crate::components::values::list::refuses(w, i))
+                .find_map(|&i| crate::components::values::list::refuses(w, i, true))
+        }) {
+            return Err(error);
+        }
+        // So is a component named whole by a reference, as if written
+        // there (VALUES-1.1, #4970).
+        if let Some(error) = written.as_deref().and_then(|w| {
+            refs.iter().find_map(|&p| {
+                // One naming the items a component makes (`$rp.vertices`)
+                // names them, not it.
+                if self.ar.refs[p.index()].prop.is_some()
+                    || rd.names_all_items(&self.ar, t, p).is_some()
+                {
+                    return None;
+                }
+                let (rt, x) = rd.static_target(&self.ar, t, p)?;
+                // A list, a group or a repeat named whole is its items,
+                // read below.
+                let own = rd.outlined(rt).elems[x.index()].component_type;
+                if !matches!(own.type_decl(), crate::components::TypeDecl::Named(_))
+                    || own.plays(Role::ItemList)
+                {
+                    return None;
+                }
+                crate::components::values::list::refuses(w, rd.elem_author_type(rt, x)?, false)
+            })
         }) {
             return Err(error);
         }

@@ -3622,14 +3622,18 @@ impl<'a> Planning<'a> {
         Ok(out)
     }
 
-    /// Reference `p` of list `e` of template `t`, a list of maths, where it
-    /// names a `<line>` whole: its equation, as a `<math>` reads it
-    /// (REFERENCES-2.2, #4166).
+    /// Reference `p` of list `e` of template `t`, where it names whole a
+    /// component with no value that has one to show: in a list of maths,
+    /// a `<line>`'s equation, as a `<math>` reads it (REFERENCES-2.2,
+    /// #4166), and an object's math where it stands in as a text (an
+    /// `<ion>`'s, #4654); in a list of texts, the text it shows (an
+    /// `<ion>`'s name, #4970).
     fn read_shown_equation(&mut self, t: TemplateId, e: ElemId, p: RefId) {
+        use crate::components::types::TypeKind;
         let own = self.rd.own_row(t, e).component_type;
-        if !matches!(own.type_decl(), TypeDecl::ListOf(x) if x.tag() == "math") {
+        let TypeDecl::ListOf(entry) = own.type_decl() else {
             return;
-        }
+        };
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return;
@@ -3637,12 +3641,26 @@ impl<'a> Planning<'a> {
         let Some(ty) = self.rd.ref_target_type(&self.ar, t, p).ok().flatten() else {
             return;
         };
-        if ty.def().default_prop.is_none()
-            && let Some(crate::components::types::StandsIn::Shows {
-                prop: "equation", ..
-            }) = ty.typing().and_then(|t| t.stands_in)
-            && let Some(prop) = RefProp::named(ty, "equation")
-        {
+        let Some(typing) = ty.typing() else {
+            return;
+        };
+        if ty.def().default_prop.is_some() {
+            return;
+        }
+        // What it shows, and whether that is a text.
+        let shown = typing.stands_in.map(|si| {
+            (
+                si.prop(),
+                PropType::Is(si.ty()).value_kind() == Some(ValueKind::Text),
+            )
+        });
+        let name = match (entry.tag(), shown) {
+            ("math", Some(("equation", _))) => "equation",
+            ("math", Some((_, true))) if typing.kind == TypeKind::Object => "math",
+            ("text", Some((prop, true))) => prop,
+            _ => return,
+        };
+        if let Some(prop) = RefProp::named(ty, name) {
             self.ar.ref_mut(p).prop = Some(prop);
         }
     }
