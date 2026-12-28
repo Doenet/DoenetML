@@ -217,8 +217,13 @@ impl Seal<'_> {
                         .branches
                         .iter()
                         .map(|&b| match self.names.at_path(b, path) {
+                            // A select of one pick there is what it shows,
+                            // as for one name above (#3840).
                             NameHit::One(x) => {
-                                let ty = self.view(b).row(x).component_type;
+                                let ty = match self.view(b).row(x).body {
+                                    Body::Choice(_) => self.stand_type(b, x),
+                                    _ => self.view(b).row(x).component_type,
+                                };
                                 (*component_type.get_or_insert(ty) == ty).then_some(x)
                             }
                             // A select of one pick, or a conditional, each

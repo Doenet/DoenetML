@@ -71,3 +71,33 @@ fn a_group_made_from_a_repeat_each_option_holds_is_refused() {
         doc.diagnostics()
     );
 }
+
+/// A path of two names to a select of one pick in each option
+/// (`$s.p.word`) reads what that select shows, as one name does (#3840).
+#[test]
+fn a_path_to_a_select_in_each_option_reads_what_it_shows() {
+    for word2 in [
+        r#"<select type="text" name="word">green</select>"#,
+        r#"<text name="word">green</text>"#,
+    ] {
+        let src = format!(
+            r#"<select name="s"><option><p name="p">I like <select type="text" name="word">red</select></p></option><option><p name="p">You like {word2}</p></option></select><p name="c">$s.p.word</p>"#
+        );
+        let mut seen = Vec::new();
+        for seed in 1..=12 {
+            let doc = load_with_seed(&src, seed).unwrap();
+            let errors: Vec<_> = (doc.diagnostics().iter())
+                .filter(|d| d.kind == DiagnosticKind::Error)
+                .map(|d| d.message.clone())
+                .collect();
+            assert_eq!(errors, [""; 0], "{src}");
+            let s = doc.rendered_text(doc.resolve_path("s").unwrap());
+            let c = doc.rendered_text(doc.resolve_path("c").unwrap());
+            assert!(s.ends_with(&c), "{src}: {s:?} {c:?}");
+            seen.push(c);
+        }
+        seen.sort();
+        seen.dedup();
+        assert_eq!(seen, ["green", "red"], "{src}");
+    }
+}
