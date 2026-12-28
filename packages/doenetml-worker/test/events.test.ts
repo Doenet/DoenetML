@@ -890,6 +890,8 @@ const DIFFERS: Record<string, string> = {
         "one value named in two whens is one response (ANSWERS-2.1); JavaScript records it twice",
     consideredInput:
         "an input named in a when and considered is one response (ANSWERS-2.1); JavaScript records it twice",
+    pretzel:
+        "the order of the problems is the variant's, and a variant index names another order than JavaScript's (ADR 0085), so the responses, recorded in the order shown, come in another order",
 };
 /** The documents whose `answered` and `selected` events differ from the
  * JavaScript core's, and why. Each is expected to differ: take it out of the

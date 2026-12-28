@@ -993,14 +993,15 @@ describe("what a viewer is sent under exam flags (#3307)", () => {
         });
 
         it("doesn't flag a Parsons problem whose name happens to draw the written order", async () => {
-            // The cells core draws these blocks in the order written in
-            // every variant: the draw follows the name, `count`.
+            // The order of the blocks is the variant's (one of the 24),
+            // so the same in this document and in its blocks reversed: in
+            // variants 5 and 6 that alone looks recoverable.
             const source = {
                 name: "drawn as written by its name",
                 doenetML: `<parsons name="count"><block>one</block><block>two</block><block>three</block></parsons>`,
-                variant: 1,
+                variant: 5,
             };
-            for (const variant of [1, 2]) {
+            for (const variant of [5, 6]) {
                 expect(
                     await orderRecoverableAs(
                         source,
