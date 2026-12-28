@@ -10,7 +10,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::containers::media::{MEDIUM, layout_following};
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::program::{OpSpec, VecOp};
 
 component! {
@@ -175,6 +175,9 @@ fn checked(
     ))
 }
 
+/// The most series a repeat in a chart makes that are drawn.
+const MAX_REPEATED_SERIES: usize = 64;
+
 /// The current core's warning for values written beside `<series>`.
 const VALUES_OUTSIDE_SERIES: &str = "doenet-w0147";
 
@@ -191,6 +194,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // theirs, series by series, each series its own (`numSeries`), and
     // values written beside them are not drawn, with a warning, as the
     // current core's `seriesData`.
+    // A repeat whose iterations each hold one `<series>` makes that many
+    // series, as the current core's series children are those its
+    // composites make; one whose count follows a value is refused, as its
+    // series are not counted.
     let mut values = Vec::with_capacity(attrs.children.len());
     let mut series = Vec::new();
     for piece in attrs.children {
@@ -201,6 +208,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     continue;
                 }
                 Some(ty) if CHART_TEXTS.contains(&ty) => continue,
+                Some(ty)
+                    if ty.structure_kind().is_some()
+                        && matches!(ctx.repeat_objects(p, 0), Some((ComponentType::Series, _))) =>
+                {
+                    let Some((_, made)) = ctx
+                        .written_items(p)
+                        .filter(|&n| n <= MAX_REPEATED_SERIES)
+                        .and_then(|n| ctx.live_repeat_objects(p, n))
+                    else {
+                        return Err(Error::Unsupported(format!(
+                            "a <chart> of the <series> a repeat makes, unless the DoenetML fixes how many, at most {MAX_REPEATED_SERIES}"
+                        )));
+                    };
+                    series.extend(made.into_iter().map(ListPiece::Element));
+                    continue;
+                }
                 _ => {}
             }
         }

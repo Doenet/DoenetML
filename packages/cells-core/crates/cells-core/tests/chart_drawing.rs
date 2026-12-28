@@ -115,3 +115,65 @@ fn a_chart_draws_no_hidden_title() {
     );
     assert_eq!(c["title"], json!("Shown"));
 }
+
+/// The `<series>` a repeat makes are series of the chart, one an
+/// iteration, beside those written, in order (`seriesData`, as the
+/// current core's series children are those its composites make): what
+/// it sends and how many it counts (`numSeries`).
+#[test]
+fn a_repeat_of_series_makes_one_series_an_iteration() {
+    for (source, values, count) in [
+        (
+            r#"<repeat for="1 2" valueName="v"><series>$v</series></repeat>"#,
+            json!([[1.0], [2.0]]),
+            "2",
+        ),
+        (
+            r#"<series>0</series><repeat for="1 2" valueName="v"><series>$v 5</series></repeat>"#,
+            json!([[0.0], [1.0, 5.0], [2.0, 5.0]]),
+            "3",
+        ),
+        (
+            r#"<repeatForSequence length="2" valueName="v"><series>$v 1 2</series></repeatForSequence><series>4</series>"#,
+            json!([[1.0, 1.0, 2.0], [2.0, 1.0, 2.0], [4.0]]),
+            "3",
+        ),
+    ] {
+        let doc = format!(
+            r#"<chart name="c" type="line"><shortDescription>s</shortDescription>{source}</chart><p name="p">$c.numSeries</p>"#
+        );
+        let c = sent(&doc);
+        let got: Vec<Value> = (c["series"].as_array().expect(source).iter())
+            .map(|s| s["values"].clone())
+            .collect();
+        assert_eq!(Value::Array(got), values, "{source}");
+        let styles: Vec<Value> = (c["series"].as_array().unwrap().iter())
+            .map(|s| s["styleNumber"].clone())
+            .collect();
+        let expected: Vec<Value> = (1..=styles.len()).map(|n| json!(n as f64)).collect();
+        assert_eq!(styles, expected, "{source}");
+        let loaded = load(&doc).unwrap();
+        assert!(
+            loaded.diagnostics().is_empty(),
+            "{source}: {:?}",
+            loaded.diagnostics()
+        );
+        let p = loaded.resolve_path("p").unwrap();
+        assert_eq!(loaded.rendered_text(p), count, "{source}");
+    }
+}
+
+/// A repeat of series whose count follows a value: an error at the chart,
+/// not series uncounted.
+#[test]
+fn a_repeat_of_series_of_a_count_that_follows_a_value_is_refused() {
+    let doc = load(
+        r#"<number name="n">3</number><chart name="c" type="line"><shortDescription>s</shortDescription><repeatForSequence length="$n" valueName="v"><series>$v</series></repeatForSequence></chart>"#,
+    )
+    .unwrap();
+    assert!(
+        (doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
