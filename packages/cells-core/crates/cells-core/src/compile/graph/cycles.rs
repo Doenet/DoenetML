@@ -876,10 +876,13 @@ fn loop_references(
                 && elems.binary_search(&x).is_ok()
             {
                 by_index.push((declared(x), m, node));
-            } else if let Some(x) = target(t, p)
+            } else if let Some(x) = target(t, p).or_else(|| indexed(t, p))
                 && holds_member(x.0, x.1)
             {
-                by_holder.push((declared(x), m, node));
+                // Through a conditional's case too (`<math extend="$c2"/>`
+                // of one whose case holds the next on the loop, #5013).
+                let at = if makes.contains(&m) { node } else { m };
+                by_holder.push((declared(x), at, node));
             }
             // An index on the loop (`$l[$i]` in `i`): an error at it and at
             // the reference it is written in (NAMES-1.7).

@@ -282,6 +282,12 @@ fn a_ring_of_extends_is_an_error_at_each_extend() {
             2,
         ),
         (r#"<text name="v1"><text extend="$v1"/></text>"#, 1),
+        // Through the cases of two conditionals, each case's math
+        // extending the other conditional (#5013).
+        (
+            r#"<booleanInput name="b"/><p name="p2"><conditionalContent name="c1"><case condition="$b"><math extend="$c2"/></case><else><math>1</math></else></conditionalContent>|<conditionalContent name="c2"><case condition="$b"><math extend="$c1"/></case><else><math>2</math></else></conditionalContent></p>"#,
+            2,
+        ),
     ] {
         let doc = load(src).unwrap();
         let errors: Vec<_> = (doc.diagnostics().iter())

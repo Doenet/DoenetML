@@ -3924,22 +3924,6 @@ expectedFailures:
         fails:
             - 'after the load: p2 shows'
             - 'after step 2 (setBoolean): p2 shows'
-    cells:
-        ref: "#5013"
-        reason: "one error, at the whole first conditional, in place of one at each extend"
-        fails:
-            - 'after the load: p2 shows'
-            - 'after the load: no error at "<math extend=\"$c2\"/>"'
-            - 'after the load: no error at "<math extend=\"$c1\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<conditionalContent name=\"c1\"><case condition=\"$b\"><math extend=\"$c2\"/></case><else><math>1</math></else></conditionalContent>"'
-            - 'after step 1 (setBoolean): p2 shows'
-            - 'after step 1 (setBoolean): no error at "<math extend=\"$c2\"/>"'
-            - 'after step 1 (setBoolean): no error at "<math extend=\"$c1\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<conditionalContent name=\"c1\"><case condition=\"$b\"><math extend=\"$c2\"/></case><else><math>1</math></else></conditionalContent>"'
-            - 'after step 2 (setBoolean): p2 shows'
-            - 'after step 2 (setBoolean): no error at "<math extend=\"$c2\"/>"'
-            - 'after step 2 (setBoolean): no error at "<math extend=\"$c1\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "<conditionalContent name=\"c1\"><case condition=\"$b\"><math extend=\"$c2\"/></case><else><math>1</math></else></conditionalContent>"'
 ```
 
 ```yaml case
