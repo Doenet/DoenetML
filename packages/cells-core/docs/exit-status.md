@@ -12,7 +12,7 @@ on 12-26; those lines are carried over.
 | --- | --- | --- |
 | 1. The specification holds | fail | 6,605 cases; 823 carry a `cells` marker: 641 to do, 182 accepted divergences |
 | 2. Nothing silently missing | gap | 152 schema gaps; 26 docs examples known to fail, 4,952 of 4,952 as recorded |
-| 3. Every consumer on the core API | gap | #2930 and #2934 open; 30 of 249 parity rows not marked fixed or closed |
+| 3. Every consumer on the core API | gap | #2930 and #2934 open; 12 of 249 parity rows open, 6 of them on the core |
 | 4. Students' work is safe | fail | 83 marked cases fail at a reload, none of them only there |
 | 5. No known crash from author input | fail | The nightly fuzzer on `main` failed its last 9 runs; 12-28 found 2 panics that are on the tip too |
 | 6. Not worse for students | pass | CI's Viewer Perf on `d65aece56`: first render 0.32×, drag 0.02×, key 0.03× |
@@ -44,14 +44,18 @@ on 12-26; those lines are carried over.
 
 ## 3. Every consumer on the core API: gap
 
-- **Parity rows:** 249 in [CORE-REQUESTS.md](../../test-cypress/parity/CORE-REQUESTS.md). By the status
-  text, 30 are not marked fixed or closed. Most of those are partial, handed to the prototype team, parked
-  on a maintainer decision, or not reproduced. Stream S counted 10 open on 12-26 by its own reading.
+- **Parity rows:** 249 in [CORE-REQUESTS.md](../../test-cypress/parity/CORE-REQUESTS.md), 12 open by what
+  each row says (P2's recount, which agrees with the row texts). 6 are on the core: 29, 44, 54, 56, 68
+  and 187. 4 are with P2: 119 and 120 (`<animateFromSequence>`) and 140 and 151 (the math parse layer).
+  41 is with P1, and 234 waits on spec #4807. The other 18 whose status doesn't say "fixed" are passing,
+  withdrawn, decided, not reproduced, or folded into another row.
 - **Parity lock:** CI's job is green on `d65aece56`.
 - **Issues:** #2930 (UI strings through `@doenet/i18n`), #2934 (porting the behavioural specs) and #2868
   (the prototype viewer becomes the viewer) are open; #2933, #2918 and #2919 are closed.
-- **Other consumers** (S and W, 12-26): headless grading, the language server, PreTeXt export, printing,
-  the docs site and the editor each have an API test.
+- **Other consumers** (P2, on `7268f4aff` with a fresh wasm): headless grading 99 passed and 2 failed as
+  expected; the language server's cells-core tests 2/2 and lsp-tools' api-resolver-core 3/3; PreTeXt
+  export 329/329; printing (print-api) 3/3; the editor (`prototype/editorViewer.cy.js`) 6/6; the docs site
+  (docs-cypress examples on cells) 4/4.
 
 ## 4. Students' work is safe: fail
 
