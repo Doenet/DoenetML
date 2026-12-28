@@ -5162,15 +5162,6 @@ steps:
           showsOf:
               - { name: s, shows: "-1 4 1" }
               - { name: p, shows: "(4, -2, 7) (-1, -2, 7) (-1, -2, 7)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "content of one coordinate from a point or a math, beside z, is an arity error"
-        fails:
-            - 'after the load: p shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"A\\\" z=\\\"7\\\">$Q</point>\": prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"B\\\" z=\\\"7\\\">$Qm</point>\": prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 1 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -5525,20 +5516,6 @@ steps:
           showsOf:
               - { name: p, shows: "(2, 9) 4" }
               - { name: pv, shows: "(2, 9) (2, 9, 7) (2, 9, 7) (4, 6, 7) (6, 9) (2, 9)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "content of one coordinate from a point, beside z, is an arity error"
-        fails:
-            - 'after the load: pv shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<vector name=\\\"v4\\\" z=\\\"7\\\">$Q1</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 1 (drag): pv shows'
-            - "after step 1 (drag): unexpected error cells-arity-mismatch at \"<vector name=\\\"v4\\\" z=\\\"7\\\">$Q1</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 2 (drag): pv shows'
-            - "after step 2 (drag): unexpected error cells-arity-mismatch at \"<vector name=\\\"v4\\\" z=\\\"7\\\">$Q1</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 3 (drag): pv shows'
-            - "after step 3 (drag): unexpected error cells-arity-mismatch at \"<vector name=\\\"v4\\\" z=\\\"7\\\">$Q1</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 4 (drag): Error: a <_error> has no part head to drag'
 ```
 
 ```yaml case
@@ -5571,14 +5548,6 @@ steps:
           showsOf:
               - { name: p, shows: "4 (3,5)" }
               - { name: pv, shows: "(4, 6, 7) (3, 5, 7)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "content of one coordinate from a math, beside z, is an arity error"
-        fails:
-            - 'after the load: pv shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<vector name=\\\"v1\\\" z=\\\"7\\\">$m1</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 1 (drag): Error: a <_error> has no part head to drag'
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set

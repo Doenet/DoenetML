@@ -3114,17 +3114,11 @@ steps:
               - { level: warning, marks: '<point name="A">[5,6]</point>' }
 expectedFailures:
     cells:
-        ref: "#4855, #3444, #2989"
-        reason: "the copy repeats the warning; content of one coordinate from a math is an arity error"
+        ref: "#4855"
+        reason: "the copy repeats the warning its source's content gives"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<point name=\"P\" x=\"3\">$m</point>"'
-            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"P\\\" x=\\\"3\\\">$m</point>\": prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected warning doenet-i0053 at \"<point copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<point>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
-            - 'after step 1 (reload): p shows'
-            - 'after step 1 (reload): no info at "<point name=\"P\" x=\"3\">$m</point>"'
-            - "after step 1 (reload): unexpected error cells-arity-mismatch at \"<point name=\\\"P\\\" x=\\\"3\\\">$m</point>\": prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
-            - "after step 1 (reload): unexpected warning doenet-i0053 at \"<point copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<point>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
+            - 'after the load: unexpected warning doenet-i0053 at "<point copy=\"$A\" name=\"A2\"/>"'
+            - 'after step 1 (reload): unexpected warning doenet-i0053 at "<point copy=\"$A\" name=\"A2\"/>"'
 ```
 
 ```yaml case
@@ -3154,17 +3148,11 @@ steps:
               - { level: warning, marks: '<vector name="A">[5,6]</vector>' }
 expectedFailures:
     cells:
-        ref: "#4855, #3444, #2989"
-        reason: "the copy repeats the warning; content of one coordinate from a math is an arity error"
+        ref: "#4855"
+        reason: "the copy repeats the warning its source's content gives"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
-            - "after the load: unexpected error cells-arity-mismatch at \"<vector name=\\\"P\\\" x=\\\"3\\\">$m</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected warning doenet-i0053 at \"<vector copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<vector>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
-            - 'after step 1 (reload): p shows'
-            - 'after step 1 (reload): no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
-            - "after step 1 (reload): unexpected error cells-arity-mismatch at \"<vector name=\\\"P\\\" x=\\\"3\\\">$m</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - "after step 1 (reload): unexpected warning doenet-i0053 at \"<vector copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<vector>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
+            - 'after the load: unexpected warning doenet-i0053 at "<vector copy=\"$A\" name=\"A2\"/>"'
+            - 'after step 1 (reload): unexpected warning doenet-i0053 at "<vector copy=\"$A\" name=\"A2\"/>"'
 ```
 
 ```yaml case

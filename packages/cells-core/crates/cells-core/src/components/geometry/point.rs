@@ -301,21 +301,33 @@ pub(super) fn plan_as(
     {
         Some(vec![Source::coord(p, 0).into(), Source::coord(p, 1).into()])
     } else if let Some(nodes) = &attrs.children {
-        // One reference to a point (or a `<point>` written there) of three
-        // coordinates, fixed at the load: its three (#2989).
-        let three = match lone {
+        // One reference to a point (or a `<point>` written there) of one
+        // or three coordinates, fixed at the load: those (#2989); a
+        // coordinate it doesn't give, the point's own.
+        // So is a `<math>` of one number: one coordinate, the math.
+        let other = match lone {
+            Some(p) if any_dims && ctx.ref_kind(p) == Some(ValueKind::Point) => {
+                match ctx.referent_dims(p, component_type) {
+                    Some(n @ (1 | 3)) => Some((p, n)),
+                    _ => None,
+                }
+            }
             Some(p)
                 if any_dims
-                    && ctx.ref_kind(p) == Some(ValueKind::Point)
-                    && ctx.referent_dims(p, component_type) == Some(3) =>
+                    && ctx.ref_kind(p) == Some(ValueKind::Math)
+                    && ctx.ref_elem_type(p) == Some(ComponentType::Math)
+                    && !ctx.names_live_math(p)
+                    && ctx.ref_content_one_number(p, Numbers::Lowered) =>
             {
-                Some(p)
+                Some((p, 0))
             }
             _ => None,
         };
-        let coords: Vec<Source> = if let Some(p) = three {
-            let mut out = Vec::with_capacity(3);
-            for name in ["x", "y", "z"] {
+        let coords: Vec<Source> = if let Some((p, 0)) = other {
+            vec![Source::reference(p)]
+        } else if let Some((p, n)) = other {
+            let mut out = Vec::with_capacity(n);
+            for name in &["x", "y", "z"][..n] {
                 out.push(Source::reference(ctx.with_prop(p, name)?));
             }
             out

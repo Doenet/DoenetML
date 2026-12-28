@@ -2201,9 +2201,33 @@ impl<'a> PlanCtx<'_, 'a> {
         lists: Vec<(&'static str, Vec<String>)>,
     ) {
         let node = self.node();
+        // Content that is one reference to a `<math>` is a value, which
+        // decides its size (VALUES-2.6); one written in it is a constant.
+        let nodes = self.content_nodes();
+        let d = self.p.rd.dast;
+        let one_ref = matches!(
+            nodes
+                .iter()
+                .filter(|&&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty())
+                .map(|&n| d.kind(n))
+                .collect::<Vec<_>>()[..],
+            [NodeKind::Macro]
+        );
+        let math = one_ref
+            && match self.math_tokens(&nodes).ok().map(|toks| toks.0) {
+                Some(toks) => match toks[..] {
+                    [crate::compile::ir::expr::Token::Cell(p)] => {
+                        self.ref_kind(p) == Some(ValueKind::Math)
+                    }
+                    _ => false,
+                },
+                None => false,
+            };
         let rd = &self.p.rd;
         let scope = rd.own_row(self.t, self.e).name_scope;
-        if node == NodeId::NONE || !rd.reads_an_input(self.t, scope, rd.dast.children(node)) {
+        if node == NodeId::NONE
+            || !math && !rd.reads_an_input(self.t, scope, rd.dast.children(node))
+        {
             self.warn_listing(None, code, message, args, lists);
             return;
         }

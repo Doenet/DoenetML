@@ -260,6 +260,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         let coords = match content {
             Some(p) if let Some(three) = spatial(ctx, p)? => three,
+            // A point of one coordinate, or a `<math>` of one number: that
+            // one, a coordinate it doesn't give the vector's own (#2989).
+            Some(p) if let Some(one) = lone_coordinate(ctx, p)? => vec![one],
             Some(p) if ctx.names_live_math(p) => {
                 // Made from it (`extend="$mi"`): missing while it is no
                 // tuple.
@@ -1171,6 +1174,24 @@ fn spatial(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<Vec<Source>>> {
     }
     let three = ["x", "y", "z"].map(|name| Ok(Source::reference(ctx.with_prop(p, name)?)));
     three.into_iter().collect::<Result<_>>().map(Some)
+}
+
+/// The one coordinate the point or the vector reference `p` names whole
+/// has, fixed at the load, or the `<math>` of one number it names (#2989).
+fn lone_coordinate(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<Source>> {
+    match ctx.ref_kind(p) {
+        Some(ValueKind::Point) if ctx.referent_dims(p, ComponentType::Vector) == Some(1) => {
+            Ok(Some(Source::reference(ctx.with_prop(p, "x")?)))
+        }
+        Some(ValueKind::Math)
+            if ctx.ref_elem_type(p) == Some(ComponentType::Math)
+                && !ctx.names_live_math(p)
+                && ctx.ref_content_one_number(p, Numbers::Lowered) =>
+        {
+            Ok(Some(Source::reference(p)))
+        }
+        _ => Ok(None),
+    }
 }
 
 /// Whether the content, one reference to a math whose tuple is known only

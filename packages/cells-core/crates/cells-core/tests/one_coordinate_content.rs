@@ -1,0 +1,84 @@
+//! A point or a vector whose content is one reference to a point of one
+//! coordinate, or to a `<math>` of one number, beside a `z` of its own:
+//! that coordinate from the content, the one between its own, at 0, and a
+//! drag writes the content only the coordinate it gives (#2989).
+
+mod common;
+use cells_core::testing::test_utils::load;
+use cells_core::{Document, PointRequest};
+use common::*;
+
+fn drag(doc: &mut Document, name: &str, [x, y]: [&str; 2], to: [f64; 2]) {
+    let cells = [cells(doc, name, x)[0], cells(doc, name, y)[0]];
+    let outcome = doc.request_points(&[PointRequest { cells, values: to }]);
+    assert!(outcome.dropped.is_empty(), "{name}: {:?}", outcome.dropped);
+}
+
+#[test]
+fn a_point_with_a_z_keeps_the_one_coordinate_its_content_gives() {
+    let mut doc = load(
+        r#"<p name="s"><math name="Qm">3</math> $Q $Q.numDimensions</p>
+        <graph>
+          <point name="Q">(3)</point>
+          <point name="A" z="7">$Q</point>
+          <point name="B" z="7">$Qm</point>
+          <point name="C" z="7">(3)</point>
+        </graph>
+        <p name="p">$A $B $C</p>"#,
+    )
+    .unwrap();
+    let told: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .map(|d| d.code.to_string())
+        .collect();
+    assert!(told.is_empty(), "{told:?}");
+    assert_eq!(text(&doc, "p"), "(3, 0, 7) (3, 0, 7) (3, 0, 7)");
+    drag(&mut doc, "A", ["x", "y"], [-1.0, -2.0]);
+    assert_eq!(text(&doc, "s"), "3 -1 1");
+    assert_eq!(text(&doc, "p"), "(-1, -2, 7) (3, 0, 7) (3, 0, 7)");
+    drag(&mut doc, "B", ["x", "y"], [-1.0, -2.0]);
+    assert_eq!(text(&doc, "s"), "-1 -1 1");
+    assert_eq!(text(&doc, "p"), "(-1, -2, 7) (-1, -2, 7) (3, 0, 7)");
+    // The content moved moves the one coordinate it gives.
+    drag(&mut doc, "Q", ["x", "x"], [4.0, 4.0]);
+    assert_eq!(text(&doc, "p"), "(4, -2, 7) (-1, -2, 7) (3, 0, 7)");
+}
+
+#[test]
+fn a_vector_with_a_z_keeps_the_one_coordinate_its_content_gives() {
+    let mut doc = load(
+        r#"<p name="p"><point name="Q1" xs="1"/> <math name="m1">1</math></p>
+        <graph>
+          <vector name="v" z="7">$Q1</vector>
+          <vector name="w" z="7">$m1</vector>
+        </graph>
+        <p name="pv">$v $w</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "pv"), "(1, 0, 7) (1, 0, 7)");
+    drag(&mut doc, "v", ["headX", "headY"], [4.0, 6.0]);
+    assert_eq!(text(&doc, "pv"), "(4, 6, 7) (1, 0, 7)");
+    assert_eq!(text(&doc, "Q1"), "4");
+    drag(&mut doc, "w", ["headX", "headY"], [4.0, 6.0]);
+    assert_eq!(text(&doc, "pv"), "(4, 6, 7) (4, 6, 7)");
+    assert_eq!(text(&doc, "m1"), "4");
+}
+
+/// Content of one `<math>` that `x` overrides wholly isn't used: an info,
+/// not a warning, as the math is a value, which decides its size
+/// (VALUES-2.6).
+#[test]
+fn content_of_one_math_overridden_is_an_info() {
+    for tag in ["point", "vector"] {
+        let doc = load(&format!(
+            r#"<math name="m">5</math><graph><{tag} name="P" x="3">$m</{tag}></graph><p name="p">$P</p>"#
+        ))
+        .unwrap();
+        let told: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| !d.code.starts_with("doenet-a"))
+            .map(|d| (format!("{:?}", d.kind), d.code))
+            .collect();
+        assert_eq!(told, [("Info".to_string(), "doenet-w0202")], "{tag}");
+        assert_eq!(text(&doc, "p"), "3", "{tag}");
+    }
+}
