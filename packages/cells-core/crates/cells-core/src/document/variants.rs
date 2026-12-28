@@ -51,6 +51,23 @@ impl Document {
     fn generated_of(&self, k: usize, scope: ScopeId) -> Option<Value> {
         let node = &self.loaded.variants.nodes[k];
         match &node.kind {
+            // A selection of primes reports its values, as the current
+            // core's does.
+            VKind::Sequence {
+                primes: Some(_), ..
+            } => {
+                let c = self.made_in(node.node, scope)?;
+                let values: Vec<f64> = self
+                    .built
+                    .prop_cells(c, "values")?
+                    .iter()
+                    .map(|&cell| self.built.cells[cell.index()])
+                    .collect();
+                Some(json!({
+                    "values": values,
+                    "meta": { "createdBy": c.index() },
+                }))
+            }
             VKind::Sequence { from, step, .. } => {
                 let c = self.made_in(node.node, scope)?;
                 let cells = self.built.prop_cells(c, "values")?;

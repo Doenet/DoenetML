@@ -229,6 +229,9 @@ pub enum VariantDecl {
     Select,
     /// A selection from a sequence.
     Sequence,
+    /// A selection of primes (`<selectPrimeNumbers>`): counted as one from
+    /// a sequence of the primes in its range, less its excludes.
+    Primes,
     /// An order drawn of its children, one component each.
     Shuffle,
     /// A choice input, the order of its choices drawn with `shuffleOrder`.
@@ -249,8 +252,8 @@ pub enum VariantDecl {
     /// A sampler: one variant, which `variantDeterminesSeed` makes
     /// uncountable; without it, it draws from the load's own seed.
     Sampler,
-    /// Draws no variant count names (`<selectRandomNumbers>`,
-    /// `<selectPrimeNumbers>`): the document's variants are not counted.
+    /// Draws no variant count names (`<selectRandomNumbers>`): the
+    /// document's variants are not counted.
     /// Which of its parameters would stop a count all the same, said in an
     /// info (CHOICES-2.10).
     Uncounted(UncountedStops),
@@ -260,9 +263,6 @@ pub enum VariantDecl {
 /// variants (CHOICES-2.10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UncountedStops {
-    /// A reference in `from`, `to`, `numToSelect` or `exclude`, and
-    /// `excludeCombinations` (`<selectPrimeNumbers>`).
-    Parameters,
     /// A reference in `numToSelect`, with a discrete `type`, whose values
     /// may repeat (`<selectRandomNumbers>`).
     DiscreteNumToSelect,

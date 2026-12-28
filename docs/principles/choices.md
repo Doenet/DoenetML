@@ -7634,16 +7634,6 @@ steps:
     - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "true" }] } }
     - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "true" }] } }
     - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#2942"
-        reason: "a selection of primes isn't counted, so there are 100 variants, not 6: variants 5 and 6 show what earlier ones show, and variant 7 is loaded, not 1, with a pair other than variant 1's"
-        fails:
-            - "after the load: the document has 100 variants, expected 6"
-            - "after step 4 (load): p shows"
-            - "after step 5 (load): p shows"
-            - "after step 6 (load): p shows"
-            - "after step 6 (load): variant 7 is loaded, expected 1"
 ```
 
 ```yaml case

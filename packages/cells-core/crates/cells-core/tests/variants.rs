@@ -549,3 +549,32 @@ fn a_selection_of_nothing_adds_no_variants() {
         );
     }
 }
+
+#[test]
+fn a_selection_of_primes_is_counted() {
+    // #2942: as a selection from the sequence of the primes in its range,
+    // less its excludes.
+    let count = |src: &str| {
+        load_variant(src, 1.0)
+            .session
+            .variant
+            .as_ref()
+            .unwrap()
+            .all_possible
+            .len()
+    };
+    let two = r#"<p name="p"><selectPrimeNumbers name="s" from="2" to="5" numToSelect="2"/></p>"#;
+    assert_eq!(count(two), 6);
+    let pairs: HashSet<String> = (1..=6)
+        .map(|i| text(&load_variant(two, i as f64), "p"))
+        .collect();
+    assert_eq!(pairs.len(), 6, "{pairs:?}");
+    assert_eq!(
+        count(r#"<selectPrimeNumbers from="2" to="20" exclude="3 4 5"/>"#),
+        6
+    );
+    assert_eq!(
+        count(r#"<selectPrimeNumbers to="10" numToSelect="2" withReplacement/>"#),
+        16
+    );
+}

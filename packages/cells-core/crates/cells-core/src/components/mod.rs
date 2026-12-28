@@ -2322,7 +2322,7 @@ impl ComponentType {
             }),
             SelectRandomNumbers => VariantDecl::Uncounted(UncountedStops::DiscreteNumToSelect),
             SampleRandomNumbers => VariantDecl::Sampler,
-            SelectPrimeNumbers => VariantDecl::Uncounted(UncountedStops::Parameters),
+            SelectPrimeNumbers => VariantDecl::Primes,
             SamplePrimeNumbers => VariantDecl::Sampler,
             SampleMultivariateRandomNumber => VariantDecl::Sampler,
             VariantControl => VariantDecl::Control,

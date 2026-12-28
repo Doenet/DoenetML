@@ -87,6 +87,9 @@ pub(crate) enum VKind {
         step: f64,
         num_to_select: u32,
         with_replacement: bool,
+        /// For a `<selectPrimeNumbers>`, the range (`from`, `to`) whose
+        /// primes are the sequence, `from` and `step` then unused.
+        primes: Option<(f64, f64)>,
     },
     /// A `<shuffle>` of `n` components, or a `<choiceInput shuffleOrder>`
     /// of `n` choices of which `shuffled` are shuffled.
@@ -1453,7 +1456,7 @@ impl<'a> Analysis<'a> {
         if !checked_first
             && matches!(
                 ComponentType::from_tag(d.str(n)).and_then(ComponentType::creates_variants),
-                Some(V::Select | V::Sequence | V::Uncounted(_))
+                Some(V::Select | V::Sequence | V::Primes | V::Uncounted(_))
             )
             && self.selects_none(n)
         {
@@ -1541,6 +1544,7 @@ impl<'a> Analysis<'a> {
                 self.opaque((t, e), under)
             }
             V::Sequence => self.sequence(t, e),
+            V::Primes => self.primes(t, e),
             V::Uncounted(stops) => {
                 if let Some(stop) = self.uncounted_stop(n, stops) {
                     self.stop_info(n, stop);
@@ -1910,6 +1914,28 @@ impl<'a> Analysis<'a> {
     fn sequence(&mut self, t: TemplateId, e: ElemId) -> usize {
         let n = self.elem(t, e).node;
         let counted = self.sequence_count(n);
+        self.sequence_node(t, e, counted, None)
+    }
+
+    /// A selection of primes, its parameters literal, as one from the
+    /// sequence of the primes in its range (`SelectPrimeNumbers.js`).
+    fn primes(&mut self, t: TemplateId, e: ElemId) -> usize {
+        let n = self.elem(t, e).node;
+        let counted = self.primes_count(n);
+        let range = counted.as_ref().ok().map(|c| (c.4, c.5));
+        self.sequence_node(t, e, counted, range)
+    }
+
+    /// The node of a selection from a sequence counted as `counted`, of
+    /// the primes in `primes` if given.
+    fn sequence_node(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        counted: std::result::Result<SequenceCount, Option<Stop>>,
+        primes: Option<(f64, f64)>,
+    ) -> usize {
+        let n = self.elem(t, e).node;
         if let Err(Some(stop)) = counted {
             self.stop_info(n, stop);
         }
@@ -1939,6 +1965,7 @@ impl<'a> Analysis<'a> {
                         step,
                         num_to_select,
                         with_replacement,
+                        primes,
                     },
                     Some(count).filter(|&v| v > 0.0),
                 )
@@ -1965,23 +1992,6 @@ impl<'a> Analysis<'a> {
                 .is_some_and(|a| self.rd.attr_text(a).is_none())
         };
         match stops {
-            S::Parameters => {
-                if not_literal("numToSelect") {
-                    return Some(Stop::not_literal("numToSelect"));
-                }
-                for name in ["from", "to"] {
-                    if not_literal(name) {
-                        return Some(Stop::not_literal(name));
-                    }
-                }
-                if d.attr_peek(n, "excludeCombinations").is_some() {
-                    return Some(Stop {
-                        code: "doenet-i0032",
-                        attribute: "excludeCombinations",
-                    });
-                }
-                not_literal("exclude").then(|| Stop::not_literal("exclude"))
-            }
             S::DiscreteNumToSelect => {
                 let discrete = d
                     .attr_peek(n, "type")
@@ -2124,6 +2134,88 @@ impl<'a> Analysis<'a> {
             return Err(invalid());
         }
         Ok((length as u64, exclude, num, with_replacement, from, step))
+    }
+
+    /// A selection of primes' (number of primes in its range, excluded
+    /// positions, numToSelect, withReplacement, from, to), from literal
+    /// attributes as the current core reads them
+    /// (`SelectPrimeNumbers.determineNumberOfUniqueVariants`); when it
+    /// cannot tell, what stops the count, none for an invalid literal,
+    /// which is an error.
+    fn primes_count(&self, n: NodeId) -> std::result::Result<SequenceCount, Option<Stop>> {
+        let d = self.rd.dast;
+        let text = |name: &'static str| -> std::result::Result<Option<String>, Option<Stop>> {
+            match d.attr_peek(n, name) {
+                None => Ok(None),
+                Some(a) => match self.rd.attr_text(a) {
+                    Some(t) => Ok(Some(t.trim().to_string())),
+                    None => Err(Some(Stop::not_literal(name))),
+                },
+            }
+        };
+        let invalid = || None::<Stop>;
+        let num = match text("numToSelect")? {
+            None => 1.0,
+            Some(s) => s
+                .parse::<f64>()
+                .ok()
+                .filter(|v| *v >= 0.0 && v.fract() == 0.0)
+                .ok_or_else(invalid)?,
+        } as u32;
+        let with_replacement = match text("withReplacement")?.map(|s| s.to_lowercase()) {
+            None => false,
+            Some(s) if s.is_empty() || s == "true" => true,
+            Some(s) if s == "false" => false,
+            Some(_) => return Err(invalid()),
+        };
+        let number = |s: Option<String>, default: f64| match s {
+            None => Some(default),
+            Some(s) => s.parse::<f64>().ok().filter(|v| v.is_finite()),
+        };
+        let from = number(text("from")?, 2.0).ok_or_else(invalid)?;
+        let to = number(text("to")?, 100.0).ok_or_else(invalid)?;
+        if d.attr_peek(n, "excludeCombinations").is_some() {
+            return Err(Some(Stop {
+                code: "doenet-i0032",
+                attribute: "excludeCombinations",
+            }));
+        }
+        let excluded: Vec<f64> = match text("exclude")? {
+            None => Vec::new(),
+            Some(words) => words
+                .split_whitespace()
+                .map(|w| w.parse::<f64>().ok().filter(|v| v.is_finite()))
+                .collect::<Option<_>>()
+                .ok_or_else(invalid)?,
+        };
+        // A sort of more than one pick is not counted yet: no info, as
+        // for a selection from a sequence (CHOICES-2.10).
+        if let Some(sort) = text("sort").map_err(|_| None)?
+            && sort.to_lowercase() != "unsorted"
+            && num > 1
+        {
+            return Err(None);
+        }
+        let primes = crate::program::primes_between(from, to).ok_or_else(invalid)?;
+        let mut exclude: Vec<u64> = excluded
+            .iter()
+            .filter(|x| x.fract() == 0.0 && **x >= 0.0)
+            .filter_map(|&x| primes.binary_search(&(x as u64)).ok())
+            .map(|k| k as u64)
+            .collect();
+        exclude.order();
+        exclude.dedup();
+        if primes.len() as u64 <= exclude.len() as u64 {
+            return Err(invalid());
+        }
+        Ok((
+            primes.len() as u64,
+            exclude,
+            num,
+            with_replacement,
+            from,
+            to,
+        ))
     }
 
     /// The document, or a section: `getNumVariants` and
