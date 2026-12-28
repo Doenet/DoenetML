@@ -112,7 +112,6 @@ extractMath.assumptions            #2866  loud: refused where written; to wire u
 extractMath@parseScientificNotation #2866  accepted: the current core declares it and never reads it: its text is read without scientific notation
 functionIterates@asList            #2866
 functionIterates@forceSymbolic     #2866
-indexOf@asList                     #2866
 indexOf.numItems                   #4191
 ionicCompound@atomicNumber         #2866  accepted: the current core declares it and never reads it (a compound reads its ions')
 ionicCompound@charge               #2866  accepted: the current core declares it and never reads it (a compound reads its ions')
@@ -139,7 +138,6 @@ periodicSet@simplify               #2866
 periodicSet@unordered              #2866  accepted: the current core deletes a periodic set's unordered
 piecewiseFunction@throughSlopes    #2866
 piecewiseFunction.text             #2866  accepted: the current core declares it and shows a blank (its formula gives no text); refused where read (C5)
-searchSorted@asList                #2866
 searchSorted.numItems              #4191
 wrapFunctionPeriodic@extrema       #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@maxima        #2866  accepted: the current core declares it and never gives it a value

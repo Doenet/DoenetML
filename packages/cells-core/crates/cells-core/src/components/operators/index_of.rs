@@ -54,6 +54,9 @@ component! {
         avoidScientificNotation: display,
         ..anchor
     }
+    // Whether a list of positions, a list target's, is shown separated by
+    // commas (LISTS-1.1): taken here, read by the list it settles as.
+    presentation { asList }
     attributes {
         target: Scalar,
         side: Text,
@@ -611,6 +614,9 @@ pub(crate) mod list {
             numItems: numComponents,
             numValues: numComponents,
         }
+        // Whether its positions are shown separated by commas (LISTS-1.1),
+        // written `displayWithCommas`, or `asList` before.
+        presentation { asList }
         attributes {
             target: Entries,
             r#type: Text,

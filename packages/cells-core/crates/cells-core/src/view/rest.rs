@@ -1434,6 +1434,13 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     ("justSubmitted", r.bool(c, "justSubmitted").into()),
                     ("numAttemptsLeft", r.num(c, "numAttemptsLeft").into()),
                     ("disabled", r.bool(c, "disabled").into()),
+                    // Whether it shows correctness and colors its boxes
+                    // (answer.show-correctness, answer.color-correctness).
+                    ("showCorrectness", r.bool(c, "showCorrectness").into()),
+                    (
+                        "colorCorrectness",
+                        (r.bool(c, "showCorrectness") && r.bool(c, "colorCorrectness")).into(),
+                    ),
                     ("delegateCheckWork", under_check_work(r, c).into()),
                 ])
             }),
