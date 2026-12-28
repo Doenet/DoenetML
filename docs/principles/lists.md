@@ -5919,15 +5919,6 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect: { shows: "[graph: rectangle, rectangle] 4, 2 4 B A" }
-expectedFailures:
-    cells:
-        ref: "#4717"
-        reason: "a sort of a list of rectangles is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
-            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case
@@ -8541,15 +8532,6 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect: { shows: "[graph: rectangle, rectangle] 4, 2 4 B A" }
-expectedFailures:
-    cells:
-        ref: "#4717"
-        reason: "a sort of a list of rectangles is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
-            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case

@@ -337,7 +337,30 @@ impl SourceReader<'_> {
                 _ => false,
             });
         let kids = self.elem_children(t, e);
-        let all = !el.children.is_empty() && kids.iter().all(|&k| self.kept_whole(t, k));
+        // Compared by a prop (`sortByProp`), objects of one type read
+        // elsewhere as their entries (a rectangle's vertices) are kept
+        // whole too, as the sort plans them (`sort::component_operands`,
+        // #4717).
+        let by_prop = el.node != NodeId::NONE
+            && d.attr_peek(el.node, "sortByProp")
+                .and_then(|a| self.attr_text(a))
+                .is_some_and(|s| !s.trim().is_empty());
+        let first = kids
+            .first()
+            .map(|&k| self.outlined(t).elems[k.index()].component_type);
+        let object = |k: ElemId| {
+            let ty = self.outlined(t).elems[k.index()].component_type;
+            Some(ty) == first
+                && ty.response().is_none()
+                && ty.list_entry().is_some()
+                && ty
+                    .typing()
+                    .is_some_and(|x| x.kind == crate::components::types::TypeKind::Object)
+        };
+        let all = !el.children.is_empty()
+            && kids
+                .iter()
+                .all(|&k| self.kept_whole(t, k) || (by_prop && object(k)));
         (all && !written_text).then_some(order)
     }
 
