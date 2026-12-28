@@ -474,6 +474,7 @@ impl<'a> Planning<'a> {
                 && let Some(of_referent) =
                     self.referent_flag(t, p, name, row.component_type.is_graphical())?
             {
+                let of_referent = self.op_as_port(t, e, of_referent);
                 if is_constant(&own, 0.0) {
                     return Ok(of_referent);
                 }
@@ -535,6 +536,7 @@ impl<'a> Planning<'a> {
             Some(p) => self.referent_flag(t, p, name, row.component_type.is_graphical())?,
             None => None,
         };
+        let of_referent = of_referent.map(|r| self.op_as_port(t, e, r));
         // A copy is a new component with a flag of its own (ATTRIBUTES-2.4):
         // what its source writes, a literal or a reference that stays live
         // (LISTS-1.4), else a value of its own, which a copy with state
@@ -747,6 +749,18 @@ impl<'a> Planning<'a> {
     /// Element `e`'s own flag `name`, a given `source`, in a hidden port
     /// after its planned ones, saved as the attribute's given leaf is: the
     /// argument that reads it.
+    /// `source`, an operator, as a hidden port of element `e` after its
+    /// own, so that it is an argument a flag's [`OpSpec::Max`] can take;
+    /// any other source as it is.
+    fn op_as_port(&mut self, t: TemplateId, e: ElemId, source: Source) -> Source {
+        if !matches!(source, Source::Flow(Flow::Op(..))) {
+            return source;
+        }
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props.push(source);
+        Source::own(Port::table(plan.props.len() - 1))
+    }
+
     pub(super) fn hidden_given_flag(
         &mut self,
         t: TemplateId,
@@ -777,7 +791,7 @@ impl<'a> Planning<'a> {
         name: &'static str,
     ) -> Result<Option<Option<Source>>> {
         let plan = &self.ar.refs[p.index()];
-        if plan.names_nothing() || names_a_flag(plan) || plan.hops != 0 {
+        if plan.names_nothing() || plan.names_a_flag() || plan.hops != 0 {
             return Ok(None);
         }
         let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
@@ -820,7 +834,7 @@ impl<'a> Planning<'a> {
         graphical: bool,
     ) -> Result<Option<Source>> {
         let plan = &self.ar.refs[p.index()];
-        if plan.names_nothing() || names_a_flag(plan) {
+        if plan.names_nothing() || plan.names_a_flag() {
             return Ok(None);
         }
         // An extend of a prop (`extend="$m.value"`) holds the value, not
@@ -922,7 +936,7 @@ impl<'a> Planning<'a> {
             let own = self.ar.push_ref(own);
             if let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name) {
                 self.ar.ref_mut(own).prop = Some(named);
-                return Ok(Some(Source::reference(own)));
+                return Ok(Some(read_only_if(entry, Source::reference(own))));
             }
         }
         // A prop of a component a collect gathers or a list holds
@@ -980,7 +994,10 @@ impl<'a> Planning<'a> {
             return Ok(None);
         };
         self.ar.ref_mut(holder).prop = Some(named);
-        Ok(Some(Source::reference(holder)))
+        Ok(Some(read_only_if(
+            entry || item.is_some(),
+            Source::reference(holder),
+        )))
     }
 
     /// The component written as entry `k` (from 1) of the list `holder`
@@ -1242,7 +1259,7 @@ impl<'a> Planning<'a> {
         };
         let of_referent = match row.extend {
             // A copy takes only what its source writes (INHERITANCE-1.7).
-            Some(p) if row.copy.unlinked() && !names_a_flag(&self.ar.refs[p.index()]) => {
+            Some(p) if row.copy.unlinked() && !self.ar.refs[p.index()].names_a_flag() => {
                 let plan = &self.ar.refs[p.index()];
                 if plan.names_nothing() {
                     None
@@ -1267,7 +1284,7 @@ impl<'a> Planning<'a> {
                         })
                 }
             }
-            Some(p) if depth < 32 && !names_a_flag(&self.ar.refs[p.index()]) => {
+            Some(p) if depth < 32 && !self.ar.refs[p.index()].names_a_flag() => {
                 let plan = &self.ar.refs[p.index()];
                 if plan.names_nothing() {
                     None
@@ -1470,13 +1487,15 @@ impl Planning<'_> {
     }
 }
 
-/// Whether reference `plan` names a flag that holds an element itself
-/// (`$P.fixed`): no copy of its holder.
-fn names_a_flag(plan: &RefPlan) -> bool {
-    plan.prop.is_some_and(|prop| {
-        matches!(prop.sel, PropSel::At(PropAt::Position(i))
-            if prop.of.prop_defs().get(i).is_some_and(|d| d.from == PropFrom::Hold))
-    })
+/// `source`, read through an operator no request reaches back through
+/// when `entry`: the flag of what holds an entry a tag is made from is
+/// read, and a change to the tag's is refused, as a property's is
+/// (ATTRIBUTES-2.4, INHERITANCE-2.3, #4998).
+fn read_only_if(entry: bool, source: Source) -> Source {
+    match source {
+        Source::Flow(Flow::Alias(a)) if entry => Source::op(OpSpec::ReadOnly, vec![a]),
+        source => source,
+    }
 }
 
 /// `source` as an operator's argument: a constant or an alias.

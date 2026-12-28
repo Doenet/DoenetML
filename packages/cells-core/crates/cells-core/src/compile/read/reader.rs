@@ -71,6 +71,11 @@ pub(in crate::compile) struct WrittenAt {
 pub(in crate::compile) struct Arenas {
     /// The reference arena: every reference's plan, by [`RefId`].
     pub(in crate::compile) refs: Vec<RefPlan>,
+    /// The references whose path takes an item of a list of components
+    /// by a literal index (`$l[1]`), by node: one that names a flag of it
+    /// (`$l[1].fixed`) reads the entry's source and takes no change
+    /// (LISTS-1.4, #4998).
+    pub(in crate::compile) list_entries: crate::fx::HashSet<NodeId>,
     /// References an earlier compile found an error on a tag, each
     /// planned as naming nothing, its error reported already
     /// ([`Boxes::naming_nothing`](crate::compile::ir::boxes::Boxes)).

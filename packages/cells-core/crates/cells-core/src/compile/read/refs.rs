@@ -6567,6 +6567,7 @@ impl<'a> SourceReader<'a> {
                         node != NodeId::NONE && self.dast.attr_peek(node, "hide").is_some()
                     })
                 {
+                    ar.list_entries.insert(m);
                     steps.push(Step::Elem(x));
                     at = At::Elem(x);
                     continue;
@@ -6760,6 +6761,7 @@ impl<'a> SourceReader<'a> {
                         .ok()
                         .and_then(|k| k.checked_sub(1))
                         .and_then(|k| items.get(k).cloned());
+                    ar.list_entries.insert(m);
                     match item {
                         Some(Child::Elem(x)) => {
                             steps.push(Step::Elem(x));

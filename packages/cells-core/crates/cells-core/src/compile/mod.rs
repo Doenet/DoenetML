@@ -1093,8 +1093,19 @@ impl Compiler {
             inlined_refs,
             boolean_refs,
             style_zero,
+            list_entries,
             ..
         } = ar;
+        // The references that read the flag of a list's entry, which a
+        // request doesn't reach back through (#4998).
+        let entry_flags = (refs.iter())
+            .filter_map(|plan| {
+                (plan.names_a_flag()
+                    && (list_entries.contains(&plan.node)
+                        || plan.steps.iter().any(|s| matches!(s, Step::Item(..)))))
+                .then_some(plan.node)
+            })
+            .collect();
         let Settled {
             templates, choices, ..
         } = settled;
@@ -1115,6 +1126,7 @@ impl Compiler {
                 .collect(),
             unscored: unscored.into_iter().collect(),
             responses_shown: dast.responses_written_through(),
+            entry_flags,
             refs,
             gathered_counts,
             arena,

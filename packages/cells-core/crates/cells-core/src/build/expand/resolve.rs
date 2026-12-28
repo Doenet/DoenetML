@@ -691,10 +691,11 @@ impl<'c> Builder<'c> {
         self.port_targets(target, prop, plan, expected, scope)
     }
 
-    /// What a reference to a port names, an answer's response as no request
-    /// reaches back to it ([`Plans::responses_shown`]).
+    /// What a reference to a port names, an answer's response or a list
+    /// entry's flag as no request reaches back to it
+    /// ([`Plans::read_only`]).
     ///
-    /// [`Plans::responses_shown`]: crate::compile::ir::Plans::responses_shown
+    /// [`Plans::read_only`]: crate::compile::ir::Plans::read_only
     pub(in crate::build) fn port_targets(
         &mut self,
         target: Resolved,
@@ -704,30 +705,26 @@ impl<'c> Builder<'c> {
         scope: ScopeId,
     ) -> Result<Vec<SlotId>> {
         let mut slots = self.port_targets_of(target, prop, plan, expected, scope)?;
-        let plans = &self.compiled.plans;
-        if plans
-            .responses_shown
-            .contains(&plans.refs[plan.index()].node)
-        {
+        if let Some(op) = self.compiled.plans.read_only(plan) {
             for s in &mut slots {
-                *s = self.shown(*s, scope);
+                *s = self.shown(op, *s, scope);
             }
         }
         Ok(slots)
     }
 
-    /// What `slot` holds, where no request reaches back to it, and the
-    /// expression it stands for, if it stands for one.
-    fn shown(&mut self, slot: SlotId, scope: ScopeId) -> SlotId {
+    /// What `slot` holds, through `op`, where no request reaches back to
+    /// it, and the expression it stands for, if it stands for one.
+    fn shown(&mut self, op: OpSpec, slot: SlotId, scope: ScopeId) -> SlotId {
         let expr = self.expr_target(slot).filter(|&e| e != slot);
-        let shown = self.op_slot(OpSpec::Shown, &[slot], scope);
+        let shown = self.op_slot(op, &[slot], scope);
         let kind = self.value_type(slot);
         if kind != ValueType::Number {
             self.derived.insert(shown, kind);
             self.typed_slots.push((shown, kind));
         }
         if let Some(expr) = expr {
-            let expr = self.shown(expr, scope);
+            let expr = self.shown(op, expr, scope);
             self.chosen_exprs.insert(shown, expr);
         }
         shown

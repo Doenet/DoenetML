@@ -709,30 +709,30 @@ impl<'c> Stamp<'c> {
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
         let (mut nodes, label) = self.port_targets_of(p, at, prop, label, t, expected);
-        // An answer's response, as no request reaches back to it
-        // (`Plans::responses_shown`), as a build makes it.
-        let plans = self.c.plans;
-        if !(plans.responses_shown).contains(&plans.refs[p.index()].node) {
+        // An answer's response, or a list entry's flag, as no request
+        // reaches back to it (`Plans::read_only`), as a build makes it.
+        let Some(op) = self.c.plans.read_only(p) else {
             return (nodes, label);
-        }
+        };
         for node in nodes.iter_mut().flatten() {
-            *node = self.shown(*node, &label, t);
+            *node = self.shown(op, *node, &label, t);
         }
         (nodes, Label::new())
     }
 
-    /// What `node`, read with `label`, holds, where no request reaches back
-    /// to it, and the expression it stands for, if it stands for one.
-    fn shown(&mut self, node: GraphNode, label: &Label, t: TemplateId) -> GraphNode {
+    /// What `node`, read with `label`, holds, through `op`, where no
+    /// request reaches back to it, and the expression it stands for, if it
+    /// stands for one.
+    fn shown(&mut self, op: OpSpec, node: GraphNode, label: &Label, t: TemplateId) -> GraphNode {
         let expr = self.expr_target(node).filter(|&e| e != node);
-        let shown = self.op(t, OpSpec::Shown, vec![node]);
+        let shown = self.op(t, op, vec![node]);
         self.label(shown, node, label);
         let kind = self.value_type(node);
         if kind != PortType::Num {
             self.g.typed.push((shown, kind.value_type()));
         }
         if let Some(expr) = expr {
-            let expr = self.shown(expr, label, t);
+            let expr = self.shown(op, expr, label, t);
             self.chosen_exprs.insert(shown, expr);
         }
         shown

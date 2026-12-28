@@ -621,7 +621,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     // A value shown as it is holds what it reads; a value
                     // else a fallback, what both hold (a spreadsheet's cell
                     // typed over from a prefill of references).
-                    let shown = matches!(**spec, OpSpec::Shown | OpSpec::NanTo);
+                    let shown = matches!(**spec, OpSpec::Shown | OpSpec::ReadOnly | OpSpec::NanTo);
                     // A value written over the one planned is of its type (a
                     // letter drawn, #3861).
                     let over = matches!(**spec, OpSpec::Vec(VecOp::SequenceWritten));
