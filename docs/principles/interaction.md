@@ -5450,11 +5450,15 @@ expectedFailures:
             - 'after the load: k shows'
             - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
-            - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>\": prop 'coords' of <pointList> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected error cells-boxed-referent at \"<constrainTo>$l</constrainTo>\": '$l' names a component with an error of its own, so this cannot be planned from it"
-            - "after the load: unexpected error doenet-e0064 at \"<point name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<point>` can't be made from `$l[2]` (a `<list>`): that is"
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
+            - 'after the load: no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"l\"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<constrainTo>$l</constrainTo>"'
+            - 'after step 1 (drag): p shows'
+            - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
+            - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
+            - 'after step 1 (drag): no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
+            - 'after step 1 (drag): unexpected error cells-arity-mismatch at "<list name=\"l\"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>"'
+            - 'after step 1 (drag): unexpected error cells-boxed-referent at "<constrainTo>$l</constrainTo>"'
 ```
 
 ```yaml case
@@ -5586,11 +5590,15 @@ expectedFailures:
             - 'after the load: k shows'
             - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
-            - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected error cells-boxed-referent at \"<constrainTo>$l</constrainTo>\": '$l' names a component with an error of its own, so this cannot be planned from it"
-            - "after the load: unexpected error doenet-e0064 at \"<vector name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<vector>` can't be made from `$l[2]` (a `<list>`): that is"
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 1 (drag): Error: a <_error> has no part head to drag'
+            - 'after the load: no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"l\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<constrainTo>$l</constrainTo>"'
+            - 'after step 1 (drag): p shows'
+            - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
+            - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
+            - 'after step 1 (drag): no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
+            - 'after step 1 (drag): unexpected error cells-arity-mismatch at "<list name=\"l\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>"'
+            - 'after step 1 (drag): unexpected error cells-boxed-referent at "<constrainTo>$l</constrainTo>"'
 ```
 
 ```yaml case

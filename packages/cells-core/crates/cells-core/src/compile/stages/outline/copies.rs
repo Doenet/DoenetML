@@ -2618,6 +2618,12 @@ impl Outlining<'_> {
         if !plan.entries.is_empty() || !matches!(plan.steps.last(), Some(Step::Elem(_))) {
             return None;
         }
+        // An index written names one entry (`$l[2]`), even where it reads
+        // the whole list here because the list's entries are in error,
+        // which is said at the list (#4735, #2989).
+        if plan.node != NodeId::NONE && self.dast.macro_has_index(plan.node) {
+            return None;
+        }
         let (rt, at) = self.rd().ref_target(&self.ar, t, p).ok()?;
         let (rt_t, re) = at?;
         // Not a sampler, which picks one unless it says how many, nor a
