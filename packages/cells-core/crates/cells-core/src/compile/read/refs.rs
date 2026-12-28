@@ -1112,6 +1112,7 @@ impl<'a> SourceReader<'a> {
         let written =
             |el: &Elem| el.node != NodeId::NONE && el.source() == NodeId::NONE && !el.cloned;
         let mut in_written = from != ROOT_SCOPE && written(&self.outlined(t).elems[from.index()]);
+        let mut moved_from: Vec<(TemplateId, ElemId)> = Vec::new();
         'up: loop {
             let tpl = self.outlined(t);
             let mut a = from;
@@ -1158,9 +1159,13 @@ impl<'a> SourceReader<'a> {
                 }
                 // Out of what is outlined again: on from where it is
                 // written.
+                // Each once: an element outlined again from itself (a
+                // repeat that copies itself) would turn here for ever.
                 if let Some(&source) = self.settled.outlined_from.get(&(t, a))
+                    && !moved_from.contains(&source)
                     && self.reads_from_source((t, a), start, m)
                 {
+                    moved_from.push(source);
                     (t, from) = source;
                     moved = true;
                     continue 'up;
