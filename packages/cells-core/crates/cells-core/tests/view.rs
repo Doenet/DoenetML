@@ -7425,3 +7425,28 @@ fn a_blank_shows_an_empty_box_whatever_hide_nan_is() {
         assert_eq!(shown, want, "{content}");
     }
 }
+
+/// An error box that stands for a named element that could not be built
+/// carries that element's html id, as DoenetViewer draws it (CORE-REQUESTS
+/// row 250); one for an unnamed element, `_id_<n>`, as an element's.
+#[test]
+fn an_error_box_for_a_named_element_has_its_html_id() {
+    let doc = load(r#"<text name="text1"><text>hello! <a name="a1"></text></text>"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let mut ids: Vec<Option<String>> = root
+        .elements
+        .values()
+        .filter_map(|e| match e {
+            FlatDastElement::Error { data, .. } => Some(data.html_id.clone()),
+            FlatDastElement::Element { .. } => None,
+        })
+        .collect();
+    ids.sort();
+    let named: Vec<_> = ids
+        .iter()
+        .flatten()
+        .filter(|id| !id.starts_with("_id_"))
+        .collect();
+    assert_eq!(named, ["a1", "text1"]);
+    assert!(ids.iter().all(Option::is_some), "{ids:?}");
+}

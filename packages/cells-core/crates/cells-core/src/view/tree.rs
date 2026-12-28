@@ -91,6 +91,7 @@ impl View {
                     position: None,
                     node: dast_node_of(doc, c),
                     diagnostic: found.map(|i| i as u32),
+                    html_id: self.html_id_of.get(c.index()).cloned().flatten(),
                 },
             }
         } else {
@@ -433,6 +434,7 @@ impl View {
                     position: None,
                     node,
                     diagnostic: None,
+                    html_id: None,
                 },
             },
         );
@@ -491,6 +493,7 @@ impl View {
                             position: None,
                             node,
                             diagnostic,
+                            html_id: None,
                         },
                     },
                 );

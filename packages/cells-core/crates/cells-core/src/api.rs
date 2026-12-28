@@ -676,6 +676,13 @@ pub struct ErrorData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub diagnostic: Option<u32>,
+    /// Its id in the viewer's page, as an element's [`ElementData`]
+    /// `html_id`: a box that stands for a named element (an element that
+    /// could not be built) has that element's, as DoenetViewer gives it
+    /// (CORE-REQUESTS row 250). None for any other box.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub html_id: Option<String>,
 }
 
 /// What an error box shows.
