@@ -27,7 +27,10 @@ attribute's type:
   `extend="$t"`;
 - a list attribute is a list of its type: `xs="1 2"` on a `<point>` is two maths. One entry that
   isn't a value of that type is an error at the attribute, in every list attribute, however many
-  entries are good: `parameters="2 y"` on a `<matchesPattern>`, whose parameters are variables;
+  entries are good: `parameters="2 y"` on a `<matchesPattern>`, whose parameters are variables.
+  An array where a point goes (`[5, 6]` in `vertices`) keeps its own rule instead: it is a blank
+  point, with a warning, or an info while a value gives it (VALUES-2.6's Exceptions,
+  DIAGNOSTICS-2.2);
 - a boolean attribute is read as a `<boolean>` reads its content, so an expression written there is
   computed: `hide="3 > 2"` hides, and `disabled="1 = 2"` is false;
 - a keyword is read without case: `simplify="FULL"` and `hide="TRUE"` work;
