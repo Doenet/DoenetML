@@ -5899,6 +5899,67 @@ expectedFailures:
             - 'does not load (variant 1)'
 ```
 
+```yaml case
+name: after an index into a repeat, a name every case of the conditional in it declares follows the case shown, with a property after it too, through a reload
+principle: [LISTS-2.3, SAVING-2.1]
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <setup><repeat name="r" for="1 2" valueName="v"><conditionalContent><case condition="$b"><point name="P">($v,1)</point></case><else><point name="P">($v,5)</point></else></conditionalContent></repeat></setup>
+    <p name="p">$r[1].P.y $r[2].P</p>
+expect: { showsOf: [{ name: p, shows: "1 (2,1)" }] }
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "5 (2,5)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "5 (2,5)" }] } }
+```
+
+```yaml case
+name: a name that is a repeat, or a select of several, in one case and one thing in the other, with a name or a property after it, is an error, as the name alone is; so is one only one of the inner cases has
+principle: DIAGNOSTICS-1.1
+doenetML: |
+    <setup><conditionalContent name="d1"><case condition="true"><repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point></repeat></case><else><math name="r">x</math></else></conditionalContent>
+    <conditionalContent name="d2"><case condition="true"><repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point></repeat></case><else><group name="r"><point name="P">(5,5)</point></group></else></conditionalContent>
+    <conditionalContent name="d3"><case condition="true"><select name="s" numToSelect="2"><option><point>(1,1)</point></option><option><point>(2,2)</point></option></select></case><else><select name="s"><option><point>(3,3)</point></option></select></else></conditionalContent>
+    <conditionalContent name="d4"><case condition="true"><conditionalContent><case condition="true"><repeat name="w" for="1 2" valueName="v"><point name="W">($v,1)</point></repeat></case><else>none</else></conditionalContent></case></conditionalContent></setup>
+    <p name="p">[$d1.r.P] [$d2.r.P] [$d3.s.x] [$d4.w.W]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }]
+    diagnostics: [{ level: error, marks: $d1.r.P }, { level: error, marks: $d2.r.P }, { level: error, marks: $d3.s.x }, { level: error, marks: $d4.w.W }]
+```
+
+```yaml case
+name: a property after a select that picks one, or a conditional, of one point is the point's, on a tag too
+principle: CHOICES-1.8
+variants: [1, 2]
+doenetML: |
+    <setup><select name="s"><option><point name="P">(1,2)</point></option><option><point name="P">(1,4)</point></option></select><select name="s1" numToSelect="1"><option><point name="P">(1,2)</point></option></select><conditionalContent name="cc"><case condition="true"><point name="P">(5,6)</point></case></conditionalContent></setup>
+    <p name="p"><math extend="$s.x"/> <math extend="$cc.x"/> $s.P.x $s1.P.x $cc.P.x $cc.x</p>
+expect: { showsOf: [{ name: p, shows: "1 5 1 1 5 5" }] }
+```
+
+```yaml case
+name: a property after a conditional or a select one branch of which holds several is an error that says to name the one meant
+principle: [LISTS-2.4, DIAGNOSTICS-2.3]
+doenetML: |
+    <setup><select name="s"><option><point>(1,2)</point><point>(3,4)</point></option><option><point>(5,6)</point></option></select>
+    <conditionalContent name="cc"><case condition="true"><point>(1,2)</point></case><else><point>(1,2)</point><point>(3,4)</point></else></conditionalContent></setup>
+    <p name="p">[$s.x] [$cc.x]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧]" }]
+    diagnostics:
+        - { level: error, marks: $s.x, quotes: [$s.x, "$s.P.x"] }
+        - { level: error, marks: $cc.x, quotes: [$cc.x, "$cc.P.x", "<else>"] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and the value of the branch shown"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$s.x" quoting ["$s.x","$s.P.x"]'
+            - 'after the load: no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
+            - 'after the load: unexpected warning doenet-w0191 at "$s.x"'
+            - 'after the load: unexpected warning doenet-w0191 at "$cc.x"'
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with
