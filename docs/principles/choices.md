@@ -7537,21 +7537,27 @@ doenetML: <variantControl numVariants uniqueVariants="false"/><selectFromSequenc
 expect: { numVariants: 100, variant: a, diagnostics: [{ level: warning, marks: numVariants }] }
 steps:
     - { do: load, variant: 2, doenetML: '<variantControl numVariants variantsToInclude="d b"/><selectFromSequence to="1000"/>', expect: { variantNames: [d, b], variant: b, diagnostics: [{ level: warning, marks: numVariants }] } }
+    - { do: load, variant: 1, doenetML: '<variantControl numVariants variantNames="x y"/><selectFromSequence to="1000"/>', expect: { variantNames: [x, y], variant: x, diagnostics: [{ level: warning, marks: numVariants }] } }
 expectedFailures:
     js:
-        ref: "#5065"
-        reason: "an error, not a warning"
+        ref: "#5065, #2653"
+        reason: "an error, not a warning, and 100 variants beside two names"
         fails:
             - 'after the load: no warning at "numVariants"'
             - 'after the load: unexpected error doenet-e0072 at "numVariants"'
             - 'after step 1 (load): no warning at "numVariants"'
             - 'after step 1 (load): unexpected error doenet-e0072 at "numVariants"'
+            - 'after step 2 (load): the variants are named'
+            - 'after step 2 (load): no warning at "numVariants"'
+            - 'after step 2 (load): unexpected error doenet-e0072 at "numVariants"'
     cells:
-        ref: "#5065"
-        reason: "read as not written, with no warning"
+        ref: "#5065, #2653"
+        reason: "read as not written, with no warning, and 100 variants beside two names"
         fails:
             - 'after the load: no warning at "numVariants"'
             - 'after step 1 (load): no warning at "numVariants"'
+            - 'after step 2 (load): the variants are named'
+            - 'after step 2 (load): no warning at "numVariants"'
 ```
 
 ```yaml case
@@ -7684,9 +7690,10 @@ steps:
 document's selections, and the document has as many variants as it has combinations, up to its
 `numVariants`, 100 unless written (`variantControl.num-variants`). Where variants are named in
 `variantNames` without `numVariants`, the names set that number, whether or not the combinations can be
-counted and whether or not the variants are unique. The order a shuffle draws is counted as the picks of
-a selection are: that of a `<shuffle>`, a `<choiceInput shuffleOrder>` or a `<pretzel>`, and the order the
-blocks of a `<parsons>` start in (`parsons.order`). Ideally a selection whose options or parameters
+counted and whether or not the variants are unique. The order any shuffle draws is counted as the picks of
+a selection are: that of a `<shuffle>`, of a `<choiceInput shuffleOrder>`, with a label or without, of
+the problems of a `<pretzel>`, of the items of a `<matching>`, of the cards of a `<cardSort>`, and of the
+blocks of a `<parsons>` (`parsons.order`). Ideally a selection whose options or parameters
 read another selection is counted with it, so that each variant is still a different combination.
 Where the combinations can't be counted, or are too many to count, variants aren't claimed to be
 unique.
@@ -7724,8 +7731,9 @@ wording and link), #3888 (one info in a document, at its first such selection on
 `<selectRandomNumbers>` of a discrete `type`), #2942 (the cells core doesn't count a
 `<selectPrimeNumbers>`), #5049 (on the cells core, a selection of nothing makes variants repeat),
 #5060 (a selection in error makes variants repeat: most on the JavaScript core, some on the cells
-core), #5061 (on both cores, a `<selectRandomNumbers>` of nothing or in error does) and #5064 (on
-both cores, the order of a `<parsons>` isn't counted).
+core), #5061 (on both cores, a `<selectRandomNumbers>` of nothing or in error does), #5064 (on
+both cores, the order of a `<parsons>` isn't counted), #5069 (on both cores, nor is that of a
+`<choiceInput>` with a label or a short description) and #5068 (on the cells core, nor are most others).
 
 **Cases.**
 
@@ -7770,6 +7778,43 @@ expectedFailures:
         fails:
             - "after the load: the variants are named"
     cells: *namedCount
+```
+
+```yaml case
+name: the orders of a shuffle, of a pretzel's problems, of a matching's items and of a card sort's cards are counted
+doenetML: <shuffle><math>a</math><math>b</math><math>c</math></shuffle>
+expect: { numVariants: 6 }
+steps:
+    - { do: load, doenetML: '<pretzel><problem><statement>a</statement><givenAnswer>1</givenAnswer></problem><problem><statement>b</statement><givenAnswer>2</givenAnswer></problem><problem><statement>c</statement><givenAnswer>3</givenAnswer></problem></pretzel>', expect: { numVariants: 6 } }
+    - { do: load, doenetML: '<shuffle type="math">a b c</shuffle>', expect: { numVariants: 6 } }
+    # the premises and the responses are each shuffled
+    - { do: load, doenetML: '<matching><label>M</label><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match><match><premise>c</premise><response>3</response></match></matching>', expect: { numVariants: 36 } }
+    - { do: load, doenetML: '<cardSort><label>M</label><pile><card>a</card><card>b</card></pile><card>c</card></cardSort>', expect: { numVariants: 6 } }
+expectedFailures:
+    cells:
+        ref: "#5068"
+        reason: "the orders aren't counted, but for a shuffle of tags"
+        fails:
+            - "after step 1 (load): the document has 1 variants"
+            - "after step 2 (load): the document has 1 variants"
+            - "after step 3 (load): the document has 1 variants"
+            - "after step 4 (load): the document has 1 variants"
+```
+
+```yaml case
+name: the order of a choiceInput's choices is counted with a label or a short description beside them
+doenetML: <choiceInput shuffleOrder><label>L</label><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
+expect: { numVariants: 6 }
+steps:
+    - { do: load, doenetML: '<choiceInput shuffleOrder><shortDescription>L</shortDescription><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>', expect: { numVariants: 6 } }
+expectedFailures:
+    js: &labeledChoices
+        ref: "#5069"
+        reason: "the order isn't counted beside a label or a short description"
+        fails:
+            - "after the load: the document has 100 variants"
+            - "after step 1 (load): the document has 100 variants"
+    cells: *labeledChoices
 ```
 
 ```yaml case

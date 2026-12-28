@@ -132,18 +132,22 @@ steps:
 
 ```yaml case
 principle: CHOICES-2.10
-name: where the orders of the blocks are too many to count there are numVariants variants, 100 unless written
+name: where the orders of the blocks are too many to count there are numVariants variants, 100 unless written, and seeds is followed
 # two problems of nine blocks have more than a hundred billion orders
 doenetML: |
     <parsons><shortDescription>S</shortDescription><block>a1</block><block>a2</block><block>a3</block><block>a4</block><block>a5</block><block>a6</block><block>a7</block><block>a8</block><block>a9</block></parsons>
     <parsons><shortDescription>T</shortDescription><block>b1</block><block>b2</block><block>b3</block><block>b4</block><block>b5</block><block>b6</block><block>b7</block><block>b8</block><block>b9</block></parsons>
 expect: { numVariants: 100 }
+steps:
+    # no warning that seeds has no effect, as there is where the variants are unique (variantControl.seeds)
+    - { do: load, doenetML: '<variantControl numVariants="3" seeds="7 8 9"/><parsons><shortDescription>S</shortDescription><block>a1</block><block>a2</block><block>a3</block><block>a4</block><block>a5</block><block>a6</block><block>a7</block><block>a8</block><block>a9</block></parsons><parsons><shortDescription>T</shortDescription><block>b1</block><block>b2</block><block>b3</block><block>b4</block><block>b5</block><block>b6</block><block>b7</block><block>b8</block><block>b9</block></parsons>', expect: { numVariants: 3 } }
 expectedFailures:
     js: &f5
         ref: "#5064"
         reason: "the orders aren't counted, so there is one variant"
         fails:
             - 'after the load: the document has 1 variants'
+            - 'after step 1 (load): the document has 1 variants'
     cells: *f5
 ```
 

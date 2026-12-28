@@ -447,8 +447,8 @@ With no `seeds`, the seeds are `1`, `2`, `3` and so on, by each variant's place 
 `variantsToInclude` and `variantsToExclude` choose among them. So `seeds="1 20 3"` changes the second
 variant and leaves the others as they were with none written.
 
-Where `seeds` is followed, there must be a seed for every variant, as many as `numVariants`: with
-fewer, none of those written is used, with a warning at `seeds` that says how many are needed. Where
+Where `seeds` is followed, there must be a seed for every variant there is before `variantsToInclude` and
+`variantsToExclude` choose among them (`variantControl.num-variants`): with fewer, none of those written is used, with a warning at `seeds` that says how many are needed. Where
 there are too few because a reference beside them is
 ignored, the error at the reference is enough (DIAGNOSTICS-2.4).
 
@@ -581,6 +581,7 @@ expect: { numVariants: 1, diagnostics: [{ level: warning, marks: 'seeds="7 8 9"'
 steps:
     - { do: load, doenetML: '<variantControl numVariants="3" uniqueVariants="true" seeds="7 8 9"/><selectFromSequence to="1000"/>', expect: { numVariants: 3, diagnostics: [{ level: warning, marks: 'seeds="7 8 9"', quotes: ["uniqueVariants"] }] } }
     - { do: load, doenetML: '<variantControl numVariants="3" uniqueVariants="true" seeds="7 8 9"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 3 } }
+    - { do: load, doenetML: '<problem><variantControl numVariants="3" seeds="7 8 9"/><selectFromSequence to="1000"/></problem>', expect: { numVariants: 3, diagnostics: [{ level: warning, marks: 'seeds="7 8 9"', quotes: ["uniqueVariants"] }] } }
 expectedFailures:
     js: &f7
         ref: "#5059"
@@ -588,6 +589,7 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
             - 'after step 1 (load): no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
+            - 'after step 3 (load): no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
     cells: *f7
 ```
 
@@ -611,6 +613,24 @@ expectedFailures:
         ref: "#5059"
         reason: "the seeds are not used, and there is no warning"
         fails: *seedFails
+```
+
+```yaml case
+name: with no numVariants, as many seeds are needed as there are names, and 100 where none is named
+doenetML: <variantControl seeds="50 20"/><selectFromSequence length="10000000000"/>
+expect: { numVariants: 100, diagnostics: [{ level: warning, marks: 'seeds="50 20"', quotes: ["100"] }] }
+steps:
+    - { do: load, variant: 2, doenetML: '<variantControl numVariants="2" uniqueVariants="false" seeds="50 20"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 2, doenetML: '<variantControl variantNames="x y" uniqueVariants="false" seeds="50 20"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { variantNames: [x, y], variant: y, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    js: &seedsForNames
+        ref: "#5059, #2653"
+        reason: "no warning, and 100 variants beside two names, so that two seeds are too few"
+        fails:
+            - 'after the load: no warning at "seeds=\"50 20\"" quoting ["100"]'
+            - "after step 2 (load): p shows"
+            - "after step 2 (load): the variants are named"
+    cells: *seedsForNames
 ```
 
 ```yaml case
