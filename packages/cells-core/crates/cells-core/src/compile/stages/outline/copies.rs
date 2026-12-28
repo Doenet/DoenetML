@@ -2873,6 +2873,21 @@ impl Outlining<'_> {
                     });
                 }
                 ExtendAs::Copy => {}
+                // A tuple as coords, of any number of entries, or a value
+                // that may be one: the math whole (#5010).
+                ExtendAs::Prop("entries")
+                    if crate::components::values::math::reads_whole_tuple(component_type)
+                        && (held.is_some_and(|n| n >= 2)
+                            || held.is_none()
+                                && self.rd().names_live_math(&self.ar, t, p)
+                                // One written as no tuple (`x+1`) is none.
+                                && at.is_none_or(|(rt, re)| {
+                                    self.rd().written_entries(&self.ar, rt, re) != Some(0)
+                                })) =>
+                {
+                    let named = self.rd().prop_named(&self.ar, t, p, "expr")?;
+                    self.ar.ref_mut(p).prop = named;
+                }
                 // A math of three entries, or of as many as a value gives, is
                 // a point or a vector of as many, as one with the math as
                 // its content is (#2989).
@@ -2893,6 +2908,12 @@ impl Outlining<'_> {
                 // (`doenet-i0053`), and the element extends nothing.
                 ExtendAs::Prop("entries") if held != Some(2) => {
                     let message = match held {
+                        _ if crate::components::values::math::reads_whole_tuple(component_type) => {
+                            format!(
+                                "`${referent}` is not written as a tuple: a <{}> of it has no coordinates",
+                                component_type.tag()
+                            )
+                        }
                         Some(n) => format!(
                             "`${referent}` holds {n} entries, not a pair: a <{}> of it has no coordinates",
                             component_type.tag()

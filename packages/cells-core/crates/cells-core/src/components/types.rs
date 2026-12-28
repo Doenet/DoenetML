@@ -424,11 +424,14 @@ impl ComponentType {
             both(Point),
             both(Vector),
             both(Angle),
+            // A tuple's entries as coords (#5010).
+            one_way(Coords),
         ];
         const SHOWN: &[Converts] = &[one_way(Text)];
         const PARSED: &[Converts] = &[one_way(Number), one_way(Math), one_way(Angle)];
-        const POINT: &[Converts] = &[both(Vector), both(Math)];
-        const VECTOR: &[Converts] = &[both(Point), both(Math)];
+        // A point's or a vector's coordinates as a coords (#5010).
+        const POINT: &[Converts] = &[both(Vector), both(Math), one_way(Coords)];
+        const VECTOR: &[Converts] = &[both(Point), both(Math), one_way(Coords)];
         match self {
             // The five value types (LISTS-2.5), and REFERENCES-2.2's pairs among them: math,
             // number and text among each other, text from a boolean. A
@@ -920,11 +923,14 @@ impl Conversion {
             // An angle of that measure (REFERENCES-2.2): the value, which
             // the angle reads as its `radians`.
             (C::Math | C::Number | C::Text, C::Angle) => return x_type.default_prop(),
-            (C::Point, C::Vector | C::Math) => "coords",
-            (C::Vector, C::Point | C::Math) => "displacement",
+            (C::Point, C::Vector | C::Math | C::Coords) => "coords",
+            (C::Vector, C::Point | C::Math | C::Coords) => "displacement",
             // Entries 1 and 2 of a math holding its entries (ADR 0064 §1),
             // which outlining checks are two.
             (C::Math, C::Point | C::Vector) => "entries",
+            // A tuple as coords: its entries, which outlining checks are
+            // a tuple, as a point's.
+            (C::Math, C::Coords) => "entries",
             // chemistry group
             // The ion of an atom's element: its atomic number, which the
             // ion reads as its `atomicNumber`.
@@ -997,6 +1003,14 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     // stands in as a text elsewhere (REFERENCES-2.2, #4654).
     if to == ComponentType::Math && from.def().flags.math_in_math {
         return read(Some("math"));
+    }
+    // A number is no tuple of coordinates, which a coords always is
+    // (#5010).
+    if from == ComponentType::Coords && matches!(to, ComponentType::Number | ComponentType::Integer)
+    {
+        return ExtendAs::NotA(Some(format!(
+            "A number is not made from coords, which are a tuple: to show them as they are, write ${referent}"
+        )));
     }
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),

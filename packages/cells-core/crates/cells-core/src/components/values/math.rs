@@ -155,10 +155,15 @@ component! {
     planner: Plan(plan),
 }
 
-/// A math's props: its expression, with `post` applied, and its value.
 /// Whether `ty` is a `<math>`.
 pub(crate) fn is_math(ty: ComponentType) -> bool {
     ty == ComponentType::Math
+}
+
+/// Whether a `ty` made from a math holds its tuple whole, of any number of
+/// entries, not its entries as a point does: a `<coords>` (#5010).
+pub(crate) fn reads_whole_tuple(ty: ComponentType) -> bool {
+    ty == ComponentType::Coords
 }
 
 /// Whether reading prop `sel` of a `ty` reads its value: a math read as
@@ -167,6 +172,7 @@ pub(crate) fn reads_its_value(ty: ComponentType, sel: crate::components::decl::P
     is_math(ty) && ty.resolve_prop("expr") == Some(sel)
 }
 
+/// A math's props: its expression, with `post` applied, and its value.
 pub(crate) fn props_of(id: ExprId, post: Post) -> Vec<Source> {
     wiring_of(id, post).finish().0
 }

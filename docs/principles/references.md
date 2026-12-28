@@ -6120,14 +6120,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(x, y)|(x, y)|(x, y)|(x, y)" }, { name: q, shows: "2|2" }] }
 steps:
     - { do: typeMath, name: mi, value: a, expect: { showsOf: [{ name: q, shows: "a|NaN" }] } }
-expectedFailures:
-    cells:
-        ref: "#4899"
-        reason: "a <coords> can't be made from a point"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
 ```
 
 ```yaml case
@@ -6196,15 +6188,6 @@ doenetML: |
     <setup><math name="m">(5,6)</math><vector name="v">(1,2)</vector><point name="P">(3,4)</point></setup>
     <p name="p"><coords extend="$v"/>|<coords extend="$P"/>|<coords extend="$m"/></p>
 expect: { showsOf: [{ name: p, shows: "(1, 2)|(3, 4)|(5, 6)" }] }
-expectedFailures:
-    cells:
-        ref: "#4899, #5010"
-        reason: "a coords from a vector, a point or a math is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$v\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -6214,16 +6197,6 @@ doenetML: |
     <setup><math name="m">x+1</math></setup>
     <p name="p"><coords extend="$m"/>|<coords copy="$m"/></p>
 expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: <coords extend="$m"/> }, { level: info, marks: <coords copy="$m"/> }] }
-expectedFailures:
-    cells:
-        ref: "#5010"
-        reason: "a coords from a math is an error, not missing with an info"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<coords extend=\"$m\"/>"'
-            - 'after the load: no info at "<coords copy=\"$m\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$m\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<coords copy=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -6402,13 +6375,6 @@ name: a number from coords is an error
 doenetML: |
     <setup><coords name="c">(3,4)</coords></setup><p name="p"><number extend="$c"/></p>
 expect: { showsOf: [{ name: p, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<number extend="$c"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5010"
-        reason: "the number is made, NaN, with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<number extend=\"$c\"/>"'
 ```
 
 ```yaml case
