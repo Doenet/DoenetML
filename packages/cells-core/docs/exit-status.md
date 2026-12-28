@@ -2,14 +2,14 @@
 
 Measured 2026-12-28 against [exit-criteria.md](exit-criteria.md), at 20:00 to 21:30 UTC. The runs are on
 `3d8663ac` (Pass 35, local, a fresh release wasm built with binaryen 117, as CI's), and the marker and
-record counts are on `8818b1e5`. CI is from the checkpoint `f79f5e75d` (`claude/cells-exit-ci`, #5128),
+record counts are on the checkpoint `6ca87755f` (#5173, `claude/cells-exit-ci`), whose CI was still running. CI is from the checkpoint `f79f5e75d` (`claude/cells-exit-ci`, #5128),
 where both "Cells core" and "CI" are green; CI on the branch tip itself is cancelled by each next push.
 Stream T (tip health) replaces this file at each six-hourly re-check. Reds on the tip are in
 [known-tip-reds.md](known-tip-reds.md).
 
 | Criterion | Status | In one line |
 | --- | --- | --- |
-| 1. The specification holds | fail | 6,679 cases; 675 carry a `cells` marker: 479 to do, 196 accepted divergences |
+| 1. The specification holds | fail | 6,679 cases (main's #5148 included); 676 carry a `cells` marker: 480 to do, 196 accepted divergences |
 | 2. Nothing silently missing | gap | 128 schema gaps; 20 docs examples known to fail, 4,946 of 4,946 as recorded |
 | 3. Every consumer on the core API | gap | #2930 and #2934 open; 10 of 252 parity rows open, 4 of them on the core |
 | 4. Students' work is safe | fail | 68 marked cases fail at a reload, none of them only there |
@@ -25,7 +25,7 @@ Stream T (tip health) replaces this file at each six-hourly re-check. Reds on th
 - **Cases** (on `3d8663ac`, 6,605 then): on cells 5,942 pass and 663 fail as marked, with no unexpected
   pass and no drift. One test of the principles directory fails, `visibility.test.ts`'s Parsons order
   (0db3ca5f, routed). The JavaScript core: 1,466 markers on `8818b1e5`.
-- **Markers:** 675 of 6,679 on `8818b1e5`, from 823 of 6,607 at 16:00. 196 are accepted divergences, of
+- **Markers:** 676 of 6,679 on the checkpoint `6ca87755f` (#5173, with main's #5148 cases), 675 on `8818b1e5`; from 823 of 6,607 at 16:00. 196 are accepted divergences, of
   which #3949 (diagnostics at compile stage only, ADR 0013) is the largest cause. `node
   scripts/cells-markers.mjs` gives the table.
 - **Tag coverage:** 121 of the 272 schema tags have neither a page in `docs/tags` nor an entry in
