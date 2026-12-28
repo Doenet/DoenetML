@@ -136,8 +136,9 @@ impl<'a> Rows<'a> {
         ar: &Arenas,
         t: TemplateId,
         e: ElemId,
-    ) -> Vec<(ElemId, AttrId)> {
-        self.whole.held_module_attrs(ar, t, e)
+        written: Option<NodeId>,
+    ) -> Vec<(TemplateId, ElemId, AttrId)> {
+        self.whole.held_module_attrs(ar, t, e, written)
     }
 
     /// The row of element `e` of template `t`, the element being planned.

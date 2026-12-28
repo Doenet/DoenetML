@@ -263,6 +263,27 @@ impl<'a> Planning<'a> {
                     None => Source::constant(1.0),
                 },
             };
+            // A clone in a `copyWithState` keeps its source's picks, so
+            // their count too, whatever a module copy passes it (COPIES-1.3).
+            let written = self.made_again_written(t, e);
+            let num = match self
+                .rd
+                .held_module_attrs(&self.ar, t, e, written)
+                .is_empty()
+            {
+                false => {
+                    self.warn_held_module_attrs(t, e, written);
+                    let port = num_to_select_port(own_type);
+                    match self
+                        .clone_source_ports(t, e)
+                        .and_then(|port_of| port_of(port))
+                    {
+                        Some(arg) => Source::alias(arg),
+                        None => num,
+                    }
+                }
+                true => num,
+            };
             let mut props = prop::select::Props {
                 hide,
                 numItems: num.clone(),

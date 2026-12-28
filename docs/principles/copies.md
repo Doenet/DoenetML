@@ -766,13 +766,6 @@ expect: &again
         - { level: warning, marks: '<module name="mw" copyWithState="$m1" k="4"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *again }
-expectedFailures:
-    cells:
-        ref: "#4941"
-        reason: "a module attribute reaching a select is no warning on a copyWithState"
-        fails:
-            - 'after the load: no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
 ```
 
 ```yaml case
@@ -2253,19 +2246,6 @@ expect: &kept
         - { level: warning, marks: '<module name="dw" copyWithState="$d1" k="3"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *kept }
-expectedFailures:
-    cells:
-        ref: "#4941"
-        reason: "a module attribute reaching a select is no warning on a copyWithState, and the select's numItems is the written count"
-        fails:
-            - 'after the load: aw.q shows'
-            - 'after the load: bw.q shows'
-            - 'after the load: no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"4\"/>"'
-            - 'after the load: no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"3\"/>"'
-            - 'after step 1 (reload): aw.q shows'
-            - 'after step 1 (reload): bw.q shows'
-            - 'after step 1 (reload): no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"4\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"3\"/>"'
 ```
 
 ```yaml case
@@ -2289,23 +2269,6 @@ expect: &kept
         - { level: warning, marks: '<module name="cw" copyWithState="$c1" k="2"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *kept }
-expectedFailures:
-    cells:
-        ref: "#4945"
-        reason: "the document doesn't load: an index into a list, reached by an attribute of a copyWithState of a module, is taken for a list a reader can change"
-        fails:
-            - "after the load: showsOf cw.p: it does not resolve (notFound)"
-            - "after the load: showsOf cw.q: it does not resolve (notFound)"
-            - "after the load: showsOf cd.p: it does not resolve (notFound)"
-            - "after the load: showsOf cd.q: it does not resolve (notFound)"
-            - "after the load: no warning at \"<module name=\\\"cw\\\" copyWithState=\\\"$c1\\\" k=\\\"2\\\"/>\" quoting [\"`k`\"]"
-            - "after the load: unexpected error doenet-e0070 at \"<module name=\\\"cw\\\" copyWithState=\\\"$c1\\\" k=\\\"2\\\"/>\""
-            - "after step 1 (reload): showsOf cw.p: it does not resolve (notFound)"
-            - "after step 1 (reload): showsOf cw.q: it does not resolve (notFound)"
-            - "after step 1 (reload): showsOf cd.p: it does not resolve (notFound)"
-            - "after step 1 (reload): showsOf cd.q: it does not resolve (notFound)"
-            - "after step 1 (reload): no warning at \"<module name=\\\"cw\\\" copyWithState=\\\"$c1\\\" k=\\\"2\\\"/>\" quoting ["
-            - "after step 1 (reload): unexpected error doenet-e0070 at \"<module name=\\\"cw\\\" copyWithState=\\\"$c1\\\" k=\\\"2\\\"/>\""
 ```
 
 ```yaml case
@@ -2431,15 +2394,6 @@ expect: &rep
         - { level: warning, marks: '<module name="bw" copyWithState="$b1" k="2"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *rep }
-expectedFailures:
-    cells:
-        ref: "#4941"
-        reason: "a module attribute reaching a select is no warning on a copyWithState"
-        fails:
-            - 'after the load: no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"2\"/>"'
-            - 'after the load: no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"2\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"2\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"2\"/>"'
 ```
 
 ```yaml case
@@ -2588,13 +2542,6 @@ expect: &pick
         - { level: warning, marks: '<module name="mw" copyWithState="$m1" k="4"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *pick }
-expectedFailures:
-    cells:
-        ref: "#4941"
-        reason: "a module attribute reaching a select is no warning on a copyWithState"
-        fails:
-            - 'after the load: no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
 ```
 
 ```yaml case

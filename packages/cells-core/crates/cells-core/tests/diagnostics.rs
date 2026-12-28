@@ -1414,3 +1414,31 @@ fn an_index_that_is_not_math_does_not_stop_the_document() {
         assert_eq!(codes, [code], "{src}");
     }
 }
+
+/// A module attribute written on a `copyWithState` that reaches a select
+/// inside, directly, through a value that reads it, in a repeat or in a
+/// copy of a select, is `doenet-w0186`, and the select keeps its source's
+/// count (COPIES-1.3, #4941).
+#[test]
+fn a_module_attribute_reaching_a_kept_select_is_a_warning_and_the_count_stays() {
+    let module = |body: &str| {
+        format!(
+            r#"<variantControl uniqueVariants="false"/><p><select name="s0" type="number">0 1 2 3 4 5 6 7 8 9</select></p><setup><module name="a"><moduleAttributes><integer name="k">1</integer></moduleAttributes>{body}</module></setup><module name="a1" copy="$a"/><module name="aw" copyWithState="$a1" k="3"/>"#
+        )
+    };
+    for body in [
+        r#"<p name="p"><select name="s" numToSelect="$k" type="number">0 1 2 3 4 5 6 7 8 9</select></p><p name="q">$s.numItems</p>"#,
+        r#"<integer name="n">$k+1</integer><p name="p"><select name="s" numToSelect="$n" type="number">0 1 2 3 4 5 6 7 8 9</select></p><p name="q">$s.numItems</p>"#,
+        r#"<p name="p"><repeatForSequence length="2"><select numToSelect="$k" type="number">0 1 2 3 4 5 6 7 8 9</select></repeatForSequence></p>"#,
+        r#"<p name="p"><select name="s" copy="$s0" numToSelect="$k"/></p><p name="q">$s.numItems</p>"#,
+        r#"<list name="ns" type="number">2 3</list><p name="p"><select name="s" numToSelect="$ns[$k]" type="number">0 1 2 3 4 5 6 7 8 9</select></p><p name="q">$s.numItems</p>"#,
+    ] {
+        let src = module(body);
+        let doc = load(&src).unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["doenet-w0186"], "{body}");
+        if let (Some(q1), Some(qw)) = (doc.resolve_path("a1.q"), doc.resolve_path("aw.q")) {
+            assert_eq!(doc.rendered_text(q1), doc.rendered_text(qw), "{body}");
+        }
+    }
+}

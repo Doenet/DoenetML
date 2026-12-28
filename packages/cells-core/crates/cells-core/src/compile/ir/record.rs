@@ -1198,41 +1198,100 @@ impl Reader<'_> {
     }
 
     /// What a `copyWithState` of a module passes that clone `e`'s
-    /// attributes read, each written as one reference to what a module's
-    /// attribute gives: the module copy and its attribute, once each
+    /// attributes read, through the references written in them and those
+    /// the values they name read in turn (`numToSelect="$n"`, `n` written
+    /// `$k+1`): the module copy, by template, and its attribute, once each
     /// (COPIES-1.3). A choice `e` makes keeps its source's, so these are
-    /// held at the source's values.
+    /// held at the source's values. A choice made again in a copied
+    /// container (#3839) is read from its source's node, or `written`,
+    /// the element it was made again from, when the caller knows it. One
+    /// written in a template, as an iteration's, is held when the
+    /// template is in a `copyWithState`.
     pub(in crate::compile) fn held_module_attrs(
         &self,
         ar: &Arenas,
         t: TemplateId,
         e: ElemId,
-    ) -> Vec<(ElemId, AttrId)> {
-        let elems = &self.outlined(t).elems;
-        let el = &elems[e.index()];
-        let mut held: Vec<(ElemId, AttrId)> = Vec::new();
-        if !el.cloned || el.copy != CopyKind::CopyWithState {
+        written: Option<NodeId>,
+    ) -> Vec<(TemplateId, ElemId, AttrId)> {
+        let el = &self.outlined(t).elems[e.index()];
+        let mut held = Vec::new();
+        let made_again = !el.cloned && el.node == NodeId::NONE && el.source() != NodeId::NONE;
+        let in_copy = |mut at: TemplateId| {
+            for _ in 0..64 {
+                let Some((pt, pe)) = self.outlined(at).parent else {
+                    return false;
+                };
+                if self.outlined(pt).elems[pe.index()].copy == CopyKind::CopyWithState {
+                    return true;
+                }
+                at = pt;
+            }
+            false
+        };
+        let held_here = match el.copy {
+            CopyKind::CopyWithState => el.cloned || made_again,
+            _ => el.node != NodeId::NONE && in_copy(t),
+        };
+        if !held_here {
             return held;
         }
-        let Some(node) = self.clone_source(ar, t, e) else {
+        let source = match written {
+            Some(n) => Some(n),
+            None if el.node != NodeId::NONE => Some(el.node),
+            None if made_again => Some(el.source()),
+            None => self.clone_source(ar, t, e),
+        };
+        let Some(node) = source else {
             return held;
         };
-        for a in self.dast.attrs(node) {
-            let Some(m) = self.single_macro(a) else {
+        let d = self.dast;
+        let macros_in = |nodes: &[NodeId]| -> Vec<NodeId> {
+            (nodes.iter())
+                .filter(|&&n| d.kind(n) == NodeKind::Macro)
+                .copied()
+                .collect()
+        };
+        let mut work: Vec<(TemplateId, ElemId, NodeId)> = d
+            .attrs(node)
+            .flat_map(|a| macros_in(d.attr_children(a)))
+            .map(|m| (t, el.name_scope, m))
+            .collect();
+        let mut seen: Vec<(TemplateId, ElemId)> = Vec::new();
+        while let Some((st, scope, m)) = work.pop() {
+            // The references in its indices (`$ns[$k]`) too.
+            for part in d.macro_parts(m) {
+                for index in d.part_indices(part) {
+                    work.extend(macros_in(index).into_iter().map(|r| (st, scope, r)));
+                }
+            }
+            let Some((at_t, at)) = self.literal_target(st, scope, m) else {
                 continue;
             };
-            let Some((at_t, at)) = self.literal_target(t, el.name_scope, m) else {
+            if seen.contains(&(at_t, at)) || seen.len() > 64 {
+                continue;
+            }
+            seen.push((at_t, at));
+            if let Some((module, given)) = self.module_attr(ar, at_t, at) {
+                if self.outlined(at_t).elems[module.index()].copy == CopyKind::CopyWithState
+                    && !held.contains(&(at_t, module, given))
+                {
+                    held.push((at_t, module, given));
+                }
+                continue;
+            }
+            // A value that reads one: the references in what it writes.
+            let x = &self.outlined(at_t).elems[at.index()];
+            if x.planned_as.def().flags.container {
+                continue;
+            }
+            let Some(written) = self.clone_source(ar, at_t, at) else {
                 continue;
             };
-            if at_t != t {
-                continue;
-            }
-            if let Some((module, given)) = self.module_attr(ar, t, at)
-                && elems[module.index()].copy == CopyKind::CopyWithState
-                && !held.contains(&(module, given))
-            {
-                held.push((module, given));
-            }
+            let refs = macros_in(d.children(written))
+                .into_iter()
+                .chain(d.attrs(written).flat_map(|a| macros_in(d.attr_children(a))));
+            work.extend(refs.map(|r| (at_t, x.name_scope, r)));
         }
         held
     }
