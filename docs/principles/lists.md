@@ -8429,22 +8429,6 @@ expect:
         - { level: warning, marks: '$rPoint', code: doenet-w0203 }
         - { level: warning, marks: '$rVector', code: doenet-w0203 }
 expectedFailures:
-    cells:
-        ref: "#4971"
-        reason: "a point or a vector makes the whole list an arity error"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'after the load: no warning at "<point>(3,4)</point>"'
-            - 'after the load: no warning at "<vector>(5,6)</vector>"'
-            - 'after the load: no warning at "$rPoint"'
-            - 'after the load: no warning at "$rVector"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"number\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"number\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"number\" copy=\"$l\">$rPoint $rVector</list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"number\">$l $rPoint $rVector</list>"'
     js:
         ref: "#2804, #3210"
         reason: "each is NaN, not a blank, with no warning"

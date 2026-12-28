@@ -2107,6 +2107,8 @@ impl<'a> Planning<'a> {
                     *piece = ListPiece::Reference(q);
                 } else if let Some(q) = self.blank_valueless(t, e, piece, p) {
                     *piece = ListPiece::Reference(q);
+                } else if let Some(q) = self.blank_point_among_numbers(t, e, piece, p) {
+                    *piece = ListPiece::Reference(q);
                 } else {
                     self.read_shown_equation(t, e, p);
                 }
@@ -3746,6 +3748,46 @@ impl<'a> Planning<'a> {
         };
         let message = format!(
             "a <{}> is no {what}: it has no value a <{what}> can read. To read one of its properties, name it and write $name.prop",
+            ty.tag()
+        );
+        if node != NodeId::NONE {
+            self.ar.warn(node, "doenet-w0203", &message);
+        }
+        Some(self.nothing_ref(p))
+    }
+
+    /// Reference `p` of list `e` of template `t`, a list of numbers, where
+    /// it names a point or a vector whole: no number, a blank with a
+    /// warning at it, as a `<number>` makes it (LISTS-2.8, VALUES-1.4,
+    /// #4971). None for any other.
+    fn blank_point_among_numbers(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        piece: &ListPiece,
+        p: RefId,
+    ) -> Option<RefId> {
+        let own = self.rd.own_row(t, e).component_type;
+        if !matches!(own.type_decl(), TypeDecl::ListOf(x) if x.tag() == "number") {
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let ty = self.rd.ref_target_type(&self.ar, t, p).ok().flatten()?;
+        if PropType::Is(ty).value_kind() != Some(ValueKind::Point) {
+            return None;
+        }
+        let node = match (piece, plan.steps.last()) {
+            (ListPiece::Element(_), Some(&Step::Elem(x))) => {
+                let rt = self.rd.template_up(t, plan.hops);
+                self.rd.referent_row(rt, x).node
+            }
+            _ => plan.node,
+        };
+        let message = format!(
+            "a <{}> is no number: a <number> can't read its coordinates. To read one, name it and write $name.x",
             ty.tag()
         );
         if node != NodeId::NONE {
