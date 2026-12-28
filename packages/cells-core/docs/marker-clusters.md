@@ -33,6 +33,8 @@ and references.md, which together hold 203 of the 474. More clusters follow.
 
 ## 1. An extend across types that `extend_as` marks NotBuilt (30 markers)
 
+**Owner** (routed 2026-12-28): 1a (a composite decided at run time, read as one value) C7; 1b (a collection as a typed list) C6; 1c (rectangle/triangle → polygon) C12.
+
 **Symptom.** `doenet-e0065`: "cannot extend a <X> (extend=…) as a <Y>: … this core
 cannot make one of it yet". The spec (REFERENCES-2.2) allows the conversion, but
 the core has no build for the pair.
@@ -102,6 +104,8 @@ above to route it in parts.
 
 ## 2. A property or name after an index, or a path three deep (15 markers)
 
+**Owner:** C8.
+
 **Symptom.** `cells-path-too-deep`: "reference path '…' is too deep; only $name and
 $name.prop are supported". Examples are `$c[2].displayDigits`, `$s[1].fixed`,
 `$m3[1].hide`, `$pg.vertices[3].coords.x`, `$t.p1.n1` (through an extend of an
@@ -150,6 +154,8 @@ sort's or a shuffle's entries.
 
 ## 3. An extend or copy whose path names no one element at compile (11 markers)
 
+**Owner:** C2.
+
 **Symptom.** One of these:
 
 - `cells-uncopyable-type`: "cannot copy a <p> from where its path cannot name one
@@ -190,6 +196,8 @@ copyWithState with children in a repeat (#5033), hit the same refusal.
 **Estimate:** L.
 
 ## 4. A value of several cells given where a fixed number of cells is taken (24 markers)
+
+**Owner:** C1.
 
 **Symptom.** One of these:
 
@@ -258,6 +266,8 @@ component.
 
 ## 5. A bare reference in content to something with no default prop (13 markers)
 
+**Owner:** C5.
+
 **Symptom.** `cells-no-default-prop`: "'l' has no default prop, so a bare reference
 to it cannot supply a value". This happens for:
 
@@ -308,6 +318,8 @@ atom's symbol and a cell's text.
 
 ## 6. `fixed` doesn't flow through derived values (16 markers)
 
+**Owner:** C4.
+
 **Symptom.** Either the drag or the typing does nothing, or there is an unexpected
 `cells-request-lands-nowhere`.
 
@@ -357,6 +369,8 @@ an entry from its source) plus M (a chooser's or a repeat's values unfixed).
 
 ## 7. Variant counting stops or overcounts (15 markers)
 
+**Owner:** C10.
+
 **Symptom.** The document has 100 variants where the spec counts 3 or 6, a later
 variant repeats an earlier one, or the wrong variant is loaded. Examples:
 
@@ -402,6 +416,8 @@ first cluster for a new stream.
 
 ## 8. Module attributes and lists given to a copyWithState of a module (10 markers)
 
+**Owner:** C9.
+
 **Symptom.** The cases expect a warning when a module attribute written on a
 copyWithState reaches a select (because the copy keeps its picks), and the core
 gives none (#4941, 5 markers). Other symptoms:
@@ -436,6 +452,8 @@ clone's references into a module), and the exclude reading in
 `components/structure/select_*.rs`. **Estimate:** M.
 
 ## 9. A drag or a typed value that should invert through an entry or a derived shape (19 markers)
+
+**Owner:** C1, after cluster 4.
 
 **Symptom.** Nothing moves. Examples:
 
@@ -482,6 +500,8 @@ inverses). **Estimate:** M (a vector entry's head and tail) plus M (inverses of
 derived shapes) plus S (a fraction or LaTeX normalized before inverting).
 
 ## 10. Content written in a copy: replace, merge or refuse (15 markers)
+
+**Owner:** C3.
 
 **Symptom.** What is written in the copy is added to the source's content, or
 ignored, or makes the whole tag an error, where the spec says it replaces the
@@ -530,6 +550,8 @@ per component.
 
 ## 11. copyWithState of what changes after load (11 markers)
 
+**Owner:** C8, after cluster 2.
+
 **Symptom.** One of these:
 
 - In a copyWithState of a group, a repeat starts from its source as written, not
@@ -570,6 +592,8 @@ state. **Estimate:** L.
 
 ## 12. Groups inside collections (9 markers)
 
+**Owner:** C6, after 1b.
+
 **Symptom.** One of these:
 
 - `<collect componentType="group|section">` is "not a known tag" (`doenet-w0073`;
@@ -604,6 +628,8 @@ Check #4057 (a group of several as one item, parked with the maintainer) first:
 part of this waits on it.
 
 ## 13. An attribute the core reads at load, written as a reference (11 markers)
+
+**Owner:** none: held. The orchestrator decides whether the load-time read is a divergence.
 
 **Symptom.** `doenet-e0090`: "The attribute `simplify` (`type`, `allowPermutations`)
 can't be written with a reference: it is read when the document loads". There
@@ -644,6 +670,8 @@ read as a divergence (it is loud, an error at the attribute). That would be a
 decision, not a fix.
 
 ## 14. Not core work: the case and a rule disagree (41 markers)
+
+**Owner:** P2 writes the one spec issue (the decisions, with options and a recommendation), parked in #4057 for the maintainer. The markers stay.
 
 These markers say the cells core does what a rule (or another case) says, and
 the case expects something else. The core is not where they get fixed: each
@@ -711,24 +739,24 @@ decision, so the 41 markers take about 6 decisions.
 
 ## 15. Diagnostics decided at compile, and the steps that list none (22 markers)
 
+**Owner:** P2 (marker refs, #4120).
+
 Three kinds, none of them a core build gap:
 
-- **Decided, but the marker still cites only an issue (7).** The reason says
-  "decided 2026-12-21; ADR 0013", but the `ref` cites only #4315, #4176, #3796
-  or #4179. The script therefore counts them as to-do. A marker-only edit,
-  adding the decision to the `ref`, moves them to accepted divergences, if the
-  maintainer agrees that the decision covers them.
+- **Decided, but the marker still cited only an issue (7).** The reason said
+  "decided 2026-12-21; ADR 0013", but the `ref` cited only #4315, #4176, #3796
+  or #4179. Six now cite `#3949 (decided 2026-12-21; ADR 0013)`. The seventh,
+  lists.md "a sequence among a point's coordinates…", keeps #4315, because its
+  marker also records a real gap: a point of four coordinates is blank.
 - **A compile-stage diagnostic stays through the steps** (ADR 0013; #3949,
   #4173, #4773, #4120, #4017). The steps list none. The case or a decision has to
   move, as in cluster 14.
 - **Bridge and runner side (3).**
-  - #3770: a click's info stays through the steps after it (the bridge keeps
-    every tick's warnings until the next load). Not a bridge-only fix: other
-    cases (actions.md "past maxNumber…", INTERACTION-1.6) expect the info to stay
-    through an unrelated click, so the cases ask for the info to last while the
-    condition that refused the click holds. The spec doesn't say how long it
-    lasts, and the core would have to re-check the condition. That needs a core
-    request plus a spec question.
+  - #3770 (2): a click's info stays through the steps after it. That is what
+    the maintainer's ruling asks for: diagnostics are of the compile stage only,
+    and don't come and go as values change (#3949, decided 2026-12-21; ADR 0013).
+    A lifetime that follows the condition is what it rules out. Both markers now
+    cite the decision.
   - #4120 (2): "`marks` here is only its start, which the runner compares whole".
     This is a runner question about the marks comparison, to the harness owner.
 

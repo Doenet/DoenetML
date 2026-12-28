@@ -1569,8 +1569,8 @@ expectedFailures:
             - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
             - "after step 2 (typeText): shows"
     cells:
-        ref: "#3770"
-        reason: "the click's info stays through the steps after it"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the click's info stays through the steps after it: diagnostics are of the compile stage, and don't come and go as values change (#3949, decided 2026-12-21; ADR 0013)"
         fails:
             - 'after step 2 (typeText): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'

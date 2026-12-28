@@ -1094,8 +1094,8 @@ expectedFailures:
             - "after step 3 (click): shows"
             - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
     cells:
-        ref: "#3770"
-        reason: "the click's info stays among the diagnostics through the steps after it: the bridge keeps every tick's warnings (the bridge's side)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the click's info stays among the diagnostics through the steps after it: diagnostics are of the compile stage, and don't come and go as values change (#3949, decided 2026-12-21; ADR 0013)"
         fails:
             - 'after step 2 (typeText): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'

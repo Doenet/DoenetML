@@ -9677,7 +9677,7 @@ expectedFailures:
         fails:
             - 'after step 2 (typeMath): no info at "$l"'
     cells:
-        ref: "#4176"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "no warning while the sequence has two items and no info while it is empty, which an input makes it (decided 2026-12-21; ADR 0013)"
         fails:
             - 'no warning at "<math>[$l, 7)</math>"'
@@ -9731,7 +9731,7 @@ steps:
                 }
 expectedFailures:
     cells:
-        ref: "#3796"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info while the repeat is empty, which it becomes after the load (decided 2026-12-21; ADR 0013)"
         fails:
             - 'after step 2 (typeMath): no info at "<repeatForSequence from=\"2\"'
@@ -9885,7 +9885,7 @@ steps:
     - { do: typeMath, name: mi, value: "1, 2", expect: { shows: "[1, 2] ( 1, 2 )|[ 1, 2 ]|\\{ 1, 2 \\}|( 1, 2, 7 )|\\{ 1, 2, 7 \\}|\\langle 1, 2 \\rangle|\\langle 1, 2, 7 \\rangle" } }
 expectedFailures:
     cells:
-        ref: "#4315"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info while the input is empty, which it is until something is entered (decided 2026-12-21; ADR 0013)"
         fails:
             - 'no info at "$l"'
@@ -9906,7 +9906,7 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 1|1|\\{ 1 \\}|( 1, 7 )|\\{ 1, 7 \\}|1|\\langle 1, 7 \\rangle|\\{ 1 \\} \\{ \\}|( 1, 2 )" } }
 expectedFailures:
     cells:
-        ref: "#4315"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info while the sequence is empty, which it becomes after the load (decided 2026-12-21; ADR 0013)"
         fails:
             - 'no info at "<sequence length=\"$n\"/>"'
@@ -10043,7 +10043,7 @@ steps:
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7", diagnostics: [{ level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }] } }
 expectedFailures:
     cells:
-        ref: "#4315"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info while the list is empty, which it becomes after the load (decided 2026-12-21; ADR 0013)"
         fails:
             - 'no info at "$l"'
