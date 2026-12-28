@@ -602,7 +602,17 @@ impl<'a> Planning<'a> {
         {
             let node = plan.node;
             let written = self.rd.dast.macro_written(node);
-            self.ar.error_at(node, &Error::IndexPastEnd(written));
+            let error = Error::IndexPastEnd(written);
+            // A tag between the brackets fixes the index too, but past the
+            // end it is a warning (DIAGNOSTICS-2.2, #4187).
+            if self.rd.has_fixed_tag_index(node) {
+                let d = Diagnostic::warning(error.code(), Some(node), error.to_string());
+                if !self.ar.warnings.contains(&d) {
+                    self.ar.warnings.push(d);
+                }
+            } else {
+                self.ar.error_at(node, &error);
+            }
             return true;
         }
         false

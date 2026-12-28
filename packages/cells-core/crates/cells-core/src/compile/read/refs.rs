@@ -7303,6 +7303,42 @@ impl<'a> SourceReader<'a> {
         Ok(Some((s, indices)))
     }
 
+    /// The index `k` a tag between the brackets fixes, a `<number>` or an
+    /// `<integer>` with no attributes holding a whole number from 1 alone
+    /// (`$l[<number>3</number>]`): read as that literal, but one past the
+    /// end is a warning, not an error (DIAGNOSTICS-2.2, #4187).
+    fn fixed_tag_index(&self, expr: &[NodeId]) -> Option<i64> {
+        let d = self.dast;
+        let mut tags = expr.iter().filter(|&&n| match d.kind(n) {
+            NodeKind::Text => !d.str(n).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(&tag), None) = (tags.next(), tags.next()) else {
+            return None;
+        };
+        let fixed = d.kind(tag) == NodeKind::Element
+            && ["number", "integer"]
+                .iter()
+                .any(|n| d.str(tag).eq_ignore_ascii_case(n))
+            && d.attrs(tag).next().is_none()
+            && d.children(tag).iter().all(|&c| d.kind(c) == NodeKind::Text);
+        if !fixed {
+            return None;
+        }
+        let text: String = d.children(tag).iter().map(|&c| d.str(c)).collect();
+        let text = text.trim();
+        (parse_index(text.chars()).or_else(|| whole_index(text))).filter(|&k| k >= 1)
+    }
+
+    /// Whether reference `m` has an index [`Self::fixed_tag_index`] reads.
+    pub(in crate::compile) fn has_fixed_tag_index(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        d.macro_parts(m).any(|part| {
+            d.part_indices(part)
+                .any(|ix| self.fixed_tag_index(ix).is_some())
+        })
+    }
+
     /// An index that is an expression (CORE-REQUESTS row 134): the value
     /// of the hidden `<number>` outlining made of it in template `t`.
     fn index_expr(&self, ar: &mut Arenas, t: TemplateId, expr: &[NodeId]) -> Option<IndexPlan> {
@@ -7375,6 +7411,9 @@ impl<'a> SourceReader<'a> {
         expr: &[NodeId],
         display: impl std::fmt::Display,
     ) -> Result<IndexPlan> {
+        if let Some(k) = self.fixed_tag_index(expr) {
+            return Ok(IndexPlan::constant(k));
+        }
         if let Some(plan) = self.index_expr(ar, t, expr) {
             return Ok(plan);
         }
@@ -7480,6 +7519,9 @@ impl<'a> SourceReader<'a> {
             && expr.first() == Some(at)
         {
             return Ok(plan.clone());
+        }
+        if let Some(k) = self.fixed_tag_index(expr) {
+            return Ok(IndexPlan::constant(k));
         }
         if let Some(plan) = self.index_expr(ar, t, expr) {
             return Ok(plan);

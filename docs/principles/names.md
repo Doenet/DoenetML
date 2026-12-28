@@ -1019,11 +1019,6 @@ expectedFailures:
         reason: "no warning: an index past the end, decided by a value, is silent"
         fails:
             - 'after the load: no warning at "$l[<number>10</number>]"'
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index"
-        fails:
-            - 'after the load: no warning at "$l[<number>10</number>]"'
 ```
 
 ```yaml case
