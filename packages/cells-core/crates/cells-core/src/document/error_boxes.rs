@@ -357,10 +357,7 @@ impl Document {
                 } else {
                     BoxPlace::Before
                 };
-            } else if rendered[p.index()]
-                && (self.component_type(p).list_entry().is_some()
-                    || self.component_type(p).plays(Role::ItemList))
-            {
+            } else if rendered[p.index()] && self.component_type(p).plays(Role::ItemList) {
                 c = p;
                 place = BoxPlace::After;
             }
