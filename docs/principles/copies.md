@@ -3254,8 +3254,8 @@ steps:
     - { do: reload, expect: { showsOf: *typed } }
 expectedFailures:
     cells:
-        ref: "#3010"
-        reason: "a type written with a reference is refused, so nothing is drawn and n shows no draws"
+        ref: "#5170 (decided 2026-12-28)"
+        reason: "a type written with a reference is refused (e0090), so nothing is drawn and n shows no draws: kept loud for 0.8 (#5170, decided 2026-12-28)"
         fails:
             - "after the load: n shows"
             - 'after the load: unexpected error doenet-e0090 at "type=\"$g.t\""'

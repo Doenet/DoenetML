@@ -629,7 +629,18 @@ part of this waits on it.
 
 ## 13. An attribute the core reads at load, written as a reference (11 markers)
 
-**Owner:** none: held. The orchestrator decides whether the load-time read is a divergence.
+**Decided (2026-12-28).** A `type` written as a reference keeps its loud
+`doenet-e0090` for 0.8. Spec issue #5170 discusses an amendment, and its one
+marker (copies.md "a copyWithState of a sampler whose type a text written after
+it gives…") now cites `#5170 (decided 2026-12-28)`. The rest of the cluster
+follows the spec and gets implemented.
+
+**Owner:** display settings from a reference (displayDigits, styleNumber: #4307,
+#4419, #4418, #5030): C7. Still to be assigned: simplify, allowPermutations and
+the matchesPattern settings written as references (#3010, #4903), numToSelect
+written as a sum (#5085), and withReplacement written as a reference (#3004). The
+layout attribute (`hAlign`, cells-banned, #4032) is presentation and is not in
+this decision.
 
 **Symptom.** `doenet-e0090`: "The attribute `simplify` (`type`, `allowPermutations`)
 can't be written with a reference: it is read when the document loads". There
