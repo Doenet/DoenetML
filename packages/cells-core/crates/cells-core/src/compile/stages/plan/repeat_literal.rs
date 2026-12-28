@@ -72,12 +72,6 @@ pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, row: &Elem) -> Opti
     )
 }
 
-/// The references of a `<repeat>`'s `for` when it is several references
-/// and nothing else (`for="$l $m8 $m7"`); None otherwise.
-pub(in crate::compile) fn refs_for(d: &crate::dast::Dast, el: NodeId) -> Option<Vec<NodeId>> {
-    refs_of_for(d, el).filter(|m| m.len() > 1)
-}
-
 /// The references of a `<repeat>`'s `for` when it is references and
 /// nothing else, one or several.
 pub(in crate::compile) fn refs_of_for(d: &crate::dast::Dast, el: NodeId) -> Option<Vec<NodeId>> {

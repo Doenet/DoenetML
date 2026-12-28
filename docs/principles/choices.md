@@ -6887,17 +6887,6 @@ expect: { showsOf: [{ name: p, shows: "1, 2" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "3, 4" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "3, 4" }] } }
-expectedFailures:
-    cells:
-        ref: "#5047"
-        reason: "the core stops, so the document does not load"
-        fails:
-            - "after the load: p shows \"⟦cells-internal⟧\", expected \"1, 2\""
-            - "after the load: unexpected error cells-internal at \"<repeat for=\\\"$cc\\\" valueName=\\\"v\\\">$v</repeat>\""
-            - "after step 1 (setBoolean): p shows \"⟦cells-internal⟧\", expected \"3, 4\""
-            - "after step 1 (setBoolean): unexpected error cells-internal at \"<repeat for=\\\"$cc\\\" valueName=\\\"v\\\">$v</repeat>\""
-            - "after step 2 (reload): p shows \"⟦cells-internal⟧\", expected \"3, 4\""
-            - "after step 2 (reload): unexpected error cells-internal at \"<repeat for=\\\"$cc\\\" valueName=\\\"v\\\">$v</repeat>\""
 ```
 
 ## Variants

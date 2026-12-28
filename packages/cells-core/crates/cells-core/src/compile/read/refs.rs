@@ -2613,6 +2613,33 @@ impl<'a> SourceReader<'a> {
             })
     }
 
+    /// The references of the `for` of the repeat `el`, planned from
+    /// template `t` in `scope`, when its items are found as several
+    /// references' are (REPEATS-2.1): several, or one that names a
+    /// `<conditionalContent>` whole, whose items are those of the case
+    /// shown, as they are beside other items (`for="$cc 5"`, #5047).
+    pub(in crate::compile) fn several_refs_for(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        el: NodeId,
+    ) -> Option<Vec<NodeId>> {
+        let macros = crate::compile::stages::plan::refs_of_for(self.dast, el)?;
+        if macros.len() > 1 {
+            return Some(macros);
+        }
+        let n = ar.refs.len();
+        let conditional = self
+            .plan_ref_naming(ar, t, scope, macros[0])
+            .ok()
+            .filter(|p| ar.refs[p.index()].prop.is_none() && ar.refs[p.index()].entries.is_empty())
+            .and_then(|p| self.static_target(ar, t, p))
+            .is_some_and(|(rt, x)| self.elem(rt, x).component_type.tag() == "conditionalContent");
+        ar.truncate_refs(n);
+        conditional.then_some(macros)
+    }
+
     /// `plan_ref`, failing on a reference that names nothing. Once the
     /// names are final, the path is walked once and a later plan of the
     /// same reference from the same place is a copy of it

@@ -1048,7 +1048,10 @@ impl<'a> Planning<'a> {
         }
         // Several references (`for="$l $m8 $m7"`): their items, as a
         // literal list's references are (REPEATS-2.1).
-        if super::repeat_literal::refs_for(self.rd.dast, el).is_some() {
+        if (self.rd)
+            .several_refs_for(&mut self.ar, t, scope, el)
+            .is_some()
+        {
             // Read, so a written `type` is not refused as unread.
             self.rd.dast.attr(el, "type");
             // Items that each hold several components: as many as there
@@ -2069,7 +2072,7 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         d.attr(el, "for");
         let scope = self.rd.own_row(t, e).name_scope;
-        let macros = super::repeat_literal::refs_for(d, el).expect("several references");
+        let macros = super::repeat_literal::refs_of_for(d, el).expect("references");
         let mut refs = Vec::with_capacity(macros.len());
         for m in macros {
             let q = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
