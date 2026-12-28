@@ -514,6 +514,7 @@ impl Outlining<'_> {
             follow_pick: None,
             follow_held: false,
             by_iteration: false,
+            by_index: None,
         });
         self.set_choice(t, e, ChoiceId::from_index(id));
         Ok(())
@@ -1390,6 +1391,7 @@ impl Outlining<'_> {
             follow_pick: None,
             follow_held: false,
             by_iteration: false,
+            by_index: None,
         });
         self.set_choice(t, e, ChoiceId::from_index(id));
         Ok(())

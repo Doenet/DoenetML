@@ -728,6 +728,9 @@ pub enum Role {
     /// An equation of an `<odeSystem>` (a `<rightHandSide>`, ADR 0118):
     /// the system reads each one's expression.
     RightHandSide,
+    /// A reactive choice: what the core makes to show one copy of what an
+    /// index a value gives names, among several (#3811).
+    Conditional,
 }
 
 impl Role {
@@ -781,6 +784,7 @@ impl Role {
         Role::ModuleAttributes,
         // inputs-ode group
         Role::RightHandSide,
+        Role::Conditional,
     ];
 }
 

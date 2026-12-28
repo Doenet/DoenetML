@@ -153,14 +153,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
-        reason: "a <p> extend through an index is refused"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that the index may name nothing is said at compile, so it stays once the index names an iteration"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<p extend=\"$r[$i]\">note</p>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$r[$i]\">note</p>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$r[$i]\">note</p>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<p extend=\"$r[$i]\">note</p>"'
 ```
 
 ```yaml case
@@ -409,22 +405,6 @@ expectedFailures:
             - 'after step 1 (typeMath): s shows'
             - 'after step 2 (typeMath): s shows'
             - 'after step 3 (reload): s shows'
-    cells:
-        ref: "#3811"
-        reason: "an extend of a paragraph through an index is refused"
-        fails:
-            - 'after the load: s shows'
-            - 'after the load: no info at "<p extend=\"$r[$n]\">!</p>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$r[$n]\">!</p>"'
-            - 'after step 1 (typeMath): s shows'
-            - 'after step 1 (typeMath): no info at "<p extend=\"$r[$n]\">!</p>"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$r[$n]\">!</p>"'
-            - 'after step 2 (typeMath): s shows'
-            - 'after step 2 (typeMath): no info at "<p extend=\"$r[$n]\">!</p>"'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$r[$n]\">!</p>"'
-            - 'after step 3 (reload): s shows'
-            - 'after step 3 (reload): no info at "<p extend=\"$r[$n]\">!</p>"'
-            - 'after step 3 (reload): unexpected error cells-uncopyable-type at "<p extend=\"$r[$n]\">!</p>"'
 ```
 
 ```yaml case
@@ -3942,17 +3922,6 @@ expect: { showsOf: [{ name: p1, shows: "a!" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p1, shows: "b!" }] } }
     - { do: reload, expect: { showsOf: [{ name: p1, shows: "b!" }] } }
-expectedFailures:
-    cells:
-        ref: "#3811"
-        reason: "an extend of a paragraph through an index is refused"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<p name=\"p1\" extend=\"$r[$n]\">!</p>"'
-            - 'after step 1 (click): p1 shows'
-            - 'after step 1 (click): unexpected error cells-uncopyable-type at "<p name=\"p1\" extend=\"$r[$n]\">!</p>"'
-            - 'after step 2 (reload): p1 shows'
-            - 'after step 2 (reload): unexpected error cells-uncopyable-type at "<p name=\"p1\" extend=\"$r[$n]\">!</p>"'
 ```
 
 ```yaml case
@@ -4410,30 +4379,12 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "3|3|3" }] } }
 expectedFailures:
     cells:
-        ref: "#3811"
-        reason: "an extend of the iteration an input picks isn't made"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that the index may name nothing is said at compile, from the load on, not only while it names none"
         fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'after the load: unexpected error cells-path-too-deep at "$t.p1.n1"'
-            - 'after the load: unexpected error cells-path-too-deep at "$t.s.p2.n1"'
-            - 'after the load: unexpected error cells-path-too-deep at "$t.g.p2.h.n1"'
-            - 'after step 1 (typeMath): q shows'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.p1.n1"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.s.p2.n1"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2.h.n1"'
-            - 'after step 2 (typeMath): q shows'
-            - 'after step 2 (typeMath): no info at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.p1.n1"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.s.p2.n1"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2.h.n1"'
-            - 'after step 3 (typeMath): q shows'
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.p1.n1"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.s.p2.n1"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2.h.n1"'
+            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[$n]\" name=\"t\"/>"'
 ```
 
 ```yaml case
@@ -4459,38 +4410,12 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: d, shows: "values: 1 2 3 values: 1 2 3 values: 1 2 3 values: 1 2 3" }, { name: a, shows: "2|3|3|1" }] } }
 expectedFailures:
     cells:
-        ref: "#3811"
-        reason: "an extend of the iteration an input picks isn't made"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that the index may name nothing is said at compile, from the load on, not only while it names none"
         fails:
-            - 'after the load: d shows'
-            - 'after the load: a shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'after the load: unexpected error cells-path-too-deep at "$t.g.n2"'
-            - 'after the load: unexpected error cells-path-too-deep at "$t.g.n3"'
-            - 'after the load: unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
-            - 'after the load: unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
-            - 'after step 1 (typeMath): d shows'
-            - 'after step 1 (typeMath): a shows'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.n2"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.n3"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
-            - 'after step 2 (typeMath): d shows'
-            - 'after step 2 (typeMath): a shows'
-            - 'after step 2 (typeMath): no info at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.n2"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.n3"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
-            - 'after step 3 (typeMath): d shows'
-            - 'after step 3 (typeMath): a shows'
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.n2"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.n3"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
+            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[$n]\" name=\"t\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[$n]\" name=\"t\"/>"'
 ```
 
 ```yaml case
