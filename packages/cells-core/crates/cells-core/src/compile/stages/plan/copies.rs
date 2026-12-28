@@ -201,6 +201,9 @@ impl<'a> Planning<'a> {
                 Some(crate::components::TextKind::Coords(..))
             )
             && plan.node != NodeId::NONE
+            // Not of the case a copy holds (COPIES-1.1): its `$cc` written
+            // again would name the conditional, which follows its case.
+            && !matches!(plan.steps.last(), Some(Step::Iface(cid, _)) if self.rd.choice(*cid).follow_held)
             && (plan.entries.is_empty()
                 && (plan
                     .prop

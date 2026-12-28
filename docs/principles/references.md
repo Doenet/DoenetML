@@ -7218,16 +7218,6 @@ steps:
     - { do: drag, name: P, to: [7, 8], expect: { showsOf: [{ name: p1, shows: "(7, 8)" }, { name: p3, shows: "(7, 8)" }, { name: p5, shows: "(3, 4)" }, { name: p7, shows: "(7, 8)" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p1, shows: "(5, 6)" }, { name: p3, shows: "(5, 6)" }, { name: p5, shows: "(3, 4)" }, { name: p7, shows: "(5, 6)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p1, shows: "(5, 6)" }, { name: p3, shows: "(5, 6)" }, { name: p5, shows: "(3, 4)" }, { name: p7, shows: "(5, 6)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4957"
-        reason: "a point from a conditional, by extend or by copy, is a blank, with an info at the reference"
-        fails:
-            - 'after step 1 (setBoolean): p5 shows'
-            - 'after step 2 (drag): p5 shows'
-            - 'after step 4 (drag): p5 shows'
-            - 'after step 5 (setBoolean): p5 shows'
-            - 'after step 6 (reload): p5 shows'
 ```
 
 ```yaml case

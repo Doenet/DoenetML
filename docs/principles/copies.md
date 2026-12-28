@@ -1738,13 +1738,6 @@ expect: { shows: "[true] (5, 6) (5, 6)" }
 steps:
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] (7, 8) (5, 6)" } }
     - { do: reload, expect: { shows: "[false] (7, 8) (5, 6)" } }
-expectedFailures:
-    cells:
-        ref: "#4957"
-        reason: "a point copied from a conditional is missing, with an info, though the case shown holds a tuple"
-        fails:
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case
@@ -5699,16 +5692,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: &e { showsOf: [{ name: p, shows: "＿|＿" }, { name: q, shows: "(3,4)" }], references: [{ ref: $m, value: "(7,8)" }], diagnostics: *d } }
     - { do: reload, expect: *e }
 expectedFailures:
-    cells:
-        ref: "#4957"
-        reason: "a point copied with state from a conditional follows the case shown, with no info"
-        fails:
-            - 'after the load: no info at "<point copyWithState=\"$cc\"/>"'
-            - 'after step 1 (typeMath): no info at "<point copyWithState=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): p shows "＿|( 3, 4 )", expected "＿|＿"'
-            - 'after step 2 (setBoolean): no info at "<point copyWithState=\"$cc\"/>"'
-            - 'after step 3 (reload): p shows "＿|( 3, 4 )", expected "＿|＿"'
-            - 'after step 3 (reload): no info at "<point copyWithState=\"$cc\"/>"'
     js:
         ref: "#3235"
         reason: "a missing point's text is that of an empty point, (0, 0)"

@@ -2783,6 +2783,7 @@ impl Outlining<'_> {
             .expect("an element with no name is no duplicate");
         self.outlined_mut(t).elems[x.index()].copy = copy;
         self.work.to_plan.push((t, x));
+        self.warn_case_of_no_pair(t, e, cid, &path, m);
         let held = self.hold_case(t, x, of).ok_or_else(|| {
             Error::Unsupported(
                 "a copy of what a case holds, from where its path cannot name the <conditionalContent>"
@@ -2800,6 +2801,56 @@ impl Outlining<'_> {
         el.copy = CopyKind::Extend;
         el.extend = Some(q);
         Ok(Some(q))
+    }
+
+    /// An info at a point or a vector `e` copied from what each case of
+    /// conditional `cid` holds under `path`, where a case holds a math
+    /// that is no pair: when that case is the one shown as it is made, it
+    /// is missing, and stays so (COPIES-1.1, REFERENCES-2.2). Said where
+    /// the copy is written whatever is shown, as an index that may name
+    /// nothing is (#3949).
+    fn warn_case_of_no_pair(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        cid: ChoiceId,
+        path: &[NameId],
+        m: NodeId,
+    ) {
+        let el = &self.outlined(t).elems[e.index()];
+        let (node, ty) = (el.node, el.component_type);
+        if node == NodeId::NONE
+            || !matches!(
+                ty.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+        {
+            return;
+        }
+        let rd = self.rd();
+        let no_pair = rd
+            .choice(cid)
+            .branches
+            .iter()
+            .position(|&b| match rd.iface_hit(b, path) {
+                NameHit::One(x) => {
+                    matches!(
+                        rd.elem(b, x).component_type.def().extend_value,
+                        Some(crate::components::ExtendValue::Expr(_))
+                    ) && rd.held_entries(&self.ar, b, x) != Some(2)
+                }
+                _ => false,
+            });
+        let Some(k) = no_pair else {
+            return;
+        };
+        let written = self.dast.macro_written(m);
+        let message = format!(
+            "`${written}` names what a case holds, and case {} holds a math that is not written as a pair: a <{}> copied while it is shown has no coordinates, and is missing",
+            k + 1,
+            ty.tag()
+        );
+        self.ar.warn(node, "doenet-i0053", &message);
     }
 
     /// A `<group>` `e` made from the choice reference `p` names, of type
