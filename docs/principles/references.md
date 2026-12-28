@@ -1115,7 +1115,7 @@ pastes an input (COPIES-1.1): it is a new input where the copy is written, under
 | Written | Result |
 |---|---|
 | `<math><mathInput/></math><p>a</p>` | shows an error box, then `a`; an error at `<mathInput/>` (today `e0100`) |
-| `<tally><group><mathInput/> <math>4</math></group></tally>` | shows an error box, then `1`; an error at `<mathInput/>` |
+| `<tally><group><mathInput/> <math>4</math></group></tally>` | shows `1`, then an error box; an error at `<mathInput/>` |
 | `<shuffle><group><mathInput/> text</group></shuffle>` | shows `[] text` |
 | `<list type="math"><mathInput/> 3</list>` | shows `＿, 3`, then an error box; an error at `<mathInput/>` |
 | `<choiceInput inline><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>` | an error at `<textInput prefill="alpha"/>` |
@@ -1163,13 +1163,13 @@ expect:
 name: an input under a tag that reads its children is an error at any depth
 doenetML: <tally><group><mathInput/> <math>4</math></group></tally>
 expect:
-    shows: ⟦e0100⟧ 1
+    shows: 1 ⟦e0100⟧
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
 expectedFailures:
-    cells:
-        ref: "#4797"
-        reason: "the error box follows the <tally>, as DIAGNOSTICS-1.2 says"
+    js:
+        ref: "#2857"
+        reason: "the box is drawn before the tally's entries"
         fails:
             - "after the load: shows"
 ```
@@ -1252,7 +1252,7 @@ expect:
         - { name: p2, shows: "＿, ＿ ⟦e0100⟧" }
         - { name: p3, shows: "＿, a ⟦e0100⟧" }
         - { name: p4, shows: "＿, a ⟦e0100⟧" }
-        - { name: p5, shows: "[]b1a" }
+        - { name: p5, shows: "[]b, 1a" }
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
@@ -1263,15 +1263,11 @@ expectedFailures:
         ref: "#2857"
         reason: "the error box takes the item's place, with no `＿`"
         fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: p3 shows'
-            - 'after the load: p4 shows'
-    cells:
-        ref: "#3312"
-        reason: "commas separate p5's two items (LISTS-1.1), where the case expects none"
-        fails:
-            - 'after the load: p5 shows'
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
+            - "after the load: p5 shows"
 ```
 
 ### REFERENCES-1.4: a reference is linked in both directions
@@ -2745,7 +2741,7 @@ two directly, not an exception. A `<legend>` takes one `<label>` per item, and i
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when><when>$mi = y</when></award></answer><p>$a.creditAchieved</p>` | type `y` in `mi`, submit `a`: `[answer] 1` |
 | `<table name="t"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>` | shows `B 1 B` |
 | `<table name="t"><title>Old</title><tabular><row><cell>1</cell></row></tabular></table><table name="t2" extend="$t"><title>New</title></table><p>$t.title $t2.title</p>` | shows `Old 1 New 1 Old New` |
-| `<figure name="f"><caption>A</caption><caption>B</caption><p>x</p></figure><p>$f.caption</p>` | shows `B x B` |
+| `<figure name="f"><caption>A</caption><caption>B</caption><p>x</p></figure><p>$f.caption</p>` | shows `x Figure 1: B B` |
 | `<matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>` | shows the matrix `[[5, 6], [7, 8]]`, with a warning at the `<matrix>` (today `w0194`) |
 
 **Related.** REFERENCES-1.6, COPIES-1.10, COPIES-1.11.
@@ -2851,16 +2847,11 @@ expectedFailures:
 ```yaml case
 name: of two captions in a figure, the last is used
 doenetML: <figure name="f"><caption>A</caption><caption>B</caption><p>x</p></figure><p>$f.caption</p>
-expect: { shows: B x B }
+expect: { shows: "x Figure 1: B B" }
 expectedFailures:
     js:
         ref: "#3245"
         reason: "draws B, but `$f.caption` is A"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "the last caption, B, is the one drawn and `$f.caption`, but it is drawn after the content with its number (`Figure 1: B`), where the case expects it first and bare"
         fails:
             - "after the load: shows"
 ```
@@ -2891,6 +2882,10 @@ makes, why an extend can't change it, and what to write instead.
   a `<point>`, `<line>`, `<matrix>`, `<function>`, `<answer>`, `<m>`, …): children written inside
   its extend are an error, which suggests a new tag holding the reference (`<math>$m+1</math>`) or a
   `copy`.
+- **A starting value on an extend of an input is ignored**, with a warning at the attribute: the
+  extend holds what its source holds. Starting values are `prefill`, `prefillLatex` and
+  `bindValueTo`, a `<slider>`'s `initialValue` and a `<choiceInput>`'s `preselectChoice`. An input
+  that starts from a value of its own is a `copy`.
 - **A container presents what it holds** (a `<section>`, `<p>`, `<graph>`, `<group>`, `<module>`,
   a `<tabular>` and its `<row>`, `<feedback>`, `<hint>`, …): its extend shows the same content again,
   still linked, and may add to it (REFERENCES-1.6); a `<title>` written inside replaces the title.
@@ -2934,6 +2929,7 @@ in every branch.
 | `<tabular><row name="r"><cell>1</cell></row><row extend="$r"><cell>2</cell></row></tabular>` | shows `1 1 2` |
 | `<p><sequence name="s" from="1" to="3"/></p><p><sequence extend="$s">7</sequence></p>` | shows `1, 2, 3`, then an error box; an error at the extend |
 | `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>` | shows `I like apple.`, then an error box; an error at the extend (today `e0060`) |
+| `<mathInput name="o" prefill="3"/><mathInput name="e" extend="$o" prefill="4"/>` | shows `[3] [3]`, a warning at `prefill="4"`. Type `8` in `e`: `[8] [8]` |
 | `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci"><choice>c</choice></choiceInput>` | shows `[]`, then an error box; an error at the extend (today `e0058`) |
 | `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" shuffleOrder/>` | shows `[]`, then an error box; an error at the extend (today `e0059`) |
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" weight="2"/>` | shows `[answer]`, then an error box; an error at the extend (today `e0083`) |
@@ -2958,7 +2954,9 @@ on a `<list>`'s extend is no error), #2701 (the JavaScript core: rows written in
 `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its source's), #4132 (the
 JavaScript core: an extended solution or collapsible section shares its source's `open`), #4133 (the
 cells core: an extended hint or solution shares it), #4517 (the cells core refuses an extend of a
-`<matrixInput>`), #4518 (and takes text inside the extend of a slider).
+`<matrixInput>`), #4518 (and takes text inside the extend of a slider), #4827 (the JavaScript core
+takes a slider's and a choice input's starting value written on an extend; neither core warns),
+#2825 (the JavaScript core: no error box in a case that isn't shown).
 
 **Cases.**
 
@@ -4013,29 +4011,50 @@ expectedFailures:
 ```
 
 ```yaml case
-name: content written in an extend in a case not shown is an error at load, and its box shows once the case does, through a reload
+name: content written in an extend in a case not shown is an error at load, its box at the case's place from the start, through a reload
 doenetML: |
     <booleanInput name="b"/><setup><line name="l" through="(0,0) (1,2)"/><math name="s">x</math></setup>
     <conditionalContent><case condition="$b"><number extend="$l.slope">5</number>|<math extend="$s">+1</math></case></conditionalContent>
 expect:
+    shows: "[false] ⟦⟧ ⟦⟧"
     diagnostics: &d
         - { level: error, marks: '<number extend="$l.slope">5</number>', quotes: [$l.slope] }
         - { level: error, marks: '<math extend="$s">+1</math>', quotes: [$s] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] ⟦⟧|⟦⟧", diagnostics: *d } }
     - { do: reload, expect: { shows: "[true] ⟦⟧|⟦⟧", diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box in the case that isn't shown"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
-name: a label alone in an extend of a number, in a case not shown, is an error at load, and its box shows once the case does
+name: a label alone in an extend of a number, in a case not shown, is an error at load, its box at the case's place from the start
 doenetML: |
     <booleanInput name="b"/><setup><number name="n">2</number></setup>
     <conditionalContent><case condition="$b"><number extend="$n"><label>L</label></number></case></conditionalContent>
 expect:
+    shows: "[false] ⟦⟧"
     diagnostics: &d
         - { level: error, marks: '<number extend="$n"><label>L</label></number>', quotes: [$n, <label>] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] ⟦⟧", diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box in the case that isn't shown"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#5037"
+        reason: "no error, and the extend shows its source"
+        fails:
+            - "after the load: shows"
+            - 'no error at "<number extend=\"$n\"><label>L</label></number>" quoting ["$n","<label>"]'
+            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -4076,6 +4095,75 @@ expect: &a
     diagnostics: &d [{ level: info, marks: 'styleNumber="2"' }]
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1.23|(1, 2)|2|1" }, { name: q, shows: "1.2" }], diagnostics: *d } }
+```
+
+```yaml case
+name: a starting value on an extend of an input is ignored, with a warning, and the two stay one input
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <mathInput name="o" prefill="3"/><mathInput name="e" extend="$o" prefill="4"/>
+    <textInput name="t" prefill="a"/><textInput name="u" extend="$t" prefill="b"/>
+    <booleanInput name="b"/><booleanInput name="d" extend="$b" prefill="true"/>
+    <math name="m">9</math><mathInput name="f" extend="$o" bindValueTo="$m"/>
+expect:
+    shows: "[3] [3] [a] [a] [false] [false] 9 [3]"
+    diagnostics: &d
+        - { level: warning, marks: prefill="4" }
+        - { level: warning, marks: prefill="b" }
+        - { level: warning, marks: prefill="true" }
+        - { level: warning, marks: bindValueTo="$m" }
+steps:
+    - { do: typeMath, name: e, value: "8", expect: { shows: "[8] [8] [a] [a] [false] [false] 9 [8]", diagnostics: *d } }
+    - { do: typeText, name: u, value: c, expect: { shows: "[8] [8] [c] [c] [false] [false] 9 [8]", diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4827"
+        reason: "a starting value on an extend of these inputs is ignored, but with no warning"
+        fails:
+            - 'no warning at "prefill=\"4\""'
+            - 'no warning at "prefill=\"b\""'
+            - 'no warning at "prefill=\"true\""'
+            - 'no warning at "bindValueTo=\"$m\""'
+    cells:
+        ref: "#4827"
+        reason: "a starting value on an extend is ignored with no warning"
+        fails:
+            - 'no warning at "prefill=\"4\""'
+            - 'no warning at "prefill=\"b\""'
+            - 'no warning at "prefill=\"true\""'
+            - 'no warning at "bindValueTo=\"$m\""'
+```
+
+```yaml case
+name: a starting value on an extend of a slider or a choice input is ignored, with a warning
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <slider name="s" from="1" to="5" initialValue="3"/><slider name="t" extend="$s" initialValue="4"/>
+    <choiceInput name="ci" preselectChoice="1"><choice>a</choice><choice>b</choice></choiceInput><choiceInput name="di" extend="$ci" preselectChoice="2"/>
+    <p name="p">$s $t|$ci $di</p>
+expect:
+    showsOf: [{ name: p, shows: "3 3|a a" }]
+    diagnostics: &d
+        - { level: warning, marks: initialValue="4" }
+        - { level: warning, marks: preselectChoice="2" }
+steps:
+    - { do: slide, name: t, to: 5, expect: { showsOf: [{ name: p, shows: "5 5|a a" }], diagnostics: *d } }
+    - { do: choose, name: di, index: 2, expect: { showsOf: [{ name: p, shows: "5 5|b b" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4827"
+        reason: "a starting value on an extend is taken, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'no warning at "initialValue=\"4\""'
+            - 'no warning at "preselectChoice=\"2\""'
+            - "after step 1 (slide): p shows"
+    cells:
+        ref: "#4827"
+        reason: "a starting value on an extend is ignored with no warning"
+        fails:
+            - 'no warning at "initialValue=\"4\""'
+            - 'no warning at "preselectChoice=\"2\""'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -4634,13 +4722,13 @@ value), #2646 (a composite holding a reference whose type the DoenetML doesn't d
 judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
 integer), #4511 (the cells core refuses a math from a function, and a math or a text from an `<m>`),
 #4520 (and refuses a number copied from a text),
-#4522 (the JavaScript core makes a number from a list of one entry),
-#4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's categories shows a
-tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>` with no `<else>`),
-#4654 (the cells core refuses an atom or an ion in a `<math>`, and a `<math>` made from one),
-#5108 (the JavaScript core makes a polygon from a rectangle, a triangle or a regular
-polygon with no vertices, and a warning), #5109 (the cells core refuses a polygon made
-from a rectangle or a triangle).
+#4522 (the JavaScript core makes a number from a list of one entry), #4425 (the cells core: a
+`<text>` made from an entry of a `<sort>` or of a tally's categories shows a tag name), #4457 (the
+cells core refuses a tag made from a `<conditionalContent>` with no `<else>`), #4654 (the cells core
+refuses an atom or an ion in a `<math>`, and a `<math>` made from one), #5108 (the JavaScript core
+makes a polygon from a rectangle, a triangle or a regular polygon with no vertices, and a warning),
+#5109 (the cells core refuses a polygon made from a rectangle or a triangle), #2825 (the JavaScript
+core: no error box in a case that isn't shown).
 
 **Cases.**
 
@@ -4708,8 +4796,8 @@ doenetML: <group name="g"><math>1</math><math>x</math></group><p><list name="l" 
 expect: { shows: "1 x 1 x 1" }
 expectedFailures:
     cells:
-        ref: "#4057"
-        reason: "parked: a group of several kept as one item conflicts with ADR 0041 decision 1 (a group's sequence is its children), put to the maintainer"
+        ref: "#5160"
+        reason: "a group of several is its children, not one item"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$g\"/>"'
@@ -5387,7 +5475,7 @@ doenetML: |
     </setup>
     <p name="q"><group extend="$r1"/>|<group copy="$r1"/>|<group copyWithState="$r1"/>|<group extend="$r2"/>|<group copy="$r3"/>|<group copyWithState="$r4"/>|<group extend="$r5"/>|<group extend="$r6"/>|<group copy="$r6"/>|<group copyWithState="$r6"/>|<group copy="$r7"/>|<group copyWithState="$r8"/>|<group extend="$r9"/>|<group copy="$r10"/>|<group copyWithState="$r11"/>|<group extend="$r12"/>|<group extend="$sec.r"/>|<group extend="$outer[1].r"/>|<group extend="$s[1].r"/>|<conditionalContent><case condition="$b"><group copy="$r2"/></case></conditionalContent>|after</p>
 expect:
-    showsOf: &s1 [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+    showsOf: &s1 [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
     diagnostics: &d1
         - { level: info, marks: '<select name="r4" numToSelect="$n"><option><math>1</math></option><option><math>2</math></option></select>' }
         - { level: error, marks: <group extend="$r1"/>, quotes: [$r1, <group>], code: doenet-e0065 }
@@ -5422,11 +5510,11 @@ steps:
           showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
           diagnostics: *d1
 expectedFailures:
-    cells:
-        ref: "#4795"
-        reason: "a group in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says"
+    js:
+        ref: "#2825"
+        reason: "no error box in the case that isn't shown"
         fails:
-            - 'after the load: q shows'
+            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -5449,7 +5537,7 @@ doenetML: |
     <p name="q"><group extend="$m1"/>|<group copy="$m2"/>|<group copyWithState="$m3"/>|<group extend="$m4"/>|<group copy="$m5"/>|<group copyWithState="$m6"/>|<group extend="$m7"/>|<group extend="$m8"/>|<group copy="$m9"/>|<group copyWithState="$m10"/>|<group extend="$m11"/>|<group extend="$m1"><text>more</text></group>|<group extend="$sec.m"/>|<group extend="$h.m"/>|<group extend="$r[1].m"/>|<group extend="$s.m"/>|<group extend="$r[1].v"/>|<group extend="$r2[1].v"/>|<group extend="$r3[1].v"/>|<group extend="$r4[1].v"/>|<conditionalContent><case condition="$b"><group extend="$m1"/></case></conditionalContent>|after</p>
     <repeat name="r5" for="1 2" valueName="v"><p><group extend="$v"/></p></repeat>
 expect:
-    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
     diagnostics: &d2
         - { level: error, marks: '<group extend="$m1"/>', quotes: ['$m1', '<group>'] }
         - { level: error, marks: '<group copy="$m2"/>', quotes: ['$m2', '<group>'] }
@@ -5476,7 +5564,7 @@ expect:
 steps:
     - do: reload
       expect:
-          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
           diagnostics: *d2
     - do: setBoolean
       name: b
@@ -5492,12 +5580,12 @@ steps:
       doenetML: <math name="m">x+1</math><repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><p name="p"><group>$m</group> <math extend="$m"/> <group>$r[2].v</group> <math extend="$r[2].v"/></p>
       expect: { showsOf: [{ name: p, shows: "x + 1 x + 1 2 2" }] }
 expectedFailures:
-    cells:
-        ref: "#4795"
-        reason: "a group in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says"
+    js:
+        ref: "#2825"
+        reason: "no error box in the case that isn't shown"
         fails:
-            - 'after the load: q shows'
-            - 'after step 1 (reload): q shows'
+            - "after the load: q shows"
+            - "after step 1 (reload): q shows"
 ```
 
 ```yaml case
@@ -5566,7 +5654,7 @@ doenetML: |
     <p name="q"><group extend="$sfs"/>|<group copy="$sl"/>|<group extend="$srn"/>|<group copyWithState="$san"/>|<group extend="$t"/>|<group extend="$sfs2[2]"/>|<group extend="$spn"/>|<group extend="$spn2[2]"/>|<group extend="$sap2[2]"/>|<conditionalContent><case condition="$b"><group extend="$sfs"/></case></conditionalContent>|after</p>
     <p name="ok"><group>$sfs</group>|<group>$sl</group></p>
 expect:
-    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }, { name: ok, shows: "3|c" }]
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }, { name: ok, shows: "3|c" }]
     diagnostics: &c1
         - { level: error, marks: '<group extend="$sfs"/>', quotes: ['$sfs', '<group>'] }
         - { level: error, marks: '<group copy="$sl"/>', quotes: ['$sl', '<group>'] }
@@ -5579,7 +5667,7 @@ expect:
         - { level: error, marks: '<group extend="$sap2[2]"/>', quotes: ['$sap2[2]', '<group>'] }
         - { level: error, marks: '<group extend="$sfs"/>', quotes: ['$sfs', '<group>'] }
 steps:
-    - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }], diagnostics: *c1 } }
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c1 } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c1 } }
 expectedFailures:
     js:
@@ -5587,23 +5675,11 @@ expectedFailures:
         reason: "a group made from one pick of a chooser that picks several (a <selectFromSequence>, a <selectPrimeNumbers>, a <samplePrimeNumbers>) is no error: it shows the pick"
         fails:
             - "after the load: q shows"
-            - 'after the load: no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
-            - 'after the load: no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
-            - 'after the load: no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
+            - 'no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
             - "after step 1 (reload): q shows"
-            - 'after step 1 (reload): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
-            - 'after step 1 (reload): no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
-            - 'after step 1 (reload): no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
             - "after step 2 (setBoolean): q shows"
-            - 'after step 2 (setBoolean): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
-            - 'after step 2 (setBoolean): no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
-            - 'after step 2 (setBoolean): no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
-    cells:
-        ref: "#4795"
-        reason: "a group in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says"
-        fails:
-            - "after the load: q shows"
-            - "after step 1 (reload): q shows"
 ```
 
 ```yaml case
@@ -5621,7 +5697,7 @@ doenetML: |
     </setup>
     <p name="q"><group extend="$m.value"/>|<group extend="$P.x"/>|<group extend="$P.xs[1]"/>|<group extend="$poly.vertices[1]"/>|<group extend="$ti.value"/>|<group copy="$ml[1]"/>|<group extend="$pl[1]"/>|<group copyWithState="$ml[$n]"/>|<group extend="$seq[1]"/>|<group extend="$sec.ml2[1]"/>|<group extend="$sec.m2.value"/>|<group extend="$r[1].mr.value"/>|<group extend="$c[2]"/>|<group extend="$s[2]"/>|<group extend="$sh[2]"/>|<group extend="$sp[1]"/>|<group extend="$shp[1]"/>|<group extend="$P.xs"/>|<group copy="$poly.vertices"/>|<conditionalContent><case condition="$b"><group extend="$m.value"/></case></conditionalContent>|after</p>
 expect:
-    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
     diagnostics: &d3
         - { level: error, marks: '<group extend="$m.value"/>', quotes: ['$m.value', '<group>'] }
         - { level: error, marks: '<group extend="$P.x"/>', quotes: ['$P.x', '<group>'] }
@@ -5646,7 +5722,7 @@ expect:
 steps:
     - do: reload
       expect:
-          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
           diagnostics: *d3
     - do: setBoolean
       name: b
@@ -5668,12 +5744,16 @@ steps:
       expect:
           showsOf: [{ name: p1, shows: "x + 1 x + 1" }, { name: p2, shows: "a a" }, { name: p3, shows: "1, 2 1, 2" }, { name: p4, shows: "( 0, 0 ), ( 1, 0 ), ( 0, 1 )" }]
 expectedFailures:
-    cells:
-        ref: "#4795, #4444, #4731"
-        reason: "a group in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says; a math copied with state from a list entry, and a list copied from the vertices of a polygon, are refused (cells-unsupported)"
+    js:
+        ref: "#2825"
+        reason: "no error box in the case that isn't shown"
         fails:
-            - 'after the load: q shows'
-            - 'after step 1 (reload): q shows'
+            - "after the load: q shows"
+            - "after step 1 (reload): q shows"
+    cells:
+        ref: "#4444, #4731"
+        reason: "a math copied with state from a list entry, and a list copied from the vertices of a polygon, are refused (cells-unsupported)"
+        fails:
             - 'after step 4 (load): p4 shows'
             - 'after step 4 (load): unexpected error cells-unsupported at "<list copy=\"$poly.vertices\"/>"'
 ```
@@ -5794,7 +5874,7 @@ doenetML: |
     </setup>
     <p name="q"><math extend="$r1[1]"/>|<math extend="$r2[1]"/>|<math extend="$r3[1]"/>|<math extend="$r4[1]"/>|<math extend="$r5[1]"/>|<math extend="$r6[1]"/>|<math extend="$r7[1]"/>|<math extend="$cc"/>|<math extend="$g"/>|<conditionalContent><case condition="$b"><repeat name="r8" for="1"><list>$ml2</list></repeat><math extend="$r8[1]"/></case></conditionalContent>|after</p>
 expect:
-    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
     diagnostics: &c1
         - { level: error, marks: '<math extend="$r1[1]"/>', quotes: ['$r1[1]', <math>] }
         - { level: error, marks: '<math extend="$r2[1]"/>', quotes: ['$r2[1]', <math>] }
@@ -5807,8 +5887,8 @@ expect:
         - { level: error, marks: <math extend="$g"/>, quotes: [$g, <math>] }
         - { level: error, marks: '<math extend="$r8[1]"/>', quotes: ['$r8[1]', <math>] }
 steps:
-    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }], diagnostics: *c1 } }
-    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }], diagnostics: *c1 } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c1 } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c1 } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|1, 2⟦⟧|after" }], diagnostics: *c1 } }
     - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|1, 2⟦⟧|after" }], diagnostics: *c1 } }
 expectedFailures:
@@ -5817,82 +5897,23 @@ expectedFailures:
         reason: "a math made from an iteration, a case or a group holding a list of one entry is that entry, with no error; one whose count an input decides is a warning (e0064) and a blank while it holds other than one, and the entry while it holds one"
         fails:
             - 'after the load: q shows'
-            - 'after the load: no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
-            - 'after the load: no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
-            - 'after the load: no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
-            - 'after the load: no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
-            - 'after the load: no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
-            - 'after the load: no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
-            - 'after the load: no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
-            - 'after the load: no error at "<math extend=\"$cc\"/>" quoting ["$cc","<math>"]'
-            - 'after the load: no error at "<math extend=\"$g\"/>" quoting ["$g","<math>"]'
-            - 'after the load: unexpected warning doenet-e0064 at "<math extend=\"$r4[1]\"/>"'
-            - 'after the load: unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
-            - 'after the load: unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
-            - 'after the load: unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
+            - 'no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
+            - 'no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
+            - 'no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
+            - 'no error at "<math extend=\"$cc\"/>" quoting ["$cc","<math>"]'
+            - 'no error at "<math extend=\"$g\"/>" quoting ["$g","<math>"]'
+            - 'unexpected warning doenet-e0064 at "<math extend=\"$r4[1]\"/>"'
+            - 'unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
+            - 'unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
+            - 'unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
             - 'after step 1 (typeMath): q shows'
-            - 'after step 1 (typeMath): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
-            - 'after step 1 (typeMath): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
-            - 'after step 1 (typeMath): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
-            - 'after step 1 (typeMath): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
-            - 'after step 1 (typeMath): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
-            - 'after step 1 (typeMath): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
-            - 'after step 1 (typeMath): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
-            - 'after step 1 (typeMath): no error at "<math extend=\"$cc\"/>" quoting ["$cc","<math>"]'
-            - 'after step 1 (typeMath): no error at "<math extend=\"$g\"/>" quoting ["$g","<math>"]'
-            - 'after step 1 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$r4[1]\"/>"'
-            - 'after step 1 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
-            - 'after step 1 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
-            - 'after step 1 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
             - 'after step 2 (typeMath): q shows'
-            - 'after step 2 (typeMath): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
-            - 'after step 2 (typeMath): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
-            - 'after step 2 (typeMath): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
-            - 'after step 2 (typeMath): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
-            - 'after step 2 (typeMath): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
-            - 'after step 2 (typeMath): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
-            - 'after step 2 (typeMath): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
-            - 'after step 2 (typeMath): no error at "<math extend=\"$cc\"/>" quoting ["$cc","<math>"]'
-            - 'after step 2 (typeMath): no error at "<math extend=\"$g\"/>" quoting ["$g","<math>"]'
-            - 'after step 2 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$r4[1]\"/>"'
-            - 'after step 2 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
-            - 'after step 2 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
-            - 'after step 2 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
             - 'after step 3 (setBoolean): q shows'
-            - 'after step 3 (setBoolean): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
-            - 'after step 3 (setBoolean): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
-            - 'after step 3 (setBoolean): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
-            - 'after step 3 (setBoolean): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
-            - 'after step 3 (setBoolean): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
-            - 'after step 3 (setBoolean): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
-            - 'after step 3 (setBoolean): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
-            - 'after step 3 (setBoolean): no error at "<math extend=\"$cc\"/>" quoting ["$cc","<math>"]'
-            - 'after step 3 (setBoolean): no error at "<math extend=\"$g\"/>" quoting ["$g","<math>"]'
-            - 'after step 3 (setBoolean): unexpected warning doenet-e0064 at "<math extend=\"$r4[1]\"/>"'
-            - 'after step 3 (setBoolean): unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
-            - 'after step 3 (setBoolean): unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
             - 'after step 4 (reload): q shows'
-            - 'after step 4 (reload): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
-            - 'after step 4 (reload): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
-            - 'after step 4 (reload): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
-            - 'after step 4 (reload): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
-            - 'after step 4 (reload): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
-            - 'after step 4 (reload): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
-            - 'after step 4 (reload): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
-            - 'after step 4 (reload): no error at "<math extend=\"$cc\"/>" quoting ["$cc","<math>"]'
-            - 'after step 4 (reload): no error at "<math extend=\"$g\"/>" quoting ["$g","<math>"]'
-            - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$r4[1]\"/>"'
-            - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
-            - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
-            - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
-    cells:
-        ref: "#4795"
-        reason: "a math in error in a case not shown has its box from the load, as DIAGNOSTICS-1.2 says"
-        fails:
-            - 'after the load: q shows'
-            - 'after step 1 (typeMath): q shows'
-            - 'after step 2 (typeMath): q shows'
 ```
 
 ```yaml case
@@ -5983,7 +6004,7 @@ doenetML: |
     </setup>
     <p name="q"><repeat extend="$cc"/>|<repeat copy="$cc.r"/>|<repeat copyWithState="$cc2.r"/>|<repeat extend="$s.rs"/>|<repeat copy="$s2[2].rt"/>|<repeat extend="$outer[1].cc.ro"/>|<repeat extend="$outer[1].cc"/>|<repeat copyWithState="$sec2.ss.rq"/>|<repeat extend="$ru"/>|<repeat extend="$o2[1].inner[1].ri"/>|<repeat extend="$c1.r1"/>|<repeat extend="$s1.r1s"/>|<repeat extend="$sc.rc"/>|<repeat extend="$ck.rk"/>|<repeat extend="$h"/>|<repeat extend="$o5[1]"/>|<repeat extend="$cc.hidden"/>|<repeat extend="$s2[2].hidden"/>|<repeat extend="$cc.r.hidden"/>|<repeat extend="$sec4.ss2[2].rv"/>|<conditionalContent><case condition="$b"><repeat extend="$cc.r"/></case></conditionalContent>|after</p>
 expect:
-    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
     diagnostics: &c4
         - { level: error, marks: <repeat extend="$cc"/>, quotes: [$cc, <repeat>] }
         - { level: error, marks: <repeat copy="$cc.r"/>, quotes: [$cc.r, <repeat>] }
@@ -6010,17 +6031,17 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c4 } }
     - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c4 } }
 expectedFailures:
-    cells:
-        ref: "#3881, #4730, #4742, #4745"
-        reason: "an extend of a conditional, a copy of a section holding a select and a case made by copy are refused; each repeat is refused (cells-banned) by a message that quotes neither the reference nor the repeat"
+    js:
+        ref: "#2825"
+        reason: "no error box in the case that isn't shown"
         fails:
             - "after the load: q shows"
-            - 'after the load: no error at "<repeat extend=\"$s2[2].hidden\"/>" quoting ["$s2[2].hidden","<repeat>"]'
-            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$s2[2].hidden\"/>" quoting ["$s2[2].hidden","<repeat>"]'
-            - 'after step 2 (reload): no error at "<repeat extend=\"$s2[2].hidden\"/>" quoting ["$s2[2].hidden","<repeat>"]'
-            - 'after the load: unexpected error doenet-w0104 at "$s2[2].hidden"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$s2[2].hidden"'
-            - 'after step 2 (reload): unexpected error doenet-w0104 at "$s2[2].hidden"'
+    cells:
+        ref: "#4730"
+        reason: "the error of a repeat made from a name after a pick is at the reference, an unknown reference, and doesn't quote the repeat"
+        fails:
+            - 'no error at "<repeat extend=\"$s2[2].hidden\"/>" quoting ["$s2[2].hidden","<repeat>"]'
+            - 'unexpected error doenet-w0104 at "$s2[2].hidden"'
 ```
 
 ```yaml case

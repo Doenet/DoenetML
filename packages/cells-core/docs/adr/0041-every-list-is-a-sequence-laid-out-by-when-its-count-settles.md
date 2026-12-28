@@ -122,6 +122,11 @@ the same cells (a matrix's `rows` and `columns`). A scalar is a sequence
 of one, so "a list of one is a value" holds in both directions: `$m[1]` of
 `5` is `5`, and `<math>2 $one</math>` with a one-entry list is `2 * 7`.
 
+Amended 2026-12-28 (REPEATS-2.1, LISTS-2.5): a `<group>` of several is one
+item, not a sequence of its children, so `<repeat for="$g">` over it has one
+iteration, the group, and `<list extend="$g"/>` has one entry. The step below
+that iterates over a group's children is to change with it.
+
 There is no second kind of collection. A point's or tuple's coordinates, a
 matrix's rows, a list of points and a function's maxima (pairs of location
 and value) are sequences, and a sequence of sequences is how a

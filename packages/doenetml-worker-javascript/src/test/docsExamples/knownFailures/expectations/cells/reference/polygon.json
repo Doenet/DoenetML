@@ -4,11 +4,11 @@
         "reason": "no info for the blank to",
         "fails": ["after the load: no info at \"<repeatForSequence "]
     },
-    "reference/polygon.mdx#72767038ae": {
-        "ref": "#4120",
-        "reason": "reflecting a shape with allowReflection=\"false\" written can never act: an error at load; the page shows it as a click that does nothing",
+    "reference/polygon.mdx#482335b312": {
+        "ref": "#3949",
+        "reason": "the info at a refused click stays once the click is allowed, where the expectation has it go",
         "fails": [
-            "unexpected error cells-action-never-acts at \"<callAction target=\\\"$poly2\\\""
+            "unexpected info cells-action-refused at \"<callAction target=\\\"$poly2\\\""
         ]
     }
 }

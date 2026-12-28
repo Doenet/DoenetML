@@ -5784,7 +5784,7 @@ presented as one.
 **Related.** COPIES-2.2, REFERENCES-1.9, CHOICES-1.5.
 
 **Status.** Known violations: #2686 (missed through a copy of a section, or an index into what a
-case shows, `$cc[1].r`).
+case shows, `$cc[1].r`), #2825 (the JavaScript core: no error box in a case that isn't shown).
 
 **Cases.**
 
@@ -5816,7 +5816,7 @@ doenetML: |
     </setup>
     <p name="q"><repeat extend="$n"/>|<repeat extend="$r[1]"/>|<repeat copy="$h"/>|<select extend="$n"/>|<collect copy="$n"/>|<sort extend="$r"/>|<repeat copyWithState="$n.value"/>|<sequence extend="$n"/>|<selectFromSequence copy="$n"/>|<sequence extend="$sfs"/>|<sampleRandomNumbers name="e" extend="$srn"/>|<sampleRandomNumbers copy="$srn1"/>|<selectRandomNumbers extend="$sarn"/>|<conditionalContent><case condition="$b"><repeat extend="$n"/></case></conditionalContent>|$e|after</p>
 expect:
-    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||＿|after" }]
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿|after" }]
     diagnostics: &d5
         - { level: error, marks: <repeat extend="$n"/>, quotes: [$n, <repeat>] }
         - { level: error, marks: '<repeat extend="$r[1]"/>', quotes: ['$r[1]', <repeat>] }
@@ -5854,12 +5854,16 @@ steps:
       expect:
           showsOf: [{ name: q, shows: "1, 2|1|1, 2, 3|3 3" }]
 expectedFailures:
-    cells:
-        ref: "#4795, #3250"
-        reason: "a tag in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says; a copied collect has no numItems (doenet-e0106)"
+    js:
+        ref: "#2825"
+        reason: "no error box in the case that isn't shown"
         fails:
-            - 'after the load: q shows'
-            - 'after step 3 (load): q shows'
+            - "after the load: q shows"
+    cells:
+        ref: "#5176"
+        reason: "a `<selectRandomNumbers>` made from one has no numItems (e0106)"
+        fails:
+            - "after step 3 (load): q shows"
             - 'after step 3 (load): unexpected error doenet-e0106 at "$c.numItems"'
 ```
 

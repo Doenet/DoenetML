@@ -1052,8 +1052,8 @@ doenetML: '<group name="g"><text>a</text><text>b</text></group><repeat for="$g" 
 expect: { shows: "ab item: ab" }
 expectedFailures:
     cells:
-        ref: "#4057"
-        reason: "parked: a group of several kept as one item conflicts with ADR 0041 decision 1 (a group's sequence is its children), put to the maintainer"
+        ref: "#5160"
+        reason: "a group of several is its children, not one item"
         fails:
             - "after the load: shows"
 ```
@@ -1111,7 +1111,7 @@ doenetML: |
     <repeatForSequence from="1" to="2" valueName="v" name="Ps"><number>$v</number><point name="P">($v,0)</point></repeatForSequence>
     <p><repeat for="$Ps" valueName="w">$w.x</repeat></p>
 expect:
-    shows: "1 (1,0), 2 (2,0) ⟦⟧ ⟦⟧"
+    shows: "1 (1,0), 2 (2,0) ⟦⟧, ⟦⟧"
     diagnostics:
         - { level: error, marks: $w.x }
 expectedFailures:
@@ -1122,11 +1122,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$w.x"'
             - 'after the load: unexpected warning doenet-w0193 at "$w.x"'
-    cells:
-        ref: "#4791"
-        reason: "the cells core shows \"⟦⟧, ⟦⟧\", keeping the comma between iterations in error as LISTS-2.1 has it; the case expects the JavaScript core's #3303 behavior, no comma"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1349,6 +1344,20 @@ expectedFailures:
         reason: "a type written on a repeat doesn't convert: e0081 at the for of the empty list and the blank"
         fails:
             - 'after the load: unexpected error doenet-e0081 at "for=\"$e $nothing\""'
+```
+
+```yaml case
+name: a repeat of texts written with type math runs over maths
+principle: repeat.type
+doenetML: <setup><list name="tl" type="text">a b</list></setup><p><repeat type="math" for="$tl" valueName="v"><math>$v + 1</math></repeat></p>
+expect: { shows: "a + 1, b + 1", diagnostics: [] }
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "e0081 at the for"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$tl\""'
 ```
 
 ---

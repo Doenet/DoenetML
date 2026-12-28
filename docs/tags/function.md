@@ -756,7 +756,9 @@ expect:
 
 **Statement.** A `<function>` written in a `<piecewiseFunction>` is one of its pieces, defined on
 the function's `domain`: the piecewise function's value at a number is the value of the piece whose
-domain holds it, and in a graph it is drawn as one curve. What else a `<piecewiseFunction>` does is
+domain holds it, and in a graph it is drawn as one curve. In text it is drawn as its cases, a line for
+each piece. A piece with no formula, such as one made `through` points, has `＿` on its line, and the
+other pieces are drawn as they are. What else a `<piecewiseFunction>` does is
 not stated here.
 
 ```yaml case
@@ -775,6 +777,20 @@ expect:
         - { name: p, shows: "2 9" }
 ```
 
+```yaml case
+name: a piece with no formula is a blank on its line, and the other pieces are drawn
+doenetML: |
+    <setup><piecewiseFunction name="pf"><function domain="[0,1]">x+5</function><function through="(0,0) (1,1) (2,0)"/></piecewiseFunction></setup>
+    <p name="p">$pf</p><p name="q">$$pf(0.5) $$pf(2)</p>
+expect: { showsOf: [{ name: p, shows: "«a»x+5«b»＿«c»" }, { name: q, shows: "5.5 0" }] }
+expectedFailures:
+    cells:
+        ref: "#4828"
+        reason: "the whole function is drawn as a blank"
+        fails:
+            - "after the load: p shows"
+```
+
 ## Interpolation and extrema
 
 ### function.interpolated: with no formula, `through`, `minima` and `maxima` give points it passes through
@@ -785,7 +801,8 @@ passes through each point written, with a local minimum at each point of `minima
 maximum at each point of `maxima`. With one point of `minima` alone it is the parabola with its
 vertex there, `minima="(3,4)"` taking the values of `(x-3)^2+4`, and with one point of `maxima`
 alone the parabola opening down, `maxima="(-1,2)"` those of `-(x+1)^2+2`. What it is between the
-points otherwise is not stated.
+points otherwise is not stated. A third coordinate of a point in `through` is dropped, with a
+warning at the attribute.
 
 ```yaml case
 name: a parabola through one extremum, and a function through points and extrema
@@ -799,6 +816,27 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "8 4 1 2|5 0 4 2" }
+```
+
+```yaml case
+name: a third coordinate in through is dropped, with a warning
+principle: DIAGNOSTICS-2.1
+doenetML: <setup><function name="f" through="(1,2) (5,6,7) (3,0)"/></setup><p name="p">$$f(1) $$f(5) $$f(3)</p>
+expect:
+    showsOf: [{ name: p, shows: "2 6 0" }]
+    diagnostics: [{ level: warning, marks: 'through="(1,2) (5,6,7) (3,0)"' }]
+expectedFailures:
+    js:
+        ref: "#4803"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
+    cells:
+        ref: "#4803"
+        reason: "the point is left out, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
 ```
 
 ### function.extrema: `minima` and `maxima` are its local extrema, as points

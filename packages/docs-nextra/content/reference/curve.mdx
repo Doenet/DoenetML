@@ -211,7 +211,7 @@ and closing tags. The `flipFunction` attribute reflects the curve about the line
 </group>
 
 <p>Spline Tension of <m>C_1</m> = 
-  $_curve1.splineTension (default)</p>
+  $curve1.splineTension (default)</p>
 <p>
   <slider name="slider1" from="0" to="1" step="0.1" initialValue="0.8">
     <label>Spline Tension of <m>C_2</m></label>
@@ -223,7 +223,7 @@ and closing tags. The `flipFunction` attribute reflects the curve about the line
 
 <graph xMin="-6" xMax="6" yMin="-6" yMax="6">
   <shortDescription>A graph of two curves illustrating the effect of spline tension</shortDescription>
-  <curve 
+  <curve name="curve1"
     through="$through_points" 
     extrapolateForward
     extrapolateBackward 
@@ -232,7 +232,7 @@ and closing tags. The `flipFunction` attribute reflects the curve about the line
       <label><m>C_1</m></label>
   </curve>
 
-  <curve 
+  <curve name="curve2"
     through="$through_points" 
     splineTension="$slider1"
     extrapolateForward 
@@ -311,13 +311,13 @@ either vertically or horizontally.
     <point>(2.5,1)</point>
   </group>
 
-<p><m>C_1</m> <attr>splineForm</attr> = $_curve1.splineForm
+<p><m>C_1</m> <attr>splineForm</attr> = $curve1.splineForm
   (default)</p>
-<p><m>C_2</m> <attr>splineForm</attr> = $_curve2.splineForm</p>
+<p><m>C_2</m> <attr>splineForm</attr> = $curve2.splineForm</p>
 
 <graph xMin="-6" xMax="6" yMin="-6" yMax="6">
   <shortDescription>A graph of two curves illustrating the effect of spline form</shortDescription>
-  <curve 
+  <curve name="curve1"
     through="$through_points" 
     extrapolateForward
     extrapolateBackward 
@@ -326,7 +326,7 @@ either vertically or horizontally.
       <bezierControls alwaysVisible/>
   </curve>
 
-  <curve 
+  <curve name="curve2"
     through="$through_points" 
     splineForm="uniform"
     extrapolateForward 
