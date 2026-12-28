@@ -5,9 +5,9 @@ choices are the maintainer's, made 2026-12-28 in the core-API discussion:
 an element type describes meaning, not pixels; specialized widgets stay
 types of their own; a renderer does not see the author's component type.
 Decision 10 (styles are sent once and referenced by id), Decision 11 (a
-boolean is sent with the document's word for it) and Decision 12 (a math
-value is its LaTeX and its number, with no text form) are the
-maintainer's, 2026-12-28. The rest is proposed for the maintainer's
+boolean is sent with the document's word for it), Decision 12 (a math
+value is its LaTeX and its number, with no text form) and Decision 13 (a
+list item's layout is the renderer's) are the maintainer's, 2026-12-28. The rest is proposed for the maintainer's
 decision. It refines ADR 0120's
 Decision 3 ("the schema describes props by type and by context") and its
 2026-12-28 amendment, and supersedes ADR 0020's decision that a
@@ -377,6 +377,52 @@ This replaces `latex` and `renderMode` as loose properties, the
 `{ "math_object": ... }` encoding of the old Rust core, and the
 `numerical…` duplicates.
 
+### 13. A list item's layout is the renderer's
+
+Decided by the maintainer, 2026-12-28.
+
+A list item's number lines up with what leads the item: on its first line
+when that is text or a paragraph (which then loses its top margin), beside
+its top when it is a graph, a table or a side-by-side; a wrapper (a
+`<div>`, an `<answer>`, a `<sideBySide>`) passes the question to its own
+first child, and a hidden child is passed over. ADR 0084 (item 6) ported
+the current core's chain (`listItemChild.ts`) as roles each author type
+declares (`ListItemRole`) and functions the document reads
+(`document/list_items.rs`), and the view sends the results as CSS words:
+`firstChildListItemAlignment` on a list item or a section,
+`renderInlineForListItem` and `listItemInlineAlignment` on the child that
+leads it (on about 24 element types), and `isListItem` and
+`firstVisibleChildAdjustedForListItem` on a section.
+
+1. **The layout is not sent.** Where an item's number sits beside a graph
+   is visual layout, not meaning (Decision 2): PreTeXt and print lay out
+   their own lists, and a screen reader has no use for it. The properties
+   above leave the elements.
+2. **The renderer's rule is short, because the tree is already in the
+   vocabulary.** The chain is long in the core because it runs over the
+   author's components: hundreds of tags, groups, repeats and gates to look
+   through, hidden children to pass over. The tree has done that: a hidden
+   element is not in it (`view/tree.rs`, `hidden_by_hide`), what stands as
+   its children is flattened or an `inline`, and every element is of a
+   vocabulary type. A visual renderer's rule is a table over types: take
+   the item's first child; for a `block`, an `answer`, a `sideBySide` or an
+   `inline`, take its first child in turn; text and the types drawn as text
+   (`paragraph`, `text`, `math`, `boolean`, ...) put the number on the first
+   line, every other type beside the top. The table is the renderer's to
+   keep; this ADR does not fix it.
+3. **It follows `hide` with no rule of its own.** A child that hides or
+   shows changes its parent's `children`, and the renderer lays the item
+   out again.
+4. **What the rule needs is in the tree.** Where the lead turns on
+   something other than type and order (a `choiceInput` written inline
+   does not lead an item; a section shown as an item of a list), that is a
+   property of the element's meaning, written into its type's struct
+   (`inline` on a `choiceInput`), never a list-item property. Each family's
+   migration checks its cases.
+
+The roles and functions of `document/list_items.rs` stop being part of the
+API. They may stay in the core for an exporter that wants them.
+
 ## Considered options
 
 - **Keep the author's tags, and type each component's properties.** One
@@ -413,6 +459,12 @@ This replaces `latex` and `renderMode` as loose properties, the
 - **A boolean as its word only**, a `text`. A renderer could not tell it
   is a boolean, to draw a mark or give an accessible state. Rejected by
   Decision 2.
+- **The core decides a list item's layout and sends it as meaning**
+  (`marker: "firstLine" | "top"` on the item, `leadsListItem` on its
+  lead). No logic in a renderer, and the chain stays tested in one place,
+  but it is visual layout in the elements, on about 24 types. Rejected by
+  the maintainer: over the vocabulary's types the renderer's rule is a few
+  lines.
 - **Send the component type beside the vocabulary type**, for renderers
   that want it. Rejected by Decision 4: a renderer that branches on the
   author's component ties itself to the author's language again, which is
@@ -457,7 +509,9 @@ working.
    onto them and return the structs, and move the prototype's renderers
    for the family onto them in the same PR. The leaks the inventory lists
    go with their family: `componentType`, the renderer switches, the
-   `numerical…` duplicates, `labelHasLatex`, `selectedStyle`.
+   `numerical…` duplicates, `labelHasLatex`, `selectedStyle`, the
+   list-item properties (Decision 13, with the family's renderers laying
+   out a list item by the rule).
 3. **The prototype's registry.** With every family moved, the prototype
    maps the vocabulary's 73 types to renderers, and its table of author
    tags is removed.
@@ -473,6 +527,3 @@ working.
 
 1. **The list and the names** in Decision 9: which merges hold (whether
    `segment` and `ray` stay apart from `line`), and the names themselves.
-2. **List-item layout** (`listItemInlineAlignment`,
-   `renderInlineForListItem`): whether "this block leads a list item" is a
-   property of meaning the core decides, or the renderer's own layout.
