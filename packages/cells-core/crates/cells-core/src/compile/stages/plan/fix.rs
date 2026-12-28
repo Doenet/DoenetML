@@ -525,6 +525,9 @@ impl<'a> Planning<'a> {
             // A copy (`copy="$P"`) takes what its source writes, nothing
             // from where the source sits (INHERITANCE-1.7): a point fixed
             // only by its graph gives a copy that drags.
+            // A copy of a prop is a new value, with no flag from its holder:
+            // only where it sits fixes it (#4994).
+            Some(p) if unlinked && self.names_a_prop(p) => None,
             Some(p) if unlinked => match self.written_flag(t, p, name)? {
                 Some(written) => written,
                 // What a tag generates is a value written in the copy's
@@ -543,7 +546,7 @@ impl<'a> Planning<'a> {
         // starts at the source's.
         let of_referent = match (of_referent, referent) {
             (Some(Source::Flow(Flow::Alias(arg))), Some(p))
-                if copy.unlinked() && !self.referent_writes(t, p, name) =>
+                if copy.unlinked() && !self.copied_source_writes(t, p, name) =>
             {
                 Some(match copy {
                     CopyKind::CopyWithState => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg))),
@@ -556,7 +559,7 @@ impl<'a> Planning<'a> {
         // is the copy's, ahead of its container's (INHERITANCE-1.7).
         let source_writes = !cloned
             && copy.unlinked()
-            && referent.is_some_and(|p| self.referent_writes(t, p, name));
+            && referent.is_some_and(|p| self.copied_source_writes(t, p, name));
         // A copy built whole from its referent has no value of its own for a
         // container's literal to start: a constant (#4557, #4746).
         let around = match around {
@@ -1163,6 +1166,62 @@ impl<'a> Planning<'a> {
     /// it names, as a list's entries are, so it counts as written.
     fn referent_writes(&self, t: TemplateId, p: RefId, name: &str) -> bool {
         self.referent_writes_at(t, p, name, 0)
+    }
+
+    /// Whether `p` is written naming a prop of what it names (`$m.value`,
+    /// `$P.x`), not the element (a copy as another type reads a prop of
+    /// it too), nor an entry, an item or a pick of it.
+    fn names_a_prop(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let Some(prop) = &plan.prop else {
+            return false;
+        };
+        let dast = self.rd.dast;
+        plan.entries.is_empty()
+            && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
+            && dast
+                .macro_path(plan.node)
+                .last()
+                .is_some_and(|&last| prop.of.prop_index(dast.strings.get(last)).is_some())
+            && dast.macro_path(plan.node).len() > 1
+    }
+
+    /// [`Self::referent_writes`] for a copy (`copy="$x"`) of what `p`
+    /// names: a copy of an entry, an item or a pick takes the flag written
+    /// on the list that holds it, not where that list sits (#4995); a copy
+    /// of a prop takes none from its holder, only where it sits (#4994).
+    fn copied_source_writes(&mut self, t: TemplateId, p: RefId, name: &str) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let item = plan.steps.iter().position(|s| matches!(s, Step::Item(..)));
+        if plan.entries.is_empty() && item.is_none() {
+            return !self.names_a_prop(p) && self.referent_writes(t, p, name);
+        }
+        let plan = plan.clone();
+        let mut holder = plan.clone();
+        holder.entries.clear();
+        holder.prop = None;
+        if let Some(i) = item {
+            // What a collect gathers is a component of its own, the
+            // copy's source (INHERITANCE-1.7).
+            if matches!(plan.steps[i], Step::Item(Collection::Gathered, _)) {
+                return true;
+            }
+            holder.steps.truncate(i);
+        }
+        let holder = self.ar.push_ref(holder);
+        if self.referent_writes(t, holder, name) {
+            return true;
+        }
+        // An entry of a list of components written in it (`<list><boolean
+        // fixed>`) is that component, the copy's source.
+        self.rd
+            .static_target(&self.ar, t, holder)
+            .is_some_and(|(rt, re)| {
+                let row = self.rd.referent_row(rt, re);
+                row.children.iter().any(
+                    |c| matches!(*c, Child::Elem(x) if self.rd.own_row(rt, x).node != NodeId::NONE),
+                )
+            })
     }
 
     /// [`Self::referent_writes`], `depth` extends deep: what a linked

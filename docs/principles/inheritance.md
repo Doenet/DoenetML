@@ -6295,14 +6295,6 @@ expect:
         - { name: vg, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
         - { name: vhe, shows: "true true true" }
         - { name: vh, shows: "true true true true|true true true true true true true|false false false false false false false" }
-expectedFailures:
-    cells:
-        ref: "#4995"
-        reason: "a copy of an entry isn't fixed by where it sits"
-        fails:
-            - 'after the load: vpe shows'
-            - 'after the load: vge shows'
-            - 'after the load: vhe shows'
 ```
 
 ```yaml case
@@ -6399,16 +6391,6 @@ expect:
         - { name: vg2, shows: "true true true" }
         - { name: vh, shows: "true true true|true true true" }
         - { name: vh2, shows: "true true true" }
-expectedFailures:
-    cells:
-        ref: "#4994"
-        reason: "a copy of a property takes the fixed written on its source"
-        fails:
-            - 'after the load: vn2 shows'
-            - 'after the load: vp2 shows'
-            - 'after the load: vu2 shows'
-            - 'after the load: vg2 shows'
-            - 'after the load: vh2 shows'
 ```
 
 ```yaml case
@@ -6438,14 +6420,6 @@ expect:
         - { name: vg, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
         - { name: vhe, shows: "true true true" }
         - { name: vh, shows: "true true true true|true true true true true true true|false false false false false false false" }
-expectedFailures:
-    cells:
-        ref: "#4995"
-        reason: "a copy of an entry isn't fixed in place by where it sits"
-        fails:
-            - 'after the load: vpe shows'
-            - 'after the load: vge shows'
-            - 'after the load: vhe shows'
 ```
 
 ```yaml case
@@ -6542,16 +6516,6 @@ expect:
         - { name: vg2, shows: "true true true" }
         - { name: vh, shows: "true true true|true true true" }
         - { name: vh2, shows: "true true true" }
-expectedFailures:
-    cells:
-        ref: "#4994"
-        reason: "a copy of a property takes the fixLocation written on its source"
-        fails:
-            - 'after the load: vn2 shows'
-            - 'after the load: vp2 shows'
-            - 'after the load: vu2 shows'
-            - 'after the load: vg2 shows'
-            - 'after the load: vh2 shows'
 ```
 
 ```yaml case
@@ -6607,13 +6571,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "false false|false" }, { name: q, shows: "false false" }] }
 steps:
     - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "false false|true" }, { name: q, shows: "false false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4995, #3803"
-        reason: "a copy of an entry is fixed by the paragraph the list sits in, and so is one of a sequence's entry"
-        fails:
-            - 'after the load: q shows'
-            - 'after step 1 (setBoolean): q shows'
 ```
 
 ```yaml case

@@ -147,3 +147,30 @@ fn an_extend_in_a_copied_container_is_fixed_by_its_source() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "true false false|true true true|true");
 }
+
+/// INHERITANCE-1.7, COPIES-1.5 (#4994, #4995): a copy of a prop takes no
+/// flag from its holder, only where it sits; a copy of an entry of a list
+/// of values takes the flag written on the list, else where the copy sits,
+/// not where the list sits; a copy as another type still takes its
+/// source's; an entry that is a component written in the list is its own
+/// source.
+#[test]
+fn a_copy_of_a_prop_or_an_entry_takes_its_flag_from_where_it_sits() {
+    let doc = load(
+        r#"<setup><math name="mf" fixed>y</math><math name="mu" fixed="false">y</math><number name="nf" fixed>2</number><point name="Pf" fixed>(1,2)</point><list type="math" name="ml">a b</list><list type="point" name="pl">(1,2) (3,4)</list><list type="boolean" name="bl"><boolean fixed>true</boolean><boolean>false</boolean></list></setup>
+<math copy="$mf.value" name="nf0"/><math copy="$Pf.x" name="nf1"/><text copy="$mf.value" name="nf2"/>
+<text copy="$mf" name="x1"/><math copy="$nf" name="x2"/><p fixed><text copy="$mu" name="x3"/></p>
+<p fixed><math copy="$ml[1]" name="po4"/><point copy="$pl[1]" name="po5"/><text copy="$ml[1]" name="po8"/></p>
+<p fixed><list type="math" name="ml2">a b</list> <sequence name="s" length="2"/></p>
+<p><math copy="$ml2[1]" name="c"/> <number copy="$s[1]" name="d"/> <boolean copy="$bl[1]" name="e"/></p>
+<p name="a">$nf0.fixed $nf1.fixed $nf2.fixed</p>
+<p name="b">$po4.fixed $po5.fixed $po8.fixed</p>
+<p name="q">$c.fixed $d.fixed $e.fixed</p>
+<p name="x">$x1.fixed $x2.fixed $x3.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "false false false");
+    assert_eq!(text(&doc, "b"), "true true true");
+    assert_eq!(text(&doc, "q"), "false false true");
+    assert_eq!(text(&doc, "x"), "true true false");
+}
