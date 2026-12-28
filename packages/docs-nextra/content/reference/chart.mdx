@@ -19,6 +19,9 @@ Each type reads its data a little differently, and what a `<series>{:dn}` holds 
 changes. The title, the legend and the sizing are written the same way whichever chart is
 drawn.
 
+To draw the same data as another type of chart, make a copy: `<chart copy="$c" type="line"/>{:dn}`. A chart
+made with `extend` is the same chart again, so don't write a `type` on it.
+
 ### `type="bar"`
 
 One bar per value, standing on a baseline of zero, under a horizontal axis of category

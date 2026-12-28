@@ -1330,10 +1330,10 @@ hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a pa
 **Status.** Known violations: #3210 (the JavaScript core shows `NaN` for a number computed from a
 blank input or entry, for a number list's blank entry and `<sum>`, and for `<number
 extend="$P.z"/>`), #4475 (the cells core: a symbolic function at a blank is a blank), #4478 (and a
-coordinate computed from one drops the rest), #4555 (and an image's `aspectRatio`,
-written and then cleared through an input, is `NaN`), #4448 (the JavaScript core gives an empty
-text for the value of a text choice no longer shown), #3235 (the JavaScript core's flat document
-shows a missing tag as the tag written empty).
+coordinate computed from one drops the rest), #4448 (the JavaScript core gives an empty text for the
+value of a text choice no longer shown), #3235 (the JavaScript core's flat document shows a missing
+tag as the tag written empty), #3202 (the cells core: clearing an input bound to a number property
+makes it a blank).
 
 **Cases.**
 
@@ -1566,8 +1566,8 @@ expect: { showsOf: [{ name: s, shows: "2, 3, ＿|2, 3, ＿|2, 3, ＿" }, { name:
 ```
 
 ```yaml case
-name: an image's aspectRatio not written is a blank, takes a value from an input bound to it, and is a blank once cleared; a copy made before keeps the blank, through a reload
-principle: [INTERACTION-1.2, COPIES-1.5, SAVING-2.1]
+name: an image's aspectRatio not written is a blank, takes a value from an input bound to it, and keeps it when the input is cleared; a copy made before keeps the blank, through a reload
+principle: [INTERACTION-1.1, INTERACTION-1.2, COPIES-1.5, SAVING-2.1]
 doenetML: |
     <graph name="gr"><image source="a.png" name="im" decorative/><image source="b.png" name="ib" aspectRatio="2" decorative/></graph><mathInput name="mi" bindValueTo="$im.aspectRatio"/><collect name="c" componentType="image" from="$gr"/>
     <p name="p">$im.aspectRatio|<number extend="$im.aspectRatio"/>|<math extend="$im.aspectRatio"/>|<text>$im.aspectRatio</text>|<number>$im.aspectRatio + 1</number>|$c[1].aspectRatio|<math simplify>$im.aspectRatio + 1</math></p><p name="b"><boolean>$im.aspectRatio = 0.5</boolean>|<boolean>$ib.aspectRatio = 2</boolean></p><p name="q"><number copy="$im.aspectRatio"/>|<repeat for="$c" valueName="e"><math copy="$e.aspectRatio"/></repeat></p>
@@ -1575,18 +1575,27 @@ expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿|＿|＿+1" }, { name:
 steps:
     - { do: typeMath, name: mi, value: "1/2", expect: { showsOf: [{ name: p, shows: "0.5|0.5|0.5|0.5|1.5|0.5|1.5" }, { name: b, shows: "true|true" }, { name: q, shows: "＿|＿, 2" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "0.5|0.5|0.5|0.5|1.5|0.5|1.5" }, { name: b, shows: "true|true" }, { name: q, shows: "＿|＿, 2" }] } }
-    - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿|＿|＿+1" }, { name: b, shows: "false|true" }, { name: q, shows: "＿|＿, 2" }] } }
+    - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: p, shows: "0.5|0.5|0.5|0.5|1.5|0.5|1.5" }, { name: b, shows: "true|true" }, { name: q, shows: "＿|＿, 2" }, { name: mi, shows: "[0.5]" }] } }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a number computed from the blank, and a copy of it, are NaN"
+        ref: "#3210, #3202"
+        reason: "a number computed from the blank, and a copy of it, are NaN; a cleared input makes the aspectRatio blank"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
             - "after step 1 (typeMath): q shows"
             - "after step 2 (reload): q shows"
             - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): b shows"
             - "after step 3 (typeMath): q shows"
+            - "after step 3 (typeMath): mi shows"
+    cells:
+        ref: "#3202"
+        reason: "clearing the input makes the property a blank"
+        fails:
+            - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): b shows"
+            - "after step 3 (typeMath): mi shows"
 ```
 
 ```yaml case
@@ -1686,21 +1695,26 @@ steps:
 ```
 
 ```yaml case
-name: an image's aspectRatio written and then cleared through an input bound to it is a blank wherever it is read, until it has a value again; a copy made before keeps its value
-principle: [INTERACTION-1.2, COPIES-1.5]
+name: an image's aspectRatio keeps its value when an input bound to it is cleared, and takes the next number typed; a copy made before keeps its value
+principle: [INTERACTION-1.1, INTERACTION-1.2, COPIES-1.5]
 doenetML: |
     <graph><image source="a.png" name="im" aspectRatio="2" decorative/></graph><mathInput name="mi" bindValueTo="$im.aspectRatio"/><setup><math name="m" extend="$im.aspectRatio"/></setup>
     <p name="p">$im.aspectRatio|<number extend="$im.aspectRatio"/>|<text>$im.aspectRatio</text>|<number>$im.aspectRatio + 1</number></p><p name="q">$m|<math extend="$m"/></p><p name="c"><number copy="$im.aspectRatio"/></p>
 expect: { shows: "[graph: image] [2] 2|2|2|3 2|2 2" }
 steps:
-    - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }, { name: q, shows: "＿|＿" }, { name: c, shows: "2" }] } }
+    - { do: typeMath, name: mi, value: "", expect: { shows: "[graph: image] [2] 2|2|2|3 2|2 2" } }
     - { do: typeMath, name: mi, value: "3", expect: { shows: "[graph: image] [3] 3|3|3|4 3|3 2" } }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a number computed from the blank is NaN"
+        ref: "#3202"
+        reason: "a cleared input makes the aspectRatio blank"
         fails:
-            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#3202"
+        reason: "a cleared input makes the aspectRatio blank"
+        fails:
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -4088,25 +4102,30 @@ expectedFailures:
             - "after the load: shows"
 ```
 
-### VALUES-2.10: a text's value is trimmed, and its runs of spaces are one space
+### VALUES-2.10: a text's runs of spaces are one space, at its ends too
 
-**Rule.** The value of a `<text>` is what it shows: the spaces at its start and end are dropped,
-and each run of spaces and line breaks inside it is one space. Its properties, a comparison and a
-reference all read that value.
+**Rule.** The value of a `<text>` is what it shows: each run of spaces and line breaks written in it
+is one space, a run at its start or its end included, where the space is part of the value. A text
+written with no space at an end has none there. Its properties and a reference to it read that
+value. Comparing two texts ignores the spaces at their ends.
 
 **Examples.**
+
 | Written | Result |
 |---|---|
-| `<text name="t">  a   b  </text><p>$t.numCharacters</p>` | shows `a b 3` |
-| `<text name="t">  a   b  </text><text name="u">a b</text><p><boolean>$t = $u</boolean></p>` | shows `a b a b true` |
+| `<text name="t">  a   b  </text><p>$t.numCharacters</p>` | shows ` a b 5` |
+| `<text name="t">Total:   </text><number name="n">3</number><p>$t$n</p>` | the paragraph shows `Total: 3` |
+| `<text name="t">  a   b  </text><text name="u">a b</text><p><boolean>$t = $u</boolean></p>` | shows ` a b a b true` |
 
-**Exceptions.** The trimming is of what an author writes: the spaces a reader types into a
-`<textInput>` are kept in its value, since they are what was typed (#3624).
+**Exceptions.** This is of what an author writes: the spaces a reader types into a `<textInput>` are
+kept in its value, since they are what was typed (#3624). The entries of a list written as text are
+split, and the spaces around them dropped, by LISTS-1.6, and those of `$t.list` by `text.list`.
 
-**Why.** A reader sees `a b`; a value that kept the spaces the layout of the DoenetML put there
-would compare and count differently from what is seen.
+**Why.** A reader sees one space where the layout of the DoenetML put several, and one between
+`Total: ` and the number after it; the value agrees with both. Whether two texts are the same words
+doesn't depend on the spaces around them.
 
-**Related.** VALUES-2.4, VALUES-1.1.
+**Related.** VALUES-2.4, VALUES-1.1, LISTS-1.6.
 
 **Status.** Known violations: #21 (a text keeps every space written, in its value on both cores: on
 the JavaScript core `$t.numCharacters` is 9, and on the cells core a comparison reads the spaces).
@@ -4114,32 +4133,62 @@ the JavaScript core `$t.numCharacters` is 9, and on the cells core a comparison 
 **Cases.**
 
 ```yaml case
-name: a text's value is trimmed, its spaces collapsed
+name: a text's value has one space for each run of them, at its ends too
 doenetML: <text name="t">  a   b  </text><p>$t.numCharacters</p>
-expect: { shows: a b 3 }
+expect:
+    shows: a b 5
+    references:
+        - { ref: $t, value: " a b " }
 expectedFailures:
     js:
         ref: "#21"
-        reason: "numCharacters is 9: the spaces are kept"
+        reason: "the value keeps every space, so numCharacters is 9"
         fails:
             - "after the load: shows"
+            - "after the load: $t is"
+    cells:
+        ref: "#21"
+        reason: "the value keeps every space, and numCharacters is 3, that of the trimmed text"
+        fails:
+            - "after the load: shows"
+            - "after the load: $t is"
 ```
 
 ```yaml case
-name: a text compares by its trimmed value
+name: the space at the end of a text stays between it and the number written after it
+doenetML: |
+    <text name="t">Total:   </text><number name="n">3</number><p name="p">$t$n</p>
+expect:
+    showsOf: [{ name: p, shows: "Total: 3" }]
+    references: [{ ref: $t, value: "Total: " }]
+expectedFailures:
+    js:
+        ref: "#21"
+        reason: "the value keeps every space written"
+        fails:
+            - "after the load: $t is"
+    cells:
+        ref: "#21"
+        reason: "the value keeps every space written"
+        fails:
+            - "after the load: $t is"
+```
+
+```yaml case
+name: a comparison of two texts ignores the spaces at their ends
 doenetML: <text name="t">  a   b  </text><text name="u">a b</text><p><boolean>$t = $u</boolean></p>
 expect: { shows: a b a b true }
 ```
 
 ```yaml case
-name: a text's value is trimmed, its runs of spaces and line breaks one space
+name: a text's runs of spaces and line breaks are one space, one kept at an end that has any and none added at one that has none
 doenetML: |
-    <text name="t">  a   b
+    <text name="t">a   b
        c  </text>
 expect:
     shows: a b c
     references:
-        - { ref: $t, value: a b c }
+        - { ref: $t, value: "a b c " }
 expectedFailures:
     js:
         ref: "#21"

@@ -41,13 +41,14 @@ component! {
         // A function's graph's function (ADR 0087), as a function's own
         // (ADR 0049): its expression, its variable and its domain; a
         // parametric curve's first coordinate's (ADR 0092); no value for a
-        // spline.
+        // spline. The PreFigure drawing reads the domain, also where a
+        // written `parMin` and `parMax` are drawn in its place.
         functionExpr: by_planner { rendered },
         variable: by_planner,
-        domainMin: by_planner,
-        domainMax: by_planner,
-        domainMinClosed: by_planner,
-        domainMaxClosed: by_planner,
+        domainMin: by_planner { rendered },
+        domainMax: by_planner { rendered },
+        domainMinClosed: by_planner { rendered },
+        domainMaxClosed: by_planner { rendered },
         // 1 when its function's graph is drawn flipped, `x = f(y)` (ADR
         // 0092): a literal, as written.
         flipFunction: by_planner { rendered },
@@ -63,10 +64,10 @@ component! {
         // graph or a spline.
         functionExpr2: by_planner { rendered },
         variable2: by_planner,
-        domainMin2: by_planner,
-        domainMax2: by_planner,
-        domainMinClosed2: by_planner,
-        domainMaxClosed2: by_planner,
+        domainMin2: by_planner { rendered },
+        domainMax2: by_planner { rendered },
+        domainMinClosed2: by_planner { rendered },
+        domainMaxClosed2: by_planner { rendered },
         // What an evaluation of its function reads, as the function's own
         // (`evalExpr`): the pieces of one with no formula, an interpolated
         // or a piecewise function, else its expression.

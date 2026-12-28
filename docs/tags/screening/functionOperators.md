@@ -25,8 +25,8 @@ and function.extrema state the functions interpolated through points and their e
 derivative's formula is compared as math or evaluated: the form it is shown in is not stated. A few
 rows are open: a function of several inputs (`numInputs`), the variables of a math's derivative with
 `derivVariables`, an interpolated function through two points with the same `x`, a function made
-from an interpolated one with another variable, and two that wait on decisions, the derivative of
-nothing (#4825) and how a domain is shown (#4757).
+from an interpolated one with another variable, and one that waits on a decision, how a domain is
+shown (#4757).
 
 ## [`functionoperators.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/functionoperators.test.ts)
 
@@ -58,4 +58,4 @@ nothing (#4825) and how a domain is shown (#4757).
 | 3470 | derivatives of interpolated function with changed variables, subscript | open: unstated, checkable now | `derivative.interpolated: of a parabola through its minimum, again and again, and with respect to its variable` | As 3084, with the variables `x_1` and `x_2`: a function of `x_2` made from one of `x_1` is not stated, as there. The case checks the derivative of an interpolated function whose variable is `x_1` (the cells core fails it, #4861). | internal |
 | 3628 | extrema of derivative | tag spec case | `function.extrema: the extrema of a derivative follow its function, also through an extend` | The minima and maxima of a derivative and of its extend as its function's coefficients and variable change. The case checks them as a coefficient and then the variable change, the extend's too. | internal |
 | 4020 | extrema of derivative of interpolated function | tag spec case | `function.extrema: the extrema of the derivative of an interpolated function`, `function.extrema: the extrema of a derivative follow its function, also through an extend` | The extrema of the derivative of a function through two minima and two maxima, and of its extend. The case checks the counts and the points, both cores agreeing; the extend case checks an extend's extrema. | internal |
-| 4145 | handle no child (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5) | open: pending a decision | #4825, `DIAGNOSTICS-2.7: a derivative of a reference that names nothing shows a blank, then the error box` | An empty `<derivative>` and one of `$nothing`: what a derivative with nothing to differentiate is, and its evaluation, wait on #4825. The case checks the `$nothing` one, `＿` then its error box (DIAGNOSTICS-2.7). | DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, DIAGNOSTICS-2.7, changed, internal |
+| 4145 | handle no child (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5) | tag spec case | `derivative.value: a derivative with nothing to differentiate is a blank`, `DIAGNOSTICS-2.7: a derivative of a reference that names nothing shows a blank, then the error box` | An empty `<derivative>` and one of `$nothing`: a derivative with nothing to differentiate is a blank, and so is its value at any input. The second case checks the `$nothing` one, `＿` then its error box (DIAGNOSTICS-2.7). | DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, DIAGNOSTICS-2.7, changed, internal |

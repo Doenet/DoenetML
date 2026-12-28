@@ -1,0 +1,9 @@
+{
+    "reference/polyline.mdx#cc7b9041ad": {
+        "ref": "#4139",
+        "reason": "a click refused while allowReflection is false gives no info",
+        "fails": [
+            "after step 1 (click): no info at \"<callAction target=\\\"$poly2\\\""
+        ]
+    }
+}

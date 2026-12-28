@@ -22,7 +22,8 @@ or when one of their triggers fires:
 - `triggerWith="$a"` fires after the action `a` acts; `triggerWith="$i"` naming an input fires each
   time the reader enters a value in it (an edit typed and not entered doesn't fire), after the entry,
   so the action reads the value entered, and setting an input to the value it already has fires
-  nothing (#3619);
+  nothing (#3619). An entry the input refuses (INTERACTION-1.1) fires it too, since the reader
+  entered something, and the action reads the value the input still has;
 - `triggerWhenObjectsClicked` and `triggerWhenObjectsFocused` fire when a reader clicks or focuses
   one of the objects named.
 
@@ -79,15 +80,15 @@ which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.
 INTERACTION-1.8.
 
 **Status.** Known violations: #4114 (neither core warns at a `triggerWith` or
-`triggerWhenObjectsClicked` that a `triggerWhen` beside it overrides); #3014 (the cells core fires on an edit not entered, and more than once
-for an entry); #3632 (the JavaScript core fires when a boolean input is set to
-the value it has); #3726 (both cores fire when a choice input is given the choice it has);
-#3940 (the JavaScript core doesn't run what is chained to an action
-whose target isn't shown); #3942 (the JavaScript core fires an action in a repeat iteration that isn't
-shown, and what is chained to it); #3941 (the cells core warns, instead of the
-info, at an action whose target isn't shown); #4120 (the JavaScript core: an action whose target
-the DoenetML never shows is a button, not an error at load); #4017 (the cells core: a name
-declared in a case is an unknown reference outside it).
+`triggerWhenObjectsClicked` that a `triggerWhen` beside it overrides); #3014 (the cells core fires
+on an edit not entered, and more than once for an entry); #3632 (the JavaScript core fires when a
+boolean input is set to the value it has); #3726 (both cores fire when a choice input is given the
+choice it has); #3940 (the JavaScript core doesn't run what is chained to an action whose target
+isn't shown); #3942 (the JavaScript core fires an action in a repeat iteration that isn't shown, and
+what is chained to it); #3941 (the cells core warns, instead of the info, at an action whose target
+isn't shown); #4120 (the JavaScript core: an action whose target the DoenetML never shows is a
+button, not an error at load); #4017 (the cells core: a name declared in a case is an unknown
+reference outside it), #3202 (the JavaScript core: a number takes an entry it can't hold as `NaN`).
 
 **Cases.**
 
@@ -912,6 +913,25 @@ steps:
       expect: { shows: "1 [graph: circle, circle]" }
 ```
 
+```yaml case
+name: an entry an input refuses fires what is triggered with the input
+principle: INTERACTION-1.1
+doenetML: |
+    <number name="t">3</number><mathInput name="i">$t</mathInput><number name="n">0</number>
+    <updateValue triggerWith="$i" target="$n" newValue="$n+$i" type="number"/>
+expect: { shows: "3 [3] 0" }
+steps:
+    - { do: typeMath, name: i, value: x, expect: { shows: "3 [3] 3" } }
+    - { do: typeMath, name: i, value: "4", expect: { shows: "4 [4] 7" } }
+expectedFailures:
+    js:
+        ref: "#3202"
+        reason: "a number with an input on it takes an entry it can't hold as NaN, not refusing it"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+```
+
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
 
 **Rule.** `newValue` is computed at the moment the action acts, from the values then, and written
@@ -1080,7 +1100,7 @@ doenetML: |
     <point name="P">(1,2)</point>
     <point name="Q">(3,4)</point>
     <updateValue name="uv0" target="$P.x" newValue="2$P.x"/>
-    <updateValue name="uv1" target="$l.point1.x" newValue="2$P.x"/>
+    <updateValue name="uv1" target="$(l.points[1].x)" newValue="2$P.x"/>
     <updateValue name="uv2" target="$l.points[1].x" newValue="2$P.x"/>
     <updateValue name="uv3" target="$l.points[1]" newValue="(3,7)"/>
 expect: { references: [ { ref: $P, value: "(1,2)" }, { ref: $Q, value: "(3,4)" } ] }
@@ -1091,18 +1111,6 @@ steps:
     - { do: click, name: uv3, expect: { references: [ { ref: $P, value: "(3,7)" }, { ref: $Q, value: "(3,4)" } ] } }
     - { do: click, name: uv1, expect: { references: [ { ref: $P, value: "(6,7)" } ] } }
     - { do: click, name: uv2, expect: { references: [ { ref: $P, value: "(12,7)" }, { ref: $Q, value: "(3,4)" } ] } }
-expectedFailures:
-    cells:
-        ref: "#3448, #4786"
-        reason: "the case reads an entry name, which the cells core warns about (PROPERTIES-1.5), and doesn't expect the warning"
-        fails:
-            - 'after the load: unexpected warning cells-entry-name at "$l.point1.x"'
-            - 'after step 1 (click): unexpected warning cells-entry-name at "$l.point1.x"'
-            - 'after step 2 (click): unexpected warning cells-entry-name at "$l.point1.x"'
-            - 'after step 3 (click): unexpected warning cells-entry-name at "$l.point1.x"'
-            - 'after step 4 (click): unexpected warning cells-entry-name at "$l.point1.x"'
-            - 'after step 5 (click): unexpected warning cells-entry-name at "$l.point1.x"'
-            - 'after step 6 (click): unexpected warning cells-entry-name at "$l.point1.x"'
 ```
 
 ```yaml case

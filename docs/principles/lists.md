@@ -779,7 +779,8 @@ LISTS-1.3.
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
 **Status.** Known violations: #4314 (both cores: once one drag of a sorted point passes its
-neighbor, the rest of the drag moves the neighbor).
+neighbor, the rest of the drag moves the neighbor), #3178 (the JavaScript core: no warning at an
+input bound to a collected entry that is fixed).
 
 **Cases.**
 
@@ -959,44 +960,45 @@ doenetML: |
     <textInput name="ti" bindValueTo="$ct[1]" />
     <booleanInput name="bi" bindValueTo="$cb[1]" />
 expect:
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="miFixed" bindValueTo="$cm[2]" />' }]
     shows: "x 3 apple true z x, z [x] [z] [3] [apple] [true]"
 steps:
     - do: typeMath
       name: mi
       value: y
       expect:
+          diagnostics: *d
           shows: "y 3 apple true z y, z [y] [z] [3] [apple] [true]"
     - do: typeMath
       name: miFixed
       value: w
       expect:
+          diagnostics: *d
           shows: "y 3 apple true z y, z [y] [z] [3] [apple] [true]"
     - do: typeMath
       name: ni
       value: "5"
       expect:
+          diagnostics: *d
           shows: "y 5 apple true z y, z [y] [z] [5] [apple] [true]"
     - do: typeText
       name: ti
       value: kiwi
       expect:
+          diagnostics: *d
           shows: "y 5 kiwi true z y, z [y] [z] [5] [kiwi] [true]"
     - do: setBoolean
       name: bi
       value: false
       expect:
+          diagnostics: *d
           shows: "y 5 kiwi false z y, z [y] [z] [5] [kiwi] [false]"
 expectedFailures:
-    cells:
-        ref: "#4794"
-        reason: "a warning at load at the input bound to the fixed entry"
+    js:
+        ref: "#3178"
+        reason: "no warning at the input bound to the fixed entry"
         fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
-            - 'after step 3 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
-            - 'after step 4 (typeText): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
-            - 'after step 5 (setBoolean): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
+            - 'no warning at "<mathInput name=\"miFixed\" bindValueTo=\"$cm[2]\" />"'
 ```
 
 ```yaml case
@@ -1437,8 +1439,8 @@ Which of these a tag is comes from the tag as written. A selection is many thing
 `numToSelect` (or `numSamples`) is written as anything but a literal `1`. A set would be one thing,
 with no index.
 
-**Coordinates.** `.x`, `.y` and `.z` are coordinates, and exist only on a tuple or vector, as its
-first, second and third entries. On a scalar, or on any matrix (a row or column matrix too), they
+**Coordinates.** `.x`, `.y` and `.z` are coordinates, and exist only on a tuple or vector, one
+written transposed (`(1, 2)'`) included, as its first, second and third entries. On a scalar, or on any matrix (a row or column matrix too), they
 name nothing, as does a coordinate past the last (`.z` of `(1, 2)`): the result is a blank with the
 index diagnostic, an error when the DoenetML proves it can never name anything and an info when the
 value may change (NAMES-1.3, DIAGNOSTICS-2.7). An index into a matrix gives a row: `$M[1]` is its
@@ -1470,11 +1472,13 @@ everywhere.
 
 **Related.** LISTS-2.3, LISTS-2.4, CHOICES-1.8, NAMES-1.3, DIAGNOSTICS-2.7.
 
-**Status.** Known violations: #2674 (a name or property after a collection is a warning, or an
-error with no error box), #4191 (an `<indexOf>` or `<searchSorted>` of one target is a list of one on
-the JavaScript core), #3984 (one of a list target is one number on the cells core), #3241 (`.x` of a scalar or a matrix is the whole value, or a matrix's first row,
-with no error; `.z` past the last coordinate is a silent blank; a matrix's row is a 1×n matrix in JavaScript,
-not a vector, and a `<matrix>` of `<row>`s fails to load on cells).
+**Status.** Known violations: #2674 (a name or property after a collection is a warning, or an error
+with no error box), #4191 (an `<indexOf>` or `<searchSorted>` of one target is a list of one on the
+JavaScript core), #3984 (one of a list target is one number on the cells core), #3241 (`.x` of a
+scalar, on the JavaScript core, or of a matrix is the whole value, or a matrix's first row, with no
+error; `.z` past the last coordinate is a silent blank; a matrix's row is a 1×n matrix in
+JavaScript, not a vector, and a `<matrix>` of `<row>`s fails to load on cells), #5155 (the cells
+core: `.x` of a transposed vector is the whole vector).
 
 **Cases.**
 
@@ -1739,6 +1743,18 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "<math extend=\"$r\"/>"'
+```
+
+```yaml case
+name: a transposed vector has the vector's coordinates
+doenetML: <math name="m">(1,2)'</math><p name="p">$m.x|$m.y</p>
+expect: { showsOf: [{ name: p, shows: "1|2" }] }
+expectedFailures:
+    cells:
+        ref: "#5155"
+        reason: "x is the whole vector, and y a blank"
+        fails:
+            - "after the load: p shows"
 ```
 
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
@@ -6478,10 +6494,13 @@ with special cases in every list, operator and answer.
 
 **Status.** Known violations: #2747 and #4458 (a list where one value is read, a list input bound to
 a math), #2764 (`list` on an extend or copy of an input), #2825 (a math attribute in error shows no
-error box), #4702 (an empty list input given as all of a function's arguments gives no info), #4656 (the JavaScript core gives a
-function an atom's or an ion's symbol, a function or an interval as a value, with no warning), #4655
-(the cells core gives a function a function or an interval as a value, with no warning), #4581
-(the cells core refuses a function given an atom, an ion or a list of functions).
+error box), #4702 (an empty list input given as all of a function's arguments gives no info), #4656
+(the JavaScript core gives a function an atom's or an ion's symbol, a function or an interval as a
+value, with no warning), #4655 (the cells core gives a function a function or an interval as a
+value, with no warning), #4581 (the cells core refuses a function given an atom, an ion or a list of
+functions), #3312 (the JavaScript core: no commas between the items of a list of labels, groups or
+`<m>`s), #2857 (the JavaScript core: the error box of an input's `list` written with a reference
+takes the input's place).
 
 **Cases.**
 
@@ -6722,7 +6741,7 @@ name: a list of one where one value is read is a blank, with a warning, and fals
 doenetML: |
     <setup><list name="one" type="number">7</list><list name="oneN" type="number">7</list><list name="oneD" type="number">7</list><list name="oneI" type="number">7</list><list name="oneM" type="math">x</list><list name="oneT" type="text">hello</list><list name="oneB" type="boolean">true</list><list name="nl" type="number">1 2 3 4 5 6 7 8</list></setup><p><math>2 $one</math>; <number>$oneN + 1</number>; <math>$oneM^2</math>; <text>$oneT there</text>; <boolean>$oneB</boolean>; <math displayDigits="$oneD">1.23456789</math>; $nl[$oneI]</p>
 expect:
-    shows: "2 ＿; ＿; ＿^{2}; hello there; false; 1.23456789; ＿"
+    shows: "2 ＿; ＿; ＿^{2}; hello there; false; 1.23; ＿"
     diagnostics:
         - { level: warning, marks: $one }
         - { level: warning, marks: $oneN }
@@ -6739,11 +6758,6 @@ expectedFailures:
             - 'after the load: no warning at "$oneB"'
             - 'after the load: no warning at "$oneD"'
             - 'after the load: no warning at "$oneI"'
-    cells:
-        ref: "#4798"
-        reason: "the math whose displayDigits names a list is rounded by default, 1.23, as math.rounding says, not shown with every digit"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6915,7 +6929,7 @@ doenetML: |
     <p>$$f($cl) | $$f($cl, 3) | <evaluate function="$f" input="$cl"/> | $$f($pp) | $$f($gg) | $$f($pg) | $$f($lb) | $$f($g1) | $g1.numItems</p>
     <p>$$g($c) | <evaluate function="$g" input="$c"/> | $$g(($cl)) | <evaluate function="$g" input="($cl)"/></p>
 expect:
-    shows: "ab 1234 ab 12 ＿ | ＿ + 3 | ＿ | ＿ | ＿ | ＿ | ＿ | ＿ | 1 ＿^{2} | ＿^{2} | ＿^{2} | ＿^{2}"
+    shows: "ab 12, 34 a, b 12 ＿ | ＿ + 3 | ＿ | ＿ | ＿ | ＿ | ＿ | ＿ | 1 ＿^{2} | ＿^{2} | ＿^{2} | ＿^{2}"
     diagnostics:
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
@@ -6930,11 +6944,11 @@ expect:
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
 expectedFailures:
-    cells:
+    js:
         ref: "#3312"
-        reason: "commas separate a list's items (LISTS-1.1): `12, 34` for the list of groups and `a, b` for the list of labels, where the case expects none"
+        reason: "no commas between the groups, or between the labels"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6980,15 +6994,15 @@ doenetML: |
     <list name="ml"><m>x</m><m>y</m></list>
     <p>$$f($pl) | $$f($P) | $$f($vl) | $$f($ml)</p>
 expect:
-    shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) xy ( 4, 6 ) | ＿ | ( 4, 6 ) | x + y"
+    shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) x, y ( 4, 6 ) | ＿ | ( 4, 6 ) | x + y"
     diagnostics:
         - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
 expectedFailures:
-    cells:
+    js:
         ref: "#3312"
-        reason: "commas separate a list's items (LISTS-1.1): `x, y` for the list of m's, where the case expects none"
+        reason: "no comma between the <m>s"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -7245,7 +7259,7 @@ name: list on a math input is literal, a reference there an error at the attribu
 principle: TYPES-2.5
 doenetML: <boolean name="b">true</boolean><mathInput list="$b" name="ref"/><mathInput list="false" name="plain"/><p>$plain</p>
 expect:
-    shows: "true⟦e0090⟧[]＿"
+    shows: "true[]⟦e0090⟧[]＿"
     diagnostics:
         - { level: error, marks: list="$b" }
 steps:
@@ -7253,18 +7267,22 @@ steps:
       name: plain
       value: "1, 2"
       expect:
-          shows: "true⟦e0090⟧[1, 2]＿"
+          shows: "true[]⟦e0090⟧[1, 2]＿"
           diagnostics:
               - { level: error, marks: list="$b" }
               - { level: info, marks: <mathInput list="false" name="plain"/>, code: doenet-i0066 }
 expectedFailures:
-    cells:
-        ref: "#4773, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the input is made, with the error's ⟦⟧ beside it, as every attribute error shows (DIAGNOSTICS-2.8), where the case's shows has the ⟦⟧ alone; no info at a list entered in a plain input"
+    js:
+        ref: "#2857"
+        reason: "the error box takes the place of the input"
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
-            - 'no info at "<mathInput list=\"false\" name=\"plain\"/>"'
+    cells:
+        ref: "#3780"
+        reason: "no info at a list entered in a plain input"
+        fails:
+            - 'after step 1 (typeMath): no info at "<mathInput list=\"false\" name=\"plain\"/>"'
 ```
 
 ```yaml case
@@ -10776,7 +10794,8 @@ the item. The item shows `＿`, and the error box follows the list (DIAGNOSTICS-
   selection of several);
 - a `<group>` holding text the list would split into several entries (`<group>a, b, c</group>`);
 - a collection each of whose items holds one collection: `<list>$r</list>` of a repeat whose
-  iterations each hold a repeat or a list, and likewise picks;
+  iterations each hold a repeat or a list, and likewise picks. (A `<collect>` of lists is an error of
+  its own: `collect.component-type`);
 - a `<group>` of several components as an item of a list whose `type` converts its entries (a
   value type, `point`, `vector` or `interval`: LISTS-2.8). Read as one entry or as several, its
   meaning would change once a group is kept whole. In a list with no `type`, or with
@@ -11563,7 +11582,7 @@ doenetML: |
     <collect name="ct2" componentType="text" from="$s" hide="false" />
     <p>[$ct2] [$ct2[1]]</p>
 expect:
-    shows: "x b x b 2 (1, 2) x ⟦w0200⟧ b [b] [] [b] false true b [b] []"
+    shows: "x b x 2 (1, 2) x ⟦w0200⟧ b [b] [] [b] false true b [b] []"
     diagnostics:
         - { level: error, marks: $c.styleNumber, code: doenet-w0200 }
 expectedFailures:
@@ -11574,11 +11593,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$c.styleNumber"'
             - 'after the load: unexpected warning doenet-w0200 at "$c.styleNumber"'
-    cells:
-        ref: "#4809"
-        reason: "the expected text has a second b, which the collect of maths doesn't gather"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -13078,28 +13092,18 @@ expect:
 
 ```yaml case
 principle: LISTS-1.5
-name: a hidden entry reached through a reference, a sort, a group or a list written in a typed list isn't drawn, and keeps its hide and its place
+name: a hidden entry reached through a reference, a sort or a list written in a typed list isn't drawn, and keeps its hide and its place
 doenetML: |
     <setup><math name="h9a" hide>1</math><math name="h9b">2</math></setup><p>9: <mathList name="l9">$h9a $h9b</mathList></p><p>$l9</p><p>$l9[1] $l9[2]</p><p>$l9[1].hide $l9[1].hidden $l9[2].hide $l9[2].hidden $l9.hide <math>($l9)</math></p>
     <p>10: <numberList name="l10"><sort><number hide>1</number><number>2</number></sort></numberList></p><p>$l10</p><p>$l10[1] $l10[2]</p><p>$l10[1].hide $l10[1].hidden $l10[2].hide $l10[2].hidden $l10.hide <math>($l10)</math></p>
-    <p>11: <numberList name="l11"><group><number hide>1</number><number>2</number></group></numberList></p><p>$l11</p><p>$l11[1] $l11[2]</p><p>$l11[1].hide $l11[1].hidden $l11[2].hide $l11[2].hidden $l11.hide <math>($l11)</math></p>
     <p>12: <mathList name="l12"><mathList><math hide>1</math></mathList><math>2</math></mathList></p><p>$l12</p><p>$l12[1] $l12[2]</p><p>$l12[1].hide $l12[1].hidden $l12[2].hide $l12[2].hidden $l12.hide <math>($l12)</math></p>
 expect:
-    shows: "9: 22 2true true false false false ( 1, 2 ) 10: 22 2true true false false false ( 1, 2 ) 11: 22 2true true false false false ( 1, 2 ) 12: 22 2true true false false false ( 1, 2 )"
+    shows: "9: 22 2true true false false false ( 1, 2 ) 10: 22 2true true false false false ( 1, 2 ) 12: 22 2true true false false false ( 1, 2 )"
     diagnostics:
         - { level: warning, marks: '<mathList name="l9">$h9a $h9b</mathList>', code: doenet-w0267 }
         - { level: warning, marks: '<numberList name="l10"><sort><number hide>1</number><number>2</number></sort></numberList>', code: doenet-w0267 }
-        - { level: warning, marks: '<numberList name="l11"><group><number hide>1</number><number>2</number></group></numberList>', code: doenet-w0267 }
         - { level: warning, marks: '<mathList name="l12"><mathList><math hide>1</math></mathList><math>2</math></mathList>', code: doenet-w0267 }
         - { level: warning, marks: '<mathList><math hide>1</math></mathList>', code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4822"
-        reason: "a group of several in a typed list is an error, as LISTS-2.11 says, where the case expects its entries"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-list-of-lists at "<group><number hide>1</number><number>2</number></group>"'
-            - 'after the load: unexpected error cells-no-entry at "$l11[2]"'
 ```
 
 ```yaml case
