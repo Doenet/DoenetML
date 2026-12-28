@@ -722,9 +722,13 @@ Three kinds, none of them a core build gap:
   #4173, #4773, #4120, #4017). The steps list none. The case or a decision has to
   move, as in cluster 14.
 - **Bridge and runner side (3).**
-  - #3770: a click's info stays through the steps after it, because "the bridge
-    keeps every tick's warnings". This is in `doenetml-core/src/cells/bridge`,
-    and stream P2 (the bridge) takes it.
+  - #3770: a click's info stays through the steps after it (the bridge keeps
+    every tick's warnings until the next load). Not a bridge-only fix: other
+    cases (actions.md "past maxNumber…", INTERACTION-1.6) expect the info to stay
+    through an unrelated click, so the cases ask for the info to last while the
+    condition that refused the click holds. The spec doesn't say how long it
+    lasts, and the core would have to re-check the condition. That needs a core
+    request plus a spec question.
   - #4120 (2): "`marks` here is only its start, which the runner compares whole".
     This is a runner question about the marks comparison, to the harness owner.
 
