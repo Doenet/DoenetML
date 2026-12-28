@@ -348,11 +348,15 @@ impl View {
         }
         self.push_rebuild_failure(k, BoxPlace::Before, out);
         match self.boxes.get(&k).cloned() {
-            None => self.child_body(r, k, out, owner),
+            None => {
+                self.child_body(r, k, out, owner);
+                self.refused_inside(r, k, out);
+            }
             Some(boxes) => {
                 self.push_boxes(r.doc, k, BoxPlace::Before, &boxes.before, out);
                 if boxes.instead.is_empty() {
                     self.child_body(r, k, out, owner);
+                    self.refused_inside(r, k, out);
                 } else {
                     self.push_boxes(r.doc, k, BoxPlace::Instead, &boxes.instead, out);
                 }
@@ -360,6 +364,40 @@ impl View {
             }
         }
         self.push_rebuild_failure(k, BoxPlace::After, out);
+    }
+
+    /// The error boxes of the components refused inside `k`, an element
+    /// that draws no children (a `<text>` reads its components by value,
+    /// ADR 0053): after it, where its content would show them
+    /// (DIAGNOSTICS-1.2, #3898).
+    fn refused_inside<'d>(
+        &mut self,
+        r: &mut Reader<'d>,
+        k: CompIdx,
+        out: &mut Vec<FlatDastContent>,
+    ) {
+        let doc = r.doc;
+        if !contract(doc.component_type(k)).is_some_and(|c| c.no_children) {
+            return;
+        }
+        let mut found = Vec::new();
+        let mut stack: Vec<CompIdx> = doc.component_children(k).collect();
+        stack.reverse();
+        while let Some(x) = stack.pop() {
+            if doc
+                .component_type(x)
+                .plays(crate::components::Role::Refused)
+            {
+                found.push(x);
+            } else {
+                let at = stack.len();
+                stack.extend(doc.component_children(x));
+                stack[at..].reverse();
+            }
+        }
+        for x in found {
+            self.child(r, Child::Component(x), out, k);
+        }
     }
 
     /// The error box of the last tick's failed rebuild, where the core

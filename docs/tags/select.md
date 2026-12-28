@@ -911,13 +911,6 @@ expectedFailures:
             - 'after the load (variant 1): unexpected info doenet-i0025 at "<select><option selectForVariants=\"apple\">apple</option><option selectForVariants=\"cherry\"'
             - 'after the load (variant 2): unexpected info doenet-i0025 at "<select><option selectForVariants=\"apple\">apple</option><option selectForVariants=\"cherry\"'
             - 'after the load (variant 3): unexpected info doenet-i0025 at "<select><option selectForVariants=\"apple\">apple</option><option selectForVariants=\"cherry\"'
-    cells:
-        ref: "#3898"
-        reason: "the error is reported, but no error box is drawn inside the <text>"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
 ```
 
 ```yaml case
