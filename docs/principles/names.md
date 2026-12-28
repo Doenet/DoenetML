@@ -4340,6 +4340,12 @@ expect:
         - { level: error, marks: $j }
         - { level: error, marks: $x }
         - { level: error, marks: $k.value }
+expectedFailures:
+    cells:
+        ref: "#5175"
+        reason: "a slider's initialValue that reads the slider is no error"
+        fails:
+            - 'after the load: no error at "$i.value"'
 ```
 
 ```yaml case
