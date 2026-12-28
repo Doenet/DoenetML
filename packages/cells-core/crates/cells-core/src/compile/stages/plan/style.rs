@@ -66,6 +66,12 @@ impl<'a> Planning<'a> {
                 .prop_index("styleNumber")
                 .expect("a type with a style number of its own");
             Source::own(Port::table(own))
+        } else if let Some(v) = self.whole_copy_writes(t, e) {
+            // An extend made whole from its referent takes every port of
+            // the referent's but those of its own (`own_settings`): a
+            // literal it writes is its own, computed, not one a change
+            // sets, which such a copy holds none of.
+            Source::Flow(Flow::op(OpSpec::Round, vec![Arg::Const(v)]))
         } else if !self.style_written && self.style_named.is_empty() {
             // Nothing writes one: the default, from the types alone.
             Source::constant(self.style_default(t, e))
@@ -87,6 +93,24 @@ impl<'a> Planning<'a> {
             }
         }
         Ok(())
+    }
+
+    /// The literal style number an extend made whole from its referent
+    /// (`ListLen::AsReferent`) writes, rounded; none where it writes none,
+    /// a reference, or a 0 on what draws in a style's colors.
+    fn whole_copy_writes(&self, t: TemplateId, e: ElemId) -> Option<f64> {
+        if self.tables[t.index()].plans[e.index()].list != ListLen::AsReferent {
+            return None;
+        }
+        let row = self.rd.own_row(t, e);
+        let node = row.attr_node(self.rd.dast, "styleNumber");
+        if node == NodeId::NONE {
+            return None;
+        }
+        let attr = self.rd.dast.attr(node, "styleNumber")?;
+        let v = self.rd.attr_text(attr)?.trim().parse::<f64>().ok()?;
+        let graphical = row.component_type.draws_in_style_colors();
+        Some(v.round()).filter(|v| v.is_finite() && !(graphical && *v == 0.0))
     }
 
     /// The style number of element `e`, which nothing writes, `default`: a

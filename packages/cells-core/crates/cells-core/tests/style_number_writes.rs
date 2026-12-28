@@ -112,3 +112,43 @@ fn each_iteration_has_its_own() {
     let value = |n: &str| doc.value(n, "value").unwrap();
     assert_eq!([value("a"), value("b")], [2.0, 3.0]);
 }
+
+/// An extend made whole from its referent (a `<math>`'s, a
+/// `<sequence>`'s) keeps a style number it writes as its own, which the
+/// referent doesn't share: it reads as written, not as the referent's.
+#[test]
+fn a_whole_extend_keeps_the_style_it_writes() {
+    for (source, names, want) in [
+        (
+            r#"<math name="m">x</math><math extend="$m" name="m2" styleNumber="2"/>"#,
+            ["m", "m2"],
+            [0.0, 2.0],
+        ),
+        (
+            r#"<math name="m" styleNumber="3">x</math><math extend="$m" name="m2" styleNumber="2"/>"#,
+            ["m", "m2"],
+            [3.0, 2.0],
+        ),
+        (
+            r#"<sequence name="m" from="1" to="3"/><sequence extend="$m" name="m2" styleNumber="2"/>"#,
+            ["m", "m2"],
+            [0.0, 2.0],
+        ),
+    ] {
+        let shown: String = names
+            .iter()
+            .map(|n| format!("<number name=\"of_{n}\">${n}.styleNumber</number>"))
+            .collect();
+        let source = format!("{source}{shown}");
+        let doc = load(&source).unwrap();
+        for (n, want) in names.iter().zip(want) {
+            let c = doc.resolve_path(n).unwrap();
+            assert_eq!(doc.style_number(c).0, want, "{n} of {source}");
+            assert_eq!(
+                doc.value(&format!("of_{n}"), "value").unwrap(),
+                want,
+                "{n} of {source}"
+            );
+        }
+    }
+}
