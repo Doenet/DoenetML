@@ -2800,7 +2800,7 @@ expectedFailures:
             - 'after the load: no error at "$s.P.x" quoting ["$s.P.x","$s[1].P.x"]'
             - 'after the load: unexpected error cells-path-too-deep at "$r.P.x"'
             - 'after the load: unexpected error cells-path-too-deep at "$r1.P.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.P.x"'
+            - 'after the load: unexpected error doenet-w0200 at "$s.P.x"'
 ```
 
 ```yaml case
@@ -2824,7 +2824,7 @@ expectedFailures:
         ref: "#4716"
         reason: "a collect of groups is refused"
         fails:
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"group\""'
+            - 'after the load: unexpected error doenet-w0073 at "componentType=\"group\""'
 ```
 
 ```yaml case
@@ -2862,19 +2862,18 @@ expectedFailures:
         ref: "#5139, #5140, #3822"
         reason: "no suggestion after a sort or a shuffle, an index into a sort of a repeat's points is a number, and a list of a repeat's points is refused"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
             - 'after the load: no error at "$so.P" quoting ["$so[1]"]'
             - 'after the load: no error at "$so.P.x" quoting ["$so[1].x"]'
             - 'after the load: no error at "$sh.T" quoting ["$sh[1]"]'
             - 'after the load: no error at "$l.P" quoting ["$l[1]"]'
             - 'after the load: no error at "$l.P.x" quoting ["$l[1].x"]'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"l\" type=\"point\"><repeat for=\"1 2\" valueName=\"v\"><point name=\"P\">($v,1)</point></repeat></list>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$so.P"'
             - 'after the load: unexpected error cells-path-too-deep at "$so.P.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$sh.T"'
             - 'after the load: unexpected error cells-path-too-deep at "$so[2].x"'
             - 'after the load: unexpected warning cells-request-reaches-its-source-twice at ""'
+            - 'after the load: unexpected error doenet-e0106 at "$so.P"'
+            - 'after the load: unexpected error doenet-e0106 at "$sh.T"'
+            - 'after the load: unexpected error doenet-e0106 at "$l.P"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.P.x"'
 ```
 
 ```yaml case
@@ -2914,11 +2913,11 @@ expectedFailures:
             - 'after the load: no error at "$c.X" quoting ["$c[1].x"]'
             - 'after the load: no error at "$l.X" quoting ["$l[1].x"]'
             - 'after the load: no error at "$s.Value" quoting ["$s[1].value"]'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.X"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.p"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.X"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.X"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.Value"'
+            - 'after the load: unexpected error doenet-w0200 at "$r.X"'
+            - 'after the load: unexpected error doenet-w0200 at "$r.p"'
+            - 'after the load: unexpected error doenet-w0200 at "$c.X"'
+            - 'after the load: unexpected error doenet-e0106 at "$l.X"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.Value"'
 ```
 
 ```yaml case
@@ -2952,12 +2951,6 @@ expectedFailures:
             - 'after the load: no error at "$r.i"'
             - 'after the load: unexpected warning doenet-w0200 at "$r.v"'
             - 'after the load: unexpected warning doenet-w0200 at "$r.i"'
-    cells:
-        ref: "#5141"
-        reason: "a tuple that is a repeat's value has no x"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$o[1].v.x"'
 ```
 
 ```yaml case
@@ -3017,19 +3010,19 @@ expectedFailures:
         fails:
             - 'after the load: w shows'
             - 'after the load: unexpected error cells-banned at "$cc.r[2].P"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc.r.numItems"'
             - 'after the load: no error at "$cc.r.P" quoting ["$cc.r[1].P"]'
             - 'after the load: no error at "$r.P" quoting ["$r[1].P"]'
             - 'after the load: no error at "$s.q.Q" quoting ["$s.q[1].Q"]'
             - 'after the load: no error at "$o[1].t.T" quoting ["$o[1].t[1].T"]'
             - 'after the load: no error at "$dd.l.x" quoting ["$dd.l[1].x"]'
             - 'after the load: no error at "$dd.x" quoting ["$dd[1].x"]'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc.r.P"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.P"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.q.Q"'
-            - 'after the load: unexpected error cells-unknown-prop at "$o[1].t.T"'
-            - 'after the load: unexpected error cells-unknown-prop at "$dd.l.x"'
             - 'after the load: unexpected error doenet-w0104 at "$dd.x"'
+            - 'after the load: unexpected error doenet-e0106 at "$cc.r.P"'
+            - 'after the load: unexpected error doenet-e0106 at "$r.P"'
+            - 'after the load: unexpected error doenet-w0200 at "$s.q.Q"'
+            - 'after the load: unexpected error doenet-w0200 at "$o[1].t.T"'
+            - 'after the load: unexpected error doenet-e0106 at "$dd.l.x"'
+            - 'after the load: unexpected error doenet-e0106 at "$cc.r.numItems"'
 ```
 
 ```yaml case
@@ -3107,9 +3100,9 @@ expectedFailures:
         reason: "a name after a group holding an extend of a list names nothing"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$g2.P"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g3.P"'
             - 'after the load: unexpected error cells-path-too-deep at "$g3.P.x"'
+            - 'after the load: unexpected error doenet-e0106 at "$g2.P"'
+            - 'after the load: unexpected error doenet-e0106 at "$g3.P"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them

@@ -4282,10 +4282,10 @@ expectedFailures:
             - 'after the load: no error at "$b.x"'
             - 'after the load: no error at "$d[1]"'
             - 'after the load: no error at "$e[1].v"'
-            - 'after the load: unexpected error cells-choice-not-constant at "numToSelect=\"$a[1]\""'
             - 'after the load: unexpected error cells-banned at "<select name=\"b\"><option selectWeight=\"$b.x\"><math name=\"x\">1</math></option><option><math name=\"x\">2</math></option></select>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat name=\"d\" valueName=\"v\" for=\"$d[1]\"><number>$v</number></repeat>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat name=\"e\" valueName=\"v\" for=\"$e[1].v\"><math>$v</math></repeat>"'
+            - 'after the load: unexpected error doenet-e0005 at "$v"'
 ```
 
 ```yaml case
@@ -4302,15 +4302,6 @@ doenetML: |
 expect: { shows: "[graph: point]", renders: { P: { coords: [1, 2], movable: true } } }
 steps:
     - { do: drag, name: P, to: [3, 4], expect: { renders: { P: { coords: [3, 4], movable: false } } } }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "an expression in draggable is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: renders P: it'
-            - 'after the load: unexpected error cells-banned at "<point name=\"P\" draggable=\"$P=(1,2)\">(1,2)</point>"'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -4362,11 +4353,9 @@ expectedFailures:
         reason: "each is another error, at the whole tag"
         fails:
             - 'after the load: no error at "$a.latex"'
-            - 'after the load: no error at "$b"'
             - 'after the load: no error at "$c.selectedIndices"'
             - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"a\" prefillLatex=\"$a.latex\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<matrixInput name=\"b\" prefill=\"$b\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<choiceInput name=\"c\" preselectChoice=\"$c.selectedIndices\"><choice>a</choice><choice>b</choice></choiceInput>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$c.selectedIndices"'
 ```
 
 ```yaml case
@@ -4502,9 +4491,9 @@ expectedFailures:
         reason: "a conditional inside a number is refused"
         fails:
             - 'after the load: no error at "$n"'
-            - 'after the load: unexpected error cells-unsupported at "<number name=\"n\"><conditionalContent condition=\"$i=1\">1</conditionalContent><conditionalContent condition=\"$i=2\">$n+1</conditionalContent></number>"'
             - 'after step 1 (typeMath): no error at "$n"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<number name=\"n\"><conditionalContent condition=\"$i=1\">1</conditionalContent><conditionalContent condition=\"$i=2\">$n+1</conditionalContent></number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number name=\"n\"><conditionalContent condition=\"$i=1\">1</conditionalContent><conditionalContent condition=\"$i=2\">$n+1</conditionalContent></number>"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<number name=\"n\"><conditionalContent condition=\"$i=1\">1</conditionalContent><conditionalContent condition=\"$i=2\">$n+1</conditionalContent></number>"'
 ```
 
 ```yaml case
@@ -4593,37 +4582,46 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: r shows'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"x\">$cc.y</math>"'
             - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
             - 'after the load: unexpected error doenet-e0094 at "$cc.y"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\">$s.w</math>"'
             - 'after the load: unexpected error doenet-e0094 at "$s.z"'
             - 'after the load: unexpected error doenet-e0094 at "$s.w"'
-            - 'after the load: unexpected error doenet-e0005 at "<mathInput name=\"u\" prefill=\"$dd.v\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "$dd.u"'
             - 'after the load: unexpected error doenet-e0094 at "$dd.v"'
             - 'after step 1 (setBoolean): p shows'
             - 'after step 1 (setBoolean): r shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<math name=\"x\">$cc.y</math>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.y"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<math name=\"z\">$s.w</math>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$s.z"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$s.w"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<mathInput name=\"u\" prefill=\"$dd.v\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$dd.u"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$dd.v"'
             - 'after step 2 (setBoolean): p shows'
             - 'after step 2 (setBoolean): r shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "<math name=\"x\">$cc.y</math>"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.y"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "<math name=\"z\">$s.w</math>"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$s.z"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$s.w"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "<mathInput name=\"u\" prefill=\"$dd.v\"/>"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$dd.u"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$dd.v"'
+            - 'after the load: unexpected error doenet-e0005 at "$cc.y"'
+            - 'after the load: unexpected error doenet-e0005 at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0005 at "$s.w"'
+            - 'after the load: unexpected error doenet-e0005 at "$s.z"'
+            - 'after the load: unexpected error doenet-e0005 at "$dd.v"'
+            - 'after the load: unexpected error doenet-e0005 at "$dd.u"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$cc.y"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$cc.x"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$s.w"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$s.z"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$dd.v"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$dd.u"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$cc.y"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$cc.x"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$s.w"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$s.z"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$dd.v"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$dd.u"'
 ```
 
 ```yaml case
@@ -4639,15 +4637,6 @@ expect:
         - { level: error, marks: $cc.x }
         - { level: error, marks: $dd.y }
         - { level: error, marks: $dd.x }
-expectedFailures:
-    cells:
-        ref: "#5130"
-        reason: "the error is at the tag that holds the reference, not at the reference"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: no error at "$dd.y"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"x\">$cc.x+1</math>"'
-            - 'after the load: unexpected error doenet-e0005 at "<mathInput name=\"x\" prefill=\"$dd.y\"/>"'
 ```
 
 ```yaml case
@@ -4671,14 +4660,8 @@ expectedFailures:
         ref: "#5130"
         reason: "the error is at the math that holds the reference, not at the reference; for an iteration of two maths it is another error, there too"
         fails:
-            - 'after the load: no error at "$r1[1]"'
             - 'after the load: no error at "$r2[2]"'
-            - 'after the load: no error at "$r3[1].m"'
-            - 'after the load: no error at "$r4[1].m"'
-            - 'after the load: unexpected error doenet-e0005 at "<math>$v+$r1[1]</math>"'
             - 'after the load: unexpected error cells-bad-math at "<math>$r2[2]</math>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"m\">$v+$r3[1].m</math>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"m\">$r4[1].m+1</math>"'
 ```
 
 ```yaml case
@@ -4715,15 +4698,6 @@ expect: &e
     diagnostics: [{ level: error, marks: $P }, { level: error, marks: $Q }]
 steps:
     - { do: setBoolean, name: b, value: true, expect: *e }
-expectedFailures:
-    cells:
-        ref: "#3334"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "$P"'
-            - 'after the load: no error at "$Q"'
-            - 'after step 1 (setBoolean): no error at "$P"'
-            - 'after step 1 (setBoolean): no error at "$Q"'
 ```
 
 ```yaml case
@@ -4955,13 +4929,6 @@ expect: { renders: { P: { label: "a \\(\\left( 0, 0 \\right)\\)" }, P2: { label:
 steps:
     - { do: drag, name: P2, to: [3, 4], expect: { renders: { P: { label: "a \\(\\left( 0, 0 \\right)\\)" }, P2: { label: "a \\(\\left( 3, 4 \\right)\\)" } } } }
     - { do: drag, name: P, to: [-1, 2], expect: { renders: { P: { label: "a \\(\\left( -1, 2 \\right)\\)" }, P2: { label: "a \\(\\left( 3, 4 \\right)\\)" } } } }
-expectedFailures:
-    cells:
-        ref: "#5135"
-        reason: "the copy's label follows the source"
-        fails:
-            - 'after step 1 (drag): renders P2: label'
-            - 'after step 2 (drag): renders P2: label'
 ```
 
 ```yaml case
@@ -5085,12 +5052,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error doenet-e0005 at "$mi"'
-    cells:
-        ref: "#5144"
-        reason: "a text as a math input's prefill is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"mi\" prefill=\"$t[2]\"/>"'
 ```
 
 ```yaml case
@@ -5161,9 +5122,7 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$m"'
             - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$l[1]"'
             - 'after the load: unexpected error doenet-e0090 at "simplify=\"$m\""'
-            - 'after the load: unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$l[1]\">1 2</list>"'
 ```
 
 ```yaml case
