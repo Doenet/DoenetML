@@ -63,7 +63,6 @@ fn an_item_that_matches_no_category_named_is_told() {
     ] {
         assert_eq!(codes(outside), ["doenet-i0050"], "{outside}");
     }
-    for inside in [r#"<tally categories="$m 1">$m 1</tally>"#] {
-        assert_eq!(codes(inside), [""; 0], "{inside}");
-    }
+    let inside = r#"<tally categories="$m 1">$m 1</tally>"#;
+    assert_eq!(codes(inside), [""; 0], "{inside}");
 }
