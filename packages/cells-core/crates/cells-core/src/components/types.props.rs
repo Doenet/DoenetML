@@ -825,6 +825,8 @@ impl ComponentType {
                 ("resultsLocation", Is(Text)),
                 ("initialOpenTab", Is(Text)),
                 ("prefill", Is(Text)),
+                ("width", Is(Text)),
+                ("height", Is(Text)),
             ],
             SubsetOfRealsInput => &[
                 ("subsetValue", Is(SubsetOfReals)),
