@@ -885,7 +885,10 @@ impl<'a> Planning<'a> {
                 let m = refs
                     .iter()
                     .copied()
-                    .find(|&m| self.reads_text(t, scope, m))
+                    // Or the texts a choice input's choices are (#3536).
+                    .find(|&m| {
+                        self.reads_text(t, scope, m) || self.chosen_texts(t, scope, m).is_some()
+                    })
                     .expect("a text reference among them");
                 let message = format!(
                     "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
