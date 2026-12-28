@@ -901,6 +901,7 @@ export type MessageKey =
     | "style-definitions-not-needed"
     | "cells-limit-reached"
     | "reference-goes-too-far"
+    | "reference-evaluates-nothing"
     | "reference-entry-by-made-name"
     | "reference-renamed-property"
     | "reference-has-no-value"
@@ -1936,6 +1937,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "style-definitions-not-needed",
     "cells-limit-reached",
     "reference-goes-too-far",
+    "reference-evaluates-nothing",
     "reference-entry-by-made-name",
     "reference-renamed-property",
     "reference-has-no-value",
