@@ -9,8 +9,8 @@ what it says, and under it the cases that check it, run on the JavaScript core a
 ### curve.function-range: `parMin` and `parMax` of a function's curve are the range it covers in its graph
 
 **Statement.** `$c.parMin` and `$c.parMax` of a curve holding a function of one variable are the
-attributes' values where they are written. Where they aren't, they are the ends of the function's
-domain, cut to the graph's horizontal range, or to its vertical range with `flipFunction`: with no
+attributes' values where they are written, unless one goes past the function's domain
+(curve.function-domain). Where they aren't, they are the ends of the function's domain, cut to the graph's horizontal range, or to its vertical range with `flipFunction`: with no
 domain, that range itself, with nothing added to it (that a core draws a little past the graph's edge
 is a detail of the drawing). Outside a graph they are the ends of the domain, `-Infinity` and
 `Infinity` with none.

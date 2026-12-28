@@ -488,7 +488,8 @@ its error box in place of it.
 through an index, and a response from a `<conditionalContent>` whose cases are all maths are `e0091`
 though written; a missing list response isn't given its entry type), #4565 (the JavaScript core: a
 number computed from a blank is recorded as `NaN`), #4481 (a line response is typed as a text),
-#2674 (both cores: an index past the end of a list among an answer's responses is no error).
+#2674 (both cores: an index past the end of a list among an answer's responses is no error), #1499
+(both cores: no warning at one a number gives).
 
 **Cases.**
 
@@ -681,6 +682,7 @@ expect:
     diagnostics: &d
         - { level: error, marks: "$tl[2]" }
         - { level: error, marks: "$pl[2]" }
+        - { level: warning, marks: "$ml[$five]" }
 steps:
     - { do: submit, name: a1, expect: { diagnostics: *d } }
     - { do: submit, name: a2, expect: { diagnostics: *d } }
@@ -689,18 +691,20 @@ steps:
     - { do: submit, name: a5, expect: { shows: "5 x (1,2) a [] [] [answer] [answer] [answer] ⟦⟧ [answer] ⟦⟧ [answer] ＿ | ＿ | ＿ | ＿ | ＿", diagnostics: *d } }
 expectedFailures:
     js:
-        ref: "#4565, #2674"
-        reason: "a number computed from a blank is recorded as NaN (#4565), and an index past the end of the list is no error (#2674)"
+        ref: "#4565, #2674, #1499"
+        reason: "a number computed from a blank is recorded as NaN (#4565), an index past the end of the list is no error (#2674), and one a number gives has no warning (#1499)"
         fails:
             - 'no error at "$tl[2]"'
             - 'no error at "$pl[2]"'
+            - 'no warning at "$ml[$five]"'
             - "after step 5 (submit): shows"
     cells:
-        ref: "#3444, #3722, #3743, #2674"
-        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a choice input with nothing chosen and a missing text response show nothing, not a blank; an index past the end of the list is no error (#2674)"
+        ref: "#3444, #3722, #3743, #2674, #1499"
+        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a choice input with nothing chosen and a missing text response show nothing, not a blank; an index past the end of the list is no error (#2674), and one a number gives has no warning (#1499)"
         fails:
             - 'no error at "$tl[2]"'
             - 'no error at "$pl[2]"'
+            - 'no warning at "$ml[$five]"'
             - "after step 5 (submit): shows"
 ```
 
@@ -711,20 +715,22 @@ doenetML: |
     <answer name="a3"><award><when><boolean isResponse>$bl[$five]</boolean></when></award></answer>
     <answer name="a4"><award><when>true</when></award><considerAsResponses><polygon vertices="(0,0) $pl[3] (1,1)"/></considerAsResponses></answer>
     <p name="p">$a3.submittedResponses | $a4.submittedResponses</p>
-expect: { diagnostics: &d [{ level: error, marks: "$pl[3]" }] }
+expect: { diagnostics: &d [{ level: warning, marks: "$bl[$five]" }, { level: error, marks: "$pl[3]" }] }
 steps:
     - { do: submit, name: a3, expect: { diagnostics: *d } }
     - { do: submit, name: a4, expect: { showsOf: [{ name: p, shows: "false | ＿" }], diagnostics: *d } }
 expectedFailures:
     js:
-        ref: "#2674"
-        reason: "no error at an index past the end of the list"
+        ref: "#2674, #1499"
+        reason: "no error at an index past the end of the list (#2674), and no warning at one a number gives (#1499)"
         fails:
+            - 'no warning at "$bl[$five]"'
             - 'no error at "$pl[3]"'
     cells:
-        ref: "#4372, #3680, #2674"
-        reason: "a boolean response is a number, a blank that is NaN after a reload (#4372), and a considerAsResponses holding a polygon is refused (#3680); an index past the end of the list is no error (#2674)"
+        ref: "#4372, #3680, #2674, #1499"
+        reason: "a boolean response is a number, a blank that is NaN after a reload (#4372), and a considerAsResponses holding a polygon is refused (#3680); an index past the end of the list is no error (#2674), and one a number gives has no warning (#1499)"
         fails:
+            - 'no warning at "$bl[$five]"'
             - 'no error at "$pl[3]"'
             - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when></award><considerAsResponses><polygon vertices=\"(0,0) $pl[3] (1,1)\"/></considerAsResponses></answer>"'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
