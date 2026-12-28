@@ -48,6 +48,13 @@ const first = doc.load({ source: "<p>Hello <math>x+1</math></p>" });
 | `attempt` | Who is taking it, and the attempt options. |
 | `savedState` | A state to restore (see [Saved state](#saved-state)). |
 | `references` | References that `showReference` will be asked about. |
+| `seed` | The load's random seed. Left out, the load draws one. |
+| `anchorSalt` | What opaque anchors are made from. Left out, the load draws one. |
+
+The result of `load` reports the `seed` and `anchorSalt` it used. **The
+same core release, the same load input and the same calls give the same
+results**, so a host that keeps a load's input (with those two values)
+and its calls can reproduce the document exactly.
 
 **External references.** If the source refers to other documents that
 `externals` does not hold, the result's `unresolvedExternals` lists
@@ -142,14 +149,15 @@ what a link (`<ref>`) targets, what a page can use as its id, and what
 tests select by. It is `a.b:2.c` for `$a.b[2].c`, `_id_<n>` when it has
 no name, and an opaque `_oid_...` where a name would tell the order the
 author wrote things in (a matching's items). A withheld element has
-none. An answer's `anchor` in `CallResult.answers` is the same value, so
-a host can key an answer's submissions by it.
+none.
 
 Treat an anchor as an opaque key: compare it, use it as an id or a
-link's target, key records by it, but never parse it or build one from
-a path (ask `resolvePath` for a component by its path). It is unique
-among the elements shown and the same for the document's life; its
-spelling may change between releases.
+link's target, but never parse it or build one from a path (ask
+`resolvePath` for a component by its path). It is unique among the
+elements shown and the same for the document's life; its spelling may
+change between releases. Don't key anything you keep beyond the
+document's life by an anchor or an id: use a key (see
+[Keys](#keys-what-a-host-keeps-things-by)).
 
 **Where an element was written** is not in the tree. An editor asks:
 `sourcePosition(id)` gives the source range to go to when an element is
@@ -320,6 +328,7 @@ Reads change nothing and return no `CallResult`.
 | Read | What it gives |
 | --- | --- |
 | `getTree()` | The whole tree as it is now. |
+| `keyOf(id)`, `componentByKey(key)` | A component's stable key, and back (host-only). |
 | `sourcePosition(id)` | Where an element was written, for an editor; null where that would tell what is hidden. |
 | `elementAt(offset)` | The element written at a source offset, for an editor. |
 | `readProperties(id, names)` | The values of public properties, by name. |
@@ -335,6 +344,26 @@ Reads change nothing and return no `CallResult`.
 
 Credit is always as last submitted; there is no "credit if submitted
 now".
+
+## Keys: what a host keeps things by
+
+An id and an anchor hold for one document's life. To keep something
+across sessions, students or versions of a document (an answer's
+submissions, a record of what a student did), key it by the
+component's **key**: a stable name that is the same in every load of
+the same source, in every variant, and across ordinary edits of the
+source (ADR 0017). `keyOf(id)` gives a component's key and
+`componentByKey(key)` goes back. Each answer in `CallResult.answers` and
+`getAnswers()` carries its `key`; record its submissions under it. Keys
+are for the host: they are never in the tree.
+
+## Calls as values
+
+Every call is also a value, `Call` (`{ request: [...] }`,
+`{ submit: id }`, `{ setTime: now }`, ...), and `doc.call(c)` carries one
+out, as the method of the same name does. A host that records, sends or
+replays calls uses this one definition. `core.release` names the core's
+release, so anything recorded can say which release produced it.
 
 ## Consumers that do not render
 

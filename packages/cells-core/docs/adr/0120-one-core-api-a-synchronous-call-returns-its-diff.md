@@ -1166,7 +1166,7 @@ None remain open.
 ## Amendment: the tree a consumer holds, named from the consumer's side (2026-12-28)
 
 Status: accepted 2026-12-28 for implementation, with the maintainer's
-decisions on its questions (A6–A10). Nothing is implemented yet. It changes the
+decisions on its questions (A6–A13). Nothing is implemented yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.
@@ -1294,7 +1294,8 @@ The renames:
 | `FlatDastElement` and `ElementData` | `Element`, its fields flattened |
 | `type: "element"`, `name` | `kind: "component"`, `type` |
 | `errorType` | `severity` |
-| `htmlId`, `AnswerChange.rootName` | `anchor` (A6) |
+| `htmlId` | `anchor` (A6) |
+| `AnswerChange.rootName` | `key` (A12) |
 | `node` | removed; the reads `sourcePosition` and `elementAt` (A7) |
 | `writable: WritableProp[]` | `writableProperties: Record<string, WritableProperty>` (A8) |
 | `ErrorData.diagnostic` | removed |
@@ -1334,7 +1335,8 @@ document: what a link (`<ref>`) targets, what a page uses as an
 element's id, what tests select by, and what a host keys an answer's
 submissions by. Nothing about it is HTML's, so it is named for what a
 link points at, in HTML, PDF and PreTeXt alike: **`anchor`**.
-`AnswerChange.rootName` is the same value and is renamed `anchor` too.
+(`AnswerChange.rootName`, the same value, was first renamed `anchor`
+too; A12 replaces it with the answer's stable key.)
 Its values are unchanged: `a.b:2.c` for `$a.b[2].c`, `_id_<n>` for an
 element with no name, an opaque `_oid_...` where a name would tell the
 authored order (#3307), and none for a withheld element.
@@ -1426,13 +1428,91 @@ asks `resolvePath`. The API guarantees of an anchor only that it is
 unique among the elements the document shows and the same for the
 document's life. Its spelling may change between releases.
 
-A host keys an answer's submissions by its anchor across sessions, so
-the same answer should have the same anchor in every load of the same
-source and variant. A named answer does. An `_id_<n>` follows the order
-the view first met each element, so it may differ when a saved state
-loads with more of a repeat than the first session started with; an
-`_oid_` differs between runs by design. Whether answers can get either
-needs a test before hosts rely on it.
+So an anchor is not what a host keys anything it keeps by. It is not
+the same across sessions for every element: an `_id_<n>` follows the
+order the view first met each element, so it may differ when a saved
+state loads with more of a repeat than the first session started with,
+and an `_oid_` differs between runs by design. What a host keeps is
+keyed by a component's stable key (A12).
+
+#### A11. Every input is an input, and the same inputs give the same results
+
+So that a document can be recorded, sent and replayed later without
+changing the API, everything that affects a document is in the load
+input or a call. The API guarantees:
+
+> The same core release, the same load input and the same calls give
+> the same results.
+
+Two inputs are not inputs today: the API's TypeScript layer draws the
+load's seed (`newLoadSeed`, `Math.random()`, what a sampler without
+`variantDeterminesSeed` draws from, #3011) and the salt of the opaque
+anchors (`_salt`, `Math.random()`) itself, in
+`packages/doenetml-core/src/cells/document.ts`. Both become optional
+fields of `LoadInput` (`seed`, `anchorSalt`); a load given neither
+draws them, and its result reports the values it used, so a host can
+record them. A reload (a change of flags or variant, a loaded state)
+keeps them, as now. The Rust core already reads no clock and no
+randomness of its own: time enters only by `setTime`, and the document's
+words by `LocaleData`. A test loads, calls, and replays the same input
+and calls on a second document, and compares every result.
+
+#### A12. A component has a stable key a host may keep
+
+`ComponentIdx` and `anchor` hold for one document's life (A10), so
+neither is what a host keys anything it keeps by. A component's
+**key** is its stable key of ADR 0017, the one saved state names it by
+and that an ordinary edit does not move: `s.a` for a named element,
+`s.mathInput#2` for an unnamed one, `r[2].q` for one in a repeat's
+second iteration, `sel[option#2].x` in a select's branch. It is the same
+in every load of the same source and in every variant. Two host-only
+reads give it:
+
+```ts
+keyOf(id: ComponentIdx): string | null;
+componentByKey(key: string): ComponentIdx | null;
+```
+
+A key is never in the tree: `#2` tells an authored position, which the
+tree hides (#3307).
+
+An answer is keyed the same way: `AnswerChange` and `DocumentAnswer`
+carry the answer's `key`, and a host records an answer's submissions
+under it. This replaces `rootName`, which A6 had renamed `anchor`: an
+answer carries no anchor. Like the rest of `answers`, the key is in the
+host-only part of a result, so no student sees it.
+
+#### A13. A call is a value, and a core names its release
+
+Every call that changes a document is also declared as data, in Rust
+with the other types:
+
+```ts
+type Call =
+    | { load: LoadInput }
+    | { request: PropertyChange[] }
+    | { submit: ComponentIdx | null }
+    | { trigger: ComponentIdx }
+    | { revealSolution: ComponentIdx }
+    | { grantSolutionView: ComponentIdx }
+    | { setFlags: Flags }
+    | { setLocale: LocaleData }
+    | { setStyleOverrides: unknown | null }
+    | { setVariant: number }
+    | { loadState: SavedState }
+    | { setTime: number };
+```
+
+`doc.call(c: Call): CallResult` carries one out; the methods stay as
+the convenient form of the same calls. A host that records, sends or
+replays calls uses one shared definition. And a core names its release
+(`core.release`, the release id saved state records), so anything
+recorded can say which release produced it.
+
+Not decided here, and not the API's: logs, statements built from them,
+replay tools, and what a host keeps and for how long. A11–A13 are what
+those need from the API: with them, a document's history is its load
+input and its calls, in order, with the release.
 
 ### Migration
 
@@ -1458,9 +1538,16 @@ needs a test before hosts rely on it.
    leaves the tree and sends it whole when it comes back. Test: a
    `<conditionalContent>` switched there and back sends the returning
    case's element whole.
-3. **The decisions.** `anchor` (A6, with the hosts that record
-   `rootName`); `sourcePosition` and `elementAt` in place of `node`, with
+3. **The decisions.** `anchor` (A6); `sourcePosition` and `elementAt` in place of `node`, with
    the prototype's source navigation moved onto them (A7); the keyed,
    explicit `writableProperties` (A8, in `document.ts`'s `_writable`); and
    the whole element when a property set changes (A9, in `View::diff`).
    Each is a PR of its own, after step 1.
+4. **Inputs, keys and calls.** The seed and the anchor salt as load
+   inputs, reported by the load, with the replay test (A11; this one
+   does not wait for step 1, since it fixes a gap against Decision 1's
+   same defaults); `keyOf`, `componentByKey` and the answers' `key` in
+   place of `rootName`, with what records or looks up by `rootName` (the
+   cells worker and its events, the prototype's answer-response counts)
+   moved onto it (A12); the `Call`
+   type, `doc.call` and `core.release` (A13).
