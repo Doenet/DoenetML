@@ -5913,6 +5913,17 @@ steps:
     - { do: setBoolean, name: h2, value: true, expect: { showsOf: [{ name: p, shows: "[hello][][hello]" }] } }
 ```
 
+```yaml case
+name: a label shows nothing for a hidden point it reads, and a text shows the point's value all the same
+principle: VALUES-2.2
+doenetML: |
+    <booleanInput name="h"/><graph><point name="P" hide="$h">(1,2)</point><point name="Q">(3,4)<label>a $P b</label></point></graph><text name="t">$P</text>
+expect: { renders: { Q: { label: "a \\(\\left( 1, 2 \\right)\\) b" } }, showsOf: [{ name: t, shows: "(1,2)" }] }
+steps:
+    - { do: setBoolean, name: h, value: true, expect: { renders: { Q: { label: "a  b" } }, showsOf: [{ name: t, shows: "(1,2)" }] } }
+    - { do: setBoolean, name: h, value: false, expect: { renders: { Q: { label: "a \\(\\left( 1, 2 \\right)\\) b" } } } }
+```
+
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
 
 **Rule.** `copy="$x"` takes exactly the attributes written on `x`, with references in them still
