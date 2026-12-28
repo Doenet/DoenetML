@@ -3912,6 +3912,10 @@ cells-limit-reached =
 reference-goes-too-far =
     `{ $reference }` can't be used: what it writes after the name names nothing there, or goes further than is supported yet.
 
+# $reference is written with its `$$`, such as `$$s`; `$$f(2)` is an example.
+reference-evaluates-nothing =
+    `{ $reference }` evaluates nothing: `$$` calls a function at the inputs in parentheses after it, as `$$f(2)`. A value is named with one `$`.
+
 # $name is a name an older version made for an entry, such as `x1`; `$P` and
 # `$g` are example names.
 reference-entry-by-made-name =

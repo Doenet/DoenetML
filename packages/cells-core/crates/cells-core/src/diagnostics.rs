@@ -702,6 +702,8 @@ impl Error {
             ]),
             Error::NoConstraintObject(tag) => Vec::from([("componentType", tag.clone())]),
             Error::AmbiguousName(name) => Vec::from([("reference", format!("${name}"))]),
+            // Written with its `$$` (`$$s`).
+            Error::EvaluatesNothing(written) => Vec::from([("reference", written.clone())]),
             Error::IndexSelectsNothing { reference, tag } => {
                 Vec::from([("reference", reference.clone()), ("component", tag.clone())])
             }
