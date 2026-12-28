@@ -6,12 +6,10 @@ It explains the API as a consumer uses it. Why it is this way is in
 ADR 0120 (`packages/cells-core/docs/adr/0120-one-core-api-a-synchronous-call-returns-its-diff.md`).
 
 > **Names.** This page uses the names of ADR 0120's amendment of
-> 2026-12-28, which is proposed and not implemented yet. Until it is,
+> 2026-12-28, which is accepted and not implemented yet. Until it is,
 > the code uses the old names; the amendment's table maps one to the
 > other (`getFlatDast` for `getTree`, `diff` for `changes`,
-> `changedState` for `properties`, and so on). Two names may still
-> change: `htmlId` and `node` (the amendment's open questions Q1 and
-> Q2).
+> `changedState` for `properties`, `htmlId` for `anchor`, and so on).
 
 The types are declared in Rust (`packages/cells-core/crates/cells-core/src/api.rs`)
 and generated into TypeScript, so the Rust declarations are the
@@ -101,10 +99,9 @@ type Element =
           kind: "component";
           id: ComponentIdx;
           type: string; // the renderer to use
-          htmlId?: string;
-          node?: SourceNodeIdx;
+          anchor?: string;
           properties: Record<string, unknown>;
-          writableProperties: WritableProperty[];
+          writableProperties: Record<string, WritableProperty>;
           children: Child[];
       }
     | {
@@ -113,7 +110,6 @@ type Element =
           message: string;
           severity: "error" | "warning";
           position?: Position;
-          node?: SourceNodeIdx;
           children: Child[];
       };
 ```
@@ -141,14 +137,18 @@ by id: `labelElementId`, `externalLabelElementId`,
 names it decides where it goes. An element appears in at most one list
 of children.
 
-**`htmlId`** is the element's readable, unique name in the document,
-for a link (`<ref>`) to target and a page to use as its id: `a.b:2.c`
-for `$a.b[2].c`, `_id_<n>` when it has no name. Where a name would tell
-the order the author wrote things in (a matching's items), it is an
-opaque `_oid_...` instead.
+**`anchor`** is the element's readable, unique name in the document:
+what a link (`<ref>`) targets, what a page can use as its id, and what
+tests select by. It is `a.b:2.c` for `$a.b[2].c`, `_id_<n>` when it has
+no name, and an opaque `_oid_...` where a name would tell the order the
+author wrote things in (a matching's items). A withheld element has
+none. An answer's `anchor` in `CallResult.answers` is the same value, so
+a host can key an answer's submissions by it.
 
-**`node`** is the source node the element was built from, for an
-editor that navigates from the rendering to the source.
+**Where an element was written** is not in the tree. An editor asks:
+`sourcePosition(id)` gives the source range to go to when an element is
+clicked, and `elementAt(offset)` gives the element to scroll to from a
+place in the source.
 
 **Error boxes** stand before, after or in place of the content they are
 about, and hold in `children` whatever is still shown inside them.
@@ -173,7 +173,7 @@ type ElementChange =
     | {
           properties?: Record<string, unknown>; // only those that changed
           children?: Child[]; // the whole new list
-          writableProperties?: WritableProperty[]; // the whole new list
+          writableProperties?: Record<string, WritableProperty>; // the whole new set
       };
 ```
 
@@ -217,6 +217,11 @@ Some consequences, with what each looks like:
   place, so a reordering of what they show is a `properties` change on
   each place.
 
+**A change never adds or removes a property.** A `properties` change
+only updates values the element already has. When the set of an
+element's properties would change (credit hidden by a flag, say), the
+element arrives whole instead. So merging `properties` is always right.
+
 **What you hold is the tree the root reaches.** An element that enters
 the tree arrives whole in that call's result, even if you were sent it
 before. So you may discard any element the root no longer reaches, or
@@ -243,9 +248,21 @@ interface PropertyChange {
 doc.request([{ component: inputId, property: "value", value: 3 }]);
 ```
 
-An element's `writableProperties` say what you may request now. A
-`WritableProperty` with `items` allows only those items alone; one with
-`wholeWritable: false` refuses a write of the whole property. A math
+An element's `writableProperties` say what you may request now, by
+property name:
+
+```ts
+interface WritableProperty {
+    whole: boolean; // may the whole value be written
+    items?: number[]; // list properties only: the items that may be written alone
+}
+```
+
+May you write it whole? `whole`. May you write item `k` alone (with
+`index: k`)? `items.includes(k)`. The two are separate because DoenetML
+controls them separately: a polygon may be draggable as a whole while
+its vertices are not (`verticesDraggable="false"`), or the reverse. A
+property with no entry may not be written. A math
 value may also be given as `{ latex }`, the LaTeX a math input's editor
 holds: on a `<mathInput>`'s `value` it is typed and entered, as Enter
 enters it.
@@ -297,6 +314,8 @@ Reads change nothing and return no `CallResult`.
 | Read | What it gives |
 | --- | --- |
 | `getTree()` | The whole tree as it is now. |
+| `sourcePosition(id)` | Where an element was written, for an editor; null where that would tell what is hidden. |
+| `elementAt(offset)` | The element written at a source offset, for an editor. |
 | `readProperties(id, names)` | The values of public properties, by name. |
 | `getChildren(id)` | A component's children, in order. |
 | `resolvePath(path, origin?)` | The component a path names: resolved, not found, or not unique. |

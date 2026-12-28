@@ -7,7 +7,7 @@ JavaScript core is left on its current paths until it is retired (Decision
 (time becomes an input, Decision 1). It lives here because this is the
 repository's only ADR folder.
 
-Amended 2026-12-28 (proposed): the tree a consumer holds and the names of
+Amended 2026-12-28 (accepted for implementation): the tree a consumer holds and the names of
 what a call returns, from the consumer's side (see the amendment at the
 end).
 
@@ -1165,7 +1165,8 @@ None remain open.
 
 ## Amendment: the tree a consumer holds, named from the consumer's side (2026-12-28)
 
-Status: proposed 2026-12-28. Nothing is implemented yet. It changes the
+Status: accepted 2026-12-28 for implementation, with the maintainer's
+decisions on its questions (A6–A9). Nothing is implemented yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.
@@ -1233,8 +1234,8 @@ any element's do.
 No public name or field of the API abbreviates "property":
 `PropChange` is `PropertyChange`, its `prop` and `RefusedChange.prop`
 are `property`, an element's `props` are its `properties`, and
-`WritableProp` is `WritableProperty`. Internal Rust names may keep
-`prop`.
+`WritableProp` is `WritableProperty` (reshaped by A8). Internal Rust
+names may keep `prop`.
 
 #### A4. Names from the consumer's side
 
@@ -1247,10 +1248,9 @@ type Element =
           kind: "component";
           id: ComponentIdx;
           type: string; // the renderer to use: "point", "p", "span", ...
-          htmlId?: string; // see open question Q1
-          node?: SourceNodeIdx; // see open question Q2
+          anchor?: string; // A6
           properties: Record<string, unknown>;
-          writableProperties: WritableProperty[];
+          writableProperties: Record<string, WritableProperty>; // A8
           children: Child[];
       }
     | {
@@ -1259,14 +1259,12 @@ type Element =
           message: string;
           severity: "error" | "warning";
           position?: Position;
-          node?: SourceNodeIdx;
           children: Child[];
       };
 
 interface WritableProperty {
-    property: string;
-    items?: number[]; // the items that may be written alone, from 1, when not all may
-    wholeWritable?: false; // present when the whole property may not be written
+    whole: boolean; // may the whole value be written
+    items?: number[]; // list properties only: the items that may be written alone, from 1
 }
 
 interface TreeChanges {
@@ -1278,7 +1276,7 @@ type ElementChange =
     | {
           properties?: Record<string, unknown>; // only those that changed
           children?: Child[]; // the whole new list
-          writableProperties?: WritableProperty[]; // the whole new list
+          writableProperties?: Record<string, WritableProperty>; // the whole new set
       };
 ```
 
@@ -1296,11 +1294,14 @@ The renames:
 | `FlatDastElement` and `ElementData` | `Element`, its fields flattened |
 | `type: "element"`, `name` | `kind: "component"`, `type` |
 | `errorType` | `severity` |
+| `htmlId`, `AnswerChange.rootName` | `anchor` (A6) |
+| `node` | removed; the reads `sourcePosition` and `elementAt` (A7) |
+| `writable: WritableProp[]` | `writableProperties: Record<string, WritableProperty>` (A8) |
 | `ErrorData.diagnostic` | removed |
 | `FlatDastDiff`, `CallResult.diff` | `TreeChanges`, `CallResult.changes` |
 | `FlatDastElementUpdate` | `ElementChange` |
 | `newFlatDastElement` | `element` |
-| `newChildren`, `changedState`, `writable` | `children`, `properties`, `writableProperties` |
+| `newChildren`, `changedState`, `writable` (of a change) | `children`, `properties`, `writableProperties` |
 | `getFlatDast()` | `getTree()` |
 | `ReferenceShown.flatDast` | `ReferenceShown.tree` |
 | `PropChange { prop }` | `PropertyChange { property }` |
@@ -1326,61 +1327,97 @@ tree, not per parent, so an element that moves from one parent to
 another in one call has not left. The cost is sending again an element
 that comes back, which a renderer has unmounted anyway.
 
-### Open questions
+#### A6. An element's readable name is its `anchor`
 
-**Q1. A name for `htmlId` that does not assume HTML.** The value is the
-element's readable, unique name in the document: what a link (`<ref>`)
-targets, what a page uses as an element's id, what tests select by, and
-what `AnswerChange.rootName` gives a host as an answer's key. It is
-`a.b:2.c` for `$a.b[2].c`, `_id_<n>` for an element with no name, or an
-opaque `_oid_...` where a name would tell the authored order (#3307).
-The recommendation is **`anchor`**, the word for what a link points at in
-HTML, PDF and PreTeXt alike, with `AnswerChange.rootName` renamed to
-`anchor` too, since it is the same value. A second question is whether
-the value should keep the `:k` spelling, which exists because `[` and
-`]` are not allowed in an HTML id, or be the path itself (`a.b[2].c`),
-with a page encoding it.
+The value `htmlId` held is the element's readable, unique name in the
+document: what a link (`<ref>`) targets, what a page uses as an
+element's id, what tests select by, and what a host keys an answer's
+submissions by. Nothing about it is HTML's, so it is named for what a
+link points at, in HTML, PDF and PreTeXt alike: **`anchor`**.
+`AnswerChange.rootName` is the same value and is renamed `anchor` too.
+Its values are unchanged: `a.b:2.c` for `$a.b[2].c`, `_id_<n>` for an
+element with no name, an opaque `_oid_...` where a name would tell the
+authored order (#3307), and none for a withheld element.
 
-**Q2. Whether an element names its source node.** `node` is the DAST
-node an element was built from, in the numbering of a diagnostic's
-`node`; for a copy made with no node of its own, its original's
-(`view/tree.rs`, `dast_node_of`). Only the editor reads it: the
-prototype records each element's node as it renders and maps a clicked
-element to its source range, and a source offset to the element to
-scroll to (`doenetml-prototype/src/source-navigation.ts`). The
-recommendation is **to remove it from the element** and add two reads:
+#### A7. An element does not name its source node; two reads do
+
+`node` was the DAST node an element was built from, for the editor's
+click-to-source navigation (`doenetml-prototype/src/source-navigation.ts`),
+and only the editor read it. It is removed from the element, and two
+reads take its place:
 
 ```ts
 sourcePosition(id: ComponentIdx): Position | null; // where the element was written
 elementAt(offset: number): ComponentIdx | null; // the element written at a source offset
 ```
 
-for these reasons:
+The reasons:
 
-- It is editor-only data sent to every student, in every element.
-- It leaks what #3307 hides: node indices follow the order the author
-  wrote, and `dast_node_of` withholds none, so the nodes of a matching's
-  items or a shuffled choice input's choices would tell their authored
-  order where their ids and `htmlId`s do not. (Found by reading the code;
-  not confirmed by a test.)
-- The choice of which source range a click reports (a copy's elements
-  report the `$g` that made them, #2934) is then the core's, once, not
-  each viewer's.
+- It was editor-only data sent to every student, in every element.
+- It leaked what #3307 hides: node indices follow the order the author
+  wrote, and `dast_node_of` (`view/tree.rs`) withheld none, so the nodes
+  of a matching's items or a shuffled choice input's choices told their
+  authored order where their ids and anchors do not. (Found by reading
+  the code; not confirmed by a test.) A read returns null where the
+  position would tell what is hidden.
+- Which source range a click reports is decided once, by the core: a
+  copy's elements report the reference that made them (`$g`, #2934),
+  with the containment correction `DocViewer` applies.
 - A read is cheap: the API is synchronous, and a worker wrapper makes one
   round trip per click.
 
-**Q3. `WritableProperty`'s three cases.** Its two optional fields allow:
-the whole property and each item writable; some items writable and the
-whole writable; some items writable and the whole not. If no component
-makes the middle case, `items` alone can say the whole is not writable,
-and `wholeWritable` goes.
+An error box keeps its `position`, which is part of what it says, not
+navigation.
 
-**Q4. A property that is no longer sent.** A change lists only the
-properties an element now has whose values differ. If an element's
-properties can lose one (a contract that sends a property only
-sometimes), the consumer keeps its last value. Either the API
-guarantees that an element's set of properties is fixed by its type for
-its life, or a change says which were removed.
+#### A8. What may be written is stated, not defaulted
+
+A list property is written in two ways that DoenetML controls
+separately: whole (a polygon dragged, by `draggable`) and one item alone
+(a vertex dragged, by `verticesDraggable`; the `item` argument of
+`Document::is_drag_refused`). Every combination occurs: both, the whole
+only (`verticesDraggable="false"`), items only (`draggable="false"`),
+and all items but one that a constraint or `fixed` holds. So both facts
+stay. What changes is that neither is a default the consumer must know:
+an element's writable properties are keyed by name, and each states
+both:
+
+```ts
+writableProperties: Record<string, WritableProperty>;
+
+interface WritableProperty {
+    whole: boolean; // may the whole value be written
+    items?: number[]; // list properties only: the items that may be written alone
+}
+```
+
+May I write it whole? `whole`. May I write item `k`? `items.includes(k)`.
+A property that may be written neither way has no entry. A list all of
+whose items may be written lists them all.
+
+#### A9. A change never adds or removes a property
+
+> A change's `properties` only update values the element already has.
+> When the set of an element's properties would change, the element is
+> sent whole (`{ element }`).
+
+So a consumer's merge of `properties` is always right, and the API has
+no removal of a property. Properties do leave an element today: with
+`showCorrectness` false, `creditAchieved` is removed
+(`view/permission.rs`). The TypeScript layer already sends whole
+elements after a change of flags (`document.ts`, `setFlags`); the view's
+own diff (`View::diff`) compares only the values of the new element's
+properties, and now also compares their names.
+
+Giving every element of a type the same properties in every context,
+with the absent ones `null`, was not chosen: several depend on context
+(inside a graph or not), `null` already means NaN for a number, and the
+rule above already spares the consumer.
+
+### Still open
+
+Whether `anchor` keeps the `:k` spelling (`a.b:2.c`), which exists
+because `[` and `]` are not allowed in an HTML id, or is the path itself
+(`a.b[2].c`), with an HTML page encoding it.
 
 ### Migration
 
@@ -1406,4 +1443,9 @@ its life, or a change says which were removed.
    leaves the tree and sends it whole when it comes back. Test: a
    `<conditionalContent>` switched there and back sends the returning
    case's element whole.
-3. **Q1–Q4**, as the maintainer decides them.
+3. **The decisions.** `anchor` (A6, with the hosts that record
+   `rootName`); `sourcePosition` and `elementAt` in place of `node`, with
+   the prototype's source navigation moved onto them (A7); the keyed,
+   explicit `writableProperties` (A8, in `document.ts`'s `_writable`); and
+   the whole element when a property set changes (A9, in `View::diff`).
+   Each is a PR of its own, after step 1.
