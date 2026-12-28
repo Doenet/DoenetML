@@ -5714,15 +5714,6 @@ steps:
       value: true
       expect:
           showsOf: [{ name: q, shows: "12|1, 2|1|1|3|4|5|6|aa" }]
-expectedFailures:
-    cells:
-        ref: "#4176, #4732"
-        reason: "a group made from an item of a shuffle of groups is refused (cells-uncopyable-type), an error box"
-        fails:
-            - 'after the load: q shows'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$sh[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$sh[1]\"/>"'
 ```
 
 ```yaml case
