@@ -50,6 +50,29 @@ doenetML: <number name="n">1234567</number><p><intComma>$n</intComma> <intComma>
 expect: { shows: "1234567 1,234,567 1,235 1,234 12,345.68" }
 ```
 
+### intComma.value: read as a number, an intComma is the number it groups
+
+**Statement.** A `<number>` holding an `<intComma>` is the number the intComma groups, not its text
+with the commas in it. How a number's formatting should be written is open (#4652).
+
+```yaml case
+name: a number holding an intComma is its number
+doenetML: <p name="p"><number><intComma>12345</intComma></number>|<number><intComma>12345</intComma> + 1</number></p>
+expect: { showsOf: [{ name: p, shows: "12345|12346" }] }
+expectedFailures:
+    js:
+        ref: "#4652"
+        reason: "the number reads the text with its commas, so it has no value"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected info doenet-i0053 at "<number><intComma>12345</intComma></number>"'
+    cells:
+        ref: "#4652"
+        reason: "the number reads the text with its commas, so it has no value"
+        fails:
+            - "after the load: p shows"
+```
+
 ### intComma.language: the grouping follows the document's language
 
 **Statement.** The grouping and the point follow the language the document is written in: with

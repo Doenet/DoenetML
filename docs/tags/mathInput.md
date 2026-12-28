@@ -408,7 +408,7 @@ principle: TYPES-2.5
 name: a reading setting written with a reference is read without it
 doenetML: <boolean name="t">true</boolean><mathInput name="mi" unionFromU="$t"/><p name="p">$mi</p>
 expect:
-    shows: "true [] ＿"
+    shows: "true [] ⟦⟧ ＿"
     diagnostics:
         - { level: error, marks: unionFromU="$t", code: doenet-e0090 }
 steps:
@@ -425,14 +425,9 @@ expectedFailures:
         ref: "#3629"
         reason: "no error: unionFromU follows the boolean, and A U B is a union"
         fails:
-            - 'after the load: no error at "unionFromU=\"$t\""'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): no error at "unionFromU=\"$t\""'
-    cells:
-        ref: "#4773"
-        reason: "the input is made, with the error's ⟦⟧ beside it, as every attribute error shows (DIAGNOSTICS-2.8), where the case's shows has none"
-        fails:
             - "after the load: shows"
+            - 'no error at "unionFromU=\"$t\""'
+            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -790,7 +785,18 @@ steps:
     - do: typeMath
       name: mi
       value: xyz
-      expect: { shows: "[xyz] 1; x y z; ＿; x y z; x y z" }
+      expect: { shows: "[xyz] 1; ＿; ＿; x y z; x y z" }
+expectedFailures:
+    js:
+        ref: "#3241"
+        reason: "`.x` of a scalar is the whole scalar"
+        fails:
+            - "after step 2 (typeMath): shows"
+    cells:
+        ref: "#3241"
+        reason: "`.x` of a product of three factors gives the product"
+        fails:
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1226,7 +1232,8 @@ keeps what was typed, in the reader's notation, except that a number the input's
 round is shown rounded (`345.15389319x` with `displayDigits="5"` is shown `345.15 x`;
 `0.0000000007` stays as typed). When the value changes from elsewhere (a drag, another input, a
 constraint that adjusts what was entered), the box shows the new value, rounded by the input's
-display settings (mathInput.display). `rawRendererValue` is the LaTeX the box holds, as typed;
+display settings (mathInput.display). A blank in the value is an empty place in the box, for the
+reader to fill, and in `latex`; `text` writes it `＿`. `rawRendererValue` is the LaTeX the box holds, as typed;
 `text` and `latex` are the value as text and as LaTeX, rounded by the input's display settings.
 
 ```yaml case
@@ -1355,6 +1362,20 @@ expectedFailures:
         reason: "a math input's text writes a small number's power as superscripts (7 * 10⁻¹⁰), where the case writes 10^(-10)"
         fails:
             - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+name: a blank in the value is an empty place in the box, and ＿ in the text
+doenetML: <math name="m">2+()</math><mathInput name="mi">$m</mathInput><p name="p">$mi.text</p>
+expect: { shows: "2 + ＿ [2 +] 2 + ＿" }
+steps:
+    - { do: typeMath, name: mi, value: "2+3", expect: { shows: "2 + 3 [2 + 3] 2 + 3" } }
+expectedFailures:
+    cells:
+        ref: "#4814"
+        reason: "the box shows ＿ in the empty place"
+        fails:
+            - "after the load: shows"
 ```
 
 ### mathInput.hide-nan: a value that is `NaN` shows an empty box, unless `hideNaN="false"`

@@ -606,7 +606,7 @@ names, each with why:
 - `principles/` and `docsExamples/`: the runners of the spec files' cases and of the docs
   examples, and their self-tests;
 - `cellsApi/`, `headless/` and `pretext/`: the cells core through the core API, the JavaScript
-  core's `HeadlessCore` the cases run through, and the PreTeXt export, which no tag spec states;
+  core's `HeadlessCore` the cases run through, and the PreTeXt export, which no case checks;
 - `perf/`, `drag-bench.test.ts` and `memory-bench.test.ts`: costs, not behavior;
 - the files that load no document, testing a module of the JavaScript core (or math-expressions)
   directly, such as `utils/copy.test.ts`: all they check is the JavaScript core's internals. A file

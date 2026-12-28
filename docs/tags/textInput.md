@@ -45,7 +45,7 @@ text, when they clear it and enter that), starting from its `prefill`, which it 
 reader enters a value (INTERACTION-1.1), or the empty text when it has none (VALUES-2.4). `$ti` and `$ti.value` are that
 text (REFERENCES-1.3). What the reader types is held as a text, so characters DoenetML would read
 as markup (`<`, `&`) are only characters. The spaces the reader types are kept, at its ends and in
-runs: they are what was typed, and a `<text>`'s trimming is of what an author writes (VALUES-2.10,
+runs: they are what was typed, and the one space a `<text>` has for a run is of what an author writes (VALUES-2.10,
 #3624). A reload keeps what was entered (SAVING-2.1). A text input bound to a value shows that value instead
 (INTERACTION-1.1, textInput.bound). A `<math>` or a `<number>` reading it reads what it holds as
 text written there: a `<number>` is `NaN` while that isn't a number, with no diagnostic

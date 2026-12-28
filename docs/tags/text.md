@@ -7,8 +7,8 @@ under it the cases that check it, run on the JavaScript core and the cells core.
 shares is stated by the principles, and checked there, with texts among their cases; a statement
 here names the principle:
 
-- a text's value is trimmed, and each run of spaces and line breaks in it is one space; its
-  properties, a comparison and a reference read that value (VALUES-2.10); an empty text is the
+- each run of spaces and line breaks in a text is one space in its value, at its ends too, and a
+  comparison ignores the spaces at the ends (VALUES-2.10); an empty text is the
   empty string, not a blank, and a text is `＿` only when it has no usable value (VALUES-2.4);
   `valueOnBlank` and `isblank()` (VALUES-2.5);
 - a reference read in its content acts as its value written there (VALUES-1.1), and what is written

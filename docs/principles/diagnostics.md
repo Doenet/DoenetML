@@ -725,10 +725,11 @@ is shown would tell the author after a reader had met it.
 **Status.** Known violations: #4244 (a component hidden for now, held back by a cascade, or in a
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
-has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>` written
-after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the cells core
-gives no warning for a label that labels nothing), #4410 (the cells core sends an input in an
-equation no name from it, and reports it).
+has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>`
+written after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the
+cells core gives no warning for a label that labels nothing), #4410 (the cells core sends an input
+in an equation no name from it, and reports it), #4374 (the JavaScript core gives no warning for a
+`for` on the label of a graph object).
 
 **Cases.**
 
@@ -961,7 +962,7 @@ expect:
 ```
 
 ```yaml case
-name: a label for an input names it; one placed in a graph doesn't
+name: a label for an input names it; one placed in a graph doesn't, with a warning
 doenetML: |
     <textInput name="tiMissing"/>
     <label for="$tiLabeled">Your name</label>
@@ -975,17 +976,19 @@ doenetML: |
     <textInput name="tiInGraph"/>
     <graph><shortDescription>G</shortDescription><point>(1,2)<label for="$tiInGraph">A</label></point></graph>
 expect:
+    diagnostics:
+        - { level: warning, marks: <label for="$tiInGraph">A</label>, code: doenet-w0021 }
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
         - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
         - { level: 1, marks: "<matrixInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
 expectedFailures:
-    cells:
-        ref: "#4779"
-        reason: "the cells core warns at a `for` on a label in a graph, as tags/label.md's case expects (doenet-w0021); this case expects no warning: the two cases disagree, for the spec team"
+    js:
+        ref: "#4374"
+        reason: "no warning at the label"
         fails:
-            - 'after the load: unexpected warning doenet-w0021 at "<label for=\"$tiInGraph\">A</label>": The `for` attribute on graphical `<label>` is ignored.'
+            - 'after the load: no warning at "<label for=\"$tiInGraph\">A</label>"'
 ```
 
 ```yaml case
@@ -3164,17 +3167,16 @@ expectedFailures:
 principle: CHOICES-1.5
 name: a repeat in a branch whose for is an error has only that error
 doenetML: |
-    <list name="tl" type="text">a b</list><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$tl" valueName="v" type="math">$v</repeat></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
+    <list name="tl" type="text">a b</list><setup><boolean name="k">true</boolean></setup><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$k $tl" valueName="v"><math>$v</math></repeat></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
 expect:
     diagnostics:
-        - { level: error, marks: 'for="$tl"', code: doenet-e0081 }
+        - { level: error, marks: 'for="$k $tl"', code: doenet-e0081 }
 expectedFailures:
     cells:
-        ref: "#4787, #3840"
-        reason: "a written type on a repeat converts each item (repeat.type, REPEATS-2.1), so for over texts typed math is not e0081: the spec conflict of #4787; the repeat and the list are compared by tag (e0094)"
+        ref: "#5158"
+        reason: "the document does not load"
         fails:
-            - 'after the load: no error at "for=\"$tl\""'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
+            - "does not load: Error: the items of <repeat for> are of more than one type: boolean, text"
 ```
 
 ```yaml case
@@ -6215,20 +6217,16 @@ name: a type a repeatForSequence doesn't take is an error at the attribute, and 
 principle: [TYPES-2.5, ATTRIBUTES-1.1]
 doenetML: <p name="p"><repeatForSequence from="1" to="2" type="text" valueName="v"><math>$v+x</math></repeatForSequence></p>
 expect:
-    showsOf: [{ name: p, shows: "1+x, 2+x" }]
+    showsOf: [{ name: p, shows: "1+x, 2+x ⟦⟧" }]
     diagnostics: [{ level: error, marks: type="text" }]
 expectedFailures:
     js:
         ref: "#3798"
-        reason: "a warning at the whole tag, not an error at the attribute"
+        reason: "a warning at the whole tag, not an error at the attribute, so no box"
         fails:
+            - "after the load: p shows"
             - 'after the load: no error at "type=\"text\""'
-            - 'after the load: unexpected warning doenet-i0048 at "<repeatForSequence from=\"1\" to=\"2\" type=\"text\" valueName=\"v\">'
-    cells:
-        ref: "#3798"
-        reason: "the case leaves out the error box after the repeat, which DIAGNOSTICS-2.8 asks for and the cells core shows"
-        fails:
-            - 'after the load: p shows "1 + x, 2 + x⟦'
+            - 'after the load: unexpected warning doenet-i0048 at "<repeatForSequence from=\"1\" to=\"2\" type=\"text\" valueName=\"v\"><math>$v+x</math></repeatForSequence>"'
 ```
 
 ```yaml case

@@ -1816,8 +1816,8 @@ doenetML: |
     <conditionalContent name="cc">
         <case condition="$b">
             <graph><line name="l" /></graph>
-            <p>$l.point1</p>
-            <updateValue triggerWhen="$l.point1.x > 5" target="$b" newValue="false" type="boolean" />
+            <p>$l.points[1]</p>
+            <updateValue triggerWhen="$l.points[1].x > 5" target="$b" newValue="false" type="boolean" />
         </case>
         <else><graph><line name="l" /></graph> done</else>
     </conditionalContent>
@@ -1837,21 +1837,6 @@ steps:
       expect: { shows: "[true] [graph: line] (6, 2)" }
     - do: reload
       expect: { shows: "[true] [graph: line] (6, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3448, #4786"
-        reason: "the case reads an entry name, which the cells core warns about (PROPERTIES-1.5), and doesn't expect the warning"
-        fails:
-            - 'after the load: unexpected warning cells-entry-name at "$l.point1"'
-            - 'after the load: unexpected warning cells-entry-name at "$l.point1.x"'
-            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.point1"'
-            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.point1.x"'
-            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.point1"'
-            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.point1.x"'
-            - 'after step 3 (setBoolean): unexpected warning cells-entry-name at "$l.point1"'
-            - 'after step 3 (setBoolean): unexpected warning cells-entry-name at "$l.point1.x"'
-            - 'after step 4 (reload): unexpected warning cells-entry-name at "$l.point1"'
-            - 'after step 4 (reload): unexpected warning cells-entry-name at "$l.point1.x"'
 ```
 
 ```yaml case
@@ -3119,17 +3104,15 @@ expectedFailures:
 ```
 
 ```yaml case
-name: in a list, a name of different tags through an iteration or a copy, a name a branch lacks and an input its choices don't type are each one error at the reference
-principle: [DIAGNOSTICS-2.4, TYPES-2.1]
+name: in a list, a name of different tags through an iteration or a copy, and a name a branch lacks are each one error at the reference
+principle: DIAGNOSTICS-2.4
 doenetML: |
     <booleanInput name="b"/>
     <repeat name="r" for="1" valueName="k"><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent></repeat>
     <section name="sec"><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent></section>
     <section name="sec2" copy="$sec"/>
     <conditionalContent name="c2"><case condition="$b"><math name="x">1</math></case><else><text>a</text></else></conditionalContent>
-    <list name="t" type="text">a b</list>
-    <choiceInput name="ci"><choice>$t[1]</choice></choiceInput>
-    <p><list>$r[1].cc.x</list>|<list extend="$r[1].cc.x"/>|<list>$sec2.cc.x</list>|<list extend="$sec2.cc.x"/>|<list>$c2.x</list>|<list>$ci</list></p>
+    <p><list>$r[1].cc.x</list>|<list extend="$r[1].cc.x"/>|<list>$sec2.cc.x</list>|<list extend="$sec2.cc.x"/>|<list>$c2.x</list></p>
 expect:
     diagnostics:
         - { level: error, marks: "$r[1].cc.x", code: doenet-e0094 }
@@ -3137,7 +3120,6 @@ expect:
         - { level: error, marks: $sec2.cc.x, code: doenet-e0094 }
         - { level: error, marks: $sec2.cc.x, code: doenet-e0094 }
         - { level: error, marks: $c2.x, code: doenet-e0093 }
-        - { level: error, marks: $ci, code: doenet-e0091 }
 expectedFailures:
     js:
         ref: "#3886"
@@ -3147,11 +3129,6 @@ expectedFailures:
             - 'after the load: no error at "$sec2.cc.x"'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$r[1].cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$sec2.cc.x\"/>"'
-    cells:
-        ref: "#4626"
-        reason: "a choice input whose choices don't type it is no error"
-        fails:
-            - 'after the load: no error at "$ci"'
 ```
 
 ```yaml case
@@ -4980,24 +4957,22 @@ steps:
 ```
 
 ```yaml case
-principle: NAMES-1.3
-name: a name after a tag made from a select is its property; after a group made from it, a name in the options
+principle: [NAMES-1.3, LISTS-2.4]
+name: a name after a tag made from a select is its property; after a group made from one that picks one math, that math's property
 doenetML: <booleanInput name="b"/><text name="value">v</text><select name="s"><option><math>2</math></option><option><math>2</math></option></select><math name="m" extend="$s"/><p>[$m.value]</p>
 expect: { shows: "[false] v 2 2 [2]" }
 steps:
     - do: load
       doenetML: <booleanInput name="b"/><text name="value">v</text><select name="s"><option><math>2</math></option><option><math>2</math></option></select><group name="m" extend="$s"/><p>[$m.value]</p>
       expect:
-          shows: "[false] v 2 2 [⟦e0093⟧]"
-          diagnostics:
-              - { level: error, marks: $m.value, code: doenet-e0093 }
+          shows: "[false] v 2 2 [2]"
 expectedFailures:
-    cells:
+    js:
         ref: "#4796"
-        reason: "a property after a group holding one component is that component's (LISTS-2.4), so $m.value shows 2, with no error; the case expects an error"
+        reason: "a name after a group made from a select is only ever a name in its options, so $m.value is an error"
         fails:
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$m.value"'
+            - "after step 1 (load): shows"
+            - 'after step 1 (load): unexpected error doenet-e0093 at "$m.value"'
 ```
 
 ```yaml case
@@ -7048,7 +7023,7 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><text>hi</text></case><else><text>bye</text></else></conditionalContent><point extend="$cc[1]"/>
       expect:
-          shows: "[false] bye ( ＿, ＿ ) ⟦⟧"
+          shows: "[false] bye ＿ ⟦⟧"
           diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
 expectedFailures:
     js:
@@ -7056,22 +7031,12 @@ expectedFailures:
         reason: "an index into a text is a warning, not an error, a blank, not an error box; on a point it is marked at the tag, and the point is (0, 0)"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$cc[1]" quoting ["$cc[1]"]'
-            - 'after the load: unexpected warning doenet-w0100 at "$cc[1]"'
+            - 'no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'unexpected warning doenet-w0100 at "$cc[1]"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "$cc[1]" quoting ["$cc[1]"]'
-            - 'after step 1 (setBoolean): unexpected warning doenet-w0100 at "$cc[1]"'
             - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): no error at "$cc[1]" quoting ["$cc[1]"]'
-            - 'after step 2 (reload): unexpected warning doenet-w0100 at "$cc[1]"'
             - 'after step 3 (load): shows'
-            - 'after step 3 (load): no error at "$cc[1]" quoting ["$cc[1]"]'
             - 'after step 3 (load): unexpected warning doenet-w0100 at "<point extend=\"$cc[1]\"/>"'
-    cells:
-        ref: "#4799"
-        reason: "a point made from a reference in error shows one blank, as VALUES-1.2 says, not a blank for each coordinate"
-        fails:
-            - 'after step 3 (load): shows'
 ```
 
 ```yaml case
@@ -7140,14 +7105,19 @@ expectedFailures:
 ### CHOICES-1.6: the same variant gives the same selections
 
 **Rule.** A document loaded in a variant makes the same selections every time it is loaded in that
-variant, on any device.
+variant, on any device. What a variant shows, whether from a seed or as one of the document's unique
+variants (CHOICES-2.10), stays the same through point releases, such as 0.8.1 to 0.8.2, and changes
+only in a release such as 0.9.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<selectFromSequence from="1" to="1000"/>` | shows `«a»`; loaded again in the same variant, `«a»` |
 
-**Related.** CHOICES-1.1, CHOICES-1.7.
+**Why.** An answer key or a printed copy made for a variant keeps matching it, and saved work that
+holds a shuffle's seed and not its order shows the same order after an update (SAVING-2.3).
+
+**Related.** CHOICES-1.1, CHOICES-1.7, SAVING-2.3.
 
 **Status.** Holds.
 

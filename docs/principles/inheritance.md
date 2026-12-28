@@ -2053,14 +2053,19 @@ Two exceptions, each for a reason:
   invisible box makes no sense.
 
 What follows from the rule for each attribute:
-- A reader's change to an item's `fixed` is the item's own from then on.
+- A change to an item's `fixed` or `styleNumber`, by an input bound to it or by an action, is the
+  item's own from then on, also where the item took it from its container: the container, and what
+  else is in it, stay as they were.
+- A change to a container's own `fixed` or `styleNumber` reaches everything inside that takes it from
+  the container, as what is written there does.
 - **`styleNumber`:** with no setting written on the item or around it, the component's own default,
   by its tag wherever it is: style 1 for what draws in a style's colors (graphical objects, a
   `<function>` among them, charts and buttons), and style 0, the page's text, for everything else.
   `styleNumber="0"` returns a component inside a styled container to the page's text. An author
   can't redefine style 0: `<styleDefinition styleNumber="0">` is an error. Style 0 draws no graphics,
   so what draws in a style's colors doesn't inherit it (a 0 around it stops there, and it takes
-  style 1), and `styleNumber="0"` written on it is an error. A 0 that reaches it through a
+  style 1), and `styleNumber="0"` written on it is an error. A 0 that an action or an input
+  writes to its `styleNumber` changes nothing. A 0 that reaches it through a
   reference is judged as the document runs (DIAGNOSTICS-2.8): while it is 0, `styleNumber` is read
   as if it weren't written, with an info at it that goes when the value changes (DIAGNOSTICS-2.9),
   or a warning when the DoenetML decides the 0 (DIAGNOSTICS-2.2). A label takes its object's style,
@@ -2118,14 +2123,16 @@ easy to reason about.
 **Related.** INHERITANCE-1.1, INHERITANCE-1.3, INHERITANCE-1.4, INHERITANCE-1.6, INHERITANCE-1.8,
 INHERITANCE-1.11, INHERITANCE-2.4, ANSWERS-1.4, LISTS-1.5, REFERENCES-1.5.
 
-**Status.** Known violations: #911 (a container's style doesn't color its own words: INHERITANCE-1.13),
-#3214 (a container doesn't pass display settings or `draggable` down: on a `<section>` or `<graph>`
-they are attributes the tag doesn't have), #3218 (in the JavaScript core, a reference or copy of a component with no
-`styleNumber` written takes the source's default style, not the container it sits in), #3221
-(`maxNumAttempts` and `disableAfterCorrect` don't pass from a container to the answers inside), #3313 (in the JavaScript
-core, a copy whose `styleNumber` becomes 0 through a reference takes style 1, not its source's, and
-is drawn in it), #4198 (on the cells core, `<styleDefinition styleNumber="0">` is no error, and
-restyles style 1).
+**Status.** Known violations: #911 (a container's style doesn't color its own words:
+INHERITANCE-1.13), #3214 (a container doesn't pass display settings or `draggable` down: on a
+`<section>` or `<graph>` they are attributes the tag doesn't have), #3218 (in the JavaScript core, a
+reference or copy of a component with no `styleNumber` written takes the source's default style, not
+the container it sits in), #3221 (`maxNumAttempts` and `disableAfterCorrect` don't pass from a
+container to the answers inside), #3313 (in the JavaScript core, a copy whose `styleNumber` becomes
+0 through a reference takes style 1, not its source's, and is drawn in it), #4198 (on the cells
+core, `<styleDefinition styleNumber="0">` is no error, and restyles style 1), #4819 (both cores: a
+write to a `styleNumber` or a `fixed` that comes from the graph; and a 0 written to a `styleNumber`,
+which the JavaScript core takes).
 
 **Cases.**
 
@@ -2979,6 +2986,84 @@ doenetML: |
     <p name="p" fixed><math name="inner" fixed="false">y</math> <math name="other">z</math></p> <p extend="$p" name="q"/> <p copy="$p" name="r"/>
     <p name="v">$p.fixed $p.inner.fixed $p.other.fixed|$q.fixed $q.inner.fixed $q.other.fixed|$r.fixed $r.inner.fixed $r.other.fixed</p>
 expect: { showsOf: [{ name: v, shows: "true false true|true false true|true false true" }] }
+```
+
+```yaml case
+name: an action on the styleNumber a circle takes from its graph changes the circle alone, and one on the graph's changes what takes it from there
+principle: ACTIONS-1.2
+doenetML: |
+    <graph name="g" styleNumber="3"><circle name="c"/><point name="P"/><point name="Q" styleNumber="5"/></graph>
+    <p name="p">$g.styleNumber $c.styleNumber $P.styleNumber $Q.styleNumber</p>
+    <updateValue name="uc" target="$c.styleNumber" newValue="2"/><updateValue name="ug" target="$g.styleNumber" newValue="4"/>
+expect: { showsOf: [{ name: p, shows: "3 3 3 5" }] }
+steps:
+    - { do: click, name: uc, expect: { showsOf: [{ name: p, shows: "3 2 3 5" }] } }
+    - { do: click, name: ug, expect: { showsOf: [{ name: p, shows: "4 2 4 5" }] } }
+expectedFailures:
+    js:
+        ref: "#4819"
+        reason: "a write to a styleNumber taken from the graph goes to the graph, or nowhere"
+        fails:
+            - "after step 1 (click): p shows"
+            - "after step 2 (click): p shows"
+    cells:
+        ref: "#4819"
+        reason: "a write to a styleNumber taken from the graph goes to the graph, or nowhere"
+        fails:
+            - "after step 1 (click): p shows"
+            - 'unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$c.styleNumber\" newValue=\"2\"/>"'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"ug\" target=\"$g.styleNumber\" newValue=\"4\"/>"'
+```
+
+```yaml case
+name: an action that frees a fixed graph frees what takes its fixed from it
+principle: ACTIONS-1.2
+doenetML: |
+    <graph name="g" fixed><point name="P">(1,2)</point><point name="Q" fixed>(3,4)</point></graph>
+    <p name="p">$P.fixed $Q.fixed</p><updateValue name="u" target="$g.fixed" newValue="false"/>
+expect: { showsOf: [{ name: p, shows: "true true" }] }
+steps:
+    - { do: drag, name: P, to: [5, 6], expect: { renders: { P: { coords: [1, 2] } } } }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "false true" }] } }
+    - { do: drag, name: P, to: [5, 6], expect: { renders: { P: { coords: [5, 6] } } } }
+    - { do: drag, name: Q, to: [5, 6], expect: { renders: { Q: { coords: [3, 4] } } } }
+expectedFailures:
+    cells:
+        ref: "#4819"
+        reason: "a write to the graph's fixed, or to what takes it from the graph, doesn't free it"
+        fails:
+            - "after step 2 (click): p shows"
+            - "after step 3 (drag): renders P: coords"
+```
+
+```yaml case
+name: a 0 typed into an input bound to the styleNumber of a graphical object changes nothing
+principle: INTERACTION-1.1
+doenetML: |
+    <graph><point name="P" styleNumber="3"/><point name="Q"/></graph><p name="p">$P.styleNumber $Q.styleNumber</p>
+    <mathInput name="ip" bindValueTo="$P.styleNumber"/><mathInput name="iq" bindValueTo="$Q.styleNumber"/>
+expect: { showsOf: [{ name: p, shows: "3 1" }] }
+steps:
+    - { do: typeMath, name: ip, value: "0", expect: { showsOf: [{ name: p, shows: "3 1" }, { name: ip, shows: "[3]" }] } }
+    - { do: typeMath, name: iq, value: "0", expect: { showsOf: [{ name: p, shows: "3 1" }, { name: iq, shows: "[1]" }] } }
+    - { do: typeMath, name: ip, value: "2", expect: { showsOf: [{ name: p, shows: "2 1" }] } }
+expectedFailures:
+    js:
+        ref: "#4819"
+        reason: "the 0 is taken, and gives the default or 0"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): ip shows"
+            - 'unexpected warning doenet-i0048 at "styleNumber=\"3\""'
+            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): iq shows"
+            - "after step 3 (typeMath): p shows"
+    cells:
+        ref: "#4819"
+        reason: "a styleNumber no longer takes a value once an entry of 0 is refused"
+        fails:
+            - "after step 3 (typeMath): p shows"
 ```
 
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's

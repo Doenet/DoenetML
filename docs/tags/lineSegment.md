@@ -189,7 +189,8 @@ steps:
 ### lineSegment.dimensions: a segment's endpoints may have three coordinates
 
 **Statement.** A segment whose endpoints have three coordinates is three-dimensional: its
-`numDimensions` is 3, and its `length` is measured in three dimensions. Endpoints of different
+`numDimensions` is 3, its `length` is measured in three dimensions, and its `midpoint` has three
+coordinates. Endpoints of different
 dimensions are padded with 0 to the larger, with a warning at `endpoints`, as a polygon's vertices
 are (polygon.dimensions).
 
@@ -232,6 +233,12 @@ expect:
         - { ref: "$s.endpoints[1]", value: "(1,2,3)" }
         - { ref: "$s.endpoints[2]", value: "(7,8,9)" }
         - { ref: $s.midpoint, value: "(4,5,6)" }
+```
+
+```yaml case
+name: the midpoint of a segment in three dimensions has three coordinates
+doenetML: <graph><lineSegment name="s" endpoints="(1,2,3) (5,6,7)"/></graph>
+expect: { references: [{ ref: $s.midpoint, value: "(3,4,5)" }] }
 ```
 
 ## Midpoint, slope and length

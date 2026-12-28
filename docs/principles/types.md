@@ -130,9 +130,10 @@ inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 
 **Related.** TYPES-1.1, TYPES-2.2, TYPES-2.6, REFERENCES-2.2, CHOICES-1.5, LISTS-2.5.
 
-**Status.** Known violations: #2646 (`<text extend="$pl.vertices"/>` of all a polyline's vertices
-is an empty text with no error; the values of a choice input whose math choices a `<repeat>` makes
-are `e0091`).
+**Status.** Known violations: #2646 (`<text extend="$pl.vertices"/>` of all a polyline's vertices is
+an empty text with no error; the values of a choice input whose math choices a `<repeat>` makes are
+`e0091`), #4626 (the JavaScript core: a list of a choice input whose choice is a reference to a text
+is an error).
 
 **Cases.**
 
@@ -439,6 +440,25 @@ expectedFailures:
             - 'after step 3 (choose): Error: the choice input "ci" shows 2 choices: it has no choice 3'
 ```
 
+```yaml case
+name: a choice input whose choice holds a reference to a text has text values, so a list of its value is a list of texts
+principle: LISTS-2.5
+doenetML: |
+    <list name="t" type="text">a b</list>
+    <choiceInput name="ci"><choice>$t[1]</choice></choiceInput>
+    <p name="p"><list>$ci</list></p>
+expect: { diagnostics: [] }
+steps:
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: p, shows: a }] } }
+expectedFailures:
+    js:
+        ref: "#4626"
+        reason: "an error, its values' type not decided"
+        fails:
+            - 'unexpected error doenet-e0091 at "$ci"'
+            - "after step 1 (choose): p shows"
+```
+
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
 
 **Rule.** An answer's responses are reached by name, and each has its own type, decided at load:
@@ -454,7 +474,7 @@ its error box in place of it.
 | Written | Result |
 |---|---|
 | `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="hi"/><answer name="a"><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/> <text extend="$a.currentResponses.ti"/></p>` | shows `[x] [hi] [answer] x hi`; no error |
-| `<list name="l" type="text">a b</list><answer name="a"><award><when>$l[3] = c</when></award></answer><p><boolean extend="$a.currentResponse"/></p>` | error at `<boolean extend="$a.currentResponse"/>`: the response is a missing text, and a text can't make a boolean |
+| `<list name="l" type="text">a b</list><answer name="a"><award><when>$l[3] = c</when></award></answer><p><boolean extend="$a.currentResponse"/></p>` | error at `$l[3]`, past the end of `l`, and at `<boolean extend="$a.currentResponse"/>`: the response is a missing text, and a text can't make a boolean |
 | `<booleanInput name="b"/><answer name="a"><award><when><conditionalContent><case condition="$b"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent> = x</when></award></answer>` | error at the `<conditionalContent>`: shows `[false]`, then an error box in its place, then `= x` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent><answer name="a"><considerAsResponses>$cc</considerAsResponses><award><when>$cc = x</when></award></answer><p><text extend="$a.currentResponse"/></p>` | shows `[false] y [answer] y`; no error: the response is a math in every case, and a text can be made from a math |
 
@@ -467,7 +487,8 @@ its error box in place of it.
 **Status.** Known violations: #2646 (`forAnswer` inputs of different types, a response reached
 through an index, and a response from a `<conditionalContent>` whose cases are all maths are `e0091`
 though written; a missing list response isn't given its entry type), #4565 (the JavaScript core: a
-number computed from a blank is recorded as `NaN`), #4481 (a line response is typed as a text).
+number computed from a blank is recorded as `NaN`), #4481 (a line response is typed as a text),
+#2674 (both cores: an index past the end of a list among an answer's responses is no error).
 
 **Cases.**
 
@@ -482,9 +503,23 @@ principle: VALUES-1.2
 name: "a missing response has the type of its entry: a missing text can't make a boolean"
 doenetML: <list name="l" type="text">a b</list><answer name="a"><award><when>$l[3] = c</when></award></answer><p><boolean extend="$a.currentResponse"/></p>
 expect:
-    shows: a, b [answer] ⟦e0065⟧
+    shows: a, b [answer] ⟦⟧ ⟦e0065⟧
     diagnostics:
+        - { level: error, marks: "$l[3]" }
         - { level: error, marks: <boolean extend="$a.currentResponse"/>, code: doenet-e0065 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "no error at an index past the end of the list"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$l[3]"'
+    cells:
+        ref: "#2674"
+        reason: "no error at an index past the end of the list"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$l[3]"'
 ```
 
 ```yaml case
@@ -642,23 +677,30 @@ doenetML: |
     <answer name="a4"><award><when>true</when></award><considerAsResponses>$pl[2]</considerAsResponses></answer>
     <answer name="a5"><award><when>true</when></award><considerAsResponses>$ml[$five]</considerAsResponses></answer>
     <p><text extend="$a1.submittedResponse"/> | <number extend="$a2.submittedResponse"/> | <text extend="$a3.submittedResponse"/> | <point extend="$a4.submittedResponse"/> | <math extend="$a5.submittedResponse"/></p>
-expect: {}
+expect:
+    diagnostics: &d
+        - { level: error, marks: "$tl[2]" }
+        - { level: error, marks: "$pl[2]" }
 steps:
-    - { do: submit, name: a1, expect: {} }
-    - { do: submit, name: a2, expect: {} }
-    - { do: submit, name: a3, expect: {} }
-    - { do: submit, name: a4, expect: {} }
-    - { do: submit, name: a5, expect: { shows: "5 x (1,2) a [] [] [answer] [answer] [answer] [answer] [answer] ＿ | ＿ | ＿ | ＿ | ＿" } }
+    - { do: submit, name: a1, expect: { diagnostics: *d } }
+    - { do: submit, name: a2, expect: { diagnostics: *d } }
+    - { do: submit, name: a3, expect: { diagnostics: *d } }
+    - { do: submit, name: a4, expect: { diagnostics: *d } }
+    - { do: submit, name: a5, expect: { shows: "5 x (1,2) a [] [] [answer] [answer] [answer] ⟦⟧ [answer] ⟦⟧ [answer] ＿ | ＿ | ＿ | ＿ | ＿", diagnostics: *d } }
 expectedFailures:
     js:
-        ref: "#4565"
-        reason: "a number computed from a blank is recorded as NaN"
+        ref: "#4565, #2674"
+        reason: "a number computed from a blank is recorded as NaN (#4565), and an index past the end of the list is no error (#2674)"
         fails:
+            - 'no error at "$tl[2]"'
+            - 'no error at "$pl[2]"'
             - "after step 5 (submit): shows"
     cells:
-        ref: "#3444, #3722, #3743"
-        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a choice input with nothing chosen and a missing text response show nothing, not a blank"
+        ref: "#3444, #3722, #3743, #2674"
+        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a choice input with nothing chosen and a missing text response show nothing, not a blank; an index past the end of the list is no error (#2674)"
         fails:
+            - 'no error at "$tl[2]"'
+            - 'no error at "$pl[2]"'
             - "after step 5 (submit): shows"
 ```
 
@@ -669,17 +711,23 @@ doenetML: |
     <answer name="a3"><award><when><boolean isResponse>$bl[$five]</boolean></when></award></answer>
     <answer name="a4"><award><when>true</when></award><considerAsResponses><polygon vertices="(0,0) $pl[3] (1,1)"/></considerAsResponses></answer>
     <p name="p">$a3.submittedResponses | $a4.submittedResponses</p>
-expect: {}
+expect: { diagnostics: &d [{ level: error, marks: "$pl[3]" }] }
 steps:
-    - { do: submit, name: a3, expect: {} }
-    - { do: submit, name: a4, expect: { showsOf: [{ name: p, shows: "false | ＿" }] } }
+    - { do: submit, name: a3, expect: { diagnostics: *d } }
+    - { do: submit, name: a4, expect: { showsOf: [{ name: p, shows: "false | ＿" }], diagnostics: *d } }
 expectedFailures:
-    cells:
-        ref: "#4372, #3680"
-        reason: "a boolean response is a number, a blank that is NaN after a reload (#4372), and a considerAsResponses holding a polygon is refused (#3680)"
+    js:
+        ref: "#2674"
+        reason: "no error at an index past the end of the list"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
+            - 'no error at "$pl[3]"'
+    cells:
+        ref: "#4372, #3680, #2674"
+        reason: "a boolean response is a number, a blank that is NaN after a reload (#4372), and a considerAsResponses holding a polygon is refused (#3680); an index past the end of the list is no error (#2674)"
+        fails:
+            - 'no error at "$pl[3]"'
+            - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when></award><considerAsResponses><polygon vertices=\"(0,0) $pl[3] (1,1)\"/></considerAsResponses></answer>"'
+            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case

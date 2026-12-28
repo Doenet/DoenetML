@@ -411,13 +411,14 @@ When the `<polyline>{:dn}` preserves similarity, the `allowDilation` attribute c
 
 
 ```doenet-example
-<p>Note: click either polyline to reflect it.</p>
+<p>Click either polyline to reflect it.</p>
+<p><booleanInput name="allow"><label>Allow the second polyline to be reflected</label></booleanInput></p>
 <callAction target="$poly1" actionName="reflectPolyline" triggerWhenObjectsClicked="$poly1"/>
 <callAction target="$poly2" actionName="reflectPolyline" triggerWhenObjectsClicked="$poly2"/>
 <graph size="small">
-  <shortDescription>A graph of two polylines, one of which can be reflected by clicking</shortDescription>
+  <shortDescription>A graph of two polylines that can be reflected by clicking, the second only when allowed</shortDescription>
   <polyline name="poly1" vertices="(-8,2) (-6,-3) (-1,4)"/>
-  <polyline name="poly2" vertices="(2,2) (4,-3) (9,4)" styleNumber="2" allowReflection="false"/>
+  <polyline name="poly2" vertices="(2,2) (4,-3) (9,4)" styleNumber="2" allowReflection="$allow"/>
 </graph>
 ```
 
@@ -432,6 +433,17 @@ steps:
       expect:
           renders:
               poly2: { vertices: [[2, 2], [4, -3], [9, 4]] }
+          diagnostics:
+              - { level: info, marks: '<callAction target="$poly2" actionName="reflectPolyline" triggerWhenObjectsClicked="$poly2"/>' }
+    - do: setBoolean
+      name: allow
+      value: true
+      expect: {}
+    - do: click
+      name: poly2
+      expect:
+          renders:
+              poly2: { vertices: [[8, 2], [6, -3], [1, 4]] }
     - do: click
       name: poly1
       expect:
@@ -448,7 +460,7 @@ steps:
 
 The `allowReflection` attribute controls whether the `<polyline>{:dn}` may be flipped (reflected) across a vertical line through its center, the mean of its vertices. The default value is `true`.
 
-Reflection is not currently triggered by a built-in drag or click gesture; it is performed by the `reflectPolyline` action. In this example that action is invoked with [`<callAction>{:dn}`](callAction.mdx) whenever a polyline is clicked. The first polyline reflects on each click, while the second has `allowReflection="false"`, so clicking it has no effect.
+Reflection is not currently triggered by a built-in drag or click gesture; it is performed by the `reflectPolyline` action. In this example that action is invoked with [`<callAction>{:dn}`](callAction.mdx) whenever a polyline is clicked. The first polyline reflects on each click. The second takes `allowReflection` from the check box, so clicking it has no effect until the box is checked. With `allowReflection="false"` written on the polyline, the action could never do anything, so the `<callAction>{:dn}` would be an error.
 
 
 

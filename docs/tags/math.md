@@ -158,7 +158,7 @@ steps:
 ### math.notation: text notation
 
 **Statement.** In text notation (`format="text"`, the default): `+`, `-`, `*` and `/`; `^` for a
-power and `_` for a subscript; a product written by putting factors side by side or with spaces
+power, a chain of them grouping from the right (`2^3^2` is `2^(3^2)`, 512), and `_` for a subscript; a product written by putting factors side by side or with spaces
 between them (`2x`, `2 3 4`); a function applied to its argument in parentheses (`sin(x)`,
 `sqrt(x)`, `log(x)`, natural; `4!`, `binom(5,3)`), with which letters are functions decided by
 math.function-symbols and how words split into letters by math.split-symbols; `pi`, `e` and `i`;
@@ -209,6 +209,26 @@ doenetML: |
     <setup><math name="a">Ca^(++)</math><math name="b" format="latex">Ca^{++}</math><math name="c">Ca^(2+)</math><math name="d" format="latex">Ca^{2+}</math><math name="e">Na^+</math><math name="f" format="latex">Na^+</math><math name="g">Na^-</math></setup>
     <p><boolean>$a = $b</boolean>|<boolean>$c = $d</boolean>|<boolean>$e = $f</boolean>|<boolean>$a = $c</boolean>|<boolean>$e = $g</boolean></p>
 expect: { shows: "true|true|true|false|false" }
+```
+
+```yaml case
+name: a chain of powers groups from the right, in a math, a number and a comparison
+principle: VALUES-2.8
+doenetML: |
+    <p name="p"><number>2^3^2</number>|<math simplify>2^3^2</math>|<boolean>2^3^2 = 512</boolean>|<boolean>x^y^z = x^(y^z)</boolean>|<boolean>x^y^z = (x^y)^z</boolean></p>
+    <math name="m">x^y^z</math><math name="g" simplify>(2^3)^2</math>
+expect:
+    showsOf: [{ name: p, shows: "512|512|true|true|false" }]
+    references:
+        - { ref: $m, value: "x^(y^z)" }
+        - { ref: $g, value: 64 }
+expectedFailures:
+    js:
+        ref: "#4789"
+        reason: "a chain of powers groups from the left"
+        fails:
+            - "after the load: p shows"
+            - "after the load: $m is"
 ```
 
 ### math.format: `format="latex"` reads the content as LaTeX

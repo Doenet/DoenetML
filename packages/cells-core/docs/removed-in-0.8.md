@@ -16,4 +16,20 @@ supported or listed here. A tag that is merely missing belongs in
 | `<dataFrame>` | `DataFrame.js` | Schema-hidden in the JS core; not part of 0.8 (user decision 2026-12-17, #2980). |
 | `<embed>` | `Embed.js` | Schema-hidden in the JS core; not part of 0.8 (user decision 2026-12-17, #2980). |
 | `<extrema>`, `<extremum>`, `<maxima>`, `<minima>` | `Extrema.js` | Schema-hidden in the JS core; not part of 0.8 (user decision 2026-12-17, #2980). Only the tags: a function's `extrema`, `maxima` and `minima` properties (`$f.maxima`) stay. |
+| `<edgeConstraints>`, `<vertexConstraints>`, `<attractSegmentTo>` | `Polyline.js` | They do nothing in the JS core, whose support for them is commented out, and aren't in the schema; not part of 0.8 (decided 2026-12-28, #4008). |
 | `<asList>` | `AsList.js` | Retired by LISTS-1.1: write `<group displayWithCommas>`. Loading `<asList>` is `doenet-e0002`, and its message says what to write (#2957). The JS core still reads it, so the schema lists it (`schema-gaps.txt`). |
+
+## Attributes and properties
+
+Attributes and properties of tags that stay, which the cells core doesn't have, on purpose. A gap that
+is only missing belongs in [`schema-gaps.txt`](../schema-gaps.txt).
+
+| Attribute or property | Reason |
+| --- | --- |
+| The properties `effectiveRenderer`, `hasAuthorAnnotations` and `prefigureXML` | How a graph is drawn, for the renderer: nothing an author reads (decided 2026-12-28, #4057). |
+| The properties `f` and `fs` of a `<curve>` | The JS core's own function objects, which show 0 on a page (decided 2026-12-28, #4057). |
+| `simplify`, `expand`, `format`, `unordered`, `createIntervals`, `createVectors` and `assumptions` of a `<periodicSet>` | Inherited from `<math>`; the set comes from its offsets and its period (decided 2026-12-28, #4057). |
+| `format` and `assumptions` of a `<wrapNumberPeriodic>` | It makes a number, so they can change nothing (decided 2026-12-28, #4057). |
+| `styleNumber` of a `<case>` | A case isn't drawn (decided 2026-12-28, #4057). |
+| `throughSlopes` of a `<piecewiseFunction>` | It has no through points (decided 2026-12-28, #4057). |
+| `assumptions` and `functionSymbols` on the tags that compute with maths (`<sum>`, `<round>`, …) | The cells core's operators don't simplify under assumptions, so accepting them would hide the gap: refused in 0.8, a difference from the JS core (decided 2026-12-28, #4057). |

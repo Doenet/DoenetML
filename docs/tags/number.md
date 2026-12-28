@@ -45,7 +45,9 @@ checked by what is shown, and a value by a reference.
 **Statement.** The content of a `<number>` is read as one mathematical expression, as a `<math>`
 reads it (VALUES-2.8, math.content, math.notation), and evaluated: its value is the number the
 expression is, at full precision, so `<number>1+1</number>` is 2, `<number>2 3</number>` is 6 and
-`<number>log(0.5/0.3)</number>` is ln(5/3) to every digit. A `<math>` or a `<number>` written inside
+`<number>log(0.5/0.3)</number>` is ln(5/3) to every digit. A unit is its value there, written in the
+number or in a math it reads: a percent its share (`50%` is 0.5), a degree its radians (`180 deg` is
+π) and a dollar its amount (`$5` is 5). A `<math>` or a `<number>` written inside
 it is an operand (VALUES-1.5): `<number><math>5+<math>3</math></math></number>` is 8. A `<group>` in
 it is read as its content (REFERENCES-1.3). An expression
 with no number, such as `x+1` or a relation `x>y`, is `NaN` (VALUES-2.8), and so is a `<number>`
@@ -156,7 +158,7 @@ expectedFailures:
 name: a blank in a math written in a number that an input writes to is an info at the number
 doenetML: <p><number><math name="m">2+()</math></number>|<number><math>2+()</math></number></p><mathInput name="mi">$m</mathInput>
 expect:
-    shows: "＿|＿ [2 + ＿]"
+    shows: "＿|＿ [2 +]"
     diagnostics:
         - { level: info, marks: "<number><math name=\"m\">2+()</math></number>" }
         - { level: warning, marks: "<number><math>2+()</math></number>" }
@@ -175,14 +177,14 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<number><math name=\"m\">2+()</math></number>"'
-            - 'after the load: no warning at "<number><math>2+()</math></number>"'
+            - 'no warning at "<number><math>2+()</math></number>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no warning at "<number><math>2+()</math></number>"'
     cells:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and stays after the value changes; the case expects it to go"
         fails:
-            - 'after step 1 (typeMath): unexpected info cells-number-of-blank at "<number><math name=\"m\">2+()</math></number>'
+            - "after the load: shows"
+            - 'after step 1 (typeMath): unexpected info cells-number-of-blank at "<number><math name=\"m\">2+()</math></number>"'
 ```
 
 ```yaml case
@@ -202,6 +204,23 @@ expectedFailures:
         reason: "a number computed from a missing operand is NaN"
         fails:
             - "after step 1 (typeMath): p shows"
+```
+
+```yaml case
+name: a percent, a degree and a dollar in a number are its share, its radians and its amount
+principle: math.notation
+doenetML: |
+    <setup><math name="p">50%</math><math name="d">180 deg</math><math name="s">$5</math></setup>
+    <number name="n1">50%</number> <number name="n2">$p</number> <number name="n3">180 deg</number> <number name="n4">$d</number> <number name="n5">$5</number> <number name="n6">$s</number>
+expect:
+    shows: "0.5 0.5 3.14 3.14 5 5"
+    references:
+        - { ref: $n1, value: 0.5 }
+        - { ref: $n2, value: 0.5 }
+        - { ref: $n3, value: 3.141592653589793 }
+        - { ref: $n4, value: 3.141592653589793 }
+        - { ref: $n5, value: 5 }
+        - { ref: $n6, value: 5 }
 ```
 
 ### number.odd-roots: a negative number to a power with an odd denominator is the real root

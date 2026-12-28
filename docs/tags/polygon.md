@@ -297,7 +297,9 @@ expectedFailures:
 **Statement.** A polygon's vertices all have its dimension, that of its vertex with the most
 coordinates: a vertex with fewer is padded with 0 (`(1,2)` beside `(4,5,6)` is `(1,2,0)`), and the
 author is warned at `vertices` (DIAGNOSTICS-2.1). A polygon all of whose vertices have three
-coordinates is three-dimensional, with no diagnostic.
+coordinates is three-dimensional, with no diagnostic. Its `center`, the mean of its vertices, then
+has three coordinates, as a polyline's does, and its `area` is a blank: the area of its first two
+coordinates isn't its area.
 
 ```yaml case
 name: a vertex with two coordinates beside one with three is padded, with a warning
@@ -325,6 +327,26 @@ expect:
     references:
         - { ref: $pg.numDimensions, value: 3 }
         - { ref: "$pg.vertices[2][3]", value: 6 }
+```
+
+```yaml case
+name: in three dimensions a polygon, a triangle and a polyline have a center of three coordinates, and an area is a blank
+principle: [polyline.properties, VALUES-2.3]
+doenetML: |
+    <graph><polygon name="pg" vertices="(1,2,3) (4,5,6) (7,2,0)"/><triangle name="t" vertices="(1,2,3) (4,5,6) (7,2,0)"/><polyline name="pl" vertices="(1,2,3) (4,5,6) (7,2,0)"/></graph>
+    <p name="p">$pg.area|$t.area</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|＿" }]
+    references:
+        - { ref: $pg.center, value: "(4,3,3)" }
+        - { ref: $t.center, value: "(4,3,3)" }
+        - { ref: $pl.center, value: "(4,3,3)" }
+expectedFailures:
+    js:
+        ref: "#4803"
+        reason: "the area is that of the first two coordinates"
+        fails:
+            - "after the load: p shows"
 ```
 
 ## Properties
@@ -1189,9 +1211,9 @@ doenetML: |
 expect:
     shows: "[graph: polygon, polygon, polygon, polygon] ⟦⟧ ⟦⟧ ⟦⟧ flip free"
     diagnostics:
-        - { level: error, marks: '<callAction name="flipQ"' }
-        - { level: error, marks: '<callAction name="flipR"' }
-        - { level: error, marks: '<callAction name="flipS"' }
+        - { level: error, marks: '<callAction name="flipQ" target="$q" actionName="reflectPolygon"><label>flip q</label></callAction>' }
+        - { level: error, marks: '<callAction name="flipR" target="$r" actionName="reflectPolygon"><label>flip r</label></callAction>' }
+        - { level: error, marks: '<callAction name="flipS" target="$s" actionName="reflectPolygon"><label>flip s</label></callAction>' }
 steps:
     - do: click
       name: flipFree
@@ -1205,26 +1227,22 @@ expectedFailures:
         reason: "each callAction is a button whose click changes nothing, with no diagnostic"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<callAction name=\"flipQ\""'
-            - 'after the load: no error at "<callAction name=\"flipR\""'
-            - 'after the load: no error at "<callAction name=\"flipS\""'
+            - 'after the load: no error at "<callAction name=\"flipQ\" target=\"$q\" actionName=\"reflectPolygon\"><label>flip q</label></callAction>"'
+            - 'after the load: no error at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
+            - 'after the load: no error at "<callAction name=\"flipS\" target=\"$s\" actionName=\"reflectPolygon\"><label>flip s</label></callAction>"'
     cells:
-        ref: "#4065, #4120"
-        reason: "reflectPolygon isn't an action of a polygon: a warning at each callAction, no error, and nothing flips"
+        ref: "#4120"
+        reason: "the click names no action this core knows: a warning at each callAction, and the free polygon isn't flipped"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<callAction name=\"flipQ\""'
-            - 'after the load: no error at "<callAction name=\"flipR\""'
-            - 'after the load: no error at "<callAction name=\"flipS\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipS\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipFree\"'
+            - 'after the load: no error at "<callAction name=\"flipQ\" target=\"$q\" actionName=\"reflectPolygon\"><label>flip q</label></callAction>"'
+            - 'after the load: no error at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
+            - 'after the load: no error at "<callAction name=\"flipS\" target=\"$s\" actionName=\"reflectPolygon\"><label>flip s</label></callAction>"'
+            - 'unexpected warning doenet-w0102 at "<callAction name=\"flipQ\" target=\"$q\" actionName=\"reflectPolygon\"><label>flip q</label></callAction>"'
+            - 'unexpected warning doenet-w0102 at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
+            - 'unexpected warning doenet-w0102 at "<callAction name=\"flipS\" target=\"$s\" actionName=\"reflectPolygon\"><label>flip s</label></callAction>"'
+            - 'unexpected warning doenet-w0102 at "<callAction name=\"flipFree\" target=\"$free\" actionName=\"reflectPolygon\"><label>flip free</label></callAction>"'
             - "after step 1 (click): renders free: vertices"
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipS\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipFree\"'
 ```
 
 ```yaml case
@@ -1247,15 +1265,15 @@ steps:
           renders:
               pg: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
           diagnostics:
-              - { level: info, marks: '<callAction name="flipP"' }
+              - { level: info, marks: '<callAction name="flipP" target="$pg" actionName="reflectPolygon"><label>flip pg</label></callAction>' }
     - do: click
       name: flipR
       expect:
           renders:
               r: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
           diagnostics:
-              - { level: info, marks: '<callAction name="flipP"' }
-              - { level: info, marks: '<callAction name="flipR"' }
+              - { level: info, marks: '<callAction name="flipP" target="$pg" actionName="reflectPolygon"><label>flip pg</label></callAction>' }
+              - { level: info, marks: '<callAction name="flipR" target="$r" actionName="reflectPolygon"><label>flip r</label></callAction>' }
     - do: setBoolean
       name: b
       value: true
@@ -1275,24 +1293,17 @@ expectedFailures:
         ref: "#4139"
         reason: "a click refused while allowReflection is false gives no info"
         fails:
-            - 'after step 1 (click): no info at "<callAction name=\"flipP\""'
-            - 'after step 2 (click): no info at "<callAction name=\"flipP\""'
-            - 'after step 2 (click): no info at "<callAction name=\"flipR\""'
+            - 'no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
+            - 'after step 2 (click): no info at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
     cells:
         ref: "#4189"
         reason: "allowReflection written as a reference is an error at load: neither polygon is drawn, and each callAction is an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'unexpected error doenet-e0090 at "allowReflection=\"$b\""'
             - "after step 1 (click): renders pg: it"
-            - 'after step 1 (click): no info at "<callAction'
-            - 'after step 1 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'no info at "<callAction'
             - "after step 2 (click): renders r: it"
-            - 'after step 2 (click): no info at "<callAction'
-            - 'after step 2 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
             - "after step 4 (click): renders pg: it"
-            - 'after step 4 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
             - "after step 5 (click): renders r: it"
-            - 'after step 5 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
 ```

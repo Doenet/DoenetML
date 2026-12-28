@@ -510,8 +510,8 @@ steps:
 
 ### answer.text-response: a text answer compares the response trimmed, its runs of spaces one space
 
-**Statement.** In a text answer, the response is compared with the award's text as a text's value
-is read (VALUES-2.10): spaces at its ends are dropped and each run of spaces is one space, so
+**Statement.** In a text answer, the response is compared with the award's text as two texts are
+(VALUES-2.10): spaces at the ends don't count and each run of spaces is one space, so
 ` hello there ` and `hello  there` both match `hello there`, the award's own spaces read the same
 way. Spaces aren't added or taken away inside it: `hellothere` doesn't match `hello there`. What the
 reader typed is kept in the input and the response as typed (#3624). An answer written
@@ -1919,6 +1919,41 @@ steps:
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 1 }] } }
     - { do: typeMath, name: resp, value: '\sqrt{4x^2+16x+16}^2', expect: {} }
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 0 }] } }
+```
+
+### answer.when-now: a named `<when>` tells whether its condition holds now, its award what the last submission found
+
+**Statement.** `$w` of a `<when name="w">`, and `$w.conditionSatisfied`, tell whether the condition
+holds now, as the reader types and before any submission, and `$w.fractionSatisfied` how much of it
+does, as a `<case>`'s `conditionSatisfied` does (`conditionalContent.case-condition-satisfied`). The
+award holding it follows the submission: `$aw`, `$aw.fractionSatisfied` and the answer's credit are
+as of the last one (ANSWERS-1.1). So what shows `$w`, or depends on it, tells the reader whether the
+response is right before it is submitted; to say so only afterwards, read the award, or write a
+`<feedback>` whose `updateWith` names the answer.
+
+```yaml case
+name: a named when follows what is typed, and its award the submission
+principle: ANSWERS-1.1
+doenetML: |
+    <mathInput name="i"/><mathInput name="j"/>
+    <answer name="a"><award name="aw"><when name="w" matchPartial>$i=1 and $j=2</when></award></answer>
+    <p name="p">[$w] $w.conditionSatisfied $w.fractionSatisfied | $aw.fractionSatisfied $a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "[false] false 0 | 0 0" }] }
+steps:
+    - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "[false] false 0.5 | 0 0" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[false] false 0.5 | 0.5 0.5" }] } }
+    - { do: typeMath, name: j, value: "2", expect: { showsOf: [{ name: p, shows: "[true] true 1 | 0.5 0.5" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[true] true 1 | 1 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#4817"
+        reason: "a named `<when>` keeps its credit from the last submission"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (submit): p shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (submit): p shows"
 ```
 
 ### answer.compare-settings: a comparison setting is written on the answer, an award or a `<when>`, and passes down
@@ -4235,7 +4270,7 @@ steps:
 ```
 
 ```yaml case
-name: a list of points from a repeat in a repeat
+name: the points of a repeat in a repeat, gathered by a collect
 doenetML: |
   <point name="goal1">(-4.1, 7.4)</point><point name="goal2">(6.8, 9.1)</point>
   <p><mathInput prefill="0" name="n" /> <mathInput prefill="0" name="m" /></p>
@@ -4247,7 +4282,8 @@ doenetML: |
       <repeat name="r2" for="$seq2" valueName="j"><point x="$j" y="2" name="Q"/></repeat>
     </repeat>
   </graph>
-  <p><answer name="a"><award matchPartial unorderedCompare referencesAreResponses="$r"><when><list>$r</list> = <list>$goal1 $goal2</list></when></award></answer></p>
+  <setup><collect name="c" componentType="point" from="$r"/></setup>
+  <p><answer name="a"><award matchPartial unorderedCompare><when><list type="math">$c</list> = <list type="math">$goal1 $goal2</list></when></award></answer></p>
   <p>$a.creditAchieved</p>
 expect: { shows: "(-4.1,7.4) (6.8,9.1) [0] [0] [graph:] [answer] 0" }
 steps:
@@ -4262,70 +4298,34 @@ steps:
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.5 } ] } }
   - { do: typeMath, name: m, value: "0", expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [2] [0] [graph: point, point] [answer] 1" } }
-expectedFailures:
-    js:
-        ref: "#3732"
-        reason: "an untyped list over a repeat holding a repeat isn't a list of its points"
-        fails:
-            - "after step 6 (submit): shows"
-            - "after step 9 (submit): $a.creditAchieved is"
-            - "after step 11 (submit): shows"
-    cells:
-        ref: "#4783"
-        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points; the spec conflicts with LISTS-2.5"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-list-of-lists at "$r"'
-            - "after step 3 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after step 9 (submit): $a.creditAchieved is"
-            - "after step 11 (submit): shows"
 ```
 
 ```yaml case
-name: a list of maths made of the points of a repeat in a repeat
+name: a list of maths over a repeat whose iterations each make a point and a repeat is an error
+principle: LISTS-2.11
 doenetML: |
   <point name="goal1">(-4.1, 7.4)</point><point name="goal2">(6.8, 9.1)</point>
-  <p><mathInput prefill="0" name="n" /> <mathInput prefill="0" name="m" /></p>
   <graph>
-    <setup><sequence name="seq1" fixed="false" from="1" to="$n" /></setup>
-    <repeat name="r" for="$seq1" valueName="i">
+    <repeat name="r" for="1 2" valueName="i">
       <point x="$i" y="1" name="P"/>
-      <setup><sequence name="seq2" fixed="false" from="1" to="$m" /></setup>
-      <repeat name="r2" for="$seq2" valueName="j"><point x="$j" y="2" name="Q"/></repeat>
+      <repeat name="r2" for="3 4" valueName="j"><point x="$j" y="2" name="Q"/></repeat>
     </repeat>
   </graph>
-  <p><answer name="a"><award matchPartial unorderedCompare referencesAreResponses="$r"><when><list type="math">$r</list> = <list type="math">$goal1 $goal2</list></when></award></answer></p>
-  <p>$a.creditAchieved</p>
-expect: { shows: "(-4.1,7.4) (6.8,9.1) [0] [0] [graph:] [answer] 0" }
-steps:
-  - { do: typeMath, name: n, value: "1", expect: {} }
-  - { do: drag, name: "r[1].P", to: [-4.1, 7.4], expect: {} }
-  - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [1] [0] [graph: point] [answer] 0.5" } }
-  - { do: typeMath, name: m, value: "1", expect: {} }
-  - { do: drag, name: "r[1].r2[1].Q", to: [6.8, 9.1], expect: {} }
-  - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [1] [1] [graph: point, point] [answer] 1" } }
-  - { do: typeMath, name: n, value: "2", expect: {} }
-  - { do: drag, name: "r[2].P", to: [6.8, 9.1], expect: {} }
-  - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.5 } ] } }
-  - { do: typeMath, name: m, value: "0", expect: {} }
-  - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [2] [0] [graph: point, point] [answer] 1" } }
-  - { do: drag, name: "r[1].P", to: [1, 1], expect: {} }
-  - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.5 } ] } }
-  - { do: drag, name: "r[2].P", to: [2, 1], expect: {} }
-  - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0 } ] } }
+  <p name="p"><list type="math">$r</list></p>
+  <answer name="a"><award matchPartial unorderedCompare><when><list type="math">$r</list> = <list type="math">$goal1 $goal2</list></when></award></answer>
+  <p name="q">$a.creditAchieved</p>
+expect:
+  showsOf: [{ name: p, shows: "＿⟦⟧" }, { name: q, shows: "0" }]
+  diagnostics:
+    - { level: error, marks: $r }
+    - { level: error, marks: $r, occurrence: 2 }
 expectedFailures:
-    cells:
-        ref: "#4783"
-        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points; the spec conflicts with LISTS-2.5"
+    js:
+        ref: "#2847"
+        reason: "each iteration's components are entries of the list, with no error"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-list-of-lists at "$r"'
-            - "after step 3 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after step 9 (submit): $a.creditAchieved is"
-            - "after step 11 (submit): shows"
-            - "after step 13 (submit): $a.creditAchieved is"
+            - "after the load: p shows"
+            - 'after the load: no error at "$r"'
 ```
 
 ```yaml case
@@ -5940,7 +5940,9 @@ false until the answer is submitted, and true from a submission until a change t
 the credit. That is an edit in an input whose response an award reads, even one not entered, or
 one that comes back to the value submitted; a value an award compares with changing (ANSWERS-1.1);
 or a change in whether anything is entered (ANSWERS-1.9). A change to a response no award reads
-leaves it true. The credit recorded stays. It is kept through a reload, and a condition can read
+leaves it true, in an answer that has an award. In one with no award, or a hand-graded one, any
+change to one of its responses makes it false: what is entered then isn't what was saved. The credit
+recorded stays. It is kept through a reload, and a condition can read
 it. A submission whose award compares with a value that is not a number (`0/0`) is still a
 submission.
 
@@ -6069,6 +6071,25 @@ expectedFailures:
             - 'after step 2 (submit): unexpected info doenet-i0054 at "$s[1]"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
             - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+```
+
+```yaml case
+name: with no award, a change to the response ends justSubmitted
+doenetML: |
+    <answer name="a"><mathInput name="mi"/></answer>
+    <p name="p">$a.justSubmitted $a.submittedResponse</p>
+expect: { showsOf: [{ name: p, shows: "false ＿" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true 3" }] } }
+    - { do: typeMath, name: mi, value: "4", expect: { showsOf: [{ name: p, shows: "false 3" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true 4" }] } }
+expectedFailures:
+    cells:
+        ref: "#4824"
+        reason: "justSubmitted stays true once the response changes"
+        fails:
+            - "after step 3 (typeMath): p shows"
 ```
 
 ### answer.own-response: an award reading its own answer's response is an error at load
@@ -8221,22 +8242,18 @@ steps:
       expect:
           shows: "[answer] ＿ ⟦⟧ ＿ ⟦⟧"
           diagnostics:
-              - { level: error, marks: <text extend="$a.colorCorrectnessPreliminary"/> }
-              - { level: error, marks: <text extend="$a.showCorrectnessPreliminary"/> }
+              - { level: error, marks: $a.colorCorrectnessPreliminary }
+              - { level: error, marks: $a.showCorrectnessPreliminary }
 expectedFailures:
     js:
-        ref: "#2674"
-        reason: "a box in place of each text, not the text as `＿` with its box after it"
+        ref: "#2674, #3886"
+        reason: "a box in place of each text, not the text as `＿` with its box after it, and the error is marked at the tag"
         fails:
             - "after step 1 (load): shows"
-    cells:
-        ref: "#4669, #3886"
-        reason: "the case disagrees with REFERENCES-1.2's case (diagnostics.md), which marks the reference in an extend, and with a tag whose reference names nothing being made with a blank before its box: cells does both"
-        fails:
-            - 'after step 1 (load): no error at "<text extend=\"$a.colorCorrectnessPreliminary\"/>"'
-            - 'after step 1 (load): no error at "<text extend=\"$a.showCorrectnessPreliminary\"/>"'
-            - 'after step 1 (load): unexpected error cells-unknown-prop at "$a.colorCorrectnessPreliminary"'
-            - 'after step 1 (load): unexpected error cells-unknown-prop at "$a.showCorrectnessPreliminary"'
+            - 'after step 1 (load): no error at "$a.colorCorrectnessPreliminary"'
+            - 'after step 1 (load): no error at "$a.showCorrectnessPreliminary"'
+            - 'after step 1 (load): unexpected error doenet-e0106 at "<text extend=\"$a.colorCorrectnessPreliminary\"/>"'
+            - 'after step 1 (load): unexpected error doenet-e0106 at "<text extend=\"$a.showCorrectnessPreliminary\"/>"'
 ```
 
 ```yaml case
@@ -8585,7 +8602,8 @@ expect: { shows: "[answer] false" }
 which submits every answer in it, at any level, and only those. `$s.numSubmissions` counts its
 clicks, and the container scores as one part, weighted by what it holds (ANSWERS-1.5): its
 `aggregateScores` is true, and `aggregateScores="false"` written on it does nothing, with a warning
-at it (DIAGNOSTICS-2.8). An answer
+at it (DIAGNOSTICS-2.8). An answer and an extend of it in the container are one answer: a click
+submits it once, and uses one of its attempts. An answer
 in it can still be submitted on its own, by a `<callAction>`, say, and so can a container with check
 work nested in it: such a submission uses none of the container's attempts.
 
@@ -9209,12 +9227,33 @@ expect:
     diagnostics: [{ level: warning, marks: aggregateScores="false" }]
 ```
 
+```yaml case
+name: one click submits an answer and its extend in the container once
+principle: REFERENCES-1.9
+doenetML: |
+    <section name="s" sectionWideCheckWork><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer name="e" extend="$a"/></section>
+    <p name="p">$s.numSubmissions $a.numSubmissions $e.numSubmissions $a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "1 1 1 1" }] } }
+expectedFailures:
+    js:
+        ref: "#5154"
+        reason: "the answer and its extend are each submitted, so the click uses two attempts"
+        fails:
+            - "after step 2 (submit): p shows"
+```
+
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it
 
 **Statement.** An answer counts as one part of the score of the container around it that
 aggregates, or of the document, weighted by its `weight`, 1 by default (ANSWERS-1.5): with weight
 2 it counts twice as much as an answer of weight 1. An answer of weight 0 counts for nothing: a
 container whose answers all weigh 0 has nothing to score, and full credit, whatever is submitted.
+A `weight` from a reference that holds no number (an empty input, a letter typed, `0/0`) counts as
+1, as if it weren't written, while it is so, and one below 0 counts as 0; the same holds of the
+`weight` of a section, a problem or another container that aggregates.
 A container's check work (answer.check-work) shows its weighted credit, so an answer of weight 0
 beside answers of positive weight counts for nothing there either: the button shows correct once
 every answer of positive weight is correct. Only when every answer in the container weighs 0 does
@@ -9322,4 +9361,70 @@ steps:
           renders: { d: { checkWork: { state: partial, percent: 50 } } }
           references:
               - { ref: $d.creditAchieved, value: 1 }
+```
+
+```yaml case
+name: a weight from an input that holds no number counts as 1, with an info
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <document name="d">
+      <mathInput name="n"/><mathInput name="m"/>
+      <answer name="a" weight="$n"><award><when>$m = 3</when></award></answer>
+      <answer name="b"><award><when>$m = 4</when></award></answer>
+      <p name="p">$d.creditAchieved</p>
+    </document>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    diagnostics: &d [{ level: info, marks: weight="$n" }]
+steps:
+    - { do: typeMath, name: m, value: "4", expect: { diagnostics: *d } }
+    - { do: submit, name: a, expect: { diagnostics: *d } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0.5" }], diagnostics: *d } }
+    - { do: typeMath, name: n, value: x, expect: { showsOf: [{ name: p, shows: "0.5" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4813"
+        reason: "a weight that isn't a number isn't counted as 1, and gives no info"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "weight=\"$n\""'
+            - "after step 3 (submit): p shows"
+            - "after step 4 (typeMath): p shows"
+    cells:
+        ref: "#4813"
+        reason: "a weight that isn't a number isn't counted as 1, and gives no info"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "weight=\"$n\""'
+            - "after step 3 (submit): p shows"
+            - "after step 4 (typeMath): p shows"
+```
+
+```yaml case
+name: a weight below 0 from a reference counts as 0
+doenetML: |
+    <document name="d">
+      <number name="w">-1</number><mathInput name="m"/>
+      <answer name="a" weight="$w"><award><when>$m = 3</when></award></answer>
+      <answer name="b" weight="3"><award><when>$m = 4</when></award></answer>
+      <answer name="c"><award><when>$m = 3</when></award></answer>
+      <p name="p">$d.creditAchieved</p>
+    </document>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: typeMath, name: m, value: "4", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0.75" }] } }
+expectedFailures:
+    js:
+        ref: "#4813"
+        reason: "a weight below 0 isn't counted as 0"
+        fails:
+            - "after step 4 (submit): p shows"
+    cells:
+        ref: "#4813"
+        reason: "a weight below 0 isn't counted as 0"
+        fails:
+            - "after step 4 (submit): p shows"
 ```

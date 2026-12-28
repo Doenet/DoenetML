@@ -64,6 +64,9 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
   be written: a `<textInput>` bound to a number takes `2/4` as `0.5`, and refuses an entry that
   doesn't parse, and one in LaTeX, which is a math input's notation (#3624). A `<booleanInput>` bound
   to a type mix (a `<number>`, VALUES-1.4) can't write it, so checking it snaps back (#3623).
+- **A math takes any math.** A `<math>` holding a number takes `x` typed into an input bound to it.
+  A point's coordinate is a math, so it takes an entry that isn't a number as that math: `b` typed
+  into an input bound to `$P.x` makes the point `(b, 2)`.
 - A blank coordinate (an array given as a point's coordinates) takes no write: a drag leaves it, and
   what it comes from, as it was.
 
@@ -78,6 +81,7 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
 | `<number name="n">3</number><mathInput name="mi" prefill="7">$n</mathInput>` | shows `3 [3]` |
 | `<textInput name="ti">hello</textInput><p>$ti</p>` | shows `[hello] hello`. Type `bye` in `ti`: `[bye] bye`. A reload: the same |
 | `<number name="n">3</number><mathInput name="mi">$n</mathInput>` | type `x` in `mi`: `3 [3]`. Clear `mi` and enter the blank: `3 [3]` |
+| `<math name="a">1</math><mathInput name="mi">$a</mathInput>` | type `x` in `mi`: `x [x]` |
 | `<integer name="n">5</integer><mathInput name="mi">$n</mathInput>` | type `31.5` in `mi`: `32 [32]`. Type `31`: `31 [31]`. Type `-6.5`: `-6 [-6]`. Type `x`: `-6 [-6]` |
 | `<mathInput name="mi" prefill="2"/><p>$mi</p>` | shows `[2] 2`. Type `5` in `mi`: `[5] 5`. A reload: the same |
 | `<mathInput name="a" prefill="1"/><mathInput name="b" prefill="$a"/>` | shows `[1] [1]`. Type `2` in `a`: `[2] [2]`. Type `5` in `b`: `[2] [5]`. Type `3` in `a`: `[3] [5]`. A reload, then type `4` in `a`: `[4] [5]` |
@@ -748,6 +752,29 @@ expectedFailures:
             - 'after step 2 (typeMath): p shows'
             - 'after step 4 (typeMath): p shows'
             - 'after step 4 (typeMath): q shows'
+```
+
+```yaml case
+name: an input bound to a point's coordinate writes an entry that isn't a number as its math
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <mathInput name="mi" bindValueTo="$P.x"/>
+    <p name="p">$P</p>
+expect: { showsOf: [{ name: p, shows: "(1,2)" }] }
+steps:
+    - { do: typeMath, name: mi, value: b, expect: { showsOf: [{ name: p, shows: "(b,2)" }] } }
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "(3,2)" }] } }
+```
+
+```yaml case
+name: an input bound to a math that holds a number takes an entry that isn't one
+doenetML: |
+    <math name="a">1</math><mathInput name="m">$a</mathInput> <math name="b">2</math><mathInput name="n" bindValueTo="$b"/>
+expect: { shows: "1 [1] 2 [2]" }
+steps:
+    - { do: typeMath, name: m, value: x, expect: { shows: "x [x] 2 [2]" } }
+    - { do: typeMath, name: m, value: z, expect: { shows: "z [z] 2 [2]" } }
+    - { do: typeMath, name: n, value: y, expect: { shows: "z [z] y [y]" } }
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
@@ -1763,35 +1790,31 @@ doenetML: |
     <list name="g1" type="math"><group/></list><mathInput list name="ig1">$g1</mathInput>
     <list name="g2" type="math"><group/><group/></list><mathInput list name="ig2">$g2</mathInput>
     <boolean name="b">false</boolean><list name="cc" type="math"><conditionalContent><case condition="$b"><list type="math">1 2</list></case></conditionalContent></list><mathInput list name="icc">$cc</mathInput>
-    <list name="se" type="math"><select/></list><mathInput list name="ise">$se</mathInput>
     <list name="t" type="math">1 2</list><mathInput list name="it">$t</mathInput>
     <list name="e" type="math"/><mathInput list name="ie">$e</mathInput>
-expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" }
+expect: { shows: "[] [] false[] 1, 2[1, 2] []" }
 steps:
-    - { do: typeMath, name: ig1, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
-    - { do: typeMath, name: ig2, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
-    - { do: typeMath, name: icc, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
-    - { do: typeMath, name: ise, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
-    - { do: typeMath, name: it, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] []" } }
-    - { do: typeMath, name: ie, value: "4, 5", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: reload, expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: ig1, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: ig2, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: icc, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: ise, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: it, value: "1", expect: { shows: "[] [] false[] [] 1[1] 4, 5[4, 5]" } }
-    - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] [] 1[1] 1, 2, 3[1, 2, 3]" } }
+    - { do: typeMath, name: ig1, value: "7, 8, 9", expect: { shows: "[] [] false[] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: ig2, value: "7, 8, 9", expect: { shows: "[] [] false[] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: icc, value: "7, 8, 9", expect: { shows: "[] [] false[] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: it, value: "7, 8, 9", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] []" } }
+    - { do: typeMath, name: ie, value: "4, 5", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: reload, expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ig1, value: "1", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ig2, value: "1", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: icc, value: "1", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: it, value: "1", expect: { shows: "[] [] false[] 1[1] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] 1[1] 1, 2, 3[1, 2, 3]" } }
 expectedFailures:
     cells:
-        ref: "#4273, #4531, #3903, #4802"
-        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported); a select with no options is its own error (tags/select.md, which this case contradicts, #4802)"
+        ref: "#4273, #4531"
+        reason: "a group or a conditional written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported)"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g2\" type=\"math\"><group/><group/></list>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"cc\" type=\"math\"><conditionalContent><case condition=\"$b\"><list type=\"math\">1 2</list>'
-            - 'after the load: unexpected error cells-unsupported at "<select/>"'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"cc\" type=\"math\"><conditionalContent><case condition=\"$b\"><list type=\"math\">1 2</list></case></conditionalContent></list>"'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -7731,7 +7754,7 @@ binding to one of these is a warning (INTERACTION-1.1).
 | `<boolean name="b">false</boolean><boolean name="nb">not $b</boolean><booleanInput name="bi">$nb</booleanInput>` | shows `false true [true]`, no diagnostic. Uncheck `bi`: `true false [false]` |
 | `<boolean name="b">false</boolean><boolean name="x">$b xor true</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false true [true]`, no diagnostic. Uncheck `bi`: `true false [false]` |
 | `<boolean name="a">false</boolean><boolean name="b">false</boolean><boolean name="x">$a xor $b</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false false false [false]`, a warning at the `<booleanInput>` quoting `$x`. Check `bi`: `false false false [false]` |
-| `<math name="n">3</math><math name="t" simplify>$n(3,4)</math><mathInput name="mi" bindValueTo="$t"/>` | shows `3 (9, 12) [(9, 12)]`. Type `(6,8)` in `mi`: the same |
+| `<math name="n">3</math><math name="t" simplify>$n(3,4)</math><mathInput name="mi" bindValueTo="$t"/>` | shows `3 (9, 12) [(9, 12)]`, a warning at the `<mathInput>` quoting `$t`. Type `(6,8)` in `mi`: the same |
 | `<math name="u">1</math><math name="c" fixed>-2</math><graph><point name="P" x="$u+$c" y="0"/></graph>` | shows `1 -2 [graph]`, `P` at (-1, 0). Drag `P` to (5, 0): `7 -2 [graph]`, `P` at (5, 0): `c` is fixed, so `u` is the one changeable value |
 
 **Exceptions.** A tuple writes the coordinates that run backward: INTERACTION-1.3.
@@ -7982,7 +8005,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a number times a tuple snaps back; a number times a number runs backward
+name: a number times a tuple snaps back, with a warning at the binding; a number times a number runs backward
 doenetML: |
     <math name="n">3</math>
     <math name="t" simplify>$n(3,4)</math>
@@ -7990,24 +8013,24 @@ doenetML: |
     <math name="n2">3</math>
     <math name="t2" simplify>$n2*4</math>
     <mathInput name="i2" bindValueTo="$t2"/>
-expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 3 12 [12]" }
+expect:
+    shows: "3 ( 9, 12 ) [( 9, 12 )] 3 12 [12]"
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="i" bindValueTo="$t"/>', quotes: [$t] }]
 steps:
     - do: typeMath
       name: i
       value: "(6,8)"
-      expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 3 12 [12]" }
+      expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 3 12 [12]", diagnostics: *d }
     - do: typeMath
       name: i2
       value: "8"
-      expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]" }
+      expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]", diagnostics: *d }
 expectedFailures:
-    cells:
-        ref: "#4805"
-        reason: "the case expects no diagnostic where its rule has a warning at the binding, which is given"
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding"
         fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
+            - 'no warning at "<mathInput name=\"i\" bindValueTo=\"$t\"/>" quoting ["$t"]'
 ```
 
 ```yaml case
@@ -8713,7 +8736,8 @@ it was.
   reference moves the point, and so the polygon deforms; the polygon is then a new rigid polygon,
   as editing its `vertices` would make one.
 - **A drag never leaves a value that isn't a number**, whoever calls it: a move that would is
-  refused.
+  refused. So a point with a coordinate that isn't a number, `(a, 2)`, stays where it is, its other
+  coordinate too.
 
 **Examples.**
 | Written | Result |
@@ -8723,6 +8747,7 @@ it was.
 | `<number name="x">1</number><graph><lineSegment name="s" endpoints="($x,1) (2$x,3)"/></graph>` | drag `s` to (2, 1) (3, 3): `2 [graph]` |
 | `<number name="x">1</number><graph><polygon name="pg" rigid vertices="($x,0) (2$x,0) (0,1)"/></graph>` | drag `pg` to (2, 0) (3, 0) (1, 1): `1 [graph]` |
 | `<graph><point name="A" fixed>(x,0)</point><point name="B">(1,1)</point><lineSegment name="s" endpoints="$A $B"/></graph><p>$B</p>` | drag `s` to (1, 0) (2, 1): `[graph] (1,1)` |
+| `<graph><point name="P">(a,2)</point></graph><p>$P</p>` | drag `P` to (2, 3): `[graph] (a,2)` |
 
 **Exceptions.** What blocks a drag: INTERACTION-1.5.
 
@@ -8733,7 +8758,8 @@ directly.
 
 **Related.** INTERACTION-2.4, INTERACTION-1.5, INHERITANCE-1.3.
 
-**Status.** Known violations: #2832 (writes that disagree within one point).
+**Status.** Known violations: #2832 (writes that disagree within one point), #4775 (both cores: a
+drag moves a point with a coordinate that isn't a number, and the coordinate is lost).
 
 **Cases.**
 
@@ -10413,6 +10439,27 @@ expectedFailures:
             - 'after the load: renders pg: it is'
             - "after the load: unexpected error cells-arity-mismatch at \"<polygon name=\\\"pg\\\" rigid vertices=\\\"($n,5) (0,6) $r\\\"/>\": prop 'coords' of <polygon> expects 2 cell(s) but the reference supplies 1"
             - 'after step 1 (drag): Error: no drag for a <_error>'
+```
+
+```yaml case
+name: a point with a coordinate that isn't a number isn't moved by a drag
+doenetML: |
+    <graph><point name="P">(a,2)</point><point name="free">(0,0)</point></graph><p name="p">$P</p>
+expect: { showsOf: [{ name: p, shows: "(a,2)" }] }
+steps:
+    - { do: drag, name: P, to: [2, 3], expect: { showsOf: [{ name: p, shows: "(a,2)" }] } }
+    - { do: drag, name: free, to: [2, 3], expect: { renders: { free: { coords: [2, 3] } } } }
+expectedFailures:
+    js:
+        ref: "#4775"
+        reason: "a drag moves the point, losing its coordinate that isn't a number"
+        fails:
+            - "after step 1 (drag): p shows"
+    cells:
+        ref: "#4775"
+        reason: "a drag moves the point, losing its coordinate that isn't a number"
+        fails:
+            - "after step 1 (drag): p shows"
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

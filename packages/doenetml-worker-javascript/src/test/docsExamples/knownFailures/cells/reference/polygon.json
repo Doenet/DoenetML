@@ -1,0 +1,6 @@
+{
+    "reference/polygon.mdx#482335b312": {
+        "ref": "#4189",
+        "reason": "doenet-e0090: The attribute `allowReflection` can't be written with a reference"
+    }
+}

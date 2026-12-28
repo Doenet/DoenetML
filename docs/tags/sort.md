@@ -248,22 +248,18 @@ doenetML: |
     <setup><cumulativeSum name="c3">9.5 0.5 -2</cumulativeSum></setup>
     <p><sort sortByProp="nope">$c3 <math>0</math></sort>|<sortIndices sortByProp="nope">$c3</sortIndices></p>
 expect:
-    shows: "9.5, 10, 8, 0|1, 2, 3"
+    shows: "9.5, 10, 8, 0 ⟦⟧|1, 2, 3 ⟦⟧"
     diagnostics:
         - { level: error, marks: sortByProp="nope", code: doenet-w0198 }
         - { level: error, marks: sortByProp="nope", code: doenet-w0198 }
 expectedFailures:
     js:
         ref: "#4503"
-        reason: "a warning, not an error"
-        fails:
-            - 'after the load: no error at "sortByProp=\"nope\""'
-            - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"nope\""'
-    cells:
-        ref: "#4797"
-        reason: "an error box follows each sort, as DIAGNOSTICS-1.2 says; the case shows none"
+        reason: "a warning, not an error, so no box"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "sortByProp=\"nope\""'
+            - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"nope\""'
 ```
 
 ## As the document runs

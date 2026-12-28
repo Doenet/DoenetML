@@ -89,17 +89,17 @@ name: a comma outside brackets in a circle's center is an error, less-than and g
 doenetML: <graph><circle center="1,2"/><circle center="&lt;1,2&gt;"/></graph>
 expect:
     diagnostics:
-        - { level: error, marks: '<circle center="1,2"/>', code: doenet-e0098 }
-        - { level: error, marks: '<circle center="&lt;1,2&gt;"/>', code: doenet-e0098 }
+        - { level: error, marks: 'center="1,2"', code: doenet-e0098 }
+        - { level: error, marks: 'center="&lt;1,2&gt;"', code: doenet-e0098 }
 expectedFailures:
-    cells:
+    js:
         ref: "#4797"
-        reason: "the errors are at the attribute, as LISTS-1.7 puts them, not at the circle"
+        reason: "the error is marked at the circle, not at the attribute"
         fails:
-            - 'after the load: no error at "<circle center=\"1,2\"/>"'
-            - 'after the load: no error at "<circle center=\"&lt;1,2&gt;\"/>"'
-            - 'after the load: unexpected error doenet-e0098 at "center=\"1,2\""'
-            - 'after the load: unexpected error doenet-e0098 at "center=\"&lt;1,2&gt;\""'
+            - 'after the load: no error at "center=\"1,2\""'
+            - 'after the load: no error at "center=\"&lt;1,2&gt;\""'
+            - 'after the load: unexpected error doenet-e0098 at "<circle center=\"1,2\"/>"'
+            - 'after the load: unexpected error doenet-e0098 at "<circle center=\"&lt;1,2&gt;\"/>"'
 ```
 
 ### circle.through: points written as `through` the circle passes through

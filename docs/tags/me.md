@@ -45,7 +45,9 @@ expect: { shows: "2 x2 y2 z{2 x} {2 x} {2 y} {2 y} {2 z} {2 z} {1}" }
 (a `<men>`, an `<mdn>`'s rows, an `<mrow number>`), across the whole document, not per section, in
 the order written; an equation not in the document (in a `<conditionalContent>` whose condition is
 false) takes no number, and the ones after it are renumbered when it appears; a hidden one keeps its
-number (INHERITANCE-1.12). `$e.equationTag` is its number, and a `<ref>` to it with no content shows
+number (INHERITANCE-1.12). An equation or a display's row shown again, by an `extend`, a `copy` or a
+reference, is numbered where it is shown, as a section is (PROPERTIES-2.2), so no two equations have
+one number, and a `<ref>` to it shows its own. `$e.equationTag` is its number, and a `<ref>` to it with no content shows
 "(1)" (`ref.text`).
 
 ```yaml case
@@ -72,4 +74,20 @@ expect: { shows: "b {2}" }
 name: equations are numbered across the document, not per section
 doenetML: <section><men name="a">a</men></section><section><mdn><mrow name="r">b</mrow></mdn><men name="c">c</men></section><p>{$a.equationTag} {$r.equationTag} {$c.equationTag}</p>
 expect: { shows: "a \\tag{2}b c {1} {2} {3}" }
+```
+
+```yaml case
+name: an extend and a copy of an equation, and an extend of a display's rows, are numbered where they are shown
+principle: [md.number, ref.text]
+doenetML: |
+    <men name="m">a</men><men name="n">b</men><men extend="$m" name="c"/><men copy="$m" name="d"/>
+    <mdn name="dd"><mrow name="r1">x</mrow><mrow name="r2">y</mrow></mdn><mdn extend="$dd"/><men name="z">z</men>
+    <p name="p">$m.equationTag $n.equationTag $c.equationTag $d.equationTag $r1.equationTag $r2.equationTag $z.equationTag <ref to="$c"/></p>
+expect: { showsOf: [{ name: p, shows: "1 2 3 4 5 6 9 (3)" }] }
+expectedFailures:
+    cells:
+        ref: "#4811"
+        reason: "an extend and a copy don't take numbers as decided"
+        fails:
+            - "after the load: p shows"
 ```

@@ -22,7 +22,7 @@ their cases; a statement here names the principle:
   (ANSWERS-1.6): a list is the set of its entries (boolean.lists), an interval is the set of the
   reals in it (boolean.intervals), and `∈` with a text on the right asks whether it occurs in the
   text (boolean.compare-text);
-- a text is compared by its trimmed value, its runs of spaces one space (VALUES-2.10); an empty
+- a text is compared without the spaces at its ends, its runs of spaces one space (VALUES-2.10); an empty
   text is the empty string, which equals itself (VALUES-2.4);
 - an extend of a boolean is the same boolean, and an attribute written on it replaces the source's
   (REFERENCES-1.2, REFERENCES-1.5); a boolean made from a number or a text by `extend` is an error,
@@ -278,7 +278,7 @@ doenetML: |
     <list name="l">1</list><mathInput name="i" prefill="5"/>
     <p><boolean>$l[$i] = $l[$i]</boolean>|<boolean>$l[$i] != $l[$i]</boolean>|<boolean>$l[$i] = $l[6]</boolean>|<boolean>$l[$i] != $l[6]</boolean></p>
 expect:
-    shows: "1 [5] false|true|false|true"
+    shows: "1 [5] false|true|false⟦⟧|true⟦⟧"
     diagnostics:
         - { level: info, marks: "$l[$i]" }
         - { level: info, marks: "$l[$i]" }
@@ -293,24 +293,24 @@ steps:
       name: i
       value: "1"
       expect:
-          shows: "1 [1] true|false|false|true"
+          shows: "1 [1] true|false|false⟦⟧|true⟦⟧"
           diagnostics:
               - { level: error, marks: "$l[6]" }
               - { level: error, marks: "$l[6]" }
 expectedFailures:
     js:
         ref: "#1499, #2674"
-        reason: "no info at an index past an end that can change, and no error at a literal index past a fixed end"
+        reason: "no info at an index past an end that can change, and no error, so no box, at a literal index past a fixed end"
         fails:
-            - 'no info at "$l[$i]"'
+            - "after the load: shows"
+            - 'after the load: no info at "$l[$i]"'
             - 'no error at "$l[6]"'
+            - "after step 1 (typeMath): shows"
     cells:
-        ref: "#4797, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "accepted divergence: the info that an index may name nothing is given at load, for every value; the errors at $l[6] show their boxes, as DIAGNOSTICS-1.2 says"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "accepted divergence: the info that an index may name nothing is given at load, for every value"
         fails:
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ### boolean.chain: a chain of comparisons holds when each adjacent pair does
@@ -347,8 +347,9 @@ expectedFailures:
 text written there is a text of its characters as written, even where it reads as an expression, so
 `$t = 1` holds when the text `t` is `1`, `<text>true</text> = true` and `<text>2x</text> = 2x`
 hold, and `<text>2 x</text> = 2x` and `<text>x+1</text> = x + 1` don't. Two texts are equal when they are the same characters, letter
-case included, compared by their trimmed values with each run of spaces one space (VALUES-2.10); `!=`
-holds when `=` doesn't. Ordering a text against a number never holds (VALUES-1.4). Texts written side
+case included, compared without the spaces at their ends, each run of spaces one space (VALUES-2.10); `!=`
+holds exactly when `=` doesn't, whatever the two sides are, a text and a math or a number among
+them. Ordering a text against a number never holds (VALUES-1.4). Texts written side
 by side on one side of a comparison are one text, joined as written, as a `<text>`'s content is:
 `<text>hello</text> <text>there</text>` is `hello there`, and `<text>hello</text><text>there</text>`
 is `hellothere`. A text is one value, never split at commas: it equals a list of texts only when the
@@ -566,6 +567,33 @@ expectedFailures:
             - 'after the load: no info at "<boolean>$u = ''ab''</boolean>"'
             - 'after the load: no info at "<boolean>\"ab\" = $u</boolean>"'
             - 'after the load: no info at "<boolean>''ab'' = $u</boolean>"'
+```
+
+```yaml case
+name: a text and a math or a number are unequal exactly when they aren't equal
+doenetML: |
+    <setup><text name="t">hi</text><number name="n">3</number></setup><mathInput name="mi"/>
+    <p name="p"><boolean>$t = $n</boolean> <boolean>$t != $n</boolean>|<boolean>$mi = $t</boolean> <boolean>$mi != $t</boolean></p>
+expect: { showsOf: [{ name: p, shows: "false true|false true" }] }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { showsOf: [{ name: p, shows: "false true|false true" }] } }
+expectedFailures:
+    js:
+        ref: "#5153"
+        reason: "`!=` between a text and a number or a math is false, as `=` is"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+    cells:
+        ref: "#5153"
+        reason: "a text compared with a number or a math is an error"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error cells-unsupported at "<boolean>$t = $n</boolean>"'
+            - 'unexpected error cells-unsupported at "<boolean>$t != $n</boolean>"'
+            - 'unexpected error cells-unsupported at "<boolean>$mi = $t</boolean>"'
+            - 'unexpected error cells-unsupported at "<boolean>$mi != $t</boolean>"'
+            - "after step 1 (typeMath): p shows"
 ```
 
 ### boolean.written-blanks: a blank written in a comparison follows the `<math>` rule

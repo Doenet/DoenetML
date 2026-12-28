@@ -217,10 +217,10 @@ and the fields of an extended or copied answer with content of its own name noth
 JavaScript core: before the first submission, the record of one response shows nothing, and a
 boolean response `false`), #4383 (the JavaScript core: an input named also by
 `referencesAreResponses`, or read twice by the awards, counts twice), #4482 (the JavaScript core: an
-input's name is no error when the response is its entry), #2991 (the cells core: no `numResponses`).
-Open: #3192.
-`numResponses`, a boolean response before a submission, and an input as one response: decided on
-#3250.
+input's name is no error when the response is its entry), #2991 (the cells core: no `numResponses`),
+#3886 (the JavaScript core: an error in the reference of an `extend` is marked at the tag). Open:
+#3192. `numResponses`, a boolean response before a submission, and an input as one response: decided
+on #3250.
 
 **Cases.**
 
@@ -499,19 +499,15 @@ steps:
       expect:
           shows: "[answer] ＿ ⟦w0188⟧"
           diagnostics:
-              - { level: error, marks: '<math extend="$a.submittedResponses[1]"/>', code: doenet-w0188 }
+              - { level: error, marks: "$a.submittedResponses[1]", code: doenet-w0188 }
 expectedFailures:
     js:
-        ref: "#2674"
-        reason: "a box in place of the math, not the math as `＿` with its box after it"
+        ref: "#2674, #3886"
+        reason: "a box in place of the math, not the math as `＿` with its box after it, and the error is marked at the tag"
         fails:
             - "after step 1 (load): shows"
-    cells:
-        ref: "#4797"
-        reason: "the error is at the reference, as DIAGNOSTICS-2.7 puts it, not at the <math>"
-        fails:
-            - 'after step 1 (load): no error at "<math extend=\"$a.submittedResponses[1]\"/>"'
-            - 'after step 1 (load): unexpected error cells-banned at "$a.submittedResponses[1]"'
+            - 'after step 1 (load): no error at "$a.submittedResponses[1]"'
+            - 'after step 1 (load): unexpected error doenet-w0188 at "<math extend=\"$a.submittedResponses[1]\"/>"'
 ```
 
 ```yaml case
@@ -533,7 +529,7 @@ steps:
 name: what is no response of the answer is no field, and a response of one value has no entry
 doenetML: |
     <mathInput name="other"/>
-    <answer name="a"><mathInput name="mi"/><choiceInput name="ci"><choice credit="1">x</choice><choice>y</choice></choiceInput><award><when>$mi = 1</when></award></answer>
+    <answer name="a"><mathInput name="mi"/><choiceInput name="ci"><choice>x</choice><choice>y</choice></choiceInput><award><when>$mi = 1</when></award></answer>
     <p>$a.currentResponses.other</p><p>$a.currentResponses.mi.value</p><p>$a.currentResponses.nothing</p><p>$a.currentResponses.ci[2]</p>
 expect:
     shows: "[] [answer] ⟦e0101⟧ ⟦e0101⟧ ⟦e0101⟧ ⟦e0101⟧"
@@ -542,12 +538,6 @@ expect:
         - { level: error, marks: $a.currentResponses.mi.value, code: doenet-e0101 }
         - { level: error, marks: $a.currentResponses.nothing, code: doenet-e0101 }
         - { level: error, marks: "$a.currentResponses.ci[2]", code: doenet-e0101 }
-expectedFailures:
-    cells:
-        ref: "#4806"
-        reason: "a warning at the choice's credit, which its answer's award makes do nothing, as answer.choice-credit says; the case expects none"
-        fails:
-            - 'unexpected warning cells-attribute-ignored at "credit=\"1\""'
 ```
 
 ```yaml case
@@ -959,7 +949,8 @@ another case is read as the type it names, with a warning at `type`.
 - A written `type` that disagrees with the input is an error at load, at `type`, and is ignored.
   A `type` that names no type is a warning at `type`.
 - Award content of another type than the input can never earn credit: a warning at load at the
-  content. Where the same content is also a boolean–number mix, this is the one warning. A
+  content. So is a collection whose entries are all of such a type, as a `<collect>` of texts beside
+  a math input. Where the same content is also a boolean–number mix, this is the one warning. A
   warning about a reference names its value ("`$t` gives a text").
 - With several inputs, an award with content and no `<when>` is compared with nothing: a warning
   at load at the award, suggesting a `<when>`.
@@ -984,6 +975,7 @@ another case is read as the type it names, with a warning at `type`.
 | `<answer type="math"><textInput/>hello</answer>` | an error at `type="math"` (today `e0092`) |
 | `<answer><textInput/><award><math>2</math></award></answer>` | a warning at `<math>2</math>` (today `w0205`) |
 | `<textInput name="t"/><answer><mathInput/><award>$t</award></answer>` | a warning at `$t` quoting `$t` (today `w0205`) |
+| `<setup><group name="g"><text>a</text><text>b</text></group></setup><answer><mathInput/><award><collect from="$g" componentType="text"/></award></answer>` | a warning at the `<collect>` |
 | `<answer><mathInput/><mathInput/><award>x</award></answer>` | a warning at `<award>x</award>` (today `w0206`) |
 | `<mathInput forAnswer="$a"/><answer name="a"><award>x</award></answer>` | shows `[]`, a warning at `<award>x</award>` (today `w0207`) |
 
@@ -1806,7 +1798,9 @@ steps:
 nothing, and the credit stays the last one recorded (ANSWERS-1.1). A container's own
 `maxNumAttempts` and `disableAfterCorrect` pass to every answer in it, at any level, unless the
 answer writes its own (INHERITANCE-1.10); a section's `maxNumAttempts` also still limits its
-section-wide check work.
+section-wide check work. An extend of an answer in another container takes that container's settings
+where the answer writes none (INHERITANCE-1.5), so each stops at its own limit, though the two share
+one count of submissions.
 
 **The host can lower the limit.** A host page sets the flag `maxNumAttempts` without editing the
 document:
@@ -1831,6 +1825,7 @@ A `"submitted"` event from an answer, a pretzel or a section-wide check work car
 | `<answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.creditAchieved</p>` | type `x` in `mi`, submit `a`: `1`. Type `y`, submit `a`: `1` |
 | `<section maxNumAttempts="1"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></section><p>$a.numSubmissions $a.creditAchieved</p>` | type `y` in `mi`, submit `a`: `1 0`. Type `z`, submit `a`: `1 0` |
 | `<problem disableAfterCorrect><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></problem><p>$a.numSubmissions $a.creditAchieved</p>` | type `x` in `mi`, submit `a`: `1 1`. Type `y`, submit `a`: `1 1` |
+| `<section maxNumAttempts="1"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></section><section maxNumAttempts="3"><answer name="e" extend="$a"/></section><p>$a.numAttemptsLeft $e.numAttemptsLeft</p>` | shows `1 3`. Type `y` in `mi`, submit `a`: `0 2`. Submit `e`: `0 1` |
 
 **Exceptions.** `$a.maxNumAttempts` under a host's cap is the limit that applies, not the attribute
 written: an exception to PROPERTIES-1.1 and ATTRIBUTES-1.2, which this principle covers. Where a
@@ -1965,6 +1960,120 @@ expectedFailures:
             - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
 ```
 
+```yaml case
+name: an extend of an answer in another section stops at that section's maxNumAttempts, the two sharing one count
+principle: INHERITANCE-1.5
+doenetML: |
+    <section maxNumAttempts="1"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></section>
+    <section maxNumAttempts="3"><answer name="e" extend="$a"/></section>
+    <p name="p">$a.numAttemptsLeft $e.numAttemptsLeft $a.numSubmissions $e.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "1 3 0 0" }] }
+steps:
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0 2 1 0" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0 2 1 0" }] } }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "0 1 2 0" }] } }
+expectedFailures:
+    js:
+        ref: "#3221"
+        reason: "a section's maxNumAttempts doesn't pass down to the answers in it"
+        fails:
+            - "after the load: p shows"
+            - "after step 2 (submit): p shows"
+            - "after step 3 (submit): p shows"
+            - "after step 4 (submit): p shows"
+    cells:
+        ref: "#3221"
+        reason: "a section's maxNumAttempts doesn't pass down to the answers in it"
+        fails:
+            - "after the load: p shows"
+            - "after step 2 (submit): p shows"
+            - "after step 3 (submit): p shows"
+            - "after step 4 (submit): p shows"
+```
+
+```yaml case
+name: a section's disableAfterCorrect passes to the answers in it, at any level, and an answer's own false wins
+principle: INHERITANCE-1.5
+doenetML: |
+    <section disableAfterCorrect>
+      <div><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></div>
+      <answer name="b" disableAfterCorrect="false"><mathInput name="mj"/><award><when>$mj = x</when></award></answer>
+    </section>
+    <p name="p">$a.disabled $a.numSubmissions $a.creditAchieved|$b.disabled $b.numSubmissions $b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "false 0 0|false 0 0" }] }
+steps:
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "false 1 0|false 0 0" }] } }
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true 2 1|false 0 0" }] } }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true 2 1|false 0 0" }] } }
+    - { do: typeMath, name: mj, value: x, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "true 2 1|false 1 1" }] } }
+    - { do: typeMath, name: mj, value: y, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "true 2 1|false 2 0" }] } }
+expectedFailures:
+    js:
+        ref: "#3221"
+        reason: "a section takes no disableAfterCorrect"
+        fails:
+            - 'unexpected error doenet-e0004 at "disableAfterCorrect"'
+            - "after step 4 (submit): p shows"
+            - "after step 6 (submit): p shows"
+            - "after step 8 (submit): p shows"
+            - "after step 10 (submit): p shows"
+    cells:
+        ref: "#3221"
+        reason: "a section takes no disableAfterCorrect"
+        fails:
+            - 'unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - "after step 4 (submit): p shows"
+            - "after step 6 (submit): p shows"
+            - "after step 8 (submit): p shows"
+            - "after step 10 (submit): p shows"
+```
+
+```yaml case
+name: disableAfterCorrect on other divisions, a list, a div and a paragraph passes to the answers in them
+principle: INHERITANCE-1.5
+doenetML: |
+    <subsection disableAfterCorrect><answer name="a1"><mathInput/><award>x</award></answer></subsection>
+    <exercise disableAfterCorrect><answer name="a2"><mathInput/><award>x</award></answer></exercise>
+    <ol disableAfterCorrect><li><answer name="a3"><mathInput/><award>x</award></answer></li></ol>
+    <div disableAfterCorrect><answer name="a4"><mathInput/><award>x</award></answer></div>
+    <p disableAfterCorrect><answer name="a5"><mathInput/><award>x</award></answer></p>
+    <p><answer name="a6"><mathInput/><award>x</award></answer></p>
+    <p name="p">$a1.disabled $a2.disabled $a3.disabled $a4.disabled $a5.disabled $a6.disabled</p>
+expect: { showsOf: [{ name: p, shows: "false false false false false false" }] }
+steps:
+    - { do: typeMath, name: a1, value: x, expect: {} }
+    - { do: typeMath, name: a2, value: x, expect: {} }
+    - { do: typeMath, name: a3, value: x, expect: {} }
+    - { do: typeMath, name: a4, value: x, expect: {} }
+    - { do: typeMath, name: a5, value: x, expect: {} }
+    - { do: typeMath, name: a6, value: x, expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a4, expect: {} }
+    - { do: submit, name: a5, expect: {} }
+    - { do: submit, name: a6, expect: { showsOf: [{ name: p, shows: "true true true true true false" }] } }
+expectedFailures:
+    js:
+        ref: "#3221"
+        reason: "these tags take no disableAfterCorrect, or don't pass it down"
+        fails:
+            - 'unexpected error doenet-e0004 at "disableAfterCorrect"'
+            - "after step 12 (submit): p shows"
+    cells:
+        ref: "#3221"
+        reason: "these tags take no disableAfterCorrect, or don't pass it down"
+        fails:
+            - 'unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - "after step 12 (submit): p shows"
+```
+
 ### ANSWERS-1.5: a part with nothing to weigh carries no weight
 
 **Rule.** A scored section with no answers, or with only `weight="0"` answers, behaves exactly as
@@ -1985,6 +2094,11 @@ rule composes: a container holding only empty containers is empty itself.
   `<problem>`); otherwise its answers count individually. A step completes when its answers'
   weighted progress does, a prose step when it is shown, and a `weight="0"` answer doesn't count
   toward completion.
+- **An answer the author's mistake breaks is left out.** An answer that an error in its DoenetML
+  leaves with nothing to submit (`<answer extend="$nothing"/>`, or one holding only an unknown tag)
+  isn't one of the parts of the container around it, nor one of the document's items: the rest is
+  scored as if it weren't written. An answer that still works beside an error in it (DIAGNOSTICS-2.5)
+  counts as any answer does.
 - **A section with nothing to score is complete,** its title in the completed color, unless it
   has `colorCorrectness="false"`, which turns off its title's completion color as it turns off
   the correctness colors of the answers in it.
@@ -1998,13 +2112,15 @@ rule composes: a container holding only empty containers is empty itself.
 | `<section weight="2"><answer><mathInput/><award><when>true</when></award></answer></section>` | a warning at the `<section>` (today `w0254`) |
 | `<section name="s"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer name="b"><mathInput name="mj"/><award><when>$mj = y</when></award></answer></section><p>$s.creditAchieved</p>` | type `x` in `mi`, submit `a`: `0.5` |
 
-**Why.** A cascade's prose steps, scored, gave an activity credit before any input; a section with
+**Why.** A student shouldn't lose credit for a mistake of the author's, who sees the error anyway. A
+cascade's prose steps, scored, gave an activity credit before any input; a section with
 nothing to answer shouldn't change the score around it.
 
 **Related.** ANSWERS-1.4, DIAGNOSTICS-2.2, DIAGNOSTICS-2.8, INHERITANCE-1.10.
 
 **Status.** Known violations: #2811 (a section that doesn't aggregate reads `creditAchieved` `0`),
-#2757 (`colorCorrectness="false"` doesn't turn off a section title's completion color).
+#2757 (`colorCorrectness="false"` doesn't turn off a section title's completion color), #4818 (the
+cells core: an answer broken by an error leaves the document with no credit).
 
 **Cases.**
 
@@ -2251,6 +2367,31 @@ steps:
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0.4 40" }] } }
     - { do: typeMath, name: c, value: "3", expect: { showsOf: [{ name: p, shows: "0.4 40" }] } }
     - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.6 60" }] } }
+```
+
+```yaml case
+name: an answer broken by an error in it is left out of the score of its section and of the document
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <document name="d">
+      <problem name="pr"><answer><foo/></answer><answer extend="$nothing"/><answer name="b"><mathInput name="m"/><award>1</award></answer></problem>
+      <p name="p">$pr.creditAchieved $d.creditAchieved</p>
+    </document>
+expect:
+    showsOf: [{ name: p, shows: "0 0" }]
+    diagnostics: &d
+        - { level: error, marks: <foo/> }
+        - { level: error, marks: $nothing }
+steps:
+    - { do: typeMath, name: m, value: "1", expect: { diagnostics: *d } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 1" }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#4818"
+        reason: "the document has no credit, the answer broken by an error having no weight"
+        fails:
+            - "after the load: p shows"
+            - "after step 2 (submit): p shows"
 ```
 
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set
@@ -2710,7 +2851,8 @@ award is a warning at load.
 
 **Related.** ANSWERS-1.3, ANSWERS-1.6, LISTS-1.6.
 
-**Status.** Holds.
+**Status.** Known violations: #2825 (the JavaScript core: a `<collect>` with no `componentType` in
+an award is a warning, not an error).
 
 **Cases.**
 
@@ -3308,7 +3450,7 @@ doenetML: |
     <answer name="b"><award>$m</award></answer>
     <p>$a.creditAchieved $b.creditAchieved $a.submittedResponse</p>
 expect:
-    shows: "[answer] [answer] 0 0 ＿"
+    shows: "⟦⟧ [answer] ⟦⟧ [answer] 0 0 ＿"
     diagnostics:
         - { level: error, marks: '<math>1,2</math>' }
         - { level: error, marks: '<math name="m">1, 2</math>' }
@@ -3319,19 +3461,23 @@ steps:
     - do: submit
       name: b
       expect:
-          shows: "[answer] [answer] 0 0 1"
+          shows: "⟦⟧ [answer] ⟦⟧ [answer] 0 0 1"
           diagnostics:
               - { level: error, marks: '<math>1,2</math>' }
               - { level: error, marks: '<math name="m">1, 2</math>' }
     - { do: typeMath, name: a, value: "1, 2", expect: { diagnostics: [{ level: error, marks: '<math>1,2</math>' }, { level: error, marks: '<math name="m">1, 2</math>' }, { level: info, marks: '<answer name="a"><award><math>1,2</math></award></answer>' }] } }
     - { do: typeMath, name: b, value: "1, 2", expect: { diagnostics: [{ level: error, marks: '<math>1,2</math>' }, { level: error, marks: '<math name="m">1, 2</math>' }, { level: info, marks: '<answer name="a"><award><math>1,2</math></award></answer>' }, { level: info, marks: '<answer name="b"><award>$m</award></answer>' }] } }
 expectedFailures:
-    cells:
-        ref: "#4727"
-        reason: "the case shows no error box, where DIAGNOSTICS-1.2 boxes the error in an answer's award after the answer and the setup's error at the setup"
+    js:
+        ref: "#2825"
+        reason: "no error box for the error in the setup, or after the answer"
         fails:
             - "after the load: shows"
             - "after step 4 (submit): shows"
+    cells:
+        ref: "#3949"
+        reason: "the info at a list entered in an answer of one value isn't given"
+        fails:
             - 'no info at "<answer name=\"a\"><award><math>1,2</math></award></answer>"'
             - 'after step 6 (typeMath): no info at "<answer name=\"b\"><award>$m</award></answer>"'
 ```
@@ -3706,7 +3852,7 @@ expect:
 ```
 
 ```yaml case
-name: no list warning for a list written to hold texts or booleans, or a select of one whose options hold texts
+name: a list of texts or booleans in the award of a math answer, or a select of one whose options hold texts, has no list warning, and one warning that it can never earn credit
 doenetML: |
     <setup>
         <group name="g"><text>a</text><text>b</text></group>
@@ -3726,7 +3872,46 @@ doenetML: |
     <answer><mathInput/><award><group><sequence type="letters" length="2"/></group></award></answer>
     <answer><mathInput/><award>$s1</award></answer>
     <answer><mathInput/><award><select numToSelect="01"><option><text>a</text></option><option><text>b</text></option></select></award></answer>
-expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer]" }
+expect:
+    shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer]"
+    diagnostics:
+        - { level: warning, marks: <collect from="$g" componentType="text"/> }
+        - { level: warning, marks: $c }
+        - { level: warning, marks: $s }
+        - { level: warning, marks: $r }
+        - { level: warning, marks: <sequence type="letters" length="2"/> }
+        - { level: warning, marks: <select numToSelect="2"><option><boolean>true</boolean></option><option><boolean>false</boolean></option></select> }
+        - { level: warning, marks: $gc }
+        - { level: warning, marks: <sequence type="letters" length="2"/> }
+        - { level: warning, marks: $s1 }
+        - { level: warning, marks: <select numToSelect="01"><option><text>a</text></option><option><text>b</text></option></select> }
+expectedFailures:
+    js:
+        ref: "#4785"
+        reason: "no warning that the award can never earn credit"
+        fails:
+            - 'after the load: no warning at "<collect from=\"$g\" componentType=\"text\"/>"'
+            - 'after the load: no warning at "$c"'
+            - 'after the load: no warning at "$s"'
+            - 'after the load: no warning at "$r"'
+            - 'after the load: no warning at "<sequence type=\"letters\" length=\"2\"/>"'
+            - 'after the load: no warning at "<select numToSelect=\"2\"><option><boolean>true</boolean></option><option><boolean>false</boolean></option></select>"'
+            - 'after the load: no warning at "$gc"'
+            - 'after the load: no warning at "$s1"'
+            - 'after the load: no warning at "<select numToSelect=\"01\"><option><text>a</text></option><option><text>b</text></option></select>"'
+    cells:
+        ref: "#4785"
+        reason: "no warning that the award can never earn credit"
+        fails:
+            - 'after the load: no warning at "<collect from=\"$g\" componentType=\"text\"/>"'
+            - 'after the load: no warning at "$c"'
+            - 'after the load: no warning at "$s"'
+            - 'after the load: no warning at "$r"'
+            - 'after the load: no warning at "<sequence type=\"letters\" length=\"2\"/>"'
+            - 'after the load: no warning at "<select numToSelect=\"2\"><option><boolean>true</boolean></option><option><boolean>false</boolean></option></select>"'
+            - 'after the load: no warning at "$gc"'
+            - 'after the load: no warning at "$s1"'
+            - 'after the load: no warning at "<select numToSelect=\"01\"><option><text>a</text></option><option><text>b</text></option></select>"'
 ```
 
 ```yaml case
@@ -3767,7 +3952,7 @@ doenetML: |
     <answer><mathInput/><award><collect from="$g"/></award></answer>
     <answer><mathInput/><award><group><collect from="$g"/></group></award></answer>
 expect:
-    shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer]"
+    shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] ⟦⟧ [answer] ⟦⟧"
     diagnostics:
         - { level: warning, marks: <award><collect from="$g" componentType="math"/></award> }
         - { level: warning, marks: <award>$s</award> }
@@ -3780,16 +3965,12 @@ expect:
         - { level: error, marks: <collect from="$g"/> }
 expectedFailures:
     js:
-        ref: "#3872"
-        reason: "a <collect> with no componentType is warning w0252, not an error"
-        fails:
-            - 'after the load: no error at "<collect from=\"$g\"/>"'
-            - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
-    cells:
-        ref: "#4785"
-        reason: "the error box of a collect in an award follows the answer, as DIAGNOSTICS-2.x has it, which the case's shows leaves out"
+        ref: "#3872, #2825"
+        reason: "a <collect> with no componentType is warning w0252, not an error, so no box follows its answer"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "<collect from=\"$g\"/>"'
+            - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -3931,7 +4112,8 @@ blank (one of two inputs empty, `x + ＿`) earns credit only from a condition th
 condition reads a boolean outside it), #4338 (and an answer whose one response is a property with no
 value now), #3509 (the JavaScript core gives no warning at a math that doesn't parse), #4606 (and
 credits an answer with nothing entered whose condition has a math input alone under `not` or beside
-`or`), #3210 (and marks the whole `<when>` in a type-mix warning, not the reference).
+`or`), #3210 (and marks the whole `<when>` in a type-mix warning, not the reference), #5159 (the
+cells core credits an answer with nothing entered in the inputs of a repeat).
 
 **Cases.**
 
@@ -4191,6 +4373,27 @@ expectedFailures:
             - 'after step 3 (submit): no warning at "$mi"'
             - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>not $mi</when>"'
             - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
+```
+
+```yaml case
+name: a repeat of inputs submitted partly filled in earns credit from a condition true of the blanks, and with every input blank earns none
+doenetML: |
+    <repeatForSequence name="r" length="2"><mathInput name="mi"/></repeatForSequence>
+    <answer name="a"><award><when>$r[1].mi != 5 and $r[2].mi != 5</when></award></answer>
+    <p name="p">$a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: typeMath, name: "r[1].mi", value: "3", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: typeMath, name: "r[2].mi", value: "5", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0" }] } }
+expectedFailures:
+    cells:
+        ref: "#5159"
+        reason: "with both boxes empty the condition earns credit"
+        fails:
+            - "after step 1 (submit): p shows"
 ```
 
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards

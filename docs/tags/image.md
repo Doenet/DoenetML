@@ -129,7 +129,7 @@ doenetML: |
     <image name="i" source="a.png" licenseCodes="CC-BY bogus"><shortDescription>d</shortDescription></image>
     <p>[$i.licenseNames]</p>
 expect:
-    shows: "[]"
+    shows: "⟦⟧ []"
     diagnostics:
         - { level: error, marks: licenseCodes="CC-BY bogus" }
 expectedFailures:
@@ -140,9 +140,4 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
             - "after the load: unexpected info doenet-i0021"
-    cells:
-        ref: "#4669"
-        reason: "the case expects no box, but DIAGNOSTICS-1.2 shows every error's box, here after the image (a spec contradiction, as #4669)"
-        fails:
-            - 'after the load: shows'
 ```

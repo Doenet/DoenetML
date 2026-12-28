@@ -1,11 +1,13 @@
 {
-    "reference/polyline.mdx#36459f8186": {
-        "ref": "#4065",
-        "reason": "reflectPolyline isn't an action of a polyline (a warning at each callAction, at the load and at each click), so a click reflects nothing",
+    "reference/polyline.mdx#cc7b9041ad": {
+        "ref": "#4189, #4065",
+        "reason": "allowReflection written as a reference is an error at load, so the second shape isn't made (#4189), and reflectPolyline isn't an action of the first (a warning at its callAction), so a click reflects nothing (#4065)",
         "fails": [
+            "renders poly2: it is not drawn",
             "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly1\\\"",
-            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly2\\\"",
-            "after step 2 (click): renders poly1: vertices is"
+            "unexpected error doenet-e0090 at \"allowReflection=\\\"$allow\\\"\"",
+            "after step 1 (click): no info at \"<callAction target=\\\"$poly2\\\"",
+            "after step 4 (click): renders poly1: vertices is"
         ]
     }
 }

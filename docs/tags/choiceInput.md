@@ -370,7 +370,9 @@ expectedFailures:
 document's variant (CHOICES-1.1), with `preserveLastChoice` all but the last, which stays last.
 Each variant is a different order where the shuffle is the document's only selection (CHOICES-2.10):
 two choices are shown in one order in one variant and the other order in the other, so without
-`preserveLastChoice` the last choice moves. The order is the
+`preserveLastChoice` the last choice moves. The order is drawn once, for all the choices written,
+those in a `<conditionalContent>` too: a choice that comes or goes leaves the others in the order
+they were in. The order is the
 same through a reload (SAVING-2.1), and an extend shows the same order, its `shuffleOrder` the source's (REFERENCES-1.3). A choice's
 place, `$ci.selectedIndex`, is where it is shown, and `$ci.choiceTexts` lists the choices' texts in
 the order shown. `$ci.shuffleOrder` and `$ci.preserveLastChoice` are the attributes' values, `false`
@@ -602,6 +604,44 @@ steps:
     - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x»" }] } }
     - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: v, shows: "«y»" }] } }
     - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: v, shows: "«x»" }] } }
+```
+
+```yaml case
+# «o» is which of each two of a, c, d and e comes first: it stays as x comes and goes.
+name: a choice in a conditionalContent that comes and goes leaves the other shuffled choices in their order
+principle: CHOICES-1.1
+variants: [1, 2, 3, 4]
+doenetML: |
+    <booleanInput name="b"/>
+    <choiceInput name="ci" shuffleOrder><choice>a</choice><choice>c</choice><choice>d</choice><choice>e</choice><conditionalContent condition="$b"><choice>x</choice></conditionalContent></choiceInput>
+    <setup><list name="l" type="text">$ci.choiceTexts</list></setup>
+    <p name="n">$ci.numChoices</p>
+    <p name="p"><boolean><indexOf target="a">$l</indexOf> < <indexOf target="c">$l</indexOf></boolean> <boolean><indexOf target="a">$l</indexOf> < <indexOf target="d">$l</indexOf></boolean> <boolean><indexOf target="a">$l</indexOf> < <indexOf target="e">$l</indexOf></boolean> <boolean><indexOf target="c">$l</indexOf> < <indexOf target="d">$l</indexOf></boolean> <boolean><indexOf target="c">$l</indexOf> < <indexOf target="e">$l</indexOf></boolean> <boolean><indexOf target="d">$l</indexOf> < <indexOf target="e">$l</indexOf></boolean></p>
+expect: { showsOf: [{ name: n, shows: "4" }, { name: p, shows: "«o»" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: n, shows: "5" }, { name: p, shows: "«o»" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: n, shows: "4" }, { name: p, shows: "«o»" }] } }
+expectedFailures:
+    js:
+        ref: "#4821"
+        reason: "all the choices are shuffled again"
+        fails:
+            - "after step 1 (setBoolean) (variant 1): p shows"
+            - "after step 1 (setBoolean) (variant 3): p shows"
+            - "after step 1 (setBoolean) (variant 4): p shows"
+    cells:
+        ref: "#4821, #4447"
+        reason: "a choice in a `<conditionalContent>` is always among the choices, and a list of the choices' texts is refused"
+        fails:
+            - "after the load (variant 1): n shows"
+            - 'unexpected error cells-arity-mismatch at "<list name=\"l\" type=\"text\">$ci.choiceTexts</list>"'
+            - "after step 2 (setBoolean) (variant 1): n shows"
+            - "after the load (variant 2): n shows"
+            - "after step 2 (setBoolean) (variant 2): n shows"
+            - "after the load (variant 3): n shows"
+            - "after step 2 (setBoolean) (variant 3): n shows"
+            - "after the load (variant 4): n shows"
+            - "after step 2 (setBoolean) (variant 4): n shows"
 ```
 
 ## Starting chosen

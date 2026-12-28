@@ -790,6 +790,32 @@ expectedFailures:
             - 'after step 5 (reload): renders r4[3].P: coords is'
 ```
 
+```yaml case
+name: a reload restores a regular polygon dragged whole
+doenetML: |
+    <graph><regularPolygon name="rp" numSides="4" center="(1,2)" circumRadius="2"/></graph>
+expect:
+    references:
+        - { ref: $rp.center, value: "(1,2)" }
+        - { ref: "$rp.vertices[1]", value: "(3,2)" }
+steps:
+    - do: drag
+      name: rp
+      to: [[7, 3], [5, 5], [3, 3], [5, 1]]
+      expect:
+          renders:
+              rp: { vertices: [[7, 3], [5, 5], [3, 3], [5, 1]] }
+          references:
+              - { ref: $rp.center, value: "(5,3)" }
+    - do: reload
+      expect:
+          renders:
+              rp: { vertices: [[7, 3], [5, 5], [3, 3], [5, 1]] }
+          references:
+              - { ref: $rp.center, value: "(5,3)" }
+              - { ref: $rp.circumRadius, value: 2 }
+```
+
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
 
 **Rule.** An `extend` of an input, or any other reference that is the same component again, shares
@@ -943,8 +969,10 @@ steps:
 path, or for one without a name, its place among what its tag makes (an iteration, a case, an
 item). So the same document, loaded again, puts every value back where the reader left it, however
 the core happens to build it.
-- Saved state is read by the release that saved it. State saved by 0.7 isn't carried into 0.8:
-  a change before 0.8 is released can rename keys or change what is saved, with no migration.
+- Saved work survives a point release: what 0.8.1 saved, 0.8.2 restores, with what its variant showed
+  (CHOICES-1.6). It need not survive a release such as 0.9, which may rename keys or change what is
+  saved, with no conversion; nor is what 0.7 saved read by 0.8. What can't be read is never
+  overwritten silently (SAVING-2.1).
 
 **Examples.**
 | Written | Result |
@@ -1328,7 +1356,9 @@ steps:
 answer's submission) is the same on every load of the same document with the same saved state. It
 comes from the component's name path, or for a component with none (an unnamed answer, one a copy
 or repeat makes), from the same place a saved value is keyed by (SAVING-2.3), never from the order
-in which the core made components. Every event also says what kind of object it is about (an
+in which the core made components. The inputs recorded in a `"submitted"` event are named by their
+full paths (`k.n` for the input `n` of a section `k`), those of an extended section and of a copied
+one alike. Every event also says what kind of object it is about (an
 answer, a section, the document), so a host can record answers apart from the rest.
 
 **Examples.**

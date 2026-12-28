@@ -1,0 +1,6 @@
+{
+    "reference/polyline.mdx#cc7b9041ad": {
+        "ref": "#4189",
+        "reason": "doenet-e0090: The attribute `allowReflection` can't be written with a reference"
+    }
+}
