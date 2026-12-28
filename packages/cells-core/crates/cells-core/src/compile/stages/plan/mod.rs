@@ -87,6 +87,10 @@ struct Planning<'a> {
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
     flags_named: [bool; 3],
+    /// Per flag of [`HOLD_PROPS`], whether the source writes it as an
+    /// attribute anywhere (`fixed="true"`), read once: what is planned per
+    /// reference must not scan the document again.
+    flags_written: [bool; 3],
     /// The components whose flag of [`HOLD_PROPS`] a reference may name.
     flag_holders: [std::collections::HashSet<String>; 3],
     /// Whether the source names `hide` in a reference anywhere (`$p.hide`):
@@ -249,6 +253,7 @@ impl<'a> Planning<'a> {
         reads: Vec<Read>,
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
+        let flags_written = HOLD_PROPS.map(|name| rd.dast.writes_attr(name));
         let hide_named = rd.dast.mentions_part("hide");
         let hidden_named = rd.dast.mentions_part("hidden");
         let hide_written = rd.dast.writes_attr("hide");
@@ -264,6 +269,7 @@ impl<'a> Planning<'a> {
             style_written,
             style_named: style::named_with(rd.dast, "styleNumber"),
             flags_named,
+            flags_written,
             flag_holders: HOLD_PROPS.map(|name| style::named_with(rd.dast, name)),
             hide_named,
             hidden_named,

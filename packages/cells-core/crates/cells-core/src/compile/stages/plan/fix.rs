@@ -897,7 +897,7 @@ impl<'a> Planning<'a> {
         // fixed>a</math>…`): held as that component is, whatever its type
         // (INHERITANCE-1.6, #3844).
         if !of_prop
-            && (self.rd.dast.writes_attr(name) || self.rd.dast.mentions_part(name))
+            && self.flag_given(name)
             && let Some((list, k)) = self.entry_by_literal(p)
             && let Some(own) = self.written_entry_ref(t, list, k, 0)
             && let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name)
@@ -968,7 +968,7 @@ impl<'a> Planning<'a> {
         // Only where the source writes or names the flag somewhere: else
         // every component's is its default, as the holder's is.
         if of_prop
-            && (self.rd.dast.writes_attr(name) || self.rd.dast.mentions_part(name))
+            && self.flag_given(name)
             && whole.steps.iter().any(|s| {
                 matches!(
                     s,
@@ -1137,6 +1137,17 @@ impl<'a> Planning<'a> {
         list.prop = None;
         list.then = None;
         Some((self.ar.push_ref(list), k))
+    }
+
+    /// Whether the source writes flag `name` (of [`HOLD_PROPS`]) as an
+    /// attribute anywhere or names it in a reference: else every
+    /// component's is its default. Read from what [`Planning::new`] found
+    /// once, so a reference costs no scan of the document.
+    fn flag_given(&self, name: &str) -> bool {
+        HOLD_PROPS
+            .iter()
+            .position(|&n| n == name)
+            .is_some_and(|k| self.flags_written[k] || self.flags_named[k])
     }
 
     /// The component written as entry `k` (from 1) of the list `holder`
