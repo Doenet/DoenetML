@@ -989,7 +989,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 |---|---|---|
 | reaches the core once its catalog has loaded | covered | `P/host-load.test.tsx:146` "go to the core beside the host's, and reload it when they arrive". End to end: `E/docViewerI18n.cy.js:112`. |
 | renders in English when nothing can load it | covered | `P/document-locale.widgets.test.tsx` (ported). |
-| loads the catalog a nested document declares | port (blocked) | The cells core refuses a nested `<document>`: known failure `E/docViewerI18n.cy.js:388` (#2930). |
+| loads the catalog a nested document declares | decision | A decided divergence, not a gap: a nested `<document>` whose `lang` differs from its parent's is refused with a compile-stage diagnostic, because the bridge sends one word table and the core's words would show in the wrong language (#4057, "Decided", orchestrator 2026-12-23 01:18; per-subtree words deferred past 0.8 unless the maintainer wants them). The port is the known failure `E/docViewerI18n.cy.js:388` "labels a nested document with its own language", whose marker still cites #2930 (CORE-REQUESTS row 54). |
 | keeps the reader's work when their language loads | covered | `E/docViewerI18n.cy.js:192` "retranslates in place when uiLocale changes" (typed answer survives), plus `P/host-load.test.tsx:137` (only content catalogs reach the core's reload key). |
 
 ## DoenetViewer.noRenderCoreWorker.cy.tsx (3)
@@ -1089,7 +1089,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetViewer.getStateFirstAnswerWins | 3 | 3 | 0 | 0 | 0 | 0 |
 | DoenetViewer.lateStateError | 7 | 7 | 0 | 0 | 0 | 0 |
 | DoenetViewer.legendMathJaxLayout | 2 | 2 | 0 | 0 | 0 | 0 |
-| DoenetViewer.loadedLocale | 4 | 3 | 1 | 0 | 0 | 0 |
+| DoenetViewer.loadedLocale | 4 | 3 | 0 | 0 | 1 | 0 |
 | DoenetViewer.noRenderCoreWorker | 3 | 1 | 0 | 2 | 0 | 0 |
 | DoenetViewer.overlappingInitialization | 3 | 2 | 0 | 1 | 0 | 0 |
 | DoenetViewer.pageHideFlush | 4 | 4 | 0 | 0 | 0 | 0 |
@@ -1098,9 +1098,9 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 1 | 0 | 0 |
 | MathQuill.bracketLatex | 2 | 1 | 0 | 0 | 0 | 1 |
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
-| **total** | **153** | **130** | **1** | **16** | **0** | **6** |
+| **total** | **153** | **130** | **0** | **16** | **1** | **6** |
 
-The `port` column includes 1 "blocked" case, where a ported test would currently fail: loadedLocale "nested document" (#2930).
+No case is left to port. The one `decision` is loadedLocale "loads the catalog a nested document declares", a decided divergence (#4057): its port is a known failure. It was counted as a blocked port, under #2930, until 2026-12-28.
 
 The `covered` column includes the "(partial)" cases; the tables above name what each one lacks.
 
