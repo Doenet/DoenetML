@@ -200,8 +200,15 @@ pub struct Arrangement {
     pub item: super::ComponentType,
     /// The type an item may sit in: a pile, an `<anyOrder>`.
     pub group: super::ComponentType,
-    /// The attribute that, false, shows the items in the order written.
-    pub shuffle_attr: &'static str,
+    /// The attribute that, false, shows the items in the order written,
+    /// if there is one.
+    pub shuffle_attr: Option<&'static str>,
+    /// The attribute and its value that keep the first item first, if
+    /// any: a pretzel's `mode="circuit"`.
+    pub fixed_first: Option<(&'static str, &'static str)>,
+    /// The type of a second set of items drawn in an order of their own:
+    /// a matching's responses, beside its premises.
+    pub second: Option<super::ComponentType>,
 }
 
 /// What a type is to the document's variants (ADR 0085), as the current

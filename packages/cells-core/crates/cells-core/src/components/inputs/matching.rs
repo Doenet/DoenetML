@@ -348,7 +348,30 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         let scaled = wiring.hidden(Source::computed_k(OpSpec::Mul, draw, 7919.0));
         let whole = wiring.hidden(Source::computed(OpSpec::Floor, vec![scaled]));
-        let second = wiring.hidden(Source::computed(OpSpec::Sub, vec![scaled, whole]));
+        let drawn = wiring.hidden(Source::computed(OpSpec::Sub, vec![scaled, whole]));
+        // A draw the variant names (below 0, ADR 0085) names the
+        // premises' order, then the responses' past every premises' order
+        // (`n^n`): the second is that, `-(1 + floor((-draw - 1) / n^n))`.
+        // Above 0 it is 0, so the two are added, each where it applies.
+        let past = (n as f64).powi(n as i32);
+        let code = wiring.hidden(Source::op(
+            OpSpec::Sub,
+            vec![Arg::Const(-1.0), Arg::Own(draw)],
+        ));
+        let over = wiring.hidden(Source::computed_k(OpSpec::Div, code, past));
+        let higher = wiring.hidden(Source::computed(OpSpec::Floor, vec![over]));
+        let named = wiring.hidden(Source::op(
+            OpSpec::Sub,
+            vec![Arg::Const(-1.0), Arg::Own(higher)],
+        ));
+        let is_named = wiring.hidden(Source::computed_k(OpSpec::Lt, draw, 0.0));
+        let named = wiring.hidden(Source::computed(OpSpec::Mul, vec![named, is_named]));
+        let not_named = wiring.hidden(Source::op(
+            OpSpec::Sub,
+            vec![Arg::Const(1.0), Arg::Own(is_named)],
+        ));
+        let drawn = wiring.hidden(Source::computed(OpSpec::Mul, vec![drawn, not_named]));
+        let second = wiring.hidden(Source::computed(OpSpec::Add, vec![named, drawn]));
         (draw, second)
     });
     let order = |wiring: &mut ElemWiring, count: usize, draw: Option<Port>| -> Vec<Port> {

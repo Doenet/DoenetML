@@ -4,7 +4,7 @@ nothing matched earns nothing; matchPartial false is all or nothing: cells 51 ·
 one match per premise replaces the last; matched is 0 to unmatch: cells 51 · essential 9 · constant 28 · instrs 13 · components 8
 matches names correct responses, several with allowMultipleMatches: cells 59 · essential 9 · constant 36 · instrs 13 · components 7
 a hidden premise takes no part: cells 51 · essential 9 · constant 28 · instrs 13 · components 8
-shuffled, the orders are permutations drawn at load: cells 78 · essential 11 · constant 50 · instrs 16 · components 11
+shuffled, the orders are permutations drawn at load: cells 89 · essential 11 · constant 61 · instrs 16 · components 11
 submittedResponses are the matches last submitted: cells 77 · essential 11 · constant 40 · instrs 25 · components 17
 a match to a response hidden after it does not count while it is hidden: cells 69 · essential 12 · constant 33 · instrs 23 · components 14
 a disabled matching takes no match: cells 35 · essential 7 · constant 18 · instrs 9 · components 5

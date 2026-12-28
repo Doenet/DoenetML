@@ -7449,10 +7449,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#5068"
-        reason: "the orders of a pretzel's problems and of a matching's items aren't counted, nor those of a shuffle of text"
+        reason: "the order of a shuffle of items written as text isn't counted"
         fails:
-            - "after step 1 (load): the document has 1 variants"
-            - "after step 3 (load): the document has 1 variants"
             - "after step 2 (load): the document has 100 variants, expected 6"
 ```
 

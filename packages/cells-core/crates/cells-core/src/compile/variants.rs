@@ -91,6 +91,9 @@ pub(crate) enum VKind {
     /// A `<shuffle>` of `n` components, or a `<choiceInput shuffleOrder>`
     /// of `n` choices of which `shuffled` are shuffled.
     Shuffle { n: u32, shuffled: u32 },
+    /// A `<matching>`: an order of its `premises` and one of its
+    /// `responses`, each drawn (`matching.order`).
+    Matching { premises: u32, responses: u32 },
     /// A section with a `<variantControl>`, or the document.
     Section(Box<SectionVariants>),
 }
@@ -360,6 +363,42 @@ impl Variants {
                 num_to_select,
                 with_replacement,
             } => self.unique_of_select(k, index, *num_to_select, *with_replacement),
+            VKind::Matching {
+                premises,
+                responses,
+            } => {
+                // As the current core's `Matching.getUniqueVariant`: the
+                // last digit the two orders, the premises' the higher.
+                let kids = &node.children;
+                let (n, m) = (*premises as u64, *responses as u64);
+                let mut counts: Vec<u64> = kids
+                    .iter()
+                    .map(|&c| self.nodes[c].count.map(|n| n as u64))
+                    .collect::<Option<_>>()?;
+                counts.push(factorial(n).saturating_mul(factorial(m)));
+                let mut combo = enumerate_combinations(&counts, index as usize)
+                    .into_iter()
+                    .nth(index as usize - 1)?;
+                let perm = combo.pop()?;
+                let fm = factorial(m);
+                let mut indices = nth_permutation(n as usize, perm / fm + 1);
+                indices.extend(nth_permutation(m as usize, perm % fm + 1));
+                let mut subvariants = Vec::with_capacity(kids.len());
+                let mut nontrivial = false;
+                for (&c, i) in kids.iter().zip(combo) {
+                    if self.nodes[c].count? > 1.0 {
+                        subvariants.push(self.unique(c, i + 1)?);
+                        nontrivial = true;
+                    } else {
+                        subvariants.push(Desired::default());
+                    }
+                }
+                Some(Desired {
+                    indices: Some(indices),
+                    subvariants: if nontrivial { subvariants } else { Vec::new() },
+                    ..Desired::default()
+                })
+            }
             VKind::Shuffle { n: _, shuffled } => {
                 let kids = &node.children;
                 let mut counts: Vec<u64> = kids
@@ -512,8 +551,9 @@ fn splitmix(x: u64) -> u64 {
     z ^ (z >> 31)
 }
 
+/// `n!`, saturating at `u64::MAX`: past every count that is enumerated.
 fn factorial(n: u64) -> u64 {
-    (2..=n).product::<u64>().max(1)
+    (2..=n).fold(1u64, u64::saturating_mul)
 }
 
 /// The `index`-th (from 1) permutation of `1..=n` in the order the current
@@ -1450,13 +1490,18 @@ impl<'a> Analysis<'a> {
             V::Arranged(crate::components::Arrangement {
                 item,
                 group,
-                shuffle_attr: attr,
+                shuffle_attr,
+                fixed_first,
+                second,
             }) => {
                 let kids = el.children.clone();
                 let under = self.gather(t, &kids);
                 // Shuffled unless the attribute says false; one that holds
                 // a reference isn't counted.
-                let shuffled = match d.attr_peek(n, attr).map(|a| self.rd.attr_text(a)) {
+                let shuffled = match shuffle_attr
+                    .and_then(|attr| d.attr_peek(n, attr))
+                    .map(|a| self.rd.attr_text(a))
+                {
                     None => Some(true),
                     Some(None) => None,
                     Some(Some(text)) => Some(!text.trim().eq_ignore_ascii_case("false")),
@@ -1465,7 +1510,32 @@ impl<'a> Analysis<'a> {
                     return Some(self.product((t, e), under));
                 }
                 let items = shuffled.and_then(|_| self.arranged_items(t, &kids, item, group, true));
-                self.shuffle((t, e), under, items.map(|k| (k, k)))
+                match second {
+                    None => {
+                        // The first kept first: the rest shuffled. A mode
+                        // from a reference isn't counted.
+                        let first = match fixed_first
+                            .and_then(|(attr, _)| d.attr_peek(n, attr))
+                            .map(|a| self.rd.attr_text(a))
+                        {
+                            None => Some(false),
+                            Some(None) => None,
+                            Some(Some(text)) => Some(
+                                fixed_first
+                                    .is_some_and(|(_, v)| text.trim().eq_ignore_ascii_case(v)),
+                            ),
+                        };
+                        let items = items
+                            .zip(first)
+                            .map(|(k, first)| (k, if first { k.saturating_sub(1) } else { k }));
+                        self.shuffle((t, e), under, items)
+                    }
+                    Some(second) => {
+                        let seconds =
+                            items.and_then(|_| self.arranged_items(t, &kids, second, group, true));
+                        self.matching((t, e), under, items.zip(seconds))
+                    }
+                }
             }
             V::Section | V::Document => self.section(t, e)?,
             V::Product => {
@@ -1537,6 +1607,37 @@ impl<'a> Analysis<'a> {
             node: NodeId::NONE,
             at,
             kind: VKind::Shuffle { n, shuffled },
+            children: under,
+            count,
+        })
+    }
+
+    /// A matching of `premises` and `responses`, each shuffled, with the
+    /// components `under` it: none counted when either can't be.
+    fn matching(
+        &mut self,
+        at: (TemplateId, ElemId),
+        under: Vec<usize>,
+        items: Option<(u32, u32)>,
+    ) -> usize {
+        let product = under
+            .iter()
+            .try_fold(1.0, |a, &k| self.out.nodes[k].count.map(|c| a * c));
+        let count = match (items, product) {
+            (Some((n, m)), Some(p)) => {
+                Some(p * factorial(n as u64).saturating_mul(factorial(m as u64)) as f64)
+                    .filter(|&v| v > 0.0)
+            }
+            _ => None,
+        };
+        let (premises, responses) = items.unwrap_or((0, 0));
+        self.push(VNode {
+            node: NodeId::NONE,
+            at,
+            kind: VKind::Matching {
+                premises,
+                responses,
+            },
             children: under,
             count,
         })

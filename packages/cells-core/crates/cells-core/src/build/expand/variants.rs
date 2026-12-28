@@ -34,7 +34,7 @@ impl<'c> Builder<'c> {
                 self.desired.insert((scope, t, e), desired.clone());
                 return;
             }
-            VKind::Sequence { .. } | VKind::Shuffle { .. } => {
+            VKind::Sequence { .. } | VKind::Shuffle { .. } | VKind::Matching { .. } => {
                 self.desired.insert((scope, t, e), desired.clone());
             }
             VKind::Section(_) => {
@@ -157,6 +157,33 @@ impl<'c> Builder<'c> {
                         .collect(),
                     *shuffled as u64,
                 )
+            }
+            // The premises' order, then the responses' past every
+            // premises' order (`n^n`), which the matching's second draw
+            // reads (`matching.rs`); only where it draws as many premises.
+            VKind::Matching {
+                premises,
+                responses,
+            } if self.compiled.plans.templates[t.index()]
+                .plan(e)
+                .list
+                .count()
+                == Some(*premises) =>
+            {
+                let (n, m) = (*premises as usize, *responses as usize);
+                if indices.len() != n + m {
+                    return None;
+                }
+                let first = crate::program::forced_draw(
+                    &indices[..n].iter().map(|i| i - 1).collect::<Vec<_>>(),
+                    n as u64,
+                );
+                let second = crate::program::forced_draw(
+                    &indices[n..].iter().map(|i| i - 1).collect::<Vec<_>>(),
+                    m as u64,
+                );
+                let code = (-first - 1.0) + (n as f64).powi(n as i32) * (-second - 1.0);
+                return Some(-(1.0 + code));
             }
             _ => return None,
         };

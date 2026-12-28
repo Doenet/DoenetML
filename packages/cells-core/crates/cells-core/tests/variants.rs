@@ -505,4 +505,18 @@ fn the_orders_of_cards_and_blocks_are_counted() {
         ),
         1
     );
+    // A matching's premises and responses are each shuffled; a pretzel's
+    // problems, but the first in a circuit (#5068).
+    let matching = r#"<matching name="m"><label>M</label><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match><match><premise>c</premise><response>3</response></match></matching><p name="p">$m.premiseOrder[1] $m.premiseOrder[2] $m.premiseOrder[3] $m.responseOrder[1] $m.responseOrder[2] $m.responseOrder[3]</p>"#;
+    assert_eq!(count(matching), 36);
+    let orders: HashSet<String> = (1..=36)
+        .map(|i| text(&load_variant(matching, i as f64), "p"))
+        .collect();
+    assert_eq!(orders.len(), 36, "{orders:?}");
+    let problems = r#"<problem><statement>a</statement><givenAnswer>1</givenAnswer></problem><problem><statement>b</statement><givenAnswer>2</givenAnswer></problem><problem><statement>c</statement><givenAnswer>3</givenAnswer></problem>"#;
+    assert_eq!(count(&format!("<pretzel>{problems}</pretzel>")), 6);
+    assert_eq!(
+        count(&format!(r#"<pretzel mode="circuit">{problems}</pretzel>"#)),
+        2
+    );
 }

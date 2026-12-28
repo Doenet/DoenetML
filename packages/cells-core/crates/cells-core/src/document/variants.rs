@@ -74,14 +74,38 @@ impl Document {
             }
             VKind::Shuffle { .. } => {
                 let c = self.made_in(node.node, scope)?;
-                // A `<shuffle>`'s order, a `<cardSort>`'s or a `<parsons>`'s.
-                let order = ["componentOrder", "premiseOrder", "initialOrder"]
-                    .into_iter()
-                    .find_map(|p| self.built.prop_cells(c, p))?;
+                // A `<shuffle>`'s order, a `<cardSort>`'s, a `<parsons>`'s or a
+                // `<pretzel>`'s.
+                let order = [
+                    "componentOrder",
+                    "premiseOrder",
+                    "initialOrder",
+                    "problemOrder",
+                ]
+                .into_iter()
+                .find_map(|p| self.built.prop_cells(c, p))?;
                 let indices: Vec<f64> = order
                     .iter()
                     .map(|&cell| self.built.cells[cell.index()])
                     .collect();
+                let subvariants = node
+                    .children
+                    .iter()
+                    .map(|&k| self.generated_of(k, scope))
+                    .collect::<Option<Vec<Value>>>()?;
+                Some(json!({
+                    "indices": indices,
+                    "meta": { "createdBy": c.index() },
+                    "subvariants": subvariants,
+                }))
+            }
+            VKind::Matching { .. } => {
+                let c = self.made_in(node.node, scope)?;
+                let mut indices: Vec<f64> = Vec::new();
+                for prop in ["premiseOrder", "responseOrder"] {
+                    let cells = self.built.prop_cells(c, prop)?;
+                    indices.extend(cells.iter().map(|&cell| self.built.cells[cell.index()]));
+                }
                 let subvariants = node
                     .children
                     .iter()
