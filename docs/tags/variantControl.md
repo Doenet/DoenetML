@@ -16,7 +16,8 @@ A `<variantControl>` shows nothing. What a variant is, and what holds with or wi
   the document's (CHOICES-2.11);
 - an attribute that can't be followed (a reference, an empty `variantsToInclude`, a name written twice,
   a name that no variant has, names that exclude every variant) is an error at it, and the document
-  loads (CHOICES-2.9);
+  loads (CHOICES-2.9), and an empty `numVariants` is read as not written, with a warning
+  (DIAGNOSTICS-2.8);
 - how a list of names is split: LISTS-1.6. Which option a variant's name picks:
   `select.option-select-for-variants`.
 
@@ -31,7 +32,7 @@ With unique variants, two variants never draw the same, so `«≠a»` in another
 **Statement.** `numVariants="5"` gives a document five variants, or as many as there are combinations
 of its selections, when those are fewer (CHOICES-2.10): `numVariants="10"` for a letter from `x` to
 `z` gives three. With no `numVariants`, or no `<variantControl>`, it is 100, unless `variantNames` is
-written: then, where the combinations are counted, it is the number of names (CHOICES-2.10). It
+written: then it is the number of names, whether or not the combinations are counted (CHOICES-2.10). It
 is read as any number is (ATTRIBUTES-1.1): `2+2` is 4, and a digit written as a character reference
 (`&#51;`) is that digit.
 
@@ -428,21 +429,27 @@ steps:
 
 ## Seeds
 
-### variantControl.seeds: a variant draws from its seed, the `seeds` written or `1`, `2`, `3` and so on
+### variantControl.seeds: where combinations aren't counted a variant draws from its seed, the `seeds` written or `1`, `2`, `3` and so on
 
-**Statement.** `seeds` lists a seed for each variant, in order. What a variant draws from its seed,
-rather than as one of the document's combinations, is what that seed gives, whatever the variant's
-number: the selections of a document whose variants aren't unique (`uniqueVariants="false"`, more
-combinations than are counted, or a selection that can't be counted), a sampler with
-`variantDeterminesSeed`, and the words of a `<lorem>` (`lorem.words-from-variant`). A draw that is one
-of the document's combinations is the same whatever the seeds.
+**Statement.** `seeds` lists a seed for each variant, in order. It is followed where the document's
+combinations aren't counted (CHOICES-2.10): with `uniqueVariants="false"`, with more combinations than
+are counted, or beside a selection that can't be counted or a sampler with `variantDeterminesSeed`. There
+every selection, such a sampler and the words of a `<lorem>` are what the variant's seed gives,
+whatever the variant's number.
+
+Where the combinations are counted, so that the variants are unique, `seeds` does nothing: the seeds are
+`1`, `2`, `3` and so on, whatever is written, so the words of a `<lorem>` still differ from one variant to
+another (`lorem.words-from-variant`), and `seeds` doesn't change them. It has a warning, at `seeds`,
+that it has no effect because the variants are unique, which suggests `uniqueVariants="false"`. That is
+the only warning, also with too few seeds.
 
 With no `seeds`, the seeds are `1`, `2`, `3` and so on, by each variant's place before
 `variantsToInclude` and `variantsToExclude` choose among them. So `seeds="1 20 3"` changes the second
 variant and leaves the others as they were with none written.
 
-There must be a seed for every variant: with fewer, none of those written is used, with a warning at
-`seeds` that says how many are needed. Where there are too few because a reference beside them is
+Where `seeds` is followed, there must be a seed for every variant there is before `variantsToInclude` and
+`variantsToExclude` choose among them (`variantControl.num-variants`): with fewer, none of those written is used, with a warning at `seeds` that says how many are needed. Where
+there are too few because a reference beside them is
 ignored, the error at the reference is enough (DIAGNOSTICS-2.4).
 
 The `seeds` of a problem or a section are those of its own variants, in their order.
@@ -546,12 +553,44 @@ steps:
 ```
 
 ```yaml case
-name: a draw that is one of the combinations counted is the same whatever the seeds
+name: where the combinations are counted, seeds changes no draw, with one warning at it that suggests uniqueVariants false, also with too few
 doenetML: <variantControl numVariants="3"/><p name="p"><selectFromSequence to="1000"/></p>
 variants: [1, 2, 3]
 expect: { showsOf: [{ name: p, shows: "«a»" }] }
 steps:
-    - { do: load, doenetML: '<variantControl numVariants="3" seeds="7 8 9"/><p name="p"><selectFromSequence to="1000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" seeds="7 8 9"/><p name="p"><selectFromSequence to="1000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: warning, marks: 'seeds="7 8 9"', quotes: ["uniqueVariants"] }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" seeds="7"/><p name="p"><selectFromSequence to="1000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: warning, marks: 'seeds="7"', quotes: ["uniqueVariants"] }] } }
+expectedFailures:
+    js: &f6
+        ref: "#5059"
+        reason: "no draw changes, and there is no warning"
+        fails:
+            - 'after step 1 (load) (variant 1): no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
+            - 'after step 2 (load) (variant 1): no warning at "seeds=\"7\"" quoting ["uniqueVariants"]'
+            - 'after step 1 (load) (variant 2): no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
+            - 'after step 2 (load) (variant 2): no warning at "seeds=\"7\"" quoting ["uniqueVariants"]'
+            - 'after step 1 (load) (variant 3): no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
+            - 'after step 2 (load) (variant 3): no warning at "seeds=\"7\"" quoting ["uniqueVariants"]'
+    cells: *f6
+```
+
+```yaml case
+name: seeds has no effect, with a warning, where nothing is drawn or uniqueVariants is written true, and none where uniqueVariants is true but the combinations are too many to count
+doenetML: <variantControl seeds="7 8 9"/><p>hi</p>
+expect: { numVariants: 1, diagnostics: [{ level: warning, marks: 'seeds="7 8 9"', quotes: ["uniqueVariants"] }] }
+steps:
+    - { do: load, doenetML: '<variantControl numVariants="3" uniqueVariants="true" seeds="7 8 9"/><selectFromSequence to="1000"/>', expect: { numVariants: 3, diagnostics: [{ level: warning, marks: 'seeds="7 8 9"', quotes: ["uniqueVariants"] }] } }
+    - { do: load, doenetML: '<variantControl numVariants="3" uniqueVariants="true" seeds="7 8 9"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 3 } }
+    - { do: load, doenetML: '<problem><variantControl numVariants="3" seeds="7 8 9"/><selectFromSequence to="1000"/></problem>', expect: { numVariants: 3, diagnostics: [{ level: warning, marks: 'seeds="7 8 9"', quotes: ["uniqueVariants"] }] } }
+expectedFailures:
+    js: &f7
+        ref: "#5059"
+        reason: "there is no warning"
+        fails:
+            - 'after the load: no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
+            - 'after step 1 (load): no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
+            - 'after step 3 (load): no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
+    cells: *f7
 ```
 
 ```yaml case
@@ -577,6 +616,24 @@ expectedFailures:
 ```
 
 ```yaml case
+name: with no numVariants, as many seeds are needed as there are names, and 100 where none is named
+doenetML: <variantControl seeds="50 20"/><selectFromSequence length="10000000000"/>
+expect: { numVariants: 100, diagnostics: [{ level: warning, marks: 'seeds="50 20"', quotes: ["100"] }] }
+steps:
+    - { do: load, variant: 2, doenetML: '<variantControl numVariants="2" uniqueVariants="false" seeds="50 20"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 2, doenetML: '<variantControl variantNames="x y" uniqueVariants="false" seeds="50 20"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { variantNames: [x, y], variant: y, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    js: &seedsForNames
+        ref: "#5059, #2653"
+        reason: "no warning, and 100 variants beside two names, so that two seeds are too few"
+        fails:
+            - 'after the load: no warning at "seeds=\"50 20\"" quoting ["100"]'
+            - "after step 2 (load): p shows"
+            - "after step 2 (load): the variants are named"
+    cells: *seedsForNames
+```
+
+```yaml case
 name: a problem's seeds are those of its own variants, alone and beside other content
 # one of ten billion numbers, so a repeat by chance is negligible
 doenetML: <problem><variantControl numVariants="3"/><p name="p"><selectFromSequence length="10000000000"/></p></problem>
@@ -590,6 +647,89 @@ steps:
     - { do: load, variant: 1, doenetML: '<p>hi</p><problem><variantControl numVariants="3" seeds="1 20 3" variantsToInclude="a"/><p name="p"><selectFromSequence length="10000000000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«v1»" }] } }
     - { do: load, variant: 1, doenetML: '<p>hi</p><problem><variantControl numVariants="3" seeds="1 20 3" variantsToInclude="b"/><p name="p"><selectFromSequence length="10000000000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«new»" }] } }
     - { do: load, variant: 1, doenetML: '<p>hi</p><problem><variantControl numVariants="3" variantsToInclude="b"/><p name="p"><selectFromSequence length="10000000000"/></p></problem>', expect: { showsOf: [{ name: p, shows: "«v2»" }] } }
+```
+
+## Written out
+
+### variantControl.written-out: a `<variantControl>` made with `extend`, `copy` or `copyWithState` is an error at the tag, and is ignored
+
+**Statement.** A document's variants are decided before any reference in it is read, so a
+`<variantControl>` can't be made from another. One made with `extend`, `copy` or `copyWithState` is one
+error, at the tag, and the whole of it is ignored, with the attributes written on it: a reference in one
+of those has no error of its own. The `<variantControl>` written out beside it is followed, whichever
+comes first; with none, the variants are what they are with no `<variantControl>`. A reference that
+names nothing is an error of its own (DIAGNOSTICS-2.7).
+
+```yaml case
+name: a variantControl made from another is one error at the tag, and the one written out is followed, whichever comes first
+doenetML: <variantControl name="vc" numVariants="2"/><variantControl extend="$vc" numVariants="$m"/><number name="m">3</number><selectFromSequence to="1000"/>
+expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: '<variantControl extend="$vc" numVariants="$m"/>' }] }
+steps:
+    - { do: load, doenetML: '<variantControl name="vc" numVariants="2"/><variantControl copy="$vc" numVariants="$m"/><number name="m">3</number><selectFromSequence to="1000"/>', expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: '<variantControl copy="$vc" numVariants="$m"/>' }] } }
+    - { do: load, doenetML: '<variantControl name="vc" numVariants="2"/><variantControl copyWithState="$vc" numVariants="$m"/><number name="m">3</number><selectFromSequence to="1000"/>', expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: '<variantControl copyWithState="$vc" numVariants="$m"/>' }] } }
+    - { do: load, doenetML: '<variantControl extend="$vc"/><variantControl name="vc" numVariants="2"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: '<variantControl extend="$vc"/>' }] } }
+expectedFailures:
+    cells:
+        ref: "#5067"
+        reason: "the errors are at the attributes, not one at the tag, and one written out after it is ignored"
+        fails:
+            - 'after the load: no error at "<variantControl extend=\"$vc\" numVariants=\"$m\"/>"'
+            - 'after the load: unexpected error doenet-e0085 at "extend=\"$vc\""'
+            - 'after the load: unexpected error doenet-e0085 at "numVariants=\"$m\""'
+            - 'after step 1 (load): no error at "<variantControl copy=\"$vc\" numVariants=\"$m\"/>"'
+            - 'after step 1 (load): unexpected error doenet-e0085 at "copy=\"$vc\""'
+            - 'after step 1 (load): unexpected error doenet-e0085 at "numVariants=\"$m\""'
+            - 'after step 2 (load): no error at "<variantControl copyWithState=\"$vc\" numVariants=\"$m\"/>"'
+            - 'after step 2 (load): unexpected error doenet-e0085 at "copyWithState=\"$vc\""'
+            - 'after step 2 (load): unexpected error doenet-e0085 at "numVariants=\"$m\""'
+            - 'after step 3 (load): the variants are named'
+            - 'after step 3 (load): no error at "<variantControl extend=\"$vc\"/>"'
+            - 'after step 3 (load): unexpected error doenet-e0085 at "extend=\"$vc\""'
+```
+
+```yaml case
+name: a variantControl made from a section's sets nothing, and the document has the variants of its one section
+doenetML: <variantControl extend="$vc"/><section><variantControl name="vc" numVariants="2"/><selectFromSequence to="1000"/></section>
+expect: { variantNames: [a, b], diagnostics: [{ level: error, marks: '<variantControl extend="$vc"/>' }] }
+expectedFailures:
+    cells:
+        ref: "#5067"
+        reason: "the error is at the attribute, not the tag"
+        fails:
+            - 'after the load: no error at "<variantControl extend=\"$vc\"/>"'
+            - 'after the load: unexpected error doenet-e0085 at "extend=\"$vc\""'
+```
+
+```yaml case
+name: a problem whose variantControl is made from another problem's has the variants of one with none, and the attributes written on it are ignored
+# the first problem has one variant, so the document has as many as the second
+doenetML: <problem><variantControl name="vc" numVariants="1"/><select>x y</select></problem><problem><variantControl extend="$vc"/><select>u v w</select></problem>
+expect: { numVariants: 3, diagnostics: [{ level: error, marks: '<variantControl extend="$vc"/>' }] }
+steps:
+    - { do: load, doenetML: '<problem><variantControl name="vc" numVariants="1"/><select>x y</select></problem><problem><variantControl extend="$vc" numVariants="2"/><select>u v w</select></problem>', expect: { numVariants: 3, diagnostics: [{ level: error, marks: '<variantControl extend="$vc" numVariants="2"/>' }] } }
+expectedFailures:
+    cells:
+        ref: "#5067"
+        reason: "the error is at the attribute, not the tag, and the numVariants beside it is followed"
+        fails:
+            - 'after the load: no error at "<variantControl extend=\"$vc\"/>"'
+            - 'after the load: unexpected error doenet-e0085 at "extend=\"$vc\""'
+            - 'after step 1 (load): the document has 2 variants'
+            - 'after step 1 (load): no error at "<variantControl extend=\"$vc\" numVariants=\"2\"/>"'
+            - 'after step 1 (load): unexpected error doenet-e0085 at "extend=\"$vc\""'
+```
+
+```yaml case
+name: a variantControl extending what nothing is named is an error at the reference and one at the tag
+doenetML: <variantControl extend="$nothing"/><selectFromSequence to="1000"/>
+expect: { numVariants: 100, diagnostics: [{ level: error, marks: $nothing }, { level: error, marks: '<variantControl extend="$nothing"/>' }] }
+expectedFailures:
+    cells:
+        ref: "#5067"
+        reason: "the second error is at the attribute, not the tag"
+        fails:
+            - 'after the load: no error at "<variantControl extend=\"$nothing\"/>"'
+            - 'after the load: unexpected error doenet-e0085 at "extend=\"$nothing\""'
 ```
 
 ## In a problem or a section
