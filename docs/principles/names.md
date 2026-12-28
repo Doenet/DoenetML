@@ -738,8 +738,8 @@ expectedFailures:
         fails:
             - 'after step 7 (typeMath): no info at "<math extend=\"$col[$m].xs[$n]\"/>"'
     cells:
-        ref: "#4901"
-        reason: "a tag made from a coordinate, by an input, of the entry of a collect an input picks is refused, and the document with it in an extended group doesn't load"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and kept"
         fails:
             - "after the load: unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
             - "after step 1 (drag): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
@@ -771,8 +771,8 @@ expectedFailures:
         fails:
             - 'after step 4 (typeMath): no info at "<math extend=\"$col[$m].xs[$n]\"/>"'
     cells:
-        ref: "#4901"
-        reason: "a tag made from a coordinate, by an input, of the entry of a collect an input picks is refused, and the document with it in an extended group doesn't load"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and kept"
         fails:
             - "after step 3 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
             - "after step 5 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$col[$m].xs[$n]\\\"/>\""
@@ -824,8 +824,8 @@ expectedFailures:
             - 'after step 6 (typeMath): unexpected info doenet-i0018 at "<math extend=\"$col[$ln].points[$pn][$cn]\"/>"'
             - 'after step 6 (typeMath): unexpected info doenet-i0018 at "<math extend=\"$col[$ln].points[$pn].xs[$cn]\"/>"'
     cells:
-        ref: "#4901"
-        reason: "a tag made from an indexed property of the entry of a collect an input picks is refused, and the document doesn't load"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and kept"
         fails:
             - "after the load: unexpected info doenet-i0054 at \"$col[$ln].points[$pn][$cn]\""
             - "after the load: unexpected info doenet-i0054 at \"$col[$ln].points[$pn].xs[$cn]\""
