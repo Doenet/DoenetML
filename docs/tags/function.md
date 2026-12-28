@@ -248,7 +248,8 @@ number gives a number (`$$f(2)` of `x^2+1` is `5`), a symbol a formula in it (`$
 `z^2+1`), and a function whose formula is a tuple gives a tuple. It is that value wherever it is
 written, in a paragraph, in a `<number>`, in a `<math>`. An argument that is a reference is
 computed again when it changes (VALUES-1.1). More arguments than the function has inputs is a
-blank, with a warning at the evaluation (LISTS-1.7).
+blank, with a warning at the evaluation (LISTS-1.7). `$$f` with no arguments after it evaluates
+nothing: it is an error, not `$f` (NAMES-1.3).
 
 ```yaml case
 name: a number, a symbol and an expression as the argument

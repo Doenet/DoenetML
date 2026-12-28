@@ -5503,7 +5503,8 @@ expect:
   weren't written, and an error box follows it (DIAGNOSTICS-1.2). A `<module>`'s attribute it doesn't
   declare is the same.
 - **An attribute value the DoenetML shows is invalid** (a keyword the attribute doesn't take, text
-  where it reads a number or a boolean) is an error at the attribute, the same as an attribute the
+  where it reads a number or a boolean, one bad entry of a list attribute: ATTRIBUTES-1.1) is an
+  error at the attribute, the same as an attribute the
   tag doesn't have: the tag is made as if it weren't written, and an error box follows it.
 - **An attribute that takes one value, written empty**, is read as not written, with a warning at
   it (#3250). One that reads a number is written empty when it holds only spaces, as spaces around a

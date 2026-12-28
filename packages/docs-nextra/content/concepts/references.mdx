@@ -381,6 +381,9 @@ only between related types:
   `<boolean extend="$t"/>{:dn}` of a text suggests
   `<boolean>$t = true</boolean>{:dn}`;
 * `<point>`, `<vector>` and `<coords>`, from one another;
+* a `<polygon>` from a `<rectangle>`, a `<triangle>` or a `<regularPolygon>`,
+  with its vertices; only in that direction, so `<rectangle extend="$pg"/>{:dn}`
+  of a polygon is an error;
 * a `<math>` from a point, vector or coords, as the tuple of its coordinates,
   and a point, vector or coords from a math whose value is a tuple;
 * a `<math>`, `<number>`, `<text>` or `<boolean>` from an input, as its value:

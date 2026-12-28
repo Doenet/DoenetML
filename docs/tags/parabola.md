@@ -120,6 +120,95 @@ expectedFailures:
             - "after the load: o shows"
 ```
 
+### parabola.no-parabola: points no parabola passes through give none, with a warning or an info
+
+**Statement.** Two points of `through` with the same `x` and different `y`, or a `vertex` and a point
+of `through` with the same `x` and a different `y`, lie on no parabola: the parabola isn't drawn,
+and its `a`, `b` and `c`, its vertex and its equation are blank (VALUES-1.2). When the points are
+written as literals, that is a warning at `through`, with a `vertex` too; when they can change
+(points a reader drags, an input), an info there (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2), which goes
+once a parabola passes through them. That is how `<line>` and `<circle>` treat points that make no
+line or circle (line.degenerate, circle.degenerate).
+
+```yaml case
+name: points written that no parabola passes through make none, with a warning at through
+doenetML: |
+    <graph>
+      <parabola name="pa" through="(1,2) (1,3)"/>
+      <parabola name="pb" vertex="(1,2)" through="(1,3)"/>
+      <parabola name="pc" through="(1,2) (1,3) (2,5)"/>
+    </graph>
+    <p name="a">$pa.a, $pa.b, $pa.c|$pa.vertex|$pa.equation</p>
+    <p name="b">$pb.a, $pb.b, $pb.c|$pb.vertex|$pb.equation</p>
+    <p name="c">$pc.a, $pc.b, $pc.c|$pc.vertex|$pc.equation</p>
+expect:
+    showsOf:
+        - { name: a, shows: "＿, ＿, ＿|( ＿, ＿ )|＿" }
+        - { name: b, shows: "＿, ＿, ＿|( ＿, ＿ )|＿" }
+        - { name: c, shows: "＿, ＿, ＿|( ＿, ＿ )|＿" }
+    diagnostics:
+        - { level: warning, marks: 'through="(1,2) (1,3)"' }
+        - { level: warning, marks: 'through="(1,3)"' }
+        - { level: warning, marks: 'through="(1,2) (1,3) (2,5)"' }
+expectedFailures:
+    js:
+        ref: "#5120"
+        reason: "its coefficients and its equation are NaN, and there is no diagnostic"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - "after the load: c shows"
+            - 'after the load: no warning at "through=\"(1,2) (1,3)\""'
+            - 'after the load: no warning at "through=\"(1,3)\""'
+            - 'after the load: no warning at "through=\"(1,2) (1,3) (2,5)\""'
+    cells:
+        ref: "#5121"
+        reason: "its coefficients, its vertex and its equation are NaN, and there is no diagnostic"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - "after the load: c shows"
+            - 'after the load: no warning at "through=\"(1,2) (1,3)\""'
+            - 'after the load: no warning at "through=\"(1,3)\""'
+            - 'after the load: no warning at "through=\"(1,2) (1,3) (2,5)\""'
+```
+
+```yaml case
+name: points a reader drags above each other make no parabola, with an info
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point>
+      <point name="B">(2,3)</point>
+      <parabola name="pa" through="$A $B"/>
+    </graph>
+    <p name="p">$pa.a, $pa.b, $pa.c|$pa.equation</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1, -2, 3|y = x^{2} - 2 x + 3" }
+steps:
+    - do: drag
+      name: B
+      to: [1, 3]
+      expect:
+          showsOf:
+              - { name: p, shows: "＿, ＿, ＿|＿" }
+          diagnostics:
+              - { level: info, marks: 'through="$A $B"' }
+expectedFailures:
+    js:
+        ref: "#5120"
+        reason: "its coefficients and its equation are NaN, and there is no diagnostic"
+        fails:
+            - "after step 1 (drag): p shows"
+            - 'after step 1 (drag): no info at "through=\"$A $B\""'
+    cells:
+        ref: "#5121, #3949"
+        reason: "its coefficients and its equation are NaN; no info, as a diagnostic is decided at compile and the points can change"
+        fails:
+            - "after step 1 (drag): p shows"
+            - 'after step 1 (drag): no info at "through=\"$A $B\""'
+```
+
 ## Properties
 
 ### parabola.properties: its coefficients, equation, vertex and through points
@@ -614,6 +703,37 @@ steps:
               - { ref: $A, value: "(-1,1)" }
 ```
 
+## Errors
+
+### parabola.no-flip-function: `flipFunction` isn't an attribute of a parabola
+
+**Statement.** A parabola has no `flipFunction` attribute. Written on one, it is an attribute the
+tag doesn't have: an error at the attribute, and the parabola is made as without it (DIAGNOSTICS-2.8).
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: flipFunction on a parabola is an error at the attribute, and the parabola is made without it
+doenetML: |
+    <graph><parabola name="pa" vertex="(1,2)" flipFunction/></graph>
+    <p name="p">$pa.equation</p>
+expect:
+    showsOf:
+        - { name: p, shows: "y = x^{2} - 2 x + 3" }
+    diagnostics:
+        - { level: error, marks: flipFunction, code: doenet-e0004 }
+expectedFailures:
+    js:
+        ref: "#5110"
+        reason: "flipFunction is taken as an attribute of a parabola"
+        fails:
+            - 'after the load: no error at "flipFunction"'
+    cells:
+        ref: "#5111"
+        reason: "flipFunction is taken as an attribute of a parabola"
+        fails:
+            - 'after the load: no error at "flipFunction"'
+```
+
 ## Open items
 
 - **Too many points**: not stated. A parabola through more than three points, or with a `vertex`
@@ -621,17 +741,11 @@ steps:
   the whole tag (`doenet-w0050`, `doenet-w0049`). For `<circle>` and `<line>` the maintainer decided
   that what can't be used is ignored, with a warning at `through` (#4167, #4071); the same here
   would be the first three points, or the vertex and the first point.
-- **Points that no parabola passes through**: not stated. Two points of `through` with the same
-  `x` and different `y` (`through="(1,2) (1,3)"`), or a vertex and a point of `through` with the
-  same `x` and a different `y`, lie on no parabola. Both cores give `a`, `b` and `c` as `NaN`, with
-  no diagnostic. For `<line>` and `<circle>` the maintainer decided that points that can't make the
-  shape give a blank, with a warning at `through` when the points are written and an info when they
-  can change (line.degenerate, circle.degenerate, #4168); the same here would make `a`, `b` and `c`
-  blank, with a warning at `through` (where it goes for a vertex and a point isn't decided).
-- **The vertex and the equation of no parabola**: not stated. Where there is no parabola (the item
-  above, too many points) or `a` is 0 (three points on a line), the JavaScript core gives the vertex
-  `(＿, ＿)`, the cells core `(NaN, NaN)`; both give the equation `y = NaN x^{2} + NaN x + NaN`, and
-  from a blank point the cells core `y = ＿ x^{2} + ＿ x + ＿`.
+- **The vertex and the equation where `a` is 0, or with too many points**: not stated. Where `a`
+  is 0 (three points on a line) or there are too many points (the item above), the JavaScript core
+  gives the vertex `(＿, ＿)`, the cells core `(NaN, NaN)`; both give the equation
+  `y = NaN x^{2} + NaN x + NaN` with too many points, and from a blank point the cells core
+  `y = ＿ x^{2} + ＿ x + ＿`. Points no parabola passes through are decided (parabola.no-parabola).
 - **What a graph lists it as**: not stated. In `shows`, the JavaScript core lists a parabola among
   a graph's kinds as `parabola`, the cells core as `curve`.
 - **A point that isn't a point**: not stated. `through="3"` or `vertex="3"` is an error at the
@@ -639,8 +753,5 @@ steps:
   decided an error (line.point-not-a-point).
 - **Outside a graph**: not stated. A parabola in a `<p>` (or `$p` there) shows nothing on both cores;
   the JavaScript core warns that it is an invalid child, the cells core doesn't.
-- **`flipFunction`**: not stated. The reference page says it makes the parabola a quadratic in `y`;
-  on both cores its equation, its coefficients and a point constrained to it are as without it, and
-  what is drawn isn't checked.
 - **A point constrained to it with a coordinate that isn't a number**: not stated (point.constraints
   doesn't say). The JavaScript core leaves `(a, 9)` where it is, the cells core gives `(NaN, 9)`.

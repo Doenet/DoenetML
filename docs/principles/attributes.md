@@ -25,13 +25,20 @@ attribute's type:
   an integer is rounded;
 - the reference in an `extend` or a `copy` is read without the spaces around it: `extend=" $t "` is
   `extend="$t"`;
-- a list attribute is a list of its type: `xs="1 2"` on a `<point>` is two maths;
+- a list attribute is a list of its type: `xs="1 2"` on a `<point>` is two maths. One entry that
+  isn't a value of that type is an error at the attribute, in every list attribute, however many
+  entries are good: `parameters="2 y"` on a `<matchesPattern>`, whose parameters are variables;
+- a boolean attribute is read as a `<boolean>` reads its content, so an expression written there is
+  computed: `hide="3 > 2"` hides, and `disabled="1 = 2"` is false;
 - a keyword is read without case: `simplify="FULL"` and `hide="TRUE"` work;
 - an attribute written with no value is its value for true: `simplify` is `full`, `hide` hides.
 
 Text that isn't a value of the attribute's type (a keyword the attribute doesn't take, a word
 where it reads a number) is an error at the attribute, and the tag is made as if the attribute
-weren't written.
+weren't written. What a tag makes of a list attribute with one bad entry is stated with the tag:
+the entry left out (matchesPattern.parameter-warnings, mathInput.function-names), the entry blank
+(polygon.vertex-not-a-point, line.point-not-a-point), or the attribute read as not written, whole
+(function.variables, sideBySide's `widths`).
 
 **Examples.**
 | Written | Result |
@@ -43,6 +50,8 @@ weren't written.
 | `<math simplify>x+x</math>` | shows `2 x` |
 | `<math simplify="FULL">x+x</math><p hide="TRUE">a</p><p>b</p>` | shows `2 x b` |
 | `<point name="P" xs="1 2"/><p>$P.x $P.y</p>` | shows `(1, 2) 1 2` |
+| `<p><matchesPattern pattern="yx" parameters="2 y">3x</matchesPattern></p>` | shows `true`, then an error box; error at `parameters="2 y"` |
+| `<p hide="3 > 2">a</p><p>b</p>` | shows `b` |
 | `<number displayDigits="bad">1.23456</number>` | error at `displayDigits="bad"`: shows `1.23` (the default digits), then an error box |
 | `<math simplify="nonsense">x+x</math>` | error at `simplify="nonsense"`: shows `x + x`, then an error box |
 
@@ -58,7 +67,10 @@ weren't written.
 default, silently or with a warning or info at the whole tag), #2825 (no error box after a tag with
 an attribute in error),
 #5062 (`numVariants="2+2"` on a `<variantControl>` is ignored), #5074 (`numToSelect="1+1"` is read, with an
-info that it isn't a whole number).
+info that it isn't a whole number), #5114, #5115 (one bad entry of a list
+attribute is a warning: on the JavaScript core in `parameters`, `variables` and a math input's
+function names, on the cells core in the function names), #5116 (the cells core
+doesn't compute an expression with no reference in a boolean attribute: it is false).
 
 **Cases.**
 
@@ -96,6 +108,74 @@ expect: { shows: 2x b }
 name: a list attribute is a list of its type
 doenetML: <point name="P" xs="1 2"/><p>$P.x $P.y</p>
 expect: { shows: "(1,2) 1 2" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: one entry of a list attribute that isn't a value of its type is an error at the attribute, on a matchesPattern and on a function
+doenetML: |
+    <p name="p"><matchesPattern name="m" pattern="yx" parameters="2 y">3x</matchesPattern> $m.patternMatches</p>
+    <setup><function name="f" variables="x 2">x^2</function></setup>
+expect:
+    showsOf:
+        - { name: p, shows: "true⟦⟧ 3" }
+    diagnostics:
+        - { level: error, marks: parameters="2 y" }
+        - { level: error, marks: variables="x 2" }
+expectedFailures:
+    js:
+        ref: "#5114"
+        reason: "a warning at each attribute, and no error box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "parameters=\"2 y\""'
+            - 'after the load: no error at "variables=\"x 2\""'
+            - 'after the load: unexpected warning doenet-w0017 at "parameters=\"2 y\""'
+```
+
+```yaml case
+name: an expression written in a boolean attribute is computed, and one with a reference follows it
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <p hide="3 > 2">a</p><p hide="$n > 2">b</p><p>c</p>
+    <textInput name="ti" disabled="1 = 2"/><textInput name="tj" disabled="2 > 1"/>
+    <p name="d">$ti.disabled $tj.disabled</p>
+expect: { shows: "[1] b c [] [] false true" }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] c [] [] false true" } }
+    - { do: typeText, name: ti, value: "hi", expect: { shows: "[3] c [hi] [] false true" } }
+expectedFailures:
+    cells:
+        ref: "#5116"
+        reason: "an expression with no reference in a boolean attribute isn't computed: the attribute is false"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeText): shows"
+```
+
+```yaml case
+principle: REFERENCES-1.5
+name: a boolean attribute written as a comparison with an XML entity is computed, along a chain of extends too
+doenetML: |
+    <setup>
+    <math name="math1" displayBlanks="3 &gt; 4">x</math>
+    <math name="r1" extend="$math1"/>
+    <math name="r2" displayBlanks="3&lt;4" extend="$math1"/>
+    <math name="r3" displayBlanks="3&lt;4" extend="$r1"/>
+    <math name="r4" extend="$r2"/>
+    <math name="r5" extend="$r3"/>
+    <math name="r6" extend="$r2" displayBlanks="3&gt;4"/>
+    <math name="r7" extend="$r3" displayBlanks="3&gt;4"/>
+    </setup>
+    <p name="v">$math1.displayBlanks $r1.displayBlanks $r2.displayBlanks $r3.displayBlanks $r4.displayBlanks $r5.displayBlanks $r6.displayBlanks $r7.displayBlanks</p>
+expect: { showsOf: [{ name: v, shows: "false false true true true true false false" }] }
+expectedFailures:
+    cells:
+        ref: "#5116"
+        reason: "a comparison with no reference in a boolean attribute isn't computed: the attribute is false"
+        fails:
+            - "after the load: v shows"
 ```
 
 ```yaml case
@@ -958,6 +1038,37 @@ expectedFailures:
             - 'after step 3 (setBoolean): i2 shows'
             - 'after step 5 (setBoolean): v3 shows'
             - 'after step 5 (setBoolean): i3 shows'
+```
+
+```yaml case
+principle: REFERENCES-2.2
+name: a change to the fixLocation of a polygon made from a rectangle goes to the rectangle
+doenetML: |
+    <rectangle name="s"/> <polygon extend="$s" name="r"/> <booleanInput name="i" bindValueTo="$r.fixLocation"/>
+    <p name="v">$s.fixLocation $r.fixLocation</p>
+expect: { showsOf: [{ name: v, shows: "false false" }] }
+steps:
+    - { do: setBoolean, name: i, value: true, expect: { showsOf: [{ name: v, shows: "true true" }, { name: i, shows: "[true]" }] } }
+    - { do: setBoolean, name: i, value: false, expect: { showsOf: [{ name: v, shows: "false false" }, { name: i, shows: "[false]" }] } }
+expectedFailures:
+    js:
+        ref: "#5108"
+        reason: "the polygon is made with a warning about its children"
+        fails:
+            - 'after the load: unexpected warning doenet-w0107 at "<polygon extend=\"$s\" name=\"r\"/>"'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0107 at "<polygon extend=\"$s\" name=\"r\"/>"'
+            - 'after step 2 (setBoolean): unexpected warning doenet-w0107 at "<polygon extend=\"$s\" name=\"r\"/>"'
+    cells:
+        ref: "#5109"
+        reason: "a polygon made from a rectangle or a triangle is refused, an error at the polygon"
+        fails:
+            - "after the load: v shows"
+            - 'after the load: unexpected error doenet-e0065 at "<polygon extend=\"$s\" name=\"r\"/>"'
+            - "after step 1 (setBoolean): v shows"
+            - "after step 1 (setBoolean): i shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<polygon extend=\"$s\" name=\"r\"/>"'
+            - "after step 2 (setBoolean): v shows"
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<polygon extend=\"$s\" name=\"r\"/>"'
 ```
 
 ```yaml case

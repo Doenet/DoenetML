@@ -128,6 +128,10 @@ Adding one comma changes how the rest of the list is read: `x y, z` is the
 two entries `xy` (the product) and `z`. In a list written between tags,
 anything the rule can't express can be written as children, one per entry.
 
+In an attribute that takes a list, every entry has to be one the attribute takes: one entry
+that isn't, such as the `2` in `parameters="2 y"` of a `<matchesPattern>{:dn}`, is an error at
+the attribute, however many of the others are good.
+
 ```doenet-editor
 <p>Spaces: <list name="spaces">x y z</list></p>
 <p>Commas: <list name="commas">x + 1, y, f(x, y)</list></p>
