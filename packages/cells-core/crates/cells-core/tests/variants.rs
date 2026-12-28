@@ -520,3 +520,32 @@ fn the_orders_of_cards_and_blocks_are_counted() {
         2
     );
 }
+
+#[test]
+fn a_selection_of_nothing_adds_no_variants() {
+    // CHOICES-2.10, #5049: a numToSelect of 0, or below, selects nothing,
+    // whatever the options hold or the parameters read.
+    let count = |src: &str| {
+        load_variant(src, 1.0)
+            .session
+            .variant
+            .as_ref()
+            .unwrap()
+            .all_possible
+            .len()
+    };
+    for none in [
+        r#"<select numToSelect="0">a b</select>"#,
+        r#"<select numToSelect="0"><option selectWeight="2">a</option><option>b</option></select>"#,
+        r#"<setup><number name="n">2</number></setup><selectFromSequence numToSelect="0" from="$n" to="5"/>"#,
+        r#"<selectPrimeNumbers numToSelect="0" to="20"/>"#,
+        r#"<select numToSelect="-1"><option><select>c d</select></option><option>e</option></select>"#,
+        r#"<select name="z" numToSelect="0">a b</select><select extend="$z"/>"#,
+    ] {
+        assert_eq!(
+            count(&format!("{none}<p><select>u v w</select></p>")),
+            3,
+            "{none}"
+        );
+    }
+}

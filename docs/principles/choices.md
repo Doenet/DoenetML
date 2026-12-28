@@ -7782,15 +7782,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5049"
-        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
 ```
 
 ```yaml case
@@ -7803,15 +7794,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5049"
-        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
 ```
 
 ```yaml case
@@ -7824,12 +7806,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "||||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "||||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5049"
-        reason: "a selection of nothing makes a variant repeat: variant 3 shows what an earlier one shows"
-        fails:
-            - "after step 2 (load): p shows"
 ```
 
 ```yaml case
@@ -7842,20 +7818,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "||||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "||||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5049"
-        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't; and there is an info at the select with a weight, at each from and to that reads a number, and at the withReplacement that reads a boolean"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
-            - "unexpected info doenet-i0025 at"
-            - 'unexpected info doenet-i0027 at "<selectFromSequence from='
-            - 'unexpected info doenet-i0027 at "<selectFromSequence numToSelect='
-            - 'unexpected info doenet-i0027 at "<selectPrimeNumbers'
-            - "unexpected info doenet-i0024 at"
 ```
 
 ```yaml case
@@ -7870,15 +7832,11 @@ steps:
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
 expectedFailures:
     cells:
-        ref: "#3004, #5049"
-        reason: "withReplacement with a reference is an error at it, shown in place of each selection (#3004); a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't (#5049)"
+        ref: "#3004"
+        reason: "withReplacement with a reference is an error at it, shown in place of each selection"
         fails:
             - "z shows"
             - "unexpected error doenet-e0090 at"
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
 ```
 
 ```yaml case
@@ -7891,15 +7849,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#2942, #5049"
-        reason: "a selection of primes isn't counted (#2942), nor is one of nothing (#5049), so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
 ```
 
 ```yaml case
@@ -7912,19 +7861,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||||||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||||||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#3921, #5049"
-        reason: "a numToSelect below 0 is an error at it, shown in place of each selection (#3921); a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't (#5049)"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
-            - "after the load: unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
-            - "after step 1 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
-            - "after step 2 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
-            - "after step 3 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
 ```
 
 ```yaml case
@@ -7979,9 +7915,8 @@ expectedFailures:
             - 'after step 1 (load): unexpected error doenet-w0126 at "<selectRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
     cells:
         ref: "#5061"
-        reason: "there are 100 variants, not 3"
+        reason: "a selectRandomNumbers in error isn't known to be at compile, so there are 100 variants, not 3"
         fails:
-            - "after the load: the document has 100 variants"
             - "after step 1 (load): the document has 100 variants"
 ```
 

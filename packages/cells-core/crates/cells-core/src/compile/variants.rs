@@ -1440,6 +1440,25 @@ impl<'a> Analysis<'a> {
         }
         let d = self.rd.dast;
         use VariantDecl as V;
+        // A selection of nothing, its `numToSelect` a literal 0 or less,
+        // adds no variants and stops no count, whatever else it holds or
+        // reads, in error or not (CHOICES-2.10, #5049). Options that name
+        // variants are checked first: at 0 they are always in error.
+        let names_variants = |n: NodeId| {
+            d.children(n).iter().any(|&o| {
+                d.kind(o) == NodeKind::Element && d.attr_peek(o, "selectForVariants").is_some()
+            })
+        };
+        let checked_first = !el.component_type.plays(Role::Refused) && names_variants(n);
+        if !checked_first
+            && matches!(
+                ComponentType::from_tag(d.str(n)).and_then(ComponentType::creates_variants),
+                Some(V::Select | V::Sequence | V::Uncounted(_))
+            )
+            && self.selects_none(n)
+        {
+            return Some(self.none_selected(t, e));
+        }
         // A select boxed for an error (a cycle through its count, #4346)
         // still can't count its selections when they are given by no
         // literal: the info is the current core's, beside the error
@@ -1766,10 +1785,36 @@ impl<'a> Analysis<'a> {
     }
 
     /// A select: one product node per option.
+    /// Whether the selection at `n` writes a `numToSelect` that is a
+    /// literal whole number of 0 or less: it selects nothing.
+    fn selects_none(&self, n: NodeId) -> bool {
+        self.rd
+            .dast
+            .attr_peek(n, "numToSelect")
+            .and_then(|a| self.rd.attr_text(a))
+            .and_then(|t| t.trim().parse::<f64>().ok())
+            .is_some_and(|v| v <= 0.0 && v.fract() == 0.0)
+    }
+
+    /// The node of a selection of nothing at `(t, e)`: one combination.
+    fn none_selected(&mut self, t: TemplateId, e: ElemId) -> usize {
+        self.push(VNode {
+            node: NodeId::NONE,
+            at: (t, e),
+            kind: VKind::Product,
+            children: Vec::new(),
+            count: Some(1.0),
+        })
+    }
+
     fn select(&mut self, t: TemplateId, e: ElemId, cid: ChoiceId) -> usize {
         let def = &self.settled.choices[cid.index()];
         let n = self.elem(t, e).node;
         let d = self.rd.dast;
+        // One made from a select of nothing selects nothing too.
+        if d.attr_peek(n, "numToSelect").is_none() && def.num_to_select == Some(0) {
+            return self.none_selected(t, e);
+        }
         let branches = def.branches.clone();
         let weighted = def.weights.iter().any(|&w| w != 1.0) || !def.for_variants.is_empty();
         // Literal `numToSelect` and `withReplacement` only, its own or
