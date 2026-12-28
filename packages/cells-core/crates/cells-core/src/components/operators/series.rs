@@ -27,6 +27,7 @@ component! {
     tags: ["series"],
     flags: [read_by_view, copyable],
     renders: Never,
+    roles: [ChartSeries],
     default_prop: values,
     props {
         numComponents: list_len { rendered },
@@ -63,6 +64,29 @@ component! {
     }
     children: List,
     planner: Plan(plan),
+}
+
+/// The style it is drawn in where it writes none (chart.series-style): in
+/// a chart, the chart's style number and one more for each series before
+/// it among the chart's children, hidden or not; 1 elsewhere.
+fn style_in_chart(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Wire {
+    let in_chart = ctx
+        .parent_record()
+        .is_some_and(|r| r.tag().eq_ignore_ascii_case("chart"));
+    let Some(k) = ctx
+        .place_among(crate::components::Role::ChartSeries)
+        .filter(|_| in_chart)
+    else {
+        return Wire::constant(1.0);
+    };
+    let before = (k - 1) as f64;
+    match ctx.ancestor_prop(|ty| ty == ComponentType::Chart, "styleNumber") {
+        Some(Some(chart)) => {
+            let chart = wiring.hidden(chart);
+            Source::computed_k(crate::program::OpSpec::Add, chart, before).into()
+        }
+        _ => Wire::constant(1.0 + before),
+    }
 }
 
 /// Its values, one hidden port per operand ([`operands`]), each entry
@@ -113,8 +137,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Source::vector(op, args.clone()).into()
     };
     let planned = Planned {
-        styleNumber: Wire::attr(attr::styleNumber, attrs.styleNumber)
-            .unwrap_or_else(|| Wire::constant(1.0)),
+        styleNumber: match Wire::attr(attr::styleNumber, attrs.styleNumber) {
+            Some(written) => written,
+            None => style_in_chart(ctx, &mut wiring),
+        },
         minimum: stat(Statistic::Minimum),
         quartile1: stat(Statistic::Quartile1),
         median: stat(Statistic::Median),

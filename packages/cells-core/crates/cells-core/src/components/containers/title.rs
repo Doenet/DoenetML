@@ -19,6 +19,7 @@ component! {
     default_prop: value,
     props {
         value: by_planner { text },
+        hide: display,
     }
     alternate_names {
         // The current core's name for its text.
@@ -30,6 +31,10 @@ component! {
 /// The position of `value`: what a section's `title` reads of a title that
 /// is not literal text.
 pub(crate) const VALUE: Port = Props::PORTS.value;
+
+/// The position of `hide`: what a chart reads of a title hidden as the
+/// document runs (chart.title).
+pub(crate) const HIDE: Port = Props::PORTS.hide;
 
 /// Its value: its children's text joined ([`PlanCtx::children_joined`]),
 /// blank text when one has no value to join.

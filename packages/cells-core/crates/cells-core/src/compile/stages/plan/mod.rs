@@ -56,7 +56,16 @@ struct Placing {
     /// The references made to the clone's containers, which are not
     /// rewritten through the copy.
     refs: Vec<RefId>,
+    /// Whether the clone sits in a graph its original doesn't: what the
+    /// original's planning reads of its graph (a curve's range) is then
+    /// read of the clone's ([`GRAPH_OF_CLONE`]).
+    graph_of_clone: bool,
 }
+
+/// The graph a clone sits in, as its original's planning names it when the
+/// original sits in none ([`Placing::graph_of_clone`]): rewritten to the
+/// clone's graph when the plan is given to the clone.
+pub(super) const GRAPH_OF_CLONE: ElemId = ElemId::NONE;
 
 /// Planning's view (ADR 0031, "The planner context"): what outlining
 /// settled and what parsing made, read-only; planning's table and the boxes

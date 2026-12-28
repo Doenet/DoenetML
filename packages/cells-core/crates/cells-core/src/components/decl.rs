@@ -686,6 +686,9 @@ pub enum Role {
     /// One problem of a `<pretzel>`, whose place among its siblings says
     /// whether a circuit starts at it.
     PretzelProblem,
+    /// A series of a chart, whose place among its siblings is the style
+    /// it is drawn in after the chart's (chart.series-style).
+    ChartSeries,
     // structure-pages group
     /// What a feedback code means in its section, which an award's
     /// `feedbackCodes` read when compiled (a `<feedbackDefinition>`).
@@ -746,6 +749,7 @@ impl Role {
         Role::ConsiderAsResponses,
         // parsons group
         Role::PretzelProblem,
+        Role::ChartSeries,
         // structure-pages group
         Role::FeedbackDefinition,
         Role::Module,

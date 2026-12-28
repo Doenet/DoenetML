@@ -394,3 +394,55 @@ fn an_evaluation_of_a_function_a_choice_makes() {
     assert_eq!(shown(&doc, "pc"), "9, 9, y²");
     assert_eq!(shown(&doc, "po"), "9 9");
 }
+
+/// The `samples` of `name`, all `SAMPLES` of them.
+fn samples(doc: &Document, name: &str) -> Vec<f64> {
+    let s = doc.cell(name, "samples").unwrap();
+    (0..cells_core::program::SAMPLES)
+        .map(|k| doc.cells[s.offset(k).index()])
+        .collect()
+}
+
+/// A function extended into a graph from outside any is sampled over the
+/// graph it sits in, as a function written there is, not over the
+/// [-10, 10] of one in no graph.
+#[test]
+fn an_extend_into_a_graph_is_sampled_over_the_graph() {
+    let doc = load(
+        r#"<function name="lin">x</function>
+           <graph xMin="-2" xMax="20"><function name="g" extend="$lin"/></graph>
+           <graph xMin="1" xMax="3"><function name="h" extend="$g"/></graph>"#,
+    )
+    .unwrap();
+    let g = samples(&doc, "g");
+    assert_eq!((g[0], g[g.len() - 1]), (-2.0, 20.0));
+    let h = samples(&doc, "h");
+    assert_eq!((h[0], h[h.len() - 1]), (1.0, 3.0));
+}
+
+/// An `<odeSystem>`'s solution drawn in a graph over [-2, 20] has a value
+/// from its initial time on, through the graph's right edge, and none
+/// before it (the odeSystem Cypress test: 100 samples of 200 were NaN when
+/// the curve was sampled over [-10, 10]).
+#[test]
+fn an_ode_solution_in_a_graph_is_sampled_over_the_graph() {
+    let doc = load(
+        r#"<odeSystem name="ode" initialConditions="512" tolerance="0.01">
+             <rightHandSide>0.0000006*x*(x-2000)(500-x)</rightHandSide>
+           </odeSystem>
+           <function name="f" extend="$ode.numericalSolution"/>
+           <graph xMin="-2" xMax="20"><function extend="$f" name="curve"/></graph>"#,
+    )
+    .unwrap();
+    let ys = samples(&doc, "curve");
+    let dx = 22.0 / (ys.len() - 1) as f64;
+    for (k, y) in ys.iter().enumerate() {
+        let t = -2.0 + k as f64 * dx;
+        assert_eq!(y.is_nan(), t < 0.0, "at t = {t}: {y}");
+    }
+    assert!(
+        (ys[ys.len() - 1] - 2000.0).abs() < 1.0,
+        "{}",
+        ys[ys.len() - 1]
+    );
+}

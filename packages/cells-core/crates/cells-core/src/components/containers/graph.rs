@@ -464,7 +464,7 @@ fn tick_scale(
 
 /// The value of its last child written `<tag>` (`xLabel`, `yLabel`):
 /// blank text with none (#3000).
-fn axis_label(ctx: &PlanCtx<'_, '_>, tag: &str) -> Wire {
+pub(crate) fn axis_label(ctx: &PlanCtx<'_, '_>, tag: &str) -> Wire {
     match ctx.last_child_written(tag) {
         Some(label) => Wire::from(label.port(super::layout::axis_label::VALUE)),
         None => Wire::from(Source::Leaf(Leaf::GivenText(None))),

@@ -1145,6 +1145,20 @@ impl<'a> Planning<'a> {
         // presentation setting written as a text: its own is its default
         // (ADR 0089).
         let referent = self.extend_referent(t, extend);
+        // A curve is sampled over the graph it sits in: a bare extend of
+        // one in a graph its referent doesn't sit in is planned as its
+        // referent, where it sits (as a clone is), not read from it.
+        if let Some(Referent::Here(r)) = referent
+            && r != e
+            && self.ar.refs[extend.index()].prop.is_none()
+            && component_type.prop_index("samples").is_some()
+            && self.rd.own_row(t, r).component_type == component_type
+            && self.rd.in_graph(t, e).is_some()
+            && self.rd.in_graph(t, e) != self.rd.in_graph(t, r)
+        {
+            self.plan_unlinked_clone(t, e, (t, r), Vec::new());
+            return;
+        }
         let of_prop = self.ar.refs[extend.index()].prop.is_some()
             || match referent {
                 None => true,

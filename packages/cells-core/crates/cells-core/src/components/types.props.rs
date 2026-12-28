@@ -1740,6 +1740,9 @@ impl ComponentType {
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),
+                ("showLegend", Is(Boolean)),
+                ("xLabel", Is(Text)),
+                ("yLabel", Is(Text)),
                 // Its `closed` attribute read back (ADR 0124): which end
                 // of its bins is closed, not COMMON's boolean.
                 ("closed", Is(Text)),

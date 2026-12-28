@@ -2235,8 +2235,23 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The prop at `port` (`graph::Props::PORTS`) of the graph the
     /// element sits in directly, if it sits in one.
     pub(crate) fn enclosing_graph_prop(&self, port: Port) -> Option<Source> {
-        let graph = self.p.rd.in_graph(self.t, self.e)?;
+        let graph = match self.p.rd.in_graph(self.t, self.e) {
+            Some(graph) => graph,
+            // The original of a clone that sits in a graph, planned for
+            // it: the clone's graph, which the clone's plan reads.
+            None if self.planned_for_clone_in_graph() => super::GRAPH_OF_CLONE,
+            None => return None,
+        };
         Some(Source::alias(Arg::Elem(graph, port)))
+    }
+
+    /// Whether the element is the original of a clone that sits directly
+    /// in a graph it doesn't, planned for the clone.
+    fn planned_for_clone_in_graph(&self) -> bool {
+        self.p
+            .placing
+            .as_ref()
+            .is_some_and(|p| p.graph_of_clone && p.original == (self.t, self.e))
     }
 
     /// Whether the element's parent sits in a graph directly: for a
@@ -8124,6 +8139,39 @@ impl PlanCtx<'_, '_> {
     /// its planner reads.
     pub(crate) fn kept_child(&self, ty: ComponentType) -> Option<Inner> {
         self.kept_child_elem(ty).map(Inner)
+    }
+
+    /// Whether the element's child `p` names (a [`ListPiece::Element`]) is
+    /// hidden as written: its `hide` written as a literal, false where it
+    /// writes none or `p` names no child written; None where it is written
+    /// otherwise (a reference), which only the run decides.
+    pub(crate) fn child_hidden_as_written(&self, p: RefId) -> Option<bool> {
+        match self.p.rd.plan_elem_target(&self.p.ar, self.t, p) {
+            // Perhaps a child of what it extends.
+            Some(x) => self.node_hidden_as_written(self.p.rd.referent_row(self.t, x).node),
+            None => Some(false),
+        }
+    }
+
+    /// [`Self::child_hidden_as_written`] of its child of type `ty` it uses
+    /// ([`Self::kept_child`]); none without one.
+    pub(crate) fn kept_child_hidden_as_written(&self, ty: ComponentType) -> Option<Option<bool>> {
+        let x = self.kept_child_elem(ty)?;
+        Some(self.node_hidden_as_written(self.p.rd.owned_row(self.t, self.e, x).node))
+    }
+
+    fn node_hidden_as_written(&self, node: NodeId) -> Option<bool> {
+        if node == NodeId::NONE {
+            return Some(false);
+        }
+        match self.p.rd.dast.attr(node, "hide") {
+            None => Some(false),
+            Some(a) => {
+                let text = self.p.rd.attr_text(a)?;
+                let text = text.trim();
+                Some(text.is_empty() || text.eq_ignore_ascii_case("true"))
+            }
+        }
     }
 
     /// Whether it supersedes a child of type `ty` (REFERENCES-1.7): writes

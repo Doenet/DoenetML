@@ -1933,11 +1933,26 @@ impl<'a> Planning<'a> {
         // those that are.
         let kept: Vec<ListPiece>;
         let types = || {
+            // Each its type, and whether it is hidden as written.
             let of = |piece: &ListPiece| match piece {
-                ListPiece::Element(q) => self
-                    .fixed_target(t, *q)
-                    .map(|at| self.rd.referent_row(at.template, at.elem).component_type),
-                _ => None,
+                ListPiece::Element(q) => match self.fixed_target(t, *q) {
+                    Some(at) => {
+                        let row = self.rd.referent_row(at.template, at.elem);
+                        let hidden = row.node != NodeId::NONE
+                            && self
+                                .rd
+                                .dast
+                                .attr(row.node, "hide")
+                                .and_then(|a| self.rd.attr_text(a))
+                                .is_some_and(|text| {
+                                    let text = text.trim();
+                                    text.is_empty() || text.eq_ignore_ascii_case("true")
+                                });
+                        (Some(row.component_type), hidden)
+                    }
+                    None => (None, false),
+                },
+                _ => (None, false),
             };
             pieces.iter().map(of).collect::<Vec<_>>()
         };

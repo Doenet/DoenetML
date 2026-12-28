@@ -3548,7 +3548,9 @@ mod tests {
         // `ref_decided_dims`, `list_written_dims`: an update of a point
         // given by another one, or of a list of points from elsewhere, with
         // a new value of another dimension, is an error at load (#4120).
-        const PLAN_CTX_METHODS: usize = 307;
+        // `child_hidden_as_written`, `kept_child_hidden_as_written`: a
+        // hidden series or title of a chart is none (#4981).
+        const PLAN_CTX_METHODS: usize = 309;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
