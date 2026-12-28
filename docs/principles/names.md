@@ -1120,18 +1120,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0180 at "$$f[$k](3)"'
             - 'after the load: unexpected warning doenet-w0180 at "$$f[$k+0](3)"'
             - 'after the load: unexpected warning doenet-w0180 at "$$f[$k][1](3)"'
-    cells:
-        ref: "#4913"
-        reason: "the value is NaN, with no diagnostic"
-        fails:
-            - 'after the load: a shows'
-            - 'after the load: b shows'
-            - 'after the load: c shows'
-            - 'after the load: d shows'
-            - 'after the load: no error at "$$f[1](3)"'
-            - 'after the load: no error at "$$f[$k](3)"'
-            - 'after the load: no error at "$$f[$k+0](3)"'
-            - 'after the load: no error at "$$f[$k][1](3)"'
 ```
 
 ```yaml case
@@ -2338,12 +2326,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0180 at "$$g1[2](2)"'
             - 'after the load: unexpected warning doenet-w0188 at "$$g2[1](2)"'
             - 'after the load: unexpected warning doenet-w0181 at "$$r[3](2)"'
-    cells:
-        ref: "#4913"
-        reason: "the index after a group of one function has no error, and the call is NaN"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$$g1[2](2)"'
 ```
 
 ## Names in copies and other documents

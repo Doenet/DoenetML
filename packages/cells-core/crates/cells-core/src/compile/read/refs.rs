@@ -1658,6 +1658,26 @@ impl<'a> SourceReader<'a> {
                 Ok(self.nothing(ar, m))
             }
             Ok(r) => {
+                // An index after one function, in a call (`$$f[1](3)`,
+                // `$$g[2](2)` of a group of one), selects nothing in any
+                // state: an error at the call (DIAGNOSTICS-2.7, #4913).
+                let plan = &ar.refs[r.index()];
+                if self.dast.is_function_macro(m)
+                    && !plan.entries.is_empty()
+                    && plan.prop.is_some_and(|rp| {
+                        rp.of.is_function() && Some(rp.sel) == rp.of.default_sel()
+                    })
+                {
+                    let tag = plan.prop.map_or("function", |rp| rp.of.tag()).to_string();
+                    ar.error_at(
+                        m,
+                        &Error::IndexSelectsNothing {
+                            reference: self.dast.reference_written(m),
+                            tag,
+                        },
+                    );
+                    return Ok(self.nothing(ar, m));
+                }
                 // A literal index below 1 can never name anything: an
                 // error where it is written (DIAGNOSTICS-2.7).
                 let plan = &ar.refs[r.index()];
