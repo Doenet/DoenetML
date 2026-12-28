@@ -923,15 +923,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1)" }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 2 (drag): p shows'
-            - 'after step 3 (drag): p shows'
-            - 'after step 4 (drag): p shows'
-            - 'after step 7 (typeMath): p shows'
 ```
 
 ```yaml case

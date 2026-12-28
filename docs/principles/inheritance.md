@@ -4108,13 +4108,6 @@ steps:
               r6[1].P: { coords: [1, 1] }
               r6[2].P: { coords: [7, 8] }
               r6[3].P: { coords: [3, 3] }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 5 (drag): renders r5[2].P: coords is'
-            - 'after step 6 (drag): renders r6[2].P: coords is'
 ```
 
 ```yaml case
@@ -4199,17 +4192,6 @@ steps:
               r6[1].P: { coords: [1, 1] }
               r6[2].P: { coords: [7, 8] }
               r6[3].P: { coords: [3, 3] }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 1 (drag): renders r1[2].P: coords is'
-            - 'after step 2 (drag): renders r2[2].P: coords is'
-            - 'after step 3 (drag): renders r3[2].P: coords is'
-            - 'after step 4 (drag): renders r4[2].P: coords is'
-            - 'after step 5 (drag): renders r5[2].P: coords is'
-            - 'after step 6 (drag): renders r6[2].P: coords is'
 ```
 
 ```yaml case

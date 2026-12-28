@@ -7101,16 +7101,6 @@ steps:
               r3[1].P: { coords: [6, 1] }
               r3[2].P: { coords: [7, 8] }
               r3[3].P: { coords: [8, 1] }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 2 (drag): p shows'
-            - 'after step 2 (drag): renders r2[1].P: coords is'
-            - 'after step 2 (drag): renders r2[2].P: coords is'
-            - 'after step 2 (drag): renders r2[3].P: coords is'
-            - 'after step 3 (drag): p shows'
 ```
 
 ```yaml case
