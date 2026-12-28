@@ -1806,7 +1806,7 @@ impl<'a> Planning<'a> {
     /// list declares (`from_children`) and cut at its `maxNumber`; a bare
     /// copy's, its referent's. None for one in a loop
     /// of lists, or one whose children did not parse.
-    fn list_len(
+    pub(super) fn list_len(
         &self,
         t: TemplateId,
         x: ElemId,

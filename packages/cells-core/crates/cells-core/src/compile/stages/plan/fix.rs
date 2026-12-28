@@ -851,6 +851,24 @@ impl<'a> Planning<'a> {
         }
         flag.display = RefDisplay::Prop(Box::new(flag.display), name);
         let holder = self.ar.push_ref(flag);
+        // An entry of a list an author writes, by a literal index, that is
+        // a component written in it (`$ml[1]` of `<list><math
+        // fixed>a</math>…`): held as that component is, whatever its type
+        // (INHERITANCE-1.6, #3844).
+        if !of_prop
+            && (self.rd.dast.writes_attr(name) || self.rd.dast.mentions_part(name))
+            && let [only] = &self.ar.refs[p.index()].entries[..]
+            && let Some(k) = only.index.constant_value()
+            && let Some(x) = self.written_entry(t, holder, k)
+        {
+            let mut own = self.ar.refs[holder.index()].clone();
+            own.steps.push(Step::Elem(x));
+            let own = self.ar.push_ref(own);
+            if let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name) {
+                self.ar.ref_mut(own).prop = Some(named);
+                return Ok(Some(Source::reference(own)));
+            }
+        }
         // A collect's entry (`$cv[1]`) is a component of its own, held as
         // its source plans it, not as the collect is, for what a graph
         // draws as one a reader can't drag (#3292).
@@ -898,8 +916,36 @@ impl<'a> Planning<'a> {
                         self.rd.own_row(ht, he).component_type.gathers_components()
                     }))
         {
-            let mut own = whole;
+            let mut own = whole.clone();
             own.prop = None;
+            own.display = RefDisplay::Prop(Box::new(own.display), name);
+            let own = self.ar.push_ref(own);
+            if let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name) {
+                self.ar.ref_mut(own).prop = Some(named);
+                return Ok(Some(Source::reference(own)));
+            }
+        }
+        // A prop of a component a collect gathers or a list holds
+        // (`<text extend="$c[1]"/>`, `<math extend="$pl[1]"/>`,
+        // `$pl[1].x`): held as that component is, not as the collect or
+        // the list is (INHERITANCE-1.6, #3844).
+        // Only where the source writes or names the flag somewhere: else
+        // every component's is its default, as the holder's is.
+        if of_prop
+            && (self.rd.dast.writes_attr(name) || self.rd.dast.mentions_part(name))
+            && whole.steps.iter().any(|s| {
+                matches!(
+                    s,
+                    Step::Item(
+                        Collection::Gathered | Collection::Items | Collection::ListPoints,
+                        _
+                    )
+                )
+            })
+        {
+            let mut own = whole.clone();
+            own.prop = None;
+            own.then = None;
             own.display = RefDisplay::Prop(Box::new(own.display), name);
             let own = self.ar.push_ref(own);
             if let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name) {
@@ -935,6 +981,44 @@ impl<'a> Planning<'a> {
         };
         self.ar.ref_mut(holder).prop = Some(named);
         Ok(Some(Source::reference(holder)))
+    }
+
+    /// The component written as entry `k` (from 1) of the list `holder`
+    /// names, where its children are components written in it, beside
+    /// blank text, and it has as many entries as them: one each. None for
+    /// any other list, or an index past them.
+    fn written_entry(&self, t: TemplateId, holder: RefId, k: i64) -> Option<ElemId> {
+        let (ht, he) = self.rd.static_target(&self.ar, t, holder)?;
+        let row = self.rd.own_row(ht, he);
+        if row.extend.is_some() || !self.is_authored_list(ht, he) {
+            return None;
+        }
+        let mut items = Vec::new();
+        for c in &row.children {
+            match *c {
+                Child::Text(s) if self.rd.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(x) => {
+                    let x_row = self.rd.own_row(ht, x);
+                    let ty = x_row.component_type;
+                    if x_row.node == NodeId::NONE
+                        || ty.structure_kind().is_some()
+                        || ty.plays(Role::ItemList)
+                        || x_row.extend.is_some()
+                    {
+                        return None;
+                    }
+                    items.push(x);
+                }
+                _ => return None,
+            }
+        }
+        // One entry each: as many entries as components.
+        let points = row.component_type.lists_points();
+        if self.list_len(ht, he, &mut Vec::new(), points) != Some(items.len()) {
+            return None;
+        }
+        let k = usize::try_from(k).ok()?.checked_sub(1)?;
+        items.get(k).copied()
     }
 
     /// Whether `p`, the referent of a copy, names a value a tag generates:
