@@ -138,7 +138,7 @@ periodicSet@format                 #2866  accepted: the current core declares it
 periodicSet@simplify               #2866
 periodicSet@unordered              #2866  accepted: the current core deletes a periodic set's unordered
 piecewiseFunction@throughSlopes    #2866
-piecewiseFunction.text             #2866
+piecewiseFunction.text             #2866  accepted: the current core declares it and shows a blank (its formula gives no text); refused where read (C5)
 searchSorted@asList                #2866
 searchSorted.numItems              #4191
 wrapFunctionPeriodic@extrema       #2866  accepted: the current core declares it and never gives it a value
