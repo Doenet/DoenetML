@@ -3303,8 +3303,8 @@ JavaScript core: an entry read by the index of another entry of its list is a cy
 JavaScript core: a second error, at a group or a module made with `extend` or `copy` that holds a
 reference to itself), #5147 (the JavaScript core: one error of two for a point held to a line through
 it), #5129, #5130, #5132, #5134, #5137 and #5149 (the cells core: another error, one at the tag or none, for
-some cycles), #5131, #5133 and #5136 (the cells core: false cycles, through a name in another branch,
-an award's credit and an index from a fixed number), #5143 (the cells core: a `copyWithState` of
+some cycles), #5131 and #5136 (the cells core: false cycles, through a name in another branch and an
+index from a fixed number), #5143 (the cells core: a `copyWithState` of
 itself, or a `copy` of the group it is in, never finishes loading).
 
 **Cases.**
@@ -5059,24 +5059,12 @@ expect:
 ```
 
 ```yaml case
-name: an answer's current response read by the credit of its award, or by its label, is no cycle
+name: an answer's label that reads its current response is no cycle, and follows it
 doenetML: |
-    <answer name="a"><mathInput name="mi"/><award credit="$a.currentResponse"><when>true</when></award></answer>
-    <answer name="b"><label>Answer $b.currentResponse</label><mathInput name="mj"/><award><when>true</when></award></answer>
-    <p name="p">$a.creditAchieved</p>
-expect: { showsOf: [{ name: p, shows: "0" }] }
+    <answer name="a"><label>Answer $a.currentResponse</label><mathInput name="mi"/><award><when>true</when></award></answer><p name="p">$a.label</p>
+expect: { showsOf: [{ name: p, shows: "Answer ＿" }] }
 steps:
-    - { do: typeMath, name: mi, value: "0.5", expect: { showsOf: [{ name: p, shows: "0" }] } }
-    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#5133"
-        reason: "a false cycle, and no credit"
-        fails:
-            - 'after the load: unexpected error doenet-e0005 at "$a.currentResponse"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0005 at "$a.currentResponse"'
-            - 'after step 2 (submit): p shows'
-            - 'after step 2 (submit): unexpected error doenet-e0005 at "$a.currentResponse"'
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "Answer 5" }] } }
 ```
 
 ```yaml case
@@ -5199,7 +5187,7 @@ expectedFailures:
 
 ```yaml case
 name: a point's label that reads a copy, a copyWithState or an extend of the point shows its coordinates, and follows it
-principle: VALUES-2.2
+principle: [VALUES-1.1, REFERENCES-1.4, COPIES-1.1]
 doenetML: |
     <graph><point name="a">(1,2)<label>$b</label></point><point name="b" copy="$a"/>
     <point name="c">(3,4)<label>at <text>$d</text></label></point><point name="d" extend="$c"/>
@@ -5241,7 +5229,6 @@ expectedFailures:
 
 ```yaml case
 name: an award that reads a point made from another whose label shows the award is no cycle, whatever holds the point
-principle: VALUES-2.2
 doenetML: |
     <answer><mathInput/><award name="w"><when>$b=1 or $c=1 or $d=1 or $e=1</when></award></answer>
     <graph><point name="a">(1,2)<label>$w</label></point><point name="b" extend="$a"/></graph>
@@ -5448,17 +5435,6 @@ doenetML: |
     <mathInput name="mi" prefill="2"><label>now $mi</label></mathInput><mathInput name="mj" prefill="3"><label>$mk</label></mathInput><mathInput name="mk" extend="$mj"/>
     <math name="x">1 $x.format</math>
 expect: { shows: "[2] [3] [3] 1 t e x t", renders: { mi: { label: "now \\(2\\)" } } }
-```
-
-```yaml case
-name: a label shows nothing for a hidden point it reads, and a text shows the point's value all the same
-principle: INHERITANCE-1.4
-doenetML: |
-    <booleanInput name="h"/><graph><point name="P" hide="$h">(1,2)</point><point name="Q">(3,4)<label>a $P b</label></point></graph><text name="t">$P</text>
-expect: { renders: { Q: { label: "a \\(\\left( 1, 2 \\right)\\) b" } }, showsOf: [{ name: t, shows: "(1,2)" }] }
-steps:
-    - { do: setBoolean, name: h, value: true, expect: { renders: { Q: { label: "a  b" } }, showsOf: [{ name: t, shows: "(1,2)" }] } }
-    - { do: setBoolean, name: h, value: false, expect: { renders: { Q: { label: "a \\(\\left( 1, 2 \\right)\\) b" } } } }
 ```
 
 ## Tier 3

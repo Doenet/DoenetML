@@ -4273,6 +4273,28 @@ expectedFailures:
             - 'after step 2 (submit): shows'
 ```
 
+```yaml case
+name: a reference with an index or a property into a tag in error is a blank and reports nothing more
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><p name="a">x</p><text name="t">a</text></setup><select name="s" extend="$a"/><foo name="f"/><point name="P" extend="$t"/>
+    <p name="p">[$s[1].value] [$s[1]] [$f[1]] [$P[1]]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿] [＿] [＿] [＿]" }]
+    diagnostics:
+        - { level: error, marks: <select name="s" extend="$a"/> }
+        - { level: error, marks: <foo name="f"/> }
+        - { level: error, marks: <point name="P" extend="$t"/> }
+expectedFailures:
+    cells:
+        ref: "#5138"
+        reason: "an index after the select in error is a second error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-not-indexable at "$s[1].value"'
+            - 'after the load: unexpected error cells-not-indexable at "$s[1]"'
+```
+
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.

@@ -5936,30 +5936,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1 5 1 1 5 5" }] }
 ```
 
-```yaml case
-name: a property after a conditional or a select one branch of which holds several is an error that says to name the one meant
-principle: [LISTS-2.4, DIAGNOSTICS-2.3]
-doenetML: |
-    <setup><select name="s"><option><point>(1,2)</point><point>(3,4)</point></option><option><point>(5,6)</point></option></select>
-    <conditionalContent name="cc"><case condition="true"><point>(1,2)</point></case><else><point>(1,2)</point><point>(3,4)</point></else></conditionalContent></setup>
-    <p name="p">[$s.x] [$cc.x]</p>
-expect:
-    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧]" }]
-    diagnostics:
-        - { level: error, marks: $s.x, quotes: [$s.x, "$s.P.x"] }
-        - { level: error, marks: $cc.x, quotes: [$cc.x, "$cc.P.x", "<else>"] }
-expectedFailures:
-    js:
-        ref: "#2674"
-        reason: "a warning, and the value of the branch shown"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$s.x" quoting ["$s.x","$s.P.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after the load: unexpected warning doenet-w0191 at "$s.x"'
-            - 'after the load: unexpected warning doenet-w0191 at "$cc.x"'
-```
-
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with

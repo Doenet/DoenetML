@@ -3103,7 +3103,7 @@ expectedFailures:
 
 ```yaml case
 name: in an iteration that holds a list, or whose case or pick does, an index after the iteration's is the list's, and a property after the iteration names nothing
-principle: CHOICES-1.8
+principle: [LISTS-2.4, CHOICES-1.8]
 doenetML: |
     <setup><repeat name="a" for="1 2" valueName="v"><conditionalContent><case condition="true"><list type="point">(1,2) (3,4)</list></case><else><list type="point">(5,6)</list></else></conditionalContent></repeat>
     <repeat name="b" for="1 2" valueName="v"><conditionalContent><case condition="true"><point>(1,2)</point></case></conditionalContent></repeat>
@@ -3179,28 +3179,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$g2.P"'
             - 'after the load: unexpected error cells-unknown-prop at "$g3.P"'
             - 'after the load: unexpected error cells-path-too-deep at "$g3.P.x"'
-```
-
-```yaml case
-name: a reference with an index or a property into a tag in error is a blank and reports nothing more
-principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
-doenetML: |
-    <setup><p name="a">x</p><text name="t">a</text></setup><select name="s" extend="$a"/><foo name="f"/><point name="P" extend="$t"/>
-    <p name="p">[$s[1].value] [$s[1]] [$f[1]] [$P[1]]</p>
-expect:
-    showsOf: [{ name: p, shows: "[＿] [＿] [＿] [＿]" }]
-    diagnostics:
-        - { level: error, marks: <select name="s" extend="$a"/> }
-        - { level: error, marks: <foo name="f"/> }
-        - { level: error, marks: <point name="P" extend="$t"/> }
-expectedFailures:
-    cells:
-        ref: "#5138"
-        reason: "an index after the select in error is a second error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-not-indexable at "$s[1].value"'
-            - 'after the load: unexpected error cells-not-indexable at "$s[1]"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -4900,6 +4878,31 @@ expectedFailures:
             - 'after step 8 (load): no error at "$g[1]"'
             - 'after step 8 (load): unexpected warning doenet-w0104 at "$g[1]"'
 ```
+
+```yaml case
+name: a property after a one-pick select, an option of which holds several, is an error in every variant that says to name the one meant
+principle: DIAGNOSTICS-2.3
+variants: [1, 2]
+doenetML: |
+    <setup><select name="s"><option><point>(1,2)</point><point>(3,4)</point></option><option><point>(5,6)</point></option></select></setup>
+    <p name="p">[$s.x]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }]
+    diagnostics: [{ level: error, marks: $s.x, quotes: [$s.x, "$s.P.x"] }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and the value or a blank with no box"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'after the load (variant 1): no error at "$s.x" quoting ["$s.x","$s.P.x"]'
+            - 'after the load (variant 1): unexpected warning doenet-w0191 at "$s.x"'
+            - 'after the load (variant 2): p shows'
+            - 'after the load (variant 2): no error at "$s.x" quoting ["$s.x","$s.P.x"]'
+            - 'after the load (variant 2): unexpected warning doenet-w0191 at "$s.x"'
+            - 'after the load (variant 2): unexpected info doenet-w0193 at "$s.x"'
+```
+
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
 
 **Rule.** The items of a `<list>`, a `<sort>` and a `<shuffle>` (and of every tag that computes
