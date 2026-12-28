@@ -747,6 +747,23 @@ impl Error {
                 ("componentType", tag.clone()),
                 ("part", part.clone()),
             ]),
+            Error::ExtendPresentationNotTaken {
+                referent,
+                tag,
+                children,
+            } => Vec::from([
+                ("componentType", tag.clone()),
+                ("kind", "presentation".to_string()),
+                ("source", referent.clone()),
+                (
+                    "children",
+                    (children.split(", "))
+                        .map(|c| format!("`{c}`"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                ),
+                ("childCount", children.split(", ").count().to_string()),
+            ]),
             Error::ExtendAttributeChangesContent {
                 attribute,
                 referent,
@@ -922,7 +939,9 @@ impl Error {
             // extend-attribute-changes-content
             ExtendAttributeChangesContent { .. } => "doenet-e0056",
             // extend-children-change-content
-            ExtendChildrenChangeContent { .. } => "doenet-e0057",
+            ExtendChildrenChangeContent { .. } | ExtendPresentationNotTaken { .. } => {
+                "doenet-e0057"
+            }
             // module-attribute-refers-to-itself
             ModuleAttributeReadsItself { .. } => "doenet-e0055",
             // reference-names-several

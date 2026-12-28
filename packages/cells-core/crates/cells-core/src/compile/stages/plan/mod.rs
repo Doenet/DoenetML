@@ -1444,6 +1444,7 @@ impl<'a> Planning<'a> {
             "intersection",
             "lorem",
             "samplePrimeNumbers",
+            "sampleMultivariateRandomNumber",
             "sampleRandomNumbers",
             "selectFromSequence",
             "selectPrimeNumbers",
@@ -1499,7 +1500,11 @@ impl<'a> Planning<'a> {
                 let mut all = ty.def().attributes.iter();
                 all.any(|x| crate::dast::same_attr(x.name, n))
             };
-            if (declares(ty) || of_tag.is_some_and(declares)) && !among(LOOKS, n) {
+            // A sampler's `variantDeterminesSeed` decides its draws too,
+            // read as written (#4985).
+            let read_as_written = crate::components::read_as_written(d.str(row.node), n);
+            if (declares(ty) || of_tag.is_some_and(declares) || read_as_written) && !among(LOOKS, n)
+            {
                 return Err(Error::ExtendAttributeChangesContent {
                     attribute: n.to_string(),
                     referent: format!("${}", d.macro_written(m)),
@@ -1526,11 +1531,51 @@ impl<'a> Planning<'a> {
         if row.cloned || matches!(self.ar.refs[p.index()].steps[..], [Step::Nothing]) {
             return Ok(());
         }
+        let d = self.rd.dast;
+        // A `<label>`, a `<shortDescription>` or a `<description>` its tag
+        // takes none of, and nothing else: an error, so it is removed
+        // (#5037). One beside other content is that content's error.
+        let presentation = |k: NodeId| {
+            d.kind(k) == crate::dast::NodeKind::Element
+                && matches!(d.str(k), "label" | "shortDescription" | "description")
+        };
+        let taken = |tag: &str| match tag {
+            "description" => ty.def().needs.is_some(),
+            tag => ty.takes_child(tag),
+        };
+        let kids = d.children(row.node);
+        let mut not_taken: Vec<&str> = Vec::new();
+        let only_presentation = kids.iter().all(|&k| match d.kind(k) {
+            crate::dast::NodeKind::Text => d.str(k).trim().is_empty(),
+            crate::dast::NodeKind::Other => true,
+            _ if presentation(k) => {
+                if !taken(d.str(k)) && !not_taken.contains(&d.str(k)) {
+                    not_taken.push(d.str(k));
+                }
+                true
+            }
+            _ => false,
+        });
+        // A list reads what it can as its entries (a list of texts, a
+        // label), and refuses the rest itself (LISTS-1.4).
+        let a_list = ty.def().children.kind == crate::components::ChildrenKind::List
+            || crate::components::ComponentType::from_tag(d.str(row.node))
+                .is_some_and(|w| w.def().children.kind == crate::components::ChildrenKind::List);
+        if only_presentation && !not_taken.is_empty() && !a_list {
+            return Err(Error::ExtendPresentationNotTaken {
+                referent: format!("${}", self.ar.ref_display(d, p)),
+                tag: d.str(row.node).to_string(),
+                children: not_taken
+                    .iter()
+                    .map(|c| format!("<{c}>"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            });
+        }
         // A list written as its entries takes more in its extend, after
         // the source's (REFERENCES-1.9); one made from its attributes (a
         // `<sequence>`) does not.
         let kind = ty.def().children.kind;
-        let d = self.rd.dast;
         let written_list = crate::components::ComponentType::from_tag(d.str(row.node))
             .is_some_and(|w| w.def().children.kind == ChildrenKind::List);
         // A sort or a shuffle makes its items itself: an extend is the same
@@ -1564,12 +1609,25 @@ impl<'a> Planning<'a> {
         if !ty.reads_no_text() && !makes_value {
             return Ok(());
         }
+        let value_content =
+            !written_list && matches!(kind, ChildrenKind::Math | ChildrenKind::Value);
+        // One a group of its children takes (a point's `<constrainToGrid>`)
+        // is no content: an element no group takes is (ADR 0113).
+        let group_takes = |tag: &str| {
+            (ty.def().children.groups.iter())
+                .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+        };
         // Text and references: an element child (a `<label>`) is read
         // beside the value, not as it.
         let written = d.children(row.node).iter().any(|&k| match d.kind(k) {
             crate::dast::NodeKind::Text => !d.str(k).trim().is_empty(),
             crate::dast::NodeKind::Macro => true,
-            crate::dast::NodeKind::Element => orders && !self.rd.is_presentation_child(k),
+            // An element in a value made from its content (`<math>2</math>`
+            // in a `<math>`) is content too (#4918).
+            crate::dast::NodeKind::Element => {
+                (orders || value_content && !group_takes(d.str(k)))
+                    && !self.rd.is_presentation_child(k)
+            }
             crate::dast::NodeKind::Other => false,
         });
         if !written {

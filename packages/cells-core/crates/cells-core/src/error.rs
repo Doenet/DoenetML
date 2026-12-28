@@ -122,6 +122,20 @@ pub enum Error {
         /// The extend's tag.
         tag: String,
     },
+    /// An `extend` writes only a `<label>`, a `<shortDescription>` or a
+    /// `<description>` that its tag takes no such child for: it can't be
+    /// given one, so it is removed (REFERENCES-1.9, #5037).
+    #[error(
+        "this extend of '{referent}' writes {children}, which a <{tag}> takes none of; remove it"
+    )]
+    ExtendPresentationNotTaken {
+        /// The referent, as written.
+        referent: String,
+        /// The extend's tag.
+        tag: String,
+        /// The tags written, as `<label>, <description>`.
+        children: String,
+    },
     /// A `<module>`, or a copy of one, writes an attribute that is neither
     /// one of its own nor one its `<moduleAttributes>` declares
     /// (DIAGNOSTICS-2.8, ADR 0117).

@@ -3429,13 +3429,6 @@ doenetML: |
 expect:
     shows: "1.5 1.5 2 1.5 1.5 1.5 [⟦⟧]"
     diagnostics: [{ level: error, marks: '<math extend="$m"><math>2</math></math>' }]
-expectedFailures:
-    cells:
-        ref: "#4918"
-        reason: "no error, and the extend shows the 2"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<math extend=\"$m\"><math>2</math></math>"'
 ```
 
 ```yaml case
@@ -3747,17 +3740,6 @@ expect:
         - { level: error, marks: '<sampleMultivariateRandomNumber extend="$sm" numInCategories="1 1"/>', quotes: [numInCategories, "$sm"], code: doenet-e0056 }
         - { level: error, marks: '<sampleMultivariateRandomNumber extend="$sm" numDraws="2"/>', quotes: [numDraws, "$sm"], code: doenet-e0056 }
         - { level: error, marks: '<sampleMultivariateRandomNumber extend="$sm" type="hypergeometric"/>', quotes: [type, "$sm"], code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#4985"
-        reason: "an attribute that decides the content is applied, with no error"
-        fails:
-            - 'after the load: psr shows'
-            - 'after the load: psm shows'
-            - 'after the load: no error at "<sampleRandomNumbers extend=\"$sr\" variantDeterminesSeed=\"true\"/>"'
-            - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" numInCategories=\"1 1\"/>"'
-            - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" numDraws=\"2\"/>"'
-            - 'after the load: no error at "<sampleMultivariateRandomNumber extend=\"$sm\" type=\"hypergeometric\"/>"'
 ```
 
 ```yaml case
@@ -4062,29 +4044,6 @@ expect: &a
         - { level: error, marks: '<number extend="$n"><label>L</label><description>D</description></number>', quotes: [$n, <label>, <description>] }
 steps:
     - { do: reload, expect: *a }
-expectedFailures:
-    cells:
-        ref: "#5037"
-        reason: "no error, and each extend shows its source, the label of a text and of an <m> in it too"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: no error at "<number name=\"x1\" extend=\"$n\"><label>L</label></number>" quoting ["$n","<label>"]'
-            - 'after the load: no error at "<text extend=\"$t\"> <label>L</label> </text>" quoting ["$t","<label>"]'
-            - 'after the load: no error at "<math extend=\"$m\"><shortDescription>S</shortDescription></math>" quoting ["$m","<shortDescription>"]'
-            - 'after the load: no error at "<m extend=\"$e\"><label>L</label></m>" quoting ["$e","<label>"]'
-            - 'after the load: no error at "<boolean extend=\"$b\"><label>L</label></boolean>" quoting ["$b","<label>"]'
-            - 'after the load: no error at "<point extend=\"$P\"><shortDescription>S</shortDescription></point>" quoting ["$P","<shortDescription>"]'
-            - 'after the load: no error at "<number extend=\"$n\"><label>L</label><description>D</description></number>" quoting ["$n","<label>","<description>"]'
-            - 'after step 1 (reload): p shows'
-            - 'after step 1 (reload): q shows'
-            - 'after step 1 (reload): no error at "<number name=\"x1\" extend=\"$n\"><label>L</label></number>" quoting ["$n","<label>"]'
-            - 'after step 1 (reload): no error at "<text extend=\"$t\"> <label>L</label> </text>" quoting ["$t","<label>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$m\"><shortDescription>S</shortDescription></math>" quoting ["$m","<shortDescription>"]'
-            - 'after step 1 (reload): no error at "<m extend=\"$e\"><label>L</label></m>" quoting ["$e","<label>"]'
-            - 'after step 1 (reload): no error at "<boolean extend=\"$b\"><label>L</label></boolean>" quoting ["$b","<label>"]'
-            - 'after step 1 (reload): no error at "<point extend=\"$P\"><shortDescription>S</shortDescription></point>" quoting ["$P","<shortDescription>"]'
-            - 'after step 1 (reload): no error at "<number extend=\"$n\"><label>L</label><description>D</description></number>" quoting ["$n","<label>","<description>"]'
 ```
 
 ```yaml case
@@ -4153,14 +4112,6 @@ expect:
         - { level: error, marks: '<number extend="$n"><label>L</label></number>', quotes: [$n, <label>] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] ⟦⟧", diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#5037"
-        reason: "no error, and the extend shows its source"
-        fails:
-            - 'after the load: no error at "<number extend=\"$n\"><label>L</label></number>" quoting ["$n","<label>"]'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "<number extend=\"$n\"><label>L</label></number>" quoting ["$n","<label>"]'
 ```
 
 ```yaml case
