@@ -3203,7 +3203,9 @@ of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` 
 away), #2699 (a property reference leading back to a list is found only as the document runs),
 #3233 (`xmin="$m4.xmin"` on a copy of a module stops the document), #4623 (the JavaScript
 core: `$l.numItems` written in `l` is a cycle), #5075 (the JavaScript core: a section's number or title
-read by what makes no section is a cycle, where a reference to that is written before the section).
+read by what makes no section is a cycle, where a reference to what reads it is at the top level before
+the section; so are a section's title in a condition inside it, and a section's number as the text of a
+paragraph whose `hide` reads that text).
 
 **Cases.**
 

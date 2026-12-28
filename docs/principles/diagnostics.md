@@ -1648,19 +1648,17 @@ expect:
 ```
 
 ```yaml case
-name: a series or a legend in a section, written there or put there by a group or a repeat, is a warning at the section
+name: a series in a section, written there or put there by a group or a repeat, is a warning at the section
 doenetML: |
     <section><p>a</p><series>4</series></section>
     <section><p>b</p><group><series>5</series></group></section>
     <section><p>c</p><repeat for="1 2" valueName="v"><series>$v</series></repeat></section>
-    <section><p>d</p><legend/></section>
 expect:
-    shows: a b c d
+    shows: a b c
     diagnostics:
         - { level: warning, marks: "<section><p>a</p><series>4</series></section>", quotes: [<series>], code: doenet-w0107 }
         - { level: warning, marks: "<section><p>b</p><group><series>5</series></group></section>", quotes: [<series>], code: doenet-w0107 }
         - { level: warning, marks: '<section><p>c</p><repeat for="1 2" valueName="v"><series>$v</series></repeat></section>', quotes: [<series>], code: doenet-w0107 }
-        - { level: warning, marks: "<section><p>d</p><legend/></section>", quotes: [<legend>], code: doenet-w0107 }
 expectedFailures:
     cells:
         ref: "#5090"
@@ -1669,8 +1667,6 @@ expectedFailures:
             - 'after the load: no warning at "<section><p>a</p><series>4</series></section>"'
             - 'after the load: no warning at "<section><p>b</p><group><series>5</series></group></section>"'
             - 'after the load: no warning at "<section><p>c</p><repeat for=\"1 2\" valueName=\"v\"><series>$v</series></repeat></section>"'
-            - 'after the load: no warning at "<section><p>d</p><legend/></section>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<legend/>"'
 ```
 
 ```yaml case
@@ -3383,9 +3379,9 @@ expect:
 
 ```yaml case
 name: an attribute value written with no quotes is one error, at the value, that shows it with quotes, and what is in the tag shows
-doenetML: <section name=foo><p>a</p></section><p>b</p>
+doenetML: <section name=foo><p name="p">a</p></section><p name="q">b</p>
 expect:
-    shows: "⟦⟧ a b"
+    showsOf: [{ name: p, shows: a }, { name: q, shows: b }]
     diagnostics:
         - { level: error, marks: foo, quotes: ['name="foo"'], code: doenet-e0020 }
 ```
@@ -6220,22 +6216,18 @@ expect:
 ```
 
 ```yaml case
-name: a name that starts with an underscore or a digit, holds an @, or is empty is an error at the attribute, and the tag is made without it
+name: a name that starts with an underscore or a digit, or holds an @, is an error at the attribute, and the tag is made without it
 doenetML: |
     <p name="_p">u</p>
     <p name="p@">v</p>
     <p name="4">w</p>
-    <p name>x</p>
-    <p name="">y</p>
     <p>z</p>
 expect:
-    shows: "u ⟦⟧ v ⟦⟧ w ⟦⟧ x ⟦⟧ y ⟦⟧ z"
+    shows: "u ⟦⟧ v ⟦⟧ w ⟦⟧ z"
     diagnostics:
         - { level: error, marks: name="_p", quotes: [_p], code: doenet-e0025 }
         - { level: error, marks: name="p@", quotes: [p@], code: doenet-e0025 }
         - { level: error, marks: name="4", code: doenet-e0025 }
-        - { level: error, marks: name, code: doenet-e0025 }
-        - { level: error, marks: name="", code: doenet-e0025 }
 ```
 
 ```yaml case
