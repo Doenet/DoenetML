@@ -1395,3 +1395,22 @@ fn the_nearest_name_a_branch_lacks_is_reported() {
     assert_eq!(no_prop[0].0, "doenet-e0106");
     assert_eq!(codes(nested, nested, "$h.x.z"), []);
 }
+
+/// An index that is text and not math (`$l[)]`) is no expression: the
+/// document loads, and the reference has its error, or, naming something,
+/// the index is refused where it is read (#5082).
+#[test]
+fn an_index_that_is_not_math_does_not_stop_the_document() {
+    for (src, code) in [
+        (r#"<p>[$(f[)])]</p><p name="p">c</p>"#, "doenet-e0104"),
+        (
+            r#"<group><math name="F">x</math><math name="F">x^2</math></group><p>[$(F[)])]</p>"#,
+            "doenet-e0105",
+        ),
+        (r#"<math name="g">1</math><p>[$(g[)])]</p>"#, "doenet-w0163"),
+    ] {
+        let doc = load(src).unwrap_or_else(|e| panic!("{src}: {e}"));
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, [code], "{src}");
+    }
+}

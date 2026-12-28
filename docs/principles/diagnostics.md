@@ -3952,12 +3952,6 @@ expect:
     diagnostics:
         - { level: error, marks: "$(f[)])", code: doenet-e0104 }
         - { level: error, marks: "$(F[)])", code: doenet-e0105 }
-expectedFailures:
-    cells:
-        ref: "#5082"
-        reason: "the document doesn't load"
-        fails:
-            - 'does not load: Error: cannot parse math '')'': Invalid location of '')'''
 ```
 
 ```yaml case

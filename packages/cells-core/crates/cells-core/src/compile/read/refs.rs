@@ -7688,6 +7688,11 @@ pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
         && text
             .chars()
             .any(|c| matches!(c, '(' | ')' | '*' | '/' | '^'))
+        // Text alone that isn't math (`$l[)]`) is no expression: the index
+        // is refused where it is read, not a number that fails to load
+        // (#5082).
+        && (nodes.iter().any(|&n| d.kind(n) != NodeKind::Text)
+            || crate::compile::ir::lower::engine_parse(&text).is_ok())
         // A part of a whole beside a reference (`$i+0.5`).
         || text.contains('.') && nodes.iter().any(|&n| d.kind(n) == NodeKind::Macro)
         // An entry (`$r[$l[2]]`) may hold a math, whose number the index is.
