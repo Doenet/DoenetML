@@ -121,7 +121,7 @@ interface PointElement {
         labelPosition: LabelPosition;
         layer: number;
     };
-    writableProperties: Record<string, WritableProperty>;
+    editableProperties: Record<string, EditableProperty>;
     children: Child[];
 }
 ```
@@ -150,7 +150,7 @@ properties repeated per contract:
 - **Styles are referenced, not repeated** (Decision 10).
 - **What may move is what may be written.** `draggable`, `movable`,
   `verticesDraggable`, `endpointsDraggable` and the like leave the
-  properties: ADR 0120 amendment A8's `writableProperties` says what a
+  properties: ADR 0120 amendment A8's `editableProperties` says what a
   consumer may write, whole and by item.
 - **Placement in a graph.** A value or label placed in a graph has
   `anchor: number[]` and `positionFromAnchor`, one shape for every type
@@ -162,7 +162,7 @@ properties repeated per contract:
 ### 7. Requests use the vocabulary's names
 
 A property a consumer may write is named as the element's property, and
-`writableProperties` names those (ADR 0120 amendment, A8). The core maps a
+`editableProperties` names those (ADR 0120 amendment, A8). The core maps a
 request onto the component's own public properties. So a renderer speaks
 one vocabulary for what it reads and what it writes; the author's
 property names are for hosts and graders (`readProperties`,
@@ -170,14 +170,14 @@ property names are for hosts and graders (`readProperties`,
 
 Decided by the maintainer, 2026-12-28:
 
-1. **Which properties may be written is checked in the core, not typed
+1. **Which properties are editable is checked in the core, not typed
    per type.** Whether a property may be written now is the core's answer
    (the document's wiring, the author's `draggable`, `fixed` and the like,
    the read-only flag), so a type that names the properties its type may
    ever write would sit beside a run-time answer that decides everything.
-   `writableProperties` stays keyed by property name. What is checked is
+   `editableProperties` stays keyed by property name. What is checked is
    that the core never offers a property a renderer cannot name: every key
-   of an element's `writableProperties` is a property of the element's
+   of an element's `editableProperties` is a property of the element's
    type (Migration, step 5).
 2. **Typed request values are decided with the input and graph families.**
    A request's `value` is `unknown` today, in the encoding
@@ -187,7 +187,7 @@ Decided by the maintainer, 2026-12-28:
    `coordinates`) would catch that when the renderer is built, and falls
    out of the same structs. Whether to type requests so, and how, is
    settled when the input and graph families are written (Migration, step
-   2), where the writable properties are.
+   2), where the editable properties are.
 
 ### 8. A renderer and its core are the same release, so every type is known
 
@@ -613,7 +613,7 @@ working.
    or recorded.
 5. **The inventory as a check.** The inventory's run becomes a test: every
    element the corpus sends is of a vocabulary type and matches its
-   struct, and every key of its `writableProperties` is a property of its
+   struct, and every key of its `editableProperties` is a property of its
    type (Decision 7).
 
 ## Open questions

@@ -11,7 +11,8 @@ and, for what an element is, ADR 0146
 > 2026-12-28, which is accepted and not implemented yet. Until it is,
 > the code uses the old names; the amendment's table maps one to the
 > other (`getFlatDast` for `getTree`, `diff` for `changes`,
-> `changedState` for `properties`, `htmlId` for `anchor`, and so on).
+> `changedState` for `properties`, `htmlId` for `anchor`, `writable` for
+> `editableProperties`, `PropChange` for `PropertyRequest`, and so on).
 > What an element is follows ADR 0146, also accepted and not implemented:
 > today an element's `type` is mostly the author's tag and its properties
 > are an untyped map, and the vocabulary replaces them family by family.
@@ -80,7 +81,7 @@ Every call that changes the document returns a `CallResult`.
 | `score` | the host | The document's credit, when it changed. |
 | `answers` | the host | Each answer whose credit or submissions changed, and what it submitted. |
 | `diagnostics` | the host | The whole list, when it changed. |
-| `refusedChanges` | the host | The requests the document refused, and why. |
+| `refusedRequests` | the host | The requests the document refused, and why. |
 | `unresolvedExternals` | the host | After a load: the external references to fetch. |
 
 The core produces no events. If you want xAPI-style statements
@@ -125,7 +126,7 @@ interface PointElement {
         labelPosition: LabelPosition;
         layer: number;
     };
-    writableProperties: Record<string, WritableProperty>;
+    editableProperties: Record<string, EditableProperty>;
     children: Child[];
 }
 
@@ -269,7 +270,7 @@ type ElementChange =
     | {
           properties?: Record<string, unknown>; // only those that changed: some of its type's properties
           children?: Child[]; // the whole new list
-          writableProperties?: Record<string, WritableProperty>; // the whole new set
+          editableProperties?: Record<string, EditableProperty>; // the whole new set
       };
 ```
 
@@ -297,8 +298,8 @@ function apply(
             if (change.properties) {
                 next.properties = { ...old.properties, ...change.properties };
             }
-            if (change.writableProperties) {
-                next.writableProperties = change.writableProperties;
+            if (change.editableProperties) {
+                next.editableProperties = change.editableProperties;
             }
         }
         elements.set(id, next);
@@ -346,7 +347,7 @@ A consumer changes values by asking for them. `request` takes a list of
 changes and carries them out together, in one call:
 
 ```ts
-interface PropertyChange {
+interface PropertyRequest {
     component: ComponentIdx;
     property: string;
     index?: number; // one item of a list property, from 1
@@ -358,11 +359,11 @@ doc.request([{ component: inputId, property: "value", value: 3 }]);
 
 The property names are the element's: you request the property you
 read (a point's `coordinates`, an input's `value`), in the vocabulary of
-its type. An element's `writableProperties` say what you may request
+its type. An element's `editableProperties` say what you may request
 now, by property name:
 
 ```ts
-interface WritableProperty {
+interface EditableProperty {
     whole: boolean; // may the whole value be written
     items?: number[]; // list properties only: the items that may be written alone
 }
@@ -379,7 +380,7 @@ holds: on a `<mathInput>`'s `value` it is typed and entered, as Enter
 enters it.
 
 A request the core will not carry out is not an error: it is in the
-result's `refusedChanges`, with a reason (`notWritable`, `fixed`,
+result's `refusedRequests`, with a reason (`notEditable`, `fixed`,
 `fixLocation`, `readOnly`, `invalidValue`). The tree then shows where
 the value actually landed: a point dragged against a constraint is sent
 where the constraint put it.

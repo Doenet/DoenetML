@@ -8,7 +8,7 @@ JavaScript core is left on its current paths until it is retired (Decision
 repository's only ADR folder.
 
 Amended 2026-12-28 (accepted for implementation): the tree a consumer holds and the names of
-what a call returns, from the consumer's side (see the amendment at the
+what a call returns and what a consumer requests, from the consumer's side (see the amendment at the
 end).
 
 ## Context
@@ -1166,7 +1166,7 @@ None remain open.
 ## Amendment: the tree a consumer holds, named from the consumer's side (2026-12-28)
 
 Status: accepted 2026-12-28 for implementation, with the maintainer's
-decisions on its questions (A6–A13). Nothing is implemented yet. It changes the
+decisions on its questions (A6–A14). Nothing is implemented yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.
@@ -1232,9 +1232,10 @@ any element's do.
 #### A3. "Property", never "prop"
 
 No public name or field of the API abbreviates "property":
-`PropChange` is `PropertyChange`, its `prop` and `RefusedChange.prop`
-are `property`, an element's `props` are its `properties`, and
-`WritableProp` is `WritableProperty` (reshaped by A8). Internal Rust
+`PropChange` is `PropertyRequest` (A14), its `prop` and the refused
+request's `prop` are `property`, an element's `props` are its
+`properties`, and `WritableProp` is `EditableProperty` (reshaped by A8,
+named by A14). Internal Rust
 names may keep `prop`.
 
 #### A4. Names from the consumer's side
@@ -1250,7 +1251,7 @@ type Element =
           type: string; // the renderer to use: "point", "p", "span", ...
           anchor?: string; // A6
           properties: Record<string, unknown>;
-          writableProperties: Record<string, WritableProperty>; // A8
+          editableProperties: Record<string, EditableProperty>; // A8
           children: Child[];
       }
     | {
@@ -1262,7 +1263,7 @@ type Element =
           children: Child[];
       };
 
-interface WritableProperty {
+interface EditableProperty {
     whole: boolean; // may the whole value be written
     items?: number[]; // list properties only: the items that may be written alone, from 1
 }
@@ -1276,7 +1277,7 @@ type ElementChange =
     | {
           properties?: Record<string, unknown>; // only those that changed
           children?: Child[]; // the whole new list
-          writableProperties?: Record<string, WritableProperty>; // the whole new set
+          editableProperties?: Record<string, EditableProperty>; // the whole new set
       };
 ```
 
@@ -1297,17 +1298,18 @@ The renames:
 | `htmlId` | `anchor` (A6) |
 | `AnswerChange.rootName` | `key` (A12) |
 | `node` | removed; the reads `sourcePosition` and `elementAt` (A7) |
-| `writable: WritableProp[]` | `writableProperties: Record<string, WritableProperty>` (A8) |
+| `writable: WritableProp[]` | `editableProperties: Record<string, EditableProperty>` (A8, A14) |
 | `ErrorData.diagnostic` | removed |
 | `FlatDastDiff`, `CallResult.diff` | `TreeChanges`, `CallResult.changes` |
 | `FlatDastElementUpdate` | `ElementChange` |
 | `newFlatDastElement` | `element` |
-| `newChildren`, `changedState`, `writable` (of a change) | `children`, `properties`, `writableProperties` |
+| `newChildren`, `changedState`, `writable` (of a change) | `children`, `properties`, `editableProperties` |
 | `getFlatDast()` | `getTree()` |
 | `ReferenceShown.flatDast` | `ReferenceShown.tree` |
-| `PropChange { prop }` | `PropertyChange { property }` |
-| `RefusedChange.prop` | `RefusedChange.property` |
+| `PropChange { prop }` | `PropertyRequest { property }` (A14) |
+| `RefusedRequest { prop }`, `CallResult.refusedRequests` | `RefusedRequest { property }`, `CallResult.refusedRequests` (A14) |
 | `CallResult.stateChanged` | `CallResult.savedStateChanged` |
+| `notWritable` (a refusal's reason) | `notEditable` (A14) |
 
 `savedStateChanged` keeps the word "state" because it names what
 `saveState()` returns, a concept of the API.
@@ -1380,13 +1382,13 @@ separately: whole (a polygon dragged, by `draggable`) and one item alone
 only (`verticesDraggable="false"`), items only (`draggable="false"`),
 and all items but one that a constraint or `fixed` holds. So both facts
 stay. What changes is that neither is a default the consumer must know:
-an element's writable properties are keyed by name, and each states
+an element's editable properties are keyed by name, and each states
 both:
 
 ```ts
-writableProperties: Record<string, WritableProperty>;
+editableProperties: Record<string, EditableProperty>;
 
-interface WritableProperty {
+interface EditableProperty {
     whole: boolean; // may the whole value be written
     items?: number[]; // list properties only: the items that may be written alone
 }
@@ -1490,7 +1492,7 @@ with the other types:
 ```ts
 type Call =
     | { load: LoadInput }
-    | { request: PropertyChange[] }
+    | { request: PropertyRequest[] }
     | { submit: ComponentIdx | null }
     | { trigger: ComponentIdx }
     | { revealSolution: ComponentIdx }
@@ -1514,6 +1516,31 @@ replay tools, and what a host keeps and for how long. A11–A13 are what
 those need from the API: with them, a document's history is its load
 input and its calls, in order, with the release.
 
+#### A14. What a reader may change is editable; what a consumer asks is a request
+
+Decided by the maintainer, 2026-12-28. Two names read from the core's side,
+not the consumer's:
+
+- **"Writable"** says whether the core can write a value. A renderer's
+  question is what the reader may change on this element now, and the
+  API's verb is `request`; a property offered may still be refused or
+  moved by a constraint, so "writable" also promises more than it gives.
+  An element's `writableProperties` are its **`editableProperties`**, and
+  `WritableProperty` is **`EditableProperty`**: what a reader may edit,
+  by typing, choosing or dragging. It is the opposite of the author's
+  `fixed`.
+- **"Changes"** meant two things: what the core changed in the tree
+  (`CallResult.changes`, `TreeChanges`, `ElementChange`) and what a
+  consumer asked for (`PropertyChange`, `refusedChanges`). The asking side
+  takes its verb's name: `PropertyChange` is **`PropertyRequest`**,
+  `refusedChanges` is **`refusedRequests`**, and `RefusedChange` is
+  **`RefusedRequest`**. "Changes" then always means what the core sends,
+  and "requests" what a consumer asks.
+
+`notWritable`, a refusal's reason, is **`notEditable`**. The internal Rust
+names (`is_writable_prop`, `is_interactive`) may stay. Both renames are
+mechanical and land with step 1.
+
 ### Migration
 
 1. **Rename (mechanical).** Change the types in
@@ -1521,7 +1548,7 @@ input and its calls, in order, with the release.
    in one PR, since the TypeScript is generated: the view
    (`crates/cells-core/src/view`), the wasm binding, the API's TypeScript
    layer (`packages/doenetml-core/src/cells/document.ts`, which adds
-   `writableProperties` and error positions), the cells `HeadlessCore`
+   `editableProperties` and error positions), the cells `HeadlessCore`
    adapter (`packages/doenetml-worker/src/cells/headless.ts`), the cells
    worker and its events, and the prototype. Two complications:
    - The prototype types its renderers with the old Rust core's flat DAST
@@ -1540,7 +1567,7 @@ input and its calls, in order, with the release.
    case's element whole.
 3. **The decisions.** `anchor` (A6); `sourcePosition` and `elementAt` in place of `node`, with
    the prototype's source navigation moved onto them (A7); the keyed,
-   explicit `writableProperties` (A8, in `document.ts`'s `_writable`); and
+   explicit `editableProperties` (A8, in `document.ts`'s `_writable`); and
    the whole element when a property set changes (A9, in `View::diff`).
    Each is a PR of its own, after step 1.
 4. **Inputs, keys and calls.** The seed and the anchor salt as load
