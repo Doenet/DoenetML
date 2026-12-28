@@ -908,6 +908,8 @@ impl RequestEngine<'_> {
             && let Some(n) = self.tuple_of(s)
         {
             let coords = self.program.operands_at(start, n);
+            // Arithmetic on tuples as the tuple it gives (#4857).
+            let h = self.sym.engine.tuple_arithmetic(h, n).unwrap_or(h);
             return self.sym.engine.entry(h, n as f64 + 1.0).is_none()
                 && coords.iter().enumerate().all(|(k, &c)| {
                     (self.sym.engine.entry(h, k as f64 + 1.0))
@@ -1071,6 +1073,7 @@ impl RequestEngine<'_> {
                 };
             }
         }
+        let mut first = true;
         for (kind, k, h) in held.into_iter().rev() {
             let none = match kind {
                 SymKind::EntryInside { coordinate } => {
@@ -1079,6 +1082,12 @@ impl RequestEngine<'_> {
                 SymKind::CoordEntry => !engine.is_coordinates(h),
                 _ => false,
             };
+            // Arithmetic on tuples written to an entry that is a tuple
+            // is the tuple it gives (#4857).
+            if first && let Some(was) = engine.entry(h, k) {
+                d = engine.tuple_arithmetic_like(d, was);
+            }
+            first = false;
             d = match kind {
                 _ if none => return None,
                 SymKind::ListItem => engine.with_list_item(h, k, d)?,
@@ -1788,6 +1797,14 @@ impl RequestEngine<'_> {
                     // value) refuses it all, so its input snaps back
                     // (ACTIONS-1.4, #4106).
                     let d = desired[0].expect("the first output is asked: checked above");
+                    // Arithmetic on tuples asks for the tuple it gives
+                    // (`2(3,4)` for a point, INTERACTION-1.6, #4857).
+                    let d = match list || d.is_nan() {
+                        true => d,
+                        false => (self.sym.engine)
+                            .tuple_arithmetic(Handle::from_value(d), n as usize)
+                            .map_or(d, |h| h.to_value()),
+                    };
                     let refused = match list {
                         true => !inputs.iter().all(|&c| self.entry_lands(c)),
                         false => !d.is_nan() && !self.entries_fit(ins.out, Handle::from_value(d)),
@@ -2080,6 +2097,12 @@ impl RequestEngine<'_> {
                         }
                         _ => {
                             let d = Handle::from_value(d);
+                            // Arithmetic on tuples asks for the tuple it
+                            // gives, for a point (#4857).
+                            let d = match bracket == crate::sym::Bracketed::LIST {
+                                true => d,
+                                false => engine.tuple_arithmetic(d, m).unwrap_or(d),
+                            };
                             (1..=m)
                                 .map(|k| engine.entry(d, k as f64))
                                 .collect::<Option<Vec<_>>>()

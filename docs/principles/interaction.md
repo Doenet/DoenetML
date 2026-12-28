@@ -3037,23 +3037,12 @@ steps:
               - { name: q, shows: "(1, 2), (4, 5), (5, 7) | (3, 3), (1, 2, 3)" }
 expectedFailures:
     cells:
-        ref: "#4098, #4857, #4850, #2989"
-        reason: "a reference to a point or a vector in a newValue is an error; arithmetic typed or in a newValue is refused, or left as written in a list; an input bound to an entry of the list, or to a point of one coordinate, takes nothing"
+        ref: "#4857, #2989"
+        reason: "a whole list of points in a graph keeps a sum of tuples as written; an input bound to a point of one coordinate takes nothing typed as a sum of tuples"
         fails:
-            - 'after step 6 (typeMath): p shows'
-            - 'after step 7 (typeMath): p shows'
-            - 'after step 8 (typeMath): p shows'
-            - 'after step 9 (typeMath): p shows'
-            - 'after step 9 (typeMath): q shows'
-            - 'after step 10 (typeMath): p shows'
-            - 'after step 10 (typeMath): q shows'
-            - 'after step 11 (click): p shows'
             - 'after step 11 (click): q shows'
-            - 'after step 12 (typeMath): p shows'
             - 'after step 12 (typeMath): q shows'
-            - 'after step 13 (typeMath): p shows'
             - 'after step 13 (typeMath): q shows'
-            - 'after step 14 (typeMath): p shows'
             - 'after step 14 (typeMath): q shows'
             - 'after step 15 (typeMath): p shows'
             - 'after step 15 (typeMath): q shows'
@@ -3099,25 +3088,16 @@ steps:
               - { name: p, shows: "(2, 2), (3, 4, 5) | (3, 3), (3, 4, 5)" }
 expectedFailures:
     cells:
-        ref: "#4857, #2989, #4850"
-        reason: "a sum or a multiple of tuples is refused, or a blank in a list input; a list of tags of different dimensions drops a third coordinate; an input bound to the tail takes nothing"
+        ref: "#2989, #4850"
+        reason: "a list of tags of different dimensions drops a third coordinate, and an input bound to it takes nothing; an input bound to the tail takes nothing"
         fails:
             - 'after the load: unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
-            - 'after step 1 (click): p shows'
             - 'after step 1 (click): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$vl[1]\" newValue=\"(1,1)+(2,2)\"/>"'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
-            - 'after step 2 (typeMath): p shows'
             - 'after step 2 (typeMath): t shows'
             - 'after step 2 (typeMath): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
-            - 'after step 2 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$vl[1]\" newValue=\"(1,1)+(2,2)\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
-            - 'after step 3 (typeMath): p shows'
             - 'after step 3 (typeMath): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
-            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$vl[1]\" newValue=\"(1,1)+(2,2)\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
-            - 'after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
+            - 'after step 4 (typeMath): p shows'
+            - 'after step 4 (typeMath): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
 ```
 
 ```yaml case
@@ -5142,21 +5122,19 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].head\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"uTwoZero\" target=\"$two[1].head\" newValue=\"(5,5,0)\"/>"'
     cells:
-        ref: "#4120, #4857"
-        reason: "no error at load at the actions; the sum of two tuples is refused"
+        ref: "#4120"
+        reason: "no error at load at an action on the head of a list's entry"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1].head\" newValue=\"(1,2,3)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].head\" newValue=\"(4,4,0)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u2\" target=\"$vl[2].head\" newValue=\"(1,1)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u3Three\" target=\"$vl[3].head\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 1 (click): v shows'
             - 'after step 1 (click): b shows'
             - 'after step 1 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].head\" newValue=\"(1,2,3)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].head\" newValue=\"(4,4,0)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].head\" newValue=\"(1,1)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].head\" newValue=\"(1,1,1)\"/>"'
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].head\\\" newValue=\\\"(1,1)+(2,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
 ```
 
 ```yaml case
