@@ -4582,7 +4582,7 @@ principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
 doenetML: |
     <mathInput name="a" prefill="$a.value"/><mathInput name="b" prefill="$b.latex"/><mathInput name="c" bindValueTo="$c"/>
     <textInput name="d" prefill="$d.text"/><textInput name="e" bindValueTo="$e"/>
-    <booleanInput name="f" prefill="$f"/><matrixInput name="g" bindValueTo="$g"/>
+    <booleanInput name="f" prefill="$f"/><booleanInput name="l" bindValueTo="$l"/><matrixInput name="g" bindValueTo="$g"/>
     <choiceInput name="h" bindValueTo="$h"><choice>a</choice><choice>b</choice></choiceInput>
     <slider name="i" initialValue="$i.value"/><slider name="j" bindValueTo="$j"/>
     <mathInput name="k" prefill="$x"/><math name="x">$k.value+1</math>
@@ -4596,6 +4596,7 @@ expect:
         - { level: error, marks: $d.text }
         - { level: error, marks: $e }
         - { level: error, marks: $f }
+        - { level: error, marks: $l }
         - { level: error, marks: $g }
         - { level: error, marks: $h }
         - { level: error, marks: $i.value }
@@ -4639,12 +4640,12 @@ expect: { shows: "1 2 3 5 6 13" }
 ```
 
 ```yaml case
-name: a math reading its own entry, a math and a text whose index reads them, a label in a label or an m that names it, and two maths in a setup, are an error at each reference; a reference to one of them reports nothing more
+name: a math reading its own entry, a math, a text and a boolean whose index reads them, a label in a label or an m that names it, and two maths in a setup, are an error at each reference; a reference to one of them reports nothing more
 principle: DIAGNOSTICS-2.4
 doenetML: |
     <math name="a">(1, $a[2])</math>
-    <setup><math name="t">(1,2)</math><list name="l">1 2 3</list></setup>
-    <math name="b">$t[$b]</math> <text name="c">$l[$c]</text>
+    <setup><math name="t">(1,2)</math><list name="l">1 2 3</list><list name="k" type="boolean">true false</list></setup>
+    <math name="b">$t[$b]</math> <text name="c">$l[$c]</text> <boolean name="h">$k[$h]</boolean>
     <label name="d"><label>$d</label></label> <m name="e"><label>$e</label></m>
     <setup><math name="f">$g</math><math name="g">$f</math></setup>
     <p name="p">[$f] [<math>$g</math>]</p>
@@ -4656,6 +4657,8 @@ expect:
         - { level: error, marks: $b }
         - { level: error, marks: "$l[$c]" }
         - { level: error, marks: $c }
+        - { level: error, marks: "$k[$h]" }
+        - { level: error, marks: $h }
         - { level: error, marks: $d }
         - { level: error, marks: $e }
         - { level: error, marks: $g }
@@ -4946,6 +4949,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a reference to a point inside a section or a paragraph in its own label, in a conditional not shown yet, is an error at load, and nothing more once it is shown
+principle: DIAGNOSTICS-1.1
+doenetML: |
+    <booleanInput name="b"/><conditionalContent condition="$b"><point name="P">(1,2)<label><section>$P</section></label></point><point name="Q">(1,2)<label><p>$Q</p></label></point></conditionalContent>
+    <p name="end">end</p>
+expect: &e
+    # Which error it is, and so where it is marked, is not specified: these are where today's is.
+    showsOf: [{ name: end, shows: end }]
+    diagnostics: [{ level: error, marks: $P }, { level: error, marks: $Q }]
+steps:
+    - { do: setBoolean, name: b, value: true, expect: *e }
+expectedFailures:
+    cells:
+        ref: "#3334"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "$P"'
+            - 'after the load: no error at "$Q"'
+            - 'after step 1 (setBoolean): no error at "$P"'
+            - 'after step 1 (setBoolean): no error at "$Q"'
+```
+
+```yaml case
 name: in a repeat's template, a name after an index that another component there has, or the repeat's value after it, is no cycle
 doenetML: |
     <p name="p"><repeat name="r" for="3 4" valueName="v"><math name="m">$v</math><math>$r[1].m</math></repeat></p>
@@ -4970,7 +4996,7 @@ expect:
 ```
 
 ```yaml case
-name: an index into a sort or a shuffle in what it orders is an error at the reference, with a blank there
+name: an index into a sort or a shuffle in what it orders is an error at the reference, and the rest renders
 principle: DIAGNOSTICS-2.5
 doenetML: |
     <p><sort name="s"><math>1</math><math>$s[1]</math></sort></p><p><shuffle name="t"><math>1</math><math>$t[1]</math></shuffle></p>
@@ -5282,13 +5308,14 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an index from a number the DoenetML fixes, to an entry that doesn't read the reference, is no cycle, though another entry does
+name: an index from a number the DoenetML fixes, to an entry that doesn't read the reference, is no cycle, though another entry does, or that entry reads the one after the reference
 doenetML: |
     <setup><number name="n">2</number><number name="k">1</number></setup>
     <p name="p"><list name="t" type="text"><text>$x</text> b</list> <text name="x">$t[$n]</text></p>
     <p name="q"><list name="b" type="boolean"><boolean>$y</boolean> true</list> <boolean name="y">$b[$n] and true</boolean></p>
     <p name="r"><list name="s" type="text">a <text>$s[$k]</text></list></p>
-expect: { showsOf: [{ name: p, shows: "b, b b" }, { name: q, shows: "true, true true" }, { name: r, shows: "a, a" }] }
+    <p name="u"><list name="c" type="number">$d[$k] 2</list> <list name="d" type="number"><number>$c[2]</number></list></p>
+expect: { showsOf: [{ name: p, shows: "b, b b" }, { name: q, shows: "true, true true" }, { name: r, shows: "a, a" }, { name: u, shows: "2, 2 2" }] }
 expectedFailures:
     cells:
         ref: "#5136"
