@@ -122,12 +122,12 @@ doenetML: |
 expect:
     shows: "1, 3, ＿ 1, 2, ＿ a, b, ＿ 1, 3, ＿ a, b, ＿ 3, 2, 1"
     diagnostics:
-        - { level: info, marks: "$l[$five]" }
-        - { level: info, marks: "$l[$five]" }
-        - { level: info, marks: "$l[$five]" }
-        - { level: info, marks: "$l[$five]" }
-        - { level: info, marks: "$l[$five]" }
-        - { level: info, marks: "$l[$five]" }
+        - { level: warning, marks: '$l[$five]' }
+        - { level: warning, marks: '$l[$five]' }
+        - { level: warning, marks: '$l[$five]' }
+        - { level: warning, marks: '$l[$five]' }
+        - { level: warning, marks: '$l[$five]' }
+        - { level: warning, marks: '$l[$five]' }
 expectedFailures:
     js:
         ref: "#1499"
@@ -135,8 +135,8 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$l[$five]"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "accepted divergence: no info, since only the value of $five decides that the index names nothing"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "$l[$five]"'
 ```
@@ -422,20 +422,12 @@ steps:
       value: "4"
       expect:
           shows: "[4] 1, 3, ＿"
-          diagnostics:
-              - { level: info, marks: "$l[$i]" }
 expectedFailures:
     js:
         ref: "#1499"
         reason: "an index past the end has no info"
         fails:
-            - 'after the load: no info at "$l[$i]"'
-            - 'after step 2 (typeMath): no info at "$l[$i]"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "accepted divergence: the info that an index may name nothing is given at load, for every value, and stays"
-        fails:
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
+            - 'no info at "$l[$i]"'
 ```
 
 ```yaml case

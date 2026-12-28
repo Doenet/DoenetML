@@ -70,8 +70,8 @@ the entry left out (matchesPattern.parameter-warnings, mathInput.function-names)
 **Exceptions.**
 - An attribute that names a type, a tag or a property (`type`, `componentType`, `sortByProp`) is a
   name, matched exactly, not a keyword: TYPES-2.5.
-- A value from a reference that can change is judged as the document runs, with an info while it
-  is invalid: DIAGNOSTICS-2.8.
+- A value from a reference that can change is read as not written while it is invalid, with an info
+  at load: DIAGNOSTICS-2.8.
 
 **Related.** ATTRIBUTES-2.1, DIAGNOSTICS-2.8, NAMES-1.1, TYPES-2.5.
 

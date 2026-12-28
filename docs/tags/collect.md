@@ -26,7 +26,7 @@ checked there, with collects among their cases; a statement here names the princ
 - what is written inside a value component (a `<math>`, a `<number>`) is part of its value, and
   isn't collected (VALUES-1.5);
 - `componentType` names a tag, written literally and matched exactly (TYPES-2.5, NAMES-1.1);
-- a source not made yet is an info at the collect that follows it (DIAGNOSTICS-2.9).
+- a source that may not be there is an info at the collect, at load (DIAGNOSTICS-2.9).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a graph shows
 as `[graph: ` the kinds it draws `]`, and an input its value in brackets. A collect written in a
@@ -395,6 +395,8 @@ doenetML: |
   <p><sum>$c</sum>|<count>$c</count>|$c[3]</p>
 expect:
   shows: "[2] 10 1, 2 10, 1, 2 13|3|2"
+  diagnostics:
+      - { level: info, marks: "$c[3]" }
 steps:
   - do: typeMath
     name: n
@@ -406,8 +408,6 @@ steps:
     value: "0"
     expect:
       shows: "[0] 10 10 10|1|＿"
-      diagnostics:
-        - { level: info, marks: "$c[3]" }
   - do: typeMath
     name: n
     value: "3"
@@ -418,12 +418,12 @@ expectedFailures:
         ref: "#1499"
         reason: "no info: an index past an end that can change is silent"
         fails:
-            - 'after step 2 (typeMath): no info at "$c[3]"'
+            - 'no info at "$c[3]"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the index past the end gives no info: its count is known only as the document runs"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 2 (typeMath): no info at "$c[3]"'
+            - 'no info at "$c[3]"'
 ```
 
 
@@ -668,8 +668,9 @@ steps:
 ### collect.source-later: a source made later is collected once it is made
 
 **Statement.** A `from` that names a component not made yet, such as a graph in a case not shown,
-gathers nothing while it is missing, with an info at the collect (DIAGNOSTICS-2.9). Once the source
-is made, the collect gathers what it holds, and when it goes away, the collect is empty again.
+gathers nothing while it is missing. There is an info at the collect, at load, whether or not the
+source is there then (DIAGNOSTICS-2.9). Once the source is made, the collect gathers what it holds,
+and when it goes away, the collect is empty again.
 
 ```yaml case
 name: a graph in a case is collected while the case is shown
@@ -693,15 +694,17 @@ steps:
       value: false
       expect:
           shows: "[false]"
-          diagnostics:
-              - { level: info, marks: <collect from="$c.g" componentType="point"/>, code: doenet-w0072 }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a collect that finds nothing gives no info: what it finds is known only as the document runs"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: no info at "<collect from=\"$c.g\"'
-            - 'after step 2 (setBoolean): no info at "<collect from=\"$c.g\"'
+            - 'after step 1 (setBoolean): no info at "<collect from=\"$c.g\" componentType=\"point\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<collect from=\"$c.g\" componentType=\"point\"/>"'
 ```
 
 ### collect.extend: an extend of what holds a collect holds a collect of the same source, with its attributes

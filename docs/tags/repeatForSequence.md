@@ -156,16 +156,13 @@ doenetML: |
     <textInput name="tIn" prefill="a"/>
     <p><repeatForSequence type="letters" from="$tIn" length="3" valueName="v"><text>$v</text></repeatForSequence></p>
     <p><repeatForSequence type="letters" from="$tIn" length="3" valueName="v"><text>$v</text><text>!</text></repeatForSequence></p>
-expect: { shows: "[a] a, b, c a!, b!, c!" }
+expect: { shows: "[a] a, b, c a!, b!, c!", diagnostics: [{ level: info, marks: from="$tIn" }, { level: info, marks: from="$tIn" }] }
 steps:
     - do: typeText
       name: tIn
       value: "1"
       expect:
           shows: "[1]"
-          diagnostics:
-              - { level: info, marks: from="$tIn" }
-              - { level: info, marks: from="$tIn" }
     - do: typeText
       name: tIn
       value: "x"
@@ -175,14 +172,14 @@ expectedFailures:
         ref: "#3797"
         reason: "the info is at the whole tag, not at the attribute, and stays once the from is letters again"
         fails:
-            - 'after step 1 (typeText): no info at "from=\"$tIn\""'
-            - 'after step 1 (typeText): unexpected info doenet-i0015 at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
-            - 'after step 2 (typeText): unexpected info doenet-i0015 at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
+            - 'no info at "from=\"$tIn\""'
+            - 'unexpected info doenet-i0015 at "<repeatForSequence type=\"letters\" from=\"$tIn\" length=\"3\" valueName=\"v\"><text>$v</text></repeatForSequence>"'
+            - 'unexpected info doenet-i0015 at "<repeatForSequence type=\"letters\" from=\"$tIn\" length=\"3\" valueName=\"v\"><text>$v</text><text>!</text></repeatForSequence>"'
     cells:
         ref: "#3798"
-        reason: "a from invalid for now gives no info"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeText): no info at "from=\"$tIn\""'
+            - 'no info at "from=\"$tIn\""'
 ```
 
 ```yaml case
@@ -192,25 +189,21 @@ doenetML: |
     <p><repeatForSequence name="r" type="letters" from="$start" length="3" exclude="b" valueName="v"><text>$v</text></repeatForSequence></p>
     <p><repeatForSequence name="r2" type="letters" from="$start" length="2" valueName="v"><text>$v</text></repeatForSequence></p>
     <p>$r[1].v $r[2].v $r2[1].v $r2[2].v</p>
-expect: { shows: "[a] a, c a, b a c a b" }
+expect: { shows: "[a] a, c a, b a c a b", diagnostics: [{ level: info, marks: '$r[1].v' }, { level: info, marks: '$r[2].v' }, { level: info, marks: '$r2[1].v' }, { level: info, marks: '$r2[2].v' }] }
 steps:
     - do: typeText
       name: start
       value: A
       expect: { shows: "[A] A, C A, B A C A B" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$r[1].v"'
-            - 'after the load: unexpected info doenet-i0054 at "$r[2].v"'
-            - 'after the load: unexpected info doenet-i0054 at "$r2[1].v"'
-            - 'after the load: unexpected info doenet-i0054 at "$r2[2].v"'
-            - 'after step 1 (typeText): unexpected info doenet-i0054 at "$r[1].v"'
-            - 'after step 1 (typeText): unexpected info doenet-i0054 at "$r[2].v"'
-            - 'after step 1 (typeText): unexpected info doenet-i0054 at "$r2[1].v"'
-            - 'after step 1 (typeText): unexpected info doenet-i0054 at "$r2[2].v"'
+            - 'no info at "$r[1].v"'
+            - 'no info at "$r[2].v"'
+            - 'no info at "$r2[1].v"'
+            - 'no info at "$r2[2].v"'
 ```
 
 ```yaml case

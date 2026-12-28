@@ -328,40 +328,34 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a numDraws from an input that describes no population is an info, not an error, and samples nothing, through a reload too
+name: a numDraws from an input, which may describe no population, is an info at load, not an error, and samples nothing while it does, through a reload too
 doenetML: |
     <mathInput name="n" prefill="4"/>
     <p><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="$n"/></p>
     <p>|$s.means[1]|$s.variances[2]|</p>
-expect: { shows: "[4] «a», «b», «c» |2|0.56|" }
+expect: { shows: "[4] «a», «b», «c» |2|0.56|", diagnostics: [{ level: info, marks: '<sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="$n"/>' }] }
 steps:
     - do: typeMath
       name: n
       value: "11"
       expect:
           shows: "[11] ＿, ＿, ＿ |＿|＿|"
-          diagnostics:
-              - level: info
-                marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="$n"/>
     - do: reload
       expect:
           shows: "[11] ＿, ＿, ＿ |＿|＿|"
-          diagnostics:
-              - level: info
-                marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="$n"/>
 expectedFailures:
     js:
-        ref: "#3074"
-        reason: "NaN for each category and moment"
+        ref: "#3074, #3949"
+        reason: "NaN for each category and moment; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (reload): shows'
+            - 'after the load: no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a numDraws that describes no population is decided at compile, so a value an input gives later makes no info (diagnostics are compile-stage); the values are blanks as the case expects"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
-            - 'after step 2 (reload): no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
+            - 'no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
 ```
 
 ### sampleMultivariateRandomNumber.no-categories: without `numInCategories`, there is nothing to sample, with a warning

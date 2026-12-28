@@ -183,12 +183,7 @@ expectedFailures:
         ref: "#1499"
         reason: "no info: an index past an end that can change is silent"
         fails:
-            - 'after the load: no info at "$fi[4]"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is given at load, for the length an input sets, and stays while the index names an item: the core's diagnostics are the compile stage's"
-        fails:
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$fi[4]"'
+            - 'no info at "$fi[4]"'
 ```
 
 ```yaml case
@@ -523,16 +518,15 @@ steps:
 
 ### functionIterates.num-iterates: `numIterates` must be written, and is rounded; one below 0, or not a number, gives no iterates
 
-**Statement.** `numIterates` is required: a `<functionIterates>` with no `numIterates` written is
-an error at the tag, and it has no iterates, as one with no `function` is (functionIterates.function;
+**Statement.** `numIterates` is required: a `<functionIterates>` with no `numIterates` written is an
+error at the tag, and it has no iterates, as one with no `function` is (functionIterates.function;
 DIAGNOSTICS-2.1, DIAGNOSTICS-1.1); the rest of the document is shown (DIAGNOSTICS-2.5).
-`numIterates=""` is read as not written, with a warning at it (DIAGNOSTICS-2.8), so it is that
-error too. `numIterates` is a whole number of iterates: one that isn't whole is rounded
-(`2.6` is 3), with no diagnostic (ATTRIBUTES-1.1). One written below 0, or one that isn't a number
-(`abc`), is an error at `numIterates`, which says why there are none: no iterates, `finalIterate`
-the initial value (DIAGNOSTICS-2.8). One below 0 from a value that changes (a math
-input) is an info at `numIterates`, made the same way until it is 0 or more again, when the info
-goes (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
+`numIterates=""` is read as not written, with a warning at it (DIAGNOSTICS-2.8), so it is that error
+too. `numIterates` is a whole number of iterates: one that isn't whole is rounded (`2.6` is 3), with
+no diagnostic (ATTRIBUTES-1.1). One written below 0, or one that isn't a number (`abc`), is an error
+at `numIterates`, which says why there are none: no iterates, `finalIterate` the initial value
+(DIAGNOSTICS-2.8). Where a value that changes (a math input) could be below 0, it is an info at
+`numIterates`, at load, and while it is there are none, as for one written (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: with no numIterates, an error and no iterates
@@ -636,7 +630,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a count from a math input that goes below 0 is an info, and as if not written
+name: a count from a math input is an info at load, as it may be below 0, which is none
 doenetML: |
     <mathInput name="n" prefill="2"/>
     <setup>
@@ -647,6 +641,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "[2, 4] [4]" }
+    diagnostics:
+        - { level: info, marks: 'numIterates="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -654,8 +650,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "[] [1]" }
-          diagnostics:
-              - { level: info, marks: 'numIterates="$n"' }
     - do: typeMath
       name: n
       value: "2"
@@ -667,13 +661,13 @@ expectedFailures:
         ref: "#4292"
         reason: "no info, and the final iterate is a blank"
         fails:
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): no info at "numIterates=\"$n\""'
+            - 'after step 1 (typeMath): p shows'
+            - 'no info at "numIterates=\"$n\""'
     cells:
-        ref: "ADR 0126"
-        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "numIterates=\"$n\""'
+            - 'no info at "numIterates=\"$n\""'
 ```
 
 ### functionIterates.function: with no `function` there are no iterates, and an error
@@ -702,12 +696,12 @@ expectedFailures:
 
 ### functionIterates.mismatch: a function whose inputs and outputs differ, or an initial value of another size, gives blank iterates
 
-**Statement.** Iterating needs a function with as many outputs as inputs, and an initial value
-with that many entries. A function whose numbers of inputs and outputs differ, or an initial value
-of another size, is an error at `function` when the DoenetML fixes it, and each iterate is a blank
+**Statement.** Iterating needs a function with as many outputs as inputs, and an initial value with
+that many entries. A function whose numbers of inputs and outputs differ, or an initial value of
+another size, is an error at `function` when the DoenetML fixes it, and each iterate is a blank
 (DIAGNOSTICS-1.1, DIAGNOSTICS-2.8); when a value that changes decides it (an initial value from a
-math input), an info at `function`, with the iterates blank until the sizes agree again, when the
-info goes (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
+math input), an info at `function`, at load, with the iterates blank while the sizes don't agree
+(DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a function of two inputs and one output, an error at function
@@ -775,7 +769,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an initial value from a math input that changes size, an info at function
+name: an initial value from a math input, which may have another size, is an info at function at load
 doenetML: |
     <mathInput name="x0" prefill="(1,1)"/>
     <setup>
@@ -786,6 +780,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "[( 1, 2 ), ( 2, 3 )]" }
+    diagnostics:
+        - { level: info, marks: 'function="$f"' }
 steps:
     - do: typeMath
       name: x0
@@ -793,8 +789,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "[＿, ＿]" }
-          diagnostics:
-              - { level: info, marks: 'function="$f"' }
     - do: typeMath
       name: x0
       value: "(1,1)"
@@ -806,17 +800,17 @@ expectedFailures:
         ref: "#4292"
         reason: "no info"
         fails:
-            - 'after step 1 (typeMath): no info at "function=\"$f\""'
+            - 'no info at "function=\"$f\""'
     cells:
-        ref: "#4299, ADR 0126"
-        reason: "an initial value of another size gives iterates of blank pairs, not blanks (#4299); and no info, an accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5)"
+        ref: "#4299, #5180"
+        reason: "an initial value of another size gives iterates of blank pairs, not blanks, and has no info"
         fails:
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): no info at "function=\"$f\""'
+            - 'after step 1 (typeMath): p shows'
+            - 'no info at "function=\"$f\""'
 ```
 
 ```yaml case
-name: a formula, variables and an initial value from math inputs, blank with an info until all three have one size
+name: a formula, variables and an initial value from math inputs are an info at load, and the iterates blank until all three have one size
 doenetML: |
     <mathInput list name="vars" prefill="x,y"/><mathInput name="k" prefill="(xy, x+y)"/><mathInput name="u" prefill="(2,1)"/>
     <setup>
@@ -824,25 +818,24 @@ doenetML: |
       <functionIterates name="fi" function="$f" initialValue="$u" numIterates="2"/>
     </setup>
     <p name="p">[$fi.iterates]</p>
-expect: { showsOf: [{ name: p, shows: "[( 2, 3 ), ( 6, 5 )]" }] }
+expect: { showsOf: [{ name: p, shows: "[( 2, 3 ), ( 6, 5 )]" }], diagnostics: [{ level: info, marks: function="$f" }] }
 steps:
-    - { do: typeMath, name: k, value: "(xy, x+yz, x-z)", expect: { showsOf: [{ name: p, shows: "[＿, ＿]" }], diagnostics: [{ level: info, marks: function="$f" }] } }
-    - { do: typeMath, name: vars, value: "x,y,z", expect: { showsOf: [{ name: p, shows: "[＿, ＿]" }], diagnostics: [{ level: info, marks: function="$f" }] } }
+    - { do: typeMath, name: k, value: "(xy, x+yz, x-z)", expect: { showsOf: [{ name: p, shows: "[＿, ＿]" }] } }
+    - { do: typeMath, name: vars, value: "x,y,z", expect: { showsOf: [{ name: p, shows: "[＿, ＿]" }] } }
     - { do: typeMath, name: u, value: "(2,1,-4)", expect: { showsOf: [{ name: p, shows: "[( 2, -2, 6 ), ( -4, -10, -4 )]" }] } }
 expectedFailures:
     js:
-        ref: "#4292"
-        reason: "no info for an initial value of another size"
+        ref: "#4292, #3949"
+        reason: "no info for an initial value of another size; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 2 (typeMath): no info at "function=\"$f\""'
+            - 'no info at "function=\"$f\""'
     cells:
         ref: "#4404, #4299"
         reason: "one variable is read from the reference, and the iterates are blank with no info"
         fails:
-            - "after the load: p shows"
-            - 'after step 1 (typeMath): no info at "function=\"$f\""'
-            - 'after step 2 (typeMath): no info at "function=\"$f\""'
-            - "after step 3 (typeMath): p shows"
+            - 'after the load: p shows'
+            - 'after step 3 (typeMath): p shows'
+            - 'no info at "function=\"$f\""'
 ```
 
 ## Open items

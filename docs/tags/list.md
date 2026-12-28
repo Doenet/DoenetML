@@ -707,6 +707,8 @@ doenetML: |
     <p><list name="l" maxNumber="$n">1 2 3 4</list>|<list extend="$l"/>|$l.numItems</p>
 expect:
     shows: "[2] 1, 2|1, 2|2"
+    diagnostics:
+        - { level: info, marks: maxNumber="$n" }
 steps:
     - do: typeMath
       name: n
@@ -725,19 +727,17 @@ steps:
       value: ""
       expect:
           shows: "[] 1, 2, 3, 4|1, 2, 3, 4|4"
-          diagnostics:
-              - { level: info, marks: maxNumber="$n" }
 expectedFailures:
     js:
         ref: "#4306"
         reason: "with the input blank the list keeps every entry, but with no info"
         fails:
-            - 'after step 4 (typeMath): no info at "maxNumber=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a warning is decided at load, so there is no info while the input is blank"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 4 (typeMath): no info at "maxNumber=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -768,14 +768,14 @@ doenetML: |
     <section extend="$s"/>
 expect:
     shows: "[2] true, true|true, true|true, true true, true|true, true|true, true"
+    diagnostics:
+        - { level: info, marks: maxNumber="$n" }
 steps:
     - do: typeMath
       name: n
       value: ""
       expect:
           shows: "[] true, true, false, true, false, false|true, true, false, true, false, false|true, true, false, true, false, false true, true, false, true, false, false|true, true, false, true, false, false|true, true, false, true, false, false"
-          diagnostics:
-              - { level: info, marks: maxNumber="$n" }
     - do: typeMath
       name: n
       value: "4"
@@ -789,12 +789,12 @@ expectedFailures:
         ref: "#4306"
         reason: "with the input blank the list keeps every entry, but with no info"
         fails:
-            - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a warning is decided at load, so there is no info while the input is blank"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case

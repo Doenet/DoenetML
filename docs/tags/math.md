@@ -1238,16 +1238,17 @@ expect: { shows: "\\operatorname{xy} > 0|x y > 0" }
 
 **Statement.** A math is shown with each number in it rounded, and its value keeps every digit. With
 neither `displayDigits` nor `displayDecimals` written, a number is rounded to 3 significant digits
-or to 2 decimals, whichever keeps more digits. `displayDigits` alone rounds to that many
-significant digits, and `displayDecimals` alone to that many decimals; written together, the one
-that keeps more digits wins. `displayDecimals` may be negative, rounding to tens, hundreds and so on:
-`-3` shows `35203423.02` as `35203000`. A setting whose value isn't a number counts as not written
-where the other one is a number. Where neither is a number, a number is rounded by default, as if
-neither were written, with a warning at each setting written that isn't a number, two when both are
-(DIAGNOSTICS-2.8, DIAGNOSTICS-2.4). They are
-display settings: they travel with the value and pass down from a container (INHERITANCE-1.8,
-VALUES-2.1), and may follow a value. A math whose whole content is one math or number, written
-there or a reference, takes its settings unless it writes its own (VALUES-2.1).
+or to 2 decimals, whichever keeps more digits. `displayDigits` alone rounds to that many significant
+digits, and `displayDecimals` alone to that many decimals; written together, the one that keeps more
+digits wins. `displayDecimals` may be negative, rounding to tens, hundreds and so on: `-3` shows
+`35203423.02` as `35203000`. A setting whose value isn't a number counts as not written where the
+other one is a number. Where neither is a number, a number is rounded by default, as if neither were
+written, with a diagnostic at each setting written that isn't a number, two when both are
+(DIAGNOSTICS-2.8, DIAGNOSTICS-2.4): a warning where the DoenetML decides its value, an info, at
+load, where a reader could make it so (DIAGNOSTICS-2.9). They are display settings: they travel with
+the value and pass down from a container (INHERITANCE-1.8, VALUES-2.1), and may follow a value. A
+math whose whole content is one math or number, written there or a reference, takes its settings
+unless it writes its own (VALUES-2.1).
 
 ```yaml case
 name: the default rounding, displayDigits and displayDecimals
@@ -1285,7 +1286,7 @@ expect: { shows: "35203423.02 [x] 35203000|35203000|35203423" }
 ```
 
 ```yaml case
-name: a setting that isn't a number, with no other, rounds by default with a warning
+name: a setting from an input that isn't a number, with no other, rounds by default, with an info
 doenetML: |
     <math name="n">35203423.02352343201</math>
     <mathInput name="d" prefill="x"/>
@@ -1293,7 +1294,7 @@ doenetML: |
 expect:
     shows: "35203423.02 [x] 35203423.02"
     diagnostics:
-        - { level: warning, marks: displayDigits="$d" }
+        - { level: info, marks: 'displayDigits="$d"' }
 steps:
     - do: typeMath
       name: d
@@ -1301,20 +1302,20 @@ steps:
       expect: { shows: "35203423.02 [2] 35000000" }
 expectedFailures:
     js:
-        ref: "#3494"
-        reason: "every digit is shown, 35203423.02352343201, with no warning"
+        ref: "#3494, #3949"
+        reason: "every digit is shown, 35203423.02352343201, with no warning; no info at load where a reader could cause it"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "displayDigits=\"$d\""'
+            - 'after the load: shows'
+            - 'no info at "displayDigits=\"$d\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no warning where the setting is an input's value, which can change (#3494)"
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no warning at "displayDigits=\"$d\""'
+            - 'no info at "displayDigits=\"$d\""'
 ```
 
 ```yaml case
-name: two settings that aren't numbers round by default, with a warning at each
+name: two settings from inputs that aren't numbers round by default, with an info at each
 doenetML: |
     <math name="n">35203423.02352343201</math>
     <mathInput name="d" prefill="x"/>
@@ -1323,8 +1324,8 @@ doenetML: |
 expect:
     shows: "35203423.02 [x] [y] 35203423.02"
     diagnostics:
-        - { level: warning, marks: displayDigits="$d" }
-        - { level: warning, marks: displayDecimals="$e" }
+        - { level: info, marks: 'displayDigits="$d"' }
+        - { level: info, marks: 'displayDecimals="$e"' }
 steps:
     - do: typeMath
       name: e
@@ -1332,18 +1333,18 @@ steps:
       expect: { shows: "35203423.02 [x] [-3] 35203000" }
 expectedFailures:
     js:
-        ref: "#3494"
-        reason: "every digit is shown, 35203423.02352343201, with no warning"
+        ref: "#3494, #3949"
+        reason: "every digit is shown, 35203423.02352343201, with no warning; no info at load where a reader could cause it"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "displayDigits=\"$d\""'
-            - 'after the load: no warning at "displayDecimals=\"$e\""'
+            - 'after the load: shows'
+            - 'no info at "displayDigits=\"$d\""'
+            - 'no info at "displayDecimals=\"$e\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no warning where the setting is an input's value, which can change (#3494)"
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no warning at "displayDigits=\"$d\""'
-            - 'after the load: no warning at "displayDecimals=\"$e\""'
+            - 'no info at "displayDigits=\"$d\""'
+            - 'no info at "displayDecimals=\"$e\""'
 ```
 
 ```yaml case
@@ -1980,29 +1981,22 @@ steps:
               - { ref: $l.anchor, value: "(1,2)" }
               - { ref: $im.anchor, value: "(1,2)" }
               - { ref: $tm.anchor, value: "(1,2)" }
-          diagnostics:
-              - { level: info, marks: anchor="$ai" }
-              - { level: info, marks: anchor="$ai" }
-              - { level: info, marks: anchor="$ai" }
-              - { level: info, marks: anchor="$ai" }
-              - { level: info, marks: anchor="$ai" }
 expectedFailures:
     js:
         ref: "#3488"
         reason: "the anchor takes the value that isn't a point, x, with no info"
         fails:
-            - "after the load: $m.anchor is"
-            - "after the load: $t.anchor is"
-            - "after the load: $l.anchor is"
-            - "after the load: $im.anchor is"
-            - "after the load: $tm.anchor is"
-            - 'after the load: no info at "anchor=\"$ai\""'
-            - "after step 2 (typeMath): $m.anchor is"
-            - "after step 2 (typeMath): $t.anchor is"
-            - "after step 2 (typeMath): $l.anchor is"
-            - "after step 2 (typeMath): $im.anchor is"
-            - "after step 2 (typeMath): $tm.anchor is"
-            - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
+            - 'after the load: $m.anchor is'
+            - 'after the load: $t.anchor is'
+            - 'after the load: $l.anchor is'
+            - 'after the load: $im.anchor is'
+            - 'after the load: $tm.anchor is'
+            - 'after step 2 (typeMath): $m.anchor is'
+            - 'after step 2 (typeMath): $t.anchor is'
+            - 'after step 2 (typeMath): $l.anchor is'
+            - 'after step 2 (typeMath): $im.anchor is'
+            - 'after step 2 (typeMath): $tm.anchor is'
+            - 'no info at "anchor=\"$ai\""'
     cells:
         ref: "#3488, #3293, #4253, #4414"
         reason: "an anchor that isn't a point has no value (a math's is NaN), with no info; a text's, a label's and an m's anchor from an input has no value; an image refuses anchor, with an error box"
@@ -2012,13 +2006,12 @@ expectedFailures:
             - 'after the load: $l.anchor is'
             - 'after the load: $im.anchor is'
             - 'after the load: $tm.anchor is'
-            - 'after the load: no info at "anchor=\"$ai\""'
             - 'after step 2 (typeMath): $m.anchor is'
             - 'after step 2 (typeMath): $t.anchor is'
             - 'after step 2 (typeMath): $l.anchor is'
             - 'after step 2 (typeMath): $im.anchor is'
             - 'after step 2 (typeMath): $tm.anchor is'
-            - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
+            - 'no info at "anchor=\"$ai\""'
 ```
 
 ```yaml case

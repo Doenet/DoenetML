@@ -152,14 +152,15 @@ it sorts or shuffles its items. Commas or spaces may separate the items as
 written; any other text beside them is an error. It takes only the attributes
 every component has, `type` and `asList`.
 
-A list shows its items with commas between them, except content, which it
-shows one item after another. Every list takes `asList`, to choose otherwise:
+A list shows its items with commas between them, except content, which it shows
+one item after another. Every list takes `asList`, to choose otherwise:
 `asList="false"` shows the items one after another with no separator, as a
 `<group>{:dn}` does, and `asList` on a list of inline content, such as
 `<group>{:dn}`s, puts commas between its items. A text entry holding a comma,
 such as `<text>red, green</text>{:dn}`, is still one entry, but where the list
-shows it beside others it reads as more than one, so it gives an info naming
-the entry, for as long as the text holds a comma.
+shows it beside others it reads as more than one, so it gives an info naming the
+entry. A text a reader types, as in a `<textInput>{:dn}` in the list, gives the
+info whatever it holds, since the reader can type a comma.
 
 A list given to a function, as in `$$f($l)`, gives its items as the
 function's arguments, as `<evaluate function="$f" input="$l"/>{:dn}` does: for

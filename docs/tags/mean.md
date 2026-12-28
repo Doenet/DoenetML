@@ -61,28 +61,26 @@ expect:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: no items for now, from a value, is a blank, with an info
+name: items from a value that may be none are an info at load, and none is a blank
 doenetML: <mathInput name="n" prefill="2"/><p><mean><sequence length="$n"/></mean></p>
-expect: { shows: "[2] 1.5" }
+expect: { shows: "[2] 1.5", diagnostics: [{ level: info, marks: <mean><sequence length="$n"/></mean> }] }
 steps:
     - do: typeMath
       name: n
       value: "0"
       expect:
           shows: "[0] ＿"
-          diagnostics:
-              - { level: info, marks: <mean><sequence length="$n"/></mean> }
 expectedFailures:
     js:
         ref: "#4235"
         reason: "no info"
         fails:
-            - 'after step 1 (typeMath): no info at "<mean><sequence length=\"$n\"/></mean>"'
+            - 'no info at "<mean><sequence length=\"$n\"/></mean>"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided by a value at run time; diagnostics are the compile's, so there is none"
+        ref: "#4235"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "<mean><sequence length=\"$n\"/></mean>"'
+            - 'no info at "<mean><sequence length=\"$n\"/></mean>"'
 ```
 
 ```yaml case

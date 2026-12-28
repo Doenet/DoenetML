@@ -558,31 +558,24 @@ steps:
       value: "3"
       expect:
           renders: { t: { value: 3 } }
-          diagnostics:
-              - { level: info, marks: from="$f" }
-              - { level: info, marks: step="$st" }
 expectedFailures:
     js:
         ref: "#4270"
         reason: "no value, or one below the range, with no info"
         fails:
-            - "after the load: renders s: value"
-            - "after the load: renders t: value"
-            - "after the load: renders u: value"
-            - 'after the load: no info at "from=\"$f\""'
-            - 'after the load: no info at "to=\"$b\""'
-            - 'after the load: no info at "step=\"$st\""'
-            - 'after step 1 (typeMath): no info at "from=\"$f\""'
-            - 'after step 1 (typeMath): no info at "step=\"$st\""'
+            - 'after the load: renders s: value'
+            - 'after the load: renders t: value'
+            - 'after the load: renders u: value'
+            - 'no info at "from=\"$f\""'
+            - 'no info at "to=\"$b\""'
+            - 'no info at "step=\"$st\""'
     cells:
-        ref: "#4270, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info: that the attribute is blank is known only as it runs"
+        ref: "#4270"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "from=\"$f\""'
-            - 'after the load: no info at "to=\"$b\""'
-            - 'after the load: no info at "step=\"$st\""'
-            - 'after step 1 (typeMath): no info at "from=\"$f\""'
-            - 'after step 1 (typeMath): no info at "step=\"$st\""'
+            - 'no info at "from=\"$f\""'
+            - 'no info at "to=\"$b\""'
+            - 'no info at "step=\"$st\""'
 ```
 
 ### slider.impossible: a step of 0 or less, or a `from` above `to`, can't work
@@ -590,10 +583,10 @@ expectedFailures:
 **Statement.** A `step` of 0 or less is an error at the `step`, and the slider is made as if it
 weren't written, with a step of 1 (DIAGNOSTICS-2.8). A `from` above `to` is an error at the slider,
 with an error box in its place: neither attribute alone is wrong. When a value decides either, the
-slider stays at `from`, whatever the reader does, with an info at the `step` or at the slider
-(DIAGNOSTICS-2.2). For the `step`, this is an exception to reading the attribute as not written
-(DIAGNOSTICS-2.8). When the values can work again the info goes, and the slider goes back to where
-it was. Decided on #3250.
+slider stays at `from` meanwhile, whatever the reader does, and there is an info at the `step` or at
+the slider, at load (DIAGNOSTICS-2.9). For the `step`, this is an exception to reading the attribute
+as not written (DIAGNOSTICS-2.8). When the values can work again, the slider goes back to where it
+was. Decided on #3250.
 
 ```yaml case
 name: a step of 0 or less is an error, and the slider's step is 1
@@ -616,18 +609,10 @@ expectedFailures:
         ref: "#4261"
         reason: "no error, and the slider stays at 0"
         fails:
-            - 'after the load: no error at "step=\"0\""'
-            - 'after the load: no error at "step=\"-1\""'
-            - "after step 1 (slide): renders a: value"
-            - "after step 2 (slide): renders b: value"
-    cells:
-        ref: "#4773"
-        reason: "the errors at step stay after a slide, as every compile error does (ADR 0013), where the case's steps list none"
-        fails:
-            - 'after step 1 (slide): unexpected error doenet-i0051 at "step=\"0\""'
-            - 'after step 1 (slide): unexpected error doenet-i0051 at "step=\"-1\""'
-            - 'after step 2 (slide): unexpected error doenet-i0051 at "step=\"0\""'
-            - 'after step 2 (slide): unexpected error doenet-i0051 at "step=\"-1\""'
+            - 'after step 1 (slide): renders a: value'
+            - 'after step 2 (slide): renders b: value'
+            - 'no error at "step=\"0\""'
+            - 'no error at "step=\"-1\""'
 ```
 
 ```yaml case
@@ -647,26 +632,27 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a range or a step a value makes impossible holds the slider at from, with an info, until it is possible
+name: a range or a step a value makes impossible holds the slider at from until it is possible, with an info at load for each
 principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
 doenetML: |
     <mathInput name="b" prefill="10"/><mathInput name="st" prefill="1"/>
     <slider name="s" from="3" to="$b" step="$st" initialValue="8"/>
 expect:
     renders: { s: { value: 8 } }
+    diagnostics:
+        - { level: info, marks: '<slider name="s" from="3" to="$b" step="$st" initialValue="8"/>' }
+        - { level: info, marks: step="$st" }
 steps:
     - do: typeMath
       name: b
       value: "1"
       expect:
           renders: { s: { value: 3 } }
-          diagnostics: [{ level: info, marks: '<slider name="s" from="3" to="$b" step="$st" initialValue="8"/>' }]
     - do: slide
       name: s
       to: 2
       expect:
           renders: { s: { value: 3 } }
-          diagnostics: [{ level: info, marks: '<slider name="s" from="3" to="$b" step="$st" initialValue="8"/>' }]
     - do: typeMath
       name: b
       value: "10"
@@ -676,13 +662,11 @@ steps:
       value: "0"
       expect:
           renders: { s: { value: 3 } }
-          diagnostics: [{ level: info, marks: step="$st" }]
     - do: typeMath
       name: st
       value: "-1"
       expect:
           renders: { s: { value: 3 } }
-          diagnostics: [{ level: info, marks: step="$st" }]
     - do: typeMath
       name: st
       value: "1"
@@ -692,20 +676,16 @@ expectedFailures:
         ref: "#4261"
         reason: "no info, and the slider goes below from"
         fails:
-            - "after step 1 (typeMath): renders s: value"
-            - 'after step 1 (typeMath): no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
-            - "after step 2 (slide): renders s: value"
-            - 'after step 2 (slide): no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
-            - 'after step 4 (typeMath): no info at "step=\"$st\""'
-            - 'after step 5 (typeMath): no info at "step=\"$st\""'
+            - 'after step 1 (typeMath): renders s: value'
+            - 'after step 2 (slide): renders s: value'
+            - 'no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
+            - 'no info at "step=\"$st\""'
     cells:
-        ref: "#4261 (decided 2026-12-21; ADR 0013)"
-        reason: "what a value read from elsewhere makes impossible is a runtime fact; diagnostics are the compile's, so there is no info (the slider is held at from, as it should be)"
+        ref: "#4261, #5180, #4270"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
-            - 'after step 2 (slide): no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
-            - 'after step 4 (typeMath): no info at "step=\"$st\""'
-            - 'after step 5 (typeMath): no info at "step=\"$st\""'
+            - 'no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
+            - 'no info at "step=\"$st\""'
 ```
 
 ## Values written in it

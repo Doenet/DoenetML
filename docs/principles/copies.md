@@ -3593,16 +3593,15 @@ doenetML: |
     <setup><list name="l" type="number">1 2 3</list></setup><mathInput name="i" prefill="1"/>
     <p name="p"><math name="m">$l[$i]+x</math></p><p name="q" copy="$p"/><p>$q.m</p>
     <repeatForSequence name="r" from="3" to="5" step="2" valueName="v"><p name="s"><math name="m">$l[$v]+x</math></p><p name="t" copy="$s"/></repeatForSequence>
-expect: { shows: "[1] 1+x 1+x 1+x 3+x 3+x ＿+x ＿+x" }
+expect: { shows: "[1] 1+x 1+x 1+x 3+x 3+x ＿+x ＿+x", diagnostics: [{ level: info, marks: '$l[$i]' }] }
 steps:
     - { do: typeMath, name: i, value: "2", expect: { shows: "[2] 2+x 2+x 2+x 3+x 3+x ＿+x ＿+x" } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index from an input is decided at compile and kept; the case expects none"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
+            - 'no info at "$l[$i]"'
 ```
 
 ```yaml case
@@ -4214,7 +4213,7 @@ expect:
 principle: INHERITANCE-2.3
 name: a copy of a sequence's entry isn't fixed, takes what is typed, and no longer follows the sequence
 doenetML: <mathInput name="from" prefill="1"/><p><sequence name="s" from="$from" to="7" step="2"/></p><mathInput name="a"><number copy="$s[1]"/></mathInput>
-expect: { shows: "[1] 1, 3, 5, 7 [1]" }
+expect: { shows: "[1] 1, 3, 5, 7 [1]", diagnostics: [{ level: info, marks: '<number copy="$s[1]"/>' }] }
 steps:
     - do: typeMath
       name: a
@@ -4237,11 +4236,11 @@ steps:
       value: "0"
       expect: { shows: "[0] 0, 2, 4, 6 [2]" }
 expectedFailures:
-    cells:
+    js:
         ref: "#3949"
-        reason: "the info at an index into what an input sets the length of, decided at compile and kept"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "unexpected info doenet-i0054"
+            - 'no info at "<number copy=\"$s[1]\"/>"'
 ```
 
 ```yaml case

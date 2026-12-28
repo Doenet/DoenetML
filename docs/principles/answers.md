@@ -643,22 +643,20 @@ doenetML: |
     <p>$a.currentResponses.r[$i].mi</p><p>$a.currentResponses.rr[$i].mi</p>
 expect:
     shows: "[1] [answer] ＿ ⟦e0101⟧"
-    diagnostics: [{ level: error, marks: "$a.currentResponses.rr[$i].mi", code: doenet-e0101 }]
+    diagnostics:
+        - { level: error, marks: "$a.currentResponses.rr[$i].mi", code: doenet-e0101 }
+        - { level: info, marks: '$a.currentResponses.r[$i].mi' }
 steps:
-    - { do: typeMath, name: "r[2].mi", value: "7", expect: { diagnostics: [{ level: error, marks: "$a.currentResponses.rr[$i].mi" }] } }
-    - { do: typeMath, name: i, value: "2", expect: { shows: "[2] [answer] 7 ⟦e0101⟧", diagnostics: [{ level: error, marks: "$a.currentResponses.rr[$i].mi" }] } }
+    - { do: typeMath, name: "r[2].mi", value: "7", expect: {} }
+    - { do: typeMath, name: i, value: "2", expect: { shows: "[2] [answer] 7 ⟦e0101⟧" } }
 expectedFailures:
     js:
-        ref: "#2756"
-        reason: "a field path with an index decided as the document runs names nothing, with a warning (item 4)"
+        ref: "#2756, #3949"
+        reason: "a field path with an index decided as the document runs names nothing, with a warning (item 4); no info at load where a reader could cause it"
         fails:
-            - 'unexpected warning doenet-w0104 at "$a.currentResponses.r[$i].mi'
-            - "after step 2 (typeMath): shows"
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index from an input is decided at compile and kept"
-        fails:
-            - 'unexpected info doenet-i0054 at "$a.currentResponses.r[$i].mi"'
+            - 'after step 2 (typeMath): shows'
+            - 'no info at "$a.currentResponses.r[$i].mi"'
+            - 'unexpected warning doenet-w0104 at "$a.currentResponses.r[$i].mi"'
 ```
 
 ```yaml case
@@ -1993,9 +1991,8 @@ one of the document's items; one whose scored descendants weigh nothing is a par
 rule composes: a container holding only empty containers is empty itself.
 - **`weight` reports the weight a section carries:** 0 when it doesn't aggregate or has nothing to
   weigh. A `weight` written on a container that doesn't aggregate does nothing: a warning at the
-  container, an info when a value decides `aggregateScores` or `sectionWideCheckWork`
-  (DIAGNOSTICS-2.2), withdrawn when it comes to aggregate. An aggregating container with nothing
-  to weigh gets no diagnostic.
+  container, an info, at load, when a value decides `aggregateScores` or `sectionWideCheckWork`
+  (DIAGNOSTICS-2.9). An aggregating container with nothing to weigh gets no diagnostic.
 - **A section's `creditAchieved` reports its credit whether or not it aggregates:** the weighted
   credit of what it holds. `weight` says whether it counts as one part of the score around it.
 - **A `<cascade>` reveals its steps without changing how the document is scored.** A step
@@ -2205,7 +2202,7 @@ expect:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: an ignored weight is an info while an input decides aggregateScores, and goes when it aggregates
+name: a weight that may be ignored, as an input decides aggregateScores, is an info at load, which stays when it aggregates
 doenetML: |
     <booleanInput name="agg"/>
     <section name="s" weight="3" aggregateScores="$agg"><answer>x</answer></section>
@@ -2219,14 +2216,18 @@ steps:
     - do: setBoolean
       name: agg
       value: false
-      expect: { shows: "[false] [answer] 0", diagnostics: [*info] }
+      expect: { shows: "[false] [answer] 0" }
 expectedFailures:
-    cells:
+    js:
         ref: "#3949"
-        reason: "diagnostics are decided at load (ADR 0013), so a weight an input leaves unused gets none"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
-            - 'after step 2 (setBoolean): no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
+            - 'after step 1 (setBoolean): no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\"><answer>x</answer></section>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\"><answer>x</answer></section>"'
 ```
 
 ```yaml case
@@ -3203,43 +3204,38 @@ doenetML: |
     <answer name="a10">$mixed</answer>
 expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer]" }
 steps:
-    - { do: typeMath, name: a1, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">x</answer>' }] } }
-    - { do: typeMath, name: a2, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">x</answer>' }, { level: info, marks: '<answer name="a2">(1,2)</answer>' }] } }
-    - { do: typeMath, name: a3, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">x</answer>' }, { level: info, marks: '<answer name="a2">(1,2)</answer>' }, { level: info, marks: '<answer name="a3">f(1,2)</answer>' }] } }
-    - { do: typeMath, name: a4, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">x</answer>' }, { level: info, marks: '<answer name="a2">(1,2)</answer>' }, { level: info, marks: '<answer name="a3">f(1,2)</answer>' }, { level: info, marks: '<answer name="a4">$l[2]</answer>' }] } }
-    - { do: typeMath, name: a5, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">x</answer>' }, { level: info, marks: '<answer name="a2">(1,2)</answer>' }, { level: info, marks: '<answer name="a3">f(1,2)</answer>' }, { level: info, marks: '<answer name="a4">$l[2]</answer>' }, { level: info, marks: '<answer name="a5">$m</answer>' }] } }
-    - { do: typeMath, name: a6, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">x</answer>' }, { level: info, marks: '<answer name="a2">(1,2)</answer>' }, { level: info, marks: '<answer name="a3">f(1,2)</answer>' }, { level: info, marks: '<answer name="a4">$l[2]</answer>' }, { level: info, marks: '<answer name="a5">$m</answer>' }, { level: info, marks: '<answer name="a6"><select type="math">1 2</select></answer>' }] } }
-    - { do: typeMath, name: a7, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">x</answer>' }, { level: info, marks: '<answer name="a2">(1,2)</answer>' }, { level: info, marks: '<answer name="a3">f(1,2)</answer>' }, { level: info, marks: '<answer name="a4">$l[2]</answer>' }, { level: info, marks: '<answer name="a5">$m</answer>' }, { level: info, marks: '<answer name="a6"><select type="math">1 2</select></answer>' }, { level: info, marks: '<answer name="a7">[1,2)</answer>' }] } }
-    - { do: typeMath, name: a8, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">x</answer>' }, { level: info, marks: '<answer name="a2">(1,2)</answer>' }, { level: info, marks: '<answer name="a3">f(1,2)</answer>' }, { level: info, marks: '<answer name="a4">$l[2]</answer>' }, { level: info, marks: '<answer name="a5">$m</answer>' }, { level: info, marks: '<answer name="a6"><select type="math">1 2</select></answer>' }, { level: info, marks: '<answer name="a7">[1,2)</answer>' }, { level: info, marks: '<answer name="a8">{1,2}</answer>' }] } }
-    - { do: typeMath, name: a9, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">x</answer>' }, { level: info, marks: '<answer name="a2">(1,2)</answer>' }, { level: info, marks: '<answer name="a3">f(1,2)</answer>' }, { level: info, marks: '<answer name="a4">$l[2]</answer>' }, { level: info, marks: '<answer name="a5">$m</answer>' }, { level: info, marks: '<answer name="a6"><select type="math">1 2</select></answer>' }, { level: info, marks: '<answer name="a7">[1,2)</answer>' }, { level: info, marks: '<answer name="a8">{1,2}</answer>' }, { level: info, marks: '<answer name="a9"><vector>(1,2)</vector></answer>' }] } }
-    - { do: typeMath, name: a10, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">x</answer>' }, { level: info, marks: '<answer name="a2">(1,2)</answer>' }, { level: info, marks: '<answer name="a3">f(1,2)</answer>' }, { level: info, marks: '<answer name="a4">$l[2]</answer>' }, { level: info, marks: '<answer name="a5">$m</answer>' }, { level: info, marks: '<answer name="a6"><select type="math">1 2</select></answer>' }, { level: info, marks: '<answer name="a7">[1,2)</answer>' }, { level: info, marks: '<answer name="a8">{1,2}</answer>' }, { level: info, marks: '<answer name="a9"><vector>(1,2)</vector></answer>' }, { level: info, marks: '<answer name="a10">$mixed</answer>' }] } }
+    - { do: typeMath, name: a1, value: "1, 2", expect: {} }
+    - { do: typeMath, name: a2, value: "1, 2", expect: {} }
+    - { do: typeMath, name: a3, value: "1, 2", expect: {} }
+    - { do: typeMath, name: a4, value: "1, 2", expect: {} }
+    - { do: typeMath, name: a5, value: "1, 2", expect: {} }
+    - { do: typeMath, name: a6, value: "1, 2", expect: {} }
+    - { do: typeMath, name: a7, value: "1, 2", expect: {} }
+    - { do: typeMath, name: a8, value: "1, 2", expect: {} }
+    - { do: typeMath, name: a9, value: "1, 2", expect: {} }
+    - { do: typeMath, name: a10, value: "1, 2", expect: {} }
 expectedFailures:
-    cells:
-        ref: "#3668, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a list entered in a plain input gets no info, a diagnostic decided by what is entered (ADR 0013); a select of maths in an answer, or a mixed list, is not read as its content (#3668)"
+    js:
+        ref: "#3949"
+        reason: "an info comes when a list is typed into a plain input"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a10\">$mixed</answer>'
-            - 'no info at "<answer name=\"a1\">x</answer>"'
-            - 'no info at "<answer name=\"a2\">(1,2)</answer>"'
-            - 'no info at "<answer name=\"a3\">f(1,2)</answer>"'
-            - 'no info at "<answer name=\"a4\">$l[2]</answer>"'
-            - 'after step 5 (typeMath): no info at "<answer name=\"a5\">$m</answer>"'
-            - 'after step 6 (typeMath): no info at "<answer name=\"a5\">$m</answer>'
-            - 'after step 6 (typeMath): no info at "<answer name=\"a6\"><select type=\"math\">1 2</select></answer>'
-            - 'after step 7 (typeMath): no info at "<answer name=\"a5\">$m</answer>'
-            - 'after step 7 (typeMath): no info at "<answer name=\"a6\"><select type=\"math\">1 2</select></answer>'
-            - 'after step 7 (typeMath): no info at "<answer name=\"a7\">[1,2)</answer>'
-            - 'after step 8 (typeMath): no info at "<answer name=\"a5\">$m</answer>'
-            - 'after step 8 (typeMath): no info at "<answer name=\"a6\"><select type=\"math\">1 2</select></answer>'
-            - 'after step 8 (typeMath): no info at "<answer name=\"a7\">[1,2)</answer>'
-            - 'after step 8 (typeMath): no info at "<answer name=\"a8\">{1,2}</answer>'
-            - 'after step 9 (typeMath): no info at "<answer name=\"a5\">$m</answer>'
-            - 'after step 9 (typeMath): no info at "<answer name=\"a6\"><select type=\"math\">1 2</select></answer>'
-            - 'after step 9 (typeMath): no info at "<answer name=\"a7\">[1,2)</answer>'
-            - 'after step 9 (typeMath): no info at "<answer name=\"a8\">{1,2}</answer>'
-            - 'after step 9 (typeMath): no info at "<answer name=\"a9\"><vector>(1,2)</vector></answer>'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a1\">x</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a2\">(1,2)</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a3\">f(1,2)</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a4\">$l[2]</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a5\">$m</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a6\"><select type=\"math\">1 2</select></answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a7\">[1,2)</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a8\">{1,2}</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a9\"><vector>(1,2)</vector></answer>"'
+            - 'after step 10 (typeMath): unexpected info doenet-i0066 at "<answer name=\"a10\">$mixed</answer>"'
+    cells:
+        ref: "#3668"
+        reason: "a select of maths in an answer, or a mixed list, is not read as its content"
+        fails:
+            - 'after the load: shows'
             - "after step 10 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
+            - 'unexpected error cells-bad-math at "<answer name=\"a10\">$mixed</answer>"'
 ```
 
 ```yaml case
@@ -3250,20 +3246,17 @@ doenetML: |
     <answer name="a3"><award><math format="latex">\left(1,2\right)</math></award></answer>
 expect: { shows: "[answer] [answer] [answer]" }
 steps:
-    - { do: typeMath, name: a1, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">((1,2),(3,4))</answer>' }] } }
-    - { do: typeMath, name: a2, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">((1,2),(3,4))</answer>' }, { level: info, marks: '<answer name="a2"><award><math format="latex">\{1,2\}</math></award></answer>' }] } }
-    - { do: typeMath, name: a3, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">((1,2),(3,4))</answer>' }, { level: info, marks: '<answer name="a2"><award><math format="latex">\{1,2\}</math></award></answer>' }, { level: info, marks: '<answer name="a3"><award><math format="latex">\left(1,2\right)</math></award></answer>' }] } }
+    - { do: typeMath, name: a1, value: "1, 2", expect: {} }
+    - { do: typeMath, name: a2, value: "1, 2", expect: {} }
+    - { do: typeMath, name: a3, value: "1, 2", expect: {} }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a list entered in a plain input gets no info, a diagnostic decided by what is entered (ADR 0013)"
+    js:
+        ref: "#3949"
+        reason: "an info comes when a list is typed into a plain input"
         fails:
-            - 'after step 1 (typeMath): no info at "<answer name=\"a1\">((1,2),(3,4))</answer>"'
-            - 'after step 2 (typeMath): no info at "<answer name=\"a1\">((1,2),(3,4))</answer>"'
-            - 'after step 2 (typeMath): no info at "<answer name=\"a2\"><award><math format=\"latex\">\\{1,2\\}</math></award></answer>"'
-            - 'after step 3 (typeMath): no info at "<answer name=\"a1\">((1,2),(3,4))</answer>"'
-            - 'after step 3 (typeMath): no info at "<answer name=\"a2\"><award><math format=\"latex\">\\{1,2\\}</math></award></answer>"'
-            - 'after step 3 (typeMath): no info at "<answer name=\"a3\"><award><math format=\"latex\">\\left(1,2\\right)</math></award></answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a1\">((1,2),(3,4))</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a2\"><award><math format=\"latex\">\\{1,2\\}</math></award></answer>"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0066 at "<answer name=\"a3\"><award><math format=\"latex\">\\left(1,2\\right)</math></award></answer>"'
 ```
 
 ```yaml case
@@ -3373,31 +3366,24 @@ expect:
         - { level: error, marks: '<math>1,2</math>' }
         - { level: error, marks: '<math name="m">1, 2</math>' }
 steps:
-    - { do: typeMath, name: a, value: "1", expect: { diagnostics: [{ level: error, marks: '<math>1,2</math>' }, { level: error, marks: '<math name="m">1, 2</math>' }] } }
-    - { do: typeMath, name: b, value: "1", expect: { diagnostics: [{ level: error, marks: '<math>1,2</math>' }, { level: error, marks: '<math name="m">1, 2</math>' }] } }
-    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: '<math>1,2</math>' }, { level: error, marks: '<math name="m">1, 2</math>' }] } }
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: typeMath, name: b, value: "1", expect: {} }
+    - { do: submit, name: a, expect: {} }
     - do: submit
       name: b
       expect:
           shows: "⟦⟧ [answer] ⟦⟧ [answer] 0 0 1"
-          diagnostics:
-              - { level: error, marks: '<math>1,2</math>' }
-              - { level: error, marks: '<math name="m">1, 2</math>' }
-    - { do: typeMath, name: a, value: "1, 2", expect: { diagnostics: [{ level: error, marks: '<math>1,2</math>' }, { level: error, marks: '<math name="m">1, 2</math>' }, { level: info, marks: '<answer name="a"><award><math>1,2</math></award></answer>' }] } }
-    - { do: typeMath, name: b, value: "1, 2", expect: { diagnostics: [{ level: error, marks: '<math>1,2</math>' }, { level: error, marks: '<math name="m">1, 2</math>' }, { level: info, marks: '<answer name="a"><award><math>1,2</math></award></answer>' }, { level: info, marks: '<answer name="b"><award>$m</award></answer>' }] } }
+    - { do: typeMath, name: a, value: "1, 2", expect: {} }
+    - { do: typeMath, name: b, value: "1, 2", expect: {} }
 expectedFailures:
     js:
-        ref: "#2825"
-        reason: "no error box for the error in the setup, or after the answer"
+        ref: "#2825, #3949"
+        reason: "no error box for the error in the setup, or after the answer; an info comes when a list is typed into a plain input"
         fails:
-            - "after the load: shows"
-            - "after step 4 (submit): shows"
-    cells:
-        ref: "#3949"
-        reason: "the info at a list entered in an answer of one value isn't given"
-        fails:
-            - 'no info at "<answer name=\"a\"><award><math>1,2</math></award></answer>"'
-            - 'after step 6 (typeMath): no info at "<answer name=\"b\"><award>$m</award></answer>"'
+            - 'after the load: shows'
+            - 'after step 4 (submit): shows'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a\"><award><math>1,2</math></award></answer>"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0066 at "<answer name=\"b\"><award>$m</award></answer>"'
 ```
 
 ```yaml case
@@ -3425,165 +3411,60 @@ expect:
         - { level: error, marks: '<math>1, 3</math>' }
         - { level: error, marks: '<math>1, 4</math>' }
 steps:
-    - { do: typeMath, name: a2, value: "1", expect: { diagnostics: *errs484 } }
-    - { do: typeMath, name: a3, value: "1", expect: { diagnostics: *errs484 } }
-    - { do: typeMath, name: a4, value: "1", expect: { diagnostics: *errs484 } }
-    - { do: typeMath, name: a5, value: "1", expect: { diagnostics: *errs484 } }
-    - { do: typeMath, name: a6, value: "1", expect: { diagnostics: *errs484 } }
-    - { do: typeMath, name: a7, value: "1", expect: { diagnostics: *errs484 } }
-    - { do: typeMath, name: a8, value: "1", expect: { diagnostics: *errs484 } }
-    - { do: submit, name: a2, expect: { diagnostics: *errs484 } }
-    - { do: submit, name: a3, expect: { diagnostics: *errs484 } }
-    - { do: submit, name: a4, expect: { diagnostics: *errs484 } }
-    - { do: submit, name: a5, expect: { diagnostics: *errs484 } }
-    - { do: submit, name: a6, expect: { diagnostics: *errs484 } }
-    - { do: submit, name: a7, expect: { diagnostics: *errs484 } }
-    - { do: submit, name: a8, expect: { diagnostics: *errs484, showsOf: [{ name: cr, shows: "0 0 0 0 0 0 0" }] } }
+    - { do: typeMath, name: a2, value: "1", expect: {} }
+    - { do: typeMath, name: a3, value: "1", expect: {} }
+    - { do: typeMath, name: a4, value: "1", expect: {} }
+    - { do: typeMath, name: a5, value: "1", expect: {} }
+    - { do: typeMath, name: a6, value: "1", expect: {} }
+    - { do: typeMath, name: a7, value: "1", expect: {} }
+    - { do: typeMath, name: a8, value: "1", expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a4, expect: {} }
+    - { do: submit, name: a5, expect: {} }
+    - { do: submit, name: a6, expect: {} }
+    - { do: submit, name: a7, expect: {} }
+    - { do: submit, name: a8, expect: { showsOf: [{ name: cr, shows: "0 0 0 0 0 0 0" }] } }
     - do: typeMath
       name: a2
       value: "1, 2"
-      expect:
-          diagnostics:
-              - { level: error, marks: '<math unordered>1,2</math>' }
-              - { level: error, marks: '<math unordered>x=1, y=2</math>' }
-              - { level: error, marks: '<math format="latex">\{1,2\}, 3</math>' }
-              - { level: error, marks: '<math format="latex">\left(1,2\right), 3</math>' }
-              - { level: error, marks: '<math name="m6">1, 2</math>' }
-              - { level: error, marks: '<math>1, 3</math>' }
-              - { level: error, marks: '<math>1, 4</math>' }
-              - { level: info, marks: '<answer name="a2"><award><math unordered>1,2</math></award></answer>' }
+      expect: {}
     - do: typeMath
       name: a3
       value: "1, 2"
-      expect:
-          diagnostics:
-              - { level: error, marks: '<math unordered>1,2</math>' }
-              - { level: error, marks: '<math unordered>x=1, y=2</math>' }
-              - { level: error, marks: '<math format="latex">\{1,2\}, 3</math>' }
-              - { level: error, marks: '<math format="latex">\left(1,2\right), 3</math>' }
-              - { level: error, marks: '<math name="m6">1, 2</math>' }
-              - { level: error, marks: '<math>1, 3</math>' }
-              - { level: error, marks: '<math>1, 4</math>' }
-              - { level: info, marks: '<answer name="a2"><award><math unordered>1,2</math></award></answer>' }
-              - { level: info, marks: '<answer name="a3"><award><math unordered>x=1, y=2</math></award></answer>' }
+      expect: {}
     - do: typeMath
       name: a4
       value: "1, 2"
-      expect:
-          diagnostics:
-              - { level: error, marks: '<math unordered>1,2</math>' }
-              - { level: error, marks: '<math unordered>x=1, y=2</math>' }
-              - { level: error, marks: '<math format="latex">\{1,2\}, 3</math>' }
-              - { level: error, marks: '<math format="latex">\left(1,2\right), 3</math>' }
-              - { level: error, marks: '<math name="m6">1, 2</math>' }
-              - { level: error, marks: '<math>1, 3</math>' }
-              - { level: error, marks: '<math>1, 4</math>' }
-              - { level: info, marks: '<answer name="a2"><award><math unordered>1,2</math></award></answer>' }
-              - { level: info, marks: '<answer name="a3"><award><math unordered>x=1, y=2</math></award></answer>' }
-              - { level: info, marks: '<answer name="a4"><award><math format="latex">\{1,2\}, 3</math></award></answer>' }
+      expect: {}
     - do: typeMath
       name: a5
       value: "1, 2"
-      expect:
-          diagnostics:
-              - { level: error, marks: '<math unordered>1,2</math>' }
-              - { level: error, marks: '<math unordered>x=1, y=2</math>' }
-              - { level: error, marks: '<math format="latex">\{1,2\}, 3</math>' }
-              - { level: error, marks: '<math format="latex">\left(1,2\right), 3</math>' }
-              - { level: error, marks: '<math name="m6">1, 2</math>' }
-              - { level: error, marks: '<math>1, 3</math>' }
-              - { level: error, marks: '<math>1, 4</math>' }
-              - { level: info, marks: '<answer name="a2"><award><math unordered>1,2</math></award></answer>' }
-              - { level: info, marks: '<answer name="a3"><award><math unordered>x=1, y=2</math></award></answer>' }
-              - { level: info, marks: '<answer name="a4"><award><math format="latex">\{1,2\}, 3</math></award></answer>' }
-              - { level: info, marks: '<answer name="a5"><award><math format="latex">\left(1,2\right), 3</math></award></answer>' }
+      expect: {}
     - do: typeMath
       name: a6
       value: "1, 2"
-      expect:
-          diagnostics:
-              - { level: error, marks: '<math unordered>1,2</math>' }
-              - { level: error, marks: '<math unordered>x=1, y=2</math>' }
-              - { level: error, marks: '<math format="latex">\{1,2\}, 3</math>' }
-              - { level: error, marks: '<math format="latex">\left(1,2\right), 3</math>' }
-              - { level: error, marks: '<math name="m6">1, 2</math>' }
-              - { level: error, marks: '<math>1, 3</math>' }
-              - { level: error, marks: '<math>1, 4</math>' }
-              - { level: info, marks: '<answer name="a2"><award><math unordered>1,2</math></award></answer>' }
-              - { level: info, marks: '<answer name="a3"><award><math unordered>x=1, y=2</math></award></answer>' }
-              - { level: info, marks: '<answer name="a4"><award><math format="latex">\{1,2\}, 3</math></award></answer>' }
-              - { level: info, marks: '<answer name="a5"><award><math format="latex">\left(1,2\right), 3</math></award></answer>' }
-              - { level: info, marks: '<answer name="a6"><award><math copy="$m6"/></award></answer>' }
+      expect: {}
     - do: typeMath
       name: a7
       value: "1, 2"
-      expect:
-          diagnostics:
-              - { level: error, marks: '<math unordered>1,2</math>' }
-              - { level: error, marks: '<math unordered>x=1, y=2</math>' }
-              - { level: error, marks: '<math format="latex">\{1,2\}, 3</math>' }
-              - { level: error, marks: '<math format="latex">\left(1,2\right), 3</math>' }
-              - { level: error, marks: '<math name="m6">1, 2</math>' }
-              - { level: error, marks: '<math>1, 3</math>' }
-              - { level: error, marks: '<math>1, 4</math>' }
-              - { level: info, marks: '<answer name="a2"><award><math unordered>1,2</math></award></answer>' }
-              - { level: info, marks: '<answer name="a3"><award><math unordered>x=1, y=2</math></award></answer>' }
-              - { level: info, marks: '<answer name="a4"><award><math format="latex">\{1,2\}, 3</math></award></answer>' }
-              - { level: info, marks: '<answer name="a5"><award><math format="latex">\left(1,2\right), 3</math></award></answer>' }
-              - { level: info, marks: '<answer name="a6"><award><math copy="$m6"/></award></answer>' }
-              - { level: info, marks: '<answer name="a7"><award>$s</award></answer>' }
+      expect: {}
     - do: typeMath
       name: a8
       value: "1, 2"
-      expect:
-          diagnostics:
-              - { level: error, marks: '<math unordered>1,2</math>' }
-              - { level: error, marks: '<math unordered>x=1, y=2</math>' }
-              - { level: error, marks: '<math format="latex">\{1,2\}, 3</math>' }
-              - { level: error, marks: '<math format="latex">\left(1,2\right), 3</math>' }
-              - { level: error, marks: '<math name="m6">1, 2</math>' }
-              - { level: error, marks: '<math>1, 3</math>' }
-              - { level: error, marks: '<math>1, 4</math>' }
-              - { level: info, marks: '<answer name="a2"><award><math unordered>1,2</math></award></answer>' }
-              - { level: info, marks: '<answer name="a3"><award><math unordered>x=1, y=2</math></award></answer>' }
-              - { level: info, marks: '<answer name="a4"><award><math format="latex">\{1,2\}, 3</math></award></answer>' }
-              - { level: info, marks: '<answer name="a5"><award><math format="latex">\left(1,2\right), 3</math></award></answer>' }
-              - { level: info, marks: '<answer name="a6"><award><math copy="$m6"/></award></answer>' }
-              - { level: info, marks: '<answer name="a7"><award>$s</award></answer>' }
-              - { level: info, marks: '<answer name="a8">$c</answer>' }
+      expect: {}
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a list entered in a plain input gets no info, a diagnostic decided by what is entered (ADR 0013)"
+    js:
+        ref: "#3949"
+        reason: "an info comes when a list is typed into a plain input"
         fails:
-            - 'after step 15 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
-            - 'after step 16 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
-            - 'after step 16 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
-            - 'after step 17 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
-            - 'after step 17 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
-            - 'after step 17 (typeMath): no info at "<answer name=\"a4\"><award><math format=\"latex\">\\{1,2\\}, 3</math></award></answer>"'
-            - 'after step 18 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
-            - 'after step 18 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
-            - 'after step 18 (typeMath): no info at "<answer name=\"a4\"><award><math format=\"latex\">\\{1,2\\}, 3</math></award></answer>"'
-            - 'after step 18 (typeMath): no info at "<answer name=\"a5\"><award><math format=\"latex\">\\left(1,2\\right), 3</math></award></answer>"'
-            - 'after step 19 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
-            - 'after step 19 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
-            - 'after step 19 (typeMath): no info at "<answer name=\"a4\"><award><math format=\"latex\">\\{1,2\\}, 3</math></award></answer>"'
-            - 'after step 19 (typeMath): no info at "<answer name=\"a5\"><award><math format=\"latex\">\\left(1,2\\right), 3</math></award></answer>"'
-            - 'after step 19 (typeMath): no info at "<answer name=\"a6\"><award><math copy=\"$m6\"/></award></answer>"'
-            - 'after step 20 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
-            - 'after step 20 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
-            - 'after step 20 (typeMath): no info at "<answer name=\"a4\"><award><math format=\"latex\">\\{1,2\\}, 3</math></award></answer>"'
-            - 'after step 20 (typeMath): no info at "<answer name=\"a5\"><award><math format=\"latex\">\\left(1,2\\right), 3</math></award></answer>"'
-            - 'after step 20 (typeMath): no info at "<answer name=\"a6\"><award><math copy=\"$m6\"/></award></answer>"'
-            - 'after step 20 (typeMath): no info at "<answer name=\"a7\"><award>$s</award></answer>"'
-            - 'after step 21 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
-            - 'after step 21 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
-            - 'after step 21 (typeMath): no info at "<answer name=\"a4\"><award><math format=\"latex\">\\{1,2\\}, 3</math></award></answer>"'
-            - 'after step 21 (typeMath): no info at "<answer name=\"a5\"><award><math format=\"latex\">\\left(1,2\\right), 3</math></award></answer>"'
-            - 'after step 21 (typeMath): no info at "<answer name=\"a6\"><award><math copy=\"$m6\"/></award></answer>"'
-            - 'after step 21 (typeMath): no info at "<answer name=\"a7\"><award>$s</award></answer>"'
-            - 'after step 21 (typeMath): no info at "<answer name=\"a8\">$c</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a4\"><award><math format=\"latex\">\\{1,2\\}, 3</math></award></answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a5\"><award><math format=\"latex\">\\left(1,2\\right), 3</math></award></answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a6\"><award><math copy=\"$m6\"/></award></answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a7\"><award>$s</award></answer>"'
+            - 'after step 21 (typeMath): unexpected info doenet-i0066 at "<answer name=\"a8\">$c</answer>"'
 ```
 
 ```yaml case
@@ -3599,24 +3480,22 @@ expect:
     diagnostics:
         - { level: error, marks: '<math name="m">1, 2</math>' }
 steps:
-    - { do: typeMath, name: a, value: "1", expect: { diagnostics: [{ level: error, marks: '<math name="m">1, 2</math>' }] } }
-    - { do: typeMath, name: b, value: "1", expect: { diagnostics: [{ level: error, marks: '<math name="m">1, 2</math>' }] } }
-    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: '<math name="m">1, 2</math>' }] } }
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: typeMath, name: b, value: "1", expect: {} }
+    - { do: submit, name: a, expect: {} }
     - do: submit
       name: b
       expect:
           shows: "⟦e0098⟧ ＿ [answer] [answer] 0 0"
-          diagnostics:
-              - { level: error, marks: '<math name="m">1, 2</math>' }
-    - { do: typeMath, name: a, value: "1, 2", expect: { diagnostics: [{ level: error, marks: '<math name="m">1, 2</math>' }, { level: info, marks: '<answer name="a">$m</answer>' }] } }
-    - { do: typeMath, name: b, value: "1, 2", expect: { diagnostics: [{ level: error, marks: '<math name="m">1, 2</math>' }, { level: info, marks: '<answer name="a">$m</answer>' }, { level: info, marks: '<answer name="b">$c</answer>' }] } }
+    - { do: typeMath, name: a, value: "1, 2", expect: {} }
+    - { do: typeMath, name: b, value: "1, 2", expect: {} }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a list entered in a plain input gets no info: a diagnostic decided by what is entered"
+    js:
+        ref: "#3949"
+        reason: "an info comes when a list is typed into a plain input"
         fails:
-            - 'no info at "<answer name=\"a\">$m</answer>"'
-            - 'after step 6 (typeMath): no info at "<answer name=\"b\">$c</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"a\">$m</answer>"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0066 at "<answer name=\"b\">$c</answer>"'
 ```
 
 ```yaml case
@@ -3639,75 +3518,39 @@ expect:
         - { level: error, marks: '<math name="m4">1, 4</math>' }
         - { level: error, marks: '<math name="m5">1, 5</math>' }
 steps:
-    - { do: typeMath, name: b2, value: "1", expect: { diagnostics: *errs514 } }
-    - { do: typeMath, name: b3, value: "1", expect: { diagnostics: *errs514 } }
-    - { do: typeMath, name: b4, value: "1", expect: { diagnostics: *errs514 } }
-    - { do: typeMath, name: b5, value: "1", expect: { diagnostics: *errs514 } }
-    - { do: submit, name: b2, expect: { diagnostics: *errs514 } }
-    - { do: submit, name: b3, expect: { diagnostics: *errs514 } }
-    - { do: submit, name: b4, expect: { diagnostics: *errs514 } }
-    - { do: submit, name: b5, expect: { diagnostics: *errs514, showsOf: [{ name: cr, shows: "0 0 0 0" }] } }
+    - { do: typeMath, name: b2, value: "1", expect: {} }
+    - { do: typeMath, name: b3, value: "1", expect: {} }
+    - { do: typeMath, name: b4, value: "1", expect: {} }
+    - { do: typeMath, name: b5, value: "1", expect: {} }
+    - { do: submit, name: b2, expect: {} }
+    - { do: submit, name: b3, expect: {} }
+    - { do: submit, name: b4, expect: {} }
+    - { do: submit, name: b5, expect: { showsOf: [{ name: cr, shows: "0 0 0 0" }] } }
     - do: typeMath
       name: b2
       value: "1, 2"
-      expect:
-          diagnostics:
-              - { level: error, marks: '<math name="m2">1, 2</math>' }
-              - { level: error, marks: '<math name="m3">1, 3</math>' }
-              - { level: error, marks: '<math name="m4">1, 4</math>' }
-              - { level: error, marks: '<math name="m5">1, 5</math>' }
-              - { level: info, marks: '<answer name="b2">$s2</answer>' }
+      expect: {}
     - do: typeMath
       name: b3
       value: "1, 2"
-      expect:
-          diagnostics:
-              - { level: error, marks: '<math name="m2">1, 2</math>' }
-              - { level: error, marks: '<math name="m3">1, 3</math>' }
-              - { level: error, marks: '<math name="m4">1, 4</math>' }
-              - { level: error, marks: '<math name="m5">1, 5</math>' }
-              - { level: info, marks: '<answer name="b2">$s2</answer>' }
-              - { level: info, marks: '<answer name="b3"><select><option>$m3</option><option>$p3</option></select></answer>' }
+      expect: {}
     - do: typeMath
       name: b4
       value: "1, 2"
-      expect:
-          diagnostics:
-              - { level: error, marks: '<math name="m2">1, 2</math>' }
-              - { level: error, marks: '<math name="m3">1, 3</math>' }
-              - { level: error, marks: '<math name="m4">1, 4</math>' }
-              - { level: error, marks: '<math name="m5">1, 5</math>' }
-              - { level: info, marks: '<answer name="b2">$s2</answer>' }
-              - { level: info, marks: '<answer name="b3"><select><option>$m3</option><option>$p3</option></select></answer>' }
-              - { level: info, marks: '<answer name="b4"><award><math copy="$m4"/></award></answer>' }
+      expect: {}
     - do: typeMath
       name: b5
       value: "1, 2"
-      expect:
-          diagnostics:
-              - { level: error, marks: '<math name="m2">1, 2</math>' }
-              - { level: error, marks: '<math name="m3">1, 3</math>' }
-              - { level: error, marks: '<math name="m4">1, 4</math>' }
-              - { level: error, marks: '<math name="m5">1, 5</math>' }
-              - { level: info, marks: '<answer name="b2">$s2</answer>' }
-              - { level: info, marks: '<answer name="b3"><select><option>$m3</option><option>$p3</option></select></answer>' }
-              - { level: info, marks: '<answer name="b4"><award><math copy="$m4"/></award></answer>' }
-              - { level: info, marks: '<answer name="b5">$c52</answer>' }
+      expect: {}
 expectedFailures:
-    cells:
-        ref: "decided 2026-12-21; ADR 0013"
-        reason: "a list entered in a plain input gets no info: a diagnostic decided by what is entered"
+    js:
+        ref: "#3949"
+        reason: "an info comes when a list is typed into a plain input"
         fails:
-            - 'after step 9 (typeMath): no info at "<answer name=\"b2\">$s2</answer>"'
-            - 'after step 10 (typeMath): no info at "<answer name=\"b2\">$s2</answer>"'
-            - 'after step 10 (typeMath): no info at "<answer name=\"b3\"><select><option>$m3</option><option>$p3</option></select></answer>"'
-            - 'after step 11 (typeMath): no info at "<answer name=\"b2\">$s2</answer>"'
-            - 'after step 11 (typeMath): no info at "<answer name=\"b3\"><select><option>$m3</option><option>$p3</option></select></answer>"'
-            - 'after step 11 (typeMath): no info at "<answer name=\"b4\"><award><math copy=\"$m4\"/></award></answer>"'
-            - 'after step 12 (typeMath): no info at "<answer name=\"b2\">$s2</answer>"'
-            - 'after step 12 (typeMath): no info at "<answer name=\"b3\"><select><option>$m3</option><option>$p3</option></select></answer>"'
-            - 'after step 12 (typeMath): no info at "<answer name=\"b4\"><award><math copy=\"$m4\"/></award></answer>"'
-            - 'after step 12 (typeMath): no info at "<answer name=\"b5\">$c52</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"b2\">$s2</answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"b3\"><select><option>$m3</option><option>$p3</option></select></answer>"'
+            - 'unexpected info doenet-i0066 at "<answer name=\"b4\"><award><math copy=\"$m4\"/></award></answer>"'
+            - 'after step 12 (typeMath): unexpected info doenet-i0066 at "<answer name=\"b5\">$c52</answer>"'
 ```
 
 ```yaml case
@@ -3759,24 +3602,19 @@ expect:
         - { level: warning, marks: "<answer><mathInput/>1, 2</answer>" }
         - { level: warning, marks: <award><list>1 2</list></award> }
 steps:
-    - { do: typeMath, name: m1, value: "1, 2", expect: { diagnostics: [{ level: warning, marks: '<award>1, 2</award>' }, { level: warning, marks: "<answer><mathInput/>1, 2</answer>" }, { level: warning, marks: <award><list>1 2</list></award> }, { level: info, marks: '<mathInput name="m1"/>' }] } }
-    - { do: typeMath, name: m2, value: "1, 2", expect: { diagnostics: [{ level: warning, marks: '<award>1, 2</award>' }, { level: warning, marks: "<answer><mathInput/>1, 2</answer>" }, { level: warning, marks: <award><list>1 2</list></award> }, { level: info, marks: '<mathInput name="m1"/>' }] } }
-    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: '<award>1, 2</award>' }, { level: warning, marks: "<answer><mathInput/>1, 2</answer>" }, { level: warning, marks: <award><list>1 2</list></award> }, { level: info, marks: '<mathInput name="m1"/>' }] } }
+    - { do: typeMath, name: m1, value: "1, 2", expect: {} }
+    - { do: typeMath, name: m2, value: "1, 2", expect: {} }
+    - { do: submit, name: a, expect: {} }
     - do: submit
       name: b
       expect:
           shows: "[answer] [answer] [answer] [answer] [answer] 0 1"
-          diagnostics:
-              - { level: warning, marks: '<award>1, 2</award>' }
-              - { level: warning, marks: "<answer><mathInput/>1, 2</answer>" }
-              - { level: warning, marks: <award><list>1 2</list></award> }
-              - { level: info, marks: '<mathInput name="m1"/>' }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a list typed into a plain math input gets no info: a diagnostic that depends on a value entered, which the cells core reports only at load"
+    js:
+        ref: "#3949"
+        reason: "an info comes when a list is typed into a plain input"
         fails:
-            - 'no info at "<mathInput name=\"m1\"/>"'
+            - 'unexpected info doenet-i0066 at "<mathInput name=\"m1\"/>"'
 ```
 
 ```yaml case
@@ -4464,17 +4302,17 @@ doenetML: |
     <repeatForSequence name="r" length="3" valueName="v"><point name="q">($v,2)</point></repeatForSequence>
     <answer name="a2"><award referencesAreResponses="$r[$i].q.x"><when>$r[$i].q.x = 1</when></award></answer>
     <p>$a2.creditAchieved $a2.numSubmittedResponses</p>
-expect: { shows: "[1] (1,2), (2,2), (3,2) [answer] 0 0" }
+expect: { shows: "[1] (1,2), (2,2), (3,2) [answer] 0 0", diagnostics: [{ level: info, marks: '$r[$i].q.x' }, { level: info, marks: '$r[$i].q.x' }] }
 steps:
     - { do: submit, name: a2, expect: { shows: "[1] (1,2), (2,2), (3,2) [answer] 1 1" } }
     - { do: typeMath, name: i, value: "2", expect: {} }
     - { do: submit, name: a2, expect: { shows: "[2] (1,2), (2,2), (3,2) [answer] 0 1" } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index from an input, decided at compile and kept"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'unexpected info doenet-i0054 at "$r[$i].q.x'
+            - 'no info at "$r[$i].q.x"'
 ```
 
 ```yaml case
@@ -4682,7 +4520,7 @@ doenetML: |
     <p name="p1">$w1.numSubmittedResponses $w1.creditAchieved | $c1.numSubmittedResponses $c1.creditAchieved | $e1.numSubmittedResponses $e1.creditAchieved | $sec2.s1.numSubmittedResponses $sec2.s1.creditAchieved</p>
     <p name="p2">$w2.numSubmittedResponses $w2.creditAchieved | $c2.numSubmittedResponses $c2.creditAchieved | $e2.numSubmittedResponses $e2.creditAchieved | $sec2.s2.numSubmittedResponses $sec2.s2.creditAchieved</p>
     <p name="nr">$w1.numResponses $c1.numResponses $e1.numResponses $sec2.s1.numResponses $w2.numResponses $c2.numResponses $e2.numResponses $sec2.s2.numResponses</p>
-expect: { showsOf: [{ name: nr, shows: "1 1 1 1 1 1 1 1" }] }
+expect: { showsOf: [{ name: nr, shows: "1 1 1 1 1 1 1 1" }], diagnostics: [{ level: info, marks: '$r[$i].q.x' }, { level: info, marks: '$r[$i].q.x' }, { level: info, marks: '$r[$i].q.x' }, { level: info, marks: '$r[$i].q.x' }, { level: info, marks: '$r[$i].q.x' }, { level: info, marks: '$r[$i].q.x' }, { level: info, marks: '$r[$i].q.x' }, { level: info, marks: '$r[$i].q.x' }] }
 steps:
     - { do: submit, name: w1, expect: {} }
     - { do: submit, name: c1, expect: {} }
@@ -4702,11 +4540,11 @@ steps:
     - { do: submit, name: e2, expect: {} }
     - { do: submit, name: sec2.s2, expect: { showsOf: [{ name: p1, shows: "1 1 | 1 1 | 1 1 | 1 1" }, { name: p2, shows: "1 0 | 1 0 | 1 0 | 1 0" }, { name: nr, shows: "1 1 1 1 1 1 1 1" }] } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index from an input is decided at compile and stays, inside an award too; the case expects none"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'unexpected info doenet-i0054 at "$r[$i].q.x'
+            - 'no info at "$r[$i].q.x"'
 ```
 
 ```yaml case
@@ -4861,7 +4699,7 @@ doenetML: |
     <section name="sec2" extend="$sec" />
     <p name="p1">$w1.submittedResponse $w1.numSubmittedResponses $w1.creditAchieved | $d1.submittedResponse $d1.numSubmittedResponses $d1.creditAchieved | $e1.submittedResponse $e1.numSubmittedResponses $e1.creditAchieved | $sec2.s1.submittedResponse $sec2.s1.numSubmittedResponses $sec2.s1.creditAchieved</p>
     <p name="nr">$w1.numResponses $d1.numResponses $e1.numResponses $sec2.s1.numResponses</p>
-expect: { showsOf: [{ name: nr, shows: "1 1 1 1" }] }
+expect: { showsOf: [{ name: nr, shows: "1 1 1 1" }], diagnostics: [{ level: info, marks: '$l[$i]' }, { level: info, marks: '$l[$i]' }, { level: info, marks: '$l[$i]' }, { level: info, marks: '$l[$i]' }, { level: info, marks: '$l[$i]' }, { level: info, marks: '$l[$i]' }, { level: info, marks: '$l[$i]' }, { level: info, marks: '$l[$i]' }] }
 steps:
     - { do: submit, name: w1, expect: {} }
     - { do: submit, name: d1, expect: {} }
@@ -4873,11 +4711,11 @@ steps:
     - { do: submit, name: e1, expect: {} }
     - { do: submit, name: sec2.s1, expect: { showsOf: [{ name: p1, shows: "5 1 0 | 5 1 0 | 5 1 0 | 5 1 0" }, { name: nr, shows: "1 1 1 1" }] } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index from an input is decided at compile and stays, inside an award too; the case expects none"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'unexpected info doenet-i0054 at "$l[$i]'
+            - 'no info at "$l[$i]"'
 ```
 
 ```yaml case

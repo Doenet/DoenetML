@@ -2887,29 +2887,26 @@ doenetML: |
     </conditionalContent>
     <list name="atoms" extend="$cc3.z"/>
     <p>$atoms.numItems: $atoms[1].symbol $atoms[2].symbol</p>
-expect: { shows: "[true] [graph: point, point, point, point] (1, 1), (2, 1) para 1 para 2 para 1 para 2 para 2, 2 \\text{H}, \\text{H} \\text{H}, \\text{H} 2: H H" }
+expect: { shows: "[true] [graph: point, point, point, point] (1, 1), (2, 1) para 1 para 2 para 1 para 2 para 2, 2 \\text{H}, \\text{H} \\text{H}, \\text{H} 2: H H", diagnostics: [{ level: info, marks: "$paras[2].text" }, { level: info, marks: "$atoms[2].symbol" }] }
 steps:
     - do: setBoolean
       name: b
       value: false
       expect:
           shows: "[false] [graph: point, point] (7, 7) para 3 para 3 ＿, 1 \\text{O} \\text{O} 1: O ＿"
-          diagnostics:
-              - { level: info, marks: "$paras[2].text" }
-              - { level: info, marks: "$atoms[2].symbol" }
 expectedFailures:
     js:
         ref: "#1499"
         reason: "an index past the end, decided by a value, has no info"
         fails:
-            - 'after step 1 (setBoolean): no info at "$paras[2].text"'
-            - 'after step 1 (setBoolean): no info at "$atoms[2].symbol"'
+            - 'no info at "$paras[2].text"'
+            - 'no info at "$atoms[2].symbol"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "an index past the end as the document runs has no info"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (setBoolean): no info at "$paras[2].text"'
-            - 'after step 1 (setBoolean): no info at "$atoms[2].symbol"'
+            - 'no info at "$paras[2].text"'
+            - 'no info at "$atoms[2].symbol"'
 ```
 
 ```yaml case
@@ -5771,7 +5768,7 @@ only says how bare text becomes options.
 | Written | Result |
 |---|---|
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><point>(3,4)</point></else></conditionalContent><p>$cc[2]</p>` | shows `[false] (3, 4) 4`. Check `b`: `[true] (1, 2) 2` |
-| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case></conditionalContent><p>\|$cc[2]\|</p>` | shows `[false] \|＿\|`, with an info at `$cc[2]`. Check `b`: `[true] (1, 2) \|2\|`, and the info goes |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case></conditionalContent><p>\|$cc[2]\|</p>` | shows `[false] \|＿\|`, with an info at `$cc[2]`. Check `b`: `[true] (1, 2) \|2\|`, and the info stays |
 | `<select name="s"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select><p>\|$s[2]\|</p>` | shows `(«a», «b») \|«b»\|`, in every variant |
 | `<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><p>\|$s[2]\|</p>` | shows `(1, 2), (1, 2) \|(1, 2)\|` |
 | `<select name="s"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><select name="t" extend="$s"/><p>\|$t[2]\|</p>` | shows `(1, 2) (1, 2) \|2\|` |
@@ -5810,11 +5807,16 @@ steps:
       value: true
       expect: { shows: "[true] (1, 2) |2|" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info at an index into a conditional showing nothing: diagnostics are of the compile stage only"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: no info at "$cc[2]"'
+            - 'after step 1 (setBoolean): no info at "$cc[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc[2]"'
 ```
 
 ```yaml case
@@ -6022,62 +6024,49 @@ expect:
     diagnostics:
         - { level: info, marks: "$$f($cc)", code: doenet-w0249 }
         - { level: info, marks: "<evaluate function=\"$f\" input=\"$cc\"/>", code: doenet-w0249 }
+        - { level: info, marks: "$$g($cc)", code: doenet-w0249 }
+        - { level: info, marks: "<evaluate function=\"$g\" input=\"$cc\"/>", code: doenet-w0249 }
+        - { level: info, marks: "$$f($cc, 7)", code: doenet-w0249 }
 steps:
     - do: setBoolean
       name: b
       value: true
       expect:
           shows: "[true][false] 1, 2 3 | 3 | ＿ | ＿ | ＿"
-          diagnostics:
-              - { level: info, marks: "$$g($cc)", code: doenet-w0249 }
-              - { level: info, marks: "<evaluate function=\"$g\" input=\"$cc\"/>", code: doenet-w0249 }
-              - { level: info, marks: "$$f($cc, 7)", code: doenet-w0249 }
     - do: setBoolean
       name: b
       value: false
       expect:
           shows: "[false][false] 5 ＿ | ＿ | 6 | 6 | 12"
-          diagnostics:
-              - { level: info, marks: "$$f($cc)", code: doenet-w0249 }
-              - { level: info, marks: "<evaluate function=\"$f\" input=\"$cc\"/>", code: doenet-w0249 }
     - do: setBoolean
       name: c
       value: true
       expect:
           shows: "[false][true] ＿ | ＿ | ＿ | ＿ | ＿"
-          diagnostics:
-              - { level: info, marks: "$$f($cc)", code: doenet-w0249 }
-              - { level: info, marks: "<evaluate function=\"$f\" input=\"$cc\"/>", code: doenet-w0249 }
-              - { level: info, marks: "$$g($cc)", code: doenet-w0249 }
-              - { level: info, marks: "<evaluate function=\"$g\" input=\"$cc\"/>", code: doenet-w0249 }
-              - { level: info, marks: "$$f($cc, 7)", code: doenet-w0249 }
     - do: setBoolean
       name: c
       value: false
       expect:
           shows: "[false][false] 5 ＿ | ＿ | 6 | 6 | 12"
-          diagnostics:
-              - { level: info, marks: "$$f($cc)", code: doenet-w0249 }
-              - { level: info, marks: "<evaluate function=\"$f\" input=\"$cc\"/>", code: doenet-w0249 }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "an evaluation given a wrong number of inputs by the case shown has no info: diagnostics are of the compile stage only"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: no info at "$$f($cc)"'
-            - 'after the load: no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): no info at "$$g($cc)"'
-            - 'after step 1 (setBoolean): no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): no info at "$$f($cc, 7)"'
-            - 'after step 2 (setBoolean): no info at "$$f($cc)"'
-            - 'after step 2 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): no info at "$$f($cc)"'
-            - 'after step 3 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): no info at "$$g($cc)"'
-            - 'after step 3 (setBoolean): no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): no info at "$$f($cc, 7)"'
-            - 'after step 4 (setBoolean): no info at "$$f($cc)"'
-            - 'after step 4 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
+            - 'no info at "$$g($cc)"'
+            - 'no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
+            - 'no info at "$$f($cc, 7)"'
+            - 'after step 1 (setBoolean): no info at "$$f($cc)"'
+            - 'after step 1 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$$f($cc)"'
+            - 'no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
+            - 'no info at "$$g($cc)"'
+            - 'no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
+            - 'no info at "$$f($cc, 7)"'
 ```
 
 ```yaml case
@@ -6105,46 +6094,40 @@ expect:
     diagnostics:
         - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
         - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
+        - { level: info, marks: "$$f2($cc)", code: doenet-w0249 }
+        - { level: info, marks: "<evaluate function=\"$f2\" input=\"$cc\"/>", code: doenet-w0249 }
 steps:
     - do: setBoolean
       name: b
       value: true
       expect:
           shows: "[true][false] 10 5 6 7 ＿ | ＿ | ＿ | ＿"
-          diagnostics:
-              - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
-              - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
-              - { level: info, marks: "$$f2($cc)", code: doenet-w0249 }
-              - { level: info, marks: "<evaluate function=\"$f2\" input=\"$cc\"/>", code: doenet-w0249 }
     - do: setBoolean
       name: c
       value: true
       expect:
           shows: "[true][true] 1, 2 12, 3 3 | 3 | ＿ | ＿"
-          diagnostics:
-              - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
-              - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
     - do: reload
       expect:
           shows: "[true][true] 1, 2 12, 3 3 | 3 | ＿ | ＿"
-          diagnostics:
-              - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
-              - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
     - do: setBoolean
       name: b
       value: false
       expect:
           shows: "[false][true] 3, 4 12, 3 7 | 7 | ＿ | ＿"
-          diagnostics:
-              - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
-              - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "an evaluation given a wrong number of inputs by the case shown has no info: diagnostics are of the compile stage only"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 1 (setBoolean): no info at "$$f2($cc)"'
-            - 'after step 1 (setBoolean): no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'no info at "$$f2($cc)"'
+            - 'no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$$f2($cc)"'
+            - 'no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
 ```
 
 ```yaml case

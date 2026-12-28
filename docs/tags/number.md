@@ -168,22 +168,15 @@ steps:
       value: "3"
       expect:
           shows: "3|＿ [3]"
-          diagnostics:
-              - { level: warning, marks: "<number><math>2+()</math></number>" }
 expectedFailures:
     js:
         ref: "#3509"
         reason: "NaN (#3210), with no diagnostic"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<number><math name=\"m\">2+()</math></number>"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'no info at "<number><math name=\"m\">2+()</math></number>"'
             - 'no warning at "<number><math>2+()</math></number>"'
-            - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile and stays after the value changes, where the case expects it to go"
-        fails:
-            - 'after step 1 (typeMath): unexpected info cells-number-of-blank at "<number><math name=\"m\">2+()</math></number>"'
 ```
 
 ```yaml case
@@ -251,11 +244,12 @@ expect:
 **Statement.** A number is shown as text, with its value rounded as a math's numbers are, by the
 same settings meaning the same: by default to 3 significant digits or 2 decimals, whichever keeps
 more digits, or by `displayDigits` and `displayDecimals`, a negative `displayDecimals` rounding to
-tens, hundreds and so on, and a setting that isn't a number giving the default rounding with a
-warning (math.rounding); `padZeros` (math.pad-zeros); `displaySmallAsZero` (math.small-as-zero);
-and scientific notation for a size of `10^{21}` or more, or less than `10^{-6}`, unless
-`avoidScientificNotation` (math.scientific-display). A number in scientific notation is written in
-text notation, `5.02 * 10^(-15)`. Its value keeps every digit. The settings may follow a value.
+tens, hundreds and so on, and a setting that isn't a number giving the default rounding, with a
+warning or an info (math.rounding); `padZeros` (math.pad-zeros); `displaySmallAsZero`
+(math.small-as-zero); and scientific notation for a size of `10^{21}` or more, or less than
+`10^{-6}`, unless `avoidScientificNotation` (math.scientific-display). A number in scientific
+notation is written in text notation, `5.02 * 10^(-15)`. Its value keeps every digit. The settings
+may follow a value.
 
 ```yaml case
 name: a number is rounded for display, and its value isn't
@@ -314,7 +308,7 @@ steps:
 ```
 
 ```yaml case
-name: a setting that isn't a number, with no other, rounds by default with a warning
+name: a setting from an input that isn't a number, with no other, rounds by default, with an info
 doenetML: |
     <number name="n">35203423.02352343201</number>
     <mathInput name="d" prefill="x"/>
@@ -322,7 +316,7 @@ doenetML: |
 expect:
     shows: "35203423.02 [x] 35203423.02"
     diagnostics:
-        - { level: warning, marks: displayDigits="$d" }
+        - { level: info, marks: 'displayDigits="$d"' }
 steps:
     - do: typeMath
       name: d
@@ -330,16 +324,16 @@ steps:
       expect: { shows: "35203423.02 [2] 35000000" }
 expectedFailures:
     js:
-        ref: "#3494"
-        reason: "every digit is shown, 35203423.023523435, with no warning"
+        ref: "#3494, #3949"
+        reason: "every digit is shown, 35203423.023523435, with no warning; no info at load where a reader could cause it"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "displayDigits=\"$d\""'
+            - 'after the load: shows'
+            - 'no info at "displayDigits=\"$d\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no warning where the setting is an input's value, which can change (#3494)"
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no warning at "displayDigits=\"$d\""'
+            - 'no info at "displayDigits=\"$d\""'
 ```
 
 ```yaml case

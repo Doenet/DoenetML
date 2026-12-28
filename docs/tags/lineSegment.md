@@ -856,21 +856,17 @@ doenetML: |
     <mathInput name="n" prefill="1"/>
     <p name="a">$l.endpoints[$n]</p>
     <p name="b">$l.endpoints[2][$n]</p>
-expect: { shows: "[graph: lineSegment] [1] (2,-3) 3" }
+expect: { shows: "[graph: lineSegment] [1] (2,-3) 3", diagnostics: [{ level: info, marks: '$l.endpoints[$n]' }, { level: info, marks: '$l.endpoints[2][$n]' }] }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[graph: lineSegment] [2] (3,4) 4" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[graph: lineSegment] [3] ＿ ＿" } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the decided i0054 info is at each reference"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[$n]"'
-            - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[$n]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[$n]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
+            - 'no info at "$l.endpoints[$n]"'
+            - 'no info at "$l.endpoints[2][$n]"'
 ```
 
 ```yaml case

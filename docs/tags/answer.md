@@ -1239,15 +1239,11 @@ steps:
     - do: typeMath
       name: mi
       value: c,d
-      expect:
-          diagnostics:
-              - { level: info, marks: <mathInput name="mi"/> }
+      expect: {}
     - do: submit
       name: a
       expect:
           shows: "[answer] 0"
-          diagnostics:
-              - { level: info, marks: <mathInput name="mi"/> }
     - { do: typeMath, name: mi, value: q, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
     - { do: typeMath, name: mi, value: "1", expect: {} }
@@ -1255,12 +1251,11 @@ steps:
     - { do: typeMath, name: mi, value: R, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the comma entry is a blank, as on the JavaScript core; the info is raised as the document runs, and the cells core's diagnostics are compile-stage only"
+    js:
+        ref: "#3949"
+        reason: "an info comes when a list is typed into a plain input"
         fails:
-            - 'after step 3 (typeMath): no info at "<mathInput name=\"mi\"/>"'
-            - 'after step 4 (submit): no info at "<mathInput name=\"mi\"/>"'
+            - 'unexpected info doenet-i0066 at "<mathInput name=\"mi\"/>"'
 ```
 
 ```yaml case
@@ -4736,10 +4731,9 @@ steps:
 **Statement.** An award's `credit` may be a formula of the responses (`credit="$$f($x)"`), computed
 when the answer is submitted, from the responses then (ANSWERS-1.1). A credit below 0 counts as 0,
 one above 1 as 1, and one that is blank or isn't a number as 0. A credit the DoenetML alone shows is
-never a number (`credit="y"`, or a blank written on purpose, `()`, given by reference) is a warning at
-the attribute; one that isn't a
-number because of a value that can change, such as a formula of a response, is an info there while
-it isn't (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
+never a number (`credit="y"`, or a blank written on purpose, `()`, given by reference) is a warning
+at the attribute; one that isn't a number because of a value that can change, such as a formula of a
+response, is an info there, at load (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a credit computed from the response, at submission, counted between 0 and 1
@@ -4747,7 +4741,7 @@ doenetML: |
   <setup><function name="f">cos(2*pi*x)</function></setup>
   <answer name="a"><mathInput name="x"/><award credit="$$f($x)"><when>true</when></award></answer>
   <p>$a.creditAchieved</p>
-expect: { shows: "[answer] 0" }
+expect: { shows: "[answer] 0", diagnostics: [{ level: info, marks: credit="$$f($x)" }] }
 steps:
   - { do: submit, name: a, expect: { shows: "[answer] 0" } }
   - { do: typeMath, name: x, value: "-14", expect: { shows: "[answer] 0" } }
@@ -4757,15 +4751,11 @@ steps:
   - do: typeMath
     name: x
     value: "x^2"
-    expect:
-        diagnostics:
-            - { level: info, marks: credit="$$f($x)" }
+    expect: {}
   - do: submit
     name: a
     expect:
         shows: "[answer] 0"
-        diagnostics:
-            - { level: info, marks: credit="$$f($x)" }
   - { do: typeMath, name: x, value: "11.9", expect: { shows: "[answer] 0" } }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.8090169943749475 } ] } }
 expectedFailures:
@@ -4773,14 +4763,12 @@ expectedFailures:
         ref: "#3733"
         reason: "no info while the credit isn't a number"
         fails:
-            - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
-            - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
+            - 'no info at "credit=\"$$f($x)\""'
     cells:
-        ref: "#3734 (decided 2026-12-21; ADR 0013)"
-        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
+        ref: "#3734"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
-            - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
+            - 'no info at "credit=\"$$f($x)\""'
 ```
 
 ```yaml case
@@ -4828,27 +4816,23 @@ steps:
 ```
 
 ```yaml case
-name: a credit computed from a response that isn't a number counts as 0, with an info while it isn't
+name: a credit computed from a response counts as 0 while it isn't a number, with an info at load
 doenetML: |
     <setup><function name="f">cos(2*pi*x)</function></setup>
     <answer name="a"><mathInput name="x"/><award credit="$$f($x)"><when>true</when></award></answer>
     <p>$a.creditAchieved</p>
-expect: { shows: "[answer] 0" }
+expect: { shows: "[answer] 0", diagnostics: [{ level: info, marks: credit="$$f($x)" }] }
 steps:
     - { do: typeMath, name: x, value: "1", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
     - do: typeMath
       name: x
       value: x^2
-      expect:
-          diagnostics:
-              - { level: info, marks: credit="$$f($x)" }
+      expect: {}
     - do: submit
       name: a
       expect:
           shows: "[answer] 0"
-          diagnostics:
-              - { level: info, marks: credit="$$f($x)" }
     - { do: typeMath, name: x, value: "2", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 expectedFailures:
@@ -4856,14 +4840,12 @@ expectedFailures:
         ref: "#3733"
         reason: "no info"
         fails:
-            - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
-            - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
+            - 'no info at "credit=\"$$f($x)\""'
     cells:
-        ref: "#3734 (decided 2026-12-21; ADR 0013)"
-        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
+        ref: "#3734"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
-            - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
+            - 'no info at "credit=\"$$f($x)\""'
 ```
 
 ```yaml case
@@ -5944,22 +5926,18 @@ name: justSubmitted stays true when a list whose entry the award reads grows, an
 doenetML: |
     <mathInput name="n" prefill="2"/><mathInput name="f" prefill="1"/><setup><sequence name="s" from="$f" length="$n"/></setup>
     <answer name="a"><mathInput name="mi"/><award><math>$s[1]+1</math></award></answer><p name="p">$a.creditAchieved $a.justSubmitted</p>
-expect: { showsOf: [{ name: p, shows: "0 false" }] }
+expect: { showsOf: [{ name: p, shows: "0 false" }], diagnostics: [{ level: info, marks: '$s[1]' }] }
 steps:
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 true" }] } }
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "1 true" }] } }
     - { do: typeMath, name: f, value: "5", expect: { showsOf: [{ name: p, shows: "1 false" }] } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 2 (submit): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'no info at "$s[1]"'
 ```
 
 ```yaml case

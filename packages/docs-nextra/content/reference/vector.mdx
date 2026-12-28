@@ -118,8 +118,7 @@ override entirely, as in `<vector x="3" y="4">(5,6)</vector>{:dn}`, isn't used,
 and gives a warning. Content whose size is known only once the document runs, such
 as a reference, a tag or an expression like `(1,2)+(3,4)`, gives as many components
 as its value has, as for a `<point>{:dn}`: `<vector x="3">$ml[$i]</vector>{:dn}` is
-`(3, 5)` while the entry is `(4,5)`, and `3`, a vector of one dimension, while it is
-`5`, with an info that the content isn't used. An array in square brackets, such as
+`(3, 5)` while the entry is `(4,5)`, and `3`, a vector of one dimension, while it is `5`, with an info that the content may not be used. An array in square brackets, such as
 `[5,6]`, isn't a vector: it gives a blank component, with a warning, and so do a set,
 `{5,6}`, and an interval, `(5,6]`. So does an entry of a `<list type="vector">{:dn}` written that way, with the warning at the list. `⟨5,6⟩` is the vector `(5,6)`.
 

@@ -625,6 +625,9 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "(3, 5)" }
+    diagnostics:
+        - { level: info, marks: '<vector name="v" x="3">$ml[$i]</vector>', code: doenet-w0202 }
+        - { level: info, marks: '$ml[$i]' }
 steps:
     - do: typeMath
       name: i
@@ -632,16 +635,18 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "3" }
-          diagnostics:
-              - { level: info, marks: '<vector name="v" x="3">$ml[$i]</vector>', code: doenet-w0202 }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013), #4608"
-        reason: "an entry chosen by an input is an info that it may name nothing, decided at compile; and content a value decides gives no info when the attributes cover it"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$ml[$i]"'
-            - 'after step 1 (typeMath): no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$ml[$i]"'
+            - 'after the load: no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
+            - 'no info at "$ml[$i]"'
+    cells:
+        ref: "#4608"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
 ```
 
 ```yaml case

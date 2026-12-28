@@ -32,7 +32,7 @@ missing while it isn't shown, and its state is untouched.
 | `<booleanInput name="b"/><mathInput name="mi" hide="$b"/><p>$mi</p>` | type `x` in `mi`: `[false] [x] x`. Check `b`: `[true] x`. Uncheck `b`: `[false] [x] x` |
 
 **Exceptions.** What a reference to withheld content gives: VALUES-1.2 (a blank). An action on it:
-ACTIONS-1.1 (nothing, with an info). Where an iteration's work goes when the items change:
+ACTIONS-1.1 (nothing, with an info at load). Where an iteration's work goes when the items change:
 REPEATS-1.3. A choice made in withheld content is never made again: CHOICES-1.1.
 
 **Why.** A reader who switches a case away and back, or shrinks a repeat by mistake, gets their work
