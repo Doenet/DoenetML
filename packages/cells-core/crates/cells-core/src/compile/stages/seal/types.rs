@@ -1384,6 +1384,17 @@ impl<'s, 'a> Types<'s, 'a> {
                             bracket: Bracketed::Angled,
                         })
                     }
+                    // A point's `xs` in brackets is the list of its
+                    // coordinates, its items there, as a list's are
+                    // (LISTS-2.9, #4315); elsewhere its tuple.
+                    Some(Source::Leaf(Leaf::Const(_)))
+                        if sel.is_list_parts() && self.seal.ar.list_brackets.contains_key(&p) =>
+                    {
+                        Some(LeafShape::List {
+                            width: 1,
+                            bracket: Bracketed::None,
+                        })
+                    }
                     Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
                         len: byte(*len as usize),
                     }),

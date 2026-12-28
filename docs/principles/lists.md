@@ -9882,12 +9882,6 @@ doenetML: |
     <p><math>($sk)</math>|<math>[$sk]</math>|<math>{$sk}</math>|<math>($sk, 7)</math>|<math>{$sk, 7}</math>|<math>⟨$sk⟩</math>|<math>⟨$sk, 7⟩</math></p>
     <p><math>($ck)</math>|<math>[$ck]</math>|<math>{$ck}</math>|<math>($ck, 7)</math>|<math>{$ck, 7}</math>|<math>⟨$ck⟩</math>|<math>⟨$ck, 7⟩</math></p>
 expect: { shows: "( 3, 1, 3 )|[ 3, 1, 3 ]|\\{ 3, 1, 3 \\}|( 3, 1, 3, 7 )|\\{ 3, 1, 3, 7 \\}|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle ( 3, 1, 3 )|[ 3, 1, 3 ]|\\{ 3, 1, 3 \\}|( 3, 1, 3, 7 )|\\{ 3, 1, 3, 7 \\}|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle ( 3, 1, 3 )|[ 3, 1, 3 ]|\\{ 3, 1, 3 \\}|( 3, 1, 3, 7 )|\\{ 3, 1, 3, 7 \\}|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle ( 1, 2, 3 )|[ 1, 2, 3 ]|\\{ 1, 2, 3 \\}|( 1, 2, 3, 7 )|\\{ 1, 2, 3, 7 \\}|\\langle 1, 2, 3 \\rangle|\\langle 1, 2, 3, 7 \\rangle ( 3, 1, 3 )|[ 3, 1, 3 ]|\\{ 3, 1, 3 \\}|( 3, 1, 3, 7 )|\\{ 3, 1, 3, 7 \\}|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle ( 3, 1, 3 )|[ 3, 1, 3 ]|\\{ 3, 1, 3 \\}|( 3, 1, 3, 7 )|\\{ 3, 1, 3, 7 \\}|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle 5|5|\\{ 5 \\}|( 5, 7 )|\\{ 5, 7 \\}|5|\\langle 5, 7 \\rangle 5|5|\\{ 5 \\}|( 5, 7 )|\\{ 5, 7 \\}|5|\\langle 5, 7 \\rangle 5|5|\\{ 5 \\}|( 5, 7 )|\\{ 5, 7 \\}|5|\\langle 5, 7 \\rangle 1|1|\\{ 1 \\}|( 1, 7 )|\\{ 1, 7 \\}|1|\\langle 1, 7 \\rangle 5|5|\\{ 5 \\}|( 5, 7 )|\\{ 5, 7 \\}|5|\\langle 5, 7 \\rangle" }
-expectedFailures:
-    cells:
-        ref: "#4315"
-        reason: "a point's `xs` alone in square or angle brackets shows round ones: (3, 1, 3), not [3, 1, 3]"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
