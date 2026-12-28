@@ -3533,7 +3533,10 @@ mod tests {
         // missing, with an info, while that is no tuple (#4480).
         // `ref_written_alone`: an orbital diagram input prefilled by an
         // atom's diagram the load knows (docs examples, C5).
-        const PLAN_CTX_METHODS: usize = 305;
+        // `ref_decided_dims`, `list_written_dims`: an update of a point
+        // given by another one, or of a list of points from elsewhere, with
+        // a new value of another dimension, is an error at load (#4120).
+        const PLAN_CTX_METHODS: usize = 307;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -4763,6 +4763,136 @@ impl<'a> PlanCtx<'_, 'a> {
         (!texts.is_empty()).then_some(texts)
     }
 
+    /// The count of coordinates of each entry of the list that reference
+    /// `p` names whole, as its content writes it (`<list>$P (3,4)
+    /// <point>(5,6)</point></list>`): a piece of text its tuple's, a point
+    /// or a vector its own, decided by the DoenetML or None. None for a
+    /// list that writes anything else, or one in another template (#4120).
+    pub(crate) fn list_written_dims(&mut self, p: RefId) -> Option<Vec<Option<usize>>> {
+        if self.p.ar.refs[p.index()].hops != 0 {
+            return None;
+        }
+        let row = self.ref_written_row(p)?;
+        let Some(&Step::Elem(x)) = self.p.ar.refs[p.index()].steps.last() else {
+            return None;
+        };
+        let node = row.node;
+        let elems: Vec<ElemId> = (row.children.iter())
+            .filter_map(|c| match c {
+                super::Child::Elem(e) => Some(*e),
+                _ => None,
+            })
+            .collect();
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let scope = self.p.rd.child_scope(self.t, x);
+        let mut elems = elems.into_iter();
+        let mut out = Vec::new();
+        for &k in d.children(node) {
+            match d.kind(k) {
+                NodeKind::Text => out.extend(
+                    crate::components::values::list::split_pieces(d.str(k))
+                        .iter()
+                        .map(|t| crate::compile::tuple_dims(t)),
+                ),
+                NodeKind::Macro => {
+                    let q = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, k).ok()?;
+                    if self.reference_entries(q).is_some() {
+                        return None;
+                    }
+                    out.push(
+                        (self.entry_kind(&ListEntry::Ref(q)) == Some(ValueKind::Point))
+                            .then(|| self.ref_decided_dims(q))
+                            .flatten(),
+                    );
+                }
+                NodeKind::Element => {
+                    let e = elems.next()?;
+                    if self.p.rd.own_row(self.t, e).node != k {
+                        return None;
+                    }
+                    out.push(self.p.rd.written_dims(self.t, e));
+                }
+                _ => return None,
+            }
+        }
+        Some(out)
+    }
+
+    /// As [`Self::ref_written_dims`], or else the count the DoenetML decides
+    /// through the point or vector it names: its own, written as another
+    /// point's or vector's (`coords="$P"`, `displacement="$V"`, or
+    /// `extend="$P"` writing nothing else). None where a value decides it,
+    /// as a `<math>` given as `coords` does (#4120, INTERACTION-1.6).
+    pub(crate) fn ref_decided_dims(&mut self, p: RefId) -> Option<usize> {
+        self.decided_dims(p, 0)
+    }
+
+    fn decided_dims(&mut self, p: RefId, depth: u8) -> Option<usize> {
+        if let Some(dims) = self.ref_written_dims(p) {
+            return Some(dims);
+        }
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        if depth > 8 || plan.hops != 0 {
+            return None;
+        }
+        if let Some(rp) = &plan.prop
+            && !matches!(
+                rp.name().as_ref(),
+                "coords" | "head" | "tail" | "displacement"
+            )
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        plan.prop = None;
+        let q = self.p.ar.push_ref(plan);
+        let row = self.ref_written_row(q)?;
+        let (ty, extend, node) = (row.component_type, row.extend, row.node);
+        if node == NodeId::NONE
+            || !ty
+                .def()
+                .attributes
+                .iter()
+                .any(|a| matches!(a.name, "coords" | "displacement"))
+        {
+            return None;
+        }
+        let d = self.p.rd.dast;
+        if !d.children(node).is_empty()
+            || ["xs", "x", "y", "z", "head", "tail"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        let given: Vec<crate::dast::AttrId> = ["coords", "displacement"]
+            .iter()
+            .filter_map(|a| d.attr_peek(node, a))
+            .collect();
+        match (&given[..], extend) {
+            // `coords="$P"`: one reference alone.
+            ([a], _) => {
+                let &[m] = d.attr_children(*a) else {
+                    return None;
+                };
+                if d.kind(m) != NodeKind::Macro {
+                    return None;
+                }
+                let scope = self.p.rd.child_scope(self.t, x);
+                let r = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, m).ok()?;
+                self.decided_dims(r, depth + 1)
+            }
+            // `extend="$P"`, read from this template only.
+            ([], Some(r)) if r != p => self.decided_dims(r, depth + 1),
+            _ => None,
+        }
+    }
+
     /// How many coordinates the point or vector reference `p` names (its
     /// whole, its `coords`, `head`, `tail` or `displacement`) writes
     /// literally as its content (`<point>(1,2)</point>`: 2), nothing else

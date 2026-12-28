@@ -4157,7 +4157,9 @@ answer-inside-math =
 # is a `<{ $targetType }>`, which orders other values; `dimension`, the new
 # value has $found coordinates and the target $expected; `maxNumber`,
 # `tooManyEntries` and `tooFewEntries`, the new value has $found entries and
-# the list $target takes $expected; `noSuchChoice`, $value
+# the list $target takes $expected; `entryDimension`, entry $entry of the
+# list $target, which comes from elsewhere, has $expected coordinates and the
+# new value's entry $entry has $found; `noSuchChoice`, $value
 # is the text of no choice; `refused`, the target has `$attribute="false"`.
 action-can-never-act =
     { $reason ->
@@ -4190,6 +4192,10 @@ action-can-never-act =
            *[other] { $found } entries
         }, and `{ $target }` takes { $expected }, one for each it reads from elsewhere. Write that many.
         [refused] This `<{ $componentType }>` can never act: `{ $target }` has `{ $attribute }="false"`.
+        [entryDimension] This `<{ $componentType }>` can never act: the entries of `{ $target }` come from elsewhere, and each keeps its own dimension: entry { $entry } has { $expected } { $expected ->
+            [one] coordinate
+           *[other] coordinates
+        }, and the new value's entry { $entry } has { $found }.
         [collected] This `<{ $componentType }>` can never act: what a `<{ $targetType }>` gathers can't be changed as a whole. Change one of them, as in `{ $target }[1]`.
        *[fixed] { $target ->
             [none] This `<{ $componentType }>` can never act: its target can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.

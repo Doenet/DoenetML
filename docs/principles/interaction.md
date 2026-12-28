@@ -2829,22 +2829,6 @@ expectedFailures:
             - 'after step 2 (click): no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uQ\" target=\"$P\" newValue=\"$Q\"/>"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load at an action on a point or vector given by another one"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"uPc\" target=\"$Pc\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"uPc\" target=\"$Pc\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"uPc\" target=\"$Pc\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
 ```
 
 ```yaml case
@@ -2921,41 +2905,14 @@ expectedFailures:
             - 'after step 2 (click): no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
     cells:
         ref: "#4106"
-        reason: "a list whose entries come from elsewhere is an arity error as a target"
+        reason: "a click refused for an entry's dimension says only that the target can't take it, naming no entry"
         fails:
-            - 'after the load: no error at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$l1\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u3\\\" target=\\\"$l3\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"$Q $Q3\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$l4\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u6\\\" target=\\\"$l6\\\" newValue=\\\"$nvl\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - 'after step 1 (click): no error at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
             - 'after step 1 (click): no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$l1\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u3\\\" target=\\\"$l3\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"$Q $Q3\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$l4\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u6\\\" target=\\\"$l6\\\" newValue=\\\"$nvl\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - 'after step 2 (click): no error at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (click): no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (click): no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (click): no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
             - 'after step 2 (click): no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
             - 'after step 2 (click): no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
-            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$l1\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u3\\\" target=\\\"$l3\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"$Q $Q3\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$l4\\\" newValue=\\\"(1,2,3) (5,6,7)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u6\\\" target=\\\"$l6\\\" newValue=\\\"$nvl\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>"'
 ```
 
 ```yaml case
@@ -4461,80 +4418,34 @@ expectedFailures:
             - 'after step 13 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
     cells:
         ref: "#4106"
-        reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input"
+        reason: "a click refused for an entry's dimension says only that the target can't take it, naming no entry"
         fails:
-            - 'after the load: no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a1\\\" target=\\\"$l1\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a2\\\" target=\\\"$l2\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a3\\\" target=\\\"$l3\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a5\\\" target=\\\"$l5\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a6\\\" target=\\\"$l6\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b1\\\" target=\\\"$l1\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b2\\\" target=\\\"$l2\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b3\\\" target=\\\"$l3\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b4\\\" target=\\\"$l4\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b5\\\" target=\\\"$l5\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b6\\\" target=\\\"$l6\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a4\\\" target=\\\"$l4\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s1\\\" target=\\\"$l1\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"s2\" target=\"$l2\" newValue=\"(7,9) (5,7)\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"s3\" target=\"$l3\" newValue=\"(6,8) (4,6)\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"s4\" target=\"$l4\" newValue=\"(4,8) (4,7)\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"s5\" target=\"$l5\" newValue=\"(2,8) (3,7)\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"s6\" target=\"$l6\" newValue=\"(2,9) (3,9)\"/>"'
-            - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i1\\\">$l1</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i2\\\">$l2</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i3\\\">$l3</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i4\\\">$l4</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i5\\\">$l5</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i6\\\">$l6</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - 'after step 1 (click): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'after step 1 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a1\\\" target=\\\"$l1\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a2\\\" target=\\\"$l2\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a3\\\" target=\\\"$l3\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a5\\\" target=\\\"$l5\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a6\\\" target=\\\"$l6\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b1\\\" target=\\\"$l1\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b2\\\" target=\\\"$l2\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b3\\\" target=\\\"$l3\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b4\\\" target=\\\"$l4\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b5\\\" target=\\\"$l5\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b6\\\" target=\\\"$l6\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a4\\\" target=\\\"$l4\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s1\\\" target=\\\"$l1\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"s2\" target=\"$l2\" newValue=\"(7,9) (5,7)\"/>"'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"s3\" target=\"$l3\" newValue=\"(6,8) (4,6)\"/>"'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"s4\" target=\"$l4\" newValue=\"(4,8) (4,7)\"/>"'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"s5\" target=\"$l5\" newValue=\"(2,8) (3,7)\"/>"'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"s6\" target=\"$l6\" newValue=\"(2,9) (3,9)\"/>"'
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i1\\\">$l1</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i2\\\">$l2</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i3\\\">$l3</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i4\\\">$l4</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i5\\\">$l5</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i6\\\">$l6</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 2 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 2 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 3 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 4 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 4 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 5 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 5 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 6 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 6 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 7 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 7 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 8 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 8 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 9 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 9 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 10 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 10 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 11 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 11 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 12 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 12 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 13 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 13 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
 ```
 
 ```yaml case
@@ -4638,23 +4549,6 @@ expectedFailures:
             - 'after step 4 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
             - 'after step 4 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'after step 4 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-    cells:
-        ref: "#4106"
-        reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input"
-        fails:
-            - 'after the load: no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a1\\\" target=\\\"$l1\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a2\\\" target=\\\"$l2\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b1\\\" target=\\\"$l1\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b2\\\" target=\\\"$l2\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s1\\\" target=\\\"$l1\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s2\\\" target=\\\"$l2\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i1\\\">$l1</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i2\\\">$l2</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -4726,22 +4620,6 @@ expectedFailures:
     js:
         ref: "#4120"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 5 (click): b shows'
-            - 'after step 5 (click): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the action; the inputs have a warning at load and take nothing"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'

@@ -132,3 +132,71 @@ fn a_list_with_a_held_point_takes_all_of_a_write_or_none() {
     doc.act(u, "updateValue", &[]);
     assert_eq!(text(&doc, "p"), "(5, 6), (7, 8)");
 }
+
+/// A list of points from elsewhere keeps each entry's dimension: a new
+/// value whose entry has another, both written, is an error at load naming
+/// the first such entry; where a value decides every one, none (#4120,
+/// INTERACTION-1.6).
+#[test]
+fn a_list_from_elsewhere_set_to_an_entry_of_another_dimension() {
+    let base = r#"<graph><point name="P">(1,2)</point><point name="Pc" coords="$P"/>
+        <point name="Pe" extend="$P"/><point name="Q">(1,2,3)</point><point name="Q3">(5,6,7)</point></graph>
+        <mathInput name="mi">(1,2)</mathInput><point name="Pmi" coords="$mi"/>
+        <mathInput name="mi2">(3,4)</mathInput><point name="Pmi2" coords="$mi2"/>
+        <mathInput list name="nvl">(1,2,3),(5,6,7)</mathInput>"#;
+    for (list, new_value, entry) in [
+        ("$Pmi $P", "(1,2,3) (5,6,7)", Some(2)),
+        ("$Pmi $Pc", "(1,2,3) (5,6,7)", Some(2)),
+        ("$Pmi $Pe", "(1,2,3) (5,6,7)", Some(2)),
+        ("$P $Pc", "$Q $Q3", Some(1)),
+        ("$Pmi $Pmi2", "(1,2,3) (5,6,7)", None),
+        ("$P $Pc", "$nvl", None),
+        ("$Pmi $P", "(1,2,3) (5,6)", None),
+        ("$P (3,4)", "(1,2,3) (5,6)", Some(1)),
+        ("$P (3,4)", "(5,6) (1,2,3)", Some(2)),
+        (
+            "<point>(1,2)</point><point>(3,4)</point>",
+            "(5,6) (1,2,3)",
+            Some(2),
+        ),
+        ("$P.coords $P", "(1,2,3) (5,6)", Some(1)),
+        ("$P $P", "(7,8) (5,6)", None),
+    ] {
+        let told = told(&format!(
+            r#"{base}<list name="l" type="point">{list}</list><updateValue name="u" target="$l" newValue="{new_value}"/>"#
+        ));
+        match entry {
+            Some(k) => {
+                assert_eq!(told.len(), 1, "{list}: {told:?}");
+                assert_eq!(told[0].0, "cells-action-never-acts", "{list}");
+                assert!(
+                    told[0].1.contains(&format!("entry {k}")),
+                    "{list}: {told:?}"
+                );
+            }
+            None => assert!(told.is_empty(), "{list}: {told:?}"),
+        }
+    }
+}
+
+/// A point given by another one keeps that one's dimension (#4120).
+#[test]
+fn a_point_given_by_another_one_keeps_its_dimension() {
+    let base = r#"<graph><point name="P">(1,2)</point><vector name="V">(1,2)</vector>
+        <point name="Pc" coords="$P"/><point name="Pe" extend="$P"/><vector name="W" displacement="$V"/></graph>
+        <mathInput name="mi">(1,2)</mathInput><point name="Pmi" coords="$mi"/>
+        <math name="m">(1,2)</math><point name="Pm" coords="$m"/>"#;
+    // A math given as coordinates is a value, which decides them.
+    for (target, error) in [
+        ("$Pc", true),
+        ("$Pe", true),
+        ("$W", true),
+        ("$Pmi", false),
+        ("$Pm", false),
+    ] {
+        let told = told(&format!(
+            r#"{base}<updateValue name="u" target="{target}" newValue="(4,5,6)"/>"#
+        ));
+        assert_eq!(told.len(), usize::from(error), "{target}: {told:?}");
+    }
+}

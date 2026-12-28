@@ -271,6 +271,42 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ));
             }
         }
+        // An entry from elsewhere keeps its dimension: a new value whose
+        // entry has another, both as the DoenetML writes them, can never
+        // act, and the first such entry is named (ACTIONS-1.4,
+        // INTERACTION-1.6, #4120).
+        if !whole
+            && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+            && let Some(entries) = ctx.reference_entries(*p)
+            && let Some(written) = ctx.list_written_dims(*p)
+            && written.len() == entries.len()
+            && let Some(given) = entry_dims(ctx, attrs.newValue.as_ref())?
+            && given.len() == entries.len()
+        {
+            for (k, (&dims, &found)) in written.iter().zip(&given).enumerate() {
+                if let Some(found) = found
+                    && let Some(dims) = dims
+                    && found != dims
+                {
+                    let k = k + 1;
+                    let s = |n: usize| if n == 1 { "" } else { "s" };
+                    return Err(cannot_act(
+                        "entryDimension",
+                        &format!(
+                            "the entries of its target `{}` come from elsewhere, and each keeps its own dimension: entry {k} has {dims} coordinate{}, and the new value's entry {k} has {found}, which can't change it.",
+                            ctx.ref_written(*p),
+                            s(dims)
+                        ),
+                        vec![
+                            ("target", ctx.ref_written(*p)),
+                            ("entry", k.to_string()),
+                            ("found", found.to_string()),
+                            ("expected", dims.to_string()),
+                        ],
+                    ));
+                }
+            }
+        }
         let new_value = list_new_value(ctx, &mut wiring, attrs.newValue, whole)?;
         wiring.set_planned(Planned {
             target: Wire::absent(),
@@ -385,7 +421,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .as_ref()
             .and_then(|v| ctx.literal_text(&v.nodes))
         && let Some(new_dims) = crate::compile::tuple_dims(&text)
-        && let Some(dims) = ctx.ref_written_dims(*p)
+        && let Some(dims) = ctx.ref_decided_dims(*p)
         && new_dims != dims
     {
         return Err(wrong_dimension(new_dims, dims));
@@ -422,7 +458,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         vec![("value", written), ("target", target)],
                     ));
                 }
-                if let Some(dims) = ctx.ref_written_dims(*p)
+                if let Some(dims) = ctx.ref_decided_dims(*p)
                     && let Some(of) = sum_dims(ctx, &v.nodes)
                     && let Some(bad) = of.into_iter().find(|&n| n != dims)
                 {
@@ -628,6 +664,64 @@ fn fixed_count(ctx: &mut PlanCtx<'_, '_>, v: Option<&ValueChildren>) -> Result<O
                 };
             }
             Some(n)
+        }
+    })
+}
+
+/// The count of coordinates of each entry of a list target's `newValue`,
+/// as far as the DoenetML writes it (`(1,2,3) (5,6,7)`, `$Q $Q3`): None
+/// for an entry a value gives, and None for all when its count isn't
+/// written either (#4120).
+fn entry_dims(
+    ctx: &mut PlanCtx<'_, '_>,
+    v: Option<&ValueChildren>,
+) -> Result<Option<Vec<Option<usize>>>> {
+    let Some(v) = v else { return Ok(None) };
+    let of_ref = |ctx: &mut PlanCtx<'_, '_>, p: RefId| -> Option<Vec<Option<usize>>> {
+        if over_value(ctx, p) || ctx.names_capped(p).is_some() {
+            return None;
+        }
+        match ctx.reference_entries(p) {
+            Some(entries) => {
+                ctx.ref_written_pieces(p).filter(|&n| n == entries.len())?;
+                Some(
+                    entries
+                        .iter()
+                        .map(|e| match e {
+                            ListEntry::Ref(q) => ctx.ref_decided_dims(*q),
+                            ListEntry::Text(_, t) => crate::compile::tuple_dims(t),
+                            ListEntry::Math(_) => None,
+                        })
+                        .collect(),
+                )
+            }
+            None => (ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point))
+                .then(|| vec![ctx.ref_decided_dims(p)]),
+        }
+    };
+    Ok(match &v.value {
+        ChildValue::Reference(p) => of_ref(ctx, *p),
+        ChildValue::Text { text, .. } => Some(
+            crate::components::values::list::split_pieces(text)
+                .iter()
+                .map(|t| crate::compile::tuple_dims(t))
+                .collect(),
+        ),
+        ChildValue::Blank => None,
+        ChildValue::Math => {
+            let mut out = Vec::new();
+            for piece in ctx.list_pieces(&v.nodes)? {
+                match piece {
+                    ListPiece::Reference(p) => match of_ref(ctx, p) {
+                        Some(dims) => out.extend(dims),
+                        None => return Ok(None),
+                    },
+                    ListPiece::Text(t) => out.push(crate::compile::tuple_dims(&t)),
+                    ListPiece::Math(_) => out.push(None),
+                    _ => return Ok(None),
+                }
+            }
+            Some(out)
         }
     })
 }
