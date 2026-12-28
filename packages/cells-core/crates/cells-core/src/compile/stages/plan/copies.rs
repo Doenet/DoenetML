@@ -1534,6 +1534,31 @@ impl<'a> Planning<'a> {
             .then_some(Referent::Path(p, rt, re))
     }
 
+    /// Whether element `e`, an extend of the function `p` names, is
+    /// sampled over another x-range than its referent: it sits in another
+    /// graph, or in one where the referent sits in none. A bare copy would
+    /// alias the referent's samples, over the referent's range; it is
+    /// planned instead, so its curve spans the graph it is drawn in.
+    fn samples_in_another_graph(&mut self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        use crate::components::ConstrainTarget;
+        let ty = self.rd.own_row(t, e).component_type;
+        if !matches!(
+            ty.def().constrain_target,
+            Some(ConstrainTarget::Graph { function: true, .. })
+        ) || self.ar.refs[p.index()].prop.is_some()
+        {
+            return false;
+        }
+        let Some(own) = self.rd.in_graph(t, e) else {
+            return false;
+        };
+        match self.extend_referent(t, p) {
+            Some(Referent::Here(r)) => self.rd.in_graph(t, r) != Some(own),
+            Some(Referent::Path(_, rt, re)) => rt != t || self.rd.in_graph(rt, re) != Some(own),
+            None => false,
+        }
+    }
+
     /// [`Self::extend_referent`] of an element made as `copy` says: for an
     /// unlinked copy, a clone in a copied container too (`$h.m`, `h` a
     /// copied paragraph), which is read through to what it was cloned from,
@@ -1777,7 +1802,13 @@ impl<'a> Planning<'a> {
         let empty_list = extend.is_some_and(|p| self.ar.refs[p.index()].names_nothing())
             && self.rd.own_row(t, e).component_type.lists_entries();
         let extend = extend.filter(|_| !empty_list);
-        if extend.is_some() && own_attrs.is_empty() && !has_children && bare && !own_number {
+        if extend.is_some()
+            && own_attrs.is_empty()
+            && !has_children
+            && bare
+            && !own_number
+            && !extend.is_some_and(|p| self.samples_in_another_graph(t, e, p))
+        {
             self.plan_bare_copy(t, e);
             return Ok(());
         }
@@ -2412,6 +2443,20 @@ impl<'a> Planning<'a> {
                     self.count_known(rt, q)?;
                 }
                 (theirs, _) = self.with_extended_prop((rt, re), q, ChildrenKind::List, theirs)?;
+            } else if matches!(
+                row.component_type.def().extend_value,
+                Some(ExtendValue::Children)
+            ) && row.component_type.def().children.kind == ChildrenKind::Math
+                && !theirs.has_content()
+                && let Some(q) = row
+                    .extend
+                    .filter(|q| self.ar.refs[q.index()].prop.is_some())
+            {
+                // A link made from a prop its type takes as its children
+                // (`<function extend="$ode.numericalSolution"/>`) holds
+                // that reference as its one child, which planning it gives
+                // it: so what extends it has its formula (#5128).
+                (theirs, _) = self.with_extended_prop((rt, re), q, ChildrenKind::Math, theirs)?;
             }
             for (k, &l) in links.iter().enumerate().rev() {
                 let lost;
