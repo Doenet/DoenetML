@@ -4,11 +4,12 @@ Status: proposed 2026-12-28. Nothing is implemented yet. Three of its
 choices are the maintainer's, made 2026-12-28 in the core-API discussion:
 an element type describes meaning, not pixels; specialized widgets stay
 types of their own; a renderer does not see the author's component type.
-Decision 10 (styles are sent once and referenced by id), Decision 11 (a
-boolean is sent with the document's word for it), Decision 12 (a math
-value is its LaTeX and its number, with no text form) and Decision 13 (a
-list item's layout is the renderer's) are the maintainer's, 2026-12-28. The rest is proposed for the maintainer's
-decision. It refines ADR 0120's
+Decision 9's rules for merging and naming types, Decision 10 (styles are
+sent once and referenced by id), Decision 11 (a boolean is sent with the
+document's word for it), Decision 12 (a math value is its LaTeX and its
+number, with no text form) and Decision 13 (a list item's layout is the
+renderer's) are the maintainer's, 2026-12-28. The rest is proposed for
+the maintainer's decision. It refines ADR 0120's
 Decision 3 ("the schema describes props by type and by context") and its
 2026-12-28 amendment, and supersedes ADR 0020's decision that a
 component's props are "whatever its prototype component renderer
@@ -180,8 +181,49 @@ other elements, not only in properties, where that is its meaning.
 
 ### 9. The vocabulary
 
-The types, from the inventory's draft, with its merges. The names are
-proposed; each type's struct is written in the migration.
+The rules for merging and naming are decided by the maintainer,
+2026-12-28. The list is provisional: each family's migration settles its
+own types under the rules and updates the table (see "When the list is
+settled" below).
+
+**When two things are one type.** Two things are one type when they carry
+the same properties and every difference between them is a value of one
+(a `kind`, an `extent`) that a renderer may show. They are two types when
+they carry different properties, or when a renderer has to lay them out
+differently in kind, not in a detail. How a thing looks is never a reason
+for a type of its own; a difference in what it is may be. Applied to the
+cases the inventory left open:
+
+- **`line`, `segment` and `ray` are one type, `line`**, with
+  `extent: "line" | "ray" | "segment"`: each is two points and which ends
+  go on. (The prototype already draws a ray as a JSXGraph line with
+  `straightFirst: false`.)
+- **`vector` stays its own**: its head and tail move apart from each
+  other, and its value is a displacement, a math value.
+- **`polygon` and `polyline` stay apart**: a polygon is closed and has an
+  inside (it is filled, and is a region), which is a difference in what it
+  is, not a flag.
+- **`cobweb` stays its own**, a specialized widget (Decision 3): it
+  carries its curve and labels its steps.
+- **`curve` stays apart from `polyline`**: it carries its definition and
+  domain (Decision 2), not vertices.
+- **A checkbox and a toggle button are one type, `toggle`.** Whether it
+  shows as a button is a property: the author asked for it, so it is
+  meaning, but it is not a different thing.
+
+**How a type is named.** A type is named for what a reader sees or does,
+as an English noun in camel case. Where the author's tag already says
+that (`point`, `circle`, `slider`, `answer`, `paragraph`), the type keeps
+it; where the tag is DoenetML's own jargon (`subsetOfRealsInput`,
+`callAction`, `cobwebPolyline`), the type is named for its meaning
+(`numberLineInput`, `button`, `cobweb`). A name says what the thing is,
+never how one renderer draws it (`emphasis`, not `italic`; `disclosure`,
+not `collapsible`). The draft names still to be checked under this rule
+include `inline` and `block` (containers that only hold their children),
+`disclosure`, `feedbackBox`, `numberLineInput`, `animationControl`,
+`matchingItem`, `angleMark`, `field` and `pegboard`.
+
+The provisional list:
 
 | Family | Types |
 | --- | --- |
@@ -190,18 +232,33 @@ proposed; each type's struct is written in the migration.
 | Inline meaning | `inline`, `emphasis`, `strong`, `code`, `quote`, `inserted`, `deleted`, `link` |
 | Lists and layout | `list`, `listItem`, `table`, `tableRow`, `tableCell`, `sideBySide` |
 | Revealable | `disclosure` (hint, solution, given answer), `feedbackBox` |
-| Graph | `graph`, `point`, `line`, `segment`, `ray`, `vector`, `circle`, `polygon`, `polyline`, `curve`, `region`, `angleMark`, `field`, `cobweb`, `pegboard`, `legend`, `label` |
+| Graph | `graph`, `point`, `line`, `vector`, `circle`, `polygon`, `polyline`, `curve`, `region`, `angleMark`, `field`, `cobweb`, `pegboard`, `legend`, `label` |
 | Inputs and controls | `textInput`, `mathInput`, `toggle`, `choiceInput`, `choice`, `slider`, `matrixInput`, `fractionInput`, `numberLineInput`, `codeEditor`, `button`, `answer`, `animationControl`, `paginator` |
 | Media | `image`, `video`, `chart` |
 | Specialized widgets | `matching`, `matchingItem`, `parsons`, `pretzel`, `spreadsheet`, `orbitalDiagram`, `orbitalDiagramInput` |
 
-That is 73 types, from the inventory's 78 after its merges. The inventory's merges: an image in a graph is an
+That is 71 types: the inventory's 78 after its merges and the merge of
+`segment` and `ray` into `line`. The inventory's merges: an image in a graph is an
 `image` with a placement; a value placed in a graph is its value type
 (`math`, `text`) with a placement, and a label in a graph a `label`; a
 `<table>` with a title is a `figure` holding a `table`; a stack is a
 `sideBySide` of one column; a paginator's controls are part of the
 `paginator`. Characters the core sends as elements today (`nbsp`,
 `mdash`, `ndash`, the quote marks) are text.
+
+**When the list is settled.** Writing a family's structs is what shows
+which merges hold, so each family's migration PR (Migration, step 2)
+settles that family's types under the two rules: its names, its merges,
+and a home for each component of the family that has none yet. It
+updates this table in the same PR. Those to place include four kinds of
+element the inventory could not classify (`block`, `statement`, `option`,
+`tagc`) and schema elements the corpus never sent (likely homes:
+`xLabel` and `yLabel` as a graph's axis labels, `label` elements;
+`regionHalfPlane` a `region`; a graph's `annotations` its `description`;
+`definition` and `objectives` kinds of `section`; to check: `pile`,
+`series`, `bezierControls`, `controlVectors`, `periodicSet`,
+`eigenDecomposition`, `solveEquations`, `match`, `response`). The list is
+final when the last family lands.
 
 Two examples of meaning over today's shape:
 
@@ -472,7 +529,7 @@ API. They may stay in the core for an exporter that wants them.
 
 ## Consequences
 
-- A renderer suite implements 73 types, not hundreds of tags, and a new
+- A renderer suite implements about 70 types, not hundreds of tags, and a new
   author component that draws as an existing type needs no renderer.
 - Other renderers become practical: PreTeXt and print, a screen reader, a
   text-only viewer and a native viewer each implement a closed,
@@ -507,13 +564,14 @@ working.
    structure, inline, lists, revealable, graph, inputs, media, widgets):
    declare its types' structs, make the view's contracts map components
    onto them and return the structs, and move the prototype's renderers
-   for the family onto them in the same PR. The leaks the inventory lists
+   for the family onto them in the same PR, settling the family's types
+   under Decision 9's rules and updating its table. The leaks the inventory lists
    go with their family: `componentType`, the renderer switches, the
    `numerical…` duplicates, `labelHasLatex`, `selectedStyle`, the
    list-item properties (Decision 13, with the family's renderers laying
    out a list item by the rule).
 3. **The prototype's registry.** With every family moved, the prototype
-   maps the vocabulary's 73 types to renderers, and its table of author
+   maps the vocabulary's types to renderers, and its table of author
    tags is removed.
 4. **Characters and gaps.** The characters sent as elements become text;
    the inventory's gaps (a `<clampFunction>` in text sent with no
@@ -525,5 +583,5 @@ working.
 
 ## Open questions
 
-1. **The list and the names** in Decision 9: which merges hold (whether
-   `segment` and `ray` stay apart from `line`), and the names themselves.
+None. The names and merges not settled above are settled family by
+family in the migration, under Decision 9's rules.
