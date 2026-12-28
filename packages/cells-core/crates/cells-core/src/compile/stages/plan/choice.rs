@@ -104,7 +104,12 @@ impl<'a> Planning<'a> {
     /// `choice`, the first of them that holds.
     pub(super) fn plan_choice(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let Body::Choice(cid) = self.rd.own_row(t, e).body else {
-            unreachable!()
+            // Outlining refused the choice it copies (its error is
+            // there); the copy is refused too, not planned as a choice.
+            return Err(Error::Unsupported(format!(
+                "a copy of a <{}> whose options could not be read",
+                self.rd.own_row(t, e).component_type.tag()
+            )));
         };
         let d = self.rd.dast;
         let Elem {
