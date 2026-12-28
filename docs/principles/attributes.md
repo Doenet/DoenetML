@@ -1002,13 +1002,6 @@ steps:
     - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false false" }, { name: i4, shows: "[false]" }] } }
     - { do: setBoolean, name: i5, value: true, expect: { showsOf: [{ name: v5, shows: "false true" }, { name: i5, shows: "[true]" }] } }
     - { do: setBoolean, name: i5, value: false, expect: { showsOf: [{ name: v5, shows: "false false" }, { name: i5, shows: "[false]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4997"
-        reason: "a change through an extend of another type is refused"
-        fails:
-            - 'after step 5 (setBoolean): v3 shows'
-            - 'after step 5 (setBoolean): i3 shows'
 ```
 
 ```yaml case
@@ -1084,15 +1077,6 @@ steps:
     - { do: setBoolean, name: i2, value: false, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
     - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "true true" }, { name: i3, shows: "[true]" }] } }
     - { do: setBoolean, name: i3, value: false, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4997"
-        reason: "a change through an extend of another type is refused"
-        fails:
-            - 'after step 3 (setBoolean): v2 shows'
-            - 'after step 3 (setBoolean): i2 shows'
-            - 'after step 5 (setBoolean): v3 shows'
-            - 'after step 5 (setBoolean): i3 shows'
 ```
 
 ```yaml case

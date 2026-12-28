@@ -1008,7 +1008,17 @@ impl<'a> Planning<'a> {
                 return Ok(Some(Source::constant(v)));
             }
         }
-        if of_prop {
+        // An extend of another type (`<number extend="$m"/>`) reads the
+        // source's value, but names the source: its flag is the source's,
+        // which a change through it reaches (ATTRIBUTES-2.4, #4997). An
+        // input's value is a property of the input: refused.
+        let names_source = of_prop
+            && whole.node != NodeId::NONE
+            && self.rd.dast.macro_path(whole.node).len() == 1
+            && (self.rd.static_target(&self.ar, t, holder))
+                .is_some_and(|(rt, re)| !self.rd.own_row(rt, re).component_type.is_input());
+        let written_prop = of_prop && !names_source;
+        if written_prop {
             // One a request may set (the source names it): what the
             // literals on the holder and around it give, as the load gives
             // it (INHERITANCE-1.5, 1.6), a constant no change through it
