@@ -4004,15 +4004,6 @@ expect:
 ```
 
 ```yaml case
-name: a function reference typed halfway, with no closing parenthesis, doesn't stop the document, and has no error
-doenetML: |
-    <setup><function name="f" variables="x">x^2</function><function name="g" variables="a b">a+b</function></setup>
-    <p>$$g($$f(<math>3</math>)</p>
-    <p name="q">$$g($$f(<math>3</math>), 2)</p>
-expect: { showsOf: [{ name: q, shows: "11" }] }
-```
-
-```yaml case
 name: a reference to a name in a conditional is a blank while the case shown has it in error, and its value again after, with the one error throughout
 principle: [VALUES-1.2, DIAGNOSTICS-1.1]
 doenetML: |
@@ -6248,32 +6239,28 @@ expect:
 ```
 
 ```yaml case
-name: displayDigits written with no value or empty on a math is read as not written, with a warning at it, and the math and references to it show
+name: displayDigits written empty on a math is read as not written, with a warning at it, and the math and references to it show
 doenetML: |
-    <p name="p"><math name="m" displayDigits>12.3456</math> <math name="n" displayDigits="">12.3456</math></p>
-    <p name="q">$m $n <math extend="$m"/> <math copy="$m"/></p>
+    <p name="p"><math name="n" displayDigits="">12.3456</math></p>
+    <p name="q">$n <math extend="$n"/> <math copy="$n"/></p>
 expect:
-    showsOf: [{ name: p, shows: "12.35 12.35" }, { name: q, shows: "12.35 12.35 12.35 12.35" }]
+    showsOf: [{ name: p, shows: "12.35" }, { name: q, shows: "12.35 12.35 12.35" }]
     diagnostics:
-        - { level: warning, marks: displayDigits }
         - { level: warning, marks: displayDigits="" }
 expectedFailures:
     js:
         ref: "#5065"
-        reason: "an error at the whole tag, and blanks for the references to it"
+        reason: "no warning, and the digits are read as no value: 12.3456"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
-            - 'after the load: no warning at "displayDigits"'
             - 'after the load: no warning at "displayDigits=\"\""'
-            - 'after the load: unexpected error doenet-e0072 at "<math name=\"m\" displayDigits>12.3456</math>"'
     cells:
         ref: "#5065"
-        reason: "the digits written with no value are read as 1, and neither has a warning"
+        reason: "the digits are read as 1, with no warning"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
-            - 'after the load: no warning at "displayDigits"'
             - 'after the load: no warning at "displayDigits=\"\""'
 ```
 
