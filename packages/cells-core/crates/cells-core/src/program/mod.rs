@@ -47,7 +47,8 @@ pub use vector::{
     sequence_count, sequence_index,
 };
 pub use vector::{
-    MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values, sequence_values_to,
+    MAX_SEQUENCE, WHOLE_STEPS, sequence_last, sequence_parameters, sequence_values,
+    sequence_values_to,
 };
 pub(crate) use vector::{forced_draw, into_domain};
 

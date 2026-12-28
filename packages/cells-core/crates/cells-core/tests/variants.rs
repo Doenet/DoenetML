@@ -595,6 +595,10 @@ fn a_selection_in_error_adds_no_variants() {
         r#"<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>"#,
         r#"<selectRandomNumbers numToSelect="0"/>"#,
     ] {
-        assert_eq!(count(&format!("{bad}<p><select>u v w</select></p>")), 3, "{bad}");
+        assert_eq!(
+            count(&format!("{bad}<p><select>u v w</select></p>")),
+            3,
+            "{bad}"
+        );
     }
 }

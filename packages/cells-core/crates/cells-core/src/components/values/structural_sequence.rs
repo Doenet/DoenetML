@@ -221,6 +221,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // it, so what an iteration reads of it follows nothing else: a shorter
     // length undoes nothing a reader did in one it drops, and a write
     // through an entry's product goes to the other factor.
+    // A sequence of letters steps by whole letters (`sequence.letters`).
+    if letters {
+        mask |= crate::program::WHOLE_STEPS;
+    }
     let counted = wiring.hidden_vector(VecOp::SequenceParams { given: mask }, inputs);
     let [from_at, to_at, step_at, length_at] = held_at;
     let own = |held: Option<Port>, given_by_others: bool, k: usize| match held {

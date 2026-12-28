@@ -593,9 +593,12 @@ pub enum VecOp {
     /// to 3), in that order; outputs `from`, `step` and `length` as the
     /// current core's `calculateSequenceParameters` gives them from
     /// whichever are given ([`sequence_parameters`]), a length of 0 when
-    /// one is no number. No inverse.
+    /// one is no number. With bit 4 ([`WHOLE_STEPS`]), a sequence of
+    /// letters': a step worked out from `from`, `to` and `length` is
+    /// rounded toward 0, and where that makes a step of 0 between two
+    /// values the length is 0 (`sequence.letters`). No inverse.
     SequenceParams {
-        /// Which of the four are given, a bit each.
+        /// Which of the four are given, a bit each, and [`WHOLE_STEPS`].
         given: u8,
     },
     /// Inputs `from`, `step`, `length` and `n_exclude` values to leave out;
@@ -658,6 +661,10 @@ pub enum VecOp {
         axis: u8,
     },
 }
+
+/// The bit of [`VecOp::SequenceParams`]'s `given` that makes its steps
+/// whole, as a sequence of letters' are.
+pub const WHOLE_STEPS: u8 = 1 << 4;
 
 /// The most values a sequence written in literals has (ADR 0041), an error
 /// past it.
@@ -2608,7 +2615,7 @@ impl VecOp {
             VecOp::IntoDomain => 5,
             VecOp::DomainRange => 4,
             VecOp::DomainHull { n } => 4 * n as usize,
-            VecOp::SequenceParams { given } => given.count_ones() as usize,
+            VecOp::SequenceParams { given } => (given & 0xF).count_ones() as usize,
             VecOp::SequenceCount { n_exclude } => 3 + n_exclude as usize,
             VecOp::SequenceEntry { n_exclude } => 4 + n_exclude as usize,
             VecOp::SequenceWritten => 6,
@@ -3314,8 +3321,19 @@ impl VecOp {
                 let mut take =
                     |bit: u8| (given & (1 << bit) != 0).then(|| it.next().unwrap_or(f64::NAN));
                 let (from, to, step, length) = (take(0), take(1), take(2), take(3));
-                let [f, s, l] = sequence_parameters(from, to, step, length)
+                let [f, mut s, mut l] = sequence_parameters(from, to, step, length)
                     .map_or([f64::NAN; 3], |(f, s, l)| [f, s, l]);
+                // A whole step, toward 0 so the values never pass `to`; one
+                // of 0 between two values honors no length: nothing.
+                if given & WHOLE_STEPS != 0
+                    && let (Some(a), Some(b), None, Some(_)) = (from, to, step, length)
+                    && s.is_finite()
+                {
+                    if s.trunc() == 0.0 && a != b {
+                        l = 0.0;
+                    }
+                    s = s.trunc();
+                }
                 // A value that is no number makes no sequence; a step
                 // only counts when there is a second value, so a run of
                 // one from `from` to `to` (a step of `(to - from) / 0`) is
