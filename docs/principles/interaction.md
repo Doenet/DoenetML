@@ -2903,16 +2903,6 @@ expectedFailures:
             - 'after step 2 (click): no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
             - 'after step 2 (click): no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
             - 'after step 2 (click): no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
-    cells:
-        ref: "#4106"
-        reason: "a click refused for an entry's dimension says only that the target can't take it, naming no entry"
-        fails:
-            - 'after step 1 (click): no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
-            - 'after step 2 (click): no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
-            - 'after step 2 (click): no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>"'
 ```
 
 ```yaml case
@@ -4300,36 +4290,6 @@ expectedFailures:
             - 'after step 13 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'after step 13 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'after step 13 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-    cells:
-        ref: "#4106"
-        reason: "a click refused for an entry's dimension says only that the target can't take it, naming no entry"
-        fails:
-            - 'after step 1 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 2 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 2 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 3 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 4 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 4 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 5 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 5 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 6 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 6 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 7 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 7 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 8 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 8 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 9 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 9 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 10 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 10 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 11 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 11 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 12 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 12 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 13 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 13 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
 ```
 
 ```yaml case

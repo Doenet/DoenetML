@@ -245,3 +245,21 @@ fn a_list_of_point_tags_of_different_dimensions_keeps_each_ones() {
     let d = load(tags).unwrap();
     assert_eq!(text(&d, "p"), "(7, 8, 9), (1, 1), 2 | (1, 1) | 2");
 }
+
+/// A click whose list write an entry of another dimension refuses, where a
+/// value decides that entry's (an input gives its coordinates), is an info
+/// naming the entry (INTERACTION-1.6, #4120).
+#[test]
+fn a_click_refused_by_an_entry_of_another_dimension_names_it() {
+    let mut doc = load(
+        r#"<point name="Q">(3,4)</point><mathInput name="mPmi">(1,2)</mathInput><point name="Pmi" coords="$mPmi"/>
+        <p name="p"><list name="l4" type="point">$Pmi $Q</list></p>
+        <updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>"#,
+    )
+    .unwrap();
+    let uv = doc.resolve_path("a4").unwrap();
+    let out = doc.trigger(uv);
+    let said: Vec<_> = out.warnings.iter().map(|w| w.message.as_str()).collect();
+    assert!(matches!(said[..], [m] if m.contains("entry 1")), "{said:?}");
+    assert_eq!(text(&doc, "p"), "(1, 2), (3, 4)");
+}
