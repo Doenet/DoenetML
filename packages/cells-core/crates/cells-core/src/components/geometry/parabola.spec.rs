@@ -46,6 +46,14 @@ spec! {
         expect { "c.value" = "1|y = x² - 2 x + 3" }
     }
 
+    case "an extend in a graph its source isn't in stays linked to it" {
+        doenet r#"<parabola name="p"/>
+                  <graph xMin="-2" xMax="20"><parabola name="q" extend="$p"/></graph>
+                  <mathInput name="na" bindValueTo="$q.a"/>"#;
+        request { "na.value" = 3 }
+        expect { "p.a" = 3, "q.a" = 3 }
+    }
+
     case "nothing given: y = x², each coefficient its own" {
         doenet r#"<graph><parabola name="p"/></graph>
                   <mathInput name="na" bindValueTo="$p.a"/>

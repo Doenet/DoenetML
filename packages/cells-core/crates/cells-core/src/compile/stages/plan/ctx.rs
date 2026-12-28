@@ -2235,23 +2235,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The prop at `port` (`graph::Props::PORTS`) of the graph the
     /// element sits in directly, if it sits in one.
     pub(crate) fn enclosing_graph_prop(&self, port: Port) -> Option<Source> {
-        let graph = match self.p.rd.in_graph(self.t, self.e) {
-            Some(graph) => graph,
-            // The original of a clone that sits in a graph, planned for
-            // it: the clone's graph, which the clone's plan reads.
-            None if self.planned_for_clone_in_graph() => super::GRAPH_OF_CLONE,
-            None => return None,
-        };
+        let graph = self.p.rd.in_graph(self.t, self.e)?;
         Some(Source::alias(Arg::Elem(graph, port)))
-    }
-
-    /// Whether the element is the original of a clone that sits directly
-    /// in a graph it doesn't, planned for the clone.
-    fn planned_for_clone_in_graph(&self) -> bool {
-        self.p
-            .placing
-            .as_ref()
-            .is_some_and(|p| p.graph_of_clone && p.original == (self.t, self.e))
     }
 
     /// Whether the element's parent sits in a graph directly: for a

@@ -446,3 +446,16 @@ fn an_ode_solution_in_a_graph_is_sampled_over_the_graph() {
         ys[ys.len() - 1]
     );
 }
+
+/// A parabola extended into a graph from outside any is sampled over that
+/// graph too, as a function is.
+#[test]
+fn a_parabola_extended_into_a_graph_is_sampled_over_the_graph() {
+    let doc = load(
+        r#"<parabola name="p"/>
+           <graph xMin="-2" xMax="20"><parabola name="q" extend="$p"/></graph>"#,
+    )
+    .unwrap();
+    let q = samples(&doc, "q");
+    assert_eq!((q[0], q[q.len() - 1]), (4.0, 400.0));
+}

@@ -617,16 +617,10 @@ impl Planning<'_> {
             return;
         }
         let mut remap = Remap::new(*self.rd, maps, true);
-        let mut graph_of_clone = false;
-        match (self.rd.in_graph(wt, w), self.rd.in_graph(t, ne)) {
-            (Some(from), Some(to)) if !remap.copied(from) => remap.graph = Some((from, to)),
-            // Copied into a graph from outside any: what the original
-            // reads of its graph is the clone's graph.
-            (None, Some(to)) => {
-                remap.graph = Some((super::GRAPH_OF_CLONE, to));
-                graph_of_clone = true;
-            }
-            _ => {}
+        if let (Some(from), Some(to)) = (self.rd.in_graph(wt, w), self.rd.in_graph(t, ne))
+            && !remap.copied(from)
+        {
+            remap.graph = Some((from, to));
         }
         // `w` and what is under it: the rows `w`'s planning may write.
         let mut under = vec![w];
@@ -657,7 +651,6 @@ impl Planning<'_> {
             original: (wt, w),
             clone: (t, ne),
             refs: Vec::new(),
-            graph_of_clone,
         });
         let mut r = self.plan_elem_body(wt, w);
         // An owned element its owner leaves to plan itself (a bare
