@@ -197,6 +197,15 @@ component! {
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
     actions { curveClicked: super::point::nothing [Click], curveFocused: super::point::nothing [Focus] }
+    params {
+        // Through point `k`'s own controls, `7 k + j`: its direction
+        // (`j` 0), then its symmetric, previous and next vectors' two
+        // coordinates each.
+        CONTROL,
+        // Through point `k`'s controls as written, `6 k + j`: its direction
+        // (`j` 0), its first and second vectors' coordinates, its `hide`.
+        WRITTEN,
+    }
     children: Math { functions: [Function], controls: [BezierControls] },
     planner: Plan(plan),
 }
@@ -564,20 +573,25 @@ fn given_controls(
     n: usize,
 ) -> Result<Vec<PointControls>> {
     let have = attrs.controls.first();
+    // Each control a student can change is saved by the point it is for
+    // and its place there (SAVING-2.1).
+    let state = |wiring: &mut ElemWiring, id: u32, v: f64| match have {
+        Some(_) => wiring.hidden_wire(Wire::given(GivenId::ParamAt(param::CONTROL, id), v)),
+        None => wiring.hidden(Source::constant(v)),
+    };
     // A vector of its own: 1 by each coordinate, state with controls.
-    let own = |wiring: &mut ElemWiring| -> [Port; 2] {
-        std::array::from_fn(|_| match have {
-            Some(_) => wiring.hidden(Source::given(1.0)),
-            None => wiring.hidden(Source::constant(1.0)),
-        })
+    let own = |wiring: &mut ElemWiring, at: u32| -> [Port; 2] {
+        std::array::from_fn(|j| state(wiring, at + j as u32, 1.0))
     };
     let mut out = Vec::with_capacity(n);
-    for _ in 0..n {
-        let dir = match have {
-            Some(_) => wiring.hidden(Source::given(bezier_controls::NONE)),
-            None => wiring.hidden(Source::constant(bezier_controls::NONE)),
-        };
-        let (sym, prev, next) = (own(wiring), own(wiring), own(wiring));
+    for k in 0..n {
+        let at = 7 * k as u32;
+        let dir = state(wiring, at, bezier_controls::NONE);
+        let (sym, prev, next) = (
+            own(wiring, at + 1),
+            own(wiring, at + 3),
+            own(wiring, at + 5),
+        );
         out.push(PointControls {
             dir,
             sym,
@@ -639,15 +653,20 @@ fn given_controls(
             }
         };
         let point = &mut out[k];
-        point.dir = wiring.hidden(dir);
-        point.hide = hide.map(|hide| wiring.hidden(hide));
+        // What is written as a value is saved by its place.
+        let id = |j: u32| GivenId::ParamAt(param::WRITTEN, 6 * k as u32 + j);
+        point.dir = wiring.hidden_wire(Wire::scalar(dir, id(0)));
+        point.hide = hide.map(|hide| wiring.hidden_wire(Wire::scalar(hide, id(5))));
         let mut vs = vs.into_iter();
-        if let Some([x, y]) = vs.next() {
-            let first = [wiring.hidden(x), wiring.hidden(y)];
+        let vector = |wiring: &mut ElemWiring, [x, y]: [Source; 2], at: u32| {
+            [(x, at), (y, at + 1)].map(|(c, j)| wiring.hidden_wire(Wire::scalar(c, id(j))))
+        };
+        if let Some(v) = vs.next() {
+            let first = vector(wiring, v, 1);
             (point.sym, point.prev, point.next) = (first, first, first);
         }
-        if let Some([x, y]) = vs.next() {
-            point.second = [wiring.hidden(x), wiring.hidden(y)];
+        if let Some(v) = vs.next() {
+            point.second = vector(wiring, v, 3);
         }
     }
     Ok(out)

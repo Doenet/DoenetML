@@ -4390,7 +4390,6 @@ expectedFailures:
             - 'after step 2 (typeMath): p2 shows'
             - 'after step 4 (typeMath): p4 shows'
             - 'after step 6 (typeText): p6 shows'
-            - "after a save and reload: <span> (<p> (<document> (the document's child 1)'s child 5)'s child 1)'s child 3 is {\"element\":\"math\",\"props\":{\"latex\":\"x + y\",\"renderMode\":\"inline\"},\"children\":[]}, was {\"element\":\"math\",\"props\":{\"latex\":\"z\",\"renderMode\":\"inline\"},\"children\":[]}"
 ```
 
 ```yaml case

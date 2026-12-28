@@ -166,8 +166,11 @@ impl Planning<'_> {
         let scope = row.name_scope;
         let d = self.rd.dast;
         if typed_sequence(&self.rd, &row).is_some() {
+            // Its values are given by their positions, which literal
+            // parameters fix, so what a reader writes to one with
+            // `fixed="false"` is saved by its position (SAVING-2.1).
             let pieces = self.typed_sequence_pieces(&row, kind)?;
-            return self.plan_repeat_over_pieces(t, e, kind, pieces, false);
+            return self.plan_repeat_over_pieces(t, e, kind, pieces, true);
         }
         let a = d
             .attr(row.attr_node(d, "for"), "for")
@@ -696,6 +699,9 @@ impl Planning<'_> {
                     }
                     Source::Leaf(Leaf::GivenText(Some(text))) if authored => {
                         wiring.hidden_wire(Wire::given_text(id, text))
+                    }
+                    s @ Source::Leaf(Leaf::GivenMath(Some(_))) if authored => {
+                        wiring.hidden_wire(Wire::given_as(id, s))
                     }
                     s => wiring.hidden(s),
                 }
