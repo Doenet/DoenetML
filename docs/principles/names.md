@@ -3114,7 +3114,8 @@ one error of two for a point held to a line through it), #5129, #5130, #5132, #5
 #5136 (the cells core: false cycles, through a name in another branch and an index from a fixed
 number), #5143 (the cells core: a `copyWithState` of itself, or a `copy` of the group it is in,
 never finishes loading), #4793 (the JavaScript core: a component's `hide`, `fixed` or `styleNumber`
-read in its own content is a cycle).
+read in its own content is a cycle), #5177 (the cells core: a slider's `initialValue` that reads its
+value is no error).
 
 **Cases.**
 
@@ -4365,15 +4366,6 @@ doenetML: |
 expect: { shows: "[graph: point]", renders: { P: { coords: [1, 2], movable: true } } }
 steps:
     - { do: drag, name: P, to: [3, 4], expect: { renders: { P: { coords: [3, 4], movable: false } } } }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "an expression in draggable is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: renders P: it'
-            - 'after the load: unexpected error cells-banned at "<point name=\"P\" draggable=\"$P=(1,2)\">(1,2)</point>"'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -4403,6 +4395,12 @@ expect:
         - { level: error, marks: $j }
         - { level: error, marks: $x }
         - { level: error, marks: $k.value }
+expectedFailures:
+    cells:
+        ref: "#5177"
+        reason: "a slider's initialValue that reads its value is no error"
+        fails:
+            - 'after the load: no error at "$i.value"'
 ```
 
 ```yaml case
@@ -4778,15 +4776,6 @@ expect: &e
     diagnostics: [{ level: error, marks: $P }, { level: error, marks: $Q }]
 steps:
     - { do: setBoolean, name: b, value: true, expect: *e }
-expectedFailures:
-    cells:
-        ref: "#3334"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "$P"'
-            - 'after the load: no error at "$Q"'
-            - 'after step 1 (setBoolean): no error at "$P"'
-            - 'after step 1 (setBoolean): no error at "$Q"'
 ```
 
 ```yaml case
@@ -5018,13 +5007,6 @@ expect: { renders: { P: { label: "a \\(\\left( 0, 0 \\right)\\)" }, P2: { label:
 steps:
     - { do: drag, name: P2, to: [3, 4], expect: { renders: { P: { label: "a \\(\\left( 0, 0 \\right)\\)" }, P2: { label: "a \\(\\left( 3, 4 \\right)\\)" } } } }
     - { do: drag, name: P, to: [-1, 2], expect: { renders: { P: { label: "a \\(\\left( -1, 2 \\right)\\)" }, P2: { label: "a \\(\\left( 3, 4 \\right)\\)" } } } }
-expectedFailures:
-    cells:
-        ref: "#5135"
-        reason: "the copy's label follows the source"
-        fails:
-            - 'after step 1 (drag): renders P2: label'
-            - 'after step 2 (drag): renders P2: label'
 ```
 
 ```yaml case
@@ -5148,12 +5130,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error doenet-e0005 at "$mi"'
-    cells:
-        ref: "#5144"
-        reason: "a text as a math input's prefill is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"mi\" prefill=\"$t[2]\"/>"'
 ```
 
 ```yaml case

@@ -65,10 +65,7 @@ const BY_STATE_TEST: Record<string, string> = {
 
 /** The types covered by neither, each with why. A listed type that is
  * covered fails the test, so the entry is removed. */
-const UNCOVERED: Record<string, string> = {
-    regularPolygon:
-        "no case drags one, and the core has no move of its own for it to test",
-};
+const UNCOVERED: Record<string, string> = {};
 
 const stateTests = fs.readFileSync(
     path.resolve(
