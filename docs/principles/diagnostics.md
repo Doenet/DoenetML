@@ -5448,7 +5448,7 @@ expect:
         - { level: error, marks: $(F), quotes: [$F], code: doenet-e0105 }
         - { level: error, marks: "$$(F)((x), 3)", quotes: ["$$F((x), 3)"], code: doenet-e0105 }
         - { level: error, marks: $$(f)(5), quotes: [$$f(5)], code: doenet-e0104 }
-        - { level: error, marks: "$$(f[$(i)])(2)", code: doenet-e0104 }
+        - { level: error, marks: "$$(f[$(i)])(2)", quotes: ["$$f["], code: doenet-e0104 }
 ```
 
 ```yaml case
@@ -5554,7 +5554,7 @@ or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<sli
 written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
 #4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is `convertBoolean=""`),
 #5055 (an empty `numVariants` of a `<variantControl>` is an error on the JavaScript core and silent on
-the cells core).
+the cells core), #5065 (an empty `displayDigits` has no warning, and isn't read as not written).
 
 **Cases.**
 

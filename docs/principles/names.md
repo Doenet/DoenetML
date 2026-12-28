@@ -3202,10 +3202,12 @@ independent one at load, stops the document), #2854 (`disabled` and `styleNumber
 of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` with its label, run
 away), #2699 (a property reference leading back to a list is found only as the document runs),
 #3233 (`xmin="$m4.xmin"` on a copy of a module stops the document), #4623 (the JavaScript
-core: `$l.numItems` written in `l` is a cycle), #5075 (the JavaScript core: a section's number or title
-read by what makes no section is a cycle, where a reference to what reads it is at the top level before
-the section; so are a section's title in a condition inside it, and a section's number as the text of a
-paragraph whose `hide` reads that text).
+core: `$l.numItems` written in `l` is a cycle), #5075 (the JavaScript core reports cycles that aren't:
+a section's number read by what makes no section, where a reference to what reads it comes before the
+section, not in a `<p>`; the title of a section in a case or an iteration, read before it, not in a
+`<p>`; a section's title in the condition of a `<conditionalContent>` inside it; and a section's number
+as the text of a paragraph whose `hide` reads that text), #5098 (the JavaScript core marks a cycle
+through another attribute of an extend or a copy at the tag, not at the reference).
 
 **Cases.**
 
