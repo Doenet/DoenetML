@@ -607,9 +607,28 @@ describe.skipIf(SKIP)("showReference on the cells core", () => {
         const state = await core.serializeState();
         return {
             flatDast: await core.getFlatDast(),
-            coreState: state.coreState,
+            coreState: withoutSampleSeed(state.coreState),
             diagnostics: await core.getDiagnostics(),
         };
+    }
+
+    /** A cells saved state without the load's own seed (`sampleSeed`):
+     * each new load has one of its own for what samples without
+     * `variantDeterminesSeed` (#3011), so two loads never save the same
+     * one. These documents sample nothing. */
+    function withoutSampleSeed(coreState: unknown) {
+        const parsed =
+            typeof coreState === "string" ? JSON.parse(coreState) : coreState;
+        if (parsed && typeof parsed === "object" && "state" in parsed) {
+            const inner =
+                typeof parsed.state === "string"
+                    ? JSON.parse(parsed.state)
+                    : parsed.state;
+            if (inner && typeof inner === "object") delete inner.sampleSeed;
+            return { ...parsed, state: inner };
+        }
+        if (parsed && typeof parsed === "object") delete parsed.sampleSeed;
+        return parsed;
     }
 
     it("shows a declared reference's value, live", async () => {
