@@ -117,7 +117,7 @@ an award's text beside text is one text (#3666): cells 74 · essential 22 · con
 an award's boolean beside text is one boolean (#3666): cells 31 · essential 8 · constant 15 · instrs 7 · components 5
 a boolean beside text decides a boolean answer (#3666): cells 50 · essential 16 · constant 18 · instrs 14 · components 8
 a math beside text in a text answer is read as text (#3666): cells 43 · essential 11 · constant 20 · instrs 11 · components 4
-creditByAttempt lowers the credit after each incorrect submission (#3760): cells 49 · essential 12 · constant 19 · instrs 17 · components 3
+creditByAttempt lowers the credit after each incorrect submission (#3760): cells 54 · essential 12 · constant 19 · instrs 22 · components 3
 disableWrongChoices disables a choice submitted for less than full credit (#3760): cells 54 · essential 11 · constant 26 · instrs 16 · components 6
 its label is its label child's text, math in \( and \): cells 46 · essential 12 · constant 20 · instrs 13 · components 7
 its label is its name with labelIsName: cells 41 · essential 12 · constant 16 · instrs 12 · components 4
@@ -131,7 +131,7 @@ a boolean response compared with a condition (VALUES-1.3, #2992): cells 80 · es
 an award holding an empty text or math matches a blank with matchBlanks (#4488): cells 92 · essential 34 · constant 25 · instrs 31 · components 13
 a math and an input written in the answer read math as it says (#3740, #3704): cells 184 · essential 72 · constant 35 · instrs 75 · components 24
 a container's maxNumAttempts passes to an answer that writes none, whose own write stays its own (#3221): cells 98 · essential 27 · constant 22 · instrs 45 · components 9
-the factors of creditByAttempt are numbers to an operator: cells 70 · essential 12 · constant 39 · instrs 18 · components 6
+the factors of creditByAttempt are numbers to an operator: cells 75 · essential 12 · constant 39 · instrs 23 · components 6
 a value in a text answer's <text> is the text it shows: cells 66 · essential 11 · constant 33 · instrs 21 · components 14
 an evaluation of a function is an answer's or an award's content: cells 77 · essential 24 · constant 25 · instrs 26 · components 9
 a when evaluates a function: cells 90 · essential 22 · constant 30 · instrs 36 · components 19

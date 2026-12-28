@@ -1080,10 +1080,6 @@ impl<'a> Planning<'a> {
         None
     }
 
-    /// The factor `creditByAttempt` gives the credit (#3760): its entry
-    /// at the answer's count of incorrect submissions before the last, the
-    /// last entry past the list; 1 without it. A literal list of numbers:
-    /// one given by reference is refused.
     /// Whether one of answer `e`'s inputs has the reader's focus, as the
     /// current core's `focused`: its inputs (its children, made or
     /// written, and those inside its content, `inputs_inside`), each one's own
@@ -1114,10 +1110,13 @@ impl<'a> Planning<'a> {
         focused.map_or(Source::constant(0.0), Source::own)
     }
 
-    fn credit_factor(&mut self, el: NodeId, wiring: &mut ElemWiring) -> Result<Port> {
+    /// The factors `creditByAttempt` gives the credit (#3760), and
+    /// whether any is below 1: a literal list of numbers, one given by
+    /// reference refused; none without it.
+    fn credit_factors(&self, el: NodeId) -> Result<Vec<f64>> {
         let d = self.rd.dast;
         let Some(a) = d.attr(el, "creditByAttempt") else {
-            return Ok(wiring.hidden(Source::constant(1.0)));
+            return Ok(Vec::new());
         };
         let Some(text) = self.rd.attr_text(a) else {
             return Err(Error::Unsupported(
@@ -1129,29 +1128,37 @@ impl<'a> Planning<'a> {
             .filter(|w| !w.is_empty())
             .map(|w| w.parse::<f64>().unwrap_or(f64::NAN).clamp(0.0, 1.0))
             .collect();
-        match factors[..] {
-            [] => Ok(wiring.hidden(Source::constant(1.0))),
-            [one] => Ok(wiring.hidden(Source::constant(one))),
-            _ if factors.len() >= crate::limits::MAX_VEC_IN => Err(Error::Unsupported(format!(
+        if factors.len() >= crate::limits::MAX_VEC_IN {
+            return Err(Error::Unsupported(format!(
                 "'creditByAttempt' of more than {} factors",
                 crate::limits::MAX_VEC_IN - 1
-            ))),
+            )));
+        }
+        Ok(factors)
+    }
+
+    /// The factor of `factors` at the count of incorrect submissions own
+    /// port `count` holds: its entry there, the last entry past the list;
+    /// 1 with none.
+    fn credit_factor(factors: &[f64], count: Port, wiring: &mut ElemWiring) -> Port {
+        match factors[..] {
+            [] => wiring.hidden(Source::constant(1.0)),
+            [one] => wiring.hidden(Source::constant(one)),
             _ => {
-                let ports = answer::Props::PORTS;
                 let last = (factors.len() - 1) as f64;
                 let at = wiring.hidden(Source::op(
                     OpSpec::Min,
-                    vec![Arg::Own(ports.numIncorrectSubmissions), Arg::Const(last)],
+                    vec![Arg::Own(count), Arg::Const(last)],
                 ));
                 let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at, 1.0));
                 let mut args = vec![pick];
                 args.extend(factors.iter().map(|&f| wiring.hidden(Source::constant(f))));
-                Ok(wiring.hidden(Source::computed(
+                wiring.hidden(Source::computed(
                     OpSpec::Vec(VecOp::Choose {
                         n: byte(factors.len()),
                     }),
                     args,
-                )))
+                ))
             }
         }
     }
@@ -1580,7 +1587,11 @@ impl<'a> Planning<'a> {
         // No credit before the first submission (ANSWERS-1.9, #3009): a
         // credit is a record of a submission.
         let raw = wiring.hidden(credit);
-        let factor = self.credit_factor(el, wiring)?;
+        // The factor the last submission took, by the incorrect ones
+        // before it; the one the next takes, by every incorrect one.
+        let factors = self.credit_factors(el)?;
+        let factor = Self::credit_factor(&factors, ports.incorrectBeforeLast, wiring);
+        let next_factor = Self::credit_factor(&factors, ports.numIncorrectSubmissions, wiring);
         // `numAwardsCredited` given by a reference: its value now, and the
         // count a submission takes, 1 before the first (#3760).
         let (live_count, submitted_count) = match d.attr(el, "numAwardsCredited") {
@@ -1603,6 +1614,17 @@ impl<'a> Planning<'a> {
             Source::op(OpSpec::Lt, vec![Arg::Own(raw), Arg::Const(1.0)])
         } else {
             Source::constant(0.0)
+        };
+        // Every incorrect submission, the last included once it was
+        // submitted: only `creditByAttempt` counts them.
+        let num_incorrect = if d.attr(el, "creditByAttempt").is_some() {
+            let last_counted = wiring.hidden(Source::computed(
+                OpSpec::Mul,
+                vec![ports.lastIncorrect, ports.responseHasBeenSubmitted],
+            ));
+            Source::computed(OpSpec::Add, vec![ports.incorrectBeforeLast, last_counted])
+        } else {
+            Source::own(ports.incorrectBeforeLast)
         };
         // The factor only where `creditByAttempt` gives one: else the
         // credit as before, with no instruction more.
@@ -1644,8 +1666,15 @@ impl<'a> Planning<'a> {
                 0.0
             }),
             numSubmissions: Source::given(0.0),
-            numIncorrectSubmissions: Source::given(0.0),
+            numIncorrectSubmissions: num_incorrect,
+            incorrectBeforeLast: Source::given(0.0),
             creditFactorUsed: Source::own(factor),
+            nextCreditFactor: Source::own(next_factor),
+            creditIsReducedByAttempt: Source::constant(if factors.iter().any(|&f| f < 1.0) {
+                1.0
+            } else {
+                0.0
+            }),
             lastIncorrect: last_incorrect,
             awardsCreditedLive: live_count,
             awardsCreditedSubmitted: submitted_count,
