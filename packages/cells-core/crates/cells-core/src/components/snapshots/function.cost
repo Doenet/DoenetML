@@ -1,3 +1,4 @@
+derivatives by a subscript, of a tuple, and of an interpolated function: cells 69 · essential 0 · constant 69 · instrs 0 · components 15
 a closed domain: missing outside it, given at its ends: cells 24 · essential 0 · constant 24 · instrs 0 · components 6
 an open domain: missing at its ends: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
 an infinite end, written as a word: cells 16 · essential 0 · constant 16 · instrs 0 · components 4

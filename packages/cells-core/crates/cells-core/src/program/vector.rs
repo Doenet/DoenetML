@@ -3285,8 +3285,13 @@ impl VecOp {
             }
             VecOp::Parabola { through, vertex } => {
                 let [a, b, c] = parabola(inp, through as usize, vertex);
-                let [vx, vy] = parabola_vertex(a, b, c);
-                out.copy_from_slice(&[a, b, c, vx, vy]);
+                // No parabola goes through the points: blank (VALUES-1.2).
+                if [a, b, c].iter().any(|v| v.is_nan()) {
+                    out.fill(crate::program::MISSING);
+                } else {
+                    let [vx, vy] = parabola_vertex(a, b, c);
+                    out.copy_from_slice(&[a, b, c, vx, vy]);
+                }
             }
             VecOp::IntoDomain => out[0] = into_domain(inp[0], &inp[1..5]),
             VecOp::DomainRange => {

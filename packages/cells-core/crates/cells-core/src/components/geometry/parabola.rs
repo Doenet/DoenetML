@@ -46,7 +46,6 @@ component! {
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
-        flipFunction: echo("false"),
         numDiscretizationPoints: echo("1000"),
         periodic: echo("false"),
         splineTension: echo("0.8"),
@@ -83,8 +82,8 @@ component! {
         vertex: Point,
         draggable: Flag(true),
         // Read back as written (their echoes); drawn as a function's
-        // curve is, whatever they say.
-        flipFunction: Text,
+        // curve is, whatever they say. No `flipFunction`: a parabola has
+        // none (parabola.no-flip-function).
         numDiscretizationPoints: Text,
         splineTension: Text,
         splineForm: Text,
@@ -136,6 +135,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, n) if n > 3 => Some(TOO_MANY_POINTS),
         _ => None,
     };
+    // Written points above one another, or a point above the vertex, lie
+    // on no parabola: a warning at `through`, and the values are blank
+    // (VALUES-1.2, DIAGNOSTICS-2.1, #5121). Points that can change are
+    // blank at run time, with no diagnostic (ADR 0013).
+    if unsupported.is_none() {
+        let written: Option<Vec<[f64; 2]>> = vertex
+            .iter()
+            .chain(&through)
+            .map(GivenPoint::literal)
+            .collect();
+        let above = |p: &[f64; 2], q: &[f64; 2]| p[0] == q[0] && p[1] != q[1];
+        if let Some(points) = written
+            && points
+                .iter()
+                .enumerate()
+                .any(|(i, p)| points[i + 1..].iter().any(|q| above(p, q)))
+        {
+            ctx.warn_at_attribute(
+                "through",
+                "cells-parabola-above",
+                "Two points this `<parabola>` is given stand one above the other, so no parabola goes through them.",
+                &[],
+            );
+        }
+    }
     let [a, b, c, vertex_x, vertex_y] = if let Some((code, message)) = unsupported {
         let w = ctx.warn(code, message);
         std::array::from_fn(|_| Wire::undefined(w))
@@ -169,6 +193,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.draggable(attrs.draggable)?,
         GivenId::Attr(attr::draggable, 0),
     );
+    // Blank where there is no parabola (VALUES-1.2, #5121).
+    let written = ctx.own_ports_expr(
+        &[at.a, at.b, at.c],
+        |n| format!("y = {} x^2 + {} x + {}", n[0], n[1], n[2]),
+        Post::Level {
+            level: SimplifyLevel::NumbersPreserveOrder,
+            expand: false,
+        },
+    );
+    let written = wiring.hidden(written);
+    let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![at.a]));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, finite, 1.0));
+    let none = wiring.hidden(Source::constant(crate::program::MISSING));
+    let equation = Wire::from(Source::vector(
+        VecOp::Choose { n: 2 },
+        vec![pick, none, written],
+    ));
     wiring.set_planned(Planned {
         draggable,
         a,
@@ -183,16 +224,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             OpSpec::Sym(SymKind::SampleQuadratic),
             vec![at.a, at.b, at.c, at.xmin, at.xmax],
         ),
-        equation: ctx
-            .own_ports_expr(
-                &[at.a, at.b, at.c],
-                |n| format!("y = {} x^2 + {} x + {}", n[0], n[1], n[2]),
-                Post::Level {
-                    level: SimplifyLevel::NumbersPreserveOrder,
-                    expand: false,
-                },
-            )
-            .into(),
+        equation,
     });
     Ok(wiring)
 }

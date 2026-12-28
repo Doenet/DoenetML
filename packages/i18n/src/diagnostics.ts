@@ -532,6 +532,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-not-indexable": "reference-index-where-no-entries",
     "cells-number-of-blank": "number-holds-blank",
     "cells-padded-coordinate": "coordinate-third-zero",
+    "cells-parabola-above": "parabola-through-points-above-one-another",
     "cells-path-too-deep": "reference-goes-too-far",
     "cells-preselect-no-choice": "choice-input-preselect-names-none",
     "cells-quotes-compared": "text-compared-with-quotes",

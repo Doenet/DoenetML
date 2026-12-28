@@ -161,16 +161,6 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(1,2) (1,3)\""'
             - 'after the load: no warning at "through=\"(1,3)\""'
             - 'after the load: no warning at "through=\"(1,2) (1,3) (2,5)\""'
-    cells:
-        ref: "#5121"
-        reason: "its coefficients, its vertex and its equation are NaN, and there is no diagnostic"
-        fails:
-            - "after the load: a shows"
-            - "after the load: b shows"
-            - "after the load: c shows"
-            - 'after the load: no warning at "through=\"(1,2) (1,3)\""'
-            - 'after the load: no warning at "through=\"(1,3)\""'
-            - 'after the load: no warning at "through=\"(1,2) (1,3) (2,5)\""'
 ```
 
 ```yaml case
@@ -197,10 +187,9 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no info at "through=\"$A $B\""'
     cells:
-        ref: "#5121"
-        reason: "its coefficients and its equation are NaN, and there is no diagnostic"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "no info: a diagnostic is decided at compile, and the points can change"
         fails:
-            - "after the load: p shows"
             - 'after the load: no info at "through=\"$A $B\""'
 ```
 
@@ -719,11 +708,6 @@ expect:
 expectedFailures:
     js:
         ref: "#5110"
-        reason: "flipFunction is taken as an attribute of a parabola"
-        fails:
-            - 'after the load: no error at "flipFunction"'
-    cells:
-        ref: "#5111"
         reason: "flipFunction is taken as an attribute of a parabola"
         fails:
             - 'after the load: no error at "flipFunction"'

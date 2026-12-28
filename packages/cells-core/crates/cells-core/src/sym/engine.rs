@@ -3147,7 +3147,7 @@ impl Engine {
 
     /// The derivative of `h` with respect to `var`.
     pub fn derivative(&mut self, h: Handle, var: &str) -> Handle {
-        let e = me::derivative(&self.exprs[h.index()], var);
+        let e = derivative_of(&self.exprs[h.index()], var);
         self.push(e)
     }
 
@@ -3618,6 +3618,15 @@ impl Engine {
     /// cannot say (sets, relations, a function of several arguments).
     pub fn export<L: Leaf>(&self, h: Handle) -> Option<Tree<L>> {
         to_tree(&self.exprs[h.index()])
+    }
+
+    /// The name of the symbol `h` is, a subscripted one (`x_1`) by its
+    /// flat name, as the current core reads a variable.
+    pub fn variable_name(&self, h: Handle) -> Option<String> {
+        match me::subscripts_to_strings(&self.exprs[h.index()]) {
+            Expr::Sym(s) => Some(s.name()),
+            _ => None,
+        }
     }
 
     /// The name of the symbol `h` is, if it is one (a function's
@@ -4494,6 +4503,32 @@ fn spelling(e: &Expr) -> u64 {
         Expr::Neg(x) => next(0, x),
         Expr::Apply(f, xs) => xs.iter().fold(next(0, f), next),
         _ => e.children().into_iter().fold(0, next),
+    }
+}
+
+/// The derivative of `e` by `var`; of a tuple or a vector, the tuple or the
+/// vector of its entries' derivatives (derivative.tuple).
+fn derivative_of(e: &Expr, var: &str) -> Expr {
+    use me::expr::SeqKind;
+    match e {
+        Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), entries) => {
+            Expr::Seq(
+                *kind,
+                entries.iter().map(|x| derivative_of(x, var)).collect(),
+            )
+        }
+        // By a subscripted variable (`x_2`): by its flat name, as the
+        // current core reads a variable.
+        // A flat one stays flat (an interpolated function's pieces).
+        _ if var.contains('_') => {
+            let flat = me::subscripts_to_strings(e);
+            let d = me::derivative(&flat, var);
+            match flat == *e {
+                true => d,
+                false => me::strings_to_subscripts(&d),
+            }
+        }
+        _ => me::derivative(e, var),
     }
 }
 

@@ -889,6 +889,7 @@ export type MessageKey =
     | "select-from-sequence-coprime-ignored-for-one"
     | "circle-through-points-in-a-line"
     | "line-through-one-point-twice"
+    | "parabola-through-points-above-one-another"
     | "cobweb-polyline-point-invalid"
     | "label-labels-nothing"
     | "ref-no-text"
@@ -1919,6 +1920,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "select-from-sequence-coprime-ignored-for-one",
     "circle-through-points-in-a-line",
     "line-through-one-point-twice",
+    "parabola-through-points-above-one-another",
     "cobweb-polyline-point-invalid",
     "label-labels-nothing",
     "ref-no-text",

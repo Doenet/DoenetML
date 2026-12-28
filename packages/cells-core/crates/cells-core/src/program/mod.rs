@@ -1495,7 +1495,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     }
                 })
                 .collect();
-            match handle(vals[2]).and_then(|v| engine.symbol(v)) {
+            match handle(vals[2]).and_then(|v| engine.variable_name(v)) {
                 Some(var) => engine.interpolate(&given, vals[0], vals[1], &var, out),
                 None => out.fill(f64::NAN),
             }
@@ -2103,7 +2103,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::DerivativeBy => {
-            out[0] = match (handle(v(0)), handle(v(1)).and_then(|h| engine.symbol(h))) {
+            // A subscripted variable (`x_2`) by its flat name.
+            let var = handle(v(1)).and_then(|h| engine.variable_name(h));
+            out[0] = match (handle(v(0)), var) {
                 // A function with no formula has no derivative.
                 (Some(h), Some(_)) if engine.is_the_blank(h) => f64::NAN,
                 (Some(h), Some(var)) => engine
@@ -3123,7 +3125,7 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
         todo = rest;
         let (Some(h), Some(var)) = (
             handle(piece[0]),
-            handle(piece[1]).and_then(|v| engine.symbol(v)),
+            handle(piece[1]).and_then(|v| engine.variable_name(v)),
         ) else {
             continue;
         };

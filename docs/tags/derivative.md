@@ -198,12 +198,6 @@ expect:
         - { ref: $d3.formula, value: "-2 y z cos(x+y^2)" }
         - { ref: $d4.formula, value: "0" }
         - { ref: $d5.formula, value: "2 x_2 x_3 cos(x_1+x_2^2)" }
-expectedFailures:
-    cells:
-        ref: "#2998"
-        reason: "a derivative of a function of several subscripted variables has no formula"
-        fails:
-            - "after the load: $d5.formula is"
 ```
 
 ```yaml case
@@ -235,14 +229,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#2998"
-        reason: "a derivative has one variable, the first, so an evaluation with more arguments is a blank, and a derivative of a function of several subscripted variables has no formula"
+        reason: "a derivative has one variable, the first, so an evaluation with more arguments is a blank"
         fails:
             - "after the load: p shows"
             - "after the load: $d1.variables is"
             - "after the load: $d1.numInputs is"
             - "after the load: $d2.variables is"
             - "after the load: $d3.derivVariables is"
-            - "after the load: $d5.formula is"
 ```
 
 ```yaml case
@@ -319,12 +312,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "( 1, 0 ) ( 4, 12 )" }
-expectedFailures:
-    cells:
-        ref: "#4860"
-        reason: "not differentiated: an evaluation shows derivative(...)"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### derivative.interpolated: of a function interpolated through points, the derivative of its curve
@@ -355,12 +342,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "-4 2 0|0 0 0 -4|-4" }
-expectedFailures:
-    cells:
-        ref: "#4861"
-        reason: "the derivative of an interpolated function whose variable is a subscript is a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

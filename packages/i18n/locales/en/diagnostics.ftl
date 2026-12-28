@@ -3850,6 +3850,9 @@ circle-through-points-in-a-line =
 line-through-one-point-twice =
     The two points this `<line>` goes through are the same point, so they do not make a line.
 
+parabola-through-points-above-one-another =
+    Two points this `<parabola>` is given stand one above the other, so no parabola goes through them.
+
 cobweb-polyline-point-invalid =
     The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.
 

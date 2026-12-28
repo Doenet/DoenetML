@@ -26,6 +26,26 @@ spec! {
         expect { "e.expr" = "y = x^2" }
     }
 
+    case "points above one another make no parabola: blank, a warning where written" {
+        doenet r#"<graph>
+                    <parabola name="pa" through="(1,2) (1,3)"/>
+                    <parabola name="pb" vertex="(1,2)" through="(1,3)"/>
+                    <point name="A">(1,2)</point><point name="B">(1,3)</point>
+                    <parabola name="pc" through="$A $B"/>
+                  </graph>
+                  <text name="a">$pa.a, $pa.b, $pa.c|$pa.vertex|$pa.equation</text>
+                  <text name="b">$pb.a|$pb.vertex</text>
+                  <text name="c">$pc.a|$pc.equation</text>"#;
+        diagnostics["cells-parabola-above", "cells-parabola-above"]
+        expect {
+            "a.value" = "＿, ＿, ＿|(＿, ＿)|＿",
+            "b.value" = "＿|(＿, ＿)",
+            "c.value" = "＿|＿",
+        }
+        request { "B.coords" = (2, 3) }
+        expect { "c.value" = "1|y = x² - 2 x + 3" }
+    }
+
     case "nothing given: y = x², each coefficient its own" {
         doenet r#"<graph><parabola name="p"/></graph>
                   <mathInput name="na" bindValueTo="$p.a"/>

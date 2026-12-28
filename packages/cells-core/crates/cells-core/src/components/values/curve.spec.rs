@@ -7,6 +7,17 @@ use crate::spec;
 spec! {
     function;
 
+    // A derivative by a subscripted variable, of a tuple, and of an
+    // interpolated function in a subscripted variable (derivative.variables,
+    // derivative.tuple, derivative.interpolated).
+    case "derivatives by a subscript, of a tuple, and of an interpolated function" {
+        doenet r#"<setup><function name="g" variables="x_1 x_2 x_3">sin(x_1+x_2^2)x_3</function><derivative name="d5" derivVariable="x_2">$g</derivative>
+          <function name="tf">(sin(x), cos(x))</function><derivative name="dt">$tf</derivative><derivative name="dt2"><math>(x^2, x^3)</math></derivative>
+          <function name="h" variable="x_1" minima="(3,4)"/><derivative name="dh">$h</derivative></setup>
+          <text name="u">[$d5.formula] [$dt.formula] [$$dt(0)] [$$dt2(2)] [$$dh(1)] [$$h(1)]</text>"#;
+        expect { "u.value" = "[2 x₂ x₃ cos(x₂² + x₁)] [(cos(x), -sin(x))] [(1, 0)] [(4, 12)] [-4] [8]" }
+    }
+
     case "a closed domain: missing outside it, given at its ends" {
         doenet r#"<function name="f" domain="[-4, 7]">x^2</function>
                   <evaluate forceNumeric name="a" function="$f" input="-4"/>

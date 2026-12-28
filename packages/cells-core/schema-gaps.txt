@@ -126,6 +126,8 @@ odeSystem.equationTag              #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
 option@selectWeight                #3900  read by the select of an <option copy>
 option.selectForVariants           #2866
+parabola@flipFunction              #5111  accepted: DIAGNOSTICS-2.8, a parabola has no flipFunction (docs/tags/parabola.md)
+parabola.flipFunction              #5111  accepted: DIAGNOSTICS-2.8, a parabola has no flipFunction (docs/tags/parabola.md)
 parsons@forAnswer                  #2866
 periodicSet@assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
 periodicSet.assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
