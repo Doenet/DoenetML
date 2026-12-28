@@ -1644,7 +1644,8 @@ impl Reduction {
             Reduction::IndexOf => match inp.split_first() {
                 Some((&target, xs)) => xs
                     .iter()
-                    .position(|&x| rank(x, target) == Some(Ordering::Equal))
+                    // A NaN equals nothing, another NaN included (#4342).
+                    .position(|&x| !x.is_nan() && rank(x, target) == Some(Ordering::Equal))
                     .map_or(0.0, |k| (k + 1) as f64),
                 None => f64::NAN,
             },

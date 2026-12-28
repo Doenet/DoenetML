@@ -41,12 +41,6 @@ principle: LISTS-2.5
 name: a NaN target equals no item, an item that is NaN included, so it gives 0
 doenetML: <setup><number name="n">x</number></setup><p name="p"><indexOf target="$n">$n y</indexOf> <indexOf target="$n">1 $n</indexOf></p>
 expect: { showsOf: [{ name: p, shows: "0 0" }] }
-expectedFailures:
-    cells:
-        ref: "#4342"
-        reason: "a NaN target is found where it is the first item: 1 0"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

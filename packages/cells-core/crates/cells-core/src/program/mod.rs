@@ -2321,8 +2321,9 @@ fn run_text(
             let kinds = engine.kinds(kinds, inputs.len());
             let (n, k) = (n as usize, k as usize);
             let t = texts.as_deref();
+            let as_text = (0..n + k).any(|i| kinds.at(i) == KIND_TEXT);
             let keys: Vec<Option<texts::TallyKey>> = (0..n + k)
-                .map(|i| texts::tally_key(&mut *engine, t, kinds.at(i), v(i)))
+                .map(|i| texts::tally_key(&mut *engine, t, kinds.at(i), v(i), as_text))
                 .collect();
             let (values, categories) = keys.split_at(n);
             for (o, c) in out.iter_mut().zip(categories) {
@@ -2336,8 +2337,9 @@ fn run_text(
             let kinds = engine.kinds(kinds, inputs.len());
             let n = n as usize;
             let t = texts.as_deref();
+            let as_text = (0..n).any(|i| kinds.at(i) == KIND_TEXT);
             let keys: Vec<Option<texts::TallyKey>> = (0..n)
-                .map(|i| texts::tally_key(&mut *engine, t, kinds.at(i), v(i)))
+                .map(|i| texts::tally_key(&mut *engine, t, kinds.at(i), v(i), as_text))
                 .collect();
             texts::tally_distinct(&keys, out);
         }
@@ -2369,10 +2371,16 @@ fn run_text(
                 .into_iter()
                 .map(|(x, kind)| {
                     // No value, and a blank, take no part (LISTS-2.5).
-                    // NaN is a value, compared by its text (#4624).
+                    // NaN is a value, ordered by its text (#4624), that
+                    // equals nothing, another NaN included (#4342).
                     if is_missing(x)
-                        || (x.is_nan() && kind != texts::KIND_NUMBER)
+                        || (x.is_nan()
+                            && (kind != texts::KIND_NUMBER || find == TextFind::Equal && !as_text))
                         || (kind == KIND_MATH && handle(x).is_some_and(|h| engine.is_blank(h)))
+                        || (find == TextFind::Equal
+                            && !as_text
+                            && kind == KIND_MATH
+                            && handle(x).is_some_and(|h| engine.is_nan_number(h)))
                     {
                         return None;
                     }

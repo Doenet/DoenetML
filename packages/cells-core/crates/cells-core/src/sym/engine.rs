@@ -3140,6 +3140,12 @@ impl Engine {
         }
     }
 
+    /// Whether `h` is the number NaN: a number with no value read as a
+    /// math, which equals nothing (#4342).
+    pub fn is_nan_number(&self, h: Handle) -> bool {
+        matches!(&self.exprs[h.index()], Expr::Num(n) if n.to_f64().is_nan())
+    }
+
     /// Whether `h` is or holds the blank expression.
     pub fn is_blank(&self, h: Handle) -> bool {
         has_blank(&self.exprs[h.index()])

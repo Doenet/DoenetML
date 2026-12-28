@@ -5233,14 +5233,6 @@ expectedFailures:
             - 'after step 1 (reload): pa shows'
             - 'after step 1 (reload): ps shows'
             - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"2\">1 $n x</searchSorted>"'
-    cells:
-        ref: "#4342, #4624"
-        reason: "a blank goes before NaN, and a NaN target is found where it is the first item; the tally gives no info for the items no category counts"
-        fails:
-            - 'after the load: pi shows'
-            - 'after step 1 (reload): pi shows'
-            - "after the load: pt shows \"2\", expected \"0\""
-            - "after step 1 (reload): pt shows \"2\", expected \"0\""
 ```
 
 ```yaml case

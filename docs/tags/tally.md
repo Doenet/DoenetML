@@ -77,12 +77,6 @@ principle: LISTS-2.5
 name: a number with no value is NaN, which equals nothing, another NaN included, so it is no category and isn't counted
 doenetML: <setup><tally name="t"><number>x</number><number>y</number><number>1</number></tally></setup><p>$t | $t.categories</p>
 expect: { shows: "1 | 1" }
-expectedFailures:
-    cells:
-        ref: "#4342"
-        reason: "a NaN equals another NaN in the cells core's tally: the NaNs are one category, counted after the numbers"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -251,12 +245,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected info doenet-i0050 at "<tally type=\"text\" categories=\"NaN 1\"><number>x</number><number>1</number></tally>"'
-    cells:
-        ref: "#4342, #4180"
-        reason: "with type text, the number with no value isn't counted as the text NaN: 0, 1; no info for the item no category counts"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<tally categories=\"NaN 1\"><number>x</number><number>1</number></tally>"'
 ```
 
 ```yaml case
