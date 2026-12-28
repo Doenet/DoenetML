@@ -56,7 +56,9 @@ component! {
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     submit: Copies(creditAchievedIfSubmit, credit),
     sequence: [problemOrder, answerProblems, currentResponses, submittedResponses]
-        written [submittedResponses],
+        written [submittedResponses]
+        // One entry per problem (#4908).
+        live [problemOrder: numProblems, answerProblems: numProblems, currentResponses: numProblems],
     props {
         numProblems: by_planner,
         mode: by_planner { text, rendered },

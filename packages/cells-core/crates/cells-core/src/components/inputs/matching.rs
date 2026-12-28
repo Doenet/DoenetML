@@ -49,7 +49,9 @@ component! {
     sequence: [premiseOrder, matchState, currentResponses, submittedResponses, currentState, submittedState]
         quiet [currentState, submittedState]
         unnamed [currentState, submittedState]
-        written [matchState, submittedState],
+        written [matchState, submittedState]
+        // One entry per premise (#4908).
+        live [premiseOrder: numPremises],
     props {
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },

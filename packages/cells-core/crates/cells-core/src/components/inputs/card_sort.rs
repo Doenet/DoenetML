@@ -41,7 +41,8 @@ component! {
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     submit: Copies(creditAchievedIfSubmit, credit),
     sequence: [premiseOrder, matchState, currentResponses, submittedResponses]
-        written [matchState, submittedResponses],
+        written [matchState, submittedResponses]
+        live [premiseOrder: numPremises, matchState: numPremises, currentResponses: numPremises, submittedResponses: numSubmittedResponses],
     props {
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
@@ -49,6 +50,9 @@ component! {
         // `credit_digits`).
         displayDigitsForCreditAchieved: echo("3"),
         numPremises: by_planner { read_by_action },
+        // How many responses were submitted: none before the first
+        // submission, then one per card (#4908).
+        numSubmittedResponses: by_planner { private },
         // The cards taking part (not hidden): bit `k` for card `k + 1`,
         // in the order written.
         activeCards: by_planner { read_by_action },
@@ -393,8 +397,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         out_of_attempts,
         at.credit,
     )?;
+    let submitted_once = wiring.hidden(Source::computed_k(OpSpec::Min, at.numSubmissions, 1.0));
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
+        numSubmittedResponses: Source::computed_k(OpSpec::Mul, submitted_once, n as f64).into(),
         numResponses: Wire::constant(0.0),
         responseOrder: Wire::absent(),
         activeCards: active_mask,

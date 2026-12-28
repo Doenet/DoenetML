@@ -4363,15 +4363,6 @@ steps:
       expect:
           showsOf:
               - { name: p6, shows: "a, zz, c" }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 1 (typeMath): p1 shows'
-            - 'after step 2 (typeMath): p2 shows'
-            - 'after step 4 (typeMath): p4 shows'
-            - 'after step 6 (typeText): p6 shows'
 ```
 
 ```yaml case

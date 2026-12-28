@@ -194,12 +194,6 @@ expect:
     showsOf:
         - { name: p, shows: "1, 2|1, 2, 3|Items Matches|true false false|0 0|Match" }
         - { name: q, shows: "Events Years|false true true" }
-expectedFailures:
-    cells:
-        ref: "#4908"
-        reason: "premiseOrder holds one entry"
-        fails:
-            - "after the load: p shows"
 ```
 
 ## Warnings

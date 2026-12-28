@@ -115,14 +115,6 @@ expect: { showsOf: [{ name: p, shows: "0 0||0" }] }
 steps:
     - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "0 1|0, 0, 0|0.5" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "0 1|0, 0, 0|0.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4908"
-        reason: "submittedResponses holds one entry"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (submit): p shows"
-            - "after step 2 (reload): p shows"
 ```
 
 ```yaml case
@@ -199,13 +191,6 @@ expect:
 steps:
     - do: reload
       expect: { showsOf: [{ name: p, shows: "1, 2, 3|0, 0, 0|0|Cards Piles|false false false|0 0|Sort" }] }
-expectedFailures:
-    cells:
-        ref: "#4908"
-        reason: "premiseOrder and currentResponses hold one entry"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (reload): p shows"
 ```
 
 ## Warnings

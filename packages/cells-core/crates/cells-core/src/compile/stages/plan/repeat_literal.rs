@@ -168,9 +168,12 @@ impl Planning<'_> {
         if typed_sequence(&self.rd, &row).is_some() {
             // Its values are given by their positions, which literal
             // parameters fix, so what a reader writes to one with
-            // `fixed="false"` is saved by its position (SAVING-2.1).
+            // `fixed="false"` is saved by its position (SAVING-2.1). With
+            // no `fixed` written on it or around it, they are fixed, as
+            // what a tag generates is (INHERITANCE-2.3).
             let pieces = self.typed_sequence_pieces(&row, kind)?;
-            return self.plan_repeat_over_pieces(t, e, kind, pieces, true);
+            let held = self.rd.nearest_attr(t, e, "fixed", true).is_none();
+            return self.plan_repeat_over_pieces(t, e, kind, pieces, true, held);
         }
         let a = d
             .attr(row.attr_node(d, "for"), "for")
@@ -247,7 +250,7 @@ impl Planning<'_> {
         if !spans.is_empty() {
             return self.plan_repeat_over_spans(t, e, kind, pieces, &spans);
         }
-        self.plan_repeat_over_pieces(t, e, kind, pieces, true)
+        self.plan_repeat_over_pieces(t, e, kind, pieces, true, false)
     }
 
     /// What bare reference `p`, planned from template `t`, names when it
@@ -669,7 +672,8 @@ impl Planning<'_> {
     /// hidden port of the repeat; its item's value a choose over them by
     /// the iteration's position. When `authored`, a piece written as a
     /// value is given by its position, so a change to it is saved by that
-    /// position and a reload keeps it (INHERITANCE-2.3, #3819).
+    /// position and a reload keeps it (INHERITANCE-2.3, #3819). When
+    /// `held`, no request passes a piece: each is shown only.
     pub(super) fn plan_repeat_over_pieces(
         &mut self,
         t: TemplateId,
@@ -677,6 +681,7 @@ impl Planning<'_> {
         kind: EntryKind,
         pieces: Vec<Source>,
         authored: bool,
+        held: bool,
     ) -> Result<()> {
         let own_type = self.rd.own_row(t, e).component_type;
         let n = pieces.len();
@@ -707,13 +712,29 @@ impl Planning<'_> {
                 }
             })
             .collect();
-        wiring.set_public_sources(prop::repeat_for::Props {
-            count: Source::constant(n as f64),
-            numItems: Source::own(prop::repeat_for::Props::PORTS.count),
-            values: repeat_values(),
-            products: repeat_products(),
-            hide: self.repeat_hide(t, e),
-        });
+        let ports: Vec<Port> = if held {
+            (ports.into_iter())
+                .map(|port| wiring.hidden(Source::computed(OpSpec::Shown, vec![port])))
+                .collect()
+        } else {
+            ports
+        };
+        // Each by its name in the repeat's own table: a type of its own (a
+        // `<repeatForSequence>` counted when compiled) has a table of its
+        // own, so none lands on another prop (its `fixed`, #4847).
+        let count_at = own_type.prop_index("count").map(Port::table);
+        let by_name = [
+            ("count", Some(Source::constant(n as f64))),
+            ("numItems", count_at.map(Source::own)),
+            ("values", Some(repeat_values())),
+            ("products", Some(repeat_products())),
+            ("hide", Some(self.repeat_hide(t, e))),
+        ];
+        for (name, source) in by_name {
+            if let (Some(i), Some(source)) = (own_type.prop_index(name), source) {
+                wiring.set_prop(Port::table(i), source.into());
+            }
+        }
         // The authored pieces, saved by their positions.
         if !wiring.given().is_empty() {
             self.planned.given.insert((t, e), wiring.given().clone());

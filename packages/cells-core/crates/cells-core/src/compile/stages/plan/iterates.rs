@@ -749,9 +749,9 @@ impl<'a> Planning<'a> {
         let el = self.rd.own_row(t, e).attr_node(self.rd.dast, "type");
         self.rd.dast.attr(el, "type");
         if let Ok(kind) = self.item_kind(t, e) {
-            return self.plan_repeat_over_pieces(t, e, kind, Vec::new(), false);
+            return self.plan_repeat_over_pieces(t, e, kind, Vec::new(), false, false);
         }
-        self.plan_repeat_over_pieces(t, e, EntryKind::Number, Vec::new(), false)?;
+        self.plan_repeat_over_pieces(t, e, EntryKind::Number, Vec::new(), false, false)?;
         let blank = Source::constant(crate::program::MISSING);
         self.tables[sub.index()].plans[0].props = prop::tuple::props_of(vec![blank]);
         Ok(())
