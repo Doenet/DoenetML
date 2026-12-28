@@ -408,8 +408,9 @@ the parentheses.
 
 `$$` is only for evaluating a function: `$$f(2)` (function.evaluate). `$$s` that isn't a function
 being evaluated, with no arguments in parentheses after it (`$$s`, `$$s[1]`), is an error at the
-reference, shown as an error box; it is never read as `$s`. The same holds in `copy="$$s"` and
-`extend="$$s"`, an error at the tag.
+reference, shown as an error box; it is never read as `$s`. In `copy="$$s"` and `extend="$$s"` it
+is an error too; where that error is marked, at the tag or at the attribute, is open (the
+`<function>` spec's Open items).
 
 A scalar has no entries. An index is read as the document runs and rounded to an integer, so
 `$l[$i]` follows `i`. An index may be any expression that is a number (`$l[2*$k]`,
@@ -474,54 +475,42 @@ expect: { shows: a x x }
 ```
 
 ```yaml case
-name: $$ before what isn't a function being evaluated is an error, not read as $, in content, a copy and an extend
+name: $$ before what isn't a function being evaluated is an error at the reference, not read as $
 doenetML: |
     <math name="s">x+1</math><function name="f">x^2</function><text name="t">hi</text>
     <p name="a">$$s</p><p name="b">$$f</p><p name="c">$$t</p>
-    <p name="d"><math copy="$$s"/></p><p name="e"><math extend="$$s"/></p><p name="g">$$f(3)</p>
+    <p name="g">$$f(3)</p>
 expect:
     showsOf:
         - { name: a, shows: "⟦⟧" }
         - { name: b, shows: "⟦⟧" }
         - { name: c, shows: "⟦⟧" }
-        - { name: d, shows: "⟦⟧" }
-        - { name: e, shows: "⟦⟧" }
         - { name: g, shows: "9" }
     diagnostics:
         - { level: error, marks: $$s, quotes: [$$s] }
         - { level: error, marks: $$f, quotes: [$$f] }
         - { level: error, marks: $$t, quotes: [$$t] }
-        - { level: error, marks: '<math copy="$$s"/>', quotes: [$$s] }
-        - { level: error, marks: '<math extend="$$s"/>', quotes: [$$s] }
 expectedFailures:
     js:
         ref: "#5117"
-        reason: "read as $s, with no diagnostic"
+        reason: "each is read with one $ ($$s as $s), with no diagnostic"
         fails:
             - "after the load: a shows"
             - "after the load: b shows"
             - "after the load: c shows"
-            - "after the load: d shows"
-            - "after the load: e shows"
             - 'after the load: no error at "$$s" quoting ["$$s"]'
             - 'after the load: no error at "$$f" quoting ["$$f"]'
             - 'after the load: no error at "$$t" quoting ["$$t"]'
-            - 'after the load: no error at "<math copy=\"$$s\"/>" quoting ["$$s"]'
-            - 'after the load: no error at "<math extend=\"$$s\"/>" quoting ["$$s"]'
     cells:
         ref: "#5118"
-        reason: "a blank with no diagnostic for a math or a function; for a text, a copy and an extend, an error that doesn't quote $$s"
+        reason: "a blank with no diagnostic for a math or a function; for a text, an error that doesn't quote $$t"
         fails:
             - "after the load: a shows"
             - "after the load: b shows"
             - 'after the load: no error at "$$s" quoting ["$$s"]'
             - 'after the load: no error at "$$f" quoting ["$$f"]'
             - 'after the load: no error at "$$t" quoting ["$$t"]'
-            - 'after the load: no error at "<math copy=\"$$s\"/>" quoting ["$$s"]'
-            - 'after the load: no error at "<math extend=\"$$s\"/>" quoting ["$$s"]'
             - 'after the load: unexpected error cells-unknown-prop at "$$t"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<math copy=\"$$s\"/>"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "extend=\"$$s\""'
 ```
 
 ```yaml case

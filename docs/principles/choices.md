@@ -7272,8 +7272,9 @@ A `<variantControl>` made with `extend`, `copy` or `copyWithState` is an error a
 whole of it is ignored (`variantControl.written-out`).
 
 An empty `numVariants` isn't one of these: like any attribute of one value written empty, it is read
-as not written, with a warning (DIAGNOSTICS-2.8). One written with no value is: it is `numVariants="true"` (ATTRIBUTES-1.1),
-which is no number, so an error at it, and read as not written. A `numVariants` out of range, names
+as not written, with a warning (DIAGNOSTICS-2.8). One written with no value is one of these: it is
+`numVariants="true"` (ATTRIBUTES-1.1), which is no number, so an error at it, and read as not
+written. A `numVariants` out of range, names
 past the number of variants, too few `seeds`, and `seeds` that have no effect, have a warning too, and
 not an error (`variantControl.num-variants-limits`, `variantControl.names`, `variantControl.seeds`).
 
