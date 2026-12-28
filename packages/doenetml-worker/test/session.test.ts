@@ -256,7 +256,7 @@ describe("cores sharing one instance", () => {
         expect(doc.load({ source: `<p>after the worker's trap</p>` }).ok).toBe(
             true,
         );
-        expect(JSON.stringify(doc.getFlatDast())).toContain(
+        expect(JSON.stringify(doc.getTree())).toContain(
             "after the worker's trap",
         );
         const run = doc as unknown as {
@@ -376,8 +376,8 @@ describe("a math input as it is typed into (#3359)", () => {
             act("updateRawValue", { rawRendererValue: "\\frac{1}{2}" }),
         ).toMatchObject({ rawRendererValue: "\\frac{1}{2}", text: "1/2" });
         act("updateValue", {});
-        const root = JSON.parse(session.bridge!.core.view_flat_dast_json()!);
-        const props = root.elements[mi].data.props;
+        const root = JSON.parse(session.bridge!.core.view_tree_json()!);
+        const props = root.elements[mi].properties;
         expect(props.rawRendererValue).toBe(props.latex);
         expect(props.text).toBe("1/2");
     });

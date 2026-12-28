@@ -23,18 +23,13 @@ fn a_reference_to_a_formula_input_shows_the_formula_after_typing() {
     doc.act(mi, "updateValue", &[]);
     assert_eq!(text(&doc, "p"), "4|4 + 1");
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let root = serde_json::to_value(view.flat_dast(&doc)).unwrap();
+    let root = serde_json::to_value(view.tree(&doc)).unwrap();
     let latexes: Vec<String> = root["elements"]
         .as_object()
         .unwrap()
         .values()
-        .filter(|e| e["name"] == "math")
-        .map(|e| {
-            e["data"]["props"]["latex"]
-                .as_str()
-                .unwrap_or("")
-                .to_string()
-        })
+        .filter(|e| e["type"] == "math")
+        .map(|e| e["properties"]["latex"].as_str().unwrap_or("").to_string())
         .collect();
     assert!(latexes.contains(&"4 + 1".to_string()), "{latexes:?}");
     assert!(!latexes.contains(&"5".to_string()), "{latexes:?}");

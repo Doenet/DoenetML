@@ -57,6 +57,10 @@ import {
     examplesInFiles,
     exampleName,
 } from "../docsExamples/docsExamples";
+import {
+    flatDastTree,
+    flatDastUpdates,
+} from "../../../../doenetml-worker/src/cells/flatDast";
 
 /** Every display flag off: what an exam would set. */
 const EXAM: DisplayFlags = {
@@ -446,7 +450,8 @@ async function loadUnder(dast: DastRoot, variant?: number): Promise<any> {
     return Object.assign(doc._bridge!, {
         doc,
         flatDast() {
-            const root = doc.getFlatDast();
+            // As the cells worker sends it (`flatDastTree`).
+            const root = flatDastTree(doc.getTree());
             const elements: any[] = [];
             for (const [id, e] of Object.entries(root.elements)) {
                 elements[Number(id)] = e;
@@ -455,7 +460,7 @@ async function loadUnder(dast: DastRoot, variant?: number): Promise<any> {
         },
         dispatch(action: any) {
             const result = doc._rendererAction(action);
-            return { payload: result.diff?.elements ?? {} };
+            return { payload: flatDastUpdates(result.changes) };
         },
     });
 }

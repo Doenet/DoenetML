@@ -8,6 +8,7 @@
 import type { DoenetCore } from "../src";
 import type { CellsDocument } from "../src/cells/document";
 import { actionResponse } from "../../doenetml-worker/src/cells/session";
+import { flatDastTree } from "../../doenetml-worker/src/cells/flatDast";
 
 export function loadAsViewer(core: DoenetCore, source: string): any {
     const doc = core.createDocument() as unknown as CellsDocument;
@@ -16,7 +17,8 @@ export function loadAsViewer(core: DoenetCore, source: string): any {
     return Object.assign(bridge, {
         doc,
         flatDast() {
-            const root = doc.getFlatDast();
+            // As the worker sends it (`flatDastTree`).
+            const root = flatDastTree(doc.getTree());
             const elements: any[] = [];
             for (const [id, e] of Object.entries(root.elements)) {
                 elements[Number(id)] = e;

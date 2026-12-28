@@ -96,9 +96,9 @@ pub struct ReferenceSite {
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
 pub struct ReferenceShown {
-    /// What it draws, its own element ids, which the document's flat DAST
-    /// does not use.
-    pub flat_dast: FlatDastRoot,
+    /// What it draws, its own element ids, which the document's tree does
+    /// not use.
+    pub tree: Tree,
     /// What it makes, in order: each component with its `value`, or its
     /// `coords` where it has no `value`; one that holds others stands for
     /// what it holds.
@@ -272,11 +272,11 @@ pub struct SavedState {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
-pub struct PropChange {
+pub struct PropertyChange {
     /// The component.
     pub component: ComponentIdx,
     /// The property.
-    pub prop: String,
+    pub property: String,
     /// One item of a list property, from 1 (`vertices` item 2): the change
     /// writes that item alone. Absent, it writes the whole value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -289,7 +289,7 @@ pub struct PropChange {
 
 // --- Output -------------------------------------------------------------
 
-/// Everything a call produced, in one value (Decision 3). `diff` and
+/// Everything a call produced, in one value (Decision 3). `changes` and
 /// `requests` are for a viewer; the rest is for the host only, and a remote
 /// wrapper forwards only the first part.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -302,17 +302,17 @@ pub struct CallResult {
     pub ok: bool,
 
     // Viewer-facing.
-    /// What changed in the flat DAST; absent for a document made with
+    /// What changed in the tree; absent for a document made with
     /// `render: false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub diff: Option<FlatDastDiff>,
+    pub changes: Option<TreeChanges>,
     /// What the host is asked to answer with a later call.
     pub requests: Vec<HostRequest>,
 
     // Host-only.
-    /// The saved state is now out of date.
-    pub state_changed: bool,
+    /// The saved state (`saveState`) is now out of date.
+    pub saved_state_changed: bool,
     /// When to call `setTime` next, in ms; absent, never.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
@@ -357,7 +357,7 @@ pub struct RefusedChange {
     /// The component.
     pub component: ComponentIdx,
     /// The property.
-    pub prop: String,
+    pub property: String,
     /// The item of a list property the change named, from 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
@@ -476,221 +476,239 @@ pub struct ExternalReference {
     pub position: Option<Position>,
 }
 
-// --- The flat DAST ------------------------------------------------------
+// --- The tree -----------------------------------------------------------
 
-/// What changed in the flat DAST. A load returns the whole of it, as a
-/// diff from an empty document; a rebuild returns only what differs.
+/// What changed in the tree. A load returns the whole of it, as changes
+/// from an empty document; a rebuild returns only what differs.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
-pub struct FlatDastDiff {
-    /// The root's children, when they changed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub root: Option<Vec<FlatDastContent>>,
+pub struct TreeChanges {
     /// Each element that changed, by its id.
-    #[cfg_attr(
-        feature = "tsify",
-        tsify(type = "Record<ComponentIdx, FlatDastElementUpdate>")
-    )]
-    pub elements: BTreeMap<ComponentIdx, FlatDastElementUpdate>,
+    #[cfg_attr(feature = "tsify", tsify(type = "Record<ComponentIdx, ElementChange>"))]
+    pub elements: BTreeMap<ComponentIdx, ElementChange>,
 }
 
-/// How one element changed.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "tsify", derive(Tsify))]
-#[serde(rename_all = "camelCase")]
-pub struct FlatDastElementUpdate {
-    /// The whole element, when the viewer has not seen it or it changed
-    /// kind.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub new_flat_dast_element: Option<FlatDastElement>,
-    /// Its new children.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub new_children: Option<Vec<FlatDastContent>>,
-    /// The props whose values changed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional, type = "Record<string, unknown>"))]
-    pub changed_state: Option<BTreeMap<String, Value>>,
-    /// Its new `writable`, when it changed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub writable: Option<Vec<WritableProp>>,
-}
-
-/// The whole flat DAST, as `getFlatDast` returns it.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "tsify", derive(Tsify))]
-#[serde(rename_all = "camelCase")]
-pub struct FlatDastRoot {
-    /// Its children.
-    pub children: Vec<FlatDastContent>,
-    /// Each element, by its id.
-    #[cfg_attr(
-        feature = "tsify",
-        tsify(type = "Record<ComponentIdx, FlatDastElement>")
-    )]
-    pub elements: BTreeMap<ComponentIdx, FlatDastElement>,
-}
-
-/// A child in the flat DAST: text, or an element by its id.
+/// How one element changed: replaced whole, or some of its parts. Never
+/// both, so a consumer handles one shape or the other (ADR 0120, A4).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(untagged)]
-pub enum FlatDastContent {
+pub enum ElementChange {
+    /// The whole element: new to the consumer, or of another type.
+    Whole {
+        /// The element.
+        element: Element,
+    },
+    /// The parts of it that changed.
+    Parts(ElementParts),
+}
+
+impl ElementChange {
+    /// The whole element, when it is sent whole.
+    pub fn element(&self) -> Option<&Element> {
+        match self {
+            ElementChange::Whole { element } => Some(element),
+            ElementChange::Parts(_) => None,
+        }
+    }
+
+    /// The properties that changed, when it is sent in parts.
+    pub fn properties(&self) -> Option<&BTreeMap<String, Value>> {
+        match self {
+            ElementChange::Parts(p) => p.properties.as_ref(),
+            ElementChange::Whole { .. } => None,
+        }
+    }
+
+    /// Its whole new list of children, when it is sent in parts.
+    pub fn children(&self) -> Option<&Vec<Child>> {
+        match self {
+            ElementChange::Parts(p) => p.children.as_ref(),
+            ElementChange::Whole { .. } => None,
+        }
+    }
+
+    /// Its new `writable`, when it is sent in parts.
+    pub fn writable(&self) -> Option<&Vec<WritableProperty>> {
+        match self {
+            ElementChange::Parts(p) => p.writable.as_ref(),
+            ElementChange::Whole { .. } => None,
+        }
+    }
+}
+
+/// The parts of an element that changed ([`ElementChange::Parts`]).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ElementParts {
+    /// The properties whose values changed, only those.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional, type = "Record<string, unknown>"))]
+    pub properties: Option<BTreeMap<String, Value>>,
+    /// Its whole new list of children.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub children: Option<Vec<Child>>,
+    /// Its new `writable`, when it changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub writable: Option<Vec<WritableProperty>>,
+}
+
+/// The whole tree, as `getTree` returns it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Tree {
+    /// The document element, the same for the document's life.
+    pub root: ComponentIdx,
+    /// Each element, by its id.
+    #[cfg_attr(feature = "tsify", tsify(type = "Record<ComponentIdx, Element>"))]
+    pub elements: BTreeMap<ComponentIdx, Element>,
+}
+
+/// A child: text, or an element by its id. An element appears in at most
+/// one list of children; one a property names (`labelElementId`) is in
+/// none, and its renderer places it (ADR 0120, A1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(untagged)]
+pub enum Child {
     /// Text.
     Text(String),
     /// An element, by its id.
-    Element(ElementRef),
+    Element(ComponentIdx),
 }
 
-/// A reference to an element of the flat DAST.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "tsify", derive(Tsify))]
-#[serde(rename_all = "camelCase")]
-pub struct ElementRef {
-    /// The element's id.
-    pub id: ComponentIdx,
-    /// Whether this is its own place or a copy.
-    pub annotation: ElementRefAnnotation,
-}
-
-/// Whether a reference is an element's own place or a copy of it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "tsify", derive(Tsify))]
-#[serde(rename_all = "camelCase")]
-pub enum ElementRefAnnotation {
-    /// The element's own place.
-    Original,
-    /// A copy of it.
-    Duplicate,
-}
-
-/// An element of the flat DAST: a component as its renderer draws it, or an
+/// An element of the tree: a component as its renderer draws it, or an
 /// error box in its place.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
-#[serde(tag = "type", rename_all = "camelCase")]
-pub enum FlatDastElement {
-    /// An element, by its id.
-    Element {
-        /// Its name.
-        name: String,
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Element {
+    /// A component.
+    #[serde(rename_all = "camelCase")]
+    Component {
+        /// Its id.
+        id: ComponentIdx,
+        /// The renderer to use: `point`, `p`, `span`, ...
+        #[serde(rename = "type")]
+        #[cfg_attr(feature = "tsify", tsify(type = "string"))]
+        component_type: String,
+        /// Its id in the viewer's page: the shortest reference to the
+        /// component from the document (`a.b:2.c` for `$a.b[2].c`), else
+        /// `_id_<n>`, else an opaque id where a name would tell the order
+        /// its author wrote it in. None for an element the core gives none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "tsify", tsify(optional))]
+        html_id: Option<String>,
+        /// The DAST node it was built from, numbered as `Diagnostic.node`
+        /// is, so an editor can go from the element to its source. None for
+        /// one built from no node of its own (the input an answer makes).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "tsify", tsify(optional))]
+        node: Option<u32>,
+        /// The values of its properties. JSON has no NaN: a number property
+        /// that may be NaN is `number | null`, and a viewer reads null as
+        /// NaN.
+        #[cfg_attr(feature = "tsify", tsify(type = "Record<string, unknown>"))]
+        properties: BTreeMap<String, Value>,
+        /// The properties a consumer may request now.
+        writable: Vec<WritableProperty>,
         /// Its children.
-        children: Vec<FlatDastContent>,
-        /// Its id and data.
-        data: ElementData,
+        children: Vec<Child>,
     },
     /// An error box (ADR 0096).
+    #[serde(rename_all = "camelCase")]
     Error {
+        /// Its id.
+        id: ComponentIdx,
         /// What the error box says.
         message: String,
         /// Whether it is an error or a warning.
+        severity: Severity,
+        /// Where in the source what it shows is: the position the
+        /// document's diagnostics give the diagnostic it shows
+        /// (`getDiagnostics`), so a viewer can say where it was found. None
+        /// for a box no diagnostic of the source makes (a failed
+        /// rebuild's), and as the core's view sends it: the core API fills
+        /// it in.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "tsify", tsify(optional))]
-        error_type: Option<ErrorType>,
+        position: Option<Position>,
+        /// The DAST node it stands for, numbered as `Diagnostic.node` is;
+        /// None for a box about no node.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "tsify", tsify(optional))]
+        node: Option<u32>,
+        /// Its id in the viewer's page, as a component's `htmlId`: a box
+        /// that stands for a named element (an element that could not be
+        /// built) has that element's, as DoenetViewer gives it
+        /// (CORE-REQUESTS row 250). None for any other box.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "tsify", tsify(optional))]
+        html_id: Option<String>,
         /// Its children.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[cfg_attr(feature = "tsify", tsify(optional))]
-        children: Vec<FlatDastContent>,
-        /// Its id and data.
-        data: ErrorData,
+        children: Vec<Child>,
     },
 }
 
-/// An element's id, the values of its props, and the props a consumer may
-/// request now.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "tsify", derive(Tsify))]
-#[serde(rename_all = "camelCase")]
-pub struct ElementData {
-    /// The element's id.
-    pub id: ComponentIdx,
-    /// Its id in the viewer's page: the shortest reference to the
-    /// component from the document (`a.b:2.c` for `$a.b[2].c`), else
-    /// `_id_<n>`, else an opaque id where a name would tell the order its
-    /// author wrote it in. None for an element the core gives none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub html_id: Option<String>,
-    /// The DAST node it was built from, numbered as `Diagnostic.node` is,
-    /// so an editor can go from the element to its source. None for one
-    /// built from no node of its own (the input an answer makes).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub node: Option<u32>,
-    /// The values of its props. JSON has no NaN: a number prop that may be
-    /// NaN is `number | null`, and a viewer reads null as NaN.
-    #[cfg_attr(feature = "tsify", tsify(type = "Record<string, unknown>"))]
-    pub props: BTreeMap<String, Value>,
-    /// The props a consumer may request now.
-    pub writable: Vec<WritableProp>,
+impl Element {
+    /// Its id.
+    pub fn id(&self) -> ComponentIdx {
+        match self {
+            Element::Component { id, .. } | Element::Error { id, .. } => *id,
+        }
+    }
+
+    /// Its children.
+    pub fn children(&self) -> &[Child] {
+        match self {
+            Element::Component { children, .. } | Element::Error { children, .. } => children,
+        }
+    }
+
+    /// Its children, to change.
+    pub fn children_mut(&mut self) -> &mut Vec<Child> {
+        match self {
+            Element::Component { children, .. } | Element::Error { children, .. } => children,
+        }
+    }
 }
 
-/// A prop a consumer may request now (ADR 0120, #3369). `{ prop }` alone:
-/// the whole prop, and each of its items alone. Where a list's items
-/// differ (a polygon some of whose vertices may not be dragged alone),
-/// `items` lists those that may, from 1; `whole: false` says the whole
-/// prop may not be written, only the items listed.
+/// A property a consumer may request now (ADR 0120, #3369). `{ property }`
+/// alone: the whole property, and each of its items alone. Where a list's
+/// items differ (a polygon some of whose vertices may not be dragged
+/// alone), `items` lists those that may, from 1; `whole: false` says the
+/// whole property may not be written, only the items listed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
-pub struct WritableProp {
-    /// The prop.
-    pub prop: String,
+pub struct WritableProperty {
+    /// The property.
+    pub property: String,
     /// The items that may be written alone, when not all may.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub items: Option<Vec<u32>>,
-    /// `false` when the whole prop may not be written; absent when it may.
+    /// `false` when the whole property may not be written; absent when it
+    /// may.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional, type = "false"))]
     pub whole: Option<bool>,
 }
 
-/// An error box's id.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "tsify", derive(Tsify))]
-#[serde(rename_all = "camelCase")]
-pub struct ErrorData {
-    /// The element's id.
-    pub id: ComponentIdx,
-    /// Where in the source what it shows is: the position the document's
-    /// diagnostics give the diagnostic it shows (`getDiagnostics`), so a
-    /// viewer can say where it was found. None for a box no diagnostic of
-    /// the source makes (a failed rebuild's), and as the core's view sends
-    /// it: the core API fills it in.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub position: Option<Position>,
-    /// The DAST node it stands for, numbered as `Diagnostic.node` is; None
-    /// for a box about no node.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub node: Option<u32>,
-    /// The view's own: which of the document's diagnostics, in the core's
-    /// order, the box shows. The core API reads it for `position` and
-    /// sends it no further.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub diagnostic: Option<u32>,
-    /// Its id in the viewer's page, as an element's [`ElementData`]
-    /// `html_id`: a box that stands for a named element (an element that
-    /// could not be built) has that element's, as DoenetViewer gives it
-    /// (CORE-REQUESTS row 250). None for any other box.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub html_id: Option<String>,
-}
-
 /// What an error box shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
-pub enum ErrorType {
+pub enum Severity {
     /// An error.
+    #[default]
     Error,
     /// A warning.
     Warning,
@@ -918,83 +936,99 @@ mod tests {
         let mut elements = BTreeMap::new();
         elements.insert(
             1,
-            FlatDastElementUpdate {
-                new_flat_dast_element: Some(FlatDastElement::Element {
-                    name: "textInput".into(),
-                    children: vec![],
-                    data: ElementData {
-                        id: 1,
-                        html_id: None,
-                        node: None,
-                        props: BTreeMap::from([("value".into(), json!("x"))]),
-                        writable: vec![
-                            WritableProp {
-                                prop: "vertices".into(),
-                                items: Some(vec![1, 3]),
-                                whole: Some(false),
-                            },
-                            WritableProp {
-                                prop: "value".into(),
-                                items: None,
-                                whole: None,
-                            },
-                        ],
-                    },
-                }),
-                ..Default::default()
+            ElementChange::Whole {
+                element: Element::Component {
+                    id: 1,
+                    component_type: "textInput".into(),
+                    html_id: None,
+                    node: None,
+                    properties: BTreeMap::from([("value".into(), json!("x"))]),
+                    writable: vec![
+                        WritableProperty {
+                            property: "vertices".into(),
+                            items: Some(vec![1, 3]),
+                            whole: Some(false),
+                        },
+                        WritableProperty {
+                            property: "value".into(),
+                            items: None,
+                            whole: None,
+                        },
+                    ],
+                    children: vec![Child::Text("a".into()), Child::Element(2)],
+                },
             },
+        );
+        elements.insert(
+            2,
+            ElementChange::Parts(ElementParts {
+                properties: Some(BTreeMap::from([("value".into(), json!(3))])),
+                ..Default::default()
+            }),
         );
         let result = CallResult {
             ok: true,
-            diff: Some(FlatDastDiff {
-                root: Some(vec![FlatDastContent::Element(ElementRef {
-                    id: 1,
-                    annotation: ElementRefAnnotation::Original,
-                })]),
-                elements,
-            }),
+            changes: Some(TreeChanges { elements }),
             requests: vec![HostRequest::SolutionView { component: 2 }],
-            state_changed: true,
+            saved_state_changed: true,
             next_wake_at: Some(1500.0),
             score: None,
             answers: None,
             diagnostics: None,
             refused_changes: vec![RefusedChange {
                 component: 1,
-                prop: "x".into(),
+                property: "x".into(),
                 index: None,
                 reason: RefusalReason::FixLocation,
             }],
             unresolved_externals: None,
         };
-        assert_eq!(
-            serde_json::to_value(&result).unwrap(),
-            json!({
-                "ok": true,
-                "diff": {
-                    "root": [{ "id": 1, "annotation": "original" }],
-                    "elements": { "1": { "newFlatDastElement": {
-                        "type": "element",
-                        "name": "textInput",
-                        "children": [],
-                        "data": {
-                            "id": 1,
-                            "props": { "value": "x" },
-                            "writable": [
-                                { "prop": "vertices", "items": [1, 3], "whole": false },
-                                { "prop": "value" },
-                            ],
-                        },
-                    } } },
+        let read = json!({
+            "ok": true,
+            "changes": {
+                "elements": {
+                    "1": { "element": {
+                        "kind": "component",
+                        "id": 1,
+                        "type": "textInput",
+                        "properties": { "value": "x" },
+                        "writable": [
+                            { "property": "vertices", "items": [1, 3], "whole": false },
+                            { "property": "value" },
+                        ],
+                        "children": ["a", 2],
+                    } },
+                    "2": { "properties": { "value": 3 } },
                 },
-                "requests": [{ "type": "solutionView", "component": 2 }],
-                "stateChanged": true,
-                "nextWakeAt": 1500.0,
-                "refusedChanges": [
-                    { "component": 1, "prop": "x", "reason": "fixLocation" }
-                ],
-            })
-        );
+            },
+            "requests": [{ "type": "solutionView", "component": 2 }],
+            "savedStateChanged": true,
+            "nextWakeAt": 1500.0,
+            "refusedChanges": [
+                { "component": 1, "property": "x", "reason": "fixLocation" }
+            ],
+        });
+        assert_eq!(serde_json::to_value(&result).unwrap(), read);
+        assert_eq!(serde_json::from_value::<CallResult>(read).unwrap(), result);
+    }
+
+    /// An error box: its severity always given, its children only when it
+    /// has some.
+    #[test]
+    fn an_error_box_reads_as_the_api_says() {
+        let e = Element::Error {
+            id: 4,
+            message: "m".into(),
+            severity: Severity::Warning,
+            position: None,
+            node: Some(7),
+            html_id: None,
+            children: vec![],
+        };
+        let read =
+            json!({ "kind": "error", "id": 4, "message": "m", "severity": "warning", "node": 7 });
+        assert_eq!(serde_json::to_value(&e).unwrap(), read);
+        assert_eq!(serde_json::from_value::<Element>(read).unwrap(), e);
     }
 
     #[test]

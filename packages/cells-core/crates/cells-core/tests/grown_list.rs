@@ -7,7 +7,7 @@ mod common;
 
 use std::collections::{BTreeMap, HashMap};
 
-use cells_core::api::{FlatDastDiff, FlatDastElement};
+use cells_core::api::{Element, TreeChanges};
 use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::view::{DisplayFlags, View};
 use cells_core::{Document, TickOutcome};
@@ -73,7 +73,7 @@ struct Page {
 impl Page {
     fn open(doc: Document) -> Page {
         let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-        let root = view.flat_dast(&doc);
+        let root = view.tree(&doc);
         let has = (root.elements.iter())
             .map(|(&id, e)| (id, serde_json::to_value(e).unwrap()))
             .collect();
@@ -83,7 +83,7 @@ impl Page {
     fn after(&mut self, tick: &TickOutcome) {
         let diff = self.view.after_tick(&self.doc, tick);
         self.apply(&diff);
-        let whole = self.view.flat_dast(&self.doc);
+        let whole = self.view.tree(&self.doc);
         for (id, e) in &whole.elements {
             assert_eq!(
                 self.has.get(id),
@@ -93,22 +93,22 @@ impl Page {
         }
     }
 
-    fn apply(&mut self, diff: &FlatDastDiff) {
+    fn apply(&mut self, diff: &TreeChanges) {
         for (&id, update) in &diff.elements {
-            if let Some(e) = &update.new_flat_dast_element {
+            if let Some(e) = &update.element() {
                 self.has.insert(id, serde_json::to_value(e).unwrap());
                 continue;
             }
-            let was: FlatDastElement = serde_json::from_value(self.has[&id].clone()).unwrap();
+            let was: Element = serde_json::from_value(self.has[&id].clone()).unwrap();
             let mut e = serde_json::to_value(was).unwrap();
-            if let Some(children) = &update.new_children {
+            if let Some(children) = update.children() {
                 e["children"] = serde_json::to_value(children).unwrap();
             }
-            for (name, v) in update.changed_state.iter().flatten() {
-                e["data"]["props"][name] = v.clone();
+            for (name, v) in update.properties().into_iter().flatten() {
+                e["properties"][name] = v.clone();
             }
-            if let Some(writable) = &update.writable {
-                e["data"]["writable"] = serde_json::to_value(writable).unwrap();
+            if let Some(writable) = update.writable() {
+                e["writable"] = serde_json::to_value(writable).unwrap();
             }
             self.has.insert(id, e);
         }
@@ -152,28 +152,33 @@ fn saved(doc: &Document) -> Vec<Value> {
 /// What a reader sees: the elements the root holds, each in its place. An
 /// element's id is its view's own, so it is left out.
 fn drawn(doc: &Document) -> Vec<Value> {
-    let root = View::new(doc, DisplayFlags::default(), HashMap::new()).flat_dast(doc);
+    let root = View::new(doc, DisplayFlags::default(), HashMap::new()).tree(doc);
     let root = serde_json::to_value(root).unwrap();
     fn whole(of: &Value, root: &Value, out: &mut Vec<Value>) {
         for c in of["children"].as_array().unwrap() {
-            let Some(id) = c.get("id") else {
+            let Some(id) = c.as_u64() else {
                 out.push(c.clone());
                 continue;
             };
             let mut e = root["elements"][id.to_string()].clone();
-            let children = e.as_object_mut().unwrap().remove("children").unwrap();
-            if let Some(data) = e["data"].as_object_mut() {
-                data.remove("id");
-                // One with no name has an html id made of its id.
-                data.retain(|k, v| k != "htmlId" || !v.to_string().contains("_id_"));
-            }
+            let element = e.as_object_mut().unwrap();
+            let children = element
+                .remove("children")
+                .unwrap_or_else(|| serde_json::json!([]));
+            element.remove("id");
+            // One with no name has an html id made of its id.
+            element.retain(|k, v| k != "htmlId" || !v.to_string().contains("_id_"));
             out.push(e);
             whole(&serde_json::json!({ "children": children }), root, out);
             out.push("end".into());
         }
     }
     let mut out = Vec::new();
-    whole(&root, &root, &mut out);
+    whole(
+        &serde_json::json!({ "children": [root["root"]] }),
+        &root,
+        &mut out,
+    );
     out
 }
 

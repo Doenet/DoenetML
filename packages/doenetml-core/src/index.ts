@@ -3,7 +3,7 @@
  * `packages/cells-core/docs/adr/0120-one-core-api-a-synchronous-call-returns-its-diff.md`).
  *
  * A consumer loads a document and changes it only by calls. Every call is
- * synchronous and returns a `CallResult`: the flat-DAST diff it caused and
+ * synchronous and returns a `CallResult`: the changes to the tree it caused and
  * everything else it produced. Nothing in a document changes except in
  * response to a call.
  *
@@ -27,19 +27,19 @@ import type {
     DocumentComponent,
     DocumentCredit,
     DocumentStructure,
-    FlatDastRoot,
     FlatPathPart,
     Flags,
     LoadInput,
     LocaleData,
     PathResolution,
     Position,
-    PropChange,
+    PropertyChange,
     ReferenceShown,
     SavedState,
     SourceNodeIdx,
+    Tree,
     Variant,
-    WritableProp,
+    WritableProperty,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 export type {
@@ -54,17 +54,11 @@ export type {
     DocumentComponent,
     DocumentCredit,
     DocumentStructure,
-    ElementData,
-    ElementRef,
-    ElementRefAnnotation,
-    ErrorData,
-    ErrorType,
+    Child,
+    Element,
+    ElementChange,
+    ElementParts,
     ExternalReference,
-    FlatDastContent,
-    FlatDastDiff,
-    FlatDastElement,
-    FlatDastElementUpdate,
-    FlatDastRoot,
     FlatPathPart,
     Flags,
     GraphRenderer,
@@ -74,7 +68,7 @@ export type {
     PathResolution,
     Point,
     Position,
-    PropChange,
+    PropertyChange,
     ReferenceDiagnostic,
     ReferenceShown,
     ReferenceSite,
@@ -82,11 +76,14 @@ export type {
     RefusalReason,
     RefusedChange,
     SavedState,
+    Severity,
     SolutionDisplayMode,
     SourceNodeIdx,
     Submission,
+    Tree,
+    TreeChanges,
     Variant,
-    WritableProp,
+    WritableProperty,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 /**
@@ -113,8 +110,8 @@ export type FlatPath = FlatPathPart[];
  */
 export interface DoenetCore {
     /**
-     * A new, empty document. With `render: false` it builds no flat DAST
-     * and returns no diffs, for a consumer that does not render; `render`
+     * A new, empty document. With `render: false` it builds no tree
+     * and returns no changes, for a consumer that does not render; `render`
      * is fixed for the document's life.
      */
     createDocument(options?: { render?: boolean }): DoenetDocument;
@@ -131,7 +128,7 @@ export interface DoenetCore {
  * ticks, and returns everything it produced; every read changes nothing.
  */
 export interface DoenetDocument {
-    /** Load `input`; the result's diff is the whole flat DAST, and it
+    /** Load `input`; the result's changes are the whole tree, and it
      * reports the seed and anchor salt the load used (A11). */
     load(input: LoadInput & LoadRandomness): CallResult & LoadRandomnessUsed;
     /**
@@ -142,7 +139,7 @@ export interface DoenetDocument {
      * input's editor holds, read as the input reads it (#3597): on a
      * `<mathInput>`'s `value` it is typed and entered, as Enter enters it.
      */
-    request(changes: PropChange[]): CallResult;
+    request(changes: PropertyChange[]): CallResult;
     /**
      * Submit one answer, or every answer not just submitted, of the
      * document or of a container with section-wide check work, as its
@@ -180,10 +177,10 @@ export interface DoenetDocument {
     /** The variant loaded, and how many there are. */
     readonly variant: Variant;
     /**
-     * The whole flat DAST as it is now. On a document made with
+     * The whole tree as it is now. On a document made with
      * `render: false` it throws a `NotRenderedError`, and builds nothing.
      */
-    getFlatDast(): FlatDastRoot;
+    getTree(): Tree;
     /** Resolve a path from the root, or from `origin`. */
     resolvePath(path: string | FlatPath, origin?: ComponentIdx): PathResolution;
     /** A component's children, in order. */

@@ -11,9 +11,9 @@ use cells_core::view::{DisplayFlags, View};
 /// The graph `g`'s `xLabel` as the view draws it.
 fn drawn(doc: &Document) -> serde_json::Value {
     let mut view = View::new(doc, DisplayFlags::default(), HashMap::new());
-    let root = serde_json::to_value(view.flat_dast(doc)).unwrap();
+    let root = serde_json::to_value(view.tree(doc)).unwrap();
     let id = view.id_of(doc.resolve_path("g").unwrap()).unwrap();
-    root["elements"][id.to_string()]["data"]["props"]["xLabel"].clone()
+    root["elements"][id.to_string()]["properties"]["xLabel"].clone()
 }
 
 fn label(doc: &Document, prop: &str) -> String {

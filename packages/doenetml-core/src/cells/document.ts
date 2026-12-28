@@ -63,17 +63,17 @@ import type {
     DocumentStructure,
     DoenetDocument,
     ExternalReference,
-    FlatDastContent,
-    FlatDastDiff,
-    FlatDastElement,
-    WritableProp,
-    FlatDastRoot,
+    Element,
+    ElementChange,
+    TreeChanges,
+    WritableProperty,
+    Tree,
     FlatPath,
     Flags,
     LoadInput,
     LocaleData,
     PathResolution,
-    PropChange,
+    PropertyChange,
     ReferenceShown,
     RefusalReason,
     RefusedChange,
@@ -122,23 +122,23 @@ export type DocumentParsers = {
     text: (text: string) => unknown;
 };
 
-/**
- * A flat DAST read (`getFlatDast`) on a document made with
- * `render: false`, which builds none. A caller that needs the flat DAST
- * creates its document with `render: true`.
- */
 /** An error box with the code and args of the diagnostic it shows, as a
  * parser's `DastError` has them (`_positionErrors`). */
-type CodedErrorBox = Extract<FlatDastElement, { type: "error" }> & {
+type CodedErrorBox = Extract<Element, { kind: "error" }> & {
     code?: DiagnosticRecord["code"];
     args?: DiagnosticRecord["args"];
 };
 
+/**
+ * A tree read (`getTree`) on a document made with `render: false`, which
+ * builds none. A caller that needs the tree creates its document with
+ * `render: true`.
+ */
 export class NotRenderedError extends Error {
     readonly code = "notRendered";
     constructor() {
         super(
-            "The document was created with `render: false`, so it has no flat DAST; create it with `render: true` to read one.",
+            "The document was created with `render: false`, so it has no tree; create it with `render: true` to read one.",
         );
         this.name = "NotRenderedError";
     }
@@ -216,7 +216,7 @@ function refused(message: string): CallResult {
     return {
         ok: false,
         requests: [],
-        stateChanged: false,
+        savedStateChanged: false,
         refusedChanges: [],
         diagnostics: [{ type: "error", message }],
     };
@@ -250,7 +250,6 @@ export class CellsDocument implements DoenetDocument {
     _generation = -1;
     /** Each element as last returned in a diff, as JSON, by id. */
     _sent = new Map<number, string>();
-    _sentRoot = "";
     /** Whether the next result's diff is whole elements compared with
      * `_sent`: after a load (`_sent` empty, so every element) or a reload
      * (`_sent` the elements as the viewer holds them). Otherwise a diff is
@@ -412,7 +411,6 @@ export class CellsDocument implements DoenetDocument {
         }
         // Each element is new to the viewer.
         this._sent.clear();
-        this._sentRoot = "";
         this._sentDiagnostics = "";
         this._sentDiagnosticRecords = undefined;
         this._sentWritable.clear();
@@ -500,7 +498,7 @@ export class CellsDocument implements DoenetDocument {
             return {
                 ok: true,
                 requests: [],
-                stateChanged: false,
+                savedStateChanged: false,
                 refusedChanges: [],
                 diagnostics: [],
             };
@@ -529,7 +527,7 @@ export class CellsDocument implements DoenetDocument {
         return this._reload(savedState.state, { refuseUnrestorable: true });
     }
 
-    request(asked: PropChange[]): CallResult {
+    request(asked: PropertyChange[]): CallResult {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         bridge.table.sync();
@@ -559,7 +557,7 @@ export class CellsDocument implements DoenetDocument {
         // vector's head): one moved alone is governed by its own drag flag,
         // more by `draggable` (#3369).
         const parts = new Map<number, number>();
-        for (const { component, prop, index } of changes) {
+        for (const { component, property: prop, index } of changes) {
             const c = bridge._componentById.get(component);
             if (c === undefined || c === NONE) continue;
             if (bridge.core.is_drag_part(c, prop, index !== undefined)) {
@@ -599,7 +597,7 @@ export class CellsDocument implements DoenetDocument {
                 if (write.refused) {
                     refusedChanges.push({
                         component: change.component,
-                        prop: change.prop,
+                        property: change.property,
                         reason: write.refused,
                     });
                 }
@@ -610,7 +608,7 @@ export class CellsDocument implements DoenetDocument {
                 if (write.refused) {
                     refusedChanges.push({
                         component: change.component,
-                        prop: change.prop,
+                        property: change.property,
                         reason: write.refused,
                     });
                 }
@@ -632,7 +630,7 @@ export class CellsDocument implements DoenetDocument {
             if ("reason" in write) {
                 refusedChanges.push({
                     component: change.component,
-                    prop: change.prop,
+                    property: change.property,
                     ...(change.index !== undefined
                         ? { index: change.index }
                         : {}),
@@ -667,11 +665,14 @@ export class CellsDocument implements DoenetDocument {
             const own = Array.from(
                 core.prop_cells(
                     c,
-                    core.write_prop(c, change.prop),
+                    core.write_prop(c, change.property),
                 ) as Uint32Array,
             );
             if (!own.some((k) => written.has(k))) continue;
-            for (const partner of core.held_with(c, change.prop) as string[]) {
+            for (const partner of core.held_with(
+                c,
+                change.property,
+            ) as string[]) {
                 for (const k of core.prop_cells(c, partner) as Uint32Array) {
                     if (written.has(k)) continue;
                     written.add(k);
@@ -724,7 +725,7 @@ export class CellsDocument implements DoenetDocument {
             if (failedAct) return failedAct;
         }
         const result = this._result({
-            stateChanged: any || acts.length > 0,
+            savedStateChanged: any || acts.length > 0,
         });
         result.refusedChanges = refusedChanges;
         return result;
@@ -871,7 +872,7 @@ export class CellsDocument implements DoenetDocument {
             }
         });
         if (failed) return failed;
-        return this._result({ stateChanged: stepped });
+        return this._result({ savedStateChanged: stepped });
     }
 
     /**
@@ -985,7 +986,7 @@ export class CellsDocument implements DoenetDocument {
         });
         if (failed) return failed;
         const tickedAt = performance.now();
-        const result = this._result({ stateChanged: ticked });
+        const result = this._result({ savedStateChanged: ticked });
         if (ticked) {
             this._lastTickTiming = {
                 core: tickedAt - start,
@@ -996,7 +997,7 @@ export class CellsDocument implements DoenetDocument {
     }
 
     /** For the benchmark: the last renderer action's time in the core's
-     * tick and in making its result (the column the bridge's flat DAST
+     * tick and in making its result (the column the bridge's tree
      * had), when it ticked. */
     _lastTickTiming: { core: number; bridge: number } | undefined;
 
@@ -1016,14 +1017,14 @@ export class CellsDocument implements DoenetDocument {
         };
     }
 
-    getFlatDast(): FlatDastRoot {
+    getTree(): Tree {
         const bridge = this._loaded();
-        const flat = this._coreFlatDast(bridge);
-        const elements: Record<ComponentIdx, FlatDastElement> = {};
-        for (const e of Object.values(flat.elements)) {
-            elements[e.data.id] = this._withWritable(bridge, e);
+        const tree = this._coreTree(bridge);
+        const elements: Record<ComponentIdx, Element> = {};
+        for (const e of Object.values(tree.elements)) {
+            elements[e.id] = this._withWritable(bridge, e);
         }
-        return { children: flat.children, elements };
+        return { root: tree.root, elements };
     }
 
     resolvePath(
@@ -1201,8 +1202,13 @@ export class CellsDocument implements DoenetDocument {
             },
             this._parseText(),
         );
+        this._positionErrors(
+            bridge,
+            Object.values(shown.tree.elements),
+            (id) => shown.errorDiagnostics[id],
+        );
         return {
-            flatDast: shown.flatDast,
+            tree: shown.tree,
             value: shown.value,
             diagnostics:
                 shown.diagnostics as unknown as ReferenceShown["diagnostics"],
@@ -1292,7 +1298,7 @@ export class CellsDocument implements DoenetDocument {
         });
         if (failed) return failed;
         if (typeof outcome === "string") return refused(outcome);
-        return this._result({ stateChanged: outcome });
+        return this._result({ savedStateChanged: outcome });
     }
 
     /** The component of solution `id`, or an error saying it is none. */
@@ -1310,7 +1316,7 @@ export class CellsDocument implements DoenetDocument {
      * change of its request that moves a part of its component (#3369). */
     _write(
         bridge: CellsBridge,
-        { component, prop, index, value }: PropChange,
+        { component, property: prop, index, value }: PropertyChange,
         alone: boolean,
     ):
         | { pairs: [number, number][]; points: boolean }
@@ -1626,7 +1632,7 @@ export class CellsDocument implements DoenetDocument {
         return candidates;
     }
 
-    _writable(bridge: CellsBridge, c: number): WritableProp[] {
+    _writable(bridge: CellsBridge, c: number): WritableProperty[] {
         if (this._readOnly()) {
             // Only a reader's navigation (CORE-REQUESTS row 78).
             const type = bridge.table.componentType(c);
@@ -1636,7 +1642,7 @@ export class CellsDocument implements DoenetDocument {
                         this._navigation(type, name) &&
                         this._widgetRefusal(bridge, c, widget) === undefined,
                 )
-                .map(([name]) => ({ prop: name }));
+                .map(([name]) => ({ property: name }));
         }
         const core = bridge.core;
         if (core.comp_disabled(c)) return [];
@@ -1650,7 +1656,7 @@ export class CellsDocument implements DoenetDocument {
                 prop,
                 Array.from(core.prop_cells(c, prop) as Uint32Array),
             );
-        const out: WritableProp[] = [];
+        const out: WritableProperty[] = [];
         for (const name of candidates) {
             const target = targetProp(bridge, c, name, properties.get(name)!);
             const whole =
@@ -1672,7 +1678,7 @@ export class CellsDocument implements DoenetDocument {
             }
             if (!whole && items.length === 0) continue;
             out.push({
-                prop: name,
+                property: name,
                 ...(items.length < count ? { items } : {}),
                 ...(whole ? {} : { whole: false as const }),
             });
@@ -1681,44 +1687,46 @@ export class CellsDocument implements DoenetDocument {
         // the core's holds and the read-only flag allow.
         for (const [name, widget] of widgetsOf(type)) {
             if (
-                !out.some((w) => w.prop === name) &&
+                !out.some((w) => w.property === name) &&
                 this._widgetRefusal(bridge, c, widget) === undefined
             ) {
-                out.push({ prop: name });
+                out.push({ property: name });
             }
         }
         return out;
     }
 
     /** An element as the API returns it, with its `writable` props. */
-    /** The flat DAST the core's view holds (ADR 0120, step 5), as the API
+    /** The tree the core's view holds (ADR 0120, step 5), as the API
      * sends it. */
-    _coreFlatDast(bridge: CellsBridge): FlatDastRoot {
+    _coreTree(bridge: CellsBridge): Tree {
         // A document made with `render: false` keeps no view, and a read
         // does not turn one on.
         if (!this._render) throw new NotRenderedError();
-        const json = bridge.core.view_flat_dast_json();
+        const json = bridge.core.view_tree_json();
         if (!json) throw Error("The core's view is not enabled.");
-        const flat = parseView(json) as FlatDastRoot;
-        this._positionErrors(bridge, Object.values(flat.elements));
-        return flat;
+        const tree = parseView(json) as Tree;
+        this._positionErrors(bridge, Object.values(tree.elements));
+        return tree;
     }
 
     /** Give each error box among `elements` the `position` the document's
      * diagnostics give the diagnostic it shows (`getDiagnostics`), so a
      * viewer can say where it was found though two share a message, and
      * its `code` and `args`, as a parser's `DastError` has them, so a
-     * viewer can say it in the reader's language (#1568); the view's index
-     * of that diagnostic goes no further. */
+     * viewer can say it in the reader's language (#1568). Which diagnostic
+     * a box shows is the view's (`view_error_diagnostic`), or `diagnosticOf`'s
+     * for a tree the view drew apart (`showReference`). */
     _positionErrors(
         bridge: CellsBridge,
-        elements: Iterable<FlatDastElement | undefined>,
+        elements: Iterable<Element | undefined>,
+        diagnosticOf: (id: number) => number | undefined = (id) =>
+            bridge.core.view_error_diagnostic(id),
     ) {
         let nodes: any[] | undefined;
         for (const e of elements) {
-            if (e?.type !== "error") continue;
-            const i = e.data.diagnostic;
-            delete e.data.diagnostic;
+            if (e?.kind !== "error") continue;
+            const i = diagnosticOf(e.id);
             const d = i === undefined ? undefined : bridge.diagnostics[i];
             if (!d) continue;
             nodes ??= this._dast ? dastNodes(this._dast) : [];
@@ -1727,7 +1735,7 @@ export class CellsDocument implements DoenetDocument {
                 nodes,
                 this._source,
             );
-            if (position) e.data.position = position;
+            if (position) e.position = position;
             const coded: CodedErrorBox = e;
             if (code) coded.code = code;
             if (args) coded.args = args;
@@ -1737,11 +1745,11 @@ export class CellsDocument implements DoenetDocument {
     /** `e` with the props a request may change, which the core's view
      * leaves to the document. Its id is its component's, as the bridge
      * numbers them (the parity check holds the two equal). */
-    _withWritable(bridge: CellsBridge, e: FlatDastElement): FlatDastElement {
-        if (e.type === "element") {
-            const c = bridge._componentById.get(e.data.id);
+    _withWritable(bridge: CellsBridge, e: Element): Element {
+        if (e.kind === "component") {
+            const c = bridge._componentById.get(e.id);
             if (c !== undefined && c !== NONE) {
-                e.data.writable = this._writable(bridge, c);
+                e.writable = this._writable(bridge, c);
             }
         }
         return e;
@@ -1930,7 +1938,7 @@ export class CellsDocument implements DoenetDocument {
         if (this._styleOverrides !== undefined) {
             bridge.core.set_style_overrides(this._styleOverrides);
         }
-        // The flat DAST is the core's own (ADR 0120, step 5): it withholds
+        // The tree is the core's own (ADR 0120, step 5): it withholds
         // what the display flags hide, so a change of them reloads.
         if (this._render) this._enableView(bridge);
     }
@@ -1957,21 +1965,17 @@ export class CellsDocument implements DoenetDocument {
             if (this._render && this._bridge) this._holdSent(this._bridge);
             this._loadDocument(state, options);
         });
-        return failed ?? this._result({ stateChanged: true });
+        return failed ?? this._result({ savedStateChanged: true });
     }
 
     /** Keep the elements as the viewer holds them, whole, in `_sent`, for
      * the next diff to compare a new load with. */
     _holdSent(bridge: CellsBridge) {
-        const flat = this._coreFlatDast(bridge);
+        const tree = this._coreTree(bridge);
         this._sent.clear();
-        for (const e of Object.values(flat.elements)) {
-            this._sent.set(
-                e.data.id,
-                JSON.stringify(this._withWritable(bridge, e)),
-            );
+        for (const e of Object.values(tree.elements)) {
+            this._sent.set(e.id, JSON.stringify(this._withWritable(bridge, e)));
         }
-        this._sentRoot = JSON.stringify(flat.children);
         this._wholeDiff = true;
     }
 
@@ -2068,24 +2072,24 @@ export class CellsDocument implements DoenetDocument {
     /** What a call produced: the diff since the last result, and the
      * diagnostics when they changed. */
     _result({
-        stateChanged = false,
+        savedStateChanged = false,
         alwaysDiagnostics = false,
     }: {
-        stateChanged?: boolean;
+        savedStateChanged?: boolean;
         alwaysDiagnostics?: boolean;
     } = {}): CallResult {
         const bridge = this._loaded();
         const result: CallResult = {
             ok: true,
             requests: [],
-            stateChanged,
+            savedStateChanged,
             refusedChanges: [],
         };
         // What the call produced is read from the core too, so a failure
         // reading it fails the call, as one in the call itself does.
         const failed = this._run(() => {
-            if (stateChanged) this._reportCredit(bridge, result);
-            if (this._render) result.diff = this._diff(bridge);
+            if (savedStateChanged) this._reportCredit(bridge, result);
+            if (this._render) result.changes = this._diff(bridge);
             // When the host next calls `setTime`: at once (the last time it
             // said, which has passed) while an animation waits to learn it.
             const wake = bridge.core.next_wake_at();
@@ -2111,35 +2115,26 @@ export class CellsDocument implements DoenetDocument {
         return failed ?? result;
     }
 
-    /** What changed in the flat DAST since the last result: after a load
-     * or a reload, whole elements that differ from what was returned (every
-     * one after a load), and the root's children when they changed; else
-     * the core's own diff of the ticks since, each new element with its
-     * `writable`, and the `writable` of every other that changed. */
-    _diff(bridge: CellsBridge): FlatDastDiff {
+    /** What changed in the tree since the last result: after a load or a
+     * reload, whole elements that differ from what was returned (every one
+     * after a load); else the core's own changes of the ticks since, each
+     * new element with its `writable`, and the `writable` of every other
+     * that changed. */
+    _diff(bridge: CellsBridge): TreeChanges {
         if (this._wholeDiff) return this._wholeElementsDiff(bridge);
-        const json = bridge.core.view_take_diff_json();
-        const diff: FlatDastDiff = json
-            ? (parseView(json) as FlatDastDiff)
+        const json = bridge.core.view_take_changes_json();
+        const diff: TreeChanges = json
+            ? (parseView(json) as TreeChanges)
             : { elements: {} };
-        this._positionErrors(
-            bridge,
-            Object.values(diff.elements).map((u) => u.newFlatDastElement),
-        );
-        if (diff.root) {
-            const root = JSON.stringify(diff.root);
-            if (root === this._sentRoot) delete diff.root;
-            else this._sentRoot = root;
-        }
-        for (const update of Object.values(diff.elements)) {
-            const e = update.newFlatDastElement;
+        const whole = (change: ElementChange | undefined) =>
+            change && "element" in change ? change.element : undefined;
+        this._positionErrors(bridge, Object.values(diff.elements).map(whole));
+        for (const change of Object.values(diff.elements)) {
+            const e = whole(change);
             if (!e) continue;
             this._withWritable(bridge, e);
-            if (e.type === "element") {
-                this._sentWritable.set(
-                    e.data.id,
-                    JSON.stringify(e.data.writable),
-                );
+            if (e.kind === "component") {
+                this._sentWritable.set(e.id, JSON.stringify(e.writable));
             }
         }
         // What a request may change follows what holds it (`fixed="$b"`),
@@ -2151,7 +2146,7 @@ export class CellsDocument implements DoenetDocument {
         // work is bounded by what the ticks changed, not by the document.
         const touched = this._touchedComponents(bridge);
         for (const [id, before] of this._sentWritable) {
-            if (diff.elements[id]?.newFlatDastElement) continue;
+            if (whole(diff.elements[id])) continue;
             const c = bridge._componentById.get(id);
             if (c === undefined || c === NONE) continue;
             // A component with no prop a request could ever write has
@@ -2162,7 +2157,8 @@ export class CellsDocument implements DoenetDocument {
             const now = JSON.stringify(writable);
             if (now === before) continue;
             this._sentWritable.set(id, now);
-            (diff.elements[id] ??= {}).writable = writable;
+            const change = (diff.elements[id] ??= {});
+            if (!("element" in change)) change.writable = writable;
         }
         return diff;
     }
@@ -2229,29 +2225,21 @@ export class CellsDocument implements DoenetDocument {
         return owner;
     }
 
-    /** Whole elements that differ from `_sent`, the root's children when
-     * they differ from `_sentRoot`; `_sent` is let go after. */
-    _wholeElementsDiff(bridge: CellsBridge): FlatDastDiff {
-        const flat = this._coreFlatDast(bridge);
-        // The core's own diff, kept since the last call, is let go.
-        bridge.core.view_take_diff_json();
-        const diff: FlatDastDiff = { elements: {} };
-        const root = JSON.stringify(flat.children);
-        if (root !== this._sentRoot) {
-            diff.root = flat.children;
-            this._sentRoot = root;
-        }
+    /** Whole elements that differ from `_sent`; `_sent` is let go
+     * after. */
+    _wholeElementsDiff(bridge: CellsBridge): TreeChanges {
+        const tree = this._coreTree(bridge);
+        // The core's own changes, kept since the last call, are let go.
+        bridge.core.view_take_changes_json();
+        const diff: TreeChanges = { elements: {} };
         this._sentWritable.clear();
-        for (const element of Object.values(flat.elements)) {
+        for (const element of Object.values(tree.elements)) {
             const e = this._withWritable(bridge, element);
-            if (e.type === "element") {
-                this._sentWritable.set(
-                    e.data.id,
-                    JSON.stringify(e.data.writable),
-                );
+            if (e.kind === "component") {
+                this._sentWritable.set(e.id, JSON.stringify(e.writable));
             }
-            if (this._sent.get(e.data.id) !== JSON.stringify(e)) {
-                diff.elements[e.data.id] = { newFlatDastElement: e };
+            if (this._sent.get(e.id) !== JSON.stringify(e)) {
+                diff.elements[e.id] = { element: e };
             }
         }
         this._sent.clear();
@@ -2482,16 +2470,19 @@ function drawnAs(
 /** `changes` as they write: the changes on a component whose type has a
  * drag rule (ADR 0125; a whole drag of a line given by a slope writes its
  * first point) replaced by what the core says they write. */
-function dragRules(bridge: CellsBridge, changes: PropChange[]): PropChange[] {
+function dragRules(
+    bridge: CellsBridge,
+    changes: PropertyChange[],
+): PropertyChange[] {
     const core = bridge.core;
-    const ruled = new Map<number, PropChange[]>();
+    const ruled = new Map<number, PropertyChange[]>();
     for (const change of changes) {
         const c = bridge._componentById.get(change.component);
         if (c === undefined || c === NONE || !core.has_drag_rule(c)) continue;
         ruled.set(c, [...(ruled.get(c) ?? []), change]);
     }
     if (ruled.size === 0) return changes;
-    const out: PropChange[] = changes.filter(
+    const out: PropertyChange[] = changes.filter(
         (change) => !ruled.has(bridge._componentById.get(change.component)!),
     );
     for (const [c, own] of ruled) {
@@ -2504,8 +2495,8 @@ function dragRules(bridge: CellsBridge, changes: PropChange[]): PropChange[] {
             ? core.drag_rule(
                   c,
                   JSON.stringify(
-                      own.map(({ prop, index }, i) => ({
-                          prop,
+                      own.map(({ property, index }, i) => ({
+                          prop: property,
                           ...(index !== undefined ? { index } : {}),
                           value: numbers[i],
                       })),
@@ -2524,7 +2515,7 @@ function dragRules(bridge: CellsBridge, changes: PropChange[]): PropChange[] {
         }[]) {
             out.push({
                 component,
-                prop,
+                property: prop,
                 ...(index !== undefined ? { index } : {}),
                 value,
             });

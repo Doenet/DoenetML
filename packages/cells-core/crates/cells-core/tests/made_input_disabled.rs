@@ -14,8 +14,10 @@ fn drawn(doc: &Document) -> Vec<bool> {
         match j {
             Value::Array(a) => a.iter().for_each(|x| find(x, out)),
             Value::Object(o) => {
-                if j["name"].as_str().is_some_and(|n| n.ends_with("Input")) {
-                    out.push(j["data"]["props"]["disabled"] == true);
+                if j["kind"] == "component"
+                    && j["type"].as_str().is_some_and(|n| n.ends_with("Input"))
+                {
+                    out.push(j["properties"]["disabled"] == true);
                 }
                 o.values().for_each(|x| find(x, out));
             }
@@ -28,10 +30,7 @@ fn drawn(doc: &Document) -> Vec<bool> {
         Default::default(),
     );
     let mut out = Vec::new();
-    find(
-        &serde_json::to_value(view.flat_dast(doc)).unwrap(),
-        &mut out,
-    );
+    find(&serde_json::to_value(view.tree(doc)).unwrap(), &mut out);
     out
 }
 

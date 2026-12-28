@@ -29,23 +29,24 @@ const SOURCE = `
 <graph name="g"><point name="P">(1,2)</point></graph>
 <problem name="pr"><title>T</title><hint name="h"><p>hinted</p></hint><solution name="so"><p>solved</p></solution></problem>`;
 
-/** The page a viewer keeps by the diffs it is sent. */
+/** The page a viewer keeps by the changes it is sent: the root, the
+ * document element, is the same for the document's life (A2). */
 class Page {
     elements: Record<string, any> = {};
     root: any[] = [];
-    take(result: CallResult) {
-        const diff = result.diff as any;
+    take(result: CallResult, root: number) {
+        this.root = [root];
+        const diff = result.changes as any;
         if (!diff) return;
-        if (diff.root) this.root = diff.root;
         for (const [id, u] of Object.entries<any>(diff.elements)) {
-            if (u.newFlatDastElement) {
-                this.elements[id] = structuredClone(u.newFlatDastElement);
+            if (u.element) {
+                this.elements[id] = structuredClone(u.element);
                 continue;
             }
             const e = this.elements[id];
-            if (u.newChildren) e.children = u.newChildren;
-            if (u.changedState) Object.assign(e.data.props, u.changedState);
-            if (u.writable) e.data.writable = u.writable;
+            if (u.children) e.children = u.children;
+            if (u.properties) Object.assign(e.properties, u.properties);
+            if (u.writable) e.writable = u.writable;
         }
     }
     /** The elements the root reaches, by id. */
@@ -53,10 +54,10 @@ class Page {
         const out: Record<string, any> = {};
         const visit = (children: any[]) => {
             for (const c of children) {
-                if (typeof c === "string" || c.id === undefined) continue;
-                out[c.id] = this.elements[c.id];
+                if (typeof c === "string") continue;
+                out[c] = this.elements[c];
 
-                visit(this.elements[c.id].children ?? []);
+                visit(this.elements[c].children ?? []);
             }
         };
         visit(this.root);
@@ -74,12 +75,12 @@ function open(flags?: any) {
     };
     const first = doc.load({ source: SOURCE, flags });
     expect(first.ok).toBe(true);
-    page.take(first);
+    page.take(first, doc.getTree().root);
     const check = (r: CallResult) => {
-        page.take(r);
-        const flat = doc.getFlatDast() as any;
+        const flat = doc.getTree() as any;
+        page.take(r, flat.root);
         const whole = new Page();
-        whole.root = flat.children;
+        whole.root = [flat.root];
         whole.elements = flat.elements;
         expect(page.reached()).toEqual(whole.reached());
         return r;
@@ -93,7 +94,9 @@ describe("a list grown past what its document was compiled to read", () => {
         const names = ["n", "ti", "mi", "q", "a", "ai", "g", "P", "s[2].own"];
         const ids = names.map(id);
         const set = (name: string, prop: string, value: any) =>
-            check(doc.request([{ component: id(name), prop, value }]));
+            check(
+                doc.request([{ component: id(name), property: prop, value }]),
+            );
         set("ti", "immediateValue", "half typ");
         set("mi", "value", "y^2");
         set("s[2].own", "value", "z");
@@ -107,13 +110,11 @@ describe("a list grown past what its document was compiled to read", () => {
             // What the change does not touch is not sent anew: its renderer,
             // with the reader's focus in it, stays.
             for (const name of ["n", "ti", "mi", "ai", "g", "P"]) {
-                const u = (r.diff as any).elements[id(name)];
-                expect(u?.newFlatDastElement, `${name} at ${n}`).toBe(
-                    undefined,
-                );
+                const u = (r.changes as any).elements[id(name)];
+                expect(u?.element, `${name} at ${n}`).toBe(undefined);
             }
         }
-        const props = (name: string) => page.elements[id(name)].data.props;
+        const props = (name: string) => page.elements[id(name)].properties;
         expect(props("ti").immediateValue).toBe("half typ");
         expect(JSON.stringify(page.elements)).toContain("5050");
         expect(props("mi").latex ?? props("mi").rawRendererValue).toMatch(/y/);
@@ -127,13 +128,15 @@ describe("a list grown past what its document was compiled to read", () => {
             solutionDisplayMode: "none",
         });
         const r = check(
-            doc.request([{ component: id("n"), prop: "value", value: "90" }]),
+            doc.request([
+                { component: id("n"), property: "value", value: "90" },
+            ]),
         );
         expect((r as any).refusedChanges).toEqual([]);
-        expect(Object.keys((r.diff as any).elements).length).toBeGreaterThan(
+        expect(Object.keys((r.changes as any).elements).length).toBeGreaterThan(
             80,
         );
-        const sent = JSON.stringify([r.diff, page.elements, r.diagnostics]);
+        const sent = JSON.stringify([r.changes, page.elements, r.diagnostics]);
         expect(sent).not.toContain("hinted");
         expect(sent).not.toContain("solved");
     });
@@ -142,7 +145,9 @@ describe("a list grown past what its document was compiled to read", () => {
         const { doc, page, id, check } = open();
         const before = structuredClone(page.reached());
         const r = check(
-            doc.request([{ component: id("n"), prop: "value", value: "400" }]),
+            doc.request([
+                { component: id("n"), property: "value", value: "400" },
+            ]),
         );
         expect(JSON.stringify(r)).toContain("cells-too-large");
         const now: any = page.reached();

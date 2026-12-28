@@ -232,14 +232,14 @@ fn an_extend_of_a_choice_input_draws_and_shares_its_choices() {
         cells_core::view::DisplayFlags::default(),
         std::collections::HashMap::new(),
     );
-    let root = view.flat_dast(&doc);
+    let root = view.tree(&doc);
     let json = serde_json::to_value(&root).unwrap();
     let texts: Vec<_> = json["elements"]
         .as_object()
         .unwrap()
         .values()
-        .filter(|e| e["name"] == "choiceInput")
-        .map(|e| e["data"]["props"]["choiceTexts"].clone())
+        .filter(|e| e["type"] == "choiceInput")
+        .map(|e| e["properties"]["choiceTexts"].clone())
         .collect();
     assert_eq!(texts.len(), 3);
     for t in texts {
@@ -454,7 +454,7 @@ fn forms(source: &str) -> Vec<(bool, String)> {
         cells_core::view::DisplayFlags::default(),
         Default::default(),
     )
-    .flat_dast(&doc);
+    .tree(&doc);
     let mut found = Vec::new();
     fn walk(v: &serde_json::Value, out: &mut Vec<(bool, String)>) {
         match v {

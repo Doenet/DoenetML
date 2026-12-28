@@ -6,62 +6,57 @@
 
 use std::collections::HashMap;
 
-use cells_core::api::{FlatDastContent, FlatDastElement, FlatDastRoot, SolutionDisplayMode};
+use cells_core::api::{Child, Element, SolutionDisplayMode, Tree};
 use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::view::{DisplayFlags, View};
 use cells_core::{Document, Request};
 use serde_json::Value;
 
-fn view(doc: &Document, flags: DisplayFlags) -> (View, FlatDastRoot) {
+fn view(doc: &Document, flags: DisplayFlags) -> (View, Tree) {
     let mut view = View::new(doc, flags, HashMap::new());
-    let root = view.flat_dast(doc);
+    let root = view.tree(doc);
     (view, root)
 }
 
 /// The names of the elements a walk from the root reaches.
-fn shown(root: &FlatDastRoot) -> Vec<String> {
+fn shown(root: &Tree) -> Vec<String> {
     let mut out = Vec::new();
-    let mut stack: Vec<u32> = root
-        .children
-        .iter()
-        .filter_map(|c| match c {
-            FlatDastContent::Element(e) => Some(e.id),
-            FlatDastContent::Text(_) => None,
-        })
-        .collect();
+    let mut stack: Vec<u32> = vec![root.root];
     while let Some(id) = stack.pop() {
         let (name, children) = match &root.elements[&id] {
-            FlatDastElement::Element { name, children, .. } => (name.clone(), children),
-            FlatDastElement::Error { children, .. } => ("error".into(), children),
+            Element::Component {
+                component_type: name,
+                children,
+                ..
+            } => (name.clone(), children),
+            Element::Error { children, .. } => ("error".into(), children),
         };
         out.push(name);
         for c in children.iter().rev() {
-            if let FlatDastContent::Element(e) = c {
-                stack.push(e.id);
+            if let Child::Element(e) = c {
+                stack.push(*e);
             }
         }
     }
     out
 }
 
-fn element<'a>(
-    root: &'a FlatDastRoot,
-    view: &View,
-    doc: &Document,
-    name: &str,
-) -> &'a FlatDastElement {
+fn element<'a>(root: &'a Tree, view: &View, doc: &Document, name: &str) -> &'a Element {
     let c = doc.resolve_path(name).unwrap();
     &root.elements[&view.id_of(c).unwrap()]
 }
 
-fn element_id(_root: &FlatDastRoot, view: &View, doc: &Document, name: &str) -> u32 {
+fn element_id(_root: &Tree, view: &View, doc: &Document, name: &str) -> u32 {
     view.id_of(doc.resolve_path(name).unwrap()).unwrap()
 }
 
-fn props(e: &FlatDastElement) -> &std::collections::BTreeMap<String, Value> {
+fn props(e: &Element) -> &std::collections::BTreeMap<String, Value> {
     match e {
-        FlatDastElement::Element { data, .. } => &data.props,
-        FlatDastElement::Error { .. } => panic!("an error box"),
+        Element::Component {
+            properties: data_props,
+            ..
+        } => &data_props,
+        Element::Error { .. } => panic!("an error box"),
     }
 }
 
@@ -103,10 +98,10 @@ fn a_document_names_its_title_as_its_heading_and_does_not_show_it_as_a_child() {
 
     let untitled = load(r#"<p name="p">Text</p>"#).unwrap();
     let (_, root) = view(&untitled, DisplayFlags::default());
-    let FlatDastContent::Element(top) = &root.children[0] else {
+    let Child::Element(top) = &Child::Element(root.root) else {
         panic!("the document");
     };
-    assert_eq!(props(&root.elements[&top.id])["title"], Value::Null);
+    assert_eq!(props(&root.elements[&*top])["title"], Value::Null);
 }
 
 #[test]
@@ -168,15 +163,12 @@ fn a_solution_sends_what_it_holds_once_open() {
     let diff = v.after_tick(&doc, &tick);
     let id = v.id_of(s).unwrap();
     let update = &diff.elements[&id];
-    assert_eq!(
-        update.changed_state.as_ref().unwrap()["open"],
-        Value::Bool(true)
-    );
+    assert_eq!(update.properties().unwrap()["open"], Value::Bool(true));
     // What it holds is new to the viewer, and sent whole.
-    let FlatDastContent::Element(p) = &update.new_children.as_ref().unwrap()[0] else {
+    let Child::Element(p) = &update.children().unwrap()[0] else {
         panic!("the solution's paragraph");
     };
-    assert!(diff.elements[&p.id].new_flat_dast_element.is_some());
+    assert!(diff.elements[&*p].element().is_some());
 }
 
 #[test]
@@ -205,14 +197,19 @@ fn a_division_names_its_title_and_does_not_show_it_as_a_child() {
     let t = v.id_of(doc.resolve_path("t").unwrap()).unwrap();
     assert_eq!(props(sec)["title"], Value::from(t));
     assert_eq!(props(sec)["codeNumber"], Value::from("1"));
-    let FlatDastElement::Element { name, children, .. } = sec else {
+    let Element::Component {
+        component_type: name,
+        children,
+        ..
+    } = sec
+    else {
         panic!("a division");
     };
     assert_eq!(name, "division");
     assert!(
         !children
             .iter()
-            .any(|c| matches!(c, FlatDastContent::Element(e) if e.id == t))
+            .any(|c| matches!(c, Child::Element(e) if *e == t))
     );
     // The title is sent all the same: the division names it.
     assert!(root.elements.contains_key(&t));
@@ -396,7 +393,7 @@ fn hiding_a_list_items_lead_hands_the_lead_to_the_next() {
     }]);
     let diff = v.after_tick(&doc, &tick);
     let changed = &diff.elements[&id];
-    let leads = match (&changed.changed_state, &changed.new_flat_dast_element) {
+    let leads = match (&changed.properties(), &changed.element()) {
         (Some(state), _) => state["renderInlineForListItem"].clone(),
         (None, Some(whole)) => props(whole)["renderInlineForListItem"].clone(),
         _ => panic!("the choice input changes"),
@@ -425,7 +422,7 @@ fn check_work_turned_off_takes_the_sections_button_away() {
         }]);
         let diff = v.after_tick(doc, &tick);
         let changed = &diff.elements[&id];
-        match (&changed.changed_state, &changed.new_flat_dast_element) {
+        match (&changed.properties(), &changed.element()) {
             (Some(state), _) => state["createSubmitAllButton"].clone(),
             (None, Some(whole)) => props(whole)["createSubmitAllButton"].clone(),
             _ => panic!("the section changes"),
@@ -537,9 +534,9 @@ fn a_fraction_inputs_boxes_say_which_part_they_are() {
         .elements
         .values()
         .map(|e| serde_json::to_value(e).unwrap())
-        .filter(|e| e["name"] == "mathInput")
+        .filter(|e| e["type"] == "mathInput")
         .map(|e| {
-            let p = &e["data"]["props"];
+            let p = &e["properties"];
             assert_eq!(p["includeValidationStateInShortDescription"], false);
             p["shortDescription"].clone()
         })
@@ -563,11 +560,12 @@ fn an_inline_answer_says_it_is_inline() {
 
 /// The html ids and text of an element's content, an element as
 /// `<name#htmlId>`, the way DoenetViewer's markup reads.
-fn markup(root: &FlatDastRoot, id: u32) -> String {
-    let FlatDastElement::Element {
-        name,
+fn markup(root: &Tree, id: u32) -> String {
+    let Element::Component {
+        component_type: name,
         children,
-        data,
+        html_id: data_html_id,
+        ..
     } = &root.elements[&id]
     else {
         return "error".into();
@@ -575,13 +573,13 @@ fn markup(root: &FlatDastRoot, id: u32) -> String {
     let inner: String = children
         .iter()
         .map(|c| match c {
-            FlatDastContent::Text(t) => t.clone(),
-            FlatDastContent::Element(e) => markup(root, e.id),
+            Child::Text(t) => t.clone(),
+            Child::Element(e) => markup(root, *e),
         })
         .collect();
     format!(
         "<{name}#{}>{inner}</>",
-        data.html_id.clone().unwrap_or_default()
+        data_html_id.clone().unwrap_or_default()
     )
 }
 
@@ -628,7 +626,11 @@ fn a_label_in_a_composite_is_drawn_where_it_is_written() {
     )
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "l") else {
+    let Element::Component {
+        component_type: name,
+        ..
+    } = element(&root, &v, &doc, "l")
+    else {
         panic!("the label");
     };
     assert_eq!(name, "label");
@@ -705,14 +707,14 @@ fn a_list_is_separated_by_commas() {
         load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)
             .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "p") else {
+    let Element::Component { children, .. } = element(&root, &v, &doc, "p") else {
         panic!("a paragraph");
     };
     let texts: Vec<&str> = children
         .iter()
         .filter_map(|c| match c {
-            FlatDastContent::Text(t) => Some(t.as_str()),
-            FlatDastContent::Element(_) => None,
+            Child::Text(t) => Some(t.as_str()),
+            Child::Element(_) => None,
         })
         .collect();
     assert_eq!(texts, [", ", ", "]);
@@ -737,13 +739,13 @@ fn what_sits_in_no_list_takes_no_commas() {
     ] {
         let doc = load(&format!(r#"<repeat for="1 2">{item}</repeat>"#)).unwrap();
         let (_, root) = view(&doc, DisplayFlags::default());
-        let has_comma = |children: &[FlatDastContent]| {
-            (children.iter()).any(|c| matches!(c, FlatDastContent::Text(t) if t.trim() == ","))
+        let has_comma = |children: &[Child]| {
+            (children.iter()).any(|c| matches!(c, Child::Text(t) if t.trim() == ","))
         };
-        let found = has_comma(&root.children)
+        let found = has_comma(&[Child::Element(root.root)])
             || root.elements.values().any(|e| match e {
-                FlatDastElement::Element { children, .. } => has_comma(children),
-                FlatDastElement::Error { .. } => false,
+                Element::Component { children, .. } => has_comma(children),
+                Element::Error { .. } => false,
             });
         assert_eq!(found, commas, "{item}");
     }
@@ -819,14 +821,10 @@ fn a_given_answer_is_withheld_as_a_solution_is() {
     // Closed, it holds nothing yet.
     let (v, closed) = view(&doc, DisplayFlags::default());
     let g = v.id_of(doc.resolve_path("g").unwrap()).unwrap();
-    let FlatDastElement::Element { children, .. } = &closed.elements[&g] else {
+    let Element::Component { children, .. } = &closed.elements[&g] else {
         panic!("a given answer");
     };
-    assert!(
-        !children
-            .iter()
-            .any(|c| matches!(c, FlatDastContent::Element(_)))
-    );
+    assert!(!children.iter().any(|c| matches!(c, Child::Element(_))));
 }
 
 #[test]
@@ -863,14 +861,14 @@ fn shuffled_choices_are_sent_and_numbered_as_shown() {
     )
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "ci") else {
+    let Element::Component { children, .. } = element(&root, &v, &doc, "ci") else {
         panic!("a choice input");
     };
     let sent: Vec<u32> = children
         .iter()
         .filter_map(|c| match c {
-            FlatDastContent::Element(e) => Some(e.id),
-            FlatDastContent::Text(_) => None,
+            Child::Element(e) => Some(*e),
+            Child::Text(_) => None,
         })
         .collect();
     assert_eq!(sent.len(), 4);
@@ -944,7 +942,7 @@ fn values_and_math_are_sent_as_drawn() {
     assert_eq!(prop("a", "value"), false);
     assert_eq!(prop("lx", "text"), "\\alpha beta");
     for name in ["s", "a", "m"] {
-        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+        let Element::Component { children, .. } = element(&root, &view, &doc, name) else {
             panic!("an error box");
         };
         assert!(children.is_empty(), "{name} draws no children");
@@ -1086,12 +1084,17 @@ fn a_graph_draws_what_is_in_it() {
         Some("\\left( 1, 2 \\right)".into())
     );
     assert_eq!(prop("q", "x"), None, "outside a graph a point is its LaTeX");
-    let FlatDastElement::Element { name, data, .. } = element(&root, &view, &doc, "f") else {
+    let Element::Component {
+        component_type: name,
+        properties: data_props,
+        ..
+    } = element(&root, &view, &doc, "f")
+    else {
         panic!("an error box");
     };
     assert_eq!(name, "polyline");
     assert!(
-        data.props["numericalVertices"]
+        data_props["numericalVertices"]
             .as_array()
             .is_some_and(|v| v.len() > 2)
     );
@@ -1261,7 +1264,11 @@ fn equilibrium_curves_and_lines_are_named_for_their_types() {
     .unwrap();
     let (view, root) = view(&doc, DisplayFlags::default());
     let name = |n: &str| {
-        let FlatDastElement::Element { name, .. } = element(&root, &view, &doc, n) else {
+        let Element::Component {
+            component_type: name,
+            ..
+        } = element(&root, &view, &doc, n)
+        else {
             panic!("an error box");
         };
         name.clone()
@@ -1488,9 +1495,9 @@ fn a_label_written_apart_names_its_input() {
         root.elements
             .iter()
             .find(|(_, e)| {
-                matches!(e, FlatDastElement::Element { name, children, .. }
+                matches!(e, Element::Component { component_type: name, children, .. }
                     if name == "label"
-                        && matches!(children.first(), Some(FlatDastContent::Text(t)) if t == text))
+                        && matches!(children.first(), Some(Child::Text(t)) if t == text))
             })
             .map(|(id, _)| *id)
             .expect("the label is drawn")
@@ -1502,14 +1509,14 @@ fn a_label_written_apart_names_its_input() {
     assert_eq!(prop("u", "externalLabelElementId"), None);
     // A `<shortDescription>` child describes it, as the attribute does.
     assert_eq!(prop("d", "shortDescription"), Some("hello".into()));
-    let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "a") else {
+    let Element::Component { children, .. } = element(&root, &view, &doc, "a") else {
         panic!("an error box");
     };
     let input = children
         .iter()
         .find_map(|c| match c {
-            FlatDastContent::Element(e) => Some(e.id),
-            FlatDastContent::Text(_) => None,
+            Child::Element(e) => Some(*e),
+            Child::Text(_) => None,
         })
         .unwrap();
     assert_eq!(
@@ -1543,7 +1550,7 @@ fn a_label_written_apart_names_its_input() {
     let label = root2
         .elements
         .iter()
-        .find(|(_, e)| matches!(e, FlatDastElement::Element { name, .. } if name == "label"))
+        .find(|(_, e)| matches!(e, Element::Component { component_type: name, .. } if name == "label"))
         .map(|(_, e)| e)
         .expect("the label is drawn");
     assert_eq!(
@@ -1560,22 +1567,27 @@ fn a_label_written_apart_names_its_input() {
 fn a_label_that_labels_nothing_is_an_element() {
     let doc = load(r#"<p name="p1"><label name="l">  Hi <m>x</m> there </label></p>"#).unwrap();
     let (view, root) = view(&doc, DisplayFlags::default());
-    let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "p1") else {
+    let Element::Component { children, .. } = element(&root, &view, &doc, "p1") else {
         panic!("an error box")
     };
     let l = element_id(&root, &view, &doc, "l");
     assert!(
-        matches!(children.as_slice(), [FlatDastContent::Element(e)] if e.id == l),
+        matches!(children.as_slice(), [Child::Element(e)] if *e == l),
         "{children:?}"
     );
-    let FlatDastElement::Element { name, children, .. } = &root.elements[&l] else {
+    let Element::Component {
+        component_type: name,
+        children,
+        ..
+    } = &root.elements[&l]
+    else {
         panic!("an error box")
     };
     assert_eq!(name, "label");
     // Its text trimmed at either end, as its value is, around its math.
-    assert!(matches!(children.first(), Some(FlatDastContent::Text(t)) if t == "Hi "));
-    assert!(matches!(children.get(1), Some(FlatDastContent::Element(_))));
-    assert!(matches!(children.last(), Some(FlatDastContent::Text(t)) if t == " there"));
+    assert!(matches!(children.first(), Some(Child::Text(t)) if t == "Hi "));
+    assert!(matches!(children.get(1), Some(Child::Element(_))));
+    assert!(matches!(children.last(), Some(Child::Text(t)) if t == " there"));
     assert_eq!(props(&root.elements[&l]).get("forTargetElementId"), None);
 }
 
@@ -1624,27 +1636,28 @@ fn a_division_shown_as_a_list_shows_its_items_alone() {
     ] {
         let doc = load(&src(attr)).unwrap();
         let (v, root) = view(&doc, DisplayFlags::default());
-        let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "ps") else {
+        let Element::Component { children, .. } = element(&root, &v, &doc, "ps") else {
             panic!("a division");
         };
         let names: Vec<String> = children
             .iter()
             .filter_map(|c| match c {
-                FlatDastContent::Element(e) => match &root.elements[&e.id] {
-                    FlatDastElement::Element { name, .. } => Some(name.clone()),
-                    FlatDastElement::Error { .. } => Some("error".into()),
+                Child::Element(e) => match &root.elements[&*e] {
+                    Element::Component {
+                        component_type: name,
+                        ..
+                    } => Some(name.clone()),
+                    Element::Error { .. } => Some("error".into()),
                 },
-                FlatDastContent::Text(_) => None,
+                Child::Text(_) => None,
             })
             .collect();
         assert_eq!(names, expected, "{attr}");
         let has_text = children
             .iter()
-            .any(|c| matches!(c, FlatDastContent::Text(t) if !t.trim().is_empty()));
+            .any(|c| matches!(c, Child::Text(t) if !t.trim().is_empty()));
         assert!(!has_text, "{attr}");
-        let has_space = children
-            .iter()
-            .any(|c| matches!(c, FlatDastContent::Text(_)));
+        let has_space = children.iter().any(|c| matches!(c, Child::Text(_)));
         assert_eq!(has_space, !attr.is_empty(), "{attr}");
     }
 }
@@ -1659,17 +1672,22 @@ fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
     )
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "p") else {
+    let Element::Component { children, .. } = element(&root, &v, &doc, "p") else {
         panic!("a paragraph");
     };
-    let FlatDastContent::Element(e) = &children[0] else {
+    let Child::Element(e) = &children[0] else {
         panic!("an element");
     };
-    let FlatDastElement::Element { name, data, .. } = &root.elements[&e.id] else {
+    let Element::Component {
+        component_type: name,
+        properties: data_props,
+        ..
+    } = &root.elements[&*e]
+    else {
         panic!("an angle");
     };
     assert_eq!(name, "angle");
-    assert_eq!(data.props["latex"], Value::from("30^\\circ"));
+    assert_eq!(data_props["latex"], Value::from("30^\\circ"));
 }
 
 /// An angle in a graph sends its three points: the PreFigure conversion
@@ -1678,16 +1696,20 @@ fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
 fn an_angle_in_a_graph_sends_its_third_point() {
     let doc = load(r#"<graph><angle name="a" through="(3,0) (1,1) (1,4)"/></graph>"#).unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let FlatDastElement::Element { data, .. } = element(&root, &v, &doc, "a") else {
+    let Element::Component {
+        properties: data_props,
+        ..
+    } = element(&root, &v, &doc, "a")
+    else {
         panic!("an angle");
     };
     assert_eq!(
-        data.props["numericalFirstPoint"],
+        data_props["numericalFirstPoint"],
         serde_json::json!([3.0, 0.0])
     );
-    assert_eq!(data.props["numericalVertex"], serde_json::json!([1.0, 1.0]));
+    assert_eq!(data_props["numericalVertex"], serde_json::json!([1.0, 1.0]));
     assert_eq!(
-        data.props["numericalThirdPoint"],
+        data_props["numericalThirdPoint"],
         serde_json::json!([1.0, 4.0])
     );
 }
@@ -1704,12 +1726,17 @@ fn a_function_in_a_graph_sends_its_type_and_formula() {
     )
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let FlatDastElement::Element { name, data, .. } = element(&root, &v, &doc, "f") else {
+    let Element::Component {
+        component_type: name,
+        properties: data_props,
+        ..
+    } = element(&root, &v, &doc, "f")
+    else {
         panic!("a function");
     };
     assert_eq!(name, "polyline");
-    assert_eq!(data.props["componentType"], Value::from("function"));
-    let definitions = data.props["fDefinitions"].as_array().unwrap();
+    assert_eq!(data_props["componentType"], Value::from("function"));
+    let definitions = data_props["fDefinitions"].as_array().unwrap();
     assert_eq!(definitions.len(), 1);
     let definition = &definitions[0];
     assert_eq!(definition["functionType"], Value::from("formula"));
@@ -1726,11 +1753,15 @@ fn a_function_in_a_graph_sends_its_type_and_formula() {
 fn a_function_in_x_in_a_graph_sends_its_formula() {
     let doc = load(r#"<graph><function name="f">sin(pi x)</function></graph>"#).unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let FlatDastElement::Element { data, .. } = element(&root, &v, &doc, "f") else {
+    let Element::Component {
+        properties: data_props,
+        ..
+    } = element(&root, &v, &doc, "f")
+    else {
         panic!("a function");
     };
-    let definitions = data.props["fDefinitions"].as_array().unwrap();
-    assert_eq!(definitions.len(), 1, "{:?}", data.props["fDefinitions"]);
+    let definitions = data_props["fDefinitions"].as_array().unwrap();
+    assert_eq!(definitions.len(), 1, "{:?}", data_props["fDefinitions"]);
     assert_eq!(definitions[0]["variables"], serde_json::json!(["x"]));
     assert_eq!(definitions[0]["domain"], Value::Null);
 }
@@ -1745,16 +1776,16 @@ fn an_endpoint_and_an_equilibrium_point_send_their_type() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     for (name, ty) in [("e", "endpoint"), ("q", "equilibriumPoint")] {
-        let FlatDastElement::Element {
-            name: element_name,
-            data,
+        let Element::Component {
+            component_type: element_name,
+            properties: data_props,
             ..
         } = element(&root, &v, &doc, name)
         else {
             panic!("a point");
         };
         assert_eq!(element_name, "point");
-        assert_eq!(data.props["componentType"], Value::from(ty));
+        assert_eq!(data_props["componentType"], Value::from(ty));
     }
 }
 
@@ -1769,7 +1800,10 @@ fn a_curve_in_a_graph_sends_its_type_and_formulas() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let props_of = |name: &str| match element(&root, &v, &doc, name) {
-        FlatDastElement::Element { data, .. } => data.props.clone(),
+        Element::Component {
+            properties: data_props,
+            ..
+        } => data_props.clone(),
         _ => panic!("a curve"),
     };
     let f = props_of("f");
@@ -1797,16 +1831,16 @@ fn a_best_fit_line_sends_its_type() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     for (name, ty) in [("l", "line"), ("b", "bestFitLine")] {
-        let FlatDastElement::Element {
-            name: element_name,
-            data,
+        let Element::Component {
+            component_type: element_name,
+            properties: data_props,
             ..
         } = element(&root, &v, &doc, name)
         else {
             panic!("a line");
         };
         assert_eq!(element_name, "line");
-        assert_eq!(data.props["componentType"], Value::from(ty));
+        assert_eq!(data_props["componentType"], Value::from(ty));
     }
 }
 
@@ -1834,7 +1868,7 @@ fn a_label_that_changes_describes_its_element_again() {
     }]);
     let diff = v.after_tick(&doc, &tick);
     let changed = &diff.elements[&id];
-    let label = match (&changed.changed_state, &changed.new_flat_dast_element) {
+    let label = match (&changed.properties(), &changed.element()) {
         (Some(state), _) => state["label"].clone(),
         (None, Some(whole)) => props(whole)["label"].clone(),
         _ => panic!("the text input changes"),
@@ -1859,7 +1893,7 @@ fn a_referenced_function_prop_and_a_copied_module_are_shown() {
         let numbers: Vec<_> = root
             .elements
             .values()
-            .filter(|e| matches!(e, FlatDastElement::Element { name, .. } if name == "number"))
+            .filter(|e| matches!(e, Element::Component { component_type: name, .. } if name == "number"))
             .collect();
         assert_eq!(numbers.len(), 1, "{source}");
         assert_eq!(props(numbers[0])["text"], Value::from("1"), "{source}");
@@ -1913,27 +1947,23 @@ fn two_ticks_taken_at_once_lose_nothing() {
     assert!(first.elements.contains_key(&id_n) && second.elements.contains_key(&id_n));
     let merged = v.merge_diffs(first, second);
     let whole = merged.elements[&id_n]
-        .new_flat_dast_element
-        .as_ref()
+        .element()
         .expect("changed by both ticks: sent whole");
     assert_eq!(props(whole)["open"], false);
-    assert_eq!(
-        merged.elements[&id_m].changed_state.as_ref().unwrap()["open"],
-        true
-    );
+    assert_eq!(merged.elements[&id_m].properties().unwrap()["open"], true);
 }
 
 /// The text of element `id` and of those under it.
-fn text_of(root: &FlatDastRoot, id: u32) -> String {
+fn text_of(root: &Tree, id: u32) -> String {
     let children = match &root.elements[&id] {
-        FlatDastElement::Element { children, .. } => children,
-        FlatDastElement::Error { children, .. } => children,
+        Element::Component { children, .. } => children,
+        Element::Error { children, .. } => children,
     };
     children
         .iter()
         .map(|c| match c {
-            FlatDastContent::Text(t) => t.clone(),
-            FlatDastContent::Element(e) => text_of(root, e.id),
+            Child::Text(t) => t.clone(),
+            Child::Element(e) => text_of(root, *e),
         })
         .collect()
 }
@@ -1949,14 +1979,14 @@ fn a_choice_inputs_texts_are_in_the_order_shown() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let e = element(&root, &v, &doc, "ci");
-    let FlatDastElement::Element { children, .. } = e else {
+    let Element::Component { children, .. } = e else {
         panic!("no element");
     };
     let shown: Vec<String> = children
         .iter()
         .filter_map(|c| match c {
-            FlatDastContent::Element(e) => Some(text_of(&root, e.id)),
-            FlatDastContent::Text(_) => None,
+            Child::Element(e) => Some(text_of(&root, *e)),
+            Child::Text(_) => None,
         })
         .collect();
     assert_ne!(shown, ["a", "b", "c", "d"], "this seed shuffles them");
@@ -1979,7 +2009,7 @@ fn a_math_input_is_sent_back_the_latex_being_typed() {
     let mi = doc.resolve_path("mi").unwrap();
     let base = doc.cells[doc.cell("mi", "expr").unwrap().index()];
     let raw = |v: &mut View, doc: &Document| {
-        let root = v.flat_dast(doc);
+        let root = v.tree(doc);
         props(element(&root, v, doc, "mi"))["rawRendererValue"].clone()
     };
     // Half typed: it parses to the blank.
@@ -1999,7 +2029,7 @@ fn a_math_input_is_sent_back_the_latex_being_typed() {
     v.type_latex(mi, None);
     let tick = doc.act(mi, "updateValue", &[]);
     v.after_tick(&doc, &tick);
-    let root = v.flat_dast(&doc);
+    let root = v.tree(&doc);
     let p = props(element(&root, &v, &doc, "mi"));
     assert_eq!(p["rawRendererValue"], p["latex"]);
     assert_eq!(p["text"], "1/2");
@@ -2013,7 +2043,7 @@ fn a_math_input_with_a_preview_is_sent_why_the_latex_typed_does_not_parse() {
     let mut doc = load(r#"<mathInput name="mi" showPreview/><mathInput name="no"/>"#).unwrap();
     let (mut v, _) = view(&doc, DisplayFlags::default());
     let error = |v: &mut View, doc: &Document, name: &str| {
-        let root = v.flat_dast(doc);
+        let root = v.tree(doc);
         props(element(&root, v, doc, name))
             .get("errorMessageRawRenderer")
             .cloned()
@@ -2049,14 +2079,14 @@ fn a_math_inputs_blank_typed_or_prefilled_shows_why_it_does_not_parse() {
     .unwrap();
     let (mut v, _) = view(&doc, DisplayFlags::default());
     let error = |v: &mut View, doc: &Document, name: &str| {
-        let root = v.flat_dast(doc);
+        let root = v.tree(doc);
         props(element(&root, v, doc, name))["errorMessageRawRenderer"].clone()
     };
     assert_eq!(
         error(&mut v, &doc, "pre"),
         Value::from("Invalid symbol '@' (at 1)")
     );
-    let root = v.flat_dast(&doc);
+    let root = v.tree(&doc);
     let pre = props(element(&root, &v, &doc, "pre"));
     assert_eq!(pre["immediateValueLatex"], "\u{ff3f}", "{pre:?}");
     assert_eq!(pre["rawRendererValue"], "s@g", "{pre:?}");
@@ -2141,14 +2171,11 @@ fn a_list_in_an_m_shows_its_items() {
 }
 
 /// The props of the only element named `name` the view sends.
-fn only_element<'a>(
-    root: &'a FlatDastRoot,
-    name: &str,
-) -> &'a std::collections::BTreeMap<String, Value> {
+fn only_element<'a>(root: &'a Tree, name: &str) -> &'a std::collections::BTreeMap<String, Value> {
     let found: Vec<_> = root
         .elements
         .values()
-        .filter(|e| matches!(e, FlatDastElement::Element { name: n, .. } if n == name))
+        .filter(|e| matches!(e, Element::Component { component_type: n, .. } if n == name))
         .collect();
     assert_eq!(found.len(), 1, "one <{name}>");
     props(found[0])
@@ -2404,10 +2431,10 @@ fn a_label_that_labels_nothing_shows_its_text_where_it_is_written() {
         let doc = load(source).unwrap();
         let (_, root) = view(&doc, DisplayFlags::default());
         let mut text = String::new();
-        for c in &root.children {
+        for c in &[Child::Element(root.root)] {
             match c {
-                FlatDastContent::Text(t) => text.push_str(t),
-                FlatDastContent::Element(e) => text.push_str(&text_of(&root, e.id)),
+                Child::Text(t) => text.push_str(t),
+                Child::Element(e) => text.push_str(&text_of(&root, *e)),
             }
         }
         text
@@ -2435,7 +2462,11 @@ fn an_inputs_and_an_answers_own_label_is_sent_as_an_element_with_its_markup() {
     for (name, text) in [("mi", "Enter y:"), ("a", "Say ")] {
         let p = props(element(&root, &v, &doc, name));
         let id = p["labelElementId"].as_u64().expect("a label element") as u32;
-        let FlatDastElement::Element { name: tag, .. } = &root.elements[&id] else {
+        let Element::Component {
+            component_type: tag,
+            ..
+        } = &root.elements[&id]
+        else {
             panic!("not an element");
         };
         assert_eq!(tag, "label");
@@ -2477,7 +2508,11 @@ fn an_inputs_an_answers_and_a_graphs_description_is_sent_as_an_element() {
         let id = p["descriptionElementId"]
             .as_u64()
             .expect("a description element") as u32;
-        let FlatDastElement::Element { name: tag, .. } = &root.elements[&id] else {
+        let Element::Component {
+            component_type: tag,
+            ..
+        } = &root.elements[&id]
+        else {
             panic!("not an element");
         };
         assert_eq!(tag, "description");
@@ -2496,9 +2531,11 @@ fn an_inputs_an_answers_and_a_graphs_description_is_sent_as_an_element() {
         .elements
         .values()
         .filter_map(|e| match e {
-            FlatDastElement::Element { name, data, .. } if name == "mathInput" => {
-                data.props.get("descriptionElementId").cloned()
-            }
+            Element::Component {
+                component_type: name,
+                properties: data_props,
+                ..
+            } if name == "mathInput" => data_props.get("descriptionElementId").cloned(),
             _ => None,
         })
         .collect();
@@ -2559,7 +2596,11 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
     let (v, root) = view(&doc, DisplayFlags::default());
     let s = props(element(&root, &v, &doc, "s"));
     // Drawn as a grid, as the current core's spreadsheet is.
-    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "s") else {
+    let Element::Component {
+        component_type: name,
+        ..
+    } = element(&root, &v, &doc, "s")
+    else {
         panic!("not an element");
     };
     assert_eq!(name, "spreadsheet");
@@ -2695,7 +2736,11 @@ fn a_cascade_message_is_a_paragraph() {
     )
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "m") else {
+    let Element::Component {
+        component_type: name,
+        ..
+    } = element(&root, &v, &doc, "m")
+    else {
         panic!("not an element");
     };
     assert_eq!(name, "p");
@@ -2708,14 +2753,12 @@ fn a_cascade_message_is_a_paragraph() {
 fn an_error_box_names_the_diagnostic_it_shows() {
     let doc =
         load(r#"<text name="s">a</text><graph><point name="P" extend="$s"/><point name="Q" extend="$s"/></graph>"#).unwrap();
-    let (_, root) = view(&doc, DisplayFlags::default());
+    let (v, root) = view(&doc, DisplayFlags::default());
     let boxes: Vec<(String, Option<u32>)> = root
         .elements
         .values()
         .filter_map(|e| match e {
-            FlatDastElement::Error { message, data, .. } => {
-                Some((message.clone(), data.diagnostic))
-            }
+            Element::Error { message, id, .. } => Some((message.clone(), v.error_diagnostic(*id))),
             _ => None,
         })
         .collect();
@@ -2791,19 +2834,23 @@ fn a_coordinate_referred_to_is_drawn_as_math() {
     .unwrap();
     let (view, root) = view(&doc, DisplayFlags::default());
     let drawn = |name: &str| -> Vec<(String, Option<String>)> {
-        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+        let Element::Component { children, .. } = element(&root, &view, &doc, name) else {
             panic!("an element");
         };
         children
             .iter()
             .filter_map(|c| match c {
-                FlatDastContent::Element(e) => Some(&root.elements[&e.id]),
+                Child::Element(e) => Some(&root.elements[&*e]),
                 _ => None,
             })
             .map(|e| match e {
-                FlatDastElement::Element { name, data, .. } => (
+                Element::Component {
+                    component_type: name,
+                    properties: data_props,
+                    ..
+                } => (
                     name.clone(),
-                    data.props
+                    data_props
                         .get("latex")
                         .and_then(|l| l.as_str().map(String::from)),
                 ),
@@ -2887,8 +2934,11 @@ fn an_me_is_sent_by_its_own_name() {
         load(r#"<me name="e">x \\ y</me><md name="d"><mrow>x</mrow><mrow>y</mrow></md>"#).unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let name = |n: &str| match element(&root, &v, &doc, n) {
-        FlatDastElement::Element { name, .. } => name.clone(),
-        FlatDastElement::Error { .. } => "error".into(),
+        Element::Component {
+            component_type: name,
+            ..
+        } => name.clone(),
+        Element::Error { .. } => "error".into(),
     };
     assert_eq!(name("e"), "me");
     assert_eq!(name("d"), "md");
@@ -2929,12 +2979,16 @@ fn the_input_an_answer_makes_puts_its_label_where_its_tag_does() {
         .elements
         .values()
         .filter_map(|e| match e {
-            FlatDastElement::Element { name, data, .. } => {
-                let position = data.props.get("labelPosition")?.as_str()?.to_string();
-                let label = data.props.get("label")?.as_str()?.to_string();
+            Element::Component {
+                component_type: name,
+                properties: data_props,
+                ..
+            } => {
+                let position = data_props.get("labelPosition")?.as_str()?.to_string();
+                let label = data_props.get("label")?.as_str()?.to_string();
                 Some((label, name.clone(), position))
             }
-            FlatDastElement::Error { .. } => None,
+            Element::Error { .. } => None,
         })
         .collect();
     sent.sort();
@@ -3001,16 +3055,16 @@ fn the_one_input_in_an_answer_takes_its_label() {
 /// matches are the item's shown there, so the order written is not told.
 #[test]
 fn a_matching_sends_its_premises_and_responses_by_their_slots_shown() {
-    fn text_of(root: &FlatDastRoot, id: u32) -> String {
+    fn text_of(root: &Tree, id: u32) -> String {
         match &root.elements[&id] {
-            FlatDastElement::Element { children, .. } => children
+            Element::Component { children, .. } => children
                 .iter()
                 .filter_map(|c| match c {
-                    FlatDastContent::Text(t) => Some(t.as_str()),
-                    FlatDastContent::Element(_) => None,
+                    Child::Text(t) => Some(t.as_str()),
+                    Child::Element(_) => None,
                 })
                 .collect(),
-            FlatDastElement::Error { .. } => panic!("an error box"),
+            Element::Error { .. } => panic!("an error box"),
         }
     }
     let ints = |v: &Value| -> Vec<i64> {
@@ -3052,17 +3106,20 @@ fn a_matching_sends_its_premises_and_responses_by_their_slots_shown() {
     assert_eq!(p["matchedResponseSlots"], serde_json::json!([[2], []]));
     assert_eq!(p["premisesLabel"], "Items");
     assert_eq!(p["responsesLabel"], "Matches");
-    let FlatDastElement::Element { children, .. } = e else {
+    let Element::Component { children, .. } = e else {
         panic!("an error box")
     };
     let names: Vec<String> = children
         .iter()
         .map(|c| match c {
-            FlatDastContent::Element(x) => match &root.elements[&x.id] {
-                FlatDastElement::Element { name, .. } => name.clone(),
-                FlatDastElement::Error { .. } => "error".into(),
+            Child::Element(x) => match &root.elements[&*x] {
+                Element::Component {
+                    component_type: name,
+                    ..
+                } => name.clone(),
+                Element::Error { .. } => "error".into(),
             },
-            FlatDastContent::Text(t) => format!("text {t:?}"),
+            Child::Text(t) => format!("text {t:?}"),
         })
         .collect();
     assert_eq!(
@@ -3085,12 +3142,12 @@ fn a_matching_sends_its_premises_and_responses_by_their_slots_shown() {
     let (v, root) = view(&doc, DisplayFlags::default());
     let e = element(&root, &v, &doc, "m");
     let p = props(e);
-    let FlatDastElement::Element { children, .. } = e else {
+    let Element::Component { children, .. } = e else {
         panic!("an error box")
     };
     let child_id = |index: i64| match &children[index as usize] {
-        FlatDastContent::Element(x) => x.id,
-        FlatDastContent::Text(_) => panic!("a text child"),
+        Child::Element(x) => *x,
+        Child::Text(_) => panic!("a text child"),
     };
     let premise_texts = strings(&p["premiseSlotTexts"]);
     let response_texts = strings(&p["responseSlotTexts"]);
@@ -3130,39 +3187,37 @@ fn a_label_written_apart_is_an_element_with_its_style_and_target() {
     let (v, root) = view(&doc, DisplayFlags::default());
     let id_of = |name: &str| v.id_of(doc.resolve_path(name).unwrap()).unwrap();
     let children = |name: &str| match element(&root, &v, &doc, name) {
-        FlatDastElement::Element { children, .. } => children.clone(),
-        FlatDastElement::Error { .. } => panic!("an error box"),
+        Element::Component { children, .. } => children.clone(),
+        Element::Error { .. } => panic!("an error box"),
     };
     // Each paragraph shows its label as an element, not as its text.
     for (p, l) in [("p1", "l"), ("p2", "f"), ("p3", "g")] {
         let shown: Vec<Option<u32>> = children(p)
             .iter()
             .map(|e| match e {
-                FlatDastContent::Element(e) => Some(e.id),
-                FlatDastContent::Text(_) => None,
+                Child::Element(e) => Some(*e),
+                Child::Text(_) => None,
             })
             .collect();
         assert_eq!(shown, vec![Some(id_of(l))], "{p}");
     }
     let l = element(&root, &v, &doc, "l");
-    let FlatDastElement::Element { name, .. } = l else {
+    let Element::Component {
+        component_type: name,
+        ..
+    } = l
+    else {
         panic!()
     };
     assert_eq!(name, "label");
-    assert_eq!(
-        children("l").first(),
-        Some(&FlatDastContent::Text("Hi ".into()))
-    );
-    assert_eq!(
-        children("l").last(),
-        Some(&FlatDastContent::Text(" there".into()))
-    );
+    assert_eq!(children("l").first(), Some(&Child::Text("Hi ".into())));
+    assert_eq!(children("l").last(), Some(&Child::Text(" there".into())));
     assert!(props(l)["selectedStyle"].is_object());
     assert!(props(l).get("forTargetElementId").is_none());
     // A `<label for>` an answer names the input the answer makes.
     let answer_input = match element(&root, &v, &doc, "a") {
-        FlatDastElement::Element { children, .. } => match &children[0] {
-            FlatDastContent::Element(e) => e.id,
+        Element::Component { children, .. } => match &children[0] {
+            Child::Element(e) => *e,
             _ => panic!(),
         },
         _ => panic!(),
@@ -3201,15 +3256,20 @@ fn a_math_value_is_written_by_its_display_settings() {
         let mut out = Vec::new();
         let mut stack = vec![element(&root, &v, &doc, name)];
         while let Some(e) = stack.pop() {
-            let FlatDastElement::Element { data, children, .. } = e else {
+            let Element::Component {
+                properties: data_props,
+                children,
+                ..
+            } = e
+            else {
                 continue;
             };
-            if let Some(Value::String(l)) = data.props.get("latex") {
+            if let Some(Value::String(l)) = data_props.get("latex") {
                 out.push(l.clone());
             }
             for c in children.iter().rev() {
-                if let FlatDastContent::Element(ch) = c {
-                    stack.push(&root.elements[&ch.id]);
+                if let Child::Element(ch) = c {
+                    stack.push(&root.elements[&*ch]);
                 }
             }
         }
@@ -3386,18 +3446,23 @@ fn a_copy_of_a_label_keeps_its_markup() {
     )
     .unwrap();
     let (view, root) = view(&doc, DisplayFlags::default());
-    let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "pCopy") else {
+    let Element::Component { children, .. } = element(&root, &view, &doc, "pCopy") else {
         panic!("pCopy is drawn");
     };
-    let FlatDastContent::Element(copy) = &children[0] else {
+    let Child::Element(copy) = &children[0] else {
         panic!("pCopy holds an element");
     };
-    let FlatDastElement::Element { name, children, .. } = &root.elements[&copy.id] else {
+    let Element::Component {
+        component_type: name,
+        children,
+        ..
+    } = &root.elements[&*copy]
+    else {
         panic!("the copy is drawn");
     };
     assert_eq!(name, "label");
-    assert!(children.iter().any(|k| matches!(k, FlatDastContent::Element(e)
-        if matches!(&root.elements[&e.id], FlatDastElement::Element { name, .. } if name == "delete"))));
+    assert!(children.iter().any(|k| matches!(k, Child::Element(e)
+        if matches!(&root.elements[&*e], Element::Component { component_type: name, .. } if name == "delete"))));
 }
 
 /// A bare `$ci.selectedValue` before a choice is sent as the blank, flagged
@@ -3411,14 +3476,14 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
     .unwrap();
     let text_in = |doc: &Document, name: &str| {
         let (view, root) = view(doc, DisplayFlags::default());
-        let FlatDastElement::Element { children, .. } = element(&root, &view, doc, name) else {
+        let Element::Component { children, .. } = element(&root, &view, doc, name) else {
             panic!("{name} is drawn");
         };
         let id = children
             .iter()
             .find_map(|k| match k {
-                FlatDastContent::Element(e) => Some(e.id),
-                FlatDastContent::Text(_) => None,
+                Child::Element(e) => Some(*e),
+                Child::Text(_) => None,
             })
             .unwrap();
         props(&root.elements[&id]).clone()
@@ -3449,14 +3514,14 @@ fn a_bare_reference_to_an_unsubmitted_answer_is_the_blank() {
     .unwrap();
     let text_in = |doc: &Document, name: &str| {
         let (view, root) = view(doc, DisplayFlags::default());
-        let FlatDastElement::Element { children, .. } = element(&root, &view, doc, name) else {
+        let Element::Component { children, .. } = element(&root, &view, doc, name) else {
             panic!("{name} is drawn");
         };
         let id = children
             .iter()
             .find_map(|k| match k {
-                FlatDastContent::Element(e) => Some(e.id),
-                FlatDastContent::Text(_) => None,
+                Child::Element(e) => Some(*e),
+                Child::Text(_) => None,
             })
             .unwrap();
         props(&root.elements[&id]).clone()
@@ -3571,14 +3636,14 @@ fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
     let id = |n: &str| v.id_of(doc.resolve_path(n).unwrap()).unwrap();
     let children = |n: &str| -> Vec<u32> {
         match element(&root, &v, &doc, n) {
-            FlatDastElement::Element { children, .. } => children
+            Element::Component { children, .. } => children
                 .iter()
                 .map(|c| match c {
-                    FlatDastContent::Element(e) => e.id,
-                    FlatDastContent::Text(t) => panic!("{n} sends the text {t:?}"),
+                    Child::Element(e) => *e,
+                    Child::Text(t) => panic!("{n} sends the text {t:?}"),
                 })
                 .collect(),
-            FlatDastElement::Error { .. } => panic!("an error box"),
+            Element::Error { .. } => panic!("an error box"),
         }
     };
     let a = props(element(&root, &v, &doc, "a"));
@@ -3628,14 +3693,14 @@ fn an_input_in_a_display_is_drawn_over_a_slot_of_it() {
     let id = |n: &str| v.id_of(doc.resolve_path(n).unwrap()).unwrap();
     let children = |n: &str| -> Vec<u32> {
         match element(&root, &v, &doc, n) {
-            FlatDastElement::Element { children, .. } => children
+            Element::Component { children, .. } => children
                 .iter()
                 .map(|c| match c {
-                    FlatDastContent::Element(e) => e.id,
-                    FlatDastContent::Text(t) => panic!("{n} sends the text {t:?}"),
+                    Child::Element(e) => *e,
+                    Child::Text(t) => panic!("{n} sends the text {t:?}"),
                 })
                 .collect(),
-            FlatDastElement::Error { .. } => panic!("an error box"),
+            Element::Error { .. } => panic!("an error box"),
         }
     };
     let (a, b) = (id("a"), id("b"));
@@ -3693,8 +3758,8 @@ fn an_input_labelled_by_its_answer_names_the_answers_label_element() {
     };
     assert_eq!(sent("t1"), Some(id_of("l1")), "the one input written in it");
     let made = match element(&root, &v, &doc, "a2") {
-        FlatDastElement::Element { children, .. } => match &children[0] {
-            FlatDastContent::Element(e) => e.id,
+        Element::Component { children, .. } => match &children[0] {
+            Child::Element(e) => *e,
             _ => panic!(),
         },
         _ => panic!(),
@@ -3718,7 +3783,7 @@ fn a_label_for_in_a_conditional_content_names_its_input() {
     let label = root
         .elements
         .values()
-        .find(|e| matches!(e, FlatDastElement::Element { name, .. } if name == "label"))
+        .find(|e| matches!(e, Element::Component { component_type: name, .. } if name == "label"))
         .expect("the label is drawn");
     assert_eq!(
         props(label).get("forTargetElementId"),
@@ -3744,23 +3809,23 @@ fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
     let doc = load(r#"<p><matrixInput name="m" numRows="2" numColumns="3" /></p>"#).unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let rows: Vec<u32> = match element(&root, &v, &doc, "m") {
-        FlatDastElement::Element { children, .. } => children
+        Element::Component { children, .. } => children
             .iter()
             .filter_map(|e| match e {
-                FlatDastContent::Element(e) => Some(e.id),
-                FlatDastContent::Text(_) => None,
+                Child::Element(e) => Some(*e),
+                Child::Text(_) => None,
             })
             .collect(),
-        FlatDastElement::Error { .. } => panic!(),
+        Element::Error { .. } => panic!(),
     };
     let mut names = Vec::new();
     for row in rows {
-        let FlatDastElement::Element { children, .. } = &root.elements[&row] else {
+        let Element::Component { children, .. } = &root.elements[&row] else {
             panic!()
         };
         for b in children {
-            if let FlatDastContent::Element(b) = b {
-                names.push(props(&root.elements[&b.id])["shortDescription"].clone());
+            if let Child::Element(b) = b {
+                names.push(props(&root.elements[&*b])["shortDescription"].clone());
             }
         }
     }
@@ -3837,9 +3902,8 @@ fn an_element_names_the_dast_node_it_was_built_from() {
             .unwrap_or_else(|| panic!("no diagnostic for {attr}"))
     };
     let (v, root) = view(&doc, DisplayFlags::default());
-    let node = |e: &FlatDastElement| match e {
-        FlatDastElement::Element { data, .. } => data.node,
-        FlatDastElement::Error { data, .. } => data.node,
+    let node = |e: &Element| match e {
+        Element::Component { node, .. } | Element::Error { node, .. } => *node,
     };
     let p = node(element(&root, &v, &doc, "p"));
     let m = node(element(&root, &v, &doc, "m"));
@@ -3848,14 +3912,14 @@ fn an_element_names_the_dast_node_it_was_built_from() {
     assert_eq!(Value::from(m.unwrap()), node_of("bogusM"));
     // The input the answer makes is built from no node of its own.
     let made = match element(&root, &v, &doc, "a") {
-        FlatDastElement::Element { children, .. } => children
+        Element::Component { children, .. } => children
             .iter()
             .find_map(|c| match c {
-                FlatDastContent::Element(e) => Some(e.id),
-                FlatDastContent::Text(_) => None,
+                Child::Element(e) => Some(*e),
+                Child::Text(_) => None,
             })
             .unwrap(),
-        FlatDastElement::Error { .. } => panic!(),
+        Element::Error { .. } => panic!(),
     };
     assert_eq!(node(&root.elements[&made]), None);
 }
@@ -3922,7 +3986,11 @@ fn a_matrix_row_or_column_in_text_is_its_entries() {
     }
     assert_eq!(of("pc").matches(", ").count(), 2, "{}", of("pc"));
     assert_eq!(of("pr").matches(", ").count(), 1, "{}", of("pr"));
-    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "I3") else {
+    let Element::Component {
+        component_type: name,
+        ..
+    } = element(&root, &v, &doc, "I3")
+    else {
         panic!("the matrix");
     };
     assert_eq!(name, "math");
@@ -3999,22 +4067,26 @@ fn a_reference_to_a_clicked_component_is_a_click_target() {
     let (v, root) = view(&doc, DisplayFlags::default());
     let copies: Vec<(String, bool, cells_core::CompIdx)> =
         match &root.elements[&element_id(&root, &v, &doc, "p")] {
-            FlatDastElement::Element { children, .. } => children
+            Element::Component { children, .. } => children
                 .iter()
                 .filter_map(|c| match c {
-                    FlatDastContent::Element(e) => Some(e.id),
-                    FlatDastContent::Text(_) => None,
+                    Child::Element(e) => Some(*e),
+                    Child::Text(_) => None,
                 })
                 .map(|id| match &root.elements[&id] {
-                    FlatDastElement::Element { name, data, .. } => (
+                    Element::Component {
+                        component_type: name,
+                        properties: data_props,
+                        ..
+                    } => (
                         name.clone(),
-                        data.props["clickTarget"] == true,
+                        data_props["clickTarget"] == true,
                         v.component_of(id).unwrap(),
                     ),
-                    FlatDastElement::Error { .. } => panic!("an error box"),
+                    Element::Error { .. } => panic!("an error box"),
                 })
                 .collect(),
-            FlatDastElement::Error { .. } => panic!("an error box"),
+            Element::Error { .. } => panic!("an error box"),
         };
     let names: Vec<(&str, bool)> = copies.iter().map(|(n, t, _)| (n.as_str(), *t)).collect();
     assert_eq!(names, [("text", true), ("number", true)]);
@@ -4148,25 +4220,29 @@ fn a_legend_label_for_an_object_is_not_its_own_label() {
 /// its LaTeX.
 fn drawn_as(doc: &Document, name: &str) -> Vec<(String, String)> {
     let (v, root) = view(doc, DisplayFlags::default());
-    let FlatDastElement::Element { children, .. } = element(&root, &v, doc, name) else {
+    let Element::Component { children, .. } = element(&root, &v, doc, name) else {
         panic!("an error box");
     };
     children
         .iter()
         .filter_map(|c| match c {
-            FlatDastContent::Element(e) => Some(e.id),
-            FlatDastContent::Text(_) => None,
+            Child::Element(e) => Some(*e),
+            Child::Text(_) => None,
         })
         .map(|id| match &root.elements[&id] {
-            FlatDastElement::Element { name, data, .. } => (
+            Element::Component {
+                component_type: name,
+                properties: data_props,
+                ..
+            } => (
                 name.clone(),
-                data.props
+                data_props
                     .get("latex")
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_string(),
             ),
-            FlatDastElement::Error { .. } => panic!("an error box"),
+            Element::Error { .. } => panic!("an error box"),
         })
         .collect()
 }
@@ -4220,11 +4296,11 @@ fn a_label_in_a_caption_title_or_code_text_is_drawn_in_place() {
         let doc = load(&src).unwrap();
         let (view, root) = view(&doc, DisplayFlags::default());
         let label = element_id(&root, &view, &doc, "l");
-        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "x") else {
+        let Element::Component { children, .. } = element(&root, &view, &doc, "x") else {
             panic!("{tag}: an error box");
         };
         assert!(
-            matches!(children.first(), Some(FlatDastContent::Element(e)) if e.id == label),
+            matches!(children.first(), Some(Child::Element(e)) if *e == label),
             "{tag}: its label is drawn first, in place: {children:?}"
         );
     }
@@ -4277,10 +4353,14 @@ fn a_named_element_in_a_matrix_inputs_label_keeps_its_name() {
     .unwrap();
     let (view, root) = view(&doc, DisplayFlags::default());
     for name in ["i1", "i2"] {
-        let FlatDastElement::Element { data, .. } = element(&root, &view, &doc, name) else {
+        let Element::Component {
+            html_id: data_html_id,
+            ..
+        } = element(&root, &view, &doc, name)
+        else {
             panic!("{name}: an error box");
         };
-        assert_eq!(data.html_id.as_deref(), Some(name));
+        assert_eq!(data_html_id.as_deref(), Some(name));
     }
 }
 
@@ -4510,7 +4590,7 @@ fn a_short_description_naming_a_point_follows_it() {
     }]);
     let diff = v.after_tick(&doc, &tick);
     let changed = &diff.elements[&id];
-    let said = match (&changed.changed_state, &changed.new_flat_dast_element) {
+    let said = match (&changed.properties(), &changed.element()) {
         (Some(state), _) => state["shortDescription"].clone(),
         (None, Some(whole)) => props(whole)["shortDescription"].clone(),
         _ => panic!("the graph changes"),
@@ -4699,13 +4779,13 @@ fn a_sections_credit_shows_its_digits() {
     doc.act(a, "submitAnswer", &[]);
     let (v, root) = view(&doc, DisplayFlags::default());
     let t = element(&root, &v, &doc, "t");
-    let FlatDastElement::Element { children, .. } = t else {
+    let Element::Component { children, .. } = t else {
         panic!("an error box")
     };
     let texts: Vec<_> = children
         .iter()
         .filter_map(|c| match c {
-            FlatDastContent::Element(e) => Some(props(&root.elements[&e.id])["text"].clone()),
+            Child::Element(e) => Some(props(&root.elements[&*e])["text"].clone()),
             _ => None,
         })
         .collect();
@@ -4954,7 +5034,7 @@ fn a_module_copys_element_shows_as_its_own_hide_turns_false() {
             load(src).unwrap()
         };
         let mut view = View::new(&doc, DisplayFlags::default(), Default::default());
-        let _ = view.flat_dast(&doc);
+        let _ = view.tree(&doc);
         let a = doc.resolve_path("a").unwrap();
         let input = doc.resolve_path("mi").unwrap();
         let h = doc.parse_math_for(input, "2").unwrap();
@@ -4966,7 +5046,7 @@ fn a_module_copys_element_shows_as_its_own_hide_turns_false() {
         ] {
             view.after_tick(&doc, &tick);
         }
-        let root = view.flat_dast(&doc);
+        let root = view.tree(&doc);
         let mark = doc.resolve_path("d2.mark").unwrap();
         assert!(
             view.id_of(mark)
@@ -5320,13 +5400,17 @@ fn an_extends_label_is_drawn_as_its_sources_or_its_own_name() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let p = match element(&root, &v, &doc, "p") {
-        FlatDastElement::Element { children, .. } => children.clone(),
-        FlatDastElement::Error { .. } => panic!("an error box"),
+        Element::Component { children, .. } => children.clone(),
+        Element::Error { .. } => panic!("an error box"),
     };
-    let [FlatDastContent::Element(l)] = &p[..] else {
+    let [Child::Element(l)] = &p[..] else {
         panic!("{p:?}")
     };
-    let FlatDastElement::Element { name, .. } = &root.elements[&l.id] else {
+    let Element::Component {
+        component_type: name,
+        ..
+    } = &root.elements[&*l]
+    else {
         panic!("an error box")
     };
     assert_eq!(name, "label", "the source's label, with its markup");
@@ -5358,7 +5442,7 @@ fn a_label_changed_through_an_input_is_redrawn() {
     let diff = v.after_tick(&doc, &tick);
     for name in ["A", "B"] {
         let id = v.id_of(doc.resolve_path(name).unwrap()).unwrap();
-        let state = diff.elements[&id].changed_state.as_ref().unwrap();
+        let state = diff.elements[&id].properties().unwrap();
         assert_eq!(state["labelForGraph"], "N", "{name}");
     }
 }
@@ -5705,16 +5789,16 @@ fn a_reference_in_a_graph_says_it_was_made_by_one() {
             .get("madeByReference")
             .is_none()
     );
-    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "g") else {
+    let Element::Component { children, .. } = element(&root, &v, &doc, "g") else {
         panic!("a graph");
     };
     let made: Vec<bool> = children
         .iter()
         .filter_map(|c| match c {
-            FlatDastContent::Element(e) => Some(
-                props(&root.elements[&e.id]).get("madeByReference") == Some(&Value::Bool(true)),
-            ),
-            FlatDastContent::Text(_) => None,
+            Child::Element(e) => {
+                Some(props(&root.elements[&*e]).get("madeByReference") == Some(&Value::Bool(true)))
+            }
+            Child::Text(_) => None,
         })
         .collect();
     // The reference in the graph says so; those in its list do not.
@@ -5863,7 +5947,7 @@ fn a_graph_sends_its_annotations_and_keeps_those_whose_ref_names_nothing() {
     }]);
     let diff = v.after_tick(&doc, &tick);
     let changed = &diff.elements[&g];
-    let sent = match (&changed.changed_state, &changed.new_flat_dast_element) {
+    let sent = match (&changed.properties(), &changed.element()) {
         (Some(state), _) => state["annotations"].clone(),
         (None, Some(whole)) => props(whole)["annotations"].clone(),
         _ => panic!("the graph's annotations change"),
@@ -6030,16 +6114,20 @@ fn an_endpoints_coordinates_in_text_show_as_latex() {
         ("a", "\\left( -2, 4 \\right)"),
         ("b", "\\left( 1, 3 \\right)"),
     ] {
-        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, p) else {
+        let Element::Component { children, .. } = element(&root, &view, &doc, p) else {
             panic!("{p} is an element");
         };
-        let Some(FlatDastContent::Element(copy)) = children.first() else {
+        let Some(Child::Element(copy)) = children.first() else {
             panic!("{p} shows its copy");
         };
-        let FlatDastElement::Element { data, .. } = &root.elements[&copy.id] else {
+        let Element::Component {
+            properties: data_props,
+            ..
+        } = &root.elements[&*copy]
+        else {
             panic!("{p}'s copy is an element");
         };
-        assert_eq!(data.props["coordsLatex"], Value::from(want), "{p}");
+        assert_eq!(data_props["coordsLatex"], Value::from(want), "{p}");
     }
 }
 
@@ -6055,8 +6143,11 @@ fn a_chart_sends_its_series_and_no_title_as_a_value() {
     .unwrap();
     let (view, root) = view(&doc, DisplayFlags::default());
     let props = |name: &str| match element(&root, &view, &doc, name) {
-        FlatDastElement::Element { data, .. } => data.props.clone(),
-        FlatDastElement::Error { .. } => panic!("{name} is an error"),
+        Element::Component {
+            properties: data_props,
+            ..
+        } => data_props.clone(),
+        Element::Error { .. } => panic!("{name} is an error"),
     };
     let c = props("c");
     assert_eq!(c["values"], serde_json::json!([3.0, 5.0, 2.0]));
@@ -6139,11 +6230,16 @@ fn a_hidden_list_written_or_named_in_a_list_keeps_its_entries_hidden() {
         let mut n = 0;
         let mut stack = vec![id];
         while let Some(id) = stack.pop() {
-            if let FlatDastElement::Element { name, children, .. } = &root.elements[&id] {
+            if let Element::Component {
+                component_type: name,
+                children,
+                ..
+            } = &root.elements[&id]
+            {
                 n += usize::from(name == tag);
                 stack.extend(children.iter().filter_map(|c| match c {
-                    FlatDastContent::Element(e) => Some(e.id),
-                    FlatDastContent::Text(_) => None,
+                    Child::Element(e) => Some(*e),
+                    Child::Text(_) => None,
                 }));
             }
         }
@@ -6334,13 +6430,18 @@ fn a_property_holding_points_is_drawn_as_points() {
         let mut out = Vec::new();
         let mut stack = vec![element_id(&root, &view, &doc, "s")];
         while let Some(id) = stack.pop() {
-            if let FlatDastElement::Element { name, children, .. } = &root.elements[&id] {
+            if let Element::Component {
+                component_type: name,
+                children,
+                ..
+            } = &root.elements[&id]
+            {
                 if name != "division" && name != "graph" {
                     out.push(name.clone());
                 }
                 stack.extend(children.iter().filter_map(|c| match c {
-                    FlatDastContent::Element(e) => Some(e.id),
-                    FlatDastContent::Text(_) => None,
+                    Child::Element(e) => Some(*e),
+                    Child::Text(_) => None,
                 }));
             }
         }
@@ -6460,14 +6561,14 @@ fn a_text_of_a_live_repeat_is_drawn() {
         let p = doc.resolve_path("p").unwrap();
         assert_eq!(doc.rendered_text(p), "1, 2|t1", "unpruned: {unpruned}");
         let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-        let _ = view.flat_dast(&doc);
+        let _ = view.tree(&doc);
         let input = doc.resolve_path("n").unwrap();
         let h = doc.parse_math_for(input, "3").unwrap();
         let cell = doc.prop_cells(input, "expr").unwrap()[0];
         let tick = doc.request(&[Request { cell, value: h }]);
         view.after_tick(&doc, &tick);
         assert_eq!(doc.rendered_text(p), "1, 2, 3|t1, t3");
-        let root = view.flat_dast(&doc);
+        let root = view.tree(&doc);
         assert!(!shown(&root).contains(&"error".to_string()));
     }
 }
@@ -6503,7 +6604,7 @@ fn a_reader_of_many_items_at_load_is_drawn() {
             let p = doc.resolve_path("p").unwrap();
             assert_eq!(doc.rendered_text(p), format!("{all}|{all}|39, 0"));
             let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-            let root = view.flat_dast(&doc);
+            let root = view.tree(&doc);
             assert!(!shown(&root).contains(&"error".to_string()));
         }
     }
@@ -6524,7 +6625,7 @@ fn rows_written_in_a_table_are_drawn_as_one_tabular() {
             .as_array()
             .unwrap()
             .iter()
-            .filter_map(|c| c["id"].as_u64())
+            .filter_map(|c| c.as_u64())
             .collect()
     };
     let json = serde_json::to_value(&root).unwrap();
@@ -6533,7 +6634,7 @@ fn rows_written_in_a_table_are_drawn_as_one_tabular() {
     let tabular = drawn[1];
     assert_eq!(drawn, [id("a"), tabular, id("b")]);
     let tabular = &json["elements"][tabular.to_string()];
-    assert_eq!(tabular["name"], "tabular");
+    assert_eq!(tabular["type"], "tabular");
     assert_eq!(kids(tabular), [id("r"), id("s")]);
 }
 
@@ -6892,7 +6993,7 @@ fn a_choice_input_draws_the_choices_of_the_cases_shown() {
     .unwrap();
     let (mut v, root) = view(&doc, DisplayFlags::default());
     let id = v.id_of(doc.resolve_path("ci").unwrap()).unwrap();
-    let FlatDastElement::Element { children, .. } = &root.elements[&id] else {
+    let Element::Component { children, .. } = &root.elements[&id] else {
         panic!("an element");
     };
     assert_eq!(children.len(), 2);
@@ -6909,13 +7010,13 @@ fn a_choice_input_draws_the_choices_of_the_cases_shown() {
         }]);
         let diff = v.after_tick(&doc, &tick);
         let changed = &diff.elements[&id];
-        let kids = match (&changed.new_children, &changed.new_flat_dast_element) {
+        let kids = match (&changed.children(), &changed.element()) {
             (Some(kids), _) => Some(kids.len()),
-            (None, Some(FlatDastElement::Element { children, .. })) => Some(children.len()),
+            (None, Some(Element::Component { children, .. })) => Some(children.len()),
             _ => None,
         };
         assert_eq!(kids, Some(shown.len()), "{on}");
-        let now = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        let now = match (&changed.properties(), &changed.element()) {
             (Some(state), _) => state["choiceTexts"].clone(),
             (None, Some(whole)) => props(whole)["choiceTexts"].clone(),
             _ => panic!("the choice input changes"),
@@ -6992,7 +7093,7 @@ fn an_equation_names_no_input_it_cannot_draw() {
 /// `minComponentWidth` says, a value it reads followed (#2996).
 #[test]
 fn an_inputs_boxes_have_its_least_width() {
-    let boxes = |root: &FlatDastRoot| -> Vec<Value> {
+    let boxes = |root: &Tree| -> Vec<Value> {
         (root.elements.values())
             .filter_map(|e| props(e).get("minWidth").cloned())
             .collect()
@@ -7070,10 +7171,10 @@ fn a_sort_of_components_read_whole_shows_them_in_order() {
         let doc = load(&format!("{source}{again}")).unwrap();
         assert!(doc.error_boxes().is_empty(), "{again}");
         let (_, root) = view(&doc, DisplayFlags::default());
-        let FlatDastContent::Element(top) = &root.children[0] else {
+        let Child::Element(top) = &Child::Element(root.root) else {
             panic!("no document");
         };
-        let shows: String = text_of(&root, top.id)
+        let shows: String = text_of(&root, *top)
             .chars()
             .filter(|c| c.is_alphanumeric())
             .collect();
@@ -7134,19 +7235,23 @@ fn a_points_coordinates_shown_whole_are_maths() {
     .unwrap();
     let (view, root) = view(&doc, DisplayFlags::default());
     let drawn = |name: &str| {
-        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+        let Element::Component { children, .. } = element(&root, &view, &doc, name) else {
             panic!("an error box")
         };
         (children.iter())
             .filter_map(|c| match c {
-                FlatDastContent::Element(e) => match &root.elements[&e.id] {
-                    FlatDastElement::Element { name, data, .. } => {
-                        let shown = data.props.get("latex").or(data.props.get("text"));
+                Child::Element(e) => match &root.elements[&*e] {
+                    Element::Component {
+                        component_type: name,
+                        properties: data_props,
+                        ..
+                    } => {
+                        let shown = data_props.get("latex").or(data_props.get("text"));
                         Some(format!("{name} {}", shown.unwrap().as_str().unwrap()))
                     }
-                    FlatDastElement::Error { .. } => Some("error".into()),
+                    Element::Error { .. } => Some("error".into()),
                 },
-                FlatDastContent::Text(_) => None,
+                Child::Text(_) => None,
             })
             .collect::<Vec<_>>()
             .join(", ")
@@ -7223,7 +7328,7 @@ fn an_intersection_in_a_copy_sends_only_the_points_there_are() {
 /// value, no box, in them too.
 #[test]
 fn an_input_in_math_is_drawn_in_a_copy_too() {
-    fn boxes(root: &FlatDastRoot) -> usize {
+    fn boxes(root: &Tree) -> usize {
         (shown(root).iter())
             .filter(|t| ["mathInput", "textInput", "choiceInput"].contains(&t.as_str()))
             .count()
@@ -7263,10 +7368,14 @@ fn a_buttons_label_with_math_says_it_has_latex() {
         ))
         .unwrap();
         let (v, root) = view(&doc, DisplayFlags::default());
-        let FlatDastElement::Element { data, .. } = element(&root, &v, &doc, "u") else {
+        let Element::Component {
+            properties: data_props,
+            ..
+        } = element(&root, &v, &doc, "u")
+        else {
             panic!("an error box");
         };
-        assert_eq!(data.props["labelHasLatex"], latex, "{label}");
+        assert_eq!(data_props["labelHasLatex"], latex, "{label}");
     }
 }
 
@@ -7302,7 +7411,7 @@ fn a_reference_to_a_list_of_a_shapes_points_shows_them() {
             r#"<setup><graph><polygon name="g" vertices="(1,2) (3,0)"/></graph><list name="v" extend="$g.vertices"/></setup>{source}"#
         ))
         .unwrap();
-        let flat = View::new(&doc, Default::default(), Default::default()).flat_dast(&doc);
+        let flat = View::new(&doc, Default::default(), Default::default()).tree(&doc);
         let json = serde_json::to_string(&flat).unwrap();
         let shown = json.matches("coordsLatex").count();
         assert_eq!(shown, 2, "{source}: {json}");
@@ -7324,12 +7433,16 @@ fn an_orbital_diagram_referred_to_by_prop_is_drawn_as_one() {
         let (_, root) = view(doc, DisplayFlags::default());
         let mut out = Vec::new();
         for id in 0..root.elements.len() as u32 {
-            if let Some(FlatDastElement::Element { name, data, .. }) = root.elements.get(&id)
+            if let Some(Element::Component {
+                component_type: name,
+                properties: data_props,
+                ..
+            }) = root.elements.get(&id)
                 && ["orbitalDiagram", "text", "number"].contains(&name.as_str())
             {
                 out.push(format!(
                     "{name} {}",
-                    data.props.get("value").unwrap_or(&Value::Null)
+                    data_props.get("value").unwrap_or(&Value::Null)
                 ));
             }
         }
@@ -7366,11 +7479,15 @@ fn the_points_of_a_list_that_adds_to_its_source_are_drawn() {
     let (_, root) = view(&doc, DisplayFlags::default());
     let mut drawn = Vec::new();
     for id in 0..100 {
-        if let Some(FlatDastElement::Element { name, data, .. }) = root.elements.get(&id)
+        if let Some(Element::Component {
+            component_type: name,
+            properties: data_props,
+            ..
+        }) = root.elements.get(&id)
             && name == "point"
         {
             // Left out where it may be.
-            drawn.push(data.props.get("draggable") != Some(&Value::Bool(false)));
+            drawn.push(data_props.get("draggable") != Some(&Value::Bool(false)));
         }
     }
     assert_eq!(drawn, [false, true, true]);
@@ -7389,9 +7506,11 @@ fn an_integer_is_shown_rounded_as_a_number_is() {
         .elements
         .iter()
         .filter_map(|(id, e)| match e {
-            FlatDastElement::Element { name, data, .. } if name == "integer" => {
-                Some((*id, data.props["text"].as_str().unwrap().to_string()))
-            }
+            Element::Component {
+                component_type: name,
+                properties: data_props,
+                ..
+            } if name == "integer" => Some((*id, data_props["text"].as_str().unwrap().to_string())),
             _ => None,
         })
         .collect();
@@ -7420,7 +7539,7 @@ fn what_an_input_is_bound_to_wins_over_its_prefill_latex() {
         let p = doc.resolve_path("p").unwrap();
         assert_eq!(doc.rendered_text(p), "x²|x^{2}", "{attrs}");
         let (mut v, _) = view(&doc, DisplayFlags::default());
-        let root = v.flat_dast(&doc);
+        let root = v.tree(&doc);
         assert_eq!(
             props(element(&root, &v, &doc, "mi"))["rawRendererValue"],
             "x^{2}",
@@ -7439,7 +7558,7 @@ fn a_blank_shows_an_empty_box_whatever_hide_nan_is() {
         ))
         .unwrap();
         let (mut v, _) = view(&doc, DisplayFlags::default());
-        let root = v.flat_dast(&doc);
+        let root = v.tree(&doc);
         let shown = &props(element(&root, &v, &doc, "i"))["rawRendererValue"];
         assert_eq!(shown, want, "{content}");
     }
@@ -7456,8 +7575,8 @@ fn an_error_box_for_a_named_element_has_its_html_id() {
         .elements
         .values()
         .filter_map(|e| match e {
-            FlatDastElement::Error { data, .. } => Some(data.html_id.clone()),
-            FlatDastElement::Element { .. } => None,
+            Element::Error { html_id, .. } => Some(html_id.clone()),
+            Element::Component { .. } => None,
         })
         .collect();
     ids.sort();
@@ -7479,21 +7598,18 @@ fn a_container_made_from_a_reference_that_names_nothing_is_a_blank_and_its_box()
         load(r#"<p name="p">Hello</p><p extend="$p.badProp"> there<math name="m">1</math></p>"#)
             .unwrap();
     let (_, root) = view(&doc, DisplayFlags::default());
-    let FlatDastContent::Element(d) = &root.children[0] else {
-        panic!("{:?}", root.children)
-    };
-    let FlatDastElement::Element { children, .. } = &root.elements[&d.id] else {
+    let Element::Component { children, .. } = &root.elements[&root.root] else {
         panic!("the document is an element")
     };
     let after_hello: Vec<String> = children
         .iter()
-        .skip_while(|c| !matches!(c, FlatDastContent::Element(_)))
+        .skip_while(|c| !matches!(c, Child::Element(_)))
         .skip(1)
         .map(|c| match c {
-            FlatDastContent::Text(t) => t.trim().to_string(),
-            FlatDastContent::Element(e) => match &root.elements[&e.id] {
-                FlatDastElement::Element { name, .. } => name.clone(),
-                FlatDastElement::Error { .. } => "error".into(),
+            Child::Text(t) => t.trim().to_string(),
+            Child::Element(e) => match &root.elements[e] {
+                Element::Component { component_type, .. } => component_type.clone(),
+                Element::Error { .. } => "error".into(),
             },
         })
         .filter(|s| !s.is_empty())

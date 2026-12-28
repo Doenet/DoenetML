@@ -8,11 +8,13 @@ and, for what an element is, ADR 0146
 (`packages/cells-core/docs/adr/0146-renderers-draw-a-vocabulary-of-what-is-shown-not-the-authors-components.md`).
 
 > **Names.** This page uses the names of ADR 0120's amendment of
-> 2026-12-28, which is accepted and not implemented yet. Until it is,
-> the code uses the old names; the amendment's table maps one to the
-> other (`getFlatDast` for `getTree`, `diff` for `changes`,
-> `changedState` for `properties`, `htmlId` for `anchor`, `writable` for
-> `editableProperties`, `PropChange` for `PropertyRequest`, and so on).
+> 2026-12-28. Its rows A1–A4 are implemented (`getTree`, `changes`,
+> `properties`, `property`, `kind`/`type`, a child an id). The later
+> rows are not yet: until they are, an element carries `htmlId` for
+> `anchor` and a `writable` list of `{ property, items?, whole? }`
+> entries for `editableProperties`, a request is a `PropertyChange` for
+> a `PropertyRequest` (refused in `refusedChanges`), and the node and key
+> names are as before; the amendment's table maps one to the other.
 > What an element is follows ADR 0146, also accepted and not implemented:
 > today an element's `type` is mostly the author's tag and its properties
 > are an untyped map, and the vocabulary replaces them family by family.

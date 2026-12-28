@@ -5,7 +5,7 @@
  * elements, by stable component identity (DAST node and scope) kept for
  * the life of the document, so a rebuild (ADR 0004) keeps the ids a viewer
  * holds; reads the diagnostics, the answers and their credit; and keeps a
- * refused rebuild's diagnostic until the next tick. The flat DAST is the
+ * refused rebuild's diagnostic until the next tick. The tree is the
  * core's own view (ADR 0120, step 5).
  */
 import type { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
@@ -42,7 +42,7 @@ export type LoadTiming = {
     encode: number;
     /** The core's load: compile and builds (ADR 0015). */
     core: number;
-    /** The bridge: element ids, then the first flat DAST. */
+    /** The bridge: element ids, then the first tree. */
     bridge: number;
 };
 

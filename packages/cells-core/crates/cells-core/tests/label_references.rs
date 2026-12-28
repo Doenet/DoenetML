@@ -391,8 +391,8 @@ fn a_point_in_an_m_is_its_coordinates() {
         ),
     ] {
         let doc = cells_core::testing::test_utils::load(src).unwrap();
-        let view = cells_core::view::View::new(&doc, Default::default(), Default::default())
-            .flat_dast(&doc);
+        let view =
+            cells_core::view::View::new(&doc, Default::default(), Default::default()).tree(&doc);
         let json = serde_json::to_string(&view).unwrap();
         assert!(json.contains(latex), "{src}: {json}");
     }

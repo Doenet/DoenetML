@@ -1166,7 +1166,10 @@ None remain open.
 ## Amendment: the tree a consumer holds, named from the consumer's side (2026-12-28)
 
 Status: accepted 2026-12-28 for implementation, with the maintainer's
-decisions on its questions (A6–A15, A17, A18; A16 is proposed). Nothing is implemented yet. It changes the
+decisions on its questions (A6–A15, A17, A18; A16 is proposed). Migration
+step 1 (A1–A4) is implemented, with A14's request names not yet
+(`PropertyChange`, `RefusedChange`, `refusedChanges`); the rest is not
+yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.
@@ -1854,6 +1857,16 @@ inner `state` is the core's own field. A mechanical rename.
      flat DAST, which the parity tests compare with the Rust view. This
      step either comes after migration step 6 removes it, or renames
      both.
+
+   As done: the bridge no longer built a flat DAST, so nothing waited.
+   The prototype and the worker interface (`DoenetCoreWorker`,
+   `HeadlessCore`) are shared with the JavaScript and the Rust cores, so
+   they keep the flat DAST; the cells worker turns the API's tree into it
+   (`packages/doenetml-worker/src/cells/flatDast.ts`). The prototype
+   moving to the API's types is left to the step that retires those
+   cores' flat DAST. The view keeps each error box's diagnostic index to
+   itself (`View::error_diagnostic`, read by `document.ts` for the box's
+   position) and sends a box whole when its diagnostic moves.
 2. **The tree the root reaches (A5).** The view forgets an element that
    leaves the tree and sends it whole when it comes back. Test: a
    `<conditionalContent>` switched there and back sends the returning
