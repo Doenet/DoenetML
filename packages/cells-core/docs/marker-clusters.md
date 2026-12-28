@@ -671,7 +671,7 @@ decision, not a fix.
 
 ## 14. Not core work: the case and a rule disagree (41 markers)
 
-**Owner:** P2 writes the one spec issue (the decisions, with options and a recommendation), parked in #4057 for the maintainer. The markers stay.
+**Owner:** the maintainer. The decisions are in #5169, with options and a recommendation for each, parked in #4057. The markers stay until then.
 
 These markers say the cells core does what a rule (or another case) says, and
 the case expects something else. The core is not where they get fixed: each
@@ -739,7 +739,7 @@ decision, so the 41 markers take about 6 decisions.
 
 ## 15. Diagnostics decided at compile, and the steps that list none (22 markers)
 
-**Owner:** P2 (marker refs, #4120).
+**Owner:** P2 (the marker refs are done). The #4120 case text is in #5169.
 
 Three kinds, none of them a core build gap:
 
@@ -757,8 +757,10 @@ Three kinds, none of them a core build gap:
     and don't come and go as values change (#3949, decided 2026-12-21; ADR 0013).
     A lifetime that follows the condition is what it rules out. Both markers now
     cite the decision.
-  - #4120 (2): "`marks` here is only its start, which the runner compares whole".
-    This is a runner question about the marks comparison, to the harness owner.
+  - #4120 (2), with #4189 (1): these cases write only the start of a multi-line
+    tag in `marks`, where the README asks for the exact source text, so the exact
+    comparison fails although the diagnostic is the one expected. The runner is
+    right. The cases need their text corrected (#5169, group G).
 
 - `principles/actions.md#an action whose target is a component named in a case the DoenetML never shows is an error at load, an error box in its place` (#4017, #4120)
 - `principles/actions.md#a fixed target is an error at load; a target fixed by a value that can change is an info when clicked` (#4120, #4101)
