@@ -7268,10 +7268,13 @@ and the document loads with a fallback:
 - valid names that exclude every variant include every variant, as when `variantsToInclude`
   names none.
 
-An empty `numVariants` isn't one of these: like any attribute of one value written empty, it is read
-as not written, with a warning (DIAGNOSTICS-2.8). A `numVariants` out of range, names past the number
-of variants and too few `seeds` have a warning too, and not an error
-(`variantControl.num-variants-limits`, `variantControl.names`, `variantControl.seeds`).
+A `<variantControl>` made with `extend`, `copy` or `copyWithState` is an error at the tag, and the
+whole of it is ignored (`variantControl.written-out`).
+
+An empty `numVariants`, or one with no value, isn't one of these: like any number attribute written
+so, it is read as not written, with a warning (DIAGNOSTICS-2.8). A `numVariants` out of range, names
+past the number of variants, too few `seeds`, and `seeds` that have no effect, have a warning too, and
+not an error (`variantControl.num-variants-limits`, `variantControl.names`, `variantControl.seeds`).
 
 **Examples.**
 | Written | Result |
@@ -7283,10 +7286,12 @@ of variants and too few `seeds` have a warning too, and not an error
 **Related.** DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, CHOICES-2.10.
 
 **Status.** Known violations: #5055 (an empty `numVariants` is an error on the JavaScript core
-and silent on the cells core, not a warning). On the cells core: #5051 (an unknown name gives no error;
-names that exclude every variant, or a `variantsToInclude` that names none, leave one variant, named as
-the first, with no error), #5053 (a `numVariants` that isn't a number gives no error) and #5054 (what is written
-beside a reference is ignored with it).
+and silent on the cells core, not a warning) and #5065 (the same with no value). On the cells core:
+#5051 (an unknown name gives no error; names that exclude every variant, or a `variantsToInclude` that
+names none, leave one variant, named as the first, with no error), #5053 (a `numVariants` that isn't a
+number gives no error), #5054 (what is written beside a reference is ignored with it) and #5067 (a
+`<variantControl>` made with `extend` or `copy` has its error at the attribute, and isn't wholly
+ignored).
 
 **Cases.**
 
@@ -7526,6 +7531,30 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.8
+name: a numVariants with no value is read as not written, with a warning at it, and the other attributes are followed
+doenetML: <variantControl numVariants uniqueVariants="false"/><selectFromSequence to="3"/>
+expect: { numVariants: 100, variant: a, diagnostics: [{ level: warning, marks: numVariants }] }
+steps:
+    - { do: load, variant: 2, doenetML: '<variantControl numVariants variantsToInclude="d b"/><selectFromSequence to="1000"/>', expect: { variantNames: [d, b], variant: b, diagnostics: [{ level: warning, marks: numVariants }] } }
+expectedFailures:
+    js:
+        ref: "#5065"
+        reason: "an error, not a warning"
+        fails:
+            - 'after the load: no warning at "numVariants"'
+            - 'after the load: unexpected error doenet-e0072 at "numVariants"'
+            - 'after step 1 (load): no warning at "numVariants"'
+            - 'after step 1 (load): unexpected error doenet-e0072 at "numVariants"'
+    cells:
+        ref: "#5065"
+        reason: "read as not written, with no warning"
+        fails:
+            - 'after the load: no warning at "numVariants"'
+            - 'after step 1 (load): no warning at "numVariants"'
+```
+
+```yaml case
 principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.8]
 name: a numVariants that is no number is an error at it, and the other attributes are followed
 doenetML: <variantControl numVariants="abc" uniqueVariants="false"/><selectFromSequence to="3"/>
@@ -7653,11 +7682,14 @@ steps:
 
 **Rule.** With unique variants (the default), each variant is a different combination of the
 document's selections, and the document has as many variants as it has combinations, up to its
-`numVariants`, 100 unless written (`variantControl.num-variants`). Variants
-named in `variantNames` without `numVariants` take that many combinations, as unique variants do.
-Ideally a selection whose options or parameters read another selection is counted with it, so
-that each variant is still a different combination. Where the combinations can't be counted,
-variants aren't claimed to be unique, and naming variants then needs `numVariants`.
+`numVariants`, 100 unless written (`variantControl.num-variants`). Where variants are named in
+`variantNames` without `numVariants`, the names set that number, whether or not the combinations can be
+counted and whether or not the variants are unique. The order a shuffle draws is counted as the picks of
+a selection are: that of a `<shuffle>`, a `<choiceInput shuffleOrder>` or a `<pretzel>`, and the order the
+blocks of a `<parsons>` start in (`parsons.order`). Ideally a selection whose options or parameters
+read another selection is counted with it, so that each variant is still a different combination.
+Where the combinations can't be counted, or are too many to count, variants aren't claimed to be
+unique.
 
 A selection of nothing (a `numToSelect` of 0) is one combination, whatever else is written on it,
 and so is a selection in error: the rest of the document keeps its own variants. What a `<lorem>`
@@ -7685,14 +7717,15 @@ to match the list. Counting more is always an improvement.
 **Related.** CHOICES-1.6, CHOICES-2.9, CHOICES-2.11.
 
 **Status.** Known violations: #2653 (variants named without `numVariants` are 100, not as many as the
-names, so options pinned to the names are an error; a select whose options depend on another
+names, counted or not, so options pinned to the names are an error; a select whose options depend on another
 selection claims more variants than it has), #3222 (the info's
 wording and link), #3888 (one info in a document, at its first such selection only; an info for
 `sort` and for a selection in error), #3932 (no info for a computed `numToSelect` on a
 `<selectRandomNumbers>` of a discrete `type`), #2942 (the cells core doesn't count a
 `<selectPrimeNumbers>`), #5049 (on the cells core, a selection of nothing makes variants repeat),
 #5060 (a selection in error makes variants repeat: most on the JavaScript core, some on the cells
-core) and #5061 (on both cores, a `<selectRandomNumbers>` of nothing or in error does).
+core), #5061 (on both cores, a `<selectRandomNumbers>` of nothing or in error does) and #5064 (on
+both cores, the order of a `<parsons>` isn't counted).
 
 **Cases.**
 
@@ -7737,6 +7770,27 @@ expectedFailures:
         fails:
             - "after the load: the variants are named"
     cells: *namedCount
+```
+
+```yaml case
+name: variants named without numVariants are as many as the names, also where the combinations are too many to count, one can't be counted, or variants are not unique
+doenetML: <variantControl variantNames="x y"/><selectFromSequence length="10000000000"/>
+expect: { variantNames: [x, y], variant: x }
+steps:
+    - { do: load, variant: 2, doenetML: '<variantControl variantNames="x y"/><number name="k" hide>9</number><selectFromSequence to="$k"/>', expect: { variantNames: [x, y], variant: y, diagnostics: [{ level: info, marks: '<selectFromSequence to="$k"/>' }] } }
+    - { do: load, variant: 1, doenetML: '<variantControl variantNames="x y" uniqueVariants="false"/><selectFromSequence to="1000"/>', expect: { variantNames: [x, y], variant: x } }
+    # not unique, so there may be more variants than combinations
+    - { do: load, variant: 3, doenetML: '<variantControl variantNames="x y z" uniqueVariants="false"/><select>u v</select>', expect: { variantNames: [x, y, z], variant: z } }
+expectedFailures:
+    js: &namedUncounted
+        ref: "#2653"
+        reason: "there are 100 variants, not as many as the names"
+        fails:
+            - "after the load: the variants are named"
+            - "after step 1 (load): the variants are named"
+            - "after step 2 (load): the variants are named"
+            - "after step 3 (load): the variants are named"
+    cells: *namedUncounted
 ```
 
 ```yaml case

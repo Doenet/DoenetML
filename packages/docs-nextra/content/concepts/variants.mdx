@@ -33,6 +33,9 @@ computed. It can count them when each choice is decided by values written in the
 </select>
 ```
 
+The random order of a [`<shuffle>{:dn}`](../reference/shuffle) or of the blocks of a
+[`<parsons>{:dn}`](../reference/parsons) is a choice too, and each order is counted.
+
 Sorting the picks (`sort`) doesn't get in the way: sorted picks are still combinations Doenet
 can count.
 
@@ -65,5 +68,8 @@ Here the second selection reads the first, so Doenet can't count its combination
 variants may repeat.
 
 A choice that is in error has no such info: its error says what to fix.
+
+Some documents have too many combinations to count. There too the variants aren't promised to be
+different.
 
 If repeated variants matter, write the parameters as values where you can.

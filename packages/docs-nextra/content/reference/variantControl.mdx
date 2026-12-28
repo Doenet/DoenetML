@@ -168,8 +168,10 @@ the keys used by the [`<option selectForVariants="...">{:dn}`](option)
 attribute, which pins specific options to specific named variants
 instead of leaving the selection to chance.
 
-Write `numVariants` with the names, as above, so that the document has a
-variant for each name and no others.
+The names also set how many variants there are: written without
+`numVariants`, three names give three variants, or fewer if the document
+has fewer different versions. Writing `numVariants` with the names, as above,
+says the same.
 
 Each name must be different, compared without case: `Alpha` and `alpha` are
 the same name. A name written again is ignored, with an error, and the first
@@ -209,8 +211,9 @@ not variants: in the `uniqueVariants` example above, with six variants,
 `g` is not a variant's name.
 
 An empty `variantsToInclude=""` is ignored, with an error, as is a
-`numVariants` that isn't a number (`numVariants="abc"`). An empty
-`numVariants=""` is reported too, and read as if it weren't written. If the
+`numVariants` that isn't a number (`numVariants="abc"`). A
+`numVariants` that is empty (`numVariants=""`) or has no value is reported
+too, and read as if it weren't written. If the
 names left
 no variant at all (`variantsToExclude` naming every variant, or every one
 `variantsToInclude` names), both are ignored, with an error, and every
@@ -268,17 +271,17 @@ have, and change the third to anything else, as here: `seeds="1 2 30 4"` gives
 variant 3 new numbers, and variants 1, 2 and 4 are what they were without
 `seeds`. A seed can be any word or number.
 
-Write as many seeds as `numVariants` says (100 if you don't write it). If there
-are fewer, none of them is used. The seeds go with the variants as they are before
-`variantsToInclude` or `variantsToExclude` picks among them.
+Write as many seeds as there are variants: as many as `numVariants` says (100
+if you don't write it). If there are fewer, none of them is used. The seeds go
+with the variants as they are before `variantsToInclude` or
+`variantsToExclude` picks among them.
 
-With unique variants, the default, seeds usually change nothing. Doenet counts
-the different versions the document can have, and gives each variant one of
-them without using its seed. That is why the example has
-`uniqueVariants="false"`. Seeds do matter where the versions can't be counted
-or are too many to count. The samples of a
-[`<sampleRandomNumbers variantDeterminesSeed>{:dn}`](sampleRandomNumbers) and
-the words of a [`<lorem>{:dn}`](lorem) are always drawn from the seed.
+With unique variants, the default, `seeds` has no effect. Doenet counts the
+different versions the document can have, and gives each variant one of them.
+That is why the example has `uniqueVariants="false"`. Without it, `seeds` is
+followed only where the versions can't be counted or are too many to count, or
+where a [`<sampleRandomNumbers>{:dn}`](sampleRandomNumbers) has
+`variantDeterminesSeed`.
 
 The `seeds` of a `<variantControl>{:dn}` in a [`<problem>{:dn}`](problem) or
 other section work the same way, for the variants of that section.

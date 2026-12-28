@@ -94,8 +94,58 @@ expectedFailures:
 (CHOICES-1.1): the same in the same variant and at a reload (CHOICES-1.6, SAVING-2.1). With
 `shuffle="false"` they start in the order written.
 
-No case checks this yet: the order is what the problem draws, which no `renders` field describes
-(`a renders field`), and no property shows it on both cores.
+The orders are counted among the document's combinations, as those of a `<shuffle>` are (CHOICES-2.10): a
+document whose only selection is a problem of three blocks has six variants, one for each order its blocks
+start in, distractors included, and one of four blocks has 24. With `shuffle="false"` there is one order.
+Where the orders are too many to count, the variants aren't unique.
+
+No case checks the order itself yet: it is what the problem draws, which no `renders` field describes
+(`a renders field`), and no property shows it on both cores. The cases check how many variants there are.
+
+```yaml case
+principle: CHOICES-2.10
+name: the orders of a problem's blocks are counted among the variants, distractors included, alone and with another selection
+doenetML: <parsons><shortDescription>S</shortDescription><block>a</block><block>b</block><block>c</block></parsons>
+expect: { numVariants: 6 }
+steps:
+    - { do: load, doenetML: '<parsons><shortDescription>S</shortDescription><block>a</block><block>b</block><block>c</block><block distractor>d</block></parsons>', expect: { numVariants: 24 } }
+    - { do: load, doenetML: '<parsons><shortDescription>S</shortDescription><block>a</block><block>b</block></parsons><p><select>u v w</select></p>', expect: { numVariants: 6 } }
+expectedFailures:
+    js: &f4
+        ref: "#5064"
+        reason: "the orders aren't counted"
+        fails:
+            - 'after the load: the document has 1 variants'
+            - 'after step 1 (load): the document has 1 variants'
+            - 'after step 2 (load): the document has 3 variants'
+    cells: *f4
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: a problem that isn't shuffled adds no variants
+doenetML: <parsons shuffle="false"><shortDescription>S</shortDescription><block>a</block><block>b</block><block>c</block></parsons>
+expect: { numVariants: 1 }
+steps:
+    - { do: load, doenetML: '<parsons shuffle="false"><shortDescription>S</shortDescription><block>a</block><block>b</block><block>c</block></parsons><p><select>u v w</select></p>', expect: { numVariants: 3 } }
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: where the orders of the blocks are too many to count there are numVariants variants, 100 unless written
+# two problems of nine blocks have more than a hundred billion orders
+doenetML: |
+    <parsons><shortDescription>S</shortDescription><block>a1</block><block>a2</block><block>a3</block><block>a4</block><block>a5</block><block>a6</block><block>a7</block><block>a8</block><block>a9</block></parsons>
+    <parsons><shortDescription>T</shortDescription><block>b1</block><block>b2</block><block>b3</block><block>b4</block><block>b5</block><block>b6</block><block>b7</block><block>b8</block><block>b9</block></parsons>
+expect: { numVariants: 100 }
+expectedFailures:
+    js: &f5
+        ref: "#5064"
+        reason: "the orders aren't counted, so there is one variant"
+        fails:
+            - 'after the load: the document has 1 variants'
+    cells: *f5
+```
 
 ## What the reader does
 
