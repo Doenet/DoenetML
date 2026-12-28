@@ -10,6 +10,7 @@
  */
 import * as Comlink from "comlink";
 import type { DastRoot } from "@doenet/parser";
+import type { ReaderStyleOverrides } from "@doenet/utils";
 import type {
     ActionResponse,
     PathToCheck,
@@ -209,6 +210,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     initialize({
         flags,
         localeData,
+        styleOverrides,
         requestedVariantIndex,
         initialState,
         activityId,
@@ -260,6 +262,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 // change.
                 force: forceFlags(flags),
                 localeData,
+                styleOverrides,
             };
             this._fromLocal = false;
             if (local && "state" in local) {
@@ -983,6 +986,19 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 }
                 return doc.setFlags(rest as Flags, force);
             }),
+        );
+    }
+
+    /**
+     * The reader's style overrides changed (`null` for none), as
+     * `DoenetViewer`'s `setStyleOverrides`: the document draws with them at
+     * once, and the updates come back as an action's.
+     */
+    setStyleOverrides(
+        overrides: ReaderStyleOverrides | null,
+    ): Promise<ActionResponse> {
+        return this._run(async () =>
+            this._cells.setStyleOverrides(overrides ?? null),
         );
     }
 

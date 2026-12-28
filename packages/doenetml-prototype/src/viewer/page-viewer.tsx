@@ -24,6 +24,7 @@ import {
     type Translator,
 } from "../i18n";
 import { CORE_START_FAILED_MESSAGE } from "../state/boot";
+import type { ReaderStyleOverrides } from "@doenet/utils";
 import { StateLoadNotice } from "./state-load-notice";
 
 export function PageViewer({
@@ -31,6 +32,7 @@ export function PageViewer({
     flags,
     darkMode,
     attempt = {},
+    styleOverrides = null,
     host,
     render = true,
 }: {
@@ -40,6 +42,9 @@ export function PageViewer({
     darkMode?: string;
     /** The attempt to load; the document reloads when it names another. */
     attempt?: Attempt;
+    /** The reader's style overrides, as `DoenetViewer`'s: the document
+     * draws with them, and a change redraws it without reloading. */
+    styleOverrides?: ReaderStyleOverrides | null;
     /** The host's attempt and callbacks; the latest are used. They are
      * kept beside this document's store, so another document on the page
      * has its own. */
@@ -52,7 +57,22 @@ export function PageViewer({
     if (host) {
         store.instance.host = host;
     }
+    store.instance.styleOverrides = styleOverrides;
     const dispatch = useAppDispatch();
+
+    // A change of the reader's style overrides after the load is sent to
+    // the core, as `DocViewer` sends `setStyleOverrides`; the load draws
+    // with the latest. Compared by value: a host may pass a fresh but
+    // equal object each render.
+    const styleKey = JSON.stringify(styleOverrides);
+    const sentStyleKey = React.useRef(styleKey);
+    React.useEffect(() => {
+        if (sentStyleKey.current === styleKey) return;
+        sentStyleKey.current = styleKey;
+        dispatch(coreActions.setStyleOverrides(styleOverrides));
+        // `styleKey` is `styleOverrides` by value.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [styleKey]);
 
     // The theme: the host's when it names one (the editor passes the one
     // it resolved from its own `darkMode`), and otherwise the system's,

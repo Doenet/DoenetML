@@ -4,7 +4,7 @@ import type {
     ScoreAndStateReport,
 } from "@doenet/doenetml-worker";
 import type { DiagnosticFormatter } from "@doenet/i18n";
-import type { DiagnosticRecord } from "@doenet/utils";
+import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import type { HostSettings } from "../host";
 import { defaultHost, flushPendingStateReport } from "../host";
 
@@ -23,6 +23,9 @@ export type StateSaveHoldReason = "host" | "refused";
 export type DoenetInstance = {
     /** The host's attempt and callbacks; `PageViewer` puts the latest here. */
     host: HostSettings;
+    /** The reader's style overrides (`DoenetML`'s `styleOverrides`), the
+     * latest; `PageViewer` puts them here, and each load draws with them. */
+    styleOverrides?: ReaderStyleOverrides | null;
     /** The core's worker, once a load has started one (`_loadWorker`). */
     worker?: CoreWorker;
     /** Ends the worker's core, and its thread unless other documents share

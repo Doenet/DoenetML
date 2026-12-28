@@ -8,7 +8,7 @@ import type {
     ScoreAndStateReport,
 } from "@doenet/doenetml-worker";
 import type { LocaleData } from "@doenet/i18n";
-import type { DiagnosticRecord } from "@doenet/utils";
+import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import { doenetGlobalConfig } from "../../../global-config";
 import { shareCompiledWasm } from "../../../cells-wasm";
 import {
@@ -199,7 +199,16 @@ export const coreThunks = {
                     () => undefined,
                 );
                 if (isStaleLoad(instance, generation)) return;
-                await worker.initialize({ flags, ...attempt });
+                await worker.initialize({
+                    flags,
+                    ...attempt,
+                    // The latest, not the attempt's: a change while the
+                    // load started is not lost. None is no key, which
+                    // the worker reads as none.
+                    ...(instance.styleOverrides
+                        ? { styleOverrides: instance.styleOverrides }
+                        : {}),
+                });
                 // A saved state another core or release wrote is refused, and
                 // the document starts fresh (#1944): known once the worker
                 // has it, before the load's first report, which would replace
@@ -425,6 +434,45 @@ export const coreThunks = {
                 return;
             }
             await refreshDiagnostics(instance, worker);
+        },
+
+    /**
+     * The reader's style overrides changed (`null` for none): the loaded
+     * document draws with them at once, as `DoenetViewer` sends its core
+     * `setStyleOverrides`, and the updates go in the store as an action's.
+     */
+    setStyleOverrides:
+        (overrides: ReaderStyleOverrides | null) =>
+        async (
+            dispatch: AppDispatch,
+            _getState: () => RootState,
+            instance: DoenetInstance,
+        ): Promise<void> => {
+            // The cells worker's, not in the shared worker interface.
+            const worker = instance.worker as unknown as
+                | {
+                      setStyleOverrides?: (
+                          overrides: ReaderStyleOverrides | null,
+                      ) => ReturnType<CoreWorker["dispatchAction"]>;
+                  }
+                | null
+                | undefined;
+            if (!worker?.setStyleOverrides) return;
+            const generation = instance.loadGeneration;
+            try {
+                const updates = await worker.setStyleOverrides(overrides);
+                if (isStaleLoad(instance, generation)) return;
+                if (Object.keys(updates.payload).length > 0) {
+                    dispatch(
+                        _dastReducerActions.processElementUpdates(
+                            updates.payload,
+                        ),
+                    );
+                }
+            } catch (e) {
+                enterErrorState(dispatch, instance);
+                console.warn("Error while setting the style overrides", e);
+            }
         },
 
     /**
