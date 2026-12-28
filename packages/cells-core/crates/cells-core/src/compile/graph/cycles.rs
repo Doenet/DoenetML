@@ -779,8 +779,38 @@ fn loop_references(
         .iter()
         .flat_map(|tpl| tpl.view().rows().map(|r| r.node))
         .collect();
+    // Whether element `x` of template `t` holds an element on the loop: in
+    // what it holds, or in a template made inside it (a repeat's
+    // iterations, a choice's cases). Asked where no path names an element
+    // on the loop itself (`<math extend="$g"/>` of a group holding the
+    // next on the loop, #5013).
+    let holds_member = |t: TemplateId, x: ElemId| -> bool {
+        let mut todo = vec![(t, x)];
+        let mut seen: crate::fx::HashSet<(TemplateId, ElemId)> = Default::default();
+        while let Some((u, y)) = todo.pop() {
+            if !seen.insert((u, y)) {
+                continue;
+            }
+            if (u, y) != (t, x) && elems.binary_search(&(u, y)).is_ok() {
+                return true;
+            }
+            for k in &tpls[u.index()].row(y).children {
+                if let Child::Elem(k) = *k {
+                    todo.push((u, k));
+                }
+            }
+            for v in TemplateId::below(tpls.len()) {
+                if tpls[v.index()].parent == Some((u, y)) {
+                    let n = tpls[v.index()].view().rows().count();
+                    todo.extend(ElemId::below(n).map(|k| (v, k)));
+                }
+            }
+        }
+        false
+    };
     let mut marks: Vec<(bool, NodeId)> = Vec::new();
     let mut by_index: Vec<(bool, NodeId, NodeId)> = Vec::new();
+    let mut by_holder: Vec<(bool, NodeId, NodeId)> = Vec::new();
     // The member elements each mark is written on.
     let mut holders: Vec<(bool, NodeId)> = Vec::new();
     let mut boxes = Vec::new();
@@ -824,6 +854,13 @@ fn loop_references(
                     .flat_map(|&k| d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied())),
             )
             .collect();
+        // A reference that makes the element (`extend`, `copy`) is
+        // marked at the element, the tag it makes (DIAGNOSTICS-2.5, #5013).
+        let makes: Vec<NodeId> = ["extend", "copy"]
+            .into_iter()
+            .filter_map(|name| d.attr_peek(node, name))
+            .flat_map(|a| d.attr_children(a).iter().copied())
+            .collect();
         for m in written {
             if d.kind(m) != crate::dast::NodeKind::Macro {
                 continue;
@@ -832,12 +869,17 @@ fn loop_references(
             if let Some(x) = target(t, p)
                 && elems.binary_search(&x).is_ok()
             {
-                marks.push((declared(x), m));
+                let at = if makes.contains(&m) { node } else { m };
+                marks.push((declared(x), at));
                 holders.push((declared(x), node));
             } else if let Some(x) = indexed(t, p)
                 && elems.binary_search(&x).is_ok()
             {
                 by_index.push((declared(x), m, node));
+            } else if let Some(x) = target(t, p)
+                && holds_member(x.0, x.1)
+            {
+                by_holder.push((declared(x), m, node));
             }
             // An index on the loop (`$l[$i]` in `i`): an error at it and at
             // the reference it is written in (NAMES-1.7).
@@ -857,6 +899,12 @@ fn loop_references(
     }
     if marks.is_empty() {
         for (declared, m, node) in by_index {
+            marks.push((declared, m));
+            holders.push((declared, node));
+        }
+    }
+    if marks.is_empty() {
+        for (declared, m, node) in by_holder {
             marks.push((declared, m));
             holders.push((declared, node));
         }

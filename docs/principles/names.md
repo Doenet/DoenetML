@@ -3808,13 +3808,6 @@ principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
 doenetML: |
     <p name="p"><group name="k"><math extend="$l"/></group><group name="l"><math extend="$k"/></group></p><p name="q">after</p>
 expect: { showsOf: [{ name: p, shows: "⟦⟧⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<math extend="$l"/>', code: doenet-e0005 }, { level: error, marks: '<math extend="$k"/>', code: doenet-e0005 }] }
-expectedFailures:
-    cells:
-        ref: "#5013"
-        reason: "only one of the two extends is an error, and the other is a blank"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<math extend=\"$k\"/>"'
 ```
 
 ```yaml case
@@ -3978,14 +3971,6 @@ name: maths in three groups, each extending the next group, are a cycle, an erro
 doenetML: |
     <p name="p3">[<group name="k1"><math extend="$k2"/></group>|<group name="k2"><math extend="$k3"/></group>|<group name="k3"><math extend="$k1"/></group>]</p>
 expect: { showsOf: [{ name: p3, shows: "[⟦⟧|⟦⟧|⟦⟧]" }], diagnostics: [{ level: error, marks: '<math extend="$k2"/>' }, { level: error, marks: '<math extend="$k3"/>' }, { level: error, marks: '<math extend="$k1"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5013"
-        reason: "an error at the first extend only, and a blank in place of the others"
-        fails:
-            - 'after the load: p3 shows'
-            - 'after the load: no error at "<math extend=\"$k3\"/>"'
-            - 'after the load: no error at "<math extend=\"$k1\"/>"'
 ```
 
 ```yaml case
@@ -4020,17 +4005,6 @@ expect:
         - { level: error, marks: '<math extend="$d3" name="d4" />', code: doenet-e0005 }
         - { level: error, marks: '<math extend="$d4" name="d1" />', code: doenet-e0005 }
         - { level: error, marks: $e1, code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#5013"
-        reason: "only the first extend of each ring is an error"
-        fails:
-            - 'after the load: no error at "<math extend=\"$b2\" name=\"b1\" />"'
-            - 'after the load: no error at "<math extend=\"$c2\" name=\"c3\" />"'
-            - 'after the load: no error at "<math extend=\"$c3\" name=\"c1\" />"'
-            - 'after the load: no error at "<math extend=\"$d2\" name=\"d3\" />"'
-            - 'after the load: no error at "<math extend=\"$d3\" name=\"d4\" />"'
-            - 'after the load: no error at "<math extend=\"$d4\" name=\"d1\" />"'
 ```
 
 ```yaml case
@@ -4066,23 +4040,6 @@ expect:
         - { level: error, marks: '<text extend="$x2"/>', code: doenet-e0005 }
         - { level: error, marks: '<text extend="$x3"/>', code: doenet-e0005 }
         - { level: error, marks: '<text extend="$x1"/>', code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#5013"
-        reason: "each error is at the reference, not at the extend"
-        fails:
-            - 'after the load: no error at "<text extend=\"$v1\"/>"'
-            - 'after the load: no error at "<text extend=\"$w2\"/>"'
-            - 'after the load: no error at "<text extend=\"$w1\"/>"'
-            - 'after the load: no error at "<text extend=\"$x2\"/>"'
-            - 'after the load: no error at "<text extend=\"$x3\"/>"'
-            - 'after the load: no error at "<text extend=\"$x1\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "$v1"'
-            - 'after the load: unexpected error doenet-e0005 at "$w2"'
-            - 'after the load: unexpected error doenet-e0005 at "$w1"'
-            - 'after the load: unexpected error doenet-e0005 at "$x2"'
-            - 'after the load: unexpected error doenet-e0005 at "$x3"'
-            - 'after the load: unexpected error doenet-e0005 at "$x1"'
 ```
 
 ```yaml case

@@ -55,14 +55,16 @@ impl<'c> Stamp<'c> {
             // A loop of copies, each placed before the one it copies: the
             // referent is one this walk is still placing, with no ports
             // yet.
-            let on_loop = visiting.contains(&(rt, re));
-            let placed = on_loop || self.place_list_copy(rt, re, visiting);
-            visiting.pop();
-            if on_loop {
-                self.fail(Error::Cycle(self.comp_label(referent)));
+            let on_loop = visiting.iter().position(|&k| k == (rt, re));
+            let placed = on_loop.is_some() || self.place_list_copy(rt, re, visiting);
+            if let Some(from) = on_loop {
+                let copies = visiting[from..].to_vec();
+                visiting.pop();
+                self.fail_loop_of_copies(referent, &copies);
                 self.element_ports(t, e, plan.props.len());
                 return true;
             }
+            visiting.pop();
             if !placed {
                 self.need = need;
                 self.wait_for_collects(t, e);
@@ -110,6 +112,36 @@ impl<'c> Stamp<'c> {
             self.set(s, Def::Const(Known::of(v)));
         }
         true
+    }
+
+    /// A loop of copies of a list type (`copies`, each placing the next,
+    /// the last placing the first), which `referent` names: an error at
+    /// each copy written on it, each boxed, and the rest shown
+    /// (DIAGNOSTICS-2.4, 2.5, #5013). Where only one is written, one error
+    /// at it.
+    fn fail_loop_of_copies(&mut self, referent: Comp, copies: &[(TemplateId, ElemId)]) {
+        let label = self.comp_label(referent);
+        let tpls = &self.c.plans.templates;
+        let mut marks: Vec<NodeId> = copies
+            .iter()
+            .map(|&(t, e)| tpls[t.index()].row(e).node)
+            .filter(|&n| n != NodeId::NONE)
+            .collect();
+        marks.order();
+        marks.dedup();
+        if marks.len() < 2 || self.failure.is_some() {
+            self.fail(Error::Cycle(label));
+            return;
+        }
+        let boxes = marks[1..].to_vec();
+        self.failure = Some(Failure {
+            error: Error::CycleAt {
+                label,
+                marks: marks.clone(),
+                boxes,
+            },
+            node: Some(marks[0]),
+        });
     }
 
     /// Copy `e` of template `t` waits for the collects (`place_list_copy`).
