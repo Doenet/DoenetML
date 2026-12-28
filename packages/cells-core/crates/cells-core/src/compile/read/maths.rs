@@ -1184,6 +1184,23 @@ impl SourceReader<'_> {
         mt: &MathText,
     ) -> Result<ExprId> {
         let (toks, plans) = self.resolve_math(ar, t, scope, mt)?;
+        // A reference naming whole a component a math reads as its `math`
+        // (`Flags::math_in_math`): an atom or an ion, its symbol
+        // (REFERENCES-2.2, #4654); a cell, its content read as math
+        // (tabular.md, #4034).
+        for &p in &plans {
+            let plan = &ar.refs[p.index()];
+            if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+                continue;
+            }
+            if let Ok(Some(ty)) = self.ref_target_type(ar, t, p)
+                && ty.def().default_prop.is_none()
+                && ty.def().flags.math_in_math
+                && let Some(prop) = RefProp::named(ty, "math")
+            {
+                ar.ref_mut(p).prop = Some(prop);
+            }
+        }
         // Each reference is an input of the operator the math lowers to,
         // which counts them in a byte (#3016).
         let leaves = toks.iter().filter(|t| matches!(t, Token::Cell(_))).count();

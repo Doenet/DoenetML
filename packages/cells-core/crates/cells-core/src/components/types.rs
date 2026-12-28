@@ -977,6 +977,11 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
             "An angle is made only from its measure, a math, a number or a text: to show it as it is, write ${referent}"
         )));
     }
+    // A math of an atom or an ion is its symbol, its `math`, though it
+    // stands in as a text elsewhere (REFERENCES-2.2, #4654).
+    if to == ComponentType::Math && from.def().flags.math_in_math {
+        return read(Some("math"));
+    }
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),
         Fit::StandsIn { prop, then } if then.is_none_or(Conversion::is_built) => read(Some(prop)),

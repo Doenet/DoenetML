@@ -1708,6 +1708,10 @@ pub struct Flags {
     /// `<eigenDecomposition>` of a matrix input shows 3 digits, not the
     /// input's 10.
     pub own_display_settings: bool,
+    /// A math reads it, named whole, as its `math`, though it stands in as
+    /// a text elsewhere: an atom or an ion is its symbol in a math
+    /// (REFERENCES-2.2, #4654).
+    pub math_in_math: bool,
     /// It compares nothing by the compare attributes (`symbolicEquality`,
     /// ..., [`super::COMPARE_ATTRS`]), which it takes all the same, as
     /// the current core's boolean operators do (an `<and>`, an

@@ -5111,17 +5111,6 @@ doenetML: |
     <p>$m3.text|$m4.text|$m5.text</p>
 expect:
     shows: "H|\\operatorname{Na}^{+} H|\\operatorname{Na}^{+}|H H|Na⁺ H|Na⁺|H"
-expectedFailures:
-    cells:
-        ref: "#4654"
-        reason: "an atom or an ion in a math is refused (cells-no-default-prop), and a math made from one is an error (e0065)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"m1\">$a</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"m2\">$i</math>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m3\" extend=\"$a\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m4\" extend=\"$i\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m5\" extend=\"$as[1]\"/>"'
 ```
 
 ```yaml case

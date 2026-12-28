@@ -16,7 +16,7 @@ component! {
     /// `\text{Cl}`; made into a text it is its name (D69), and its `math`
     /// is the symbol as one variable.
     tags: ["atom"],
-    flags: [copyable],
+    flags: [copyable, math_in_math],
     text: Text(text),
     props {
         atomicNumber: by_planner,
