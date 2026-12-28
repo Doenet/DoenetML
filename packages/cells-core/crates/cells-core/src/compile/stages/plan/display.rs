@@ -392,6 +392,7 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
                 } else if !coupled
                     && !component_type.def().flags.shows_rounded_digits
+                    && !component_type.def().flags.own_display_settings
                     && let Some(source) = self.sole_child_setting(t, e, scope, node, def.name)?
                 {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;

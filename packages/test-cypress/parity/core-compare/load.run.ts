@@ -83,12 +83,16 @@ async function observe(coreName: CoreName, doc: Doc) {
         variantIndex,
         flags: doc.flags as never,
     });
+    // The DoenetML and variant loaded now: the document's, or a `load`
+    // step's, which a `reload` loads again.
+    let doenetML = doc.doenetML;
+    let variant = doc.variant;
     let core: HeadlessCore;
     try {
         core = await createCore(
             made,
             coreName,
-            options(doc.doenetML, doc.variant),
+            options(doenetML, variant),
             undefined,
         );
     } catch (e) {
@@ -105,19 +109,18 @@ async function observe(coreName: CoreName, doc: Doc) {
                     core = await createCore(
                         made,
                         coreName,
-                        { ...options(doc.doenetML, doc.variant), savedState },
+                        { ...options(doenetML, variant), savedState },
                         undefined,
                     );
                 } else if (step.do === "load") {
                     await core.terminate();
+                    doenetML =
+                        (step.doenetML as string | undefined) ?? doc.doenetML;
+                    variant = (step.variant as number | undefined) ?? variant;
                     core = await createCore(
                         made,
                         coreName,
-                        options(
-                            (step.doenetML as string | undefined) ??
-                                doc.doenetML,
-                            (step.variant as number | undefined) ?? doc.variant,
-                        ),
+                        options(doenetML, variant),
                         undefined,
                     );
                 } else if (step.do === "wait") {
@@ -165,7 +168,12 @@ it("loads each document of its shard in both cores", async () => {
         .map(Number);
     const outFile = process.env.CORE_COMPARE_OUT;
     if (!outFile) throw Error("set CORE_COMPARE_OUT");
-    const all = documents();
+    // Only the documents whose key this matches, when set: to run again
+    // a few (`run.mjs --only <regex>`).
+    const only = process.env.CORE_COMPARE_ONLY
+        ? new RegExp(process.env.CORE_COMPARE_ONLY)
+        : null;
+    const all = documents().filter((d) => !only || only.test(d.key));
     // Where a restarted shard starts: past a document that hung (`run.mjs`).
     const from = Number(process.env.CORE_COMPARE_FROM ?? i);
     // How many documents one process loads: the cores' memory grows with

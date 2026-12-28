@@ -4,22 +4,22 @@ Written by `run.mjs` (see `README.md`). 8440 documents: 6605 spec cases, 1835 do
 
 | group | documents |
 | --- | ---: |
-| same | 4560 |
-| kinds differ (set aside: counted by kind) | 1590 |
+| same | 4561 |
+| kinds differ (set aside: counted by kind) | 1625 |
 | shows: an error box (set aside) | 885 |
-| shows: draws at random (set aside) | 512 |
-| shows differ where the case states nothing | 252 |
+| shows: draws at random (set aside) | 562 |
+| shows differ where the case states nothing | 239 |
 | diagnostics only (set aside) | 236 |
 | shows: the JavaScript core differs from the case (set aside) | 208 |
-| shows differ in a docs example | 136 |
+| shows differ in a docs example | 66 |
 | shows: the cells core differs from the case, marked | 26 |
 | a step fails on one core | 17 |
 | js fails to load | 8 |
-| shows: both as the case states (set aside) | 5 |
-| shows: the cells core differs from the case, not marked | 3 |
+| shows: both as the case states (set aside) | 4 |
 | cells fails to load | 2 |
+| shows: the cells core differs from the case, not marked | 1 |
 
-## shows differ where the case states nothing (252)
+## shows differ where the case states nothing (239)
 
 - case principles/actions.md: a list input bound to an extend of a list with entries of its own writes each entry and refuses another count, and one with none takes any count, as its source does (step 1)
 - case principles/actions.md: an updateValue of an extend of a list with entries of its own writes each entry, its source's too (step 1)
@@ -247,21 +247,8 @@ Written by `run.mjs` (see `README.md`). 8440 documents: 6605 spec cases, 1835 do
 - case tags/number.md: a missing operand typed into an input a number reads is a blank, with no diagnostic (step 1)
 - case tags/number.md: convertBoolean of false is as if it weren't written (load)
 - case tags/parabola.md: a blank vertex makes a blank parabola, until the vertex has a value (load)
-- case tags/parabola.md: a point goes to the nearest point of y = x², and a drag rests on it (load)
-- case tags/parabola.md: a vertex and a point, the point dragged, a coefficient changed, the vertex dragged (load)
-- case tags/parabola.md: a vertex or through written on an extend replaces the source's (load)
-- case tags/parabola.md: a vertex, and a vertex with a point (load)
-- case tags/parabola.md: an index selects a through point, and one from an input that names none is a blank (load)
-- case tags/parabola.md: displayDigits on the parabola rounds its coefficients, equation and vertex (load)
-- case tags/parabola.md: fixLocation or fixed: a coefficient typed snaps back (load)
-- case tags/parabola.md: flipFunction on a parabola is an error at the attribute, and the parabola is made without it (load)
-- case tags/parabola.md: points a reader can drag, standing above each other, make no parabola, with an info (load)
+- case tags/parabola.md: fixLocation or fixed: a coefficient typed snaps back (step 1)
 - case tags/parabola.md: points written that no parabola passes through make none, with a warning at through (load)
-- case tags/parabola.md: the coefficients, the equation, the vertex and the through points (load)
-- case tags/parabola.md: through no point, one, two, three, and three on a line (load)
-- case tags/parabola.md: through three points, a point dragged, a coefficient or the vertex changed (load)
-- case tags/parabola.md: through two points, a coefficient or the vertex changed, a point dragged, a reload, and the points together (load)
-- case tags/parabola.md: with no point or one, a coefficient or the vertex changed, and the point dragged (load)
 - case tags/point.md: a coordinate may be complex, written or typed (step 1)
 - case tags/shortDescription.md: a chart can be decorative (load)
 - case tags/shortDescription.md: a chart is named by its short description (load)
@@ -274,28 +261,13 @@ Written by `run.mjs` (see `README.md`). 8440 documents: 6605 spec cases, 1835 do
 - case tags/table.md: rows written in a table make one tabular, and the title stays the table's (load)
 - case tags/vector.md: a vector of one dimension is dragged along its one axis, by its head, its tail or whole (step 2)
 
-## shows differ in a docs example (136)
+## shows differ in a docs example (66)
 
 - example concepts/essentialConcepts.mdx#97d533b67f (load)
 - example concepts/references.mdx#2e54e44bfc (load)
 - example concepts/references.mdx#98cb0e30ca (load)
 - example reference/animateFromSequence.mdx#17c39dd849 (load)
 - example reference/answer.mdx#0e5abc8a4b (load)
-- example reference/bestFitLine.mdx#122835f366 (load)
-- example reference/bestFitLine.mdx#249835da9a (load)
-- example reference/bestFitLine.mdx#2fc40efb28 (load)
-- example reference/bestFitLine.mdx#3f0c990020 (load)
-- example reference/bestFitLine.mdx#44f4c154b5 (load)
-- example reference/bestFitLine.mdx#579ff89366 (load)
-- example reference/bestFitLine.mdx#860e94963d (load)
-- example reference/bestFitLine.mdx#93df60f465 (load)
-- example reference/bestFitLine.mdx#b1d1bf4af7 (load)
-- example reference/bestFitLine.mdx#c744023328 (load)
-- example reference/bestFitLine.mdx#dd1f638533 (load)
-- example reference/bestFitLine.mdx#f98664fe50 (load)
-- example reference/bestFitLine.mdx#ff84918db9 (load)
-- example reference/blockQuote.mdx#67a894e7fa (load)
-- example reference/blockQuote.mdx#ccb8e035c3 (load)
 - example reference/chart.mdx#07e56601a4 (load)
 - example reference/chart.mdx#1bab837cd7 (load)
 - example reference/chart.mdx#2e0e5e7811 (load)
@@ -317,21 +289,8 @@ Written by `run.mjs` (see `README.md`). 8440 documents: 6605 spec cases, 1835 do
 - example reference/displayDoenetML.mdx#68d640a243 (load)
 - example reference/displayDoenetML.mdx#753ae0d4b0 (load)
 - example reference/displayDoenetML.mdx#c47b8f11f9 (load)
-- example reference/div.mdx#9f4dc97b83 (load)
 - example reference/eigenDecomposition.mdx#0404b53d78 (load)
 - example reference/eigenDecomposition.mdx#e1b410f547 (load)
-- example reference/example.mdx#4d7d3cb802 (load)
-- example reference/example.mdx#74099ddc5a (load)
-- example reference/example.mdx#aae1ea480a (load)
-- example reference/example.mdx#d2c38e6a64 (load)
-- example reference/example.mdx#d63b29d786 (load)
-- example reference/example.mdx#dbb2c0122f (load)
-- example reference/exercise.mdx#28c9867480 (load)
-- example reference/exercise.mdx#3b1642765f (load)
-- example reference/exercise.mdx#52536a42ec (load)
-- example reference/exercise.mdx#52d2e7a440 (load)
-- example reference/exercise.mdx#843b44e2d1 (load)
-- example reference/figure.mdx#8a22a46d1b (load)
 - example reference/graph.mdx#8e8a2d17e1 (load)
 - example reference/image.mdx#52d4d97725 (load)
 - example reference/intComma.mdx#9da306c17b (load)
@@ -339,19 +298,12 @@ Written by `run.mjs` (see `README.md`). 8440 documents: 6605 spec cases, 1835 do
 - example reference/integer.mdx#a3e07053c6 (load)
 - example reference/isNumber.mdx#d281bd81b6 (load)
 - example reference/latex.mdx#c2a2ab82fb (load)
-- example reference/li.mdx#445a605394 (load)
-- example reference/lorem.mdx#5cbe6bf634 (load)
-- example reference/lorem.mdx#6010ac3610 (load)
-- example reference/lorem.mdx#af6935a81f (load)
-- example reference/lorem.mdx#af9a4e16d8 (load)
-- example reference/lorem.mdx#c41e3201ce (load)
 - example reference/mathInput.mdx#4efac63c51 (load)
 - example reference/mathInput.mdx#d830b32878 (load)
 - example reference/mathInput.mdx#d84fe8031c (load)
 - example reference/mean.mdx#744f4db60c (load)
 - example reference/median.mdx#d3b23b18d7 (load)
 - example reference/number.mdx#2d980d1afb (load)
-- example reference/objectives.mdx#5cf3659392 (load)
 - example reference/orbitalDiagram.mdx#69472d0782 (load)
 - example reference/orbitalDiagramInput.mdx#02204269f7 (load)
 - example reference/orbitalDiagramInput.mdx#28fff6ed71 (load)
@@ -361,54 +313,19 @@ Written by `run.mjs` (see `README.md`). 8440 documents: 6605 spec cases, 1835 do
 - example reference/orbitalDiagramInput.mdx#a88df7c3f2 (load)
 - example reference/orbitalDiagramInput.mdx#b8b35d8825 (load)
 - example reference/orbitalDiagramInput.mdx#e332e9708c (load)
-- example reference/paginator.mdx#9455344f1c (load)
 - example reference/paginator.mdx#b1b145df35 (load)
-- example reference/paginator.mdx#cb74f4d834 (load)
-- example reference/paginatorControls.mdx#cb74f4d834 (load)
-- example reference/parabola.mdx#02f44826e7 (load)
-- example reference/parabola.mdx#755d73edc7 (load)
-- example reference/parabola.mdx#82cd1471d3 (load)
-- example reference/parabola.mdx#972c956dfd (load)
-- example reference/parabola.mdx#b7dd1b265c (load)
-- example reference/parabola.mdx#e13fc05f23 (load)
-- example reference/parabola.mdx#e4e368fd5a (load)
-- example reference/parabola.mdx#f2a2cf3f54 (load)
-- example reference/paragraphs.mdx#c7c836a8d3 (load)
-- example reference/paragraphs.mdx#d5a4caff78 (load)
-- example reference/paragraphs.mdx#e8d38478ba (load)
-- example reference/problem.mdx#6f8b3ac5c2 (load)
-- example reference/problem.mdx#d55c0e010a (load)
-- example reference/proof.mdx#18dc9c3313 (load)
-- example reference/proof.mdx#9136f577b1 (load)
-- example reference/sbsGroup.mdx#fecc01d88a (load)
-- example reference/section.mdx#35afb6e02a (load)
-- example reference/section.mdx#935f568983 (load)
-- example reference/section.mdx#b6818e9ba9 (load)
-- example reference/section.mdx#c6942ebf96 (load)
-- example reference/section.mdx#ee0b84a213 (load)
-- example reference/sideBySide.mdx#11e5773586 (load)
-- example reference/sideBySide.mdx#974e951d33 (load)
 - example reference/slider.mdx#6507a3c1fd (load)
 - example reference/sort.mdx#0feaa19247 (load)
-- example reference/stack.mdx#c12f5fb6e8 (load)
 - example reference/stickyGroup.mdx#11ec70a085 (load)
 - example reference/stickyGroup.mdx#45cfea36f1 (load)
 - example reference/stickyGroup.mdx#4ec51ccad1 (load)
 - example reference/stickyGroup.mdx#83c2f1c576 (load)
 - example reference/stickyGroup.mdx#88733c5d6a (load)
 - example reference/stickyGroup.mdx#c73b818f3b (load)
-- example reference/subsection.mdx#0450a20b2b (load)
-- example reference/subsection.mdx#90a057850a (load)
-- example reference/subsection.mdx#936259c09f (load)
-- example reference/subsection.mdx#cf2ab16ac5 (load)
-- example reference/subsubsection.mdx#0d07de9d26 (load)
-- example reference/subsubsection.mdx#862181eee1 (load)
-- example reference/subsubsection.mdx#b580708e9a (load)
 - example reference/tabular.mdx#9315eb150b (load)
 - example reference/tally.mdx#ca714701f7 (load)
 - example reference/textInput.mdx#08213df71f (load)
 - example reference/triggerSet.mdx#46aa0b040a (load)
-- example reference/ul.mdx#df0aaf907c (load)
 - example reference/variance.mdx#64a1f98073 (load)
 - example reference/video.mdx#14f941a76a (load)
 - example reference/video.mdx#daaa8bdf98 (load)
@@ -473,43 +390,45 @@ Written by `run.mjs` (see `README.md`). 8440 documents: 6605 spec cases, 1835 do
 - case tags/matrixInput.md: a negative size is an error at the attribute
 - case tags/sequence.md: with all four written, length is ignored, with a warning at it
 
-## shows: the cells core differs from the case, not marked (3)
-
-- case principles/placement.md: a declared number written with no value is true, which it doesn't take, so an error at it and the default holds, and a declared text so written is the text true (load)
-- case principles/saving.md: a math, a number or a text with no anchor written, dragged by its anchor, keeps it through a reload, and what reads the anchor reads it as a point (step 5)
-- case principles/saving.md: a reload restores a sort a typed value made sort again, and the input bound to its entry (step 5)
-
 ## cells fails to load (2)
 
 - case principles/copies.md: a list of numbers or maths given to a copyWithState of a module, and reaching what a choice of numbers inside leaves out, is a warning, and the choice stays, through a reload
 - case principles/diagnostics.md: an index that isn't math, after a name that names nothing or that two components have, doesn't stop the document
 
+## shows: the cells core differs from the case, not marked (1)
+
+- case principles/placement.md: a declared number written with no value is true, which it doesn't take, so an error at it and the default holds, and a declared text so written is the text true (load)
+
 ## Kinds drawn by one core alone, in documents that show the same
 
 | kind | documents |
 | --- | ---: |
-| drawn by the JavaScript core alone: span | 479 |
-| drawn by the cells core alone: span | 460 |
-| drawn by the JavaScript core alone: math | 235 |
-| drawn by the cells core alone: text | 103 |
-| drawn by the cells core alone: point | 98 |
+| drawn by the JavaScript core alone: span | 481 |
+| drawn by the cells core alone: span | 461 |
+| drawn by the JavaScript core alone: math | 240 |
+| drawn by the cells core alone: text | 104 |
+| drawn by the cells core alone: point | 103 |
+| drawn by the cells core alone: math | 97 |
 | drawn by the cells core alone: mathInput | 96 |
-| drawn by the cells core alone: math | 96 |
-| drawn by the cells core alone: number | 69 |
+| drawn by the cells core alone: number | 73 |
 | drawn by the JavaScript core alone: cascade | 62 |
 | drawn by the cells core alone: div | 59 |
-| drawn by the JavaScript core alone: latex | 43 |
+| drawn by the JavaScript core alone: latex | 44 |
 | drawn by the cells core alone: animateFromSequence | 39 |
 | drawn by the JavaScript core alone: matrix | 39 |
 | drawn by the JavaScript core alone: number | 30 |
 | drawn by the cells core alone: indexOf | 23 |
 | drawn by the cells core alone: searchSorted | 23 |
 | drawn by the JavaScript core alone: atom | 21 |
+| drawn by the JavaScript core alone: parabola | 21 |
+| drawn by the cells core alone: polyline | 21 |
 | drawn by the cells core alone: vector | 20 |
+| drawn by the cells core alone: line | 18 |
 | drawn by the JavaScript core alone: interval | 18 |
 | drawn by the JavaScript core alone: cascadeMessage | 18 |
 | drawn by the JavaScript core alone: odeSystem | 18 |
 | drawn by the JavaScript core alone: label | 15 |
+| drawn by the JavaScript core alone: bestFitLine | 13 |
 | drawn by the JavaScript core alone: endpoint | 11 |
 | drawn by the JavaScript core alone: ion | 9 |
 | drawn by the JavaScript core alone: part | 8 |
@@ -517,7 +436,6 @@ Written by `run.mjs` (see `README.md`). 8440 documents: 6605 spec cases, 1835 do
 | drawn by the cells core alone: feedback | 7 |
 | drawn by the JavaScript core alone: equilibriumPoint | 7 |
 | drawn by the JavaScript core alone: tage | 6 |
-| drawn by the cells core alone: line | 5 |
 | drawn by the cells core alone: substitute | 5 |
 | drawn by the JavaScript core alone: subsetOfReals | 5 |
 | drawn by the JavaScript core alone: term | 5 |
@@ -525,6 +443,3 @@ Written by `run.mjs` (see `README.md`). 8440 documents: 6605 spec cases, 1835 do
 | drawn by the JavaScript core alone: text | 4 |
 | drawn by the cells core alone: angle | 4 |
 | drawn by the JavaScript core alone: sbsGroup | 4 |
-| drawn by the cells core alone: stack | 4 |
-| drawn by the JavaScript core alone: electronConfiguration | 4 |
-| drawn by the cells core alone: tag | 4 |

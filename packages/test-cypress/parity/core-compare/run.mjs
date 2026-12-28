@@ -9,7 +9,8 @@
  *     node packages/test-cypress/parity/core-compare/run.mjs
  *     node packages/test-cypress/parity/core-compare/run.mjs --classify
  *
- * `--classify` only reclassifies the raw lines of the last run.
+ * `--classify` only reclassifies the raw lines of the last run; `--only <regex>`
+ * runs again the documents whose key matches, and reclassifies.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -106,7 +107,7 @@ async function run() {
 /** A document that draws at random: what each core shows may differ by
  * the draw alone (set aside). */
 const RANDOM =
-    /<(select|selectFromSequence|selectPrimeNumbers|selectRandomNumbers|sampleRandomNumbers|sampleMultivariateRandomNumber|samplePrimeNumbers|selectRandomPoint|shuffle|selectByCondition|pretzel|cardSort|matching|parsons|group)\b|shuffleOrder|randomizeOrder|variantDeterminesSeed|<variantControl\b/;
+    /<(select|selectFromSequence|selectPrimeNumbers|selectRandomNumbers|sampleRandomNumbers|sampleMultivariateRandomNumber|samplePrimeNumbers|selectRandomPoint|shuffle|selectByCondition|pretzel|cardSort|matching|parsons|group)\b|shuffleOrder|randomizeOrder|variantDeterminesSeed|<variantControl\b|<lorem\b/;
 
 /** The kinds of what is drawn, as both cores name the same thing: a
  * name the core makes up (`_error`) left out, and the elements each core's
@@ -309,6 +310,37 @@ function classify() {
     for (const g of order) console.log(`${groups[g].length}\t${g}`);
 }
 
-if (!process.argv.includes("--classify")) await run();
+/** Runs again, in one process, the documents whose key matches `regex`,
+ * into `out/raw-only.jsonl`, whose lines replace the last run's. */
+async function runOnly(regex) {
+    const out = path.join(outDir, "raw-only.jsonl");
+    fs.rmSync(out, { force: true });
+    await new Promise((resolve) =>
+        spawn(
+            "npx",
+            [
+                "vitest",
+                "run",
+                "--config",
+                path.join(here, "vitest.config.ts"),
+                "--reporter=dot",
+                "load.run",
+            ],
+            {
+                cwd: path.join(repo, "packages/doenetml-worker-javascript"),
+                env: {
+                    ...process.env,
+                    CORE_COMPARE_OUT: out,
+                    CORE_COMPARE_ONLY: regex,
+                },
+                stdio: ["ignore", "ignore", "inherit"],
+            },
+        ).on("exit", resolve),
+    );
+}
+
+const only = process.argv.indexOf("--only");
+if (only >= 0) await runOnly(process.argv[only + 1]);
+else if (!process.argv.includes("--classify")) await run();
 await annotate();
 classify();

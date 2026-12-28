@@ -1694,6 +1694,13 @@ pub struct Flags {
     /// so what it rounds to can be seen: a `<round>` (the current core's
     /// `displayDigitsDefault: 14`).
     pub shows_rounded_digits: bool,
+    /// Its number display settings are its own or the default, never a
+    /// sole child's: the current core's
+    /// `returnNumberDisplayStateVariableDefinitions()` with no
+    /// `childGroupsIfSingleMatch` (`EigenDecomposition.js`), so an
+    /// `<eigenDecomposition>` of a matrix input shows 3 digits, not the
+    /// input's 10.
+    pub own_display_settings: bool,
     /// It compares nothing by the compare attributes (`symbolicEquality`,
     /// ..., [`super::COMPARE_ATTRS`]), which it takes all the same, as
     /// the current core's boolean operators do (an `<and>`, an

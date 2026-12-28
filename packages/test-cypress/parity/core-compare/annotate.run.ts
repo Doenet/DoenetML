@@ -33,6 +33,25 @@ it("annotates the raw output of the last run", () => {
         for (const c of cs) cases.set(`case ${file}: ${c.name}`, c);
     }
 
+    /** What each core shows, compared: `canonicalShows`, with the kinds a
+     * graph lists named alike where each core's renderers draw the same
+     * thing under another name (a parabola is the cells core's curve, a best
+     * fit line its line). */
+    const SAME_IN_GRAPH: Record<string, string> = {
+        parabola: "curve",
+        bestFitLine: "line",
+    };
+    function compared(s: string) {
+        return canonicalShows(s).replace(
+            /\[graph:([^\]]*)\]/g,
+            (_, kinds: string) =>
+                `[graph:${kinds
+                    .split(",")
+                    .map((k) => SAME_IN_GRAPH[k] ?? k)
+                    .join(",")}]`,
+        );
+    }
+
     function matches(expected: string | undefined, got: string | undefined) {
         if (expected === undefined || got === undefined) return null;
         try {
@@ -42,9 +61,11 @@ it("annotates the raw output of the last run", () => {
         }
     }
 
-    const lines: string[] = [];
-    for (const f of fs.readdirSync(outDir)) {
-        if (!/^raw-\d+\.jsonl$/.test(f)) continue;
+    // The lines of `raw-only.jsonl` (`run.mjs --only`) replace the last
+    // run's for the same documents.
+    const docs = new Map<string, string[]>();
+    for (const f of fs.readdirSync(outDir).sort()) {
+        if (!/^raw-[\w-]+\.jsonl$/.test(f)) continue;
         for (const line of fs
             .readFileSync(path.join(outDir, f), "utf8")
             .split("\n")) {
@@ -54,8 +75,8 @@ it("annotates the raw output of the last run", () => {
                 const n = Math.min(doc.js.shows.length, doc.cells.shows.length);
                 doc.same = [...Array(n).keys()].map(
                     (i) =>
-                        canonicalShows(doc.js.shows[i]) ===
-                        canonicalShows(doc.cells.shows[i]),
+                        compared(doc.js.shows[i]) ===
+                        compared(doc.cells.shows[i]),
                 );
                 const c = cases.get(doc.key);
                 if (c) {
@@ -70,9 +91,16 @@ it("annotates the raw output of the last run", () => {
                     doc.markers = Object.keys(c.expectedFailures ?? {});
                 }
             }
-            lines.push(JSON.stringify(doc));
+            // Two documents can share a key (two cases of one name); a line
+            // from `raw-only.jsonl` replaces each.
+            if (f === "raw-only.jsonl" || !docs.has(doc.key)) {
+                docs.set(doc.key, [JSON.stringify(doc)]);
+            } else {
+                docs.get(doc.key)!.push(JSON.stringify(doc));
+            }
         }
     }
+    const lines = [...docs.values()].flat();
     fs.writeFileSync(
         path.join(outDir, "annotated.jsonl"),
         lines.join("\n") + "\n",
