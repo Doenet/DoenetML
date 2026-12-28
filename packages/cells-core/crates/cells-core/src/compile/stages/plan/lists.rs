@@ -606,10 +606,9 @@ impl<'a> Planning<'a> {
             // A tag between the brackets fixes the index too, but past the
             // end it is a warning (DIAGNOSTICS-2.2, #4187).
             if self.rd.has_fixed_tag_index(node) {
-                let d = Diagnostic::warning(error.code(), Some(node), error.to_string());
-                if !self.ar.warnings.contains(&d) {
-                    self.ar.warnings.push(d);
-                }
+                // With the values its message's blanks read.
+                self.ar
+                    .warn_with(node, error.code(), &error.to_string(), error.args());
             } else {
                 self.ar.error_at(node, &error);
             }
