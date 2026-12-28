@@ -1310,6 +1310,7 @@ The renames:
 | `RefusedRequest { prop }`, `CallResult.refusedRequests` | `RefusedRequest { property }`, `CallResult.refusedRequests` (A14) |
 | `CallResult.stateChanged` | `CallResult.savedStateChanged` |
 | `notWritable` (a refusal's reason) | `notEditable` (A14) |
+| `CallResult.requests`, `HostRequest` | `questions`, `HostQuestion` (A14) |
 
 `savedStateChanged` keeps the word "state" because it names what
 `saveState()` returns, a concept of the API.
@@ -1536,6 +1537,12 @@ not the consumer's:
   `refusedChanges` is **`refusedRequests`**, and `RefusedChange` is
   **`RefusedRequest`**. "Changes" then always means what the core sends,
   and "requests" what a consumer asks.
+- **What the core asks the host** was also called a request
+  (`CallResult.requests`, `HostRequest`), beside `refusedRequests`, the
+  consumer's. It is a **question**: `CallResult.requests` is
+  **`questions`**, `HostRequest` is **`HostQuestion`**, and a
+  `solutionView` request is a `solutionView` question, answered by
+  `grantSolutionView` as before.
 
 `notWritable`, a refusal's reason, is **`notEditable`**. The internal Rust
 names (`is_writable_prop`, `is_interactive`) may stay. Both renames are

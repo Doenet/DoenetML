@@ -75,7 +75,7 @@ Every call that changes the document returns a `CallResult`.
 | --- | --- | --- |
 | `ok` | everyone | False when the call was refused or failed; `diagnostics` says why. |
 | `changes` | the viewer | What changed in the tree. Absent for a document made with `render: false`. |
-| `requests` | the viewer | Questions for the host, answered by a later call. |
+| `questions` | the viewer | Questions for the host, answered by a later call. |
 | `savedStateChanged` | the host | `saveState()` would now return something new. When to save is yours. |
 | `nextWakeAt` | the host | When to call `setTime` next, in ms. Absent: never. |
 | `score` | the host | The document's credit, when it changed. |
@@ -391,10 +391,10 @@ where the constraint put it.
 | --- | --- |
 | `submit(answer?)` | Submit one answer, or every answer of the document or of a container with section-wide check work. |
 | `trigger(id)` | Fire a button, a `<callAction>`, a `<triggerSet>`, an `<updateValue>`, or a clicked point. |
-| `revealSolution(id)` | Open a solution. If the flags require the host's permission, the result's `requests` holds a `solutionView` request instead. |
-| `grantSolutionView(id)` | The host's yes to a `solutionView` request. |
+| `revealSolution(id)` | Open a solution. If the flags require the host's permission, the result's `questions` holds a `solutionView` question instead. |
+| `grantSolutionView(id)` | The host's yes to a `solutionView` question. |
 
-The core never waits for the host: it asks in `requests`, and you
+The core never waits for the host: it asks in `questions`, and you
 answer, as slowly as you like, with another call.
 
 ### The host's settings
@@ -513,7 +513,7 @@ The API runs in your thread. A web worker, a server that holds the
 document while a browser renders it, drag coalescing: each is a wrapper
 you write around the API, which is easy because every call is plain
 data in and plain data out. A remote wrapper forwards only the
-viewer-facing part of a result (`changes` and `requests`) to the viewer.
+viewer-facing part of a result (`changes` and `questions`) to the viewer.
 
 ## The language server
 
