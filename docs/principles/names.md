@@ -508,7 +508,7 @@ expectedFailures:
             - 'after the load: no error at "$$s" quoting ["$$s"]'
             - 'after the load: no error at "$$f" quoting ["$$f"]'
             - 'after the load: no error at "$$t" quoting ["$$t"]'
-            - 'after the load: unexpected error cells-unknown-prop at "$$t"'
+            - "after the load: unexpected error doenet-e0106 at \"$$t\""
 ```
 
 ```yaml case

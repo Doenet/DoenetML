@@ -141,6 +141,10 @@ Confirmed fixed since pass 21: interaction "an entry equal to the value…"; sub
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
 
+## Pass 32 (5abdbd0664)
+
+Principles 23301/0 FAIL, docs 4952, PreTeXt 1835, perf within limits; cargo, fmt, clippy, doenetml-core and the parity lock re-run after the first run hit a time limit (results below when in). This tip has main's #5123 (the maintainer's December 28 decisions), with stream 6's cells marker on the rewritten tally NaN case (#4342; this core still counts NaNs as one category). No harness change. 2 stale markers cleared in attributes.md (#5096: an expression and a comparison with no reference in a boolean attribute are computed here). Five cases #5123 added or rewrote are re-recorded for cells-exit: lists.md the NaN case (pt shows 2, not 0: a NaN still equals a NaN; #4342), lists.md "a sequence in a list of points…" (cells-unsupported at the three lists), names.md "$$ before what isn't a function…" (e0106 at `$$t`), placement.md "a declared number written with no value…" (the e0072 is a warning at `n`) and matrixInput.md "an updateValue … resizes it" (w0223 an info, after the click only).
+
 ## Pass 31 (210b45a177)
 
 Green: principles 23218/0 FAIL, docs 4954, PreTeXt 1836, perf, cargo 3395/0, clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #5097 (variants: what the maintainer decided) and #5107, with stream 6's fix for DIAGNOSTICS-2.1 (a repeat of series in a chart was cells-list-of-lists, from ddfbbe1b5d, #4284); its series count is a new row above. No harness change. 5 stale markers cleared in diagnostics.md (an extend of a sequence that writes `to`, #4985; a point's coords and the removed `<constraints>`, #5077; the `$$f(2)` points). One case #5097 added is re-recorded for cells-exit (marker ref #5068): choices.md "the orders of a shuffle, of a pretzel's problems…", where step 2 (`<shuffle type="math">a b c</shuffle>`) has 100 variants, not 6 (main's record said 1).

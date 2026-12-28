@@ -260,14 +260,6 @@ expect: { shows: "[1] b c [] [] false true" }
 steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] c [] [] false true" } }
     - { do: typeText, name: ti, value: "hi", expect: { shows: "[3] c [hi] [] false true" } }
-expectedFailures:
-    cells:
-        ref: "#5096"
-        reason: "an expression with no reference in a boolean attribute isn't computed: the attribute is false"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeText): shows"
 ```
 
 ```yaml case
@@ -286,12 +278,6 @@ doenetML: |
     </setup>
     <p name="v">$math1.displayBlanks $r1.displayBlanks $r2.displayBlanks $r3.displayBlanks $r4.displayBlanks $r5.displayBlanks $r6.displayBlanks $r7.displayBlanks</p>
 expect: { showsOf: [{ name: v, shows: "false false true true true true false false" }] }
-expectedFailures:
-    cells:
-        ref: "#5096"
-        reason: "a comparison with no reference in a boolean attribute isn't computed: the attribute is false"
-        fails:
-            - "after the load: v shows"
 ```
 
 ```yaml case

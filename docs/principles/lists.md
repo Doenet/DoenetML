@@ -5244,12 +5244,10 @@ expectedFailures:
         ref: "#4342, #4624"
         reason: "a blank goes before NaN, and a NaN target is found where it is the first item; the tally gives no info for the items no category counts"
         fails:
-            - 'after the load: pm shows'
             - 'after the load: pi shows'
-            - 'after the load: no info at "<tally categories=\"$n\">$n $n 1</tally>"'
-            - 'after step 1 (reload): pm shows'
             - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): no info at "<tally categories=\"$n\">$n $n 1</tally>"'
+            - "after the load: pt shows \"2\", expected \"0\""
+            - "after step 1 (reload): pt shows \"2\", expected \"0\""
 ```
 
 ```yaml case
@@ -8331,8 +8329,9 @@ expectedFailures:
             - "after the load: b shows"
             - "after the load: c shows"
             - "after the load: d shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$pl\"><sequence from=\"3\" length=\"1\"/></list>"'
-            - 'after the load: unexpected error cells-bad-index at "$m[3].x"'
+            - "after the load: unexpected error cells-unsupported at \"<list name=\\\"l\\\" type=\\\"point\\\">(1,2) <sequence from=\\\"4\\\" length=\\\"2\\\"/></list>\""
+            - "after the load: unexpected error cells-unsupported at \"<list name=\\\"m\\\" type=\\\"point\\\">(1,2) $s</list>\""
+            - "after the load: unexpected error cells-unsupported at \"<list type=\\\"point\\\" copy=\\\"$pl\\\"><sequence from=\\\"3\\\" length=\\\"1\\\"/></list>\""
 ```
 
 ```yaml case

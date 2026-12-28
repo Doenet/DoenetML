@@ -444,7 +444,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "n"'
-            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" n t/>"'
+            - "after the load: unexpected warning doenet-e0072 at \"n\""
 ```
 
 ```yaml case

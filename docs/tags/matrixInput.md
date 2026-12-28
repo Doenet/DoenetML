@@ -1005,11 +1005,9 @@ expectedFailures:
         ref: "#4939"
         reason: "an updateValue of a matrix input changes nothing"
         fails:
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
             - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
             - "after step 2 (reload): p shows"
-            - 'after step 2 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u\\\" target=\\\"$mi\\\" newValue=\\\"$N\\\"/>\""
 ```
 
 ```yaml case
