@@ -4846,7 +4846,7 @@ allowed.
 
 **Related.** ANSWERS-1.1, REFERENCES-1.3, REFERENCES-2.3, COPIES-1.1.
 
-**Status.** Holds.
+**Status.** Known violations: #5071 (the JavaScript core warns at an award outside an answer that nothing copies).
 
 **Cases.**
 
@@ -5047,6 +5047,103 @@ expect: { shows: "[answer] [answer] 0 0 false" }
 steps:
     - { do: choose, name: ci2, index: 2, expect: {} }
     - { do: submit, name: a2, expect: { shows: "[answer] [answer] 0 0.5 false" } }
+```
+
+```yaml case
+name: an award outside an answer gets no warning, at the top level, in a document tag, in a repeat, and with a property of it read
+doenetML: |
+    <p>a</p>
+    <award><when>true</when></award>
+expect: { shows: a }
+steps:
+    - do: load
+      doenetML: |
+          <document><p>a</p>
+          <award><when>true</when></award></document>
+      expect: { shows: a }
+    - do: load
+      doenetML: |
+          <award name="aw"><when>true</when></award><p>$aw.awarded</p>
+      expect: { shows: "false" }
+    - do: load
+      doenetML: |
+          <p>$r[1].aw.awarded</p>
+          <repeat name="r" for="1 2" valueName="v"><award name="aw"><when>true</when></award></repeat>
+      expect: { shows: "false" }
+expectedFailures:
+    js:
+        ref: "#5071"
+        reason: "a warning (w0107) at the award"
+        fails:
+            - 'after the load: unexpected warning doenet-w0107 at "<award><when>true</when></award>"'
+            - 'after step 1 (load): unexpected warning doenet-w0107 at "<award><when>true</when></award>"'
+            - 'after step 2 (load): unexpected warning doenet-w0107 at "<award name=\"aw\"><when>true</when></award>"'
+            - 'after step 3 (load): unexpected warning doenet-w0107 at "<award name=\"aw\"><when>true</when></award>"'
+```
+
+```yaml case
+name: an award written in an iteration, of a repeat or of a repeat in one, is copied into an answer by index, with no diagnostic
+principle: NAMES-1.3
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><award copy="$r[1].aw"/></answer>
+    <repeat name="r" for="1 2" valueName="v"><award name="aw"><when>true</when></award></repeat>
+    <p name="p">$ans.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - do: load
+      doenetML: |
+          <answer name="ans"><mathInput name="mi"/><award copy="$r[1].q[2].aw"/></answer>
+          <repeat name="r" for="1 2" valueName="v"><repeat name="q" for="1 2" valueName="w"><award name="aw"><when>true</when></award></repeat></repeat>
+          <p name="p">$ans.creditAchieved</p>
+      expect: { showsOf: [{ name: p, shows: "0" }] }
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5078"
+        reason: "an award copied from an iteration is refused, and the whole answer with it"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$r[1].aw\"/></answer>"'
+            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
+```
+
+```yaml case
+name: an award that reads an input written in an answer in a case is copied into that answer, shown or not, with no diagnostic
+doenetML: |
+    <booleanInput name="b"/>
+    <award name="aw"><when>$mi = x</when></award>
+    <conditionalContent><case condition="$b"><answer name="ans"><mathInput name="mi"/><award copy="$aw"/></answer><p name="p">$ans.creditAchieved</p></case></conditionalContent>
+expect: { shows: "[false]" }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5078"
+        reason: "an award reading an input written in a case is refused, and the answer copying it"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<when>$mi = x</when>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$aw\"/></answer>"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<when>$mi = x</when>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$aw\"/></answer>"'
+            - 'after step 2 (typeMath): Error: "mi" does not resolve: notFound'
+```
+
+```yaml case
+name: an award in a section, copied into an answer elsewhere, reads the answer's input, with no diagnostic
+doenetML: |
+    <section><award name="aw"><when>$mi=x</when></award></section><answer name="a"><mathInput name="mi"/><award copy="$aw"/></answer>
+    <p name="p">$a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
 ```
 
 ---
