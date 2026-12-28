@@ -1970,6 +1970,9 @@ impl Outlining<'_> {
                     if rt != el.component_type && match self.outlined(rt_t).elems[re.index()].body {
                         // A repeat written with a body, not one whose
                         // items follow a table (a regular polygon's).
+                        // One value of a whole repeat is an error, even of
+                        // one iteration (REFERENCES-2.2, #5013).
+                        Body::Repeat { .. } if !whole => false,
                         Body::Repeat { template } => {
                             matches!(rt.structure_kind(), Some(StructureKind::Repeat { .. }))
                                 && (self

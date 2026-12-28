@@ -3834,11 +3834,10 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "⟦⟧⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<math extend="$r"/>' }] }
 expectedFailures:
     cells:
-        ref: "#5013"
-        reason: "no error, and a blank in each iteration"
+        ref: "#4791"
+        reason: "the cells core shows \"⟦⟧, ⟦⟧\", keeping the comma between iterations in error as LISTS-2.1 has it; the case expects the JavaScript core's #3303 behavior, no comma"
         fails:
             - 'after the load: p shows'
-            - 'after the load: no error at "<math extend=\"$r\"/>"'
 ```
 
 ```yaml case

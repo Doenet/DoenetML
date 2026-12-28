@@ -1732,13 +1732,6 @@ doenetML: |
     <repeat name="r" for="1" valueName="v"><math>$v</math></repeat>
     <p name="p"><math extend="$r"/></p><p name="q"><math extend="$r[1]"/></p>
 expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "1" }], diagnostics: [{ level: error, marks: '<math extend="$r"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5013"
-        reason: "no error, and a blank in place of the math"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<math extend=\"$r\"/>"'
 ```
 
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
