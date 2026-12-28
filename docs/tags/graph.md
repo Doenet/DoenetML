@@ -1035,14 +1035,6 @@ steps:
       expect:
           renders:
               g: { xLabel: time, yLabel: height }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "the entry writes nothing where an <xLabel> child gives the label: the core's updateValue drops it, with no diagnostic, and the input snaps back, so $g.xLabel stays as it is (a label with no child, yLabel, takes it)"
-        fails:
-            - "after step 1 (typeText): renders g: xLabel"
-            - "after step 1 (typeText): $g.xLabel is"
-            - "after step 3 (reload): renders g: xLabel"
 ```
 
 ```yaml case
