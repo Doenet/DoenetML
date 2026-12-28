@@ -1,3 +1,6 @@
 prefilled, labeled, its rows the last first: cells 113 · essential 83 · constant 8 · instrs 22 · components 4
 boxes and arrows, on the top row or the one selected: cells 113 · essential 83 · constant 8 · instrs 22 · components 3
 a selection is rounded into range: cells 113 · essential 83 · constant 8 · instrs 22 · components 3
+prefilled by an atom's diagram, which a student then changes: cells 119 · essential 83 · constant 13 · instrs 23 · components 6
+prefilled by a diagram written as rows: cells 114 · essential 83 · constant 9 · instrs 22 · components 4
+a prefill the load does not know is refused: cells 23 · essential 7 · constant 11 · instrs 5 · components 4

@@ -1250,7 +1250,13 @@ impl<'a> Planning<'a> {
         {
             None => 0.0,
             Some(a) => {
-                let text = self.rd.attr_text(a).unwrap_or_default();
+                // None where it is written with a reference, which a
+                // reader's change could move.
+                let Some(text) = self.rd.attr_text(a) else {
+                    return Err(Error::Unsupported(
+                        "allowedErrorInNumbers written with a reference: only a literal number is modelled".into(),
+                    ));
+                };
                 match text.trim().parse::<f64>() {
                     Ok(v) if v.is_finite() && v >= 0.0 => v,
                     _ => {

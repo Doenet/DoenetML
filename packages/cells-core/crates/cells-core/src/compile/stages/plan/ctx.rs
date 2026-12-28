@@ -4560,6 +4560,14 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect()
     }
 
+    /// Whether the element reference `p` names by a path of names alone
+    /// is written there and extends nothing, so that what it writes is all
+    /// it is: false for any other reference.
+    pub(crate) fn ref_written_alone(&self, p: RefId) -> bool {
+        self.ref_written_row(p)
+            .is_some_and(|row| row.node != NodeId::NONE && row.extend.is_none())
+    }
+
     fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()

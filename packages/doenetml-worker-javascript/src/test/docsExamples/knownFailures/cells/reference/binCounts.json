@@ -1,6 +1,6 @@
 {
     "reference/binCounts.mdx#0a0193e36f": {
         "ref": "#3163",
-        "reason": "doenet-e0106: component 'h' has no prop 'binEdges'"
+        "reason": "doenet-e0106: component 'h' has no prop 'binEdges', so `$h.binEdges` names nothing"
     }
 }
