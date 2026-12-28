@@ -12,6 +12,8 @@ diagnostics and refused changes it produced. Nothing in a document changes
 except in response to a call. A web worker, when one is wanted, is the
 consumer's own wrapper around this API.
 
+[`docs/api.md`](docs/api.md) explains the API as a consumer uses it.
+
 ## Where the types come from
 
 The API's data types are declared in Rust, in the cells core's `api` module

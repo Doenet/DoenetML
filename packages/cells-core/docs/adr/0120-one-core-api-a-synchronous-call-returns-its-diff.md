@@ -7,6 +7,10 @@ JavaScript core is left on its current paths until it is retired (Decision
 (time becomes an input, Decision 1). It lives here because this is the
 repository's only ADR folder.
 
+Amended 2026-12-28 (proposed): the tree a consumer holds and the names of
+what a call returns, from the consumer's side (see the amendment at the
+end).
+
 ## Context
 
 Every program that runs a DoenetML document talks to a core: the viewers,
@@ -1158,3 +1162,248 @@ outlining, measured in #3322; Decision 7). When the JavaScript core is
 retired is outside this ADR.
 
 None remain open.
+
+## Amendment: the tree a consumer holds, named from the consumer's side (2026-12-28)
+
+Status: proposed 2026-12-28. Nothing is implemented yet. It changes the
+shape and the names of what Decision 3 returns (the flat DAST and its
+diff) and of the property requests of Decision 4. It changes nothing the
+core computes, and no call.
+
+### Context
+
+The API is meant to be simple to consume. Reading it as a consumer shows
+four kinds of friction, each found in the code at `c3a76220`:
+
+1. **A reference to a child carries an annotation that is always the
+   same.** `ElementRef { id, annotation }` comes from the old Rust core,
+   in which an `extend` put one element id at two places in the tree, and
+   `"duplicate"` marked the second so a renderer would not give it an html
+   id (`doenetml-worker-rust/lib-doenetml-core/src/dast/dast_structure.rs`,
+   `AnnotatedElementRef`). The cells core gives every copy an element of
+   its own, so the view never makes `Duplicate`: every annotation is
+   `"original"`. The prototype still handles both
+   (`doenetml-prototype/src/renderers/utils.ts`, `generateHtmlId`).
+2. **The root is a list that never changes.** `FlatDastRoot.children` is
+   always the one document element (`view/mod.rs`, `View::flat_dast`), and
+   the diff's `root` is never set (`View::diff` returns `root: None`).
+3. **A consumer must hold what it can no longer reach.** The view sends an
+   element whole only the first time it is shown. An element that leaves
+   the tree (a case of a `<conditionalContent>` that is no longer active)
+   and comes back is not sent again: only its parent's new children are.
+   A consumer that discards what the root no longer reaches is broken by
+   the second switch. Nothing in the API says so.
+4. **The names are the implementation's, not the consumer's.** "Flat
+   DAST" is an internal term. `changedState` introduces "state" for what
+   is everywhere else a property. `newFlatDastElement` repeats the
+   container's name. `prop` abbreviates a word the rest of the API spells
+   out (`readProperties`). An element's `name` is the renderer to use, and
+   reads as the author's `name="P"`. `ElementData` wraps fields that
+   belong to the element. `ErrorData.diagnostic` is internal and stripped
+   by the API before a consumer sees it.
+
+### Decision
+
+#### A1. A child is text or an element's id
+
+```ts
+type Child = string | ComponentIdx;
+```
+
+`ElementRef` and `ElementRefAnnotation` are removed. The API guarantees:
+**an element appears in at most one list of children.** An element a
+property names (`labelElementId`, `descriptionElementId`) is in no list
+of children; its renderer places it. The view checks the guarantee in
+debug builds.
+
+#### A2. The tree has one root, by id
+
+```ts
+interface Tree {
+    root: ComponentIdx; // the document element, the same for the document's life
+    elements: Record<ComponentIdx, Element>;
+}
+```
+
+The diff's `root` is removed. The document element's children change as
+any element's do.
+
+#### A3. "Property", never "prop"
+
+No public name or field of the API abbreviates "property":
+`PropChange` is `PropertyChange`, its `prop` and `RefusedChange.prop`
+are `property`, an element's `props` are its `properties`, and
+`WritableProp` is `WritableProperty`. Internal Rust names may keep
+`prop`.
+
+#### A4. Names from the consumer's side
+
+A name says what the consumer does with the thing, in words the API
+already uses. An element's fields are its own, not wrapped in `data`.
+
+```ts
+type Element =
+    | {
+          kind: "component";
+          id: ComponentIdx;
+          type: string; // the renderer to use: "point", "p", "span", ...
+          htmlId?: string; // see open question Q1
+          node?: SourceNodeIdx; // see open question Q2
+          properties: Record<string, unknown>;
+          writableProperties: WritableProperty[];
+          children: Child[];
+      }
+    | {
+          kind: "error";
+          id: ComponentIdx;
+          message: string;
+          severity: "error" | "warning";
+          position?: Position;
+          node?: SourceNodeIdx;
+          children: Child[];
+      };
+
+interface WritableProperty {
+    property: string;
+    items?: number[]; // the items that may be written alone, from 1, when not all may
+    wholeWritable?: false; // present when the whole property may not be written
+}
+
+interface TreeChanges {
+    elements: Record<ComponentIdx, ElementChange>;
+}
+
+type ElementChange =
+    | { element: Element } // replace it whole: new to the consumer, or of another type
+    | {
+          properties?: Record<string, unknown>; // only those that changed
+          children?: Child[]; // the whole new list
+          writableProperties?: WritableProperty[]; // the whole new list
+      };
+```
+
+An `ElementChange` either replaces an element or changes parts of it,
+never both, so a consumer handles one shape or the other. It is
+`element`, not `newElement`, because an element the consumer has is also
+sent whole when its type changes.
+
+The renames:
+
+| Was | Is |
+| --- | --- |
+| `FlatDastRoot { children, elements }` | `Tree { root, elements }` |
+| `FlatDastContent`, `ElementRef`, `ElementRefAnnotation` | `Child` |
+| `FlatDastElement` and `ElementData` | `Element`, its fields flattened |
+| `type: "element"`, `name` | `kind: "component"`, `type` |
+| `errorType` | `severity` |
+| `ErrorData.diagnostic` | removed |
+| `FlatDastDiff`, `CallResult.diff` | `TreeChanges`, `CallResult.changes` |
+| `FlatDastElementUpdate` | `ElementChange` |
+| `newFlatDastElement` | `element` |
+| `newChildren`, `changedState`, `writable` | `children`, `properties`, `writableProperties` |
+| `getFlatDast()` | `getTree()` |
+| `ReferenceShown.flatDast` | `ReferenceShown.tree` |
+| `PropChange { prop }` | `PropertyChange { property }` |
+| `RefusedChange.prop` | `RefusedChange.property` |
+| `CallResult.stateChanged` | `CallResult.savedStateChanged` |
+
+`savedStateChanged` keeps the word "state" because it names what
+`saveState()` returns, a concept of the API.
+
+#### A5. A consumer holds the tree the root reaches
+
+The contract is:
+
+> What a consumer holds is the tree the root reaches. An element that
+> enters the tree arrives whole in the result of the call that made it
+> enter.
+
+So a consumer may discard an element the root no longer reaches, or keep
+it; both are correct, and the API needs no removal entry. The core
+forgets an element when it leaves the tree (it leaves the view's `sent`)
+and sends it whole if it comes back. Leaving is decided over the whole
+tree, not per parent, so an element that moves from one parent to
+another in one call has not left. The cost is sending again an element
+that comes back, which a renderer has unmounted anyway.
+
+### Open questions
+
+**Q1. A name for `htmlId` that does not assume HTML.** The value is the
+element's readable, unique name in the document: what a link (`<ref>`)
+targets, what a page uses as an element's id, what tests select by, and
+what `AnswerChange.rootName` gives a host as an answer's key. It is
+`a.b:2.c` for `$a.b[2].c`, `_id_<n>` for an element with no name, or an
+opaque `_oid_...` where a name would tell the authored order (#3307).
+The recommendation is **`anchor`**, the word for what a link points at in
+HTML, PDF and PreTeXt alike, with `AnswerChange.rootName` renamed to
+`anchor` too, since it is the same value. A second question is whether
+the value should keep the `:k` spelling, which exists because `[` and
+`]` are not allowed in an HTML id, or be the path itself (`a.b[2].c`),
+with a page encoding it.
+
+**Q2. Whether an element names its source node.** `node` is the DAST
+node an element was built from, in the numbering of a diagnostic's
+`node`; for a copy made with no node of its own, its original's
+(`view/tree.rs`, `dast_node_of`). Only the editor reads it: the
+prototype records each element's node as it renders and maps a clicked
+element to its source range, and a source offset to the element to
+scroll to (`doenetml-prototype/src/source-navigation.ts`). The
+recommendation is **to remove it from the element** and add two reads:
+
+```ts
+sourcePosition(id: ComponentIdx): Position | null; // where the element was written
+elementAt(offset: number): ComponentIdx | null; // the element written at a source offset
+```
+
+for these reasons:
+
+- It is editor-only data sent to every student, in every element.
+- It leaks what #3307 hides: node indices follow the order the author
+  wrote, and `dast_node_of` withholds none, so the nodes of a matching's
+  items or a shuffled choice input's choices would tell their authored
+  order where their ids and `htmlId`s do not. (Found by reading the code;
+  not confirmed by a test.)
+- The choice of which source range a click reports (a copy's elements
+  report the `$g` that made them, #2934) is then the core's, once, not
+  each viewer's.
+- A read is cheap: the API is synchronous, and a worker wrapper makes one
+  round trip per click.
+
+**Q3. `WritableProperty`'s three cases.** Its two optional fields allow:
+the whole property and each item writable; some items writable and the
+whole writable; some items writable and the whole not. If no component
+makes the middle case, `items` alone can say the whole is not writable,
+and `wholeWritable` goes.
+
+**Q4. A property that is no longer sent.** A change lists only the
+properties an element now has whose values differ. If an element's
+properties can lose one (a contract that sends a property only
+sometimes), the consumer keeps its last value. Either the API
+guarantees that an element's set of properties is fixed by its type for
+its life, or a change says which were removed.
+
+### Migration
+
+1. **Rename (mechanical).** Change the types in
+   `crates/cells-core/src/api.rs` (A1–A4) and everything that reads them,
+   in one PR, since the TypeScript is generated: the view
+   (`crates/cells-core/src/view`), the wasm binding, the API's TypeScript
+   layer (`packages/doenetml-core/src/cells/document.ts`, which adds
+   `writableProperties` and error positions), the cells `HeadlessCore`
+   adapter (`packages/doenetml-worker/src/cells/headless.ts`), the cells
+   worker and its events, and the prototype. Two complications:
+   - The prototype types its renderers with the old Rust core's flat DAST
+     (`FlatDastElement`, `FlatDastElementContent`,
+     `FlatDastRootWithErrors`, `ElementRefAnnotation` and the
+     `*PropsInText` types, re-exported by `@doenet/doenetml-worker` from
+     `@doenet/doenetml-worker-rust`), not the API's types. It moves to the
+     API's types in this step, and its `"duplicate"` handling goes.
+   - The TypeScript bridge (`src/cells/bridge/bridge.ts`) still builds a
+     flat DAST, which the parity tests compare with the Rust view. This
+     step either comes after migration step 6 removes it, or renames
+     both.
+2. **The tree the root reaches (A5).** The view forgets an element that
+   leaves the tree and sends it whole when it comes back. Test: a
+   `<conditionalContent>` switched there and back sends the returning
+   case's element whole.
+3. **Q1–Q4**, as the maintainer decides them.
