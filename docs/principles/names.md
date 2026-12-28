@@ -4343,7 +4343,7 @@ expect:
         - { level: error, marks: $m2.hide, code: doenet-e0005 }
 expectedFailures:
     js:
-        ref: "#3886"
+        ref: "#5098"
         reason: "each error is at the tag, not at the reference"
         fails:
             - 'after the load: no error at "$m.hide"'
