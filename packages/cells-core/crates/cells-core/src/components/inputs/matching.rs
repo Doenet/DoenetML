@@ -234,14 +234,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let reached = ctx.children_through(through);
     let mut premises: Vec<Item> = Vec::new();
     let mut responses: Vec<Item> = Vec::new();
-    let mut wrappers = 0;
+    // Each `<match>`, by place (the group its items name, from 1).
+    let mut groups: Vec<Inner> = Vec::new();
     for r in &reached {
         if through(r.ty) {
-            wrappers += 1;
+            groups.push(r.inner);
+            // One inside another: its items go together apart from the
+            // outer one's (matching.warnings).
+            if r.depth > 0 {
+                ctx.warn_at_child(
+                    &r.inner,
+                    "doenet-w0240",
+                    |_| "A `<match>` is inside another `<match>`. The premises and response in the inner one go together, apart from the outer one's.".into(),
+                    &[],
+                );
+            }
             continue;
         }
         let group = r.within.filter(|_| r.depth > 0);
-        let _ = wrappers;
         if r.ty == ComponentType::Premise {
             let matches = r
                 .record
@@ -283,22 +293,30 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
 
     // A `<match>`'s response: its first; any other is a distractor.
+    // One with more than one is a warning at that `<match>`
+    // (matching.warnings).
     let mut group_response: Vec<(usize, usize)> = Vec::new();
-    let mut extra = false;
+    let mut extra: Vec<usize> = Vec::new();
     for (k, r) in responses.iter().enumerate() {
         if let Some(g) = r.group {
             if group_response.iter().any(|&(gg, _)| gg == g) {
-                extra = true;
+                if !extra.contains(&g) {
+                    extra.push(g);
+                }
             } else {
                 group_response.push((g, k));
             }
         }
     }
-    if extra {
-        ctx.warn(
-            "doenet-w0231",
-            "A `<match>` has more than one `<response>`: those after the first are distractors.",
-        );
+    for g in extra {
+        if let Some(inner) = groups.get(g - 1) {
+            ctx.warn_at_child(
+                inner,
+                "doenet-w0231",
+                |_| "A `<match>` has more than one `<response>`; only the first is the match for its premises, and the rest are distractors.".into(),
+                &[],
+            );
+        }
     }
     // Each premise's correct responses, as a mask.
     let mut correct: Vec<u64> = Vec::with_capacity(n);

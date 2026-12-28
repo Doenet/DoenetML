@@ -237,13 +237,6 @@ expect:
         - { level: error, marks: <fractionInput copyWithState="$fr.denominator"/> }
         - { level: error, marks: <mathInput extend="$fr.value"/> }
         - { level: error, marks: <mathInput extend="$m"/> }
-expectedFailures:
-    cells:
-        ref: "#4912"
-        reason: "a math input made from a fraction input's value is no error"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "<mathInput extend=\"$fr.value\"/>"'
 ```
 
 ## Open items

@@ -2681,6 +2681,24 @@ impl Outlining<'_> {
                 });
             }
         }
+        // So is a prop named (`$fr.value`): an input made from the value it
+        // would hold is no input of it (REFERENCES-2.2, #4912).
+        if self.ar.refs[p.index()].prop.is_some()
+            && let Typed::Is(crate::components::PropType::Is(rt)) =
+                self.rd().ref_type(&self.ar, t, p)
+        {
+            let referent = self.rd().dast.macro_written(m);
+            if matches!(
+                crate::components::types::extend_as(rt, component_type, &referent),
+                ExtendAs::InputFromValue
+            ) {
+                return Err(Error::InputFromValue {
+                    referent,
+                    referent_type: rt.tag().into(),
+                    component_type: component_type.tag().into(),
+                });
+            }
+        }
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
         Ok(Some(p))
     }

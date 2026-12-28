@@ -219,6 +219,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "<cardSort> of more than {MAX_CARDS} cards"
         )));
     }
+    // A `<pile>` with nothing in it adds nothing to the key: a warning at
+    // it (cardSort.warnings).
+    for (i, r) in reached.iter().enumerate() {
+        let empty = r.ty == ComponentType::Pile
+            && reached.get(i + 1).is_none_or(|next| next.depth <= r.depth);
+        if empty {
+            ctx.warn_at_child(
+                &r.inner,
+                "doenet-w0245",
+                |_| {
+                    "A `<pile>` has no `<card>`s in it, so it adds nothing to the answer key."
+                        .into()
+                },
+                &[],
+            );
+        }
+    }
     if n == 0 {
         ctx.warn("doenet-w0243", "A `<cardSort>` has no `<card>`.");
     } else if cards

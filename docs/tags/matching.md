@@ -228,14 +228,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "<match><premise>a</premise><response>1</response><response>2</response></match>", code: doenet-w0231 }
         - { level: warning, marks: "<match><premise>p2</premise><response>r2</response></match>", code: doenet-w0240 }
-expectedFailures:
-    cells:
-        ref: "#4909"
-        reason: "the warning is at the matching, and a match in a match has none"
-        fails:
-            - 'after the load: no warning at "<match><premise>a</premise><response>1</response><response>2</response></match>"'
-            - 'after the load: no warning at "<match><premise>p2</premise><response>r2</response></match>"'
-            - 'after the load: unexpected warning doenet-w0231 at "<matching><label>a</label>'
 ```
 
 ## Open items

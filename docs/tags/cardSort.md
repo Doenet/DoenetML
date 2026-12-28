@@ -231,12 +231,6 @@ doenetML: |
 expect:
     diagnostics:
         - { level: warning, marks: "<pile></pile>", code: doenet-w0245 }
-expectedFailures:
-    cells:
-        ref: "#4909"
-        reason: "no warning for an empty pile"
-        fails:
-            - 'after the load: no warning at "<pile></pile>"'
 ```
 
 ## Open items
