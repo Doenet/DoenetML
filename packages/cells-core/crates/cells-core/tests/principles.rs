@@ -2329,8 +2329,11 @@ fn a_tally_s_item_outside_its_categories_is_an_info() {
         let found = doc.diagnostics().iter().any(|d| d.code == "doenet-i0050");
         assert_eq!(found, outside, "{items}: {:?}", doc.diagnostics());
     }
+    // A number with no value is NaN, which equals nothing, a category NaN
+    // included, so it is outside them (#4342).
     let doc = load(r#"<tally categories="NaN 1"><number>x</number><number>1</number></tally>"#);
-    assert!(doc.unwrap().diagnostics().is_empty());
+    let codes: Vec<_> = doc.unwrap().diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-i0050"]);
     // As a text, a number is its value's, not what is written.
     let doc = load(r#"<tally type="text" categories="0.5"><number>1/2</number></tally>"#).unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
