@@ -483,17 +483,14 @@ expectedFailures:
             - 'after step 2 (reload): r shows'
     cells:
         ref: "#4592, #4480, #4957"
-        reason: "a point from an entry is shown as (1, ＿), with no info, and the info of the point from the math is at the reference"
+        reason: "a point from an entry of a list has no info"
         fails:
             - 'after the load: no info at "<point extend=\"$l[1]\"/>"'
             - 'after the load: no info at "<point extend=\"$l2[1]\"/>"'
-            - 'after the load: no info at "<point extend=\"$m\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$l[1]\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$l2[1]\"/>"'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$m\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$l[1]\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$l2[1]\"/>"'
-            - 'after step 2 (reload): no info at "<point extend=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -6499,13 +6496,6 @@ principle: LISTS-2.4
 doenetML: |
     <setup><math name="m">x</math><group name="g"><text>a</text><point extend="$m"/></group></setup><p name="p"><text extend="$g"/></p>
 expect: { showsOf: [{ name: p, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<text extend="$g"/>' }, { level: info, marks: '<point extend="$m"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#4957"
-        reason: "the info is at the reference, not at the point that is missing"
-        fails:
-            - 'after the load: no info at "<point extend=\"$m\"/>"'
-            - 'after the load: unexpected info doenet-i0053 at "$m"'
 ```
 
 ```yaml case
@@ -6544,13 +6534,6 @@ expectedFailures:
         reason: "the flat document shows a missing point as (0, 0)"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#4957"
-        reason: "the info is at the reference, not at the tag that is missing"
-        fails:
-            - 'after the load: no info at "<point extend=\"$m\"/>"'
-            - 'after the load: no info at "<point copy=\"$m\"/>"'
-            - 'after the load: unexpected info doenet-i0053 at "$m"'
 ```
 
 ```yaml case
@@ -6659,11 +6642,6 @@ expectedFailures:
         reason: "the flat document shows the missing <number> as NaN"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#5014"
-        reason: "no info at the number"
-        fails:
-            - 'after the load: no info at "<number extend=\"$ti\"/>"'
 ```
 
 ```yaml case
@@ -6679,11 +6657,6 @@ expectedFailures:
         reason: "the flat document shows a missing point as (0, 0)"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#4592, #4480"
-        reason: "the missing point is shown as (NaN, ＿), and there is no info"
-        fails:
-            - 'after the load: no info at "<point extend=\"$ci\"/>"'
 ```
 
 ```yaml case
@@ -6727,14 +6700,6 @@ expectedFailures:
             - 'after step 1 (typeMath): p shows'
             - 'after step 2 (typeMath): p shows'
             - 'after step 3 (reload): p shows'
-    cells:
-        ref: "#4957"
-        reason: "the info is at the reference, not at the tag that is missing"
-        fails:
-            - 'after the load: no info at "<point extend=\"$m\"/>"'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$m\"/>"'
-            - 'after step 2 (typeMath): no info at "<point extend=\"$m\"/>"'
-            - 'after step 3 (reload): no info at "<point extend=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -7272,13 +7237,10 @@ expectedFailures:
             - 'after step 2 (reload): p5 shows'
     cells:
         ref: "#4957"
-        reason: "the infos are at the references, not at the points that are missing"
+        reason: "a point from a conditional has no info: which case is shown is decided as the document runs"
         fails:
-            - 'after the load: no info at "<point extend=\"$g\"/>"'
             - 'after the load: no info at "<point extend=\"$cc\"/>"'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$cc\"/>"'
-            - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$cc\"/>"'
 ```
 
@@ -7447,13 +7409,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after step 1 (choose): p shows'
             - 'after step 2 (reload): p shows'
-    cells:
-        ref: "#4592, #4480"
-        reason: "the missing point is shown as (NaN, ＿), and there is no info"
-        fails:
-            - 'after the load: no info at "<point extend=\"$ci\"/>"'
-            - 'after step 1 (choose): no info at "<point extend=\"$ci\"/>"'
-            - 'after step 2 (reload): no info at "<point extend=\"$ci\"/>"'
 ```
 
 ```yaml case
@@ -7587,13 +7542,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after step 1 (typeText): p shows'
             - 'after step 2 (reload): p shows'
-    cells:
-        ref: "#5014"
-        reason: "no info at the number"
-        fails:
-            - 'after the load: no info at "<number extend=\"$ti\"/>"'
-            - 'after step 1 (typeText): no info at "<number extend=\"$ti\"/>"'
-            - 'after step 2 (reload): no info at "<number extend=\"$ti\"/>"'
 ```
 
 ```yaml case

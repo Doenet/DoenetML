@@ -5786,22 +5786,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#4957"
-        reason: "the info is at the reference, not at the tag that is missing"
+        reason: "a point copied with state from a conditional follows the case shown, with no info"
         fails:
-            - 'after the load: no info at "<point copyWithState=\"$m\"/>"'
             - 'after the load: no info at "<point copyWithState=\"$cc\"/>"'
-            - 'after the load: unexpected info doenet-i0053 at "$m"'
-            - 'after step 1 (typeMath): no info at "<point copyWithState=\"$m\"/>"'
             - 'after step 1 (typeMath): no info at "<point copyWithState=\"$cc\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0053 at "$m"'
-            - 'after step 2 (setBoolean): no info at "<point copyWithState=\"$m\"/>"'
+            - 'after step 2 (setBoolean): p shows "＿|( 3, 4 )", expected "＿|＿"'
             - 'after step 2 (setBoolean): no info at "<point copyWithState=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): unexpected info doenet-i0053 at "$m"'
-            - 'after step 3 (reload): no info at "<point copyWithState=\"$m\"/>"'
+            - 'after step 3 (reload): p shows "＿|( 3, 4 )", expected "＿|＿"'
             - 'after step 3 (reload): no info at "<point copyWithState=\"$cc\"/>"'
-            - 'after step 3 (reload): unexpected info doenet-i0053 at "$m"'
-            - "after step 2 (setBoolean): p shows \"＿|( 3, 4 )\", expected \"＿|＿\""
-            - "after step 3 (reload): p shows \"＿|( 3, 4 )\", expected \"＿|＿\""
     js:
         ref: "#3235"
         reason: "a missing point's text is that of an empty point, (0, 0)"

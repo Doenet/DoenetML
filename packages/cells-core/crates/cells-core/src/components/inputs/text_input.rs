@@ -94,6 +94,11 @@ component! {
 /// `bindValueTo` names (a child wins); otherwise it is an
 /// essential cell holding the id of its `prefill` text (or of ""), as where
 /// what it names is in error.
+/// Whether a `ty` starts as its `prefill`, as text (#5014).
+pub(crate) fn starts_as_prefill(ty: ComponentType) -> bool {
+    ty == ComponentType::TextInput
+}
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     if matches!(attrs.children.value, ChildValue::Reference(p) if ctx.names_error(p)) {

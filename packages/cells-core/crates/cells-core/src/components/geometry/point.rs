@@ -726,24 +726,26 @@ pub(super) fn info_no_tuple(ctx: &mut PlanCtx<'_, '_>, component_type: Component
         return;
     };
     let tag = component_type.tag();
-    if crate::components::is_choice_input(source_type) {
-        if ctx.nothing_chosen(p) {
-            let message = format!(
-                "`{source}` holds no value now, so this `<{tag}>` is missing until it holds one."
-            );
-            let args = [
-                ("componentType", tag.to_string()),
-                ("source", source),
-                ("count", "0".to_string()),
-                ("holds", "none".to_string()),
-            ];
-            ctx.info_at_attribute(None, "doenet-i0061", &message, &args);
-        }
+    if crate::components::is_choice_input(source_type) && ctx.nothing_chosen(p) {
+        let message = format!(
+            "`{source}` holds no value now, so this `<{tag}>` is missing until it holds one."
+        );
+        let args = [
+            ("componentType", tag.to_string()),
+            ("source", source),
+            ("count", "0".to_string()),
+            ("holds", "none".to_string()),
+        ];
+        ctx.info_at_attribute(None, "doenet-i0061", &message, &args);
         return;
     }
     // Nothing is said of what may be a tuple once it is read: one in
     // brackets of any kind, or LaTeX.
-    let Some(text) = ctx.starts_as(p) else {
+    let starts = match crate::components::is_choice_input(source_type) {
+        true => ctx.chosen_at_load(p),
+        false => ctx.starts_as(p),
+    };
+    let Some(text) = starts else {
         return;
     };
     let brackets = |c| matches!(c, '(' | '[' | '{' | '⟨' | '\\' | ',');

@@ -6596,8 +6596,13 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn extended_value(&self) -> Option<(RefId, String, ComponentType)> {
         let p = self.elem().extend?;
         let (rd, plan) = (&self.p.rd, &self.p.ar.refs[p.index()]);
+        // A math read as its expression, as one a point follows is
+        // (`expr`), is its value too.
         let own = plan.entries.is_empty()
-            && (plan.prop).is_none_or(|rp| rp.of.default_sel() == Some(rp.sel));
+            && (plan.prop).is_none_or(|rp| {
+                rp.of.default_sel() == Some(rp.sel)
+                    || crate::components::values::math::reads_its_value(rp.of, rp.sel)
+            });
         let (t, e) = rd.static_target(&self.p.ar, self.t, p).filter(|_| own)?;
         let (d, node) = (rd.dast, plan.node);
         (node != NodeId::NONE && d.is_macro(node)).then(|| {
@@ -6621,15 +6626,50 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The text of the math that `p` names starts as, where it is written
     /// in the element there and nothing else gives it: empty for none.
     pub(crate) fn starts_as(&self, p: RefId) -> Option<String> {
+        self.starts_as_within(p, 8)
+    }
+
+    /// [`Self::starts_as`], through at most `hops` maths written as one
+    /// reference to another (`<math name="m">$mi</math>`), each of which
+    /// starts as what it names does (#4957).
+    fn starts_as_within(&self, p: RefId, hops: u8) -> Option<String> {
         let node = self.node_of_its_own(p)?;
         let d = self.p.rd.dast;
         let blank = d.attr_peek(node, "prefill").is_none()
             && d.attr_peek(node, "prefillLatex").is_none()
             && d.children(node).is_empty();
-        match blank {
-            true => Some(String::new()),
-            false => self.text_written_at(p),
+        if blank {
+            return Some(String::new());
         }
+        if let Some(text) = self.text_written_at(p) {
+            return Some(text);
+        }
+        let mut inside = d
+            .children(node)
+            .iter()
+            .filter(|&&n| !(d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty()));
+        let (Some(&lone), None) = (inside.next(), inside.next()) else {
+            return None;
+        };
+        let names_a_math = self
+            .p
+            .rd
+            .static_target(&self.p.ar, self.t, p)
+            .is_some_and(|(t, e)| {
+                crate::components::values::math::is_math(
+                    self.p.rd.referent_row(t, e).component_type,
+                )
+            });
+        if hops == 0 || !names_a_math || !d.is_macro(lone) {
+            return None;
+        }
+        let q = (0..self.p.ar.refs.len())
+            .map(RefId::from_index)
+            .find(|q| self.p.ar.refs[q.index()].node == lone)?;
+        let r = &self.p.ar.refs[q.index()];
+        let whole =
+            r.entries.is_empty() && r.prop.is_none_or(|rp| rp.of.default_sel() == Some(rp.sel));
+        whole.then(|| self.starts_as_within(q, hops - 1)).flatten()
     }
 
     /// Whether the choice input `p` names, and no property of it, starts
@@ -6652,6 +6692,59 @@ impl<'a> PlanCtx<'_, 'a> {
         ["preselectChoice", "prefill"]
             .iter()
             .all(|name| d.attr_peek(node, name).is_none())
+    }
+
+    /// The text of the choice the choice input `p` names, and no property
+    /// of it, starts with chosen, where what is written decides it: the
+    /// one `preselectChoice` gives, written as text or as one element of
+    /// text alone (`<choice><math>x</math></choice>`), with no choice
+    /// written by reference, nothing shuffled and nothing preselected
+    /// otherwise (#4480).
+    pub(crate) fn chosen_at_load(&self, p: RefId) -> Option<String> {
+        let whole = self.p.names_a_component(p);
+        let node = self.node_of_its_own(p).filter(|_| whole)?;
+        let d = self.p.rd.dast;
+        if ["shuffleOrder", "prefill"]
+            .iter()
+            .any(|name| d.attr_peek(node, name).is_some())
+        {
+            return None;
+        }
+        let at: usize = self
+            .p
+            .rd
+            .attr_text(d.attr_peek(node, "preselectChoice")?)?
+            .trim()
+            .parse()
+            .ok()?;
+        let blank = |n: NodeId| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty();
+        let mut choices = Vec::new();
+        for &n in d.children(node) {
+            match d.kind(n) {
+                NodeKind::Element if d.str(n) == "choice" => {
+                    if d.attr_peek(n, "preSelect").is_some() {
+                        return None;
+                    }
+                    choices.push(n);
+                }
+                NodeKind::Element if d.str(n) == "label" || d.str(n) == "shortDescription" => {}
+                _ if blank(n) => {}
+                _ => return None,
+            }
+        }
+        let choice = *choices.get(at.checked_sub(1)?)?;
+        let mut inside = d.children(choice).iter().copied().filter(|&n| !blank(n));
+        let (Some(lone), None) = (inside.next(), inside.next()) else {
+            return None;
+        };
+        let held = match d.kind(lone) {
+            NodeKind::Element if d.str(lone) == "math" => d.children(lone).to_vec(),
+            NodeKind::Text => vec![lone],
+            _ => return None,
+        };
+        (!held.is_empty())
+            .then(|| self.written_text(&held))
+            .flatten()
     }
 
     /// Whether `p` names an entry of a list by an index, one that is a math.

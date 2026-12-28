@@ -3550,7 +3550,9 @@ mod tests {
         // a new value of another dimension, is an error at load (#4120).
         // `child_hidden_as_written`, `kept_child_hidden_as_written`: a
         // hidden series or title of a chart is none (#4981).
-        const PLAN_CTX_METHODS: usize = 309;
+        // `chosen_at_load`: a point made from a choice input whose choice
+        // at the load is no tuple is missing, with an info (#4480).
+        const PLAN_CTX_METHODS: usize = 310;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

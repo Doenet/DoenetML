@@ -63,9 +63,11 @@ component! {
 /// elements are joined in the tick, each element built as a component of
 /// the text and read as it shows in text (ADR 0053, amended).
 /// Whether a `ty` extending a `referent` reads the referent's text as a
-/// number: a `<number>` of a `<text>` (REFERENCES-2.2).
+/// number: a `<number>` of a `<text>` or a `<textInput>` (REFERENCES-2.2,
+/// #5014).
 pub(crate) fn a_number_of_text(ty: ComponentType, referent: ComponentType) -> bool {
-    ty == ComponentType::Number && referent == ComponentType::Text
+    ty == ComponentType::Number
+        && matches!(referent, ComponentType::Text | ComponentType::TextInput)
 }
 
 /// Whether a `ty` extending a `referent` reads what the referent holds as

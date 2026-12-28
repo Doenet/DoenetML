@@ -1764,6 +1764,28 @@ impl Outlining<'_> {
             .then(|| kids.iter().map(|&c| d.str(c)).collect())
     }
 
+    /// The text element `re` of template `rt`, an input, starts as: its
+    /// `prefill`, written as text alone, else nothing; none where anything
+    /// else gives it (an extend, `bindValueTo`, a reference in it).
+    fn prefill_of(&self, rt: TemplateId, re: ElemId) -> Option<String> {
+        let el = &self.outlined(rt).elems[re.index()];
+        let d = self.rd().dast;
+        if el.extend.is_some()
+            || el.cloned
+            || el.node == NodeId::NONE
+            || d.attr_peek(el.node, "bindValueTo").is_some()
+        {
+            return None;
+        }
+        let Some(a) = d.attr_peek(el.node, "prefill") else {
+            return Some(String::new());
+        };
+        let kids = d.attr_children(a);
+        kids.iter()
+            .all(|&c| matches!(d.kind(c), NodeKind::Text))
+            .then(|| kids.iter().map(|&c| d.str(c)).collect())
+    }
+
     /// Whether element `g` of template `t` is a `<group>` that holds
     /// nothing: no element, no reference and no text but white space.
     fn empty_group(&self, t: TemplateId, g: ElemId) -> bool {
@@ -2431,7 +2453,11 @@ impl Outlining<'_> {
             if let Some((rt_t, re)) = at
                 && (of_latex
                     || crate::components::values::text::a_number_of_text(component_type, rt))
-                && let Some(text) = self.written_text_of(rt_t, re)
+                && let Some(text) =
+                    match crate::components::inputs::text_input::starts_as_prefill(rt) {
+                        true => self.prefill_of(rt_t, re),
+                        false => self.written_text_of(rt_t, re),
+                    }
                 && crate::program::is_missing(number(&text))
             {
                 let held = match text.trim() {
@@ -2531,7 +2557,9 @@ impl Outlining<'_> {
                             component_type.tag()
                         ),
                     };
-                    let node = self.ar.refs[p.index()].node;
+                    // Said at the element that is missing, not at the
+                    // reference it is made from (REFERENCES-1.1, #4957).
+                    let node = self.outlined(t).elems[e.index()].node;
                     self.ar.warn(node, "doenet-i0053", &message);
                     let r = self.ar.ref_mut(p);
                     r.steps = vec![Step::Nothing];

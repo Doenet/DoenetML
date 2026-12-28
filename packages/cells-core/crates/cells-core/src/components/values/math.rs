@@ -155,6 +155,17 @@ component! {
 }
 
 /// A math's props: its expression, with `post` applied, and its value.
+/// Whether `ty` is a `<math>`.
+pub(crate) fn is_math(ty: ComponentType) -> bool {
+    ty == ComponentType::Math
+}
+
+/// Whether reading prop `sel` of a `ty` reads its value: a math read as
+/// its expression, as one a point follows is (`expr`, #4957).
+pub(crate) fn reads_its_value(ty: ComponentType, sel: crate::components::decl::PropSel) -> bool {
+    is_math(ty) && ty.resolve_prop("expr") == Some(sel)
+}
+
 pub(crate) fn props_of(id: ExprId, post: Post) -> Vec<Source> {
     wiring_of(id, post).finish().0
 }
