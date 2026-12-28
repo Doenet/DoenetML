@@ -10,6 +10,7 @@
  * It has the load, the reads, the state, the host's calls, property
  * requests with `writable`, the verbs, credit and time (`setTime`).
  */
+import type { LoadRandomness, LoadRandomnessUsed } from "../index";
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
 import { savedStateMismatch } from "./bridge/savedState";
@@ -300,7 +301,7 @@ export class CellsDocument implements DoenetDocument {
     _now: number | undefined;
     /** The entropy the core's view keys its opaque html ids with: one per
      * document, so a reload keeps the ids the viewer holds. */
-    readonly _salt = Math.random();
+    _salt = Math.random();
     /** The load's own seed, apart from its variant's: what a sampler
      * without `variantDeterminesSeed` draws from, so a new load in the
      * same variant draws again (#3011). Fresh at each `load`, and kept by
@@ -343,8 +344,8 @@ export class CellsDocument implements DoenetDocument {
 
     // --- Changes --------------------------------------------------------
 
-    load(input: LoadInput): CallResult {
-        return this._loadFrom(input);
+    load(input: LoadInput & LoadRandomness): CallResult & LoadRandomnessUsed {
+        return this._loadFrom(input) as CallResult & LoadRandomnessUsed;
     }
 
     /**
@@ -354,7 +355,11 @@ export class CellsDocument implements DoenetDocument {
      * `DoenetDocument`; `input.source` still places what diagnostics point
      * at.
      */
-    _loadDast(dast: DastRoot, input: LoadInput, state?: string): CallResult {
+    _loadDast(
+        dast: DastRoot,
+        input: LoadInput & LoadRandomness,
+        state?: string,
+    ): CallResult {
         return this._loadFrom(input, dast, state);
     }
 
@@ -362,7 +367,7 @@ export class CellsDocument implements DoenetDocument {
      * core's own state (`save_state`) that the caller checked, when given
      * in place of `input.savedState`. */
     _loadFrom(
-        input: LoadInput,
+        input: LoadInput & LoadRandomness,
         parsed?: DastRoot,
         rawState?: string,
     ): CallResult {
@@ -380,7 +385,9 @@ export class CellsDocument implements DoenetDocument {
             this._parseText(),
         );
         this._variantIndex = input.variantIndex ?? DEFAULT_VARIANT;
-        this._loadSeed = newLoadSeed();
+        // The load's two random inputs (ADR 0120, A11): as given, or drawn.
+        this._loadSeed = input.seed ?? newLoadSeed();
+        if (input.anchorSalt !== undefined) this._salt = input.anchorSalt;
         // The source, parsed and normalized as the viewer does, with each
         // external reference the caller supplied expanded.
         if (!parsed && !this._parsers) {
@@ -430,6 +437,12 @@ export class CellsDocument implements DoenetDocument {
                 ...(result.diagnostics ?? []),
             ];
         }
+        // What it used, so a host can record them and replay the load
+        // (A11).
+        Object.assign(result, {
+            seed: this._loadSeed,
+            anchorSalt: this._salt,
+        });
         if (missing.length > 0) {
             result.unresolvedExternals = missing.map(
                 ({ uri, position }): ExternalReference => ({

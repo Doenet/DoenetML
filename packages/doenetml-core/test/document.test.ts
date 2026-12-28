@@ -1870,3 +1870,66 @@ function withoutSampleSeed(saved: { state: string }) {
     const { sampleSeed: _, ...state } = JSON.parse(saved.state);
     return { ...saved, state };
 }
+
+// ADR 0120, A11: the same release, load input and calls give the same
+// results.
+describe("a load replayed", () => {
+    const source = `<p name="s"><samplePrimeNumbers numSamples="5" to="10000"/></p>
+<p><sampleRandomNumbers numSamples="3"/></p>
+<choiceInput name="ci" shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
+<answer name="a"><mathInput name="mi"/><award><when>$mi = 2</when></award></answer>
+<graph><point name="P">(1,2)</point></graph>`;
+
+    function idOf(doc: DoenetDocument, path: string): number {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return r.component.component;
+    }
+
+    /** Load `input` into a new document, make the same calls, and give
+     * every result and what it then saves and shows. */
+    function run(input: Parameters<DoenetDocument["load"]>[0]) {
+        const doc = core.createDocument();
+        const loaded = doc.load(input);
+        const results: unknown[] = [loaded];
+        results.push(
+            doc.request([
+                { component: idOf(doc, "mi"), prop: "value", value: "2" },
+                { component: idOf(doc, "P"), prop: "x", value: 3 },
+            ]),
+        );
+        results.push(doc.submit(idOf(doc, "a")));
+        results.push(doc.saveState(), doc.getFlatDast());
+        doc.dispose();
+        return { loaded, results };
+    }
+
+    it("reports the seed and anchor salt a load drew, and gives the same results given them", () => {
+        const first = run({ source, variantIndex: 2 });
+        expect(typeof first.loaded.seed).toBe("number");
+        expect(typeof first.loaded.anchorSalt).toBe("number");
+        const replayed = run({
+            source,
+            variantIndex: 2,
+            seed: first.loaded.seed,
+            anchorSalt: first.loaded.anchorSalt,
+        });
+        expect(replayed.results).toEqual(first.results);
+    });
+
+    it("draws again on a load given no seed", () => {
+        const draws = (seed?: number) => {
+            const doc = core.createDocument();
+            doc.load({
+                source,
+                anchorSalt: 0.5,
+                ...(seed !== undefined ? { seed } : {}),
+            });
+            const tree = JSON.stringify(doc.getFlatDast());
+            doc.dispose();
+            return tree;
+        };
+        expect(draws(7)).toEqual(draws(7));
+        expect(draws()).not.toEqual(draws());
+    });
+});

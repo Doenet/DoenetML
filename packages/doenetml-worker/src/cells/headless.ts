@@ -151,6 +151,7 @@ async function createCore(
         references,
         styleOverrides,
         localeData,
+        seed,
     }: HeadlessCoreOptions,
     dataFormatVersion: string,
     newDocument: () => DoenetDocument,
@@ -220,6 +221,9 @@ async function createCore(
         variantIndex,
         ...(attempt ? { attempt } : {}),
         ...(localeData ? { locale: localeData } : {}),
+        // The load's seed, when the caller fixes it (ADR 0120, A11); the
+        // load draws one otherwise.
+        ...(seed !== undefined ? { seed } : {}),
         // The references `showReference` will be asked about, compiled with
         // the document and apart from it.
         references: (references ?? []).map(({ ref, at }) => ({
@@ -228,6 +232,8 @@ async function createCore(
         })),
     });
     if (!loaded.ok) throw failed(loaded);
+    // The seed and anchor salt the load used, for a copy of it (A11).
+    const drawn = { seed: loaded.seed, anchorSalt: loaded.anchorSalt };
     if (saved) {
         // The host's cap is this session's flag, as the JavaScript core
         // reads it, not the one the state was saved under.
@@ -294,6 +300,8 @@ async function createCore(
                 source: doenetML,
                 flags: { ...apiFlags, readOnly: false },
                 variantIndex: doc.variant.index,
+                // The same draws as the document it copies (A11).
+                ...drawn,
             });
             if (!loaded.ok) throw failed(loaded);
             const state = doc.saveState();

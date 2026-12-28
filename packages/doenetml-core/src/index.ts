@@ -89,6 +89,21 @@ export type {
     WritableProp,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
+/**
+ * A load's two random inputs (ADR 0120, A11): the seed a sampler without
+ * `variantDeterminesSeed` draws from (#3011), and the salt of the opaque
+ * anchors. A load given neither draws them, and its result reports the
+ * values it used, so the same release, load input and calls give the same
+ * results. Declared here until the Rust `LoadInput` takes them.
+ */
+export interface LoadRandomness {
+    seed?: number;
+    anchorSalt?: number;
+}
+
+/** The seed and anchor salt a load used (A11). */
+export type LoadRandomnessUsed = Required<LoadRandomness>;
+
 /** A path as the language server writes it: names, each with its indices. */
 export type FlatPath = FlatPathPart[];
 
@@ -116,8 +131,9 @@ export interface DoenetCore {
  * ticks, and returns everything it produced; every read changes nothing.
  */
 export interface DoenetDocument {
-    /** Load `input`; the result's diff is the whole flat DAST. */
-    load(input: LoadInput): CallResult;
+    /** Load `input`; the result's diff is the whole flat DAST, and it
+     * reports the seed and anchor salt the load used (A11). */
+    load(input: LoadInput & LoadRandomness): CallResult & LoadRandomnessUsed;
     /**
      * Ask for new values of public properties, in one tick. A property
      * not in its element's `writable` is refused, and so is a whole write
