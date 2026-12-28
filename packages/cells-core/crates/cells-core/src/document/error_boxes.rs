@@ -260,14 +260,22 @@ impl Document {
                 place = BoxPlace::After;
             }
         }
-        // A row, a cell or a column of a tabular draws no box among the
-        // table's rows and cells: after the tabular (`tabular.md`'s
-        // DIAGNOSTICS-1.2 and DIAGNOSTICS-2.8 cases).
-        if self
-            .component_type(c)
-            .table_part()
-            .is_some_and(|part| part != TablePart::Tabular)
-        {
+        // A row, a cell or a column of a tabular, or what is in one, draws
+        // no box among the table's rows and cells: after the tabular
+        // (`tabular.md`'s DIAGNOSTICS-1.2 and DIAGNOSTICS-2.8 cases, #5088).
+        let in_table = |k: CompIdx| {
+            (self.component_type(k).table_part()).is_some_and(|part| part != TablePart::Tabular)
+        };
+        let mut up = Some(c);
+        let mut table_part = false;
+        while let Some(k) = up {
+            if in_table(k) {
+                table_part = true;
+                break;
+            }
+            up = self.parent(k);
+        }
+        if table_part {
             let mut up = self.parent(c);
             while let Some(t) = up {
                 if self.component_type(t).table_part() == Some(TablePart::Tabular) {
@@ -277,6 +285,32 @@ impl Document {
                 }
                 up = self.parent(t);
             }
+        }
+        // A feedback is a box of its own, and a list of values draws its
+        // entries: neither shows a box inside it, so the box follows it,
+        // the outermost (DIAGNOSTICS-1.2, #5081, #5088). A feedback not
+        // shown now has its box at its place.
+        let mut up = self.parent(c);
+        while let Some(p) = up {
+            if self.written_tag(p) == Some("feedback") {
+                c = p;
+                let choice = self
+                    .prop_cells(p, "choice")
+                    .and_then(|v| v.first().copied());
+                let shown = choice.is_some_and(|cell| self.cells[cell.index()] != 0.0);
+                place = if shown && rendered[p.index()] {
+                    BoxPlace::After
+                } else {
+                    BoxPlace::Before
+                };
+            } else if rendered[p.index()]
+                && (self.component_type(p).list_entry().is_some()
+                    || self.component_type(p).plays(Role::ItemList))
+            {
+                c = p;
+                place = BoxPlace::After;
+            }
+            up = self.parent(p);
         }
         let mut up = self.parent(c);
         while let Some(g) = up {

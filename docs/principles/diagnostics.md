@@ -639,12 +639,6 @@ expect:
     shows: "a ⟦⟧ c"
     diagnostics:
         - { level: error, marks: $typo, code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#5081"
-        reason: "no box for an error in a feedback that isn't shown"
-        fails:
-            - 'after the load: shows'
 ```
 
 ### DIAGNOSTICS-1.3: a component a reader would meet with no name is reported at load
@@ -4067,12 +4061,6 @@ expect:
     shows: "＿ + 1, ＿ + 2 ⟦⟧ c"
     diagnostics:
         - { level: error, marks: $typo, code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#5088"
-        reason: "the box is after each item, inside the list"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -4094,13 +4082,6 @@ steps:
           shows: "1 ＿ ⟦⟧ 2 ＿ ⟦⟧ c"
           diagnostics:
               - { level: error, marks: $typo, code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#5088"
-        reason: "each box is in the paragraph, in the place of the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -4116,13 +4097,6 @@ expect:
 steps:
     - { do: typeMath, name: mi, value: x, expect: { diagnostics: *e } }
     - { do: submit, name: a, expect: { shows: "[answer] good ＿ ⟦⟧ 1", diagnostics: *e } }
-expectedFailures:
-    cells:
-        ref: "#5081, #5088"
-        reason: "no box while the feedback isn't shown, and once it is, the box is in the paragraph, in the place of the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after step 2 (submit): shows'
 ```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
