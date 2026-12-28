@@ -25,7 +25,7 @@ on 12-26; those lines are carried over.
 
 - **Cases:** 6,605 on each core. On cells 5,782 pass and 823 fail as marked; no unmarked failure and no
   unexpected pass. 9 drifts remain, the regressions listed in [known-tip-reds.md](known-tip-reds.md) since
-  12-26, all **UNOWNED**. The JavaScript core: 5,157 pass, 1,448 marked.
+  12-26, now owned by stream C1. The JavaScript core: 5,157 pass, 1,448 marked.
 - **Markers:** 823, from 411 on 12-26. Most of the rise comes from the cases main added (5,485 to 6,605),
   not from regressions. The largest cause is #3949 (diagnostics at compile stage only, ADR 0013), with
   121 markers, all accepted divergences. `node scripts/cells-markers.mjs` gives the table.
@@ -69,7 +69,7 @@ on 12-26; those lines are carried over.
   of bounds), and `load_json` (#3776) at `ir/math.rs` "a plan per reference". The same lines are on the
   tip. The `math_text` timeout (#4213) doesn't reproduce natively on the tip. Two clean weeks are needed.
 - **Reproducing:** the crash inputs are only in the run's artifacts, which a cloud session can't download.
-  Both panics are routed to the orchestrator.
+  Both panics are stream C4's; it says 6eb1fa03, on the tip but not in main, fixed the condition.rs one.
 
 ## 6. Not worse for students: pass
 
