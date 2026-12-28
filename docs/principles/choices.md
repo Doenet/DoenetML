@@ -7958,11 +7958,6 @@ expectedFailures:
         fails:
             - "after the load: the document has 100 variants"
             - 'after the load: unexpected info doenet-i0026 at "<selectFromSequence from='
-    cells:
-        ref: "#5060"
-        reason: "there are 100 variants, not 3"
-        fails:
-            - "after the load: the document has 100 variants"
 ```
 
 ```yaml case
