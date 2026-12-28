@@ -1,9 +1,0 @@
-{
-    "reference/callAction.mdx#d9af29b099": {
-        "ref": "#3013, #2983",
-        "reason": "addChildren is refused (the rectangle it adds is no tag: its attributes are unsupported), and a circle's styleNumber can't take the updateValue's change (doenet-w0223)",
-        "fails": [
-            "unexpected info doenet-w0223 at \"<updateValue \\n  name=\\\"changeColor\\\" \\n  target=\\\"$circ.styleNumber\\\" \\n  newValue=\\\"2\\\" \\n  disabled=\\\"$circ.styleNumber= 2\\\">\\n    <label>Change circle color</label>\\n</updateValue>\""
-        ]
-    }
-}

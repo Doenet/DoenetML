@@ -1,0 +1,9 @@
+# The wasm: LLVM inlines a function up to a cost of 25, where opt-level "s"
+# allows 50. It makes the shipped wasm smaller (8,887 to 8,644 kB, and 2,561
+# to 2,506 kB at brotli 11, on 68eda3a27) and slower: built natively, four of
+# the performance gate's cases took 3 to 5% more instructions with it. Room
+# for growth until the size work before 0.8, which can take it out again.
+# Only wasm32, so the native builds and the gate's measurements stay as they
+# were. RUSTFLAGS in the environment replaces it.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "llvm-args=-inline-threshold=25"]

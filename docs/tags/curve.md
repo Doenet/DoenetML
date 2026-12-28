@@ -82,11 +82,11 @@ expectedFailures:
             - "after the load: renders c: extent"
             - "after the load: renders c: passesThrough"
     cells:
-        ref: "#2999"
-        reason: "the curve is drawn over the function's whole domain, not kept to the range written"
+        ref: "#4778"
+        reason: "the curve is drawn over the range written, past the function's domain"
         fails:
-            - "after the load: renders d: extent"
-            - "after the load: renders d: passesThrough"
+            - "after the load: renders c: extent"
+            - "after the load: renders c: passesThrough"
 ```
 
 ## Control points

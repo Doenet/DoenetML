@@ -96,7 +96,7 @@ none of their 38 tests.
      only what is written: it is refused on its element (`cells-banned`,
      `layout::literal_layout`, in the unread check). No reference names
      them either: `$sbs.width1` or `$c.halign` names no prop
-     (`cells-unknown-prop`, the missing value), so an input bound to one
+     (`doenet-e0106`, the missing value), so an input bound to one
      writes nothing.
    - A size in absolute units (`100px`, or a number with no unit) is read
      as relative, with the current core's warnings (`doenet-w0018` for
@@ -258,3 +258,13 @@ item, and of none the blank; a set is a set of any count.
 
 Tested by the component spec "a list in brackets is its items written
 there" and by the LISTS-2.9 principle cases.
+
+## Amendment: a vector's coordinates in angle brackets
+
+A `<vector>` with `displayWithAngleBrackets` is `⟨1, 2⟩` wherever math
+reads it (#3428), and the setting may follow an input. Unless a plan has it
+off for good, a reference to its displacement is one value made in the tick
+(`LeafShape::Live`, `Bracketed::Angled`): `SymKind::LiveList` over the
+count, the coordinates and, last, the flag. It is written back entry by
+entry as the tuple is, never to the flag. A vector whose setting nothing
+writes or names holds it as a constant and is read as before.

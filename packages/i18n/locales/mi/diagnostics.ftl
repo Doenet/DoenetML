@@ -439,6 +439,10 @@ reference-no-referent = Kāore i kitea he mea e tohua ana e te tohutoro: `{ $ref
 
 reference-multiple-referents = He maha ngā mea i kitea e tohua ana e te tohutoro: `{ $reference }`
 
+reference-names-nothing = Kāore i kitea he mea e tohua ana e te tohutoro: `{ $reference }`
+
+reference-names-several = He maha ngā mea i kitea e tohua ana e te tohutoro: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = He muhu te hōputu o te huanga { $attribute } o `<{ $componentType }>`.

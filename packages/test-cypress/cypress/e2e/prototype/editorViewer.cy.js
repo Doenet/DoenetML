@@ -235,6 +235,63 @@ describe("Prototype EditorViewer Tests", { tags: ["@group3"] }, function () {
         cy.get(".diagnostics-response-tabs-panels").should("not.exist");
     });
 
+    it("shows the cells core's error with its line, and clears it once fixed and updated", () => {
+        // The editor's whole loop on the cells core: the preview of the
+        // source, the core's diagnostic in the errors tab, at its line, and,
+        // once the source is fixed and the preview updated, neither.
+        cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_showEditor").click();
+        cy.wait(100);
+        cy.get("#testRunner_toggleControls").click();
+
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `<p name="p">Hi</p>\n<p name="q">$nope</p>`,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#p").should("have.text", "Hi");
+        cy.get("#q [data-doenet-error]").should(
+            "contain.text",
+            "unknown reference '$nope'",
+        );
+        cy.get("[data-test='footer-tab-errors']").should(
+            "have.attr",
+            "aria-label",
+            "Errors: 1",
+        );
+
+        cy.get("[data-test='footer-tab-errors']").click();
+        cy.get("[data-test='Error 0'] .diagnostic-entry-location").should(
+            "have.text",
+            "Line #2",
+        );
+        cy.get("[data-test='Error 0'] .diagnostic-entry-message").should(
+            "contain.text",
+            "names nothing",
+        );
+
+        cy.log("Fix the reference in the editor, then update the preview");
+        cy.get(".cm-activeLine").type("{ctrl}f");
+        cy.get("input[name='search']").type("$nope");
+        cy.get("input[name='replace']").type("$p");
+        cy.get("button[name='replaceAll']").click();
+        cy.get(".cm-content").should("contain.text", '<p name="q">$p</p>');
+        cy.get("[data-test='Viewer Update Button']").click();
+
+        cy.get("#q").should("have.text", "Hi");
+        cy.get("#q [data-doenet-error]").should("not.exist");
+        cy.get("[data-test='footer-tab-errors']").should(
+            "have.attr",
+            "aria-label",
+            "Errors: 0",
+        );
+    });
+
     knownFailure(
         "CORE-REQUESTS row 81",
         'the cells core gives no diagnostic for <sequence length="n"/>',

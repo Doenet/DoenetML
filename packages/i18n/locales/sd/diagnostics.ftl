@@ -465,6 +465,10 @@ reference-no-referent = حوالي لاءِ ڪو مرجع نه مليو: `{ $ref
 
 reference-multiple-referents = حوالي لاءِ هڪ کان وڌيڪ مرجع مليا: `{ $reference }`
 
+reference-names-nothing = حوالي لاءِ ڪو مرجع نه مليو: `{ $reference }`
+
+reference-names-several = حوالي لاءِ هڪ کان وڌيڪ مرجع مليا: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` جي { $attribute } خاصيت جي صورت نامعتبر آهي۔

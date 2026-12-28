@@ -531,6 +531,10 @@ reference-no-referent = Ij kavnum čujottâs ulmen: `{ $reference }`
 
 reference-multiple-referents = Kavnujii maaŋgâ čujottâs ulme: `{ $reference }`
 
+reference-names-nothing = Ij kavnum čujottâs ulmen: `{ $reference }`
+
+reference-names-several = Kavnujii maaŋgâ čujottâs ulme: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Kelbottes hämi attribuutân { $attribute } taan alne: `<{ $componentType }>`.

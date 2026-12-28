@@ -629,27 +629,12 @@ expect:
     shows: "1, 2"
     references:
         - { ref: "$r[2].ind", value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3814"
-        reason: "the index is a number, and an integer extend of it is e0065: error boxes"
-        fails:
-            - "after the load: shows"
-            - "after the load: $r[2].ind is"
-            - 'after the load: unexpected error doenet-e0065 at "<integer extend=\"$i\"'
 ```
 
 ```yaml case
 name: the index is an integer, and an extend of the value is the value
 doenetML: <repeatForSequence from="5" to="6" valueName="v" indexName="i"><p><number extend="$v"/> <integer extend="$i"/> <number>$v$i</number></p></repeatForSequence>
 expect: { shows: "5 1 5 6 2 12" }
-expectedFailures:
-    cells:
-        ref: "#3814"
-        reason: '<integer extend="$i"/> is an error (e0065, a number is not an integer): an error box in each iteration'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<integer extend=\"$i\"/>"'
 ```
 
 ```yaml case
@@ -907,12 +892,6 @@ expectedFailures:
         reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it"
         fails:
             - 'after step 1 (click): Error: "Ps[2].P" does not resolve'
-    cells:
-        ref: "#3817"
-        reason: "a click of the point doesn't count for $Ps[2]: 1 0 0"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case
@@ -935,11 +914,6 @@ expectedFailures:
     js:
         ref: "#3876"
         reason: "with a label the repeat is built as components, and a click of the point doesn't count for $Ps[2]: 1 0"
-        fails:
-            - "after step 1 (click): shows"
-    cells:
-        ref: "#3817"
-        reason: "a click of the point doesn't count for $Ps[2]: 1 0"
         fails:
             - "after step 1 (click): shows"
 ```
@@ -1524,14 +1498,6 @@ expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning at the binding to a generated value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding from outside the repeat to a generated value: the refuse analysis can't tell an iteration (`$r[2]`) from one past the end (`$r[3]`), so it warns at neither; the input snaps back silently"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'

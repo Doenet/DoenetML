@@ -173,3 +173,51 @@ fn a_math_input_reading_a_math_in_error_stays_an_input() {
         assert_eq!(doc.component_type(c), ComponentType::MathInput, "{name}");
     }
 }
+
+/// So is any other boolean attribute, on each copy and each iteration.
+#[test]
+fn every_boolean_attribute_takes_a_condition() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput>
+           <mathInput name="a" prefill="3"><label>a</label></mathInput>
+           <graph name="g" displayXAxis="!$b" showNavigation="$a > 2" description="g">
+             <point name="P" draggable="!$b">(1,2)</point><point name="Q" extend="$P"/>
+             <repeat name="r" for="1 5" valueName="k"><circle name="c" center="($k,0)" draggable="$k > $a"/></repeat>
+           </graph>
+           <textInput name="ti" expanded="$b or $a = 3"><label>t</label></textInput>
+           <p name="p">$r[1].c.draggable $r[2].c.draggable</p>"#,
+    )
+    .unwrap();
+    let of = |d: &cells_core::Document| {
+        [
+            ("g", "displayXAxis"),
+            ("g", "showNavigation"),
+            ("P", "draggable"),
+            ("Q", "draggable"),
+            ("ti", "expanded"),
+        ]
+        .map(|(n, p)| v(d, n, p))
+    };
+    assert_eq!(of(&doc), [1.0, 1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(text(&doc, "p"), "false true");
+    move_point(&mut doc, "P", 4.0, 5.0);
+    assert_eq!(v(&doc, "P", "x"), 4.0);
+    set(&mut doc, "b", "value", 1.0);
+    type_into(&mut doc, "a", "0");
+    assert_eq!(of(&doc), [0.0, 0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(text(&doc, "p"), "true true");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// What is wrong with one is told at its element, which the author wrote.
+#[test]
+fn a_bad_condition_is_told_at_its_element() {
+    let doc = load(
+        r#"<number name="n">1</number><graph><point name="P" draggable="$n >">(1,2)</point></graph>"#,
+    )
+    .unwrap();
+    let bad = (doc.diagnostics().iter())
+        .find(|d| d.code == "cells-bad-math")
+        .unwrap();
+    assert!(bad.node.is_some_and(|n| n.index() < 12), "{bad:?}");
+}

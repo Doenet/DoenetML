@@ -421,6 +421,10 @@ composite-circular-dependency =
 reference-no-referent = Cha row nhee erbee feddynit son y reference: `{ $reference }`
 reference-multiple-referents = Va ymmodee nheeghyn feddynit son y reference: `{ $reference }`
 
+reference-names-nothing = Cha row nhee erbee feddynit son y reference: `{ $reference }`
+
+reference-names-several = Va ymmodee nheeghyn feddynit son y reference: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format neu-chair son yn attribute { $attribute } jeh `<{ $componentType }>`.

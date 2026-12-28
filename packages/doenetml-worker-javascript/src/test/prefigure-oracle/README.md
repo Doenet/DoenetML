@@ -47,7 +47,8 @@ The cells side reads `packages/cells-core/pkg/cells_wasm_bg.wasm`, and
   only"): the cores number them by component index, which the cells view
   does not share for what it leaves out (a hidden point).
 - A document's graphs (those not inside a graph) and charts are compared in
-  document order, with `hasAuthorAnnotations`. The cells side calls
+  document order, with `hasAuthorAnnotations`. A hidden one is left out on
+  the JS side, as the cells view leaves it out: it renders nothing. The cells side calls
   `graphToPrefigure`, which sends a chart to `chartToPrefigure`.
 - Warnings are those with a PreFigure code (`PREFIGURE_CODES`), compared by
   code and arguments. Positions are not compared: the flat DAST carries a

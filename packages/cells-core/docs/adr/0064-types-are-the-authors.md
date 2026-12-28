@@ -65,6 +65,13 @@ is `Math`, it has a math's props, and a reference, a renderer and a
 diagnostic see a math. `ComponentType::Tuple`, and a `<math>` settled as
 a `<point>`, go away.
 
+Amended 2026-12-25 (#3480): entry cells are for a tuple whose text names
+something, `($a, 2)`, which writes to what it names and so keeps its size.
+One that names nothing, `(1,2)`, is a value and takes any value given to
+it. It is held as one expression, and its entry ports are read from that
+(`SymKind::Entry`, then `SymKind::EntryNumber` where the entry is written
+as a number), so they follow a value of another shape.
+
 ### 2. Values with entries are one shape, read alike
 
 A **value with entries** is a point, a vector, coords, a math holding a
@@ -237,7 +244,8 @@ its own, one per principle code, so the switch is a rename
    `<integer>`, a number list's entry and `<number extend>` of a text or a
    `<textInput>` read it as the number it writes, as math reads text (VALUES-2.8:
    `1/2` is 0.5, `pi` is π, `1e3` no literal), and a text that
-   is no number as the missing value (REFERENCES-2.2), in the tick
+   is no number as NaN, a blank one as the missing value (VALUES-1.1,
+   VALUES-2.8; a list's entry too since 2026-12-26), in the tick
    (`SymKind::TextAsNumber`, `Engine::number_of_text`), so a text that
    changes is read again. Still refused: a text inside math text
    (`<number>$t + 1</number>`) and a math made from a text, which need a

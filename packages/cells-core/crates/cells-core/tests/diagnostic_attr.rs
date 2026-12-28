@@ -77,7 +77,7 @@ fn a_bad_value_marks_its_attribute() {
 fn a_bound_or_setting_from_an_input_has_an_info_and_keeps_its_default() {
     assert_eq!(
         marked(r#"<mathInput name="n" prefill="-3"/><graph xMin="$n"/>"#),
-        at("cells-bound-default", "xMin")
+        at("cells-setting-default", "xMin")
     );
     assert_eq!(
         marked(r#"<textInput name="t" prefill="dense"/><graph grid="$t"/>"#),
@@ -128,7 +128,7 @@ fn an_unused_placing_attribute_is_a_coded_warning_at_it() {
 fn a_number_setting_that_is_no_number_is_an_error_at_it() {
     assert_eq!(
         marked(r#"<number displayDigits="bad">1.23456</number>"#),
-        at("cells-bad-number", "displayDigits")
+        at("doenet-i0051", "displayDigits")
     );
     assert_eq!(
         marked(r#"<number displayDigits="2+1">1.23456</number>"#),

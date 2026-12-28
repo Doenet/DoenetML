@@ -9,9 +9,25 @@ use crate::program::ValueType;
 use crate::sym::Display;
 
 use super::inputs::{selected_places, shown_items};
-use super::kinds::{LIST_LIKE, TRANSPARENT, is};
+use super::kinds::{TRANSPARENT, is, shows_items};
 use super::read::{BLANK, Reader, children_of_type, hidden_by_hide, is_tag, prop_cell, string};
 use crate::document::Child;
+
+/// The types math notation shows by the LaTeX their own element draws
+/// outside a graph.
+const DRAWN_AS_LATEX: [&str; 11] = [
+    "vector",
+    "line",
+    "bestFitLine",
+    "equilibriumLine",
+    "angle",
+    "matrix",
+    "atom",
+    "ion",
+    "ionicCompound",
+    "electronConfiguration",
+    "odeSystem",
+];
 
 /// The key a prop's infinite number is sent under: JSON has no
 /// `Infinity`, so the view sends `{"$nonFinite": "-Infinity"}`, and the
@@ -86,81 +102,6 @@ pub(crate) fn number_latex(v: f64) -> String {
     }
 }
 
-/// How a number shows as text, as the bridge's `formatNumber` with no
-/// `displayDecimals`: an integer as itself, else ten significant digits.
-pub(crate) fn format_number(v: f64) -> String {
-    if v.is_nan() {
-        return "NaN".into();
-    }
-    if v.fract() == 0.0 || v.is_infinite() {
-        return js_number(v);
-    }
-    let rounded: f64 = format!("{v:.9e}").parse().unwrap_or(v);
-    js_number(rounded)
-}
-
-/// How a number shows as text, as the bridge's `formatNumber`: with
-/// `decimals` digits after the point when the author gave a whole number
-/// of them (`toFixed`), else as [`format_number`].
-pub(crate) fn format_number_decimals(v: f64, decimals: Option<String>) -> String {
-    if v.is_nan() {
-        return "NaN".into();
-    }
-    if let Some(d) = decimals {
-        // `Number(d)`: the blank is 0.
-        let t = d.trim();
-        let d: f64 = if t.is_empty() {
-            0.0
-        } else {
-            t.parse().unwrap_or(f64::NAN)
-        };
-        if d.fract() == 0.0 && (0.0..=100.0).contains(&d) {
-            // `toFixed` writes as `String` does from 1e21 on.
-            if v.abs() >= 1e21 || v.is_infinite() {
-                return js_number(v);
-            }
-            return to_fixed(v, d as usize);
-        }
-    }
-    format_number(v)
-}
-
-/// `v.toFixed(d)` for a finite `v` below 1e21: `d` digits after the
-/// point, a tie rounded away from zero (Rust's own formatting rounds it to
-/// even: `2.5` is "2" to Rust, "3" to JavaScript). `(-0.001).toFixed(2)`
-/// is "-0.00", but `(-0).toFixed(2)` is "0.00".
-fn to_fixed(v: f64, d: usize) -> String {
-    let sign = if v < 0.0 { "-" } else { "" };
-    // Exact digits well past the `d`th: a value that is no tie differs
-    // from one by an ulp, which shows within them.
-    let long = format!("{:.*}", d + 25, v.abs());
-    let cut = long.len() - 25;
-    let rest = &long[cut..];
-    let tie = rest.starts_with('5') && rest[1..].bytes().all(|b| b == b'0');
-    if !tie {
-        return format!("{sign}{:.*}", d, v.abs());
-    }
-    // Round the kept digits up by one in the last place.
-    let mut digits: Vec<u8> = long[..cut].trim_end_matches('.').bytes().collect();
-    let mut i = digits.len();
-    loop {
-        if i == 0 {
-            digits.insert(0, b'1');
-            break;
-        }
-        i -= 1;
-        match digits[i] {
-            b'.' => continue,
-            b'9' => digits[i] = b'0',
-            b => {
-                digits[i] = b + 1;
-                break;
-            }
-        }
-    }
-    format!("{sign}{}", String::from_utf8(digits).unwrap_or_default())
-}
-
 /// The types whose value is a number, written by their number-display
 /// settings (the bridge's `NUMBER_TYPES`).
 const NUMBER_TYPES: &[&str] = &[
@@ -223,11 +164,7 @@ impl Reader<'_> {
             && let Some(cell) = prop_cell(self.doc, c, "value")
             && let Some(&h) = self.doc.sym.exact.get(&cell)
         {
-            return self
-                .doc
-                .math
-                .engine
-                .display_latex(crate::sym::Handle::new(h), &display);
+            return self.doc.math.engine.display_latex(h.typed(), &display);
         }
         let expr = prop_cell(self.doc, c, "expr");
         if let Some(cell) = expr
@@ -240,8 +177,13 @@ impl Reader<'_> {
         // otherwise (an empty cell's math) is blank.
         // A symbolic number (a coordinate that is no number, #3441) is its
         // math, not a blank.
+        // One lowered to a number (its `expr` no math cell) is `NaN` where
+        // what it computes has no value, a blank only where that is missing
+        // (VALUES-2.3).
         let blank_nan = value.is_nan() && crate::program::symbolic_handle(value).is_none();
-        if missing || (blank_nan && expr.is_some() && !self.numeric_input_value(c)) {
+        let holds_math =
+            expr.is_some_and(|e| self.doc.value_types.get(e.index()) == Some(&ValueType::Math));
+        if missing || (blank_nan && holds_math && !self.numeric_input_value(c)) {
             return BLANK.into();
         }
         // A math lowered to numbers shows its text as written (#3471).
@@ -357,7 +299,8 @@ impl Reader<'_> {
                     number_latex(f64::NAN)
                 };
             }
-            let shown = prop_cell(doc, c, "value").map_or(value, |cell| self.shown_value(cell));
+            let shown =
+                prop_cell(doc, c, "value").map_or(value, |cell| doc.shown_value_of(c, cell));
             if doc.number_shown_math(c, shown).is_some() {
                 return self.number_shown_latex(shown, &display);
             }
@@ -398,6 +341,21 @@ impl Reader<'_> {
         if tag == "point" {
             return super::graph::point_latex(self, c);
         }
+        // So do a vector (its displacement), a line (its equation), an
+        // angle, a matrix and a chemical symbol: the LaTeX each is drawn
+        // by outside a graph, wherever it stands.
+        if DRAWN_AS_LATEX.contains(&tag)
+            && let Some(props) =
+                super::elements::contract(doc.component_type(c)).and_then(|contract| contract.props)
+        {
+            let in_graph = std::mem::replace(&mut self.in_graph, false);
+            let mut drawn = props(self, c);
+            self.in_graph = in_graph;
+            return match drawn.remove("latex") {
+                Some(serde_json::Value::String(latex)) => latex,
+                _ => String::new(),
+            };
+        }
         // A text goes into the LaTeX raw, as if its characters were
         // written there, nothing escaped (VALUES-2.7, #4048).
         if matches!(tag, "pluralize" | "intComma" | "text" | "textInput") {
@@ -423,7 +381,7 @@ impl Reader<'_> {
         }
         let is_list = match doc.attr_through(c, "asList") {
             Some(a) => !a.trim().eq_ignore_ascii_case("false"),
-            None => is(doc.component_type(c), LIST_LIKE),
+            None => shows_items(doc.component_type(c)),
         };
         self.children_latex(c, if is_list { ", " } else { " " })
     }
@@ -467,8 +425,9 @@ impl Reader<'_> {
             .live_len()
             .and_then(|pi| doc.comp_cells(c).get(pi).copied())
             .map_or(usize::MAX, |cell| self.cell(cell).max(0.0) as usize);
-        let pieces: Vec<String> = doc
-            .children(c)
+        let children = super::tree::components_in_order(self, c, doc.children(c).collect());
+        let pieces: Vec<String> = children
+            .into_iter()
             .take(live)
             .map(|child| match child {
                 Child::Text(t) => t.trim().to_string(),
@@ -532,7 +491,7 @@ impl Reader<'_> {
         // A choice input written there is its selected choices, as the
         // current core writes one (`embeddedChildContent`), or a blank
         // when none is (CORE-REQUESTS row 162): not its choices.
-        if doc.component_type(k).tag() == "choiceInput" && doc.components.referent(k).is_none() {
+        if doc.component_type(k).tag() == "choiceInput" && embedded_input(doc, k) {
             let choices = children_of_type(doc, k, "choice");
             let shown = shown_items(doc, k, |cell| self.cell(cell)).unwrap_or(choices);
             let chosen: Vec<String> = selected_places(self, k, shown.len())
@@ -548,9 +507,7 @@ impl Reader<'_> {
             };
         }
         let latex = self.value_latex(k);
-        let embedded = matches!(doc.component_type(k).tag(), "mathInput" | "textInput")
-            && doc.components.referent(k).is_none();
-        if embedded && (latex.trim().is_empty() || latex == BLANK) {
+        if embedded_input(doc, k) && (latex.trim().is_empty() || latex == BLANK) {
             return MATH_BLANK_LATEX.into();
         }
         latex
@@ -563,7 +520,7 @@ impl Reader<'_> {
     /// none when no row holds an input to draw. One with no rows (an
     /// `<me>`) is its children's.
     pub(crate) fn md_template(&mut self, c: CompIdx) -> Option<(String, Vec<u32>)> {
-        let rows = md_rows(self.doc, c);
+        let rows = md_rows(self, c);
         if rows.is_empty() {
             return self.children_template(c);
         }
@@ -592,7 +549,7 @@ impl Reader<'_> {
     /// LaTeX of an `<m>`, `<md>` and the like: its rows, each tagged or
     /// not, or its children (the bridge's `mdLatex`).
     pub(crate) fn md_latex(&mut self, c: CompIdx) -> String {
-        let rows = md_rows(self.doc, c);
+        let rows = md_rows(self, c);
         if rows.is_empty() {
             return self.children_latex(c, " ");
         }
@@ -618,34 +575,51 @@ pub(crate) fn is_display_math(doc: &Document, c: CompIdx) -> bool {
         .any(|t| is_tag(doc, c, t))
 }
 
-/// An input written inside math notation, not a reference to one: the
-/// current core draws a math input, text input or choice input there over
-/// a slot of the expression (`embeddedInputComponentIndices`).
+/// An input written inside math notation, not a reference to one (`$mi`):
+/// the current core draws a math input, text input or choice input there
+/// over a slot of the expression (`embeddedInputComponentIndices`). One in
+/// a copied or extended container is as its original was written.
 pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
     matches!(
         doc.component_type(k).tag(),
         "mathInput" | "textInput" | "choiceInput"
-    ) && doc.components.referent(k).is_none()
+    ) && std::iter::successors(Some(k), |&at| doc.referent(at))
+        .take(64)
+        .find_map(|at| doc.written_tag(at))
+        // One the core made (an answer's) was not written as a reference.
+        .is_none_or(|tag| !tag.is_empty())
 }
 
-/// An `<md>`'s rows: its `<mrow>`s, and those of what stands as its
-/// children (a repeat's), in order, as the current core's rows are (#156).
-fn md_rows(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
-    fn under(doc: &Document, c: CompIdx, out: &mut Vec<CompIdx>) {
+/// Whether `k` stands as its children (a repeat, a group) and shows them:
+/// it isn't hidden, nor a case not chosen.
+pub(crate) fn stands_as_shown(r: &mut Reader<'_>, k: CompIdx) -> bool {
+    let ty = r.doc.component_type(k);
+    is(ty, TRANSPARENT)
+        && !(ty.tag() == "case" && r.num(k, "active") != 1.0)
+        && !hidden_by_hide(r, k)
+}
+
+/// An `<md>`'s rows as shown: its `<mrow>`s, and those of what stands as
+/// its children (a repeat's, the case shown of a conditional), in order, as
+/// the current core's rows are (#156), without a hidden one's.
+pub(crate) fn md_rows(r: &mut Reader<'_>, c: CompIdx) -> Vec<CompIdx> {
+    fn under(r: &mut Reader<'_>, c: CompIdx, out: &mut Vec<CompIdx>) {
+        let doc = r.doc;
         for child in doc.children(c) {
             let Child::Component(k) = child else {
                 continue;
             };
-            let ty = doc.component_type(k);
-            if ty.tag() == "mrow" {
-                out.push(k);
-            } else if is(ty, TRANSPARENT) {
-                under(doc, k, out);
+            if doc.component_type(k).tag() == "mrow" {
+                if !hidden_by_hide(r, k) {
+                    out.push(k);
+                }
+            } else if stands_as_shown(r, k) {
+                under(r, k, out);
             }
         }
     }
     let mut rows = Vec::new();
-    under(doc, c, &mut rows);
+    under(r, c, &mut rows);
     rows
 }
 
@@ -668,18 +642,5 @@ mod tests {
         ] {
             assert_eq!(js_number(v), s, "{v}");
         }
-        assert_eq!(format_number(2.0 / 3.0), "0.6666666667");
-        let fixed = |v, d: &str| format_number_decimals(v, Some(d.to_string()));
-        assert_eq!(fixed(7.0, "1"), "7.0");
-        assert_eq!(fixed(2.0 / 3.0, "3"), "0.667");
-        assert_eq!(fixed(-0.0, "2"), "0.00");
-        assert_eq!(fixed(1e21, "2"), "1e+21");
-        assert_eq!(fixed(2.5, ""), "3");
-        assert_eq!(fixed(-2.5, "0"), "-3");
-        assert_eq!(fixed(9.95, "1"), "9.9", "9.95 is a little below the tie");
-        assert_eq!(fixed(0.125, "2"), "0.13");
-        assert_eq!(fixed(99.5, "0"), "100");
-        assert_eq!(fixed(-0.001, "2"), "-0.00");
-        assert_eq!(fixed(2.0 / 3.0, "x"), "0.6666666667");
     }
 }

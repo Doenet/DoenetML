@@ -46,6 +46,31 @@ fn a_read_only_document_refuses_a_submission_and_a_drag() {
     assert_eq!(doc.cells[x.index()], before);
 }
 
+/// A disabled section or hint is still the reader's to open and close, in a
+/// load that computes its `disabled` and in the viewer's alike; an input in
+/// it takes nothing (INHERITANCE-1.4).
+#[test]
+fn a_disabled_section_still_opens() {
+    for load in [load, load_unpruned] {
+        let mut doc = load(
+            r#"<section name="s" disabled collapsible><title>S</title><booleanInput name="bi"/></section>
+            <hint name="h" disabled><p>Content</p></hint>"#,
+        )
+        .unwrap();
+        for (name, prop) in [("s", "openState"), ("h", "open")] {
+            let c = doc.resolve_path(name).unwrap();
+            assert!(!doc.comp_disabled(c), "{name}");
+            let to = 1.0 - doc.value(name, prop).unwrap();
+            let r = req(&doc, name, prop, to);
+            let t = doc.request_from(c, &[r]);
+            assert!(t.dropped.is_empty(), "{name}");
+            assert_eq!(doc.value(name, prop), Some(to), "{name}");
+        }
+        let bi = doc.resolve_path("bi").unwrap();
+        assert!(doc.comp_disabled(bi));
+    }
+}
+
 /// An `<updateValue>` pressed in a read-only document changes nothing, and
 /// does not blame its target for it (`doenet-w0223`).
 #[test]
@@ -85,7 +110,9 @@ fn a_read_only_document_still_turns_pages_and_opens_divisions() {
     )
     .unwrap();
     let h = doc.resolve_path("h").unwrap();
-    assert!(doc.comp_disabled(h));
+    assert_eq!(doc.value("h", "disabled"), Some(1.0));
+    // A disabled container is still the reader's to open (INHERITANCE-1.4).
+    assert!(!doc.comp_disabled(h));
     doc.set_read_only(true);
     let pgn = doc.resolve_path("pgn").unwrap();
     let pc = doc.resolve_path("pc").unwrap();

@@ -469,6 +469,10 @@ reference-no-referent = هیچ ئامانجێک بۆ ئاماژەی `{ $referenc
 
 reference-multiple-referents = چەند ئامانجێک بۆ ئاماژەی `{ $reference }` دۆزرایەوە
 
+reference-names-nothing = هیچ ئامانجێک بۆ ئاماژەی `{ $reference }` نەدۆزرایەوە
+
+reference-names-several = چەند ئامانجێک بۆ ئاماژەی `{ $reference }` دۆزرایەوە
+
 ## Children that do not match
 
 children-invalid-attribute-format = فۆرمی نادروست بۆ تایبەتمەندی { $attribute } ی `<{ $componentType }>`.

@@ -1,4 +1,8 @@
-import { DEFAULT_LOCALE, englishResources } from "./catalogs";
+import {
+    DEFAULT_LOCALE,
+    EN_CATALOG_SOURCE,
+    englishResources,
+} from "./catalogs";
 import { CHROME_NAMESPACES } from "./namespaces";
 import { negotiateLocales, normalizeLocaleTag } from "./negotiate";
 import {
@@ -14,10 +18,14 @@ import { createTranslator, type Translator } from "./translator";
  *
  * English under its own tag, unlike the worker's translator: the chrome
  * negotiates the requested locale against these keys, so `en` has to be a
- * candidate and not only the built-in end of the fallback chain.
+ * candidate and not only the built-in end of the fallback chain. Its source
+ * is the built-in English itself, every namespace (ids are unique across
+ * them), so `createTranslator` sees the chain already holds it and parses
+ * it once: a chrome-only copy beside it held a second 0.6 MB string and a
+ * second parsed catalog in every viewer on a page.
  */
 const BUNDLED_CHROME_CATALOGS: Record<string, string> = {
-    [DEFAULT_LOCALE]: englishResources(CHROME_NAMESPACES),
+    [DEFAULT_LOCALE]: EN_CATALOG_SOURCE,
 };
 
 type PseudoLocale = typeof PSEUDO_LOCALE | typeof PSEUDO_RTL_LOCALE;
@@ -40,7 +48,9 @@ const pseudoChromeCatalogs: Partial<Record<PseudoLocale, string>> = {};
  */
 function getPseudoChromeCatalog(locale: PseudoLocale): string {
     return (pseudoChromeCatalogs[locale] ??= pseudoLocalize(
-        BUNDLED_CHROME_CATALOGS[DEFAULT_LOCALE],
+        // The chrome's own messages only, so the pseudo-locale accents what
+        // the chrome draws and nothing else.
+        englishResources(CHROME_NAMESPACES),
         locale === PSEUDO_RTL_LOCALE
             ? { brackets: PSEUDO_RTL_BRACKETS }
             : undefined,

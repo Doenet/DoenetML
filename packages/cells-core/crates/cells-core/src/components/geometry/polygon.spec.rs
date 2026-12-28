@@ -140,7 +140,7 @@ spec! {
 
     case "past 32 vertices the center is not supported, and says so" {
         doenet r#"<graph><polygon name="p" vertices="(1,0) (2,0) (3,0) (4,0) (5,0) (6,0) (7,0) (8,0) (9,0) (10,0) (11,0) (12,0) (13,0) (14,0) (15,0) (16,0) (17,0) (18,0) (19,0) (20,0) (21,0) (22,0) (23,0) (24,0) (25,0) (26,0) (27,0) (28,0) (29,0) (30,0) (31,0) (32,0) (33,0)"/></graph>"#;
-        diagnostics["cells-polygon-center-unsupported"]
+        diagnostics["cells-limit-reached"]
         expect { "p.numVertices" = 33, "p.x33" = 33 }
     }
 
@@ -148,6 +148,34 @@ spec! {
         doenet r#"<graph><polygon name="p" rigid vertices="(0,0) (2,0) (0,2)"/></graph>"#;
         request { "p.vertex1" = (1, 1), "p.vertex2" = (3, 1), "p.vertex3" = (1, 3) }
         expect { "p.vertices" = [1, 1, 3, 1, 1, 3] }
+    }
+
+    // INTERACTION-1.4, #4142.
+    case "a rigid polygon with vertices on a grid turns only to where they all land on it" {
+        doenet r#"<graph>
+                    <point name="b">(2,0)<constrainToGrid/></point><point name="c">(1,3)<constrainToGrid/></point>
+                    <polygon name="p" rigid vertices="(0,0) $b $c"/>
+                  </graph>"#;
+        request { "p.vertex1" = (0.4, -0.28) }
+        dropped(1)
+        expect { "p.vertices" = [0, 0, 2, 0, 1, 3] }
+        request { "p.vertex1" = (1.81, -0.16) }
+        expect { "p.vertices" = [2, 0, 2, 2, -1, 1], "b.coords" = (2, 2) }
+    }
+
+    case "with a vertex held in place, one that may not translate stays" {
+        doenet r#"<graph>
+                    <point name="b" fixed>(2,0)</point>
+                    <polygon name="p" rigid allowTranslation="false" vertices="(0,0) $b (1,3)"/>
+                    <polygon name="q" preserveSimilarity rotateAround="vertex" rotationVertex="1" vertices="(0,0) (2,0) (1,3)"/>
+                  </graph>"#;
+        request { "p.vertex1" = (2, 2) }
+        dropped(1)
+        expect { "p.vertices" = [0, 0, 2, 0, 1, 3] }
+        // The vertex it scales about scales, and turns, nothing.
+        request { "q.vertex1" = (2, 2) }
+        dropped(1)
+        expect { "q.vertices" = [0, 0, 2, 0, 1, 3] }
     }
 
     case "a rigid polygon has at most 31 vertices" {

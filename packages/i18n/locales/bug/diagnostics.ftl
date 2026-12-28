@@ -503,6 +503,10 @@ reference-no-referent = De'gaga acuan iya riruntu'é untu' referensi: `{ $refere
 
 reference-multiple-referents = Riruntu' maéga acuan untu' referensi: `{ $reference }`
 
+reference-names-nothing = De'gaga acuan iya riruntu'é untu' referensi: `{ $reference }`
+
+reference-names-several = Riruntu' maéga acuan untu' referensi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } ri `<{ $componentType }>` de' nasah.

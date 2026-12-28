@@ -62,6 +62,17 @@ there and every seed. Once fixed, keep the minimized input in
 `fuzz/regressions/<target>/` under a name that says what it was, so it
 stays fixed.
 
+## What it changes
+
+The inputs of `load_json` and `load_and_tick` that are DAST JSON are trees,
+and three changes in four are made to the tree (`testing::mutate`): an
+element put in a `<repeat>`, a `<select>` or another that makes its children
+again, a part of one document put in another, a tag, a text or attributes
+changed. libFuzzer's own changes, of bytes, keep the shape of the document
+they start from: `<repeat for="1 2" valueName="v"><answer>$v</answer></repeat>`
+panicked for weeks while the fuzzer ran each night, since no seed has an
+`<answer>` in a repeat and no change of bytes puts one there.
+
 ## Seeds
 
 `fuzz/seeds/` holds every golden document, `sir.doenet` and a small
@@ -69,3 +80,21 @@ document of each `cells-docgen` shape, in each target's format, and
 hand-written math text. Regenerate the document seeds with
 `scripts/fuzz-seeds.sh` (it needs the parser built) after a change to the
 golden set or the generator.
+
+`scripts/fuzz-corpus.mjs fuzz/corpus` adds every example of the docs and the
+document of every spec case, about 7,000, to each target's corpus (it needs
+the parser built). They aren't committed: the nightly job makes them, from
+the docs and the specs as they are that night.
+
+## Changes over time
+
+`tests/live_walk.rs` walks documents whose counts and cases follow inputs
+through typed values, saves and reloads, and checks after each act that they
+show what a document written with those values shows. It is a test, not a fuzz
+target, run by hand with a seed and a time limit, and by the nightly job for
+five minutes:
+
+```sh
+WALK_SEED=7 WALK_SECONDS=60 cargo test -p cells-core \
+    --features testing --test live_walk -- --ignored --nocapture
+```

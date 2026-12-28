@@ -481,6 +481,10 @@ reference-no-referent = Gjin doel fûn foar de ferwizing: `{ $reference }`
 
 reference-multiple-referents = Mear as ien doel fûn foar de ferwizing: `{ $reference }`
 
+reference-names-nothing = Gjin doel fûn foar de ferwizing: `{ $reference }`
+
+reference-names-several = Mear as ien doel fûn foar de ferwizing: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Unjildich formaat foar it attribút { $attribute } fan `<{ $componentType }>`.

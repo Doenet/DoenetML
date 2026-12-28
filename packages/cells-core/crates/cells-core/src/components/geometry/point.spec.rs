@@ -74,12 +74,33 @@ spec! {
         expect { "A.coords" = (1.2, 2.3, 3.4) }
     }
 
+    // ADR 0139, amended: a sum of a coordinate that is a symbol is math, as
+    // the current core's, through whatever passes the coordinate on; one of
+    // numbers stays a number.
+    case "arithmetic on a coordinate that is a symbol makes math" {
+        doenet r#"<number name="n">2</number>
+                  <graph><point name="P">(a,2)</point><point name="E" extend="$P"/><point name="G">(a,2)<constrainToGrid/></point>
+                  <point name="Q">($P.x+1,$P.y+1)</point><point name="R">($Q.x*2,1)</point>
+                  <point name="S">($E.x+1,$G.x+1)</point><point name="N">($P.y+$n,1)</point>
+                  <lineSegment name="s" endpoints="(a,1) (b,2)"/><point name="M">($s.midpoint.x+1,0)</point>
+                  <circle name="c" center="($P.x-1,0)"/></graph>
+                  <repeat for="1 2" valueName="v"><graph><point name="A">(a+$v,1)</point><point>($A.x+1,1)</point></graph></repeat>
+                  <text name="t">$Q $R $S $M $c.center</text><number name="k">$P.x+1</number>"#;
+        expect {
+            "t.value" = "(a + 1, 3) (2 (a + 1), 1) (a + 1, a + 1) (1 + (a + b)/2, 0) (a - 1, 0)",
+            "N.x" = 4, "k.value" = f64::NAN,
+        }
+    }
+
     case "a constraint's attributes read back" {
         doenet r#"<graph><point>(1,2)<constrainToGrid name="g" dx="2" zOffset="0.5"/></point>
                   <point>(1,2)<constrainToGraph name="b" buffer="0.1"/></point>
-                  <point>(1,2)<constrainTo name="t" relativeToGraphScales><line/></constrainTo></point></graph>"#;
+                  <point>(1,2)<constrainTo name="t" relativeToGraphScales><line/></constrainTo></point>
+                  <point>(1,2)<constrainToInterior name="i" relativeToGraphScales><circle/></constrainToInterior></point>
+                  <point name="P">(1,2)<constrainToInterior name="j"><circle/></constrainToInterior></point></graph>"#;
         expect { "g.dx" = 2, "g.dy" = 1, "g.dz" = 1, "g.xOffset" = 0, "g.zOffset" = 0.5,
-                 "b.buffer" = 0.1, "t.relativeToGraphScales" = 1 }
+                 "b.buffer" = 0.1, "t.relativeToGraphScales" = 1,
+                 "i.relativeToGraphScales" = 1, "j.relativeToGraphScales" = 0 }
     }
 
     // #4241: the point written whole, as an input bound to it writes it,
@@ -121,10 +142,10 @@ spec! {
         expect { "P.x" = -2, "P.y" = 7 }
     }
 
-    // #3380: a repeat of objects written in the constraint, its count
-    // written: each iteration's object a target. One whose count follows a
-    // value is an error at the constraint, the point made without it: no
-    // object may be left out unseen.
+    // #3380: a repeat of objects written in the constraint: each
+    // iteration's object a target, as many as the count has now. One of
+    // more objects than a constraint reads is an error: none may be left
+    // out unseen.
     case "constrained to the lines of a repeat" {
         doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="2" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>"#;
         expect { "P.y" = 2 }
@@ -132,11 +153,23 @@ spec! {
         expect { "P.y" = 1 }
     }
 
-    case "a repeat in a constraint whose count follows a value is refused" {
+    case "a repeat in a constraint whose count follows a value" {
         doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>
-                  <mathInput name="n" prefill="2"/>"#;
-        diagnostics["cells-unsupported"]
+                  <mathInput name="n" prefill="0"/>"#;
         expect { "P.y" = 2.9 }
+        request { "n.value" = 2 }
+        expect { "P.y" = 2 }
+        request { "n.value" = 20 }
+        expect { "P.y" = 3 }
+        request { "P.x" = 1, "P.y" = 17.8 }
+        expect { "P.y" = 18 }
+        request { "n.value" = 5 }
+        expect { "P.y" = 5 }
+    }
+
+    case "refused: a repeat of more objects than a constraint reads" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="60" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>"#;
+        diagnostics["cells-unsupported"]
     }
 
     // A coordinate that is a math list's entry is the number that entry
@@ -416,8 +449,20 @@ spec! {
         expect { "P.coords" = (1, -1) }
         // A y off the graph changes nothing: the function decides it.
         request { "P.y" = 7 }
-        dropped(1)
         expect { "P.coords" = (1, -1) }
+    }
+
+    // point.constraints: the nearest point of the graph, where the function
+    // has no value over the point; and where it is asked to be, near no
+    // point of it.
+    case "over no point of a function's graph, a point goes to the nearest" {
+        doenet r#"<graph><function name="k" domain="[1,3]">x^2-2</function><function name="g">$$k(x)+1</function><function name="n">sqrt(-1-x^2)</function>
+          <point name="Q" x="5" y="8"><constrainTo>$g</constrainTo></point><point name="R" x="5" y="4"><constrainTo>$n</constrainTo></point></graph>"#;
+        expect { "Q.coords" = (3, 8), "R.coords" = (5, 4) }
+        request { "Q.coords" = (2, 8) }
+        expect { "Q.coords" = (2, 3) }
+        request { "Q.coords" = (6, 8) }
+        expect { "Q.coords" = (3, 8) }
     }
 
     case "a curve that is a function's graph is ridden as the function's" {
@@ -463,6 +508,19 @@ spec! {
                   <point name="P" x="1" y="5"><constrainTo>$c</constrainTo></point></graph>"#;
         request { "P.x" = 5 }
         expect { "P.coords" = (2, 4) }
+    }
+
+    // #4449: a pair a figure's prop holds is a vector in a point's
+    // arithmetic, and a drag writes the coordinates that may change.
+    case "a circle's center and a line's point in a point's arithmetic" {
+        doenet r#"<graph><circle name="c" center="(3,4)" fixLocation/><line name="l" through="(3,4) (0,0)"/><point name="Q">(5,6)</point>
+                    <point name="M">($c.center+$Q)/2</point><point name="N">$l.points[1]+(1,1)</point><point name="R">2$c.center</point>
+                    <polygon name="g" vertices="(1,2) (3,4) (5,7)"/><point name="S">($g.vertices[2]+$g.vertices[3])/2</point></graph>"#;
+        expect { "M.coords" = (4, 5), "N.coords" = (4, 5), "R.coords" = (6, 8), "S.coords" = (4, 5.5) }
+        request { "M.x" = 5, "M.y" = 6 }
+        expect { "M.coords" = (5, 6), "Q.coords" = (7, 8), "c.center" = (3, 4) }
+        request { "N.x" = 6, "N.y" = 7 }
+        expect { "N.coords" = (6, 7), "l.point1" = (5, 6) }
     }
 
     case "refused: constrained to a parametric curve" {
@@ -640,6 +698,23 @@ spec! {
                  "E.coords" = (4, 5), "F.coords" = (4, 5, 7), "G.z" = 3, "H.displacement" = (4, 5), "I.coords" = (4, 5, 7) }
         request { "E.x" = 9 }
         expect { "E.coords" = (9, 5), "F.coords" = (9, 5, 7) }
+    }
+
+    case "an input that starts with an array gives a blank coordinate, with an info (#3371)" {
+        doenet r#"<mathInput name="mi" prefill="[5,6]"><label>mi</label></mathInput><point name="P">$mi</point><text name="t">$P</text>"#;
+        diagnostics["doenet-i0053"]
+        expect { "t.value" = "＿" }
+    }
+
+    // A coordinate that is no real number is its math (#3373), and a point
+    // worked out from maths keeps their symbols (#4400, #4070).
+    case "a complex coordinate, and symbols in arithmetic over points, keep their math" {
+        doenet r#"<point name="C">(sqrt(-1), 1)</point><point name="D" x="sqrt(-4)" y="2"/>
+                  <math name="m">⟨1,2⟩</math><math name="n">(a,2)</math>
+                  <point name="E">$m + (1,1)</point><vector name="F">2$n</vector>
+                  <graph><polygon name="g" vertices="$m $n+(1,b)"/></graph>
+                  <text name="t">$C $D $E $F $g.vertices $E.x</text>"#;
+        expect { "E.x" = 2, "E.y" = 3, "t.value" = "(i, 1) (2 i, 2) (2, 3) (2 a, 4) (1, 2), (a + 1, b + 2) 2" }
     }
 
     case "refused: a list in xs whose count follows a value" {

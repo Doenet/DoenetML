@@ -114,7 +114,7 @@ fn a_typed_number_keeps_its_inverses() {
         ("abs($m)", 5.0),
     ] {
         let mut doc = load(&format!(
-            r#"<mathInput name="m" prefill="3"/><number name="k">4</number>
+            r#"<mathInput name="m" prefill="3"/><number name="k" fixed>4</number>
             <graph><point name="P">({written},2)</point></graph><mathInput name="mi" bindValueTo="$P.x"/>"#
         ))
         .unwrap();
@@ -171,4 +171,25 @@ fn a_text_holds_a_symbolic_coordinate() {
     )
     .unwrap();
     assert_eq!(text(&doc, "t"), "x is a|a|a, 2");
+}
+
+/// So does one of a list's entry, a vector or a circle's center; a
+/// `<number>` of one is no number. A text input over the text writes the
+/// coordinate, a symbol included.
+#[test]
+fn a_text_of_a_part_shows_its_math_and_writes_it() {
+    let doc = load(
+        r#"<setup><point name="P">(a,2)</point><number name="k">$P.x</number><point name="Q" displayDigits="2">(1.2345,1E-17)</point><list name="l">$P.x 3</list><vector name="v">(c,1.23456)</vector><circle name="c" center="(d,3)" radius="1.23456"/></setup><p name="t"><text>$k</text>|<text>$Q.x $Q.y</text>|<text>$l</text>|<text>$l[1]</text>|<text>$v.x $v.y</text>|<text>$c.center.x $c.radius</text></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "t"), "NaN|1.2 E - 17|a, 3|a|c 1.23|d 1.23");
+    let mut doc = load(
+        r#"<graph><point name="P">(1,2)</point></graph><text name="t">$P.x</text><textInput name="ti" bindValueTo="$t"/><p name="p">$t|$P</p>"#,
+    )
+    .unwrap();
+    for (typed, shown) in [("5", "5|(5, 2)"), ("b", "b|(b, 2)"), ("7", "7|(7, 2)")] {
+        let id = doc.typed_text(typed);
+        assert!(set(&mut doc, "ti", "value", id).dropped.is_empty());
+        assert_eq!(text(&doc, "p"), shown);
+    }
 }

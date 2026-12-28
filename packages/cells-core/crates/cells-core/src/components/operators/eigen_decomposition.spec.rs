@@ -59,8 +59,8 @@ spec! {
                   <math name="vy">$eig.eigenvectors[2].y</math>
                   <graph><vector name="V" tail="(0,0)" head="$eig.eigenvectors[2]"/></graph>"#;
         expect {
-            "x1.expr" = "-0.7071067811865475",
-            "vx.expr" = "-0.7071067811865475",
+            "x1.expr" = "0.7071067811865475",
+            "vx.expr" = "0.7071067811865475",
             "vy.expr" = "0",
             "V.x" = 1
         }

@@ -272,16 +272,13 @@ $fi.iterates
             cy.get("#toRepeatItem").should("have.text", "1, 2, 3, 4");
         });
 
-        knownFailure(
-            "#3015",
-            "the cells core refuses a copy of a repeat",
-            "puts the comma where the whitespace between two items was",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        // once a known failure (#3015); passes on the cells core now
+        it("puts the comma where the whitespace between two items was", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
 <setup><sequence name="s" length="0" /><sequence name="s2" length="0" /></setup>
 <p name="spaced"><group asList><number>1</number> <number>2</number> <number>3</number></group></p>
 <p name="withEmpty"><group asList><number>1</number> <number>2</number> $s $s2 <number>3</number></group></p>
@@ -292,16 +289,15 @@ $fi.iterates
 </repeatForSequence>
 <p name="nestedRepeatItem">$a[1]</p>
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#spaced").should("have.text", "1, 2, 3");
-                cy.get("#withEmpty").should("have.text", "1, 2, 3");
-                cy.get("#nestedRepeatItem").should("have.text", "6, 8");
-            },
-        );
+            cy.get("#spaced").should("have.text", "1, 2, 3");
+            cy.get("#withEmpty").should("have.text", "1, 2, 3");
+            cy.get("#nestedRepeatItem").should("have.text", "6, 8");
+        });
         it("commas when extend array prop, test renderers", () => {
             // The original also read each element's text state variable;
             // the rendered text checked here is the same text.

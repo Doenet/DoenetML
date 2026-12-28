@@ -478,6 +478,10 @@ reference-no-referent = Ikụtke n̄kpọ oro reference emi ọdọhọde: `{ $r
 
 reference-multiple-referents = Ẹkụt ediwak n̄kpọ oro reference emi ọdọhọde: `{ $reference }`
 
+reference-names-nothing = Ikụtke n̄kpọ oro reference emi ọdọhọde: `{ $reference }`
+
+reference-names-several = Ẹkụt ediwak n̄kpọ oro reference emi ọdọhọde: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ndise attribute { $attribute } ke `<{ $componentType }>` idotke.

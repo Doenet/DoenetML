@@ -452,6 +452,10 @@ reference-no-referent = I no gat samting ol i painim we refrens i makim: `{ $ref
 
 reference-multiple-referents = Planti samting ol i painim we refrens i makim: `{ $reference }`
 
+reference-names-nothing = I no gat samting ol i painim we refrens i makim: `{ $reference }`
+
+reference-names-several = Planti samting ol i painim we refrens i makim: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fomat bilong atribiut { $attribute } bilong `<{ $componentType }>` i no stret.

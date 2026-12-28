@@ -254,21 +254,8 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         },
     };
 
-    // A choice input draws the answer's disabled state; the other inputs
-    // don't yet.
-    const drawsDisabled = new Set(["choice", "inlineChoice"]);
-    /** An `it`, or a known failure of `issue` for the kinds not yet drawn. */
-    const testOf = (kind, issue, reason) =>
-        drawsDisabled.has(kind)
-            ? it
-            : (title, fn) => knownFailure(issue, reason, title, fn);
-
     for (const [kind, { doenetML, enter, field }] of Object.entries(kinds)) {
-        testOf(
-            kind,
-            "#3305",
-            "an answer out of attempts doesn't disable its input and button",
-        )(`maximum number of attempts, ${kind}`, () => {
+        it(`maximum number of attempts, ${kind}`, () => {
             loadPrototype(`
   <text name="a">a</text>
   <p>${doenetML("free", "")}</p>
@@ -297,11 +284,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
             shows("#two button.check-work", "incorrect");
         });
 
-        testOf(
-            kind,
-            "#2991",
-            "an answer has no disableAfterCorrect on the cells core",
-        )(`disable after correct, ${kind}`, () => {
+        it(`disable after correct, ${kind}`, () => {
             loadPrototype(`
   <text name="a">a</text>
   <p>${doenetML("free", "")}</p>
@@ -360,12 +343,8 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#ans_button").should("be.disabled");
     });
 
-    knownFailure(
-        "#2991",
-        "an answer has no inline on the cells core",
-        "inline and block answers with choices",
-        () => {
-            loadPrototype(`
+    it("inline and block answers with choices", () => {
+        loadPrototype(`
       <text name="a">a</text>
       <answer inline name="answer1">
         <choiceInput shuffleOrder>
@@ -383,36 +362,35 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
       </answer>
   `);
 
-            cy.get("#a").should("have.text", "a"); // loaded
-            const inlineButton = "#answer1 button.check-work";
-            const blockButton = "#answer2 button.check-work";
+        cy.get("#a").should("have.text", "a"); // loaded
+        const inlineButton = "#answer1 button.check-work";
+        const blockButton = "#answer2 button.check-work";
 
-            cy.log("the inline answer is a menu");
-            cy.get("#answer1 input").should("be.visible");
-            shows(inlineButton, "unvalidated");
-            cy.get("#answer1 .custom-select").click();
-            openInlineChoiceMenu().contains("dog").click({ force: true });
-            shows(inlineButton, "unvalidated");
-            cy.get(inlineButton).click();
-            shows(inlineButton, "correct");
+        cy.log("the inline answer is a menu");
+        cy.get("#answer1 input").should("be.visible");
+        shows(inlineButton, "unvalidated");
+        cy.get("#answer1 .custom-select").click();
+        openInlineChoiceMenu().contains("dog").click({ force: true });
+        shows(inlineButton, "unvalidated");
+        cy.get(inlineButton).click();
+        shows(inlineButton, "correct");
 
-            cy.log("the block answer is a list of choices");
-            cy.get("#answer2 input[type=radio]").should("have.length", 3);
-            shows(blockButton, "unvalidated");
-            cy.get("#answer2 label").contains("cat").click();
-            shows(blockButton, "unvalidated");
-            cy.get(blockButton).click();
-            shows(blockButton, "partialcorrect");
-            cy.get(blockButton).should("contain.text", "50% Correct");
-            shows(inlineButton, "correct");
+        cy.log("the block answer is a list of choices");
+        cy.get("#answer2 input[type=radio]").should("have.length", 3);
+        shows(blockButton, "unvalidated");
+        cy.get("#answer2 label").contains("cat").click();
+        shows(blockButton, "unvalidated");
+        cy.get(blockButton).click();
+        shows(blockButton, "partialcorrect");
+        cy.get(blockButton).should("contain.text", "50% Correct");
+        shows(inlineButton, "correct");
 
-            cy.log("Picking another choice turns the button back");
-            cy.get("#answer2 label").contains("dog").click();
-            shows(blockButton, "unvalidated");
-            cy.get(blockButton).click();
-            shows(blockButton, "correct");
-        },
-    );
+        cy.log("Picking another choice turns the button back");
+        cy.get("#answer2 label").contains("dog").click();
+        shows(blockButton, "unvalidated");
+        cy.get(blockButton).click();
+        shows(blockButton, "correct");
+    });
 
     it("submit label", () => {
         loadPrototype(`

@@ -5,14 +5,10 @@
         "fails": ["after the load: no info at \"<repeatForSequence "]
     },
     "reference/polygon.mdx#482335b312": {
-        "ref": "#4189, #4065",
-        "reason": "allowReflection written as a reference is an error at load, so the second shape isn't made (#4189), and reflectPolygon isn't an action of the first (a warning at its callAction), so a click reflects nothing (#4065)",
+        "ref": "#3949",
+        "reason": "the info at a refused click stays once the click is allowed, where the expectation has it go",
         "fails": [
-            "renders poly2: it is not drawn",
-            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly1\\\"",
-            "unexpected error doenet-e0090 at \"allowReflection=\\\"$allow\\\"\"",
-            "after step 1 (click): no info at \"<callAction target=\\\"$poly2\\\"",
-            "after step 4 (click): renders poly1: vertices is"
+            "unexpected info cells-action-refused at \"<callAction target=\\\"$poly2\\\""
         ]
     }
 }

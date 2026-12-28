@@ -269,12 +269,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "5 5 5 + 1" }
-expectedFailures:
-    cells:
-        ref: "#4294"
-        reason: "an evaluation in a math is not simplified"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -414,13 +408,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "＿ 0.25" }
-expectedFailures:
-    cells:
-        ref: "#4298"
-        reason: "a domain written as a reference to an interval is refused, with a warning at the whole tag: defined everywhere"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
 ```
 
 ```yaml case
@@ -494,8 +481,6 @@ expectedFailures:
         ref: "#4843"
         reason: "the domain is ignored in a formula"
         fails:
-            - "after the load: p2 shows"
-            - "after the load: p3 shows"
             - "after the load: p4 shows"
             - "after the load: p5 shows"
 ```
@@ -590,15 +575,10 @@ steps:
               - { name: p, shows: "＿ 0.25" }
 expectedFailures:
     cells:
-        ref: "#4298"
-        reason: "a domain written as a reference to an interval is refused, with a warning at the whole tag: defined everywhere"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an info for what a value does as the document runs is not given"
         fails:
-            - "after the load: p shows"
             - 'after step 1 (typeMath): no info at "domain=\"$i\""'
-            - "after step 2 (typeMath): p shows"
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
-            - 'after step 1 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
-            - 'after step 2 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
 ```
 
 ## Drawing

@@ -169,6 +169,10 @@ pub(crate) enum Flow {
     /// operators where the expression is numeric, else the handle, as the
     /// type pass types it (ADR 0043). One cell either way.
     MathEntry(ExprId),
+    /// An entry that is a constant written as more than a number
+    /// (`(6/4, 2e)`): a math cell of its own, the math written, which a
+    /// request writes.
+    WrittenEntry(ExprId),
     /// A `<math>`'s `value` prop: the literal if the expression is a
     /// number, the lowered operators if numeric, else an `Evaluate` of its
     /// `expr`.
@@ -232,6 +236,7 @@ impl Flow {
                 | Flow::SymExpr(..)
                 | Flow::MathWritten(..)
                 | Flow::MathEntry(_)
+                | Flow::WrittenEntry(_)
         )
     }
 }
@@ -429,10 +434,18 @@ pub(crate) struct HoldBy {
 /// alone).
 pub(crate) const SPARES_PAST_TABLE: u16 = u16::MAX;
 
+/// In a [`HoldBy`]'s spares with [`SPARES_PAST_TABLE`]: this and a port's
+/// number, one past the table the flag holds after all (where a value is
+/// from its anchor, kept as an echo).
+pub(crate) const HOLDS_PAST_TABLE: u16 = 1 << 15;
+
 /// Whether a flag whose spares are `spares` spares port `pi` of an element
 /// whose table has `n_table` ports.
 pub(crate) fn spared(spares: &[u16], n_table: usize, pi: usize) -> bool {
-    spares.contains(&(pi as u16)) || (pi >= n_table && spares.contains(&SPARES_PAST_TABLE))
+    spares.contains(&(pi as u16))
+        || (pi >= n_table
+            && spares.contains(&SPARES_PAST_TABLE)
+            && !spares.contains(&(HOLDS_PAST_TABLE | pi as u16)))
 }
 
 /// What a hold reads.
@@ -487,6 +500,7 @@ mod tests {
             (Flow::SymExpr(expr, Post::None), true),
             (Flow::MathWritten(expr, Post::None), true),
             (Flow::MathEntry(expr), true),
+            (Flow::WrittenEntry(expr), true),
         ];
         for (flow, document) in flows {
             assert_eq!(

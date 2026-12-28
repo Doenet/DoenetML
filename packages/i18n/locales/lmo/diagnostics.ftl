@@ -507,6 +507,10 @@ reference-no-referent = Nissun referent trovaa per el riferiment: `{ $reference 
 
 reference-multiple-referents = Pussee referent trovaa per el riferiment: `{ $reference }`
 
+reference-names-nothing = Nissun referent trovaa per el riferiment: `{ $reference }`
+
+reference-names-several = Pussee referent trovaa per el riferiment: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format minga valid per l'attribut { $attribute } de `<{ $componentType }>`.

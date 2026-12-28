@@ -480,6 +480,10 @@ reference-no-referent = सन्दर्भका लागि कुनै �
 
 reference-multiple-referents = सन्दर्भका लागि धेरै लक्ष्य भेटिए: `{ $reference }`
 
+reference-names-nothing = सन्दर्भका लागि कुनै लक्ष्य भेटिएन: `{ $reference }`
+
+reference-names-several = सन्दर्भका लागि धेरै लक्ष्य भेटिए: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` को { $attribute } एट्रिब्युटको ढाँचा अमान्य छ।

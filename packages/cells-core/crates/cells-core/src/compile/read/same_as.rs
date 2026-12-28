@@ -49,15 +49,19 @@ pub(in crate::compile) fn resolve(
     ar: &mut Arenas,
 ) -> (HashMap<Node, Resolved>, Vec<Diagnostic>) {
     let mut starts = Vec::new();
+    // Which places of a type want another's, a question of the type alone:
+    // asked once for each type, as a document has many elements of few.
+    let mut wanting: Vec<Option<Vec<Place>>> = vec![None; ComponentType::ALL.len()];
     for (ti, tpl) in rd.settled().templates.iter().enumerate() {
         let t = TemplateId::from_index(ti);
         for e in ElemId::below(tpl.elems.len()) {
             let ty = tpl.elems[e.index()].component_type;
-            for place in ty.places() {
-                if matches!(ty.wants(place), Some(Want::SameAs(_))) {
-                    starts.push((t, e, place));
-                }
-            }
+            let places = wanting[ty as usize].get_or_insert_with(|| {
+                let mut places = ty.places();
+                places.retain(|&place| matches!(ty.wants(place), Some(Want::SameAs(_))));
+                places
+            });
+            starts.extend(places.iter().map(|&place| (t, e, place)));
         }
     }
     let (out, cycles) = order(starts, |n| edge(rd, ar, n));
@@ -107,10 +111,10 @@ pub(in crate::compile) fn resolve(
             _ => None,
         })
         .collect();
-    several.sort_by_key(|(n, _, _)| (n.0, n.1));
+    several.order_by_key(|(n, _, _)| (n.0, n.1));
     for (n, chain, types) in several {
         let mut tags: Vec<String> = types.iter().map(|t| format!("<{}>", t.tag())).collect();
-        tags.sort_unstable();
+        tags.order();
         tags.dedup();
         errors.push(Diagnostic::error(
             at(n),
@@ -250,25 +254,8 @@ fn edge(rd: Reader<'_>, ar: &mut Arenas, (t, e, place): Node) -> Edge<Node> {
         Place::Inputs => {
             let mut types = Vec::new();
             inputs_in(rd, t, &el.children, &mut types);
-            // And the inputs outside it that name it (`forAnswer`, ADR
-            // 0094).
-            // A choice input among them types it no more than one written
-            // in it does: its response is the text of the choice chosen,
-            // read only by a `<when>` (#3879).
-            for &(_, p) in rd.for_answer(t, e) {
-                let choice = rd.static_target(ar, t, p).is_some_and(|(at, x)| {
-                    matches!(
-                        rd.outlined(at).elems[x.index()].component_type.response(),
-                        Some(crate::components::ResponseKind::Index(_))
-                    )
-                });
-                if choice {
-                    continue;
-                }
-                if let Typed::Is(PropType::Is(x)) = rd.ref_type(ar, t, p) {
-                    types.push(input_value(x).unwrap_or(x));
-                }
-            }
+            // An input outside it that names it (`forAnswer`, ADR 0094) is
+            // reached only through a `<when>`: it types nothing (ANSWERS-1.3).
             match crate::components::types::join(&types) {
                 Some(ty) => Edge::Leaf(Some(ty)),
                 None if types.is_empty() => Edge::Leaf(None),

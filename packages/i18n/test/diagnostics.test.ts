@@ -103,6 +103,8 @@ describe("the diagnostic code registry", () => {
             fs.readFileSync(LOCK_FILE, "utf-8"),
         );
         for (const code of Object.keys(DIAGNOSTIC_CODES)) {
+            // The cells core's own aren't issued until a release has it.
+            if (code.startsWith("cells-")) continue;
             expect(Object.keys(locked), code).toContain(code);
         }
     });

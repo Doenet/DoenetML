@@ -37,13 +37,6 @@ expect:
     renders:
         c: { marker: "◦" }
         s: { marker: "▪" }
-expectedFailures:
-    cells:
-        ref: "#4123"
-        reason: "marker is ignored: every item is a disc"
-        fails:
-            - "after the load: renders c: marker"
-            - "after the load: renders s: marker"
 ```
 
 ```yaml case
@@ -77,11 +70,4 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "marker=\"lower-greek\""'
             - "after the load: unexpected info doenet-i0051"
-    cells:
-        ref: "#4123"
-        reason: "marker is ignored, with no diagnostic: every item is a disc"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders s: marker"
-            - 'after the load: no error at "marker=\"lower-greek\""'
 ```

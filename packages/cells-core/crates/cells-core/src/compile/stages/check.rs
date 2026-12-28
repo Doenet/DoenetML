@@ -15,7 +15,7 @@ pub(in crate::compile) struct Checks {
     /// Each port's attributes, per template by template slot.
     pub(in crate::compile) attrs: Vec<Vec<PortAttrs>>,
     /// Each select's `numToSelect`, by choice (ADR 0037).
-    pub(in crate::compile) picks: Vec<(ChoiceId, u32)>,
+    pub(in crate::compile) picks: Vec<(ChoiceId, PickCount)>,
     /// The repeats' counts' warnings and the refuse warnings.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
     /// The `<math>`s an input or an action writes to, by node (#3509).
@@ -33,6 +33,7 @@ pub(in crate::compile) fn check(
 ) -> std::result::Result<Checks, Failure> {
     let mut g =
         crate::trace::span("template graph").run(|| graph::template_graph_checked(compiled))?;
+    graph::check_component_orders(&g, compiled)?;
     let cycles = if check_cycles {
         let _s = crate::trace::span("cycle check");
         graph::check_cycles(&g, compiled)?
@@ -41,14 +42,19 @@ pub(in crate::compile) fn check(
     };
     let defined = crate::trace::span("define").run(|| graph::define(&mut g, compiled))?;
     // What no tick changes, and every load-time choice over it (ADR 0037).
-    let (constant, picks) = crate::trace::span("constants").run(|| {
+    let (constant, picks, ignored) = crate::trace::span("constants").run(|| {
         let mut constants = graph::Constants::new(&g, &defined, compiled);
         let picks = graph::check_choices(&g, &mut constants, compiled)?;
         graph::check_sizes(&mut constants, compiled)?;
-        Ok::<_, Failure>((constants.constants(), picks))
+        Ok::<_, Failure>((
+            constants.constants(),
+            picks,
+            std::mem::take(&mut constants.warnings),
+        ))
     })?;
     let attrs = defined.attrs(&g, compiled, &constant);
     let mut warnings = cycles.warnings;
+    warnings.extend(ignored);
     warnings.extend(graph::refuse_warnings(&g, &defined, compiled)?);
     // A spreadsheet's cell a later one at its place displaces is never
     // shown (spreadsheet.cell-placement).
@@ -56,7 +62,7 @@ pub(in crate::compile) fn check(
         let warning = Diagnostic::warning(
             "cells-spreadsheet-cell-displaced",
             Some(node),
-            "this <cell> is not shown: a later cell is placed at the same row and column".into(),
+            "This `<cell>` is not shown, because a later cell is placed at the same row and column.".into(),
         );
         if !warnings.contains(&warning) {
             warnings.push(warning);

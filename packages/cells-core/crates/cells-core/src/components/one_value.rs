@@ -31,7 +31,7 @@ impl ComponentType {
         Some(match self {
             C::Math | C::Function => CommaFix::List,
             C::Number | C::Integer => CommaFix::Number,
-            C::Point | C::Vector | C::Interval => CommaFix::Brackets,
+            C::Point | C::Vector | C::Interval | C::Matrix => CommaFix::Brackets,
             C::MathInput => CommaFix::ListInput,
             _ => return None,
         })
@@ -44,7 +44,11 @@ impl ComponentType {
         match (self, name) {
             (C::MathInput, "prefill") => Some(CommaFix::ListInput),
             (C::Point, "x" | "y" | "z" | "coords") => Some(CommaFix::Brackets),
-            (C::Circle, "center") => Some(CommaFix::Brackets),
+            (C::Circle, "center")
+            | (C::MatrixInput, "prefill" | "defaultEntry")
+            | (C::FractionInput, "prefillNumerator" | "prefillDenominator") => {
+                Some(CommaFix::Brackets)
+            }
             (C::Vector, "x" | "y" | "z" | "head" | "tail" | "displacement") => {
                 Some(CommaFix::Brackets)
             }

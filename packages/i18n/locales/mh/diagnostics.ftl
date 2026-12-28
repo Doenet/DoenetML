@@ -559,6 +559,10 @@ reference-no-referent = Ejjeļo̧k men em̧ōj loe n̄an reference eo: `{ $refer
 
 reference-multiple-referents = Elōn̄ men em̧ōj loi n̄an reference eo: `{ $reference }`
 
+reference-names-nothing = Ejjeļo̧k men em̧ōj loe n̄an reference eo: `{ $reference }`
+
+reference-names-several = Elōn̄ men em̧ōj loi n̄an reference eo: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Wāween attribute { $attribute } an `<{ $componentType }>` ejjab jim̧we.

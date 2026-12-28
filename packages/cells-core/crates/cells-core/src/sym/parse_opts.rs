@@ -140,6 +140,36 @@ impl Engine {
         }
     }
 
+    /// [`Engine::math_of_text`], the text read with `opts`: the blank
+    /// where it is no math.
+    pub fn math_of_text_as(&mut self, text: &str, opts: &ParseOpts) -> Handle {
+        // A blank to write on is the blank, as in its text (#4267).
+        let text = match opts.latex {
+            true => text.replace(super::MATH_BLANK_LATEX, "\u{ff3f}"),
+            false => text.to_string(),
+        };
+        let several = !opts.latex && crate::components::one_value::comma_outside_brackets(&text);
+        let e = match several {
+            true => Expr::Blank,
+            false => opts.convert_blank(&text).unwrap_or(Expr::Blank),
+        };
+        self.push(e)
+    }
+
+    /// Whether `text` is one math read with `a` or with `b`.
+    pub fn reads_alike(
+        &mut self,
+        text: &str,
+        a: Option<&ParseOpts>,
+        b: Option<&ParseOpts>,
+    ) -> bool {
+        let mut read = |opts: Option<&ParseOpts>| match opts {
+            None => self.convert_text(text).ok(),
+            Some(o) => o.convert_blank(text).ok(),
+        };
+        a == b || read(a).is_some_and(|x| read(b) == Some(x))
+    }
+
     /// [`Engine::parse_tree`], the text read with `opts`.
     pub fn parse_tree_as<L: Leaf>(
         &mut self,

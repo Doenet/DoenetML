@@ -524,6 +524,10 @@ reference-no-referent = Nie znaleziono obiektu dla odwołania: `{ $reference }`
 
 reference-multiple-referents = Znaleziono wiele obiektów dla odwołania: `{ $reference }`
 
+reference-names-nothing = Nie znaleziono obiektu dla odwołania: `{ $reference }`
+
+reference-names-several = Znaleziono wiele obiektów dla odwołania: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Nieprawidłowy format atrybutu { $attribute } elementu `<{ $componentType }>`.

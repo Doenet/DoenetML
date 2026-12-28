@@ -489,6 +489,10 @@ reference-no-referent = Nakai moua ha mena ne hagaao ki ai e hagaaoaga: `{ $refe
 
 reference-multiple-referents = Ne moua e tau mena loga ne hagaao ki ai e hagaaoaga: `{ $reference }`
 
+reference-names-nothing = Nakai moua ha mena ne hagaao ki ai e hagaaoaga: `{ $reference }`
+
+reference-names-several = Ne moua e tau mena loga ne hagaao ki ai e hagaaoaga: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fakatokatokaaga nakai tonu ma e atilipiuti { $attribute } he `<{ $componentType }>`.

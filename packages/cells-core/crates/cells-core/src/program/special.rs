@@ -34,8 +34,12 @@ pub(crate) fn erf(a: f64) -> f64 {
     one(&misc::ERF, a)
 }
 
-/// `a!`, `Γ(a + 1)`.
+/// `a!`, `Γ(a + 1)`: of a whole number whose factorial a number holds, the
+/// product itself, which the engine's `Γ` gives to 13 digits or not at all.
 pub(crate) fn factorial(a: f64) -> f64 {
+    if (0.0..=170.0).contains(&a) && a.fract() == 0.0 {
+        return (2..=a as u32).fold(1.0, |f, k| f * f64::from(k));
+    }
     one(&misc::FACTORIAL, a)
 }
 

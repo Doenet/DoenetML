@@ -498,6 +498,10 @@ reference-no-referent = Nije pronađen objekt za uputu: `{ $reference }`
 
 reference-multiple-referents = Pronađeno je više objekata za uputu: `{ $reference }`
 
+reference-names-nothing = Nije pronađen objekt za uputu: `{ $reference }`
+
+reference-names-several = Pronađeno je više objekata za uputu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Neispravan oblik atributa { $attribute } komponente `<{ $componentType }>`.

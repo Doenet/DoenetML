@@ -149,7 +149,7 @@ spec! {
 
     case "combinations excluding over 70% of the draws are refused (ADR 0079)" {
         doenet r#"<selectFromSequence name="s" from="1" to="3" numToSelect="3" excludeCombinations="(1 _ _) (_ 1 _) (_ _ 1)"/>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0044"]
     }
 
     case "coprime values share no factor (ADR 0079)" {
@@ -162,7 +162,7 @@ spec! {
 
     case "coprime values from values that all share a factor are refused (ADR 0079)" {
         doenet r#"<selectFromSequence name="s" from="2" to="4" exclude="3" numToSelect="2" coprime/>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0045"]
     }
 
     case "coprime beside excludeCombinations or on letters is ignored, with a warning (ADR 0079)" {
@@ -181,7 +181,7 @@ spec! {
 
     case "a numToSelect past the cap is refused" {
         doenet r#"<selectFromSequence name="n" from="40" to="40"/><selectFromSequence name="s" from="1" to="100" numToSelect="$n"/>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0073"]
     }
 
     case "a numToSelect past what the sequence holds is refused" {
@@ -192,6 +192,29 @@ spec! {
     case "coprime beside one number drawn does nothing, a warning at it (#3933)" {
         doenet r#"<selectFromSequence name="s" from="4" to="8" step="4" coprime/>"#;
         diagnostics["cells-coprime-one"]
+    }
+
+    // So is one beside a computed count that is always one (#3012).
+    case "coprime beside a computed count of one does nothing, a warning at it" {
+        doenet r#"<selectFromSequence name="n" from="1" to="1"/><selectFromSequence name="s" from="4" to="8" step="4" numToSelect="$n" coprime/>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["cells-coprime-one", "doenet-i0023"]
+    }
+
+    // An index past the first iterations' count is an info (#3012).
+    case "an index past the count of some iterations is an info" {
+        doenet r#"<repeatForSequence name="r" length="2" indexName="i"><p><selectFromSequence name="s" from="5" to="5" numToSelect="$i" withReplacement/> [$s[2]]</p></repeatForSequence>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0023", "doenet-i0054"]
+    }
+
+    // From a value to the same one, the sequence is that one (#3012).
+    case "a sequence from an index to itself is never empty" {
+        doenet r#"<repeatForSequence name="r" from="1" to="3" indexName="i"><selectFromSequence name="s" from="$i" to="$i"/></repeatForSequence>
+                  <number name="b">$r[3].s</number>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0027"]
+        expect { "b.value" = 3 }
     }
 
     // A capped list read whole is its live entries (ADR 0041 decision 2):

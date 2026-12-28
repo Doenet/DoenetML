@@ -4,8 +4,8 @@
 //! can write, which a reference reads as an interface name.
 
 use super::*;
-use crate::compile::read::{Typed, Written};
-use crate::compile::{BranchItem, BranchProp};
+use crate::compile::read::{Typed, Written, response_names};
+use crate::compile::{BranchItem, BranchProp, OrderedList};
 use crate::components::PropType;
 
 /// What a branch gives for a property of its one component.
@@ -213,7 +213,8 @@ impl Outlining<'_> {
 
     /// Make what each path of names read through a choice in a branch of
     /// another names (`$cc.dd.w`, `$cc.w` or `$w` of a `w` inside `dd`,
-    /// CHOICES-1.5), for the choices from `from` on: in each branch an
+    /// CHOICES-1.5), or in a list a branch's list extends (`$cc.Q.h`,
+    /// #4437), for the choices from `from` on: in each branch an
     /// element extending the component, where the inner choice is no
     /// stand-in for it.
     pub(super) fn make_inner_names(&mut self, from: usize) {
@@ -226,10 +227,9 @@ impl Outlining<'_> {
                 let def = &self.settled.choices[cid.index()];
                 !self.tables[def.at.0.index()].is_box(def.at.1)
                     && def.branches.iter().any(|&b| {
-                        self.outlined(b)
-                            .elems
-                            .iter()
-                            .any(|el| matches!(el.body, Body::Choice(_)))
+                        self.outlined(b).elems.iter().any(|el| {
+                            matches!(el.body, Body::Choice(_)) || self.extends_a_value(el)
+                        })
                     })
             })
             .collect();
@@ -274,10 +274,398 @@ impl Outlining<'_> {
                         {
                             break;
                         }
+                        if self
+                            .rd()
+                            .names_in_what_is_extended(&self.ar, cid, &path, names[j])
+                            && self.make_inner_parts(cid, &path, m, i)
+                        {
+                            break;
+                        }
                     }
                 }
             }
         }
+    }
+
+    /// Make the list of the collection each case or option of a choice
+    /// names, where a list reads that name whole (`<list extend="$cc.x"/>`,
+    /// LISTS-1.8, #3840): `<list extend="$x"/>` in each, not shown. Where
+    /// each names a list of values, those are read as they are.
+    pub(super) fn make_case_lists(&mut self, from: usize) {
+        let d = self.dast;
+        let Some(made) = d.case_lists() else {
+            return;
+        };
+        self.make_whole_lists(&made.wholes, from);
+        let single: Vec<StrId> = (made.lists.iter())
+            .filter_map(|(path, _)| match path[..] {
+                [name] => Some(name),
+                _ => None,
+            })
+            .collect();
+        for name in single {
+            for cid in (from..self.settled.choices.len()).map(ChoiceId::from_index) {
+                self.make_ordered_list(cid, name);
+                self.make_named_value(cid, name);
+            }
+        }
+        self.make_lists_of_copies(from);
+        let refused = self.refused_refs();
+        // Where each reference a list reads is written.
+        let mut readers = Vec::new();
+        for (t, tpl) in self.settled.templates.iter().enumerate() {
+            for el in &tpl.elems {
+                if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+                    continue;
+                }
+                let extended = d
+                    .attr_peek(el.node, "extend")
+                    .map_or(&[][..], |a| d.attr_children(a));
+                for &m in d.children(el.node).iter().chain(extended) {
+                    if made.reads.contains(&m) && !refused.contains(&m) {
+                        readers.push((TemplateId::from_index(t), el.name_scope, m));
+                    }
+                }
+            }
+        }
+        for (t, scope, m) in readers {
+            let n = self.ar.refs.len();
+            let warned = self.ar.warnings.len();
+            let planned =
+                Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+            let named = planned.ok().and_then(|p| {
+                let plan = &self.ar.refs[p.index()];
+                match plan.steps.last() {
+                    Some(Step::Iface(cid, path))
+                        if plan.prop.is_none() && plan.entries.is_empty() =>
+                    {
+                        Some((*cid, path.clone()))
+                    }
+                    _ => None,
+                }
+            });
+            self.ar.warnings.truncate(warned);
+            self.ar.truncate_refs(n);
+            let Some((cid, path)) = named else { continue };
+            if !self.settled.case_lists.contains_key(&(cid, path.clone())) {
+                self.make_case_list(cid, path, false);
+            }
+        }
+    }
+
+    /// Make in each choice from `from` on, a copy of one before it (a module
+    /// copy's), the lists made in that one's cases.
+    fn make_lists_of_copies(&mut self, from: usize) {
+        for k in from..self.settled.choices.len() {
+            let node_of = |cid: usize| {
+                let (t, e) = self.settled.choices[cid].at;
+                let el = &self.outlined(t).elems[e.index()];
+                match el.source() {
+                    NodeId::NONE => el.node,
+                    of => of,
+                }
+            };
+            let node = node_of(k);
+            let mut paths: Vec<Box<[NameId]>> = (self.settled.case_lists.keys())
+                .filter(|(cid, path)| {
+                    !path.is_empty() && cid.index() < from && node_of(cid.index()) == node
+                })
+                .map(|(_, path)| path.clone())
+                .collect();
+            paths.order();
+            paths.dedup();
+            for path in paths {
+                self.make_case_list(ChoiceId::from_index(k), path, true);
+            }
+        }
+    }
+
+    /// Make in each case of the conditionals `wholes`, read whole as lists,
+    /// the list of what it holds, under one name; in each choice made of one
+    /// (a repeat's, a module copy's).
+    fn make_whole_lists(&mut self, wholes: &[crate::dast::WholeCases], from: usize) {
+        for whole in wholes {
+            let mut choices = Vec::new();
+            for tpl in &self.settled.templates {
+                let made_of = |el: &&Elem| [el.node, el.source()].contains(&whole.choice);
+                for el in tpl.elems.iter().filter(made_of) {
+                    if let Body::Choice(cid) = el.body
+                        && cid.index() >= from
+                        && !choices.contains(&cid)
+                    {
+                        choices.push(cid);
+                    }
+                }
+            }
+            for cid in choices {
+                let def = &self.settled.choices[cid.index()];
+                if !def.reactive || def.branches.len() != whole.cases.len() {
+                    continue;
+                }
+                let branches = def.branches.clone();
+                let rd = self.rd();
+                let held: Option<Vec<Option<ElemId>>> = (branches.iter().zip(&whole.cases))
+                    .map(|(&b, &(_, by_name))| {
+                        if !by_name {
+                            return Some(None);
+                        }
+                        let mut x = rd.one_elem(b)?;
+                        // The group the parser puts it in.
+                        while let Some(k) = rd.one_held(b, x) {
+                            x = k;
+                        }
+                        Some(Some(x))
+                    })
+                    .collect();
+                let Some(held) = held else { continue };
+                let name = self.made_name(whole.held.clone());
+                let list = self.made_name(format!("..{}", whole.held));
+                for ((&b, x), &(node, _)) in branches.iter().zip(held).zip(&whole.cases) {
+                    if let Some(x) = x {
+                        let by_scope = &mut self.settled.names.by_scope;
+                        by_scope.insert((b, ROOT_SCOPE, name), x);
+                    }
+                    let l = self.add_elem(b, node, ROOT_SCOPE);
+                    let by_scope = &mut self.settled.names.by_scope;
+                    by_scope.insert((b, ROOT_SCOPE, list), l);
+                }
+                self.settled.case_lists.insert((cid, Box::new([])), list);
+            }
+        }
+    }
+
+    /// Once the lists are settled: where what the cases name is not of one
+    /// type, the reference names those, an error, not the lists made.
+    pub(super) fn drop_unlike_case_lists(&mut self) {
+        let ordered = std::mem::take(&mut self.settled.ordered_lists);
+        #[allow(clippy::iter_over_hash_type, reason = "each is kept or not")]
+        for ((cid, name), made) in ordered {
+            // Points of lists of different lengths aren't read alike yet.
+            let item = self.rd().iface_collection(cid, &[made.list]);
+            if made.value || item.is_some_and(|item| !super::lists::is_drawn(item)) {
+                self.settled.ordered_lists.insert((cid, name), made);
+            }
+        }
+        let made = std::mem::take(&mut self.settled.case_lists);
+        #[allow(clippy::iter_over_hash_type, reason = "each is kept or not")]
+        for ((cid, path), id) in made {
+            let kept = match path.is_empty() {
+                // What the cases hold: lists of values of types that join.
+                true => self.rd().lists_of_one_type(cid, id),
+                false => self.rd().iface_collection(cid, &path).is_some(),
+            };
+            if kept {
+                self.settled.case_lists.insert((cid, path), id);
+            } else if path.is_empty() {
+                // What was planned to those names the conditional.
+                for plan in &mut self.ar.refs {
+                    if matches!(plan.steps.last(), Some(Step::Iface(c, p)) if *c == cid && **p == [id])
+                    {
+                        plan.steps.pop();
+                    }
+                }
+            }
+        }
+    }
+
+    /// Make in each branch of choice `cid` a list of the values `name` names
+    /// there, where each names a list, a sort or a shuffle, or a group of a
+    /// reference to one, and not each one of the same tag: every reference
+    /// reads those (ADR 0143, decision 3).
+    fn make_ordered_list(&mut self, cid: ChoiceId, name: StrId) {
+        let d = self.dast;
+        let Some(id) = self.settled.names.id_of(d, name) else {
+            return;
+        };
+        let Some(made) = d.case_lists() else {
+            return;
+        };
+        let rd = self.rd();
+        let branches = self.settled.choices[cid.index()].branches.clone();
+        let (mut nodes, mut tags, mut group) = (Vec::new(), Vec::new(), false);
+        for &b in &branches {
+            let NameHit::One(x) = rd.iface_hit(b, &[id]) else {
+                return;
+            };
+            let (rt, r, by) = rd.named_through_groups(b, x);
+            // The list, or the ones a choice that a group names shows one of.
+            let shown = match by {
+                Some(_) => rd.one_shown_each(rt, r),
+                None => None,
+            };
+            let shown = shown.unwrap_or_else(|| vec![(rt, r)]);
+            let types = (shown.iter())
+                .map(|&(t, x)| self.outlined(t).elems[x.index()].component_type)
+                .collect::<Vec<_>>();
+            let Some(&ty) = types.first() else { return };
+            if types.iter().any(|&ty| {
+                !crate::components::values::list::is_list(ty) && !ty.reads_literals_as_math()
+            }) {
+                return;
+            }
+            // By a name that means the same in the branch.
+            let by = by.unwrap_or(name);
+            if !matches!(rd.lookup(b, ROOT_SCOPE, by), Ok(Some((hops, y)))
+                if (rd.template_up(b, hops), y) == (rt, r))
+            {
+                return;
+            }
+            let written = d.strings.get(by).trim();
+            let Some(&(_, node)) = (made.lists.iter())
+                .find(|(path, _)| matches!(path[..], [s] if d.strings.get(s).trim() == written))
+            else {
+                return;
+            };
+            group |= (rt, r) != (b, x);
+            tags.push(ty);
+            nodes.push(node);
+        }
+        let ordered = tags.iter().any(|ty| ty.reads_literals_as_math());
+        if !(group || ordered && tags.iter().any(|&ty| ty != tags[0])) {
+            return;
+        }
+        let list = self.made_name(format!("...{}", d.strings.get(name).trim()));
+        for (b, node) in branches.into_iter().zip(nodes) {
+            let x = self.add_elem(b, node, ROOT_SCOPE);
+            self.settled.names.by_scope.insert((b, ROOT_SCOPE, list), x);
+        }
+        self.settled.ordered_lists.insert(
+            (cid, id),
+            OrderedList {
+                list,
+                of_sorts: ordered,
+                value: false,
+            },
+        );
+    }
+
+    /// Make in each branch of choice `cid` the value `name` names there,
+    /// where in some it is a group of a reference to one (`<group
+    /// name="x">$m</group>`) and in the others one: every reference reads
+    /// those, a group of one component standing for it (LISTS-2.4).
+    fn make_named_value(&mut self, cid: ChoiceId, name: StrId) {
+        let d = self.dast;
+        let Some(id) = self.settled.names.id_of(d, name) else {
+            return;
+        };
+        let branches = self.settled.choices[cid.index()].branches.clone();
+        let (mut of, mut named) = (None, Vec::new());
+        for &b in &branches {
+            let NameHit::One(x) = self.rd().iface_hit(b, &[id]) else {
+                return;
+            };
+            let (rt, r, by) = self.rd().named_through_groups(b, x);
+            let el = &self.outlined(rt).elems[r.index()];
+            // A group of the value itself stands for it already.
+            let r = self.rd().stood_for(rt, r);
+            let ty = self.outlined(rt).elems[r.index()].component_type;
+            if crate::components::PropType::Is(ty).value_kind().is_none()
+                || ty.entry_row().is_some()
+                || crate::components::values::list::is_list(ty)
+                || ty.is_input()
+                || !matches!(el.body, Body::Plain)
+            {
+                return;
+            }
+            // How far up from the branch it is.
+            let (mut hops, mut at) = (0, b);
+            while at != rt {
+                let Some((up, _)) = self.outlined(at).parent else {
+                    return;
+                };
+                (hops, at) = (hops + 1, up);
+            }
+            named.push((hops, r, ty));
+            if by.is_none() {
+                continue;
+            }
+            // One with settings of its own (`hide`) is shown as it is.
+            let group = self.outlined(b).elems[x.index()].node;
+            if group == NodeId::NONE || d.attrs(group).count() > 1 {
+                return;
+            }
+            of = of.or_else(|| {
+                (d.children(group).iter().copied()).find(|&n| d.kind(n) == NodeKind::Macro)
+            });
+        }
+        let Some(m) = of else { return };
+        let types: Vec<ComponentType> = named.iter().map(|n| n.2).collect();
+        let Some(joined) = crate::components::types::join(&types) else {
+            return;
+        };
+        let given: Vec<Given> = (named.into_iter())
+            .map(|(hops, r, ty)| {
+                let p = self.ar.push_ref(RefPlan {
+                    then: None,
+                    hops,
+                    steps: vec![Step::Elem(r)],
+                    prop: None,
+                    entries: Vec::new(),
+                    display: RefDisplay::Written,
+                    node: m,
+                });
+                Given::Is(p, ty)
+            })
+            .collect();
+        let list = self.made_name(format!("..={}", d.strings.get(name).trim()));
+        self.make_in_branches(&branches, &given, joined, list, m);
+        self.settled.ordered_lists.insert(
+            (cid, id),
+            OrderedList {
+                list,
+                of_sorts: true,
+                value: true,
+            },
+        );
+    }
+
+    /// [`Self::make_case_lists`] for interface path `path` of choice `cid`,
+    /// `copied` from one they are made in.
+    fn make_case_list(&mut self, cid: ChoiceId, path: Box<[NameId]>, copied: bool) {
+        let d = self.dast;
+        let branches = self.settled.choices[cid.index()].branches.clone();
+        // A `<list>` is of a type only once the lists settle.
+        let all = branches.iter().all(|&b| {
+            matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
+                if self.rd().collection_item(b, x).is_some()
+                    || crate::components::values::list::is_list(
+                        self.outlined(b).elems[x.index()].component_type))
+        });
+        // Points a repeat makes beside a list of points: lists of two types.
+        let of = |b: TemplateId| match self.rd().iface_hit(b, &path) {
+            NameHit::One(x) => self.rd().collection_item(b, x),
+            _ => None,
+        };
+        let unlike = branches.iter().any(|&b| of(b).is_none())
+            && branches
+                .iter()
+                .any(|&b| of(b).is_some_and(super::lists::is_drawn));
+        if !all || unlike {
+            return;
+        }
+        let structural = copied
+            || branches.iter().any(|&b| {
+                matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
+                if !matches!(self.outlined(b).elems[x.index()].body, Body::Plain))
+            });
+        let list = d.case_lists().and_then(|made| {
+            made.lists.iter().find(|(names, _)| {
+                names.len() == path.len()
+                    && names
+                        .iter()
+                        .zip(&path)
+                        .all(|(&s, &id)| self.settled.names.id_of(d, s) == Some(id))
+            })
+        });
+        let (true, Some(&(_, node))) = (structural, list) else {
+            return;
+        };
+        let id = self.made_name(format!("...{}", self.settled.names.path_text(&path)));
+        for b in branches {
+            let x = self.add_elem(b, node, ROOT_SCOPE);
+            self.settled.names.by_scope.insert((b, ROOT_SCOPE, id), x);
+        }
+        self.settled.case_lists.insert((cid, path), id);
     }
 
     /// The nodes written inside `node`, in its content and its attributes.
@@ -297,13 +685,64 @@ impl Outlining<'_> {
         out
     }
 
+    /// Make what each reference to a response of an answer in a choice's
+    /// branches reads (`$cc.a.submittedResponse`, ANSWERS-1.2): in each
+    /// branch an element extending that response there, once the answers
+    /// have theirs.
+    pub(super) fn make_branch_responses(&mut self) {
+        let d = self.dast;
+        if self.settled.choices.is_empty() {
+            return;
+        }
+        for k in 0..d.len() {
+            let m = NodeId::from_index(k);
+            if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+                continue;
+            }
+            let names = d.macro_path(m);
+            if !(names.iter().skip(1)).any(|&n| response_names(d.strings.get(n)).is_some()) {
+                continue;
+            }
+            for i in 0..names.len().saturating_sub(1) {
+                for c in 0..self.settled.choices.len() {
+                    let cid = ChoiceId::from_index(c);
+                    let at = self.settled.choices[c].at;
+                    if self.tables[at.0.index()].is_box(at.1) {
+                        continue;
+                    }
+                    if !self.rd().response_in_branches(cid, &names[i..]) {
+                        continue;
+                    }
+                    // `submittedResponse` is no component's name.
+                    let path: Box<[NameId]> = (names[i..].iter())
+                        .map(|&n| self.made_name(d.strings.get(n).trim().into()))
+                        .collect();
+                    if !(self.settled.inner_names).contains_key(&(cid, path.clone())) {
+                        self.make_inner_parts(cid, &path, m, i);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Whether `el` is named and extends another, holding no components of
+    /// its own: a name after its own is of one in what it extends.
+    fn extends_a_value(&self, el: &Elem) -> bool {
+        el.name != StrId::NONE
+            && el.children.is_empty()
+            && (el.extend.is_some()
+                || (el.node != NodeId::NONE && self.dast.attr_peek(el.node, "extend").is_some()))
+    }
+
     /// Make the element for interface path `path` of choice `cid`, written
     /// from place `i` of reference `m`, in each branch: whether every
     /// branch has it, of types that join.
     fn make_inner_name(&mut self, cid: ChoiceId, path: &[NameId], m: NodeId, i: usize) -> bool {
-        if !self.rd().inner_types_join(cid, path) {
-            return false;
-        }
+        self.rd().inner_types_join(cid, path) && self.make_inner_parts(cid, path, m, i)
+    }
+
+    /// [`Self::make_inner_name`], for a path not known to be in each branch.
+    fn make_inner_parts(&mut self, cid: ChoiceId, path: &[NameId], m: NodeId, i: usize) -> bool {
         let branches = self.settled.choices[cid.index()].branches.clone();
         let warned = self.ar.warnings.len();
         let mut given = Vec::new();
@@ -367,7 +806,8 @@ impl Outlining<'_> {
             }
             for (i, (part, &name)) in d.macro_parts(m).zip(d.macro_path(m)).enumerate() {
                 let mut indices = d.part_indices(part);
-                let (Some(expr), None) = (indices.next(), indices.next()) else {
+                let (Some(expr), second, None) = (indices.next(), indices.next(), indices.next())
+                else {
                     continue;
                 };
                 let (Some(id), Some(rest)) = (
@@ -380,10 +820,24 @@ impl Outlining<'_> {
                     let cid = ChoiceId::from_index(c);
                     let at = self.settled.choices[c].at;
                     let el = &self.outlined(at.0).elems[at.1.index()];
-                    if !self.settled.choices[c].reactive || self.tables[at.0.index()].is_box(at.1) {
+                    if self.tables[at.0.index()].is_box(at.1) {
                         continue;
                     }
                     let scope = el.name_scope;
+                    // An index into a pick (`$s[1][2]`), whose options hold
+                    // unlike components (#3894).
+                    if let Some(expr) = second {
+                        if el.name != StrId::NONE
+                            && self.settled.names.id_of(d, el.name) == Some(id)
+                            && self.rd().unlike_options(cid)
+                        {
+                            self.make_branch_item(cid, Box::new([]), scope, m, i, expr, &rest);
+                        }
+                        continue;
+                    }
+                    if !self.settled.choices[c].reactive {
+                        continue;
+                    }
                     let own = el.name != StrId::NONE
                         && self.settled.names.id_of(d, el.name) == Some(id)
                         || groups
@@ -400,12 +854,21 @@ impl Outlining<'_> {
     }
 
     /// The names of the plain groups that hold one choice and nothing else,
-    /// each with that choice: a group of one stands for it (LISTS-2.4).
+    /// each with that choice: a group of one stands for it (LISTS-2.4); and
+    /// of the lists of components made from what a choice's cases name.
     fn groups_of_a_choice(&self) -> crate::fx::HashSet<(ChoiceId, NameId)> {
         let mut out = crate::fx::HashSet::default();
         for t in (0..self.settled.templates.len()).map(TemplateId::from_index) {
             for (i, el) in self.outlined(t).elems.iter().enumerate() {
-                if el.name == StrId::NONE || !el.component_type.plays(Role::Group) {
+                if el.name == StrId::NONE {
+                    continue;
+                }
+                if let Some((_, cid)) = self.rd().cases_listed(t, ElemId::from_index(i))
+                    && let Some(id) = self.settled.names.id_of(self.dast, el.name)
+                {
+                    out.insert((cid, id));
+                }
+                if !el.component_type.plays(Role::Group) {
                     continue;
                 }
                 let x = self.rd().stood_for(t, ElemId::from_index(i));
@@ -451,6 +914,10 @@ impl Outlining<'_> {
         expr: &[NodeId],
         rest: &str,
     ) {
+        // An index with nothing in it (`$x[]`) reads no item.
+        if expr.is_empty() {
+            return;
+        }
         let (at, branches) = {
             let def = &self.settled.choices[cid.index()];
             (def.at.0, def.branches.clone())
@@ -546,8 +1013,11 @@ impl Outlining<'_> {
         let planned = self
             .with_clones(|cp| Reader::new(cp.dast, &cp.settled).plan_from(&mut cp.ar, b, x, m, i));
         self.ar.index_given = None;
-        let Ok(p) = planned else {
-            return (Given::Unread, false);
+        let p = match planned {
+            Ok(p) => p,
+            // Past the end of what this case has: nothing, while it shows.
+            Err(Error::NoEntry { .. }) => return (Given::Nothing, false),
+            Err(_) => return (Given::Unread, false),
         };
         self.component_given(b, p, index.is_dynamic())
     }
@@ -574,7 +1044,7 @@ impl Outlining<'_> {
             .stand_in_plan(&mut self.ar, b, p)
             .unwrap_or(p);
         // A group or a choice named inside a choice, standing for what it
-        // holds, is not read through both yet.
+        // holds: read through an element made there for that.
         if let Some(Step::Iface(c, path)) = self.ar.refs[p.index()].steps.last()
             && self.ar.refs[p.index()].prop.is_none()
             && self.settled.choices[c.index()].branches.iter().any(|&ib| {
@@ -586,8 +1056,14 @@ impl Outlining<'_> {
                                 .plays(Role::Group)))
             })
         {
-            self.unplan(p);
-            return (Given::Unread, false);
+            let (c, path, m) = (*c, path.clone(), self.ar.refs[p.index()].node);
+            let Some(id) = self.make_stood_for(c, &path, m) else {
+                self.unplan(p);
+                return (Given::Unread, false);
+            };
+            if let Some(last) = self.ar.ref_mut(p).steps.last_mut() {
+                *last = Step::Iface(c, Box::new([id]));
+            }
         }
         // Through a cell only a value is read, not the component; and a
         // value a repeat names (`$cc.x[1].v`) is no component of its type.
@@ -607,10 +1083,62 @@ impl Outlining<'_> {
         (Given::Is(p, ty), group)
     }
 
+    /// Make, in each branch of choice `c`, an element extending the one
+    /// component that what `path` names there, a group or a choice, stands
+    /// for (#3840): its name, or None where a branch's stands for none.
+    fn make_stood_for(&mut self, c: ChoiceId, path: &[NameId], m: NodeId) -> Option<NameId> {
+        let branches = self.settled.choices[c.index()].branches.clone();
+        let id = self.made_name(format!("..={}", self.settled.names.path_text(path)));
+        if self
+            .settled
+            .names
+            .by_scope
+            .contains_key(&(*branches.first()?, ROOT_SCOPE, id))
+        {
+            return Some(id);
+        }
+        let mut given = Vec::new();
+        for &b in &branches {
+            let NameHit::One(x) = self.rd().iface_hit(b, path) else {
+                break;
+            };
+            let p = self.ar.push_ref(RefPlan {
+                then: None,
+                hops: 0,
+                steps: vec![Step::Elem(x)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Written,
+                node: m,
+            });
+            // Of a conditional with no else, nothing while it shows no
+            // case.
+            let p = Reader::new(self.dast, &self.settled)
+                .stand_in_plan_each_case(&mut self.ar, b, p)
+                .unwrap_or(p);
+            match self.component_given(b, p, false).0 {
+                Given::Is(p, ty) => given.push((p, ty)),
+                _ => break,
+            }
+        }
+        let types: Vec<ComponentType> = given.iter().map(|g| g.1).collect();
+        let joined =
+            crate::components::types::join(&types).filter(|_| given.len() == branches.len());
+        let Some(joined) = joined else {
+            for (p, _) in given {
+                self.unplan(p);
+            }
+            return None;
+        };
+        let given: Vec<Given> = given.into_iter().map(|(p, ty)| Given::Is(p, ty)).collect();
+        self.make_in_branches(&branches, &given, joined, id, m);
+        Some(id)
+    }
+
     /// Make reference `p`, planned to see what it reads and read by nothing,
     /// name nothing, so no later stage reports it. It keeps its place: a
     /// clone made as it was planned may hold a reference planned before it.
-    fn unplan(&mut self, p: RefId) {
+    pub(super) fn unplan(&mut self, p: RefId) {
         let plan = &mut self.ar.refs[p.index()];
         plan.steps = vec![Step::Nothing];
         plan.prop = None;

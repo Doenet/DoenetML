@@ -281,21 +281,6 @@ expect:
         - { level: error, marks: '<sequence extend="$s" to="8"/>', code: doenet-e0056 }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧]" }], diagnostics: *e } }
-expectedFailures:
-    cells:
-        ref: "#4985, #3894"
-        reason: "an extend of a sequence that writes `to` is applied, with no error, and one of a sequence in an iteration or a pick is another error"
-        fails:
-            - 'after the load (variant 1): no error at "<sequence extend=\"$s\" to=\"5\"/>"'
-            - 'after the load (variant 1): no error at "<sequence extend=\"$s\" to=\"8\"/>"'
-            - 'after step 1 (setBoolean) (variant 1): p shows'
-            - 'after step 1 (setBoolean) (variant 1): no error at "<sequence extend=\"$s\" to=\"5\"/>"'
-            - 'after step 1 (setBoolean) (variant 1): no error at "<sequence extend=\"$s\" to=\"8\"/>"'
-            - 'after the load (variant 2): no error at "<sequence extend=\"$s\" to=\"5\"/>"'
-            - 'after the load (variant 2): no error at "<sequence extend=\"$s\" to=\"8\"/>"'
-            - 'after step 1 (setBoolean) (variant 2): p shows'
-            - 'after step 1 (setBoolean) (variant 2): no error at "<sequence extend=\"$s\" to=\"5\"/>"'
-            - 'after step 1 (setBoolean) (variant 2): no error at "<sequence extend=\"$s\" to=\"8\"/>"'
 ```
 
 ```yaml case
@@ -727,8 +712,7 @@ case not chosen is reported only once it is shown), #4248 (a `<slider>` with no 
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
 has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>`
 written after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the
-cells core gives no warning for a label that labels nothing), #4410 (the cells core sends an input
-in an equation no name from it, and reports it), #4374 (the JavaScript core gives no warning for a
+cells core gives no warning for a label that labels nothing), #4374 (the JavaScript core gives no warning for a
 `for` on the label of a graph object).
 
 **Cases.**
@@ -1031,16 +1015,6 @@ expect:
         ti: { shortDescription: x = blank + 3 }
         te: { shortDescription: y = blank }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders mi: shortDescription"
-            - "after the load: renders ti: shortDescription"
-            - "after the load: renders te: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -1050,13 +1024,6 @@ expect:
     renders:
         ci: { shortDescription: y = blank x + 1 }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders ci: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<choiceInput"'
 ```
 
 ```yaml case
@@ -1072,14 +1039,6 @@ expect:
         tiMacro: { shortDescription: w = blank }
         tiAmpersand: { shortDescription: z = blank }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders tiMacro: shortDescription"
-            - "after the load: renders tiAmpersand: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -1089,13 +1048,6 @@ expect:
     renders:
         ti: { shortDescription: blank/2 = sin(x) }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders ti: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -1106,14 +1058,6 @@ expect:
         a: { shortDescription: blank 1 of 2 + blank = 5 }
         b: { shortDescription: blank + blank 2 of 2 = 5 }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders a: shortDescription"
-            - "after the load: renders b: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -1442,15 +1386,11 @@ steps:
                 code: doenet-w0072
 expectedFailures:
     cells:
-        ref: "#3075"
-        reason: "a collect from a section in a branch interface isn't supported: an error at the collect, where the principle says an info"
+        ref: "#3075 (decided 2026-12-21; ADR 0013)"
+        reason: "a collect that finds nothing gives no info: what it finds is known only as the document runs"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "<collect from=\"$cc.S\" componentType='
-            - 'after the load: unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
             - 'after step 2 (setBoolean): no info at "<collect from=\"$cc.S\" componentType='
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
 ```
 
 ```yaml case
@@ -1813,11 +1753,9 @@ steps:
       }
 expectedFailures:
     cells:
-        ref: "#3794, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "$r[3], an iteration of a paragraph read by index outside a math, is refused: an error box; the info stays once the index is valid"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays once the index is valid"
         fails:
-            - "shows"
-            - 'unexpected error cells-uncopyable-type at "$r[3]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$g[$n]"'
 ```
 
@@ -2517,43 +2455,6 @@ expectedFailures:
             - 'after step 11 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 11 (click): no error at "<updateValue name=\"uw3\"'
             - 'after step 11 (click): no error at "<updateValue name=\"uw4\"'
-    cells:
-        ref: "#4101, #4106"
-        reason: "warnings, never an info or an error; two lists of references warn at load, and a list of points as a target is an arity error"
-        fails:
-            - "after the load: btn shows"
-            - 'after the load: no error at "<updateValue name=\"uw4\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 3 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 4 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 4 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - "after step 5 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 5 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 5 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 6 (setBoolean): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 6 (setBoolean): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 6 (setBoolean): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 7 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 7 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 7 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 8 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 8 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 8 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 9 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 9 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 9 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 10 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 10 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 10 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - 'after step 11 (click): pts shows "( 3, 4 ), ( 1, 2 ) | ( 3, 4 ), ( 1, 2 )", expected "(5, 6), (7, 8)'
-            - "after step 11 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 11 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 11 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
 ```
 
 ```yaml case
@@ -2613,16 +2514,15 @@ steps:
               - { level: warning, marks: '<vector name="D" x="1" y="2">[5,6]</vector>' }
 expectedFailures:
     cells:
-        ref: "#3327, #4853, #4869"
-        reason: "an array from an input is read as coordinates, with no info; beside x and y there is a second warning, that they override the content, naming only x"
+        ref: "#4853, #4869, ADR 0013"
+        reason: "diagnostics are decided once, at the load, so the info from an input written as an array stays after a tuple is typed; beside x and y there is a second warning, that they override the content, naming only x"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<point name=\"E\">$mi</point>"'
-            - 'after the load: no info at "<vector name=\"F\">$mi</vector>"'
             - "after the load: unexpected warning doenet-w0202 at \"<point name=\\\"B\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</point>\": Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
             - "after the load: unexpected warning doenet-w0202 at \"<vector name=\\\"D\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</vector>\": Every coordinate the content of this `<vector>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
             - "after step 1 (typeMath): unexpected warning doenet-w0202 at \"<point name=\\\"B\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</point>\": Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
             - "after step 1 (typeMath): unexpected warning doenet-w0202 at \"<vector name=\\\"D\\\" x=\\\"1\\\" y=\\\"2\\\">[5,6]</vector>\": Every coordinate the content of this `<vector>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
+            - "after step 1 (typeMath): unexpected info doenet-i0053 at \"<point name=\\\"E\\\">$mi</point>\": This `<point>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
+            - "after step 1 (typeMath): unexpected info doenet-i0053 at \"<vector name=\\\"F\\\">$mi</vector>\": This `<vector>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
 ```
 
 ```yaml case
@@ -2748,7 +2648,6 @@ expectedFailures:
             - 'after the load: no warning at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
             - 'after the load: no warning at "center=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
             - 'after the load: no warning at "endpoint=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>"'
             - 'after the load: unexpected info doenet-i0053 at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>"'
             - 'after step 1 (reload): p shows'
             - 'after step 1 (reload): no warning at "endpoints=\"[3, 4] (1,2)\"" quoting ["[3, 4]","(3, 4)"]'
@@ -2757,7 +2656,6 @@ expectedFailures:
             - 'after step 1 (reload): no warning at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
             - 'after step 1 (reload): no warning at "center=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
             - 'after step 1 (reload): no warning at "endpoint=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'after step 1 (reload): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>"'
             - 'after step 1 (reload): unexpected info doenet-i0053 at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>"'
 ```
 
@@ -3133,7 +3031,6 @@ expectedFailures:
             - 'after step 5 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 8 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 9 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 10 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 11 (load): unexpected error doenet-e0094 at "$cc.x"'
@@ -3174,9 +3071,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#5158"
-        reason: "the document does not load"
+        reason: "a second error, at the paragraph that reads the repeat"
         fails:
-            - "does not load: Error: the items of <repeat for> are of more than one type: boolean, text"
+            - 'after the load: unexpected error doenet-e0081 at "<p name=\"p\">$cc.x</p>"'
 ```
 
 ```yaml case
@@ -3221,7 +3118,7 @@ expectedFailures:
         reason: "a tag between the brackets is refused as an index, an error of its own"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-bad-index at "<p>$l[<_weird>2</_weird>]</p>"'
+            - "after the load: unexpected error doenet-w0163 at \"$l[<_weird>2</_weird>]\""
 ```
 
 ```yaml case
@@ -3862,13 +3759,6 @@ doenetML: |
 expect:
     shows: "300 ⟦⟧"
     diagnostics: [{ level: error, marks: 'name="bad name"' }]
-expectedFailures:
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-bad-index at "<p>$l[<number name=\"bad name\">2</number>]</p>"'
 ```
 
 ```yaml case
@@ -3910,12 +3800,6 @@ expectedFailures:
         reason: "the graph draws the box below it, from its list of the errors its points left out, which the runner doesn't read"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#5077"
-        reason: "the point is drawn with no coordinates, and a drag gives it none"
-        fails:
-            - 'after the load: renders P: coords'
-            - 'after step 1 (drag): renders P: coords'
 ```
 
 ```yaml case
@@ -3940,12 +3824,8 @@ expectedFailures:
         ref: "#3295, #5077"
         reason: "the removed <constraints> is taken for a tag, and an attractTo holding an unknown tag makes the whole point the error"
         fails:
-            - 'after the load: renders Q: coords'
             - 'after the load: renders R: it'
-            - 'after the load: no error at "<constraints><constrainToGrid/></constraints>"'
             - 'after the load: unexpected error cells-boxed-referent at "<attractTo><foo/></attractTo>"'
-            - 'after step 1 (drag): renders Q: coords'
-            - 'after step 1 (drag): no error at "<constraints><constrainToGrid/></constraints>"'
             - 'after step 1 (drag): unexpected error cells-boxed-referent at "<attractTo><foo/></attractTo>"'
             - 'after step 2 (drag): Error: no drag for a <_error>'
 ```
@@ -4136,8 +4016,6 @@ expectedFailures:
         reason: "each point is refused, a second error at its tag"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" x=\"$$f(2)\" y=\"3\" />"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\" x=\"1\" y=\"$$g.bogus(2)\" />"'
 ```
 
 ```yaml case
@@ -5278,14 +5156,6 @@ expect:
         - { name: a, shows: "100 300" }
         - { name: b, shows: "[⟦⟧]" }
     diagnostics: [{ level: error, marks: "$d" }]
-expectedFailures:
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index, and its name isn't found"
-        fails:
-            - 'after the load: a shows'
-            - 'after the load: unexpected error cells-bad-index at "$l[<number name=\"d\">1</number>]"'
-            - 'after the load: unexpected error cells-bad-index at "$l[<number name=\"d\">2</number>]"'
 ```
 
 ```yaml case
@@ -5708,7 +5578,7 @@ silent; so are an alignment or a border a table tag doesn't take, read as the de
 not written), #2825 (no error box after a tag with an attribute in error), #4037 (`rowNum` and
 `colNum` on a row or a cell of a `<tabular>` are ignored with no warning), #4169 (an empty `slope`
 or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<slider>`'s
-`step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (`from`,
+`step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (the JavaScript core: `from`,
 `to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style attribute
 written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
 #4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is `convertBoolean=""`),
@@ -6105,13 +5975,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "convertBoolean=\"\""'
             - 'after the load: unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#4615"
-        reason: 'convertBoolean="" is read as true, with no warning'
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "convertBoolean=\"\""'
-            - 'after the load: no warning at "$b"'
 ```
 
 ```yaml case
@@ -6250,9 +6113,7 @@ expectedFailures:
         reason: "a tag between the brackets is refused as an index"
         fails:
             - 'after the load: shows'
-            - 'after the load: $p.text is'
             - 'after the load: no error at "bogusAttr=\"1\""'
-            - 'after the load: unexpected error cells-bad-index at "<p name=\"p\">$l[<number bogusAttr=\"1\">2</number>]</p>"'
 ```
 
 ```yaml case
@@ -6545,7 +6406,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no warning at "withReplacement=\"\""'
             - 'after the load: no error at "<select numToSelect=\"3\" withReplacement=\"\"><option>a</option></select>"'
-            - 'after the load: no warning at "hide=\"\""'
 ```
 
 ---

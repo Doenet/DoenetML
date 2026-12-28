@@ -98,16 +98,17 @@ fn a_typed_lists_tag_names_the_list_to_write() {
 }
 
 /// A press that would set a list whose entries come from elsewhere to
-/// another count, or one with `maxNumber` past it (ACTIONS-1.4),
-/// changes nothing and warns `doenet-w0223`, a tick's warning rather than
-/// a diagnostic. What the lists hold is in `over_value.spec.rs`.
+/// another count, or one with `maxNumber` past it (ACTIONS-1.4), where a
+/// value decides the count, changes nothing and warns `doenet-w0223`, a
+/// tick's warning rather than a diagnostic. What the lists hold is in `over_value.spec.rs`.
 #[test]
 fn a_whole_write_of_another_count_warns() {
     let mut doc = load(
         r#"<number name="a">1</number><list name="fromA" type="number">$a 2</list>
-           <updateValue name="ua" target="$fromA" newValue="7 8 9"/>
+           <list name="own" type="number">7 8 9</list>
+           <updateValue name="ua" target="$fromA" newValue="$own"/>
            <list name="l" type="number" maxNumber="3">1 2 3 4</list>
-           <updateValue name="four" target="$l" newValue="7 8 9 10"/>"#,
+           <updateValue name="four" target="$l" newValue="$l 9"/>"#,
     )
     .unwrap();
     for name in ["ua", "four"] {
@@ -910,7 +911,7 @@ fn a_shape_in_space_shows_its_points_whole() {
     );
     let doc = load(
         r#"<graph name="g" decorative><polygon name="s" vertices="(1,2,3) (4,5,6) (7,2,0)"/></graph>
-        <p><point extend="$s.vertices[2]"/></p>"#,
+        <circle center="$s.vertices[2]"/>"#,
     )
     .unwrap();
     assert!(
@@ -1019,4 +1020,490 @@ fn a_point_of_a_shape_of_a_list_inputs_points_has_its_dimension() {
     // A change of the point still reaches the list.
     common::set(&mut doc, "x", "value", 9.0);
     assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 5), (7, 0)");
+}
+
+/// A repeat, a select or a collect written in a list of components is its
+/// items: `numItems` counts them, an index finds each (LISTS-2.5), and
+/// commas separate them (LISTS-1.1).
+#[test]
+fn a_collection_in_a_list_of_components_is_its_items() {
+    let atoms = r#"<repeat name="r" for="1 2" valueName="v"><atom atomicNumber="$v"/></repeat>"#;
+    let carbon = r#"<atom symbol="C"/>"#;
+    for (content, expected) in [
+        (atoms.to_string(), "2|Hydrogen|Helium"),
+        (format!("{carbon}{atoms}{carbon}"), "4|Carbon|Hydrogen"),
+        (
+            format!(
+                r#"<select numToSelect="2"><option>{carbon}</option><option>{carbon}</option></select>"#
+            ),
+            "2|Carbon|Carbon",
+        ),
+        (
+            r#"<collect componentType="atom" from="$s"/>"#.into(),
+            "2|Carbon|Oxygen",
+        ),
+    ] {
+        let src = format!(
+            r#"<section name="s">{carbon}<atom symbol="O"/></section><list name="l">{content}</list><p name="p">$l.numItems|$l[1].name|$l[2].name</p>"#
+        );
+        let doc = load(&src).unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), expected, "{src}");
+    }
+    let doc = load(&format!(
+        r#"{atoms}<list name="l" extend="$r"/><p name="p">$l.numItems|$l[2].name</p><p name="q"><list>{carbon}{carbon}</list></p>"#
+    ))
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2|Helium");
+    assert_eq!(text(&doc, "q"), r"\text{C}, \text{C}");
+}
+
+/// A list made from a repeat or a select of texts or booleans is a list of
+/// those, not of maths (LISTS-1.8).
+#[test]
+fn a_list_of_a_repeat_of_texts_is_of_texts() {
+    let doc = load(
+        r#"<repeat name="r" for="1 2" valueName="v"><text>a b$v</text></repeat><list name="l" extend="$r"/>
+<repeat name="s" for="1 2" valueName="v"><boolean>$v=1</boolean></repeat><list name="k">$s</list>
+<p name="p">$l|$l[2]|$k|$k[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "a b1, a b2|a b2|true, false|false");
+}
+
+/// A list of the points of a shape whose dimension is a value's, and what
+/// is given a plain input's value, show every coordinate it has; a change
+/// through them reaches the input once (#2989, ADR 0137, ADR 0026).
+#[test]
+fn a_list_of_a_shapes_points_or_of_an_input_keeps_every_coordinate() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5), (7,0)"><label>Points</label></mathInput>
+        <mathInput name="m" prefill="(4,5)"><label>Point</label></mathInput>
+        <list name="l" type="point">$n</list>
+        <graph decorative><polygon name="s" vertices="$l[1] $l[2] $l[3]"/>
+            <polygon name="t" vertices="$s.vertices[2] (1,1)"/>
+            <polygon name="u" vertices="$m (1,2) (0,0)"/></graph>
+        <list name="k" extend="$s.vertices"/><list name="kt" type="point">$t.vertices (3,3)</list>
+        <list name="j" type="point">$m (7,8)</list>
+        <p name="p">$k[2]|$kt|$kt.numItems|$u.vertices|$j</p>
+        <mathInput name="x" bindValueTo="$k[2].x"><label>x</label></mathInput>
+        <mathInput name="y" bindValueTo="$kt[1].y"><label>y</label></mathInput>
+        <mathInput name="z" bindValueTo="$j[1].x"><label>z</label></mathInput>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(4, 5)|(4, 5), (1, 1), (3, 3)|3|(4, 5), (1, 2), (0, 0)|(4, 5), (7, 8)"
+    );
+    common::type_into(&mut doc, "n", "(1,2), (4,5,6), (7,0)");
+    common::type_into(&mut doc, "m", "(4,5,6)");
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(4, 5, 6)|(4, 5, 6), (1, 1, 0), (3, 3)|3|(4, 5, 6), (1, 2, 0), (0, 0, 0)|(4, 5, 6), (7, 8)"
+    );
+    for (input, to) in [("x", 9.0), ("y", 8.0), ("z", 7.0)] {
+        common::set(&mut doc, input, "value", to);
+    }
+    assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 8, 6), (7, 0)");
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(9, 8, 6)|(9, 8, 6), (1, 1, 0), (3, 3)|3|(7, 5, 6), (1, 2, 0), (0, 0, 0)|(7, 5, 6), (7, 8)"
+    );
+}
+
+/// A repeat over a shape's points has an item for each, a point with the
+/// shape's coordinates, which writes back; a shape made from an item, or
+/// from a point of an iteration, has them too (#2989).
+#[test]
+fn a_repeat_over_a_shapes_points_keeps_every_coordinate() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5), (7,0)"><label>Points</label></mathInput>
+        <list name="l" type="point">$n</list>
+        <graph decorative><polygon name="s" vertices="$l[1] $l[2] $l[3]"/>
+            <polygon name="f" vertices="(3,4,1) (1,2) (5,0)"/>
+            <lineSegment name="g" endpoints="(3,4) (1,2)"/>
+            <repeat name="r" for="$s.vertices" valueName="v">
+                <polygon name="t" vertices="$v (0,0)"/></repeat>
+            <repeat name="c" for="1 2" valueName="i"><point name="A">($i,2,3)</point></repeat>
+            <polygon name="u" vertices="$c[1].A $c[2].A"/></graph>
+        <p name="p"><repeat for="$s.vertices" valueName="v">$v</repeat></p>
+        <p name="q"><repeat for="$f.vertices" valueName="v">$v</repeat></p>
+        <p name="e"><repeat for="$g.endpoints" valueName="v">$v</repeat></p>
+        <p name="w">$r[2].t.vertices|$u.vertices</p>
+        <repeat name="b" for="$g.endpoints" valueName="v"><point name="P">$v</point></repeat>
+        <mathInput name="x" bindValueTo="$b[2].P.x"><label>x</label></mathInput>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "(1, 2), (4, 5), (7, 0)");
+    assert_eq!(common::text(&doc, "q"), "(3, 4, 1), (1, 2, 0), (5, 0, 0)");
+    assert_eq!(common::text(&doc, "e"), "(3, 4), (1, 2)");
+    assert_eq!(
+        common::text(&doc, "w"),
+        "(4, 5), (0, 0)|(1, 2, 3), (2, 2, 3)"
+    );
+    common::type_into(&mut doc, "n", "(1,2), (4,5,6), (7,0)");
+    assert_eq!(common::text(&doc, "p"), "(1, 2, 0), (4, 5, 6), (7, 0, 0)");
+    assert_eq!(
+        common::text(&doc, "w"),
+        "(4, 5, 6), (0, 0, 0)|(1, 2, 3), (2, 2, 3)"
+    );
+    common::set(&mut doc, "x", "value", 9.0);
+    assert_eq!(common::text(&doc, "e"), "(3, 4), (9, 2)");
+}
+
+/// A shape over a list of points whose length a value gives (a cobweb's
+/// vertices) has a vertex for each, which writes back; one over a
+/// repeat's points has as many coordinates as they do (#2989).
+#[test]
+fn a_shape_over_points_a_value_counts_has_a_vertex_for_each() {
+    let mut doc = load(
+        r#"<function name="f">x/2+1</function>
+        <mathInput name="n" prefill="3"><label>n</label></mathInput>
+        <graph decorative>
+            <cobwebPolyline name="cw" function="$f" initialPoint="(1,0)" numPoints="$n"/>
+            <polyline name="L" vertices="$cw.vertices"/>
+            <repeat name="r" for="1 2 3" valueName="i"><point name="P">($i,2,3)</point></repeat>
+            <polygon name="g" vertices="$r"/></graph>
+        <mathInput name="b" bindValueTo="$L.vertices[2].x"><label>b</label></mathInput>
+        <p name="p">$L.numVertices|$L.vertices[2]|$g.vertices[2]</p><p name="q">$cw.vertices</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "3|(0, 0)|(2, 2, 3)");
+    common::type_into(&mut doc, "n", "4");
+    common::set(&mut doc, "b", "value", 7.0);
+    assert_eq!(common::text(&doc, "p"), "4|(7, 0)|(2, 2, 3)");
+    assert_eq!(common::text(&doc, "q"), "(1, 0), (7, 0), (0, 0), (0, 0)");
+}
+
+/// A shape over one math that is a list of points, a function's `extrema` or
+/// a list input, has a vertex for each it holds, of its dimension (#2989).
+#[test]
+fn a_shape_over_a_math_that_lists_points_has_a_vertex_for_each() {
+    let mut doc = load(
+        r#"<function name="f" domain="(-8,8)">sin(x)</function><function name="h">x</function>
+        <mathInput name="n" list prefill="(1,2), (4,5)"><label>n</label></mathInput>
+        <graph decorative><polyline name="s" vertices="$f.maxima"/><polygon name="g" vertices="$f.extrema"/>
+        <polyline name="none" vertices="$h.maxima"/><polyline name="l" vertices="$n"/></graph>
+        <mathInput name="b" bindValueTo="$l.vertices[2].x"><label>b</label></mathInput>
+        <p name="p">$s.numVertices|$s.vertices[2]|$g.numVertices|$none.numVertices</p>
+        <p name="q">$l.numVertices|$l.vertices[1]|$l.vertices[2]|$n</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(common::text(&doc, "p"), "3|(1.57, 1)|6|0");
+    common::set(&mut doc, "b", "value", 9.0);
+    assert_eq!(common::text(&doc, "q"), "2|(1, 2)|(9, 5)|(1, 2), (9, 5)");
+    common::type_into(&mut doc, "n", "(1,2,3), (4,5), (6,7)");
+    assert_eq!(
+        common::text(&doc, "q"),
+        "3|(1, 2, 3)|(4, 5)|(1, 2, 3), (4, 5), (6, 7)"
+    );
+}
+
+/// A list of maths written as pairs is a point from each where points are
+/// read; one that isn't, or whose count a value gives, is refused, never
+/// one point or a third coordinate dropped (#2989).
+#[test]
+fn a_list_of_maths_read_as_points_is_a_point_from_each_or_an_error() {
+    let mut doc = load(
+        r#"<list name="a">(1,2) (3,4)</list><list name="y">$a (5,5)</list>
+        <graph decorative><polygon name="s" vertices="$y"/></graph>
+        <list name="k" type="point">$y</list>
+        <mathInput name="b" bindValueTo="$s.vertices[2].x"><label>b</label></mathInput>
+        <p name="p">$s.vertices|$k|$k[2]|$k.numItems|$a</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2), (3, 4), (5, 5)|(1, 2), (3, 4), (5, 5)|(3, 4)|3|(1, 2), (3, 4)"
+    );
+    common::set(&mut doc, "b", "value", 9.0);
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2), (9, 4), (5, 5)|(1, 2), (9, 4), (5, 5)|(9, 4)|3|(1, 2), (9, 4)"
+    );
+    for given in ["$t", "$n (0,0)", "$f.maxima (0,0)"] {
+        let doc = load(&format!(
+            r#"<list name="t">(1,2) (3,4,5)</list><function name="f">sin(x)</function>
+            <mathInput list name="n" prefill="(1,2), (4,5)"><label>n</label></mathInput>
+            <graph decorative><polyline name="s" vertices="{given}"/></graph>"#
+        ))
+        .unwrap();
+        let said = format!("{:?}", doc.diagnostics());
+        assert!(
+            said.contains("a list of maths read as points"),
+            "{given}: {said}"
+        );
+    }
+}
+
+/// A reference that is a coordinate of a written point is no point: a
+/// shape with one keeps two dimensions.
+#[test]
+fn a_reference_inside_a_written_point_gives_no_dimension() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="7"><label>n</label></mathInput>
+        <graph decorative><polygon name="t" vertices="($n,2) (0,0)"/></graph>
+        <p name="p">$t.vertices</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "(7, 2), (0, 0)");
+    common::type_into(&mut doc, "n", "9");
+    assert_eq!(common::text(&doc, "p"), "(9, 2), (0, 0)");
+}
+
+/// A change of one entry of a list reaches the input several entries read
+/// along that entry's path alone (ADR 0026, amended); a change that would
+/// reach it along two through one entry is refused.
+#[test]
+fn a_change_of_one_entry_counts_the_paths_of_that_entry() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5)"><label>n</label></mathInput>
+        <mathInput name="a" prefill="1"><label>a</label></mathInput>
+        <list name="l" type="point">$n</list><math name="m">$a*$a</math>
+        <point name="A">$l[1]</point><point name="P">($m,$a)</point>
+        <list name="k">$A $l[2]</list><list name="q">$P $l[2]</list>
+        <mathInput name="x" bindValueTo="$k[2].x"><label>x</label></mathInput>
+        <mathInput name="y" bindValueTo="$q[1].x"><label>y</label></mathInput>"#,
+    )
+    .unwrap();
+    common::set(&mut doc, "x", "value", 9.0);
+    assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 5)");
+    common::set_unchecked(&mut doc, "y", "value", 9.0);
+    assert_eq!(common::text(&doc, "a"), "1");
+}
+
+/// A list extending a whole repeat whose iterations hold lists is refused
+/// (`doenet-e0065`), its props not aliased to the repeat's by position,
+/// which panicked a debug build in the seal's type check: the document of
+/// references.md that indexes into what each reads.
+#[test]
+fn a_list_extending_a_repeat_of_lists_loads() {
+    for src in [
+        r#"<list name="x">1 2 3</list><repeat name="rr" for="1 2" valueName="v">$x</repeat><p><list name="e" extend="$rr"/> $e.numItems</p>"#,
+        r##"<booleanInput name="b"/>
+<setup>
+    <list name="x">1 2 3</list>
+    <repeat name="r" for="1" valueName="v">$x</repeat>
+    <repeat name="r2" for="1" valueName="v"><list>1 2</list></repeat>
+    <conditionalContent name="cc"><case condition="$b"><list name="y">1 2 3</list></case><else><list name="y">4 5</list></else></conditionalContent>
+    <repeat name="r3" for="1" valueName="v">$cc.y</repeat>
+    <group name="h">$x</group>
+    <conditionalContent name="cc3"><case condition="true"><list>1 2</list></case></conditionalContent>
+    <group name="g"><list>1 2 3</list><math>4</math></group>
+    <repeat name="r6" for="1" valueName="v"><list>1 2</list><math>3</math></repeat>
+    <group name="g1"><list>1</list><math>2</math></group>
+    <conditionalContent name="cc2"><case condition="$b">$x</case><else><math>5</math></else></conditionalContent>
+    <select name="s"><option>$x</option><option><math>5</math></option></select>
+    <repeat name="rr" for="1 2" valueName="v">$x</repeat>
+</setup>
+<p name="q"><math extend="$r[1]"/>|<math extend="$r2[1]"/>|<math extend="$r3[1]"/>|<math extend="$h"/>|<math extend="$h[1]"/>|<math extend="$r2[1][2]"/>|<math extend="$cc3"/>|<math extend="$cc3[1]"/>|<math extend="$g"/>|<math extend="$r6[1]"/>|<math extend="$g1"/>|<math extend="$cc2"/>|<math extend="$s"/>|<math extend="$s[1]"/>|<list name="e" extend="$rr"/>|$e.numItems|<conditionalContent><case condition="$b"><repeat name="r4" for="1" valueName="v">$x</repeat><math extend="$r4[1]"/></case></conditionalContent>|after</p>"##,
+    ] {
+        let doc = load(src).unwrap();
+        let refused = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "doenet-e0065" && d.message.contains("(extend=\"$rr\")"))
+            .count();
+        assert_eq!(refused, 1, "{src}");
+    }
+}
+
+/// An index into an item of a list, a sort or a shuffle past the entries it
+/// is written with is an error; of a sort, only where no item has that many
+/// (#4584).
+#[test]
+fn an_index_into_an_item_past_the_entries_it_is_written_with_is_an_error() {
+    let refused = |doc: &str| {
+        let doc = load(doc).unwrap();
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.code == "cells-no-entry")
+            .count()
+    };
+    for (written, index, n) in [
+        (
+            "<list name='l'><math>a</math><math>(b,c)</math></list>",
+            "$l[1][1]",
+            1,
+        ),
+        (
+            "<list name='l'><math>a</math><math>(b,c)</math></list>",
+            "$l[2][2]",
+            0,
+        ),
+        (
+            "<list name='l'><math>a</math><math>(b,c)</math></list>",
+            "$l[2][3]",
+            1,
+        ),
+        (
+            "<sort name='l'><math>a</math><math>b</math></sort>",
+            "$l[1][2]",
+            1,
+        ),
+        (
+            "<sort name='l'><number>1</number><number>2</number></sort>",
+            "$l[1][1]",
+            1,
+        ),
+        (
+            "<sort name='l'><group><math>a</math></group><group><math>b</math></group></sort>",
+            "$l[1][2]",
+            1,
+        ),
+        (
+            "<shuffle name='l'><math>a</math><math>(b,c)</math></shuffle>",
+            "$l[1][2]",
+            0,
+        ),
+        (
+            "<shuffle name='l'><math>a</math><math>(b,c)</math></shuffle>",
+            "$l[1][3]",
+            1,
+        ),
+        (
+            "<math name='m'>(4,5,6)</math><sort name='l'><math>a</math>$m</sort>",
+            "$l[1][3]",
+            0,
+        ),
+        ("<sort name='l'>c (1,2)</sort>", "$l[1][1]", 0),
+    ] {
+        assert_eq!(
+            refused(&format!("{written}<p>{index}</p>")),
+            n,
+            "{index} of {written}"
+        );
+    }
+}
+
+/// Nothing entered in a `<mathInput list>` is a list of no items, at the
+/// load as after an entry of nothing (mathInput.list, LISTS-2.9): it was
+/// one blank entry until something was entered.
+#[test]
+fn an_untouched_list_input_is_a_list_of_no_items() {
+    for attrs in ["", r#"prefill="""#] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="mi" list {attrs}/><p name="p">$mi|$mi.numItems|$mi[1]|<sum>$mi</sum>|<count>$mi</count>|<list>1 $mi</list></p>"#
+        ))
+        .unwrap();
+        let none = "|0|＿|0|0|1";
+        assert_eq!(common::text(&doc, "p"), none, "{attrs}");
+        common::type_into(&mut doc, "mi", "3, 4");
+        assert_eq!(common::text(&doc, "p"), "3, 4|2|3|7|2|1, 3, 4", "{attrs}");
+        common::type_into(&mut doc, "mi", "");
+        assert_eq!(common::text(&doc, "p"), none, "{attrs}");
+    }
+}
+
+/// A list input bound to a repeat or to a sequence of a live length shows
+/// the list of its items, not one tuple of them, and an entry of as many
+/// writes each that can change; one bound to a list of a collect, or of
+/// either, does as one bound to it (#4273, #3847).
+#[test]
+fn a_list_input_bound_to_a_collection_is_a_list_of_its_items() {
+    let inputs = r#"<repeat name="c" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat>"#;
+    let live = r#"<number name="k">2</number><sequence name="c" length="$k"/>"#;
+    let collect = r#"<group name="g"><math>1</math><math>2</math></group><collect name="c" componentType="math" from="$g"/>"#;
+    for (made, bound, typed) in [
+        (inputs, "$c", "8, 9"),
+        (inputs, "$w", "8, 9"),
+        (inputs, "$ww", "8, 9"),
+        (live, "$c", "1, 2"),
+        (live, "$w", "1, 2"),
+        (collect, "$w", "1, 2"),
+        (collect, "$ww", "1, 2"),
+    ] {
+        let mut doc = load(&format!(
+            r#"{made}<list name="w">$c</list><list name="ww"><list>$c</list></list><mathInput list name="i">{bound}</mathInput><p name="p">$i</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), "1, 2", "{made} {bound}");
+        common::type_into(&mut doc, "i", "8, 9");
+        assert_eq!(common::text(&doc, "p"), typed, "{made} {bound}");
+        common::type_into(&mut doc, "i", "4, 5, 6");
+        common::type_into(&mut doc, "i", "7");
+        assert_eq!(common::text(&doc, "p"), typed, "{made} {bound}");
+    }
+    // Items that are lists join, and take no entry.
+    let mut doc = load(
+        r#"<repeat name="c" for="1 2" valueName="v"><mathInput list prefill="$v, 4"/></repeat><mathInput list name="i">$c</mathInput><p name="p">$i</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "1, 4, 2, 4");
+    common::type_into(&mut doc, "i", "8, 9");
+    assert_eq!(common::text(&doc, "p"), "1, 4, 2, 4");
+}
+
+/// A list input bound to a list whose length a value gives holds its live
+/// entries, and one of as many writes each (INTERACTION-1.7).
+#[test]
+fn a_list_input_bound_to_a_list_of_a_live_length_writes_each_entry() {
+    let n = r#"<mathInput name="n" prefill="2"/>"#;
+    let r = r#"<setup><repeatForSequence name="r" to="$n" valueName="v"><math>x+$v</math></repeatForSequence></setup>"#;
+    let mj = r#"<mathInput list name="mj" prefill="1, 2"/>"#;
+    let i = r#"<mathInput list name="i">$w</mathInput>"#;
+    for (list, before, after) in [
+        (
+            "<list name=\"w\" type=\"math\">1 $mj</list>",
+            "1, 1, 2|1, 1, 2|1, 2",
+            "4, 5, 6|4, 5, 6|5, 6",
+        ),
+        (
+            "<list name=\"w\">$mj 1</list>",
+            "1, 2, 1|1, 2, 1|1, 2",
+            "4, 5, 6|4, 5, 6|4, 5",
+        ),
+        (
+            "<list name=\"w\">y $r</list>",
+            "y, x + 1, x + 2|y, x + 1, x + 2|1, 2",
+            "4, x + 1, x + 2|4, x + 1, x + 2|1, 2",
+        ),
+    ] {
+        let mut doc = load(&format!(r#"{n}{r}{mj}{list}{i}<p name="p">$w|$i|$mj</p>"#)).unwrap();
+        assert_eq!(common::text(&doc, "p"), before, "{list}");
+        // Of another count, it is refused.
+        common::type_into(&mut doc, "i", "7, 8");
+        assert_eq!(common::text(&doc, "p"), before, "{list}");
+        common::type_into(&mut doc, "i", "4, 5, 6");
+        assert_eq!(common::text(&doc, "p"), after, "{list}");
+    }
+}
+
+/// A group that holds nothing is no item, and a list input bound to a list
+/// of them holds none, not a number that is none (LISTS-2.4, ACTIONS-1.4).
+#[test]
+fn a_list_input_bound_to_a_list_of_empty_groups_is_empty() {
+    for list in [
+        r#"<list name="g" type="math"><group/></list>"#,
+        r#"<list name="g" type="number"><group/><group/></list>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"{list}<mathInput list name="i">$g</mathInput><p name="p">$g|$i|$g.numItems|$i.numDimensions</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), "||0|0", "{list}");
+        common::type_into(&mut doc, "i", "7, 8");
+        assert_eq!(common::text(&doc, "p"), "||0|0", "{list}");
+    }
+}
+
+/// One bound to a list as long as what a conditional shows writes an entry
+/// of as many to it (#4273).
+#[test]
+fn a_list_input_bound_to_a_list_with_a_conditional_writes_what_it_shows() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><list name="l" type="number"><conditionalContent><case condition="$b"><number>1</number></case></conditionalContent><number>5</number></list><mathInput list name="i">$l</mathInput><p name="p">$l|$i</p>"#,
+    )
+    .unwrap();
+    let mut seen = vec![common::text(&doc, "p")];
+    common::type_into(&mut doc, "i", "8, 9");
+    seen.push(common::text(&doc, "p"));
+    common::type_into(&mut doc, "i", "7");
+    seen.push(common::text(&doc, "p"));
+    common::set(&mut doc, "b", "value", 1.0);
+    seen.push(common::text(&doc, "p"));
+    assert_eq!(seen, ["5|5", "5|5", "7|7", "1, 7|1, 7"]);
 }

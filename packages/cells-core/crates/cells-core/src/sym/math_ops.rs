@@ -152,6 +152,65 @@ pub(crate) fn with_entries_vector(engine: &mut Engine, h: Handle, d: Handle) -> 
     Some(engine.store(e))
 }
 
+/// The point `h` holds with `dims` coordinates, each evaluated as a
+/// point's is, 0 for one past those it has; blanks where it holds none.
+pub(crate) fn point_in_space(engine: &mut Engine, h: Handle, dims: f64) -> Handle {
+    let n = if dims == 3.0 { 3 } else { 2 };
+    let xs = crate::sym::engine::vector_entries(engine.expr(h));
+    let xs: Vec<Expr> = (0..n)
+        .map(|k| match xs.get(k) {
+            _ if xs.len() < 2 => {
+                let blank = engine.blank();
+                engine.expr(blank).clone()
+            }
+            None => {
+                let zero = engine.num(0.0);
+                engine.expr(zero).clone()
+            }
+            Some(x) => {
+                let x = engine.store(x.clone());
+                let value = engine.evaluate(x, None);
+                let x = match value.is_nan() {
+                    true if engine.is_blank(x) => x,
+                    true => engine.simplify(x),
+                    false => engine.num(value),
+                };
+                engine.expr(x).clone()
+            }
+        })
+        .collect();
+    engine.store(Expr::Seq(SeqKind::Tuple, xs))
+}
+
+/// `h` with the coordinates of `d` that are not those
+/// [`point_in_space`] shows, the inverse of it: one past those `h` has is
+/// left out. `d` itself where `h` holds no point, None where `d` holds
+/// none.
+pub(crate) fn with_point_in_space(
+    engine: &mut Engine,
+    h: Handle,
+    dims: f64,
+    d: Handle,
+) -> Option<Handle> {
+    let new = crate::sym::engine::vector_entries(engine.expr(d));
+    let mut xs = crate::sym::engine::vector_entries(engine.expr(h));
+    if new.len() < 2 {
+        return None;
+    }
+    if xs.len() < 2 {
+        return Some(d);
+    }
+    let shown = point_in_space(engine, h, dims);
+    let shown = crate::sym::engine::vector_entries(engine.expr(shown));
+    for ((x, new), shown) in xs.iter_mut().zip(new).zip(shown) {
+        if new != shown {
+            *x = new;
+        }
+    }
+    let e = crate::sym::engine::with_vector_entries(engine.expr(h), xs)?;
+    Some(engine.store(e))
+}
+
 pub(crate) fn set_to_list(engine: &mut Engine, h: Handle) -> Handle {
     let Expr::Seq(SeqKind::Set, xs) = engine.expr(h) else {
         return h;

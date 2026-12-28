@@ -475,6 +475,10 @@ reference-no-referent = Ez da erreferenterik aurkitu erreferentzia honentzat: `{
 
 reference-multiple-referents = Erreferente bat baino gehiago aurkitu dira erreferentzia honentzat: `{ $reference }`
 
+reference-names-nothing = Ez da erreferenterik aurkitu erreferentzia honentzat: `{ $reference }`
+
+reference-names-several = Erreferente bat baino gehiago aurkitu dira erreferentzia honentzat: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formatu baliogabea `<{ $componentType }>` elementuaren { $attribute } atributurako.

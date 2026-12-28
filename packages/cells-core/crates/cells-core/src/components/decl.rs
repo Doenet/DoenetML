@@ -21,7 +21,7 @@ pub struct ComponentDef {
     /// The tag the type shows as, then other tags that make it.
     pub tags: &'static [&'static str],
     /// The single-cell props, in table order.
-    pub props: &'static [PropDef],
+    pub props: &'static [&'static PropDef],
     /// The prop a bare `$name` reference resolves to.
     pub default_prop: Option<&'static str>,
     /// Props made of several single-cell props, read together: a point's
@@ -274,6 +274,10 @@ pub enum AttrKind {
         /// reference, which the planner reads live (a best-fit line's
         /// data, #3847); else such a collect is refused.
         live: bool,
+        /// How many points the type reads, the rest unused (a line's two):
+        /// a list whose length a value gives (`through="$P $f.maxima"`),
+        /// written last, gives its first entries, a blank past its end.
+        first: Option<usize>,
     },
     /// A list of scalars, each a number or one reference, separated by
     /// spaces as DoenetML writes a list (`exclude="$a 7 $b"`): a source
@@ -297,7 +301,7 @@ pub enum AttrKind {
         default: bool,
     },
     /// A literal number, `default` when absent; text that is no number is
-    /// `default` too, with an error at the attribute (`cells-bad-number`).
+    /// `default` too, with an error at the attribute (`doenet-i0051`).
     Number {
         /// The value when the attribute is absent or not a number.
         default: f64,
@@ -308,6 +312,10 @@ pub enum AttrKind {
         /// The value when the attribute is absent.
         default: f64,
     },
+    /// How many at most (a list's `maxNumber`): a literal number, as
+    /// [`AttrKind::Literal`], infinity when absent; or a value, followed
+    /// as the document runs ([`Limit`]).
+    Limit,
     /// A literal on/off attribute that may also take a value: present and
     /// not `false` or `none` (`simplify`, `simplify="full"`).
     On,
@@ -356,6 +364,22 @@ pub enum AttrKind {
     /// presses the element (`triggerWith="$a $b"`, ADR 0042). The compile
     /// records them on the element's plan and the build resolves them.
     After(Event),
+}
+
+/// What an [`AttrKind::Limit`] attribute gives.
+#[derive(Debug, Clone)]
+pub(crate) enum Limit {
+    /// The number written, infinity when absent.
+    Written(f64),
+    /// A value followed as the document runs: no limit while it is no
+    /// number.
+    Live(crate::compile::ir::Source),
+}
+
+impl From<f64> for Limit {
+    fn from(most: f64) -> Self {
+        Limit::Written(most)
+    }
 }
 
 /// An attribute that is a literal or one reference
@@ -535,6 +559,8 @@ pub enum Machinery {
     Answer,
     /// A choice, reactive or at load.
     Choice,
+    /// What a named case tells about its condition.
+    CaseCondition,
     /// A repeat over a list.
     RepeatFor,
     /// A function's iterates, built as a repeat.
@@ -608,6 +634,8 @@ pub enum Role {
     IndexPositions,
     /// One built branch of a reactive choice.
     Case,
+    /// What a named case tells about its condition.
+    CaseCondition,
     /// An answer's record of one input's submitted value.
     Response,
     /// The input an answer makes when it names none.
@@ -698,6 +726,7 @@ impl Role {
         Role::CappedPointValues,
         Role::IndexPositions,
         Role::Case,
+        Role::CaseCondition,
         Role::Response,
         Role::ImplicitInput,
         Role::Value,
@@ -764,8 +793,8 @@ pub enum StructureKind {
 /// looked through the structure (groups, the active cases, a repeat's
 /// iterations), but those of a `skip` type and its `message`s; the k-th
 /// (from 0) is there while k is at most `completed` or `all` is 1. A step
-/// that is not there is not shown, not scored and not in the text, as a
-/// child of an inactive case is not; a `headed` step keeps its heading
+/// that is not there is not shown and not in the text, as a child of an
+/// inactive case is not, but is scored (ANSWERS-1.5); a `headed` step keeps its heading
 /// while held back unless `future` is 1, and its children are what the
 /// gate holds. Section numbers and the document-wide counters count every
 /// step, so a number stays put as the steps are revealed. Each prop it
@@ -1000,6 +1029,12 @@ pub struct ActionDecl {
     pub run: fn(&crate::document::ActionView<'_>, &[f64]) -> Vec<crate::tick::Request>,
     /// What it is to a component waiting on it.
     pub event: Event,
+    /// The prop, by its position in the type's table, that refuses it
+    /// while it is false (a polygon's `allowReflection`): one written
+    /// false can never act, an error at a `<callAction>` of it
+    /// (ACTIONS-1.5), and one false by a value does nothing when called,
+    /// with an info (DIAGNOSTICS-2.2).
+    pub only_if: Option<usize>,
 }
 
 impl std::fmt::Debug for ActionDecl {
@@ -1022,8 +1057,9 @@ pub enum Event {
     Click,
     /// The component taking focus, which changes nothing of it.
     Focus,
-    /// An edit typed into an input and not yet entered, which nothing waits
-    /// on: an input acts when a value is entered (ACTIONS-2.1).
+    /// What nothing waits on: an edit typed into an input and not yet
+    /// entered, as an input acts when a value is entered (ACTIONS-2.1), and
+    /// what a video's player reports besides a segment watched.
     Edit,
 }
 
@@ -1188,11 +1224,10 @@ pub enum Numbering {
 
 /// A group of element children of given types (`constraints:
 /// [ConstrainTo, ConstrainToGrid]`), each parsed into a record of its
-/// own, written directly under the element or inside a wrapper element
-/// named as the group is (`<constraints>`).
+/// own, written directly under the element.
 #[derive(Debug, Clone, Copy)]
 pub struct ChildGroup {
-    /// The group's name, and its wrapper element's tag.
+    /// The group's name.
     pub name: &'static str,
     /// The types its elements may be.
     pub types: &'static [ComponentType],
@@ -1243,7 +1278,9 @@ pub struct ListProp {
     /// The list's other named sequences over the element's own ports
     /// (ADR 0041 decision 1, ADR 0053, ADR 0086), each public by its
     /// name and one cell per entry, after the entries, in this order: a
-    /// `<shuffle>`'s `componentOrder`, a `<tally>`'s `categories`.
+    /// `<shuffle>`'s `componentOrder`, a `<tally>`'s `categories`. Beside
+    /// points the table holds ([`ListPoints::Table`]), as many entries as
+    /// those points: a line's two `variables`.
     pub sequences: &'static [&'static str],
     /// The list's named sequences of points over the element's own ports
     /// (ADR 0091, amended), each public by its name and two cells per
@@ -1275,6 +1312,10 @@ pub struct ListProp {
     /// for it (`alternate_names`): a curve's `controlDirectionWords`,
     /// which `$c.vectorControlDirections` reads.
     pub unnamed: &'static [&'static str],
+    /// The names of the list's entries that a reference reads though they
+    /// are the type's own value (`default_prop`): a `<chart>`'s `values`.
+    /// Those of any other such list name nothing (LISTS-2.3).
+    pub named: &'static [&'static str],
     /// Named sequences an action writes, as a table prop marked
     /// `written_by_action` is: an answer's `submittedIndices`, the list
     /// its submit records (ADR 0077, amended).
@@ -1547,10 +1588,24 @@ pub struct Flags {
     /// holds it (a `<convertSetToList>`'s): no one coordinate of a point
     /// whose brackets splice that list (#4315).
     pub value_is_list: bool,
+    /// Its value compares in any order, as a list written `unordered` does,
+    /// with nothing written (`<convertSetToList>`).
+    pub compares_unordered: bool,
     /// An extend of it with no children that writes only how it is drawn
     /// (`placeHolder`, `inline="false"`) is its source again, its own
     /// `inline` kept: a `<choiceInput>`'s, sharing its choices (#3692).
     pub drawn_extend_is_bare: bool,
+    /// Whether an extend that writes display and style settings alone
+    /// (`<math extend="$m" displayDigits="5"/>`) is a bare one with those
+    /// settings, so it shares what a write sets with its referent, whatever
+    /// that was written as (REFERENCES-1.1).
+    pub shown_extend_is_bare: bool,
+    /// A display whose LaTeX tags its rows with their numbers (an `<md>`):
+    /// an extend's rows are numbered where it is shown, so even a bare one
+    /// is planned (#4811).
+    pub tags_rows: bool,
+    /// Its rows are numbered where they do not say (an `<mdn>`).
+    pub numbers_rows: bool,
     /// Lends its items the owned children it declares (ADR 0080, #4255):
     /// a point list's constraints, owned by a point, constrain each of its
     /// points. The outline leaves such a child to it, as to the owner.
@@ -1560,13 +1615,13 @@ pub struct Flags {
     /// `extend` of it or a clone in a copied container, has the same
     /// items, so it may be copied (a `<regularPolygon>`).
     pub derived_items: bool,
-    /// Its planner reads a `hide` written as a condition (`hide="not
-    /// $b"`, ATTRIBUTES-1.3) through `PlanCtx::condition`: the record
-    /// passes it on, where any other flag's expression is refused.
-    pub hide_condition: bool,
     /// Its planner reads a `prefill` written as a condition (`not $b`),
     /// followed until an entry (INTERACTION-1.2, #3649).
     pub prefill_condition: bool,
+    /// A container that holds one text and nothing else draws its `text`
+    /// where that is state, so a change written to it shows (a `<cell>`,
+    /// PROPERTIES-1.2, #4026).
+    pub text_drawn: bool,
     /// A repeat whose body is written in its DoenetML (`<repeat>`,
     /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,
     /// is the repeat rebuilt from that DoenetML where the copy stands
@@ -1593,6 +1648,10 @@ pub struct Flags {
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
+    /// What a reader opens to see the answer (`<solution>`,
+    /// `<givenAnswer>`): the host's `solutionDisplayMode` may open every
+    /// one, or none (solution.display-mode).
+    pub solution: bool,
     /// Its press presses its children in turn, each a tick of its own that
     /// sees what the one before it did (ACTIONS-2.1): a `<triggerSet>`.
     pub presses_in_turn: bool,
@@ -1624,6 +1683,16 @@ pub struct Flags {
     /// `<piecewiseFunction>`, evaluated numerically as the current core's
     /// (`symbolic` false).
     pub evaluated_numerically: bool,
+    /// Its center (`centerX`, `centerY`) is numbers, whatever math it is
+    /// read from (`(2e, 1/2)` is `(5.44, 0.5)`), as the current core holds
+    /// a circle's (ADR 0141).
+    pub center_in_numbers: bool,
+    /// It shows what is written in it, an evaluation as its value
+    /// (`function.evaluate`), so none is inlined in it (ADR 0088, amended).
+    pub shows_evaluations: bool,
+    /// It is an interval or a list of them, which a function's `domain` may
+    /// name (#4298).
+    pub gives_domain: bool,
     /// Text or a reference written in it is read as nothing, though its
     /// definition doesn't show it: a value is entered in it, or its items
     /// are its children. So an extend with either is refused (#4518).
@@ -1670,12 +1739,6 @@ pub enum PropFrom {
         op: OpSpec,
         /// Its inputs, in order.
         args: Args,
-    },
-    /// Value given by the attribute if present, else an alias of the
-    /// component's own prop at `alias`.
-    AttributeOr {
-        /// The table position of the prop aliased without the attribute.
-        alias: u8,
     },
     /// Set by the type's planner (its `component!` block names it), which
     /// reads the whole element: a circle's center from whichever of
@@ -1918,10 +1981,11 @@ pub struct Lit(u8);
 
 /// The literals a computed prop's inputs name. A declaration naming any
 /// other fails to compile: add it here.
-const LITS: [f64; 10] = [
+const LITS: [f64; 11] = [
     0.0,
     1.0,
     2.0,
+    9.0,
     10.0,
     10000.0,
     1e-10,
@@ -2052,6 +2116,20 @@ pub struct ExprOf {
 }
 
 impl PropDef {
+    /// Whether it holds a setting the view draws by, so that one written
+    /// with a reference is drawn as this holds it: an echo (ADR 0124), or
+    /// a check-work button's label, which its planner reads.
+    pub(crate) fn is_setting(&self) -> bool {
+        self.echo.is_some() || self.name == "submitLabel"
+    }
+
+    /// Whether it is computed from one of the props at `positions`.
+    pub(crate) fn computed_from(&self, positions: &[usize]) -> bool {
+        matches!(self.from, PropFrom::Computed { args, .. } if args.iter().any(
+            |&a| matches!(a, ArgFrom::Prop(k) if positions.contains(&usize::from(k)))
+        ))
+    }
+
     /// The attribute that gives the prop: `attr`, or the prop's own name.
     pub fn attr_name(&self) -> &'static str {
         self.attr.unwrap_or(self.name)

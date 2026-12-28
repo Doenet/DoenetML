@@ -441,6 +441,10 @@ reference-no-referent = Ba a sami abin da ake nufi ba ga nassi: `{ $reference }`
 
 reference-multiple-referents = An sami abubuwa da yawa da ake nufi ga nassi: `{ $reference }`
 
+reference-names-nothing = Ba a sami abin da ake nufi ba ga nassi: `{ $reference }`
+
+reference-names-several = An sami abubuwa da yawa da ake nufi ga nassi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Tsari mara inganci ga sifar { $attribute } ta `<{ $componentType }>`.

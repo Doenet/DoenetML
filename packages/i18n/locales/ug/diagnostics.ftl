@@ -469,6 +469,10 @@ reference-no-referent = نەقىل ئۈچۈن كۆرسىتىلگۈچى تېپى�
 
 reference-multiple-referents = نەقىل ئۈچۈن بىردىن ئارتۇق كۆرسىتىلگۈچى تېپىلدى: `{ $reference }`
 
+reference-names-nothing = نەقىل ئۈچۈن كۆرسىتىلگۈچى تېپىلمىدى: `{ $reference }`
+
+reference-names-several = نەقىل ئۈچۈن بىردىن ئارتۇق كۆرسىتىلگۈچى تېپىلدى: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` نىڭ { $attribute } خاسلىقىنىڭ شەكلى ئىناۋەتسىز.

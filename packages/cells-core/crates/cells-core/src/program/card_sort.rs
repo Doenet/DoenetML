@@ -10,6 +10,7 @@
 //! and -1 a card that takes no part, a hidden one), then its key group (a
 //! number naming its `<pile>`, or one of its own for a loose card).
 
+use crate::order::InOrder as _;
 /// What a [`super::Reduction::CardSort`] gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CardSortOut {
@@ -110,7 +111,7 @@ pub(crate) fn card_sort(out: CardSortOut, inp: &[f64]) -> f64 {
 fn in_place(cards: &[(usize, usize, f64)]) -> Vec<bool> {
     // The student's piles in ascending pile number.
     let mut student = group_by(cards, |c| (c.1 > 0).then_some(c.1));
-    student.sort_by_key(|(pile, _)| *pile);
+    student.order_by_key(|(pile, _)| *pile);
     // The key's piles in the order of their first card (the tie order).
     let key = group_by(cards, |c| Some(c.2.to_bits()));
     let mut key_of = vec![0usize; cards.len()];
@@ -133,7 +134,7 @@ fn in_place(cards: &[(usize, usize, f64)]) -> Vec<bool> {
                 }
             }
             counts.retain(|&(k, _)| !(list.len() == 1 && key[k].1.len() > 1));
-            counts.sort_by_key(|&(k, _)| k);
+            counts.order_by_key(|&(k, _)| k);
             counts
         })
         .collect();

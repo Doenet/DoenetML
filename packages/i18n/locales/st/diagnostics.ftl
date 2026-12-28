@@ -441,6 +441,10 @@ reference-no-referent = Ha ho letho le fumanweng bakeng sa sesupo: `{ $reference
 
 reference-multiple-referents = Dintho tse ngata di fumanwe bakeng sa sesupo: `{ $reference }`
 
+reference-names-nothing = Ha ho letho le fumanweng bakeng sa sesupo: `{ $reference }`
+
+reference-names-several = Dintho tse ngata di fumanwe bakeng sa sesupo: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Sebopeho ha se a nepahala bakeng sa tshobotsi { $attribute } ya `<{ $componentType }>`.

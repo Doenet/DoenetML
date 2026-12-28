@@ -34,7 +34,7 @@ spec! {
 
     case "more primes than the range holds is refused" {
         doenet r#"<selectPrimeNumbers name="s" from="8" to="12" numToSelect="2"/>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0073"]
     }
 
     case "a range from a constant" {
@@ -54,7 +54,7 @@ spec! {
 
     case "combinations excluding over 70% of the draws are refused (ADR 0079)" {
         doenet r#"<selectPrimeNumbers name="s" numToSelect="2" to="3" excludeCombinations="(2 _) (3 _)"/>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0051"]
     }
 
     case "a numToSelect from a chain of numbers and maths written after it" {

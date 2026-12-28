@@ -490,6 +490,10 @@ reference-no-referent = Wi noh fain notn weh dis refrans di poin tu: `{ $referen
 
 reference-multiple-referents = Wi fain moa dan wan ting weh dis refrans di poin tu: `{ $reference }`
 
+reference-names-nothing = Wi noh fain notn weh dis refrans di poin tu: `{ $reference }`
+
+reference-names-several = Wi fain moa dan wan ting weh dis refrans di poin tu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Di fahmat fi di atribyuut { $attribute } a `<{ $componentType }>` noh gud.

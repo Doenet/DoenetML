@@ -6,6 +6,8 @@
 pub mod dast;
 #[cfg(feature = "testing")]
 pub mod fuzz;
+/// Changes to a document as a tree, for the fuzz targets.
+pub mod mutate;
 #[cfg(feature = "testing")]
 pub mod reference;
 #[cfg(feature = "testing")]

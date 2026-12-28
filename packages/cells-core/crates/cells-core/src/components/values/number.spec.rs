@@ -54,6 +54,7 @@ spec! {
                   <number name="m"><math>i^2</math></number>
                   <integer name="j">i^2</integer><number name="x">i^2 + x</number>
                   <list type="number" name="l">i^2 3</list><number name="l1">$l[1]</number>"#;
+        diagnostics["cells-unsupported"]
         expect { "a.value" = -1, "b.value" = 2, "c.value" = 5, "d.value" = f64::NAN,
                  "e.value" = 2, "m.value" = -1, "j.value" = -1, "x.value" = f64::NAN,
                  "l1.value" = -1 }
@@ -223,6 +224,7 @@ spec! {
                   <number name="n2">(-27)^(-2/3)</number>
                   <number name="n3">(-32)^(3/5)</number>
                   <number name="n4">(-4)^(1/2)</number>"#;
+        diagnostics["cells-unsupported"]
         expect { "n1.value" = -2, "n2.value" = 1.0 / 9.0, "n3.value" = -8, "n4.value" = f64::NAN }
     }
 

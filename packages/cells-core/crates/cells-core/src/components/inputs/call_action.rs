@@ -77,6 +77,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let Some(ty) = ctx.reference_type(target)?
     {
         let name = name.trim();
+        // An action its target refuses as the DoenetML writes it can never
+        // act (ACTIONS-1.5).
+        if let Some(action) = (ty.def().actions.iter()).find(|a| a.name.eq_ignore_ascii_case(name))
+            && let Some(prop) = action.only_if
+            && let allows = ty.prop_defs()[prop].name
+            && ctx.target_writes_false(target, allows)
+        {
+            let target = ctx.ref_shown(target);
+            return Err(Error::ActionCannotAct {
+                tag: "callAction",
+                why: format!("`{target}` has {allows}=\"false\""),
+                reason: "refused",
+                args: vec![("target", target), ("attribute", allows.to_string())],
+            });
+        }
         // An adder with a static target, and a deleter of a target the
         // DoenetML names, act (ADR 0138); any other is a gap.
         let acts = if name.eq_ignore_ascii_case("addChildren") {
@@ -91,12 +106,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             if acts {
                 // Planned below.
             } else {
-                let _ = ctx.warn(
+                let _ = ctx.warn_with(
                     UNSUPPORTED_ACTION,
                     &format!(
-                        "<callAction actionName=\"{name}\">: the components of a document and \
-                     its random draws are fixed, so the button does nothing"
+                        "<callAction actionName=\"{name}\">: adding or removing components is not supported here, so the button does nothing"
                     ),
+                    &[("action", name.to_string())],
                 );
             }
         } else if !ty
@@ -108,13 +123,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         {
             // An action the tag has that this core does not run: a gap of
             // this core, the current core's warning, and the button does
-            // nothing. Named as the author wrote the target.
-            let reference = ctx.ref_shown(target);
-            let _ = ctx.warn_with(
-                NO_SUCH_ACTION,
-                &format!("Cannot call {name} on component `{reference}`"),
-                &[("action", name.to_string()), ("reference", reference)],
-            );
+            // nothing. Named as the author wrote the target. A button gives
+            // `movePoint` no place to move to, so it moves nothing in the
+            // current core either, with no diagnostic (#4572).
+            if !name.eq_ignore_ascii_case("movePoint") {
+                let reference = ctx.ref_shown(target);
+                let _ = ctx.warn_with(
+                    NO_SUCH_ACTION,
+                    &format!("Cannot call {name} on component `{reference}`"),
+                    &[("action", name.to_string()), ("reference", reference)],
+                );
+            }
         } else if !ty
             .def()
             .actions
@@ -160,7 +179,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let number = view.value(Props::AT.number);
     let args: &[f64] = if number.is_nan() { &[] } else { &[number] };
-    let name = view.attr_text("actionName");
+    let name = view.attr_through_of(view.comp(), "actionName");
     let name = name.as_deref().map(str::trim).unwrap_or_default();
     // One more of its children after its target's (ADR 0138).
     if name.eq_ignore_ascii_case("addChildren") {
@@ -203,7 +222,10 @@ fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         }
         return out;
     }
-    match (view.target(), view.attr_text("actionName")) {
+    match (
+        view.target(),
+        view.attr_through_of(view.comp(), "actionName"),
+    ) {
         (Some(target), Some(name)) => view.act_with(target, name.trim(), args),
         _ => Vec::new(),
     }

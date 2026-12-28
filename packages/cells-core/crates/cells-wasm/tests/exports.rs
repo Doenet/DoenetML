@@ -47,6 +47,7 @@ fn core() -> Core {
         None,
         None,
         None,
+        None,
     )
     .unwrap_or_else(|_| panic!("loads"))
 }
@@ -63,6 +64,7 @@ fn words_reach_the_load_and_a_refused_one_is_reported() {
         None,
         None,
         Some(words.into()),
+        None,
         None,
         None,
         None,
@@ -257,6 +259,7 @@ fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
 </repeatForSequence>"#;
     let mut core = Core::new(
         dast_json(src).into_bytes(),
+        None,
         None,
         None,
         None,

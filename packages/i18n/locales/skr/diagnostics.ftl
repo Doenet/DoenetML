@@ -510,6 +510,10 @@ reference-no-referent = ریفرنس `{ $reference }` کیتے کوئی مرجع
 
 reference-multiple-referents = ریفرنس `{ $reference }` کیتے کئی مرجع ملے
 
+reference-names-nothing = ریفرنس `{ $reference }` کیتے کوئی مرجع نہ ملیا
+
+reference-names-several = ریفرنس `{ $reference }` کیتے کئی مرجع ملے
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` دے ایٹریبیوٹ { $attribute } دا فارمیٹ غلط اے۔

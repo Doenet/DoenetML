@@ -622,6 +622,8 @@ export function mergeDiagnosticCodesLock(
 ): Record<string, string> {
     const merged: Record<string, string> = { ...lock };
     for (const [code, key] of Object.entries(registry)) {
+        // The cells core's own codes aren't issued until a release has it.
+        if (code.startsWith("cells-")) continue;
         merged[code] ??= key;
     }
     return Object.fromEntries(
@@ -1193,4 +1195,34 @@ export type MessageKey = ${union};
 /** Every key in the English catalogs, in catalog order. */
 export const MESSAGE_KEYS: readonly MessageKey[] = ${list};
 `;
+}
+
+/** The cells core's Rust source, its tests left out, as one text. */
+export function cellsCoreSource(): string {
+    const texts: string[] = [];
+    const walk = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const at = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+                if (entry.name !== "testing") walk(at);
+            } else if (
+                entry.name.endsWith(".rs") &&
+                !entry.name.endsWith(".spec.rs") &&
+                !entry.name.endsWith(".test.rs")
+            ) {
+                texts.push(fs.readFileSync(at, "utf8"));
+            }
+        }
+    };
+    walk(path.join(REPO_ROOT, "packages/cells-core/crates/cells-core/src"));
+    return texts.join("\n");
+}
+
+/** Every `"cells-…"` code the cells core's source names. */
+export function cellsCodesRaised(): Set<string> {
+    return new Set(
+        [...cellsCoreSource().matchAll(/"(cells-[a-z][a-z0-9-]*)"/g)].map(
+            (m) => m[1],
+        ),
+    );
 }

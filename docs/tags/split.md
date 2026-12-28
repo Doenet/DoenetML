@@ -132,13 +132,6 @@ doenetML: |
     <p>$s</p>
     <p><split extend="$s"/></p>
 expect: { shows: "a, b, c a, b, c a, b, c" }
-expectedFailures:
-    cells:
-        ref: "#4932"
-        reason: "$s shows nothing, and an extend is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<split extend=\"$s\"/>"'
 ```
 
 ## Diagnostics

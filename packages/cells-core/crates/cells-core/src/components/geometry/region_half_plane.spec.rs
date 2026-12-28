@@ -41,4 +41,13 @@ spec! {
         request { "mi.value" = -6 }
         expect { "P.coords" = (0, -6) }
     }
+
+    case "a bare reference to one makes another, drawn nowhere, as to a pegboard" {
+        doenet r#"<graph>
+                    <regionHalfPlane name="r" boundaryValue="2"/><pegboard name="b" dx="2"/>
+                    <point name="p" x="-3" y="1"><constrainTo>$r</constrainTo></point>
+                  </graph>
+                  <graph>$r $b</graph>$r"#;
+        expect { "p.coords" = (2, 1) }
+    }
 }

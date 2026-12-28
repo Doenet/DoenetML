@@ -501,6 +501,10 @@ reference-no-referent = Сілтегге ниме табылбаан: `{ $refere
 
 reference-multiple-referents = Сілтегге кӧп ниме табылған: `{ $reference }`
 
+reference-names-nothing = Сілтегге ниме табылбаан: `{ $reference }`
+
+reference-names-several = Сілтегге кӧп ниме табылған: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ниң { $attribute } атрибудының форматы чарабас.

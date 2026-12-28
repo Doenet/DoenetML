@@ -473,6 +473,10 @@ reference-no-referent = Hay huunde yiyaaka e joopagol: `{ $reference }`
 
 reference-multiple-referents = Piiji keewɗi njiyaama e joopagol: `{ $reference }`
 
+reference-names-nothing = Hay huunde yiyaaka e joopagol: `{ $reference }`
+
+reference-names-several = Piiji keewɗi njiyaama e joopagol: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Mbaydi sifa { $attribute } e `<{ $componentType }>` moƴƴaani.

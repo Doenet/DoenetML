@@ -545,6 +545,10 @@ reference-no-referent = Sohte mehkot diarek ong idihd: `{ $reference }`
 
 reference-multiple-referents = Mehkot tohto diarek ong idihd: `{ $reference }`
 
+reference-names-nothing = Sohte mehkot diarek ong idihd: `{ $reference }`
+
+reference-names-several = Mehkot tohto diarek ong idihd: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Mwomwen irair { $attribute } en `<{ $componentType }>` sapwung.

@@ -450,6 +450,10 @@ reference-no-referent = E sega ni kune e dua na ka e dusia na ivakadewa: `{ $ref
 
 reference-multiple-referents = E levu na ka e kune e dusia na ivakadewa: `{ $reference }`
 
+reference-names-nothing = E sega ni kune e dua na ka e dusia na ivakadewa: `{ $reference }`
+
+reference-names-several = E levu na ka e kune e dusia na ivakadewa: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ivakarau ni atirabiuti { $attribute } ni `<{ $componentType }>` e sega ni dodonu.

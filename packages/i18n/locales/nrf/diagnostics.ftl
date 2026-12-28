@@ -563,6 +563,10 @@ reference-no-referent = Nul référent trouvé pour la référence: `{ $referenc
 
 reference-multiple-referents = Pus d'un référent trouvé pour la référence: `{ $reference }`
 
+reference-names-nothing = Nul référent trouvé pour la référence: `{ $reference }`
+
+reference-names-several = Pus d'un référent trouvé pour la référence: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format pon valabl'ye pour l'attribut { $attribute } dé `<{ $componentType }>`.

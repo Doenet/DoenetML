@@ -117,22 +117,29 @@ fn a_reference_to_an_entry_shows_the_entry_s_digits() {
     }
 }
 
-/// A repeat before other items of a list of numbers is an error, not a
-/// value that is no number.
+/// A repeat before other items of a list of numbers gives each its
+/// iterations hold, counted and summed as such.
 #[test]
-fn a_repeat_before_other_items_of_a_list_of_numbers_is_refused() {
+fn a_repeat_before_other_items_of_a_list_of_numbers_joins_it() {
     for list in [
-        "<list>$r <number>6</number></list>",
-        r#"<list type="number">$r 6</list>"#,
+        r#"<list name="w">$r <number>6</number></list>"#,
+        r#"<list name="w" type="number">$r 6</list>"#,
     ] {
-        let doc = load(&format!("{REPEAT}<p>{list}</p>")).unwrap();
-        let codes: Vec<_> = doc
-            .diagnostics()
-            .iter()
-            .map(|d| d.code.to_string())
-            .collect();
-        assert_eq!(codes, ["cells-unsupported"], "{list}");
+        let source = format!(r#"{REPEAT}<p name="p">{list}|$w.numItems|$w[3]</p>"#);
+        assert_eq!(shows(&source), "0.14286, 0.28571, 6|3|6", "{list}");
     }
+}
+
+/// So does a list an input writes, by its own settings.
+#[test]
+fn entries_joined_from_a_list_written_whole_show_by_its_settings() {
+    let source = r#"<list name="e" type="number" displayDigits="5">0.14285714 0.28571428</list><mathInput list>$e</mathInput>"#;
+    assert_eq!(
+        shows(&format!(
+            r#"{source}<p name="p"><list>$e 0.66666</list></p>"#
+        )),
+        "0.14286, 0.28571, 0.667"
+    );
 }
 
 /// An entry of a sort or a shuffle shows by the settings of the operand it
@@ -227,4 +234,52 @@ fn a_repeat_s_value_and_an_index_show_by_the_entry_s_settings() {
             "{body} of {list}"
         );
     }
+}
+
+/// The items a list input gives show by the settings the input writes, else
+/// by its type's own 10 digits, which a value brings with it (LISTS-1.5
+/// item 5, decided on #4658), and those after it by what gives them.
+#[test]
+fn entries_after_a_list_input_show_by_their_own_settings() {
+    let m = r#"<math name="h" displayDigits="2">5.4321</math>"#;
+    for (attrs, entries) in [
+        ("", "9.87654, 1.23456, 5.4"),
+        (r#"displayDigits="2""#, "9.9, 1.2, 5.4"),
+    ] {
+        let source = format!(
+            r#"<mathInput list name="m" {attrs} prefill="9.87654,1.23456"/>{m}<p name="p"><list type="number">$m $h</list></p>"#
+        );
+        assert_eq!(shows(&source), entries, "{attrs}");
+    }
+}
+
+/// What is written on an item comes before the list's own settings
+/// (LISTS-1.5), of a `<math>` in a list of numbers too (#4277); what a
+/// named value brings comes after.
+#[test]
+fn a_math_written_in_a_list_of_numbers_shows_by_its_own_digits() {
+    let doc = load(
+        r#"<math name="m" displayDigits="5">1.234567</math>
+<list name="l" type="number" displayDigits="2"><math displayDigits="5">1.234567</math> 1.234567 $m</list>
+<p name="p">$l|$l[1]|$l[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "1.2346, 1.2, 1.2|1.2346|1.2"
+    );
+}
+
+/// What a collect gathers, named by its place, shows by its own settings
+/// ahead of its container's, and a `<text>` of the collect joins numbers
+/// and maths as they show (LISTS-1.5, INHERITANCE-1.8).
+#[test]
+fn what_a_collect_gathers_reads_with_its_own_digits() {
+    let src = r#"<section name="g" displayDigits="3"><number displayDigits="2">1.2345</number><math>1.23456x</math><number>1/3</number></section>
+<collect name="d" componentType="number" from="$g"/><collect name="m" componentType="math" from="$g"/><collect name="f" componentType="number" from="$g" displayDigits="4"/>
+<p name="a"><text>$d</text>|<text>$m[1]</text>|<text>$m</text>|<text>$d[1]</text>|<text>-$d-</text></p><p name="b"><number>$d[1]</number>|<number>$f[2]</number>|<text>$f</text></p>"#;
+    let doc = load(src).unwrap();
+    let shows = |name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(shows("a"), "1.2, 0.333|1.23 x|1.23 x|1.2|-1.2, 0.333-");
+    assert_eq!(shows("b"), "1.2|0.3333|1.235, 0.3333");
 }

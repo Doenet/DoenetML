@@ -455,6 +455,10 @@ reference-no-referent = Awan ti nasarakan a tuktukoyen ti reperensia: `{ $refere
 
 reference-multiple-referents = Adu ti nasarakan a tuktukoyen ti reperensia: `{ $reference }`
 
+reference-names-nothing = Awan ti nasarakan a tuktukoyen ti reperensia: `{ $reference }`
+
+reference-names-several = Adu ti nasarakan a tuktukoyen ti reperensia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Imbalido a pormat ti atributo a { $attribute } ti `<{ $componentType }>`.

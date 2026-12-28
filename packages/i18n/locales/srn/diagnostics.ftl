@@ -489,6 +489,10 @@ reference-no-referent = No wan sani no feni gi a referensi: `{ $reference }`
 
 reference-multiple-referents = Moro leki wan sani feni gi a referensi: `{ $reference }`
 
+reference-names-nothing = No wan sani no feni gi a referensi: `{ $reference }`
+
+reference-names-several = Moro leki wan sani feni gi a referensi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = A formaat fu a atribut { $attribute } fu `<{ $componentType }>` no bun.

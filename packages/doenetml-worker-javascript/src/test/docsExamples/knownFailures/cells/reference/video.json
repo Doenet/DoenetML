@@ -1,6 +1,0 @@
-{
-    "reference/video.mdx#f040abaa5a": {
-        "ref": "#3002",
-        "reason": "cells-unsupported-attribute: attribute 'aspectRatio' is not supported on <video> in this core: nothing reads it, so the tag is made without it"
-    }
-}

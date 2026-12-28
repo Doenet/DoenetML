@@ -509,6 +509,10 @@ reference-no-referent = Do òdwòłaniô `{ $reference }` nie nalazłé żódné
 
 reference-multiple-referents = Do òdwòłaniô `{ $reference }` nalazłé wicy referentów
 
+reference-names-nothing = Do òdwòłaniô `{ $reference }` nie nalazłé żódnégò referentu
+
+reference-names-several = Do òdwòłaniô `{ $reference }` nalazłé wicy referentów
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fòrmat atributu { $attribute } òd `<{ $componentType }>` nie je bëlny.

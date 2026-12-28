@@ -18,7 +18,10 @@ impl BuiltSource {
     /// The slots this source reads: an alias its target, an operator its
     /// inputs (in `op_inputs`), a vector output its head, which reads every
     /// input; a value or a constant none.
-    fn reads<'a>(&self, op_inputs: &'a [SlotId]) -> impl Iterator<Item = SlotId> + 'a {
+    pub(in crate::build) fn reads<'a>(
+        &self,
+        op_inputs: &'a [SlotId],
+    ) -> impl Iterator<Item = SlotId> + 'a {
         let (one, many): (Option<SlotId>, &[SlotId]) = match self {
             BuiltSource::Alias(t) => (Some(*t), &[]),
             BuiltSource::Op(_, start, n) => {

@@ -27,14 +27,8 @@ impl Document {
         };
         let mut f = domain(c)?;
         if ty.plays(Role::PiecewiseFunction) {
-            let pieces: Vec<CompIdx> = self
-                .children(c)
-                .filter_map(|k| match k {
-                    Child::Component(k) => Some(k),
-                    Child::Text(_) => None,
-                })
-                .filter(|&k| self.component_type(k).plays(Role::Function))
-                .collect();
+            let mut pieces = Vec::new();
+            self.functions_held(c, &mut pieces);
             for k in pieces {
                 // As the piecewise function reads it: an interpolated
                 // piece's pieces (`evalExpr`).
@@ -58,6 +52,20 @@ impl Document {
         }
         f.extend([Some(expr), Some(var), None, None, None, None]);
         Some(f)
+    }
+
+    /// The functions among the children of `c`, those a `<group>` there
+    /// holds among them: a piecewise function's pieces.
+    fn functions_held(&self, c: CompIdx, out: &mut Vec<CompIdx>) {
+        for k in self.children(c) {
+            let Child::Component(k) = k else { continue };
+            let ty = self.component_type(k);
+            if ty.is_function() {
+                out.push(k);
+            } else if ty.plays(Role::Group) {
+                self.functions_held(k, out);
+            }
+        }
     }
 
     /// An interpolated function's domain and pieces (ADR 0061), as

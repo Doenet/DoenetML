@@ -35,6 +35,70 @@ impl<'a> Planning<'a> {
         Ok(Some(self.ar.push_ref(plan)))
     }
 
+    /// The `hide` of choice `e`, which `node` writes: a constant, a value,
+    /// or, unwritten, that of what it is made from.
+    fn hide_of_choice(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        node: NodeId,
+        scope: ElemId,
+    ) -> Result<Source> {
+        let d = self.rd.dast;
+        Ok(match d.attr(node, "hide") {
+            Some(a) if self.rd.attr_text(a).is_some() && !self.is_flag_condition(a) => {
+                Source::constant(if self.rd.attr_flag(node, "hide") {
+                    1.0
+                } else {
+                    0.0
+                })
+            }
+            // An expression is a condition, planned with the cases' (ATTRIBUTES-1.3,
+            // ADR 0113), or a select's after it (`hide_condition`).
+            Some(a) if self.is_flag_condition(a) => Source::constant(0.0),
+            Some(a) => {
+                self.rd
+                    .plan_value(&mut self.ar, t, scope, "hide", d.attr_children(a), None)?
+            }
+            // Made from another (`$s`, `<select extend="$s"/>`), it is
+            // hidden as that one is (INHERITANCE-2.4, #3897).
+            None => match self.referent_hide(t, e)? {
+                Some(p) => Source::reference(p),
+                None => Source::constant(0.0),
+            },
+        })
+    }
+
+    /// Whether the condition of the case element `x` is named for holds, read
+    /// where the conditional stands, as its own is.
+    pub(super) fn plan_case_condition(&mut self, t: TemplateId, x: ElemId) -> Result<()> {
+        let Elem {
+            name_scope: e,
+            name,
+            component_type,
+            ..
+        } = *self.rd.own_row(t, x);
+        // Given as a tag, it is no case's.
+        let written = || Error::Unsupported(component_type.free_owned_refusal());
+        let Body::Choice(cid) = self.rd.own_row(t, e).body else {
+            return Err(written());
+        };
+        let d = self.rd.dast;
+        let name = d.strings.get(name).trim();
+        let def = self.rd.choice(cid);
+        let condition = (def.branch_keys.iter().zip(&def.conditions))
+            .find_map(|(key, condition)| condition.filter(|_| **key == *name))
+            .ok_or_else(written)?;
+        let mut wiring = ElemWiring::of(component_type);
+        let nodes = d.attr_children(condition);
+        let holds = Source::own(self.plan_condition(t, e, &mut wiring, nodes)?);
+        wiring.set_public_sources(crate::components::structure::case_condition::Props {
+            conditionSatisfied: holds,
+        });
+        self.tables[t.index()].plans[x.index()].props = wiring.finish().0;
+        Ok(())
+    }
+
     /// A choice's props: a select's `hide`; for a reactive choice also a
     /// hidden port per case condition (an else is a constant 1) and
     /// `choice`, the first of them that holds.
@@ -78,10 +142,21 @@ impl<'a> Planning<'a> {
             // The item of a repeat over content is never drawn itself
             // (ADR 0144).
             // Another is hidden as the one it follows is (INHERITANCE-2.4).
-            let hide = match self.referent_hide(t, e)? {
-                _ if by_iteration => Source::constant(1.0),
-                Some(p) => Source::reference(p),
-                None => Source::constant(0.0),
+            // An extend of a conditional may write its own.
+            let hide = if by_iteration {
+                Source::constant(1.0)
+            } else if node == NodeId::NONE {
+                match self.referent_hide(t, e)? {
+                    Some(p) => Source::reference(p),
+                    None => Source::constant(0.0),
+                }
+            } else {
+                match d.attr(node, "hide") {
+                    Some(a) if self.is_flag_condition(a) => {
+                        Source::own(self.plan_condition(t, e, &mut wiring, d.attr_children(a))?)
+                    }
+                    _ => self.hide_of_choice(t, e, node, scope)?,
+                }
             };
             let at = conditional_content::Props::PORTS;
             let zero = wiring.hidden(Source::constant(0.0));
@@ -101,33 +176,10 @@ impl<'a> Planning<'a> {
         }
         // One rebuilt in a copied container reads its source's (#3839).
         let node = match node {
-            NodeId::NONE => self.rd.own_row(t, e).source,
+            NodeId::NONE => self.rd.own_row(t, e).source(),
             node => node,
         };
-        let hide = match d.attr(node, "hide") {
-            Some(a) if self.rd.attr_text(a).is_some() => {
-                Source::constant(if self.rd.attr_flag(node, "hide") {
-                    1.0
-                } else {
-                    0.0
-                })
-            }
-            // An expression is a condition, planned with the cases' (ATTRIBUTES-1.3,
-            // ADR 0113).
-            Some(a) if self.is_attr_expression(a) && self.rd.choice(cid).reactive => {
-                Source::constant(0.0)
-            }
-            Some(a) => {
-                self.rd
-                    .plan_value(&mut self.ar, t, scope, "hide", d.attr_children(a), None)?
-            }
-            // Made from another (`$s`, `<select extend="$s"/>`), it is
-            // hidden as that one is (INHERITANCE-2.4, #3897).
-            None => match self.referent_hide(t, e)? {
-                Some(p) => Source::reference(p),
-                None => Source::constant(0.0),
-            },
-        };
+        let hide = self.hide_of_choice(t, e, node, scope)?;
         if !self.rd.choice(cid).reactive {
             // `numToSelect` after `hide`: a document constant the check
             // evaluates (ADR 0037).
@@ -135,7 +187,7 @@ impl<'a> Planning<'a> {
             // A select made again from another (#3893) that writes no
             // count of its own picks as many as outlining settled from its
             // referent.
-            let made_again = self.rd.own_row(t, e).source != NodeId::NONE
+            let made_again = self.rd.own_row(t, e).source() != NodeId::NONE
                 && d.attr_peek(node, "numToSelect").is_none();
             let (settled, taken) = {
                 let def = self.rd.choice(cid);
@@ -168,7 +220,7 @@ impl<'a> Planning<'a> {
         }
         let mut wiring = ElemWiring::of(own_type);
         let hide = match d.attr(node, "hide") {
-            Some(a) if self.is_attr_expression(a) => {
+            Some(a) if self.is_flag_condition(a) => {
                 Source::own(self.plan_condition(t, e, &mut wiring, d.attr_children(a))?)
             }
             _ => hide,

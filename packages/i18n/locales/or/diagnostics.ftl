@@ -439,6 +439,10 @@ reference-no-referent = ଏହି ସନ୍ଦର୍ଭ ପାଇଁ କିଛ�
 
 reference-multiple-referents = ଏହି ସନ୍ଦର୍ଭ ପାଇଁ ଏକାଧିକ ଲକ୍ଷ୍ୟ ମିଳିଲା: `{ $reference }`
 
+reference-names-nothing = ଏହି ସନ୍ଦର୍ଭ ପାଇଁ କିଛି ମିଳିଲା ନାହିଁ: `{ $reference }`
+
+reference-names-several = ଏହି ସନ୍ଦର୍ଭ ପାଇଁ ଏକାଧିକ ଲକ୍ଷ୍ୟ ମିଳିଲା: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ର { $attribute } ଗୁଣ ପାଇଁ ଅବୈଧ ରୂପ।

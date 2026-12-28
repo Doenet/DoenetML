@@ -473,6 +473,10 @@ reference-no-referent = संदर्भाक खंयचेंच लक्
 
 reference-multiple-referents = संदर्भाक जायते लक्ष्य मेळ्ळे: `{ $reference }`
 
+reference-names-nothing = संदर्भाक खंयचेंच लक्ष्य मेळूंक ना: `{ $reference }`
+
+reference-names-several = संदर्भाक जायते लक्ष्य मेळ्ळे: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` हाच्या { $attribute } गुणधर्माचें अवैध रूप।

@@ -278,13 +278,6 @@ expect:
         - { ref: "$t.list[2]", value: friend! }
         - { ref: $l.numItems, value: 2 }
         - { ref: "$l[2]", value: friend! }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a typed list splicing a structure's items (LISTS-2.5 decision 9): $t.list in a <list> is read as one item"
-        fails:
-            - "after the load: $l.numItems is"
-            - "after the load: $l[2] is"
 ```
 
 ```yaml case
@@ -483,12 +476,6 @@ steps:
       expect:
           renders:
               u: { anchor: [5, 6] }
-expectedFailures:
-    cells:
-        ref: "#3579, #4237"
-        reason: "a text's drag (moveText) is not refused when its draggable, given by a bound input, is false: the adapter's anchor move doesn't ask is_drag_refused (prototype team)"
-        fails:
-            - 'renders u: anchor'
 ```
 
 ## Changes
@@ -546,11 +533,4 @@ steps:
           shows: "[b] b [b] out [out]"
           references:
               - { ref: $inner, value: out }
-expectedFailures:
-    cells:
-        ref: "#3581"
-        reason: "a text whose whole content is one text takes no change: the input snaps back"
-        fails:
-            - "after step 2 (typeText): shows"
-            - "after step 2 (typeText): $inner is"
 ```

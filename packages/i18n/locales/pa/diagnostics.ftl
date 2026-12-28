@@ -464,6 +464,10 @@ reference-no-referent = ਇਸ ਹਵਾਲੇ ਲਈ ਕੁਝ ਨਹੀਂ ਮ
 
 reference-multiple-referents = ਇਸ ਹਵਾਲੇ ਲਈ ਕਈ ਨਿਸ਼ਾਨੇ ਮਿਲੇ: `{ $reference }`
 
+reference-names-nothing = ਇਸ ਹਵਾਲੇ ਲਈ ਕੁਝ ਨਹੀਂ ਮਿਲਿਆ: `{ $reference }`
+
+reference-names-several = ਇਸ ਹਵਾਲੇ ਲਈ ਕਈ ਨਿਸ਼ਾਨੇ ਮਿਲੇ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ਦੇ { $attribute } ਗੁਣ ਲਈ ਗਲਤ ਰੂਪ।

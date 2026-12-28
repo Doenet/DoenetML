@@ -497,6 +497,10 @@ reference-no-referent = Atsaucei nav atrasts objekts: `{ $reference }`
 
 reference-multiple-referents = Atsaucei atrasti vairāki objekti: `{ $reference }`
 
+reference-names-nothing = Atsaucei nav atrasts objekts: `{ $reference }`
+
+reference-names-several = Atsaucei atrasti vairāki objekti: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Nederīgs `<{ $componentType }>` atribūta { $attribute } formāts.

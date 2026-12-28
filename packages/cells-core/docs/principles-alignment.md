@@ -132,7 +132,7 @@ answer. "Departs" means a different answer.
 | CHOICES-1.8 | `$cc[2]` is refused (`cells-not-indexable`, a warning and a blank); `$s[k]` is wrong (§2.7); `$cc.numItems` names nothing, as CHOICES-1.8 says |
 | VALUES-1.2 | `$cc` and `$g` written bare are refused (`cells-banned`, `cells-uncopyable-type`): REFERENCES-1.2's gap. `<math extend="$cc"/>` is refused |
 | CHOICES-1.5 | **Holds** for names, bare (`$x`, CHOICES-1.5) or through the choice (`$cc.x`): a name some branch lacks (`e0093`) and a name whose types don't join (`e0094`) are errors at the reference, decided at load. **Departs** for a longer path (`$cc.h.k`): the choice is replaced by an error box, not the reader; and a `<group>` of one component doesn't match that component. An index into branches is refused as a warning, where CHOICES-1.5 reaches in when the branches qualify and is `e0095` when not |
-| DIAGNOSTICS-2.7 | **Departs by ADR 0046**: a typo (`w0104`), an ambiguous name (`w0105`), a missing property (`cells-unknown-prop`), an index into a group of several (`cells-not-indexable`) and `$n.value[1]` (`cells-path-too-deep`) are warnings with a blank. A literal index that names nothing is silent (§2.11). The blank in the reference's place is what DIAGNOSTICS-2.7 asks (DIAGNOSTICS-2.5); the level is not |
+| DIAGNOSTICS-2.7 | **Departs by ADR 0046**: a typo (`e0104`), an ambiguous name (`e0105`), a missing property (`doenet-e0106`), an index into a group of several (`doenet-w0188`) and `$n.value[1]` (`cells-path-too-deep`) are warnings with a blank. A literal index that names nothing is silent (§2.11). The blank in the reference's place is what DIAGNOSTICS-2.7 asks (DIAGNOSTICS-2.5); the level is not |
 | DIAGNOSTICS-2.8 | **Partial.** An unknown attribute is an error, plainly and on an extend (ADR 0021), but it replaces the element with an error box: `<math foo="1">x</math>` shows nothing, where DIAGNOSTICS-2.8 shows `x`. One code, `cells-unsupported-attribute`, covers both "the tag has no such attribute" (`e0004`) and "this core does not read it yet". An attribute with no effect in its mode (`mean` on a uniform sampler) is refused, which is stricter than `w0217` |
 | REFERENCES-2.2 | `<group extend="$m"/>` is refused, with two errors (type mismatch, "cannot copy a `<group>`"); REFERENCES-2.2 wants one `e0065` naming `<group>$m</group>` |
 | REFERENCES-2.2 | 1 holds trivially: every repeat extend is refused (REFERENCES-1.9). 2 is N/A (`copy`). 3 is refused |
@@ -302,7 +302,7 @@ differ from ADR 0046 and ADR 0013 (both amended):
   a label takes its object's style; the nearest written `styleNumber`
   wins. Style 1 of every palette has a text color matching its graphics
   (its high-contrast color), as every other style has. **Left:**
-  `$t.styleNumber` still names nothing (`cells-unknown-prop`): every
+  `$t.styleNumber` still names nothing (`doenet-e0106`): every
   type would need a `styleNumber` prop planned as an inherited setting,
   with a copy's referent's, as `fixed` is.
 

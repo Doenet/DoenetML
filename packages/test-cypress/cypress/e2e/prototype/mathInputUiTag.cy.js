@@ -669,6 +669,32 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#g").find(".mathInputGraphGrip").should("not.exist");
     });
 
+    it("a draggable mathInput in a graph with no label shows a grip beside its field; a fixed one none", () => {
+        postDoenetMLWithMathJaxPrimed(`
+    <graph name="g">
+        <mathInput name="mi" anchor="(3,4)" />
+        <mathInput name="miFixed" anchor="(-3,-4)" draggable="false" />
+    </graph>
+    `);
+
+        cy.get("#g").find(".mq-editable-field").should("have.length", 2);
+        // As DoenetViewer's: the grip, hidden from assistive technology, is
+        // beside the draggable input's field, not above it.
+        cy.get("#g .mathInputGraphGrip")
+            .should("have.length", 1)
+            .and("have.text", "⠿")
+            .and("have.attr", "aria-hidden", "true");
+        cy.get("#g .mathInputGraphGrip").then(($grip) => {
+            const field = $grip
+                .closest(".mathInputGraphWrapper")
+                .find(".mq-editable-field")[0]
+                .getBoundingClientRect();
+            const grip = $grip[0].getBoundingClientRect();
+            expect(grip.right).to.be.at.most(field.left + 1);
+            expect(grip.bottom).to.be.greaterThan(field.top);
+        });
+    });
+
     it("prefillLatex renders angle brackets written without \\left and \\right", () => {
         // MathQuill used to require `\left\langle ... \right\rangle`; given the
         // bare `\langle ... \rangle` that authors write, its parser failed and

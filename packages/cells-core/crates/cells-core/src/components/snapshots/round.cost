@@ -8,3 +8,4 @@ over math: every number in it rounded, constants floated: cells 14 · essential 
 a round shows what it rounds to: cells 17 · essential 0 · constant 17 · instrs 0 · components 5
 an empty numDecimals is read as not written, with a warning: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
 numDigits not written is blank: cells 13 · essential 0 · constant 13 · instrs 0 · components 3
+places that are not whole are rounded: cells 17 · essential 0 · constant 17 · instrs 0 · components 8

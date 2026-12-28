@@ -410,7 +410,8 @@ fn a_matrix_input_is_one_value() {
 }
 
 /// A number whose text is math no cell holds, a relation or logic, is no
-/// number, and no error, as in the current core.
+/// number, and no error, as in the current core. A logarithm of a base with
+/// a symbol in it is none either (one of a number is: `log_2($n)`).
 #[test]
 fn a_number_of_a_relation_is_no_number() {
     for text in [
@@ -418,7 +419,7 @@ fn a_number_of_a_relation_is_no_number() {
         "($n > 1)",
         "not ($n = 1)",
         "$n = 2",
-        "log_2($n)",
+        "log_x($n)",
         "d$n/dx",
         "f($n, 3)",
     ] {

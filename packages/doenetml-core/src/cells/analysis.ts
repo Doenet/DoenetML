@@ -45,6 +45,7 @@ export class CellsAnalysis implements DocumentAnalysis {
         // documents, so a reference to one stays as written.
         this._dast = normalizeDocumentDast(
             expandExternalReferencesSync(lezerToDast(source), {}).dast,
+            "referenced",
         );
         // The binary wire format, or JSON for a source with a parser
         // error, whose message the binary format does not carry.

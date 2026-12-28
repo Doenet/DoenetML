@@ -1,9 +1,0 @@
-{
-    "reference/polygon.mdx#20b6d12bd4": {
-        "first": "<p>"
-    },
-    "reference/polygon.mdx#482335b312": {
-        "first": "<text>",
-        "cause": "the cells core refuses an allowReflection written as a reference, so the polygon is an error (#4189)"
-    }
-}

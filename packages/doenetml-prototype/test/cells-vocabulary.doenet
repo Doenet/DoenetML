@@ -283,13 +283,13 @@
     <shortDescription>Every shape</shortDescription>
     <xLabel>x</xLabel>
     <yLabel>y</yLabel>
-    <point>(1,2)<constraints><constrainToGrid dx="3" dy="2" /></constraints></point>
+    <point>(1,2)<constrainToGrid dx="3" dy="2" /></point>
     <circle name="c" />
-    <point>(1,2)<constraints><constrainTo>$c</constrainTo></constraints></point>
-    <point>(2,1)<constraints><attractTo>$c</attractTo></constraints></point>
-    <point>(3,1)<constraints><attractToGrid dx="2" dy="2" /></constraints></point>
-    <point>(3,2)<constraints><constrainToGraph /></constraints></point>
-    <point>(0,0)<constraints><constrainToInterior>$c</constrainToInterior></constraints></point>
+    <point>(1,2)<constrainTo>$c</constrainTo></point>
+    <point>(2,1)<attractTo>$c</attractTo></point>
+    <point>(3,1)<attractToGrid dx="2" dy="2" /></point>
+    <point>(3,2)<constrainToGraph /></point>
+    <point>(0,0)<constrainToInterior>$c</constrainToInterior></point>
     $P1 $P2 $P3 $l1 $l2
     <lineSegment />
     <polygon name="poly" vertices="(0,0) (1,0) (0,1)" />
@@ -332,7 +332,6 @@
     <equilibriumCurve through="(1,2) (3,4) (2,6)" stable="false" switchable />
     <slopeField dx="2" dy="2">y - x</slopeField>
     <vectorField normalize>(-y, x)</vectorField>
-    <collect from="$g" componentType="point" />
     $n $t $b <math>x</math> <m>x</m> <abs>-3</abs> <and>true</and>
     <math anchor="(2,3)" positionFromAnchor="upperRight" draggable="false">x^2</math>
     <text anchor="$P1">origin</text>
@@ -345,13 +344,15 @@
     <sort sortByProp="x"><point>(3,-2)</point><point>(1,-2)</point></sort>
     <booleanInput><label>B</label></booleanInput>
     <slider><label>S</label></slider>
-    <point>(4,4)<constraints><attractToConstraint><constraintUnion><constrainTo>$c</constrainTo><constrainToGrid /></constraintUnion></attractToConstraint></constraints></point>
+    <point>(4,4)<attractToConstraint><constraintUnion><constrainTo>$c</constrainTo><constrainToGrid /></constraintUnion></attractToConstraint></point>
     <regionBetweenCurves boundaryValues="0 1">$f <function>x</function></regionBetweenCurves>
     <regionBetweenCurveXAxis function="$f" boundaryValues="1 2" />
     <regionHalfPlane boundaryValue="-2" />
     <pegboard dx="2" />
     <cobwebPolyline function="$f" initialPoint="(0.5,0)" numPoints="3" />
 </graph>
+<!-- after the graph: collecting from inside it is a cycle (#4815) -->
+<p><collect from="$g" componentType="point" /></p>
 <!-- pretzel viewer group -->
 <pretzel mode="circuit" maxNumColumns="3">
     <problem><statement>1+1</statement><answer>2</answer></problem>
@@ -400,7 +401,7 @@
         <series name="vSr">1 2 3</series>$vSr.median,
         <periodicSet offsets="1" period="2"/></p>
     <odeSystem initialConditions="1"><rightHandSide>-x</rightHandSide></odeSystem>
-    <chart type="bar" categories="A B" shortDescription="Two bars">4 9</chart>
+    <chart type="bar" categories="A B"><shortDescription>Two bars</shortDescription>4 9</chart>
     <!-- inputs viewer group -->
     <subsetOfRealsInput prefill="(0, 1)" />
     <codeEditor prefill="&lt;p>a&lt;/p>" />

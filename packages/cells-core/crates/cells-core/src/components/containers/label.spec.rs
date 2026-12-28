@@ -76,12 +76,12 @@ spec! {
 
     case "a label for what is no input or answer, or for two, is a warning" {
         doenet r#"<p name="t">Hello</p><p><label for="$t">A</label></p>
-                  <textInput name="i" shortDescription="i"/><textInput name="j" shortDescription="j"/><p><label for="$i $j">B</label></p>"#;
+                  <textInput name="i"><shortDescription>i</shortDescription></textInput><textInput name="j"><shortDescription>j</shortDescription></textInput><p><label for="$i $j">B</label></p>"#;
         diagnostics["doenet-w0026", "doenet-w0022"]
     }
 
     case "a label with for in a graph is a warning" {
-        doenet r#"<textInput name="i" shortDescription="i"/><graph decorative><label for="$i">C</label><point>(1,2)<label for="$i">D</label></point></graph>"#;
+        doenet r#"<textInput name="i"><shortDescription>i</shortDescription></textInput><graph decorative><label for="$i">C</label><point>(1,2)<label for="$i">D</label></point></graph>"#;
         diagnostics["doenet-w0021", "doenet-w0021"]
     }
 

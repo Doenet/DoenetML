@@ -477,6 +477,10 @@ reference-no-referent = Nagin referent chattà per la referenza: `{ $reference }
 
 reference-multiple-referents = Plirs referents chattads per la referenza: `{ $reference }`
 
+reference-names-nothing = Nagin referent chattà per la referenza: `{ $reference }`
+
+reference-names-several = Plirs referents chattads per la referenza: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format nunvalid per l'attribut { $attribute } da `<{ $componentType }>`.

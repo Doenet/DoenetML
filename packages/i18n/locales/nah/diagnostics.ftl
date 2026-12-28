@@ -459,6 +459,10 @@ reference-no-referent = Ahtlein ōmottac inic inin tlanōtzalli: `{ $reference }
 
 reference-multiple-referents = Miec ōmottac inic inin tlanōtzalli: `{ $reference }`
 
+reference-names-nothing = Ahtlein ōmottac inic inin tlanōtzalli: `{ $reference }`
+
+reference-names-several = Miec ōmottac inic inin tlanōtzalli: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ahmo cualli in tlaneneuhcāyōtl inic in tlamachiyōtīlli { $attribute } ipan `<{ $componentType }>`.

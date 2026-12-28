@@ -90,6 +90,10 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
                     layer: LAYER_OFFSETS.vertex,
                     withLabel: true,
                     showInfobox: true,
+                    // Its label is HTML (`(x<sub>9</sub>, x<sub>10</sub>)`),
+                    // drawn as HTML, as `DoenetViewer`'s is: the board's
+                    // texts are SVG, which would show the tags.
+                    label: { display: "html", highlight: false },
                 });
                 vertex.on("drag", () => {
                     send("movePolyline", { pointCoords: { [i]: xy(vertex) } });

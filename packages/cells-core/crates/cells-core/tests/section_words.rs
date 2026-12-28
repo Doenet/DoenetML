@@ -3,6 +3,8 @@
 //! [`Words`]; the core fills in a template's placeholders and holds no
 //! translated text of its own.
 
+mod common;
+
 use cells_core::testing::test_utils::dast_json;
 use cells_core::words::{NAME, NUMBER};
 use cells_core::{Document, LoadOptions, Words};
@@ -135,4 +137,39 @@ fn a_title_with_only_the_name_or_only_the_number_takes_its_own_template() {
     );
     assert_eq!(title(&doc, "h"), "[Abschnitt]");
     assert_eq!(title(&doc, "i"), "Nr. 2");
+}
+
+/// A boolean's `text` is the word of the document's language, its value and
+/// what it shows are not, and a text input bound to it takes either
+/// (boolean.text, boolean.change, #3537).
+#[test]
+fn a_booleans_text_is_in_the_document_language() {
+    let es = || {
+        words(&[
+            ("boolean-true", "Verdadero".into()),
+            ("boolean-false", "falso".into()),
+        ])
+    };
+    let source = r#"<boolean name="b">true</boolean><booleanInput name="bi" prefill="false"/>
+        <when name="w">1=1</when><textInput name="ti">$b</textInput>
+        <p name="p">$b|$b.text|$bi.text|$w.text|$ti</p>"#;
+    let shows = |doc: &Document| common::text(doc, "p");
+    let mut doc = load(source, es());
+    assert_eq!(shows(&doc), "true|Verdadero|falso|Verdadero|true");
+    for (typed, want) in [
+        (" FALSO ", "false|falso|falso|Verdadero|false"),
+        ("sí", "false|falso|falso|Verdadero|false"),
+        ("verdadero", "true|Verdadero|falso|Verdadero|true"),
+        ("False", "false|falso|falso|Verdadero|false"),
+    ] {
+        let input = doc.resolve_path("ti").unwrap();
+        let id = doc.typed_text(typed);
+        doc.act(input, "updateImmediateValue", &[id]);
+        doc.act(input, "updateValue", &[]);
+        assert_eq!(shows(&doc), want, "{typed}");
+    }
+    assert_eq!(
+        shows(&load(source, Words::default())),
+        "true|true|false|true|true"
+    );
 }

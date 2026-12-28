@@ -180,10 +180,9 @@ expectedFailures:
             - 'no warning at "<number><math>2+()</math></number>"'
             - "after step 1 (typeMath): shows"
     cells:
-        ref: "#4814, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the box shows ＿ in the empty place (#4814); the info is decided at compile and stays after the value changes, where the case expects it to go (#3949)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile and stays after the value changes, where the case expects it to go"
         fails:
-            - "after the load: shows"
             - 'after step 1 (typeMath): unexpected info cells-number-of-blank at "<number><math name=\"m\">2+()</math></number>"'
 ```
 
@@ -580,12 +579,6 @@ steps:
       name: mi
       value: "1"
       expect: { shows: "true 1 [1] [1]" }
-expectedFailures:
-    cells:
-        ref: "#3506"
-        reason: "the number takes 5, and the boolean stays false"
-        fails:
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -720,10 +713,4 @@ expect:
     references:
         - { ref: $i, value: 12345 }
         - { ref: $i.displayDigits, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3507"
-        reason: "an integer is shown with every digit, and has no displayDigits value"
-        fails:
-            - "after the load: shows"
 ```

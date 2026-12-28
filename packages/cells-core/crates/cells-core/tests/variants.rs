@@ -416,3 +416,31 @@ fn a_load_seed_redraws_a_free_sampler_in_the_same_variant() {
         "with variantDeterminesSeed the variant decides"
     );
 }
+
+/// An option whose `selectForVariants` names a variant twice is picked
+/// twice in it (#3902).
+#[test]
+fn an_option_that_names_a_variant_twice_is_picked_twice() {
+    let src = r#"<variantControl numVariants="2" variantNames="avocado broccoli"/>
+        <p name="p"><select name="s" numToSelect="2"><option selectForVariants="avocado avocado broccoli"><math>a</math></option><option selectForVariants="broccoli"><math>b</math></option></select></p><p name="q"><math simplify>$s[1] + $s[2]</math></p>"#;
+    assert_eq!(text(&load_variant(src, 1.0), "q"), "2 a");
+    let other = text(&load_variant(src, 2.0), "q");
+    assert!(["a + b", "b + a"].contains(&other.as_str()), "{other}");
+}
+
+/// A shuffle of items written as text, or by references, has an order in
+/// each of 100 variants (CHOICES-1.6, #4183).
+#[test]
+fn a_shuffle_of_values_has_an_order_in_each_variant() {
+    for src in [
+        r#"<p name="p"><shuffle>1 2 3 4 5 6 7 8 9</shuffle></p>"#,
+        r#"<setup><math name="a">1</math><math name="b">2</math><math name="c">3</math><math name="d">4</math><math name="e">5</math></setup><p name="p"><shuffle>$a $b $c $d $e</shuffle></p>"#,
+    ] {
+        let orders: HashSet<String> = (1..=5)
+            .map(|v| text(&load_variant(src, v as f64), "p"))
+            .collect();
+        assert!(orders.len() > 3, "{orders:?}");
+        let variant = load_variant(src, 1.0).session.variant.clone().unwrap();
+        assert_eq!(variant.all_possible.len(), 100);
+    }
+}

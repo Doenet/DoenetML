@@ -490,6 +490,10 @@ reference-no-referent = Pre odkaz sa nenašiel žiadny cieľ: `{ $reference }`
 
 reference-multiple-referents = Pre odkaz sa našlo viac cieľov: `{ $reference }`
 
+reference-names-nothing = Pre odkaz sa nenašiel žiadny cieľ: `{ $reference }`
+
+reference-names-several = Pre odkaz sa našlo viac cieľov: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Neplatný formát atribútu { $attribute } pri `<{ $componentType }>`.

@@ -958,3 +958,326 @@ fn a_copy_made_in_a_withheld_iteration_keeps_its_own_state() {
     assert_eq!(run(false), [1.0, 1.0]);
     assert_eq!(run(true), [1.0, 1.0]);
 }
+
+/// Each input the case runner has no step for, changed as a reader would,
+/// saved and reloaded into a fresh document (exit criterion 4): what it
+/// shows, the values `props` names (credit among them) and a second save
+/// are the same. The case runner's own save-and-reload check covers the
+/// inputs its steps act on (`roundTripCoverage.test.ts`).
+fn round_trips(src: &str, act: impl Fn(&mut Document), props: &[(&str, &str)]) {
+    let mut doc = load(src).unwrap();
+    act(&mut doc);
+    let saved = doc.save_state();
+    let state: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    assert!(
+        state["state"].as_array().is_some_and(|a| !a.is_empty()),
+        "{src} saved nothing"
+    );
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    let root = cells_core::CompIdx::new(0);
+    assert_eq!(fresh.rendered_text(root), doc.rendered_text(root), "{src}");
+    for &(name, prop) in props {
+        let (a, b) = (v(&doc, name, prop), v(&fresh, name, prop));
+        assert!(
+            a == b || (a.is_nan() && b.is_nan()),
+            "{name}.{prop}: {a} came back {b}"
+        );
+    }
+    assert_eq!(fresh.save_state(), saved, "a second save of {src}");
+}
+
+fn act_on(doc: &mut Document, name: &str, action: &str, args: &[f64]) {
+    let c = doc.resolve_path(name).unwrap();
+    doc.act(c, action, args);
+}
+
+#[test]
+fn a_fraction_input_round_trips() {
+    round_trips(
+        r#"<fractionInput name="fi"/><p name="p">$fi</p>
+<answer name="a"><award referencesAreResponses="$fi"><when>$fi = 2/3</when></award></answer>"#,
+        |doc| {
+            type_into(doc, "fi[1]", "2");
+            type_into(doc, "fi[2]", "3");
+            let a = doc.resolve_path("a").unwrap();
+            doc.submit(a);
+        },
+        &[("fi", "value"), ("a", "creditAchieved")],
+    );
+}
+
+/// The math as typed, its number, and what reads the exact number (a sum, a
+/// `<number>`), of numbers a float holds and of ones it rounds.
+#[test]
+fn a_math_typed_in_a_number_round_trips_as_typed() {
+    for (typed, shown, number) in [
+        ("1+1", "1 + 1", 2.0),
+        ("1/3+1/3", "1/3 + 1/3", 2.0 / 3.0),
+        ("0.1+0.2", "0.1 + 0.2", 0.1 + 0.2),
+        (
+            "9007199254740993+0",
+            "9007199254740993 + 0",
+            9007199254740992.0,
+        ),
+    ] {
+        let enter = |doc: &mut Document| {
+            type_into(doc, "i", typed);
+            let m = doc.resolve_path("m").unwrap();
+            assert_eq!(doc.rendered_text(m), shown);
+            let value = v(doc, "m", "value");
+            assert!((value - number).abs() <= 1e-15 * number, "{typed}: {value}");
+        };
+        round_trips(
+            r#"<math name="m">3</math><mathInput name="i">$m</mathInput>
+<p><math simplify>$m+1</math> <number name="n">$m</number> <number name="k">$m*3</number></p>"#,
+            enter,
+            &[("m", "value"), ("n", "value"), ("k", "value")],
+        );
+    }
+}
+
+#[test]
+fn a_matrix_input_round_trips() {
+    round_trips(
+        r#"<matrixInput name="m" numRows="2" numColumns="2"/><p name="p">$m</p>"#,
+        |doc| {
+            type_into(doc, "m[1][1][1]", "1");
+            type_into(doc, "m[2][1][2]", "x");
+        },
+        &[],
+    );
+}
+
+#[test]
+fn a_parsons_round_trips() {
+    round_trips(
+        r#"<parsons name="sel" shuffle="false">
+  <block indent="0">a</block><block indent="1">b</block><block indent="1">c</block>
+  <block distractor>d</block>
+</parsons>
+<answer name="ans"><award><when>$sel.correct</when></award></answer>"#,
+        |doc| {
+            act_on(
+                doc,
+                "sel",
+                "updateArrangement",
+                &[1.0, 2.0, 3.0, 0.0, 1.0, 1.0],
+            );
+            act_on(doc, "ans", "submitAnswer", &[]);
+        },
+        &[("sel", "correct"), ("ans", "creditAchieved")],
+    );
+}
+
+#[test]
+fn a_matching_round_trips() {
+    round_trips(
+        r#"<matching name="m" shuffleOrder="false">
+  <match><premise>A</premise><response>1</response></match>
+  <match><premise>B</premise><response>2</response></match>
+  <response>3</response></matching>"#,
+        |doc| {
+            act_on(doc, "m", "setMatch", &[1.0, 1.0]);
+            act_on(doc, "m", "setMatch", &[2.0, 3.0]);
+            act_on(doc, "m", "submitAnswer", &[]);
+        },
+        &[("m", "creditAchieved")],
+    );
+}
+
+#[test]
+fn a_card_sort_round_trips() {
+    round_trips(
+        r#"<cardSort name="s" shuffleOrder="false">
+  <pile><card>a1</card><card>a2</card></pile>
+  <pile><card>b1</card><card>b2</card></pile>
+</cardSort>"#,
+        |doc| {
+            act_on(doc, "s", "setMatchWith", &[1.0, 2.0]);
+            act_on(doc, "s", "setMatch", &[3.0, 0.0]);
+            act_on(doc, "s", "submitAnswer", &[]);
+        },
+        &[("s", "creditAchieved")],
+    );
+}
+
+#[test]
+fn a_pretzel_round_trips() {
+    round_trips(
+        r#"<pretzel name="p">
+  <problem name="q1"><statement>What is 1+1?</statement><answer>2</answer></problem>
+  <problem name="q2"><statement>What is 1+2?</statement><answer>3</answer></problem>
+</pretzel>"#,
+        |doc| {
+            type_text(doc, "q1[1]", "2");
+            type_text(doc, "q2[1]", "1");
+            act_on(doc, "p", "submitAnswer", &[]);
+        },
+        &[("p", "credit"), ("p", "numSubmissions")],
+    );
+}
+
+#[test]
+fn a_subset_of_reals_input_round_trips() {
+    round_trips(
+        r#"<subsetOfRealsInput name="s"/><p name="p">$s</p>"#,
+        |doc| {
+            act_on(doc, "s", "addPoint", &[2.2]);
+        },
+        &[],
+    );
+}
+
+/// An emptied input leaves the blank in what it is bound to, and a value
+/// computed with no result is NaN: each comes back from a reload as it was.
+/// An older save wrote both `null`, which is read as the blank.
+#[test]
+fn a_blank_and_a_nan_come_back_apart() {
+    for (made, read) in [
+        (
+            r#"<graph><circle name="c" radius="3"/></graph>"#,
+            "$c.radius",
+        ),
+        (r#"<graph><point name="c" x="3" y="1"/></graph>"#, "$c.x"),
+        (
+            r#"<graph><angle name="c" radians="3"/></graph>"#,
+            "$c.radians",
+        ),
+        (
+            r#"<graph><image source="a.png" name="c" aspectRatio="2" decorative/></graph>"#,
+            "$c.aspectRatio",
+        ),
+        (r#"<math name="c">3</math>"#, "$c"),
+    ] {
+        let src =
+            format!(r#"{made}<mathInput name="i" bindValueTo="{read}"/><p name="p">{read}</p>"#);
+        let mut doc = load(&src).unwrap();
+        set(&mut doc, "i", "value", f64::NAN);
+        assert_eq!(common::text(&doc, "p"), "＿", "{src}");
+        let state = doc.save_state();
+        let fresh = reloaded(&src, &state);
+        assert_eq!(common::text(&fresh, "p"), "＿", "{src} after a reload");
+        assert_eq!(fresh.save_state(), state, "{src}");
+    }
+
+    let src = r#"<graph><point name="c" x="3" y="1"/></graph><p name="p">$c.x</p>"#;
+    let mut doc = load(src).unwrap();
+    common::set_unchecked(&mut doc, "c", "x", f64::NAN);
+    assert_eq!(common::text(&doc, "p"), "NaN");
+    let state = doc.save_state();
+    let fresh = reloaded(src, &state);
+    assert_eq!(common::text(&fresh, "p"), "NaN");
+    assert_eq!(fresh.save_state(), state);
+    let older = state.replace(r#"{"nan":true}"#, "null");
+    assert_ne!(older, state);
+    assert_eq!(common::text(&reloaded(src, &older), "p"), "＿");
+}
+
+/// A copy of a list of points holds points of its own: an entry of it named
+/// by an index is the copy's, not its source's (COPIES-1.1, #4438), before
+/// and after a reload; an extend stays linked.
+#[test]
+fn an_entry_of_a_copied_list_of_points_is_the_copys() {
+    for how in ["copy", "copyWithState", "extend"] {
+        for (list, read) in [
+            (format!(r#"<list name="c" {how}="$l"/>"#), "$c[2]"),
+            (format!(r#"<p name="b" {how}="$a"/>"#), "$b.l[2]"),
+        ] {
+            let src = format!(
+                r#"<p name="a"><list name="l" type="point">(1,2) (3,4)</list></p>{list}<mathInput name="i" bindValueTo="{read}"/><p name="p">$l[2]|{read}</p>"#
+            );
+            let mut doc = load(&src).unwrap();
+            assert_eq!(common::text(&doc, "p"), "(3, 4)|(3, 4)", "{src}");
+            common::type_into(&mut doc, "i", "(7,8)");
+            let (source, shown) = match how {
+                "extend" => ("(1, 2), (7, 8)", "(7, 8)|(7, 8)"),
+                _ => ("(1, 2), (3, 4)", "(3, 4)|(7, 8)"),
+            };
+            assert_eq!(common::text(&doc, "a"), source, "{src}");
+            assert_eq!(common::text(&doc, "p"), shown, "{src}");
+            let fresh = reloaded(&src, &doc.save_state());
+            assert_eq!(common::text(&fresh, "a"), source, "{src} after a reload");
+            assert_eq!(common::text(&fresh, "p"), shown, "{src} after a reload");
+        }
+    }
+}
+
+/// A copy of a list holds components of its own: what is typed into an entry
+/// of it, or into a component named in it, leaves its source and the copies
+/// of either as they are (COPIES-1.1, #4438), before and after a reload.
+#[test]
+fn a_component_in_a_copied_list_is_the_copys() {
+    let l = r#"<list name="l" type="math">a <math name="h">3</math></list>"#;
+    for (copies, read) in [
+        (r#"<list name="c" copy="$l"/>"#, "$c[2]"),
+        (r#"<list name="c" copy="$l"/>"#, "$c.h"),
+        (r#"<list name="c" copyWithState="$l"/>"#, "$c[2]"),
+        (r#"<list name="c" copy="$l" displayDigits="4"/>"#, "$c[2]"),
+        (
+            r#"<list name="b" extend="$l"/><list name="c" copy="$b"/>"#,
+            "$c[2]",
+        ),
+        (
+            r#"<list name="b" copy="$l"/><list name="c" copy="$b"/>"#,
+            "$c.h",
+        ),
+        (r#"<p name="q" copy="$a"/>"#, "$q.l[2]"),
+        (
+            r#"<repeatForSequence name="r" length="2"><list name="c" copy="$l"/></repeatForSequence>"#,
+            "$r[2].c.h",
+        ),
+    ] {
+        let src = format!(
+            r#"<p name="a">{l}</p>{copies}<mathInput name="i" bindValueTo="{read}"/><p name="p">$l|$l.h|{read}</p>"#
+        );
+        let mut doc = load(&src).unwrap();
+        assert_eq!(common::text(&doc, "p"), "a, 3|3|3", "{src}");
+        type_into(&mut doc, "i", "r");
+        assert_eq!(common::text(&doc, "p"), "a, 3|3|r", "{src}");
+        let fresh = reloaded(&src, &doc.save_state());
+        assert_eq!(
+            common::text(&fresh, "p"),
+            "a, 3|3|r",
+            "{src} after a reload"
+        );
+    }
+}
+
+/// So does a copy of a list with a list in it that an input writes whole, any
+/// count: the copy's own list is among the copy's items.
+#[test]
+fn a_list_in_a_copied_list_written_whole_is_the_copys() {
+    let w = r#"<list name="w" type="math">3 <list name="ml" type="math">1 2</list></list>"#;
+    let iw = r#"<mathInput list name="iw">$ml</mathInput>"#;
+    for (copies, of) in [
+        (r#"<list name="c" copy="$w"/>"#, "$c"),
+        (r#"<list name="c" copy="$w" displayDigits="3"/>"#, "$c"),
+        (
+            r#"<list name="b" copy="$w"/><list name="c" copy="$b"/>"#,
+            "$c",
+        ),
+        (r#"<p name="q" copy="$a"/>"#, "$q.w"),
+    ] {
+        let src = format!(
+            r#"<p name="a">{w}</p>{iw}{copies}<mathInput list name="k">{of}.ml</mathInput><p name="p">$w|{of}|{of}.ml</p>"#
+        );
+        let mut doc = load(&src).unwrap();
+        assert_eq!(common::text(&doc, "p"), "3, 1, 2|3, 1, 2|1, 2", "{src}");
+        type_into(&mut doc, "k", "8");
+        assert_eq!(common::text(&doc, "p"), "3, 1, 2|3, 8|8", "{src}");
+        type_into(&mut doc, "iw", "5, 6, 7");
+        assert_eq!(common::text(&doc, "p"), "3, 5, 6, 7|3, 8|8", "{src}");
+        let fresh = reloaded(&src, &doc.save_state());
+        assert_eq!(common::text(&fresh, "p"), "3, 5, 6, 7|3, 8|8", "{src}");
+    }
+    // In an iteration, with settings of its own or none.
+    for own in ["", r#" displayDigits="3""#] {
+        let src = format!(
+            r#"{w}{iw}<repeatForSequence name="r" length="2"><list name="c" copy="$w"{own}/></repeatForSequence><p name="p">$w|$r[2].c</p>"#
+        );
+        let mut doc = load(&src).unwrap();
+        type_into(&mut doc, "iw", "5");
+        assert_eq!(common::text(&doc, "p"), "3, 5|3, 1, 2", "{src}");
+    }
+}

@@ -450,6 +450,10 @@ reference-no-referent = Taya' masodda' ni ma'apunta i refirensia: `{ $reference 
 
 reference-multiple-referents = Meggai masodda' ni ma'apunta i refirensia: `{ $reference }`
 
+reference-names-nothing = Taya' masodda' ni ma'apunta i refirensia: `{ $reference }`
+
+reference-names-several = Meggai masodda' ni ma'apunta i refirensia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ti maolek na fotmåtu i atributo { $attribute } i `<{ $componentType }>`.

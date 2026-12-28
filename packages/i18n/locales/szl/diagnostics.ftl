@@ -499,6 +499,10 @@ reference-no-referent = Do ôdwołaniŏ `{ $reference }` niy znodziōno żŏdneg
 
 reference-multiple-referents = Do ôdwołaniŏ `{ $reference }` znodziōno wiyncyj referyntōw
 
+reference-names-nothing = Do ôdwołaniŏ `{ $reference }` niy znodziōno żŏdnego referyntu
+
+reference-names-several = Do ôdwołaniŏ `{ $reference }` znodziōno wiyncyj referyntōw
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atrybutu { $attribute } ôd `<{ $componentType }>` niy je dobry.

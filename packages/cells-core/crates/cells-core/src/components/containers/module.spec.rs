@@ -183,6 +183,8 @@ spec! {
                   <module copy="$md3" n="0" name="md4" />
                   <module copy="$md" m="13" n="17" name="md5" />
                   <module copy="$md5" m="b" n="a" name="md6" />"#;
+        // No numbers: read as not written (module.types).
+        diagnostics["doenet-i0051", "doenet-i0051"]
         expect {
             "md.pm.value" = 1, "md.pn.value" = 2,
             "md1.pm.value" = 1, "md1.pn.value" = 2,
@@ -190,7 +192,7 @@ spec! {
             "md3.pm.value" = 100, "md3.pn.value" = 10,
             "md4.pm.value" = 100, "md4.pn.value" = 0,
             "md5.pm.value" = 13, "md5.pn.value" = 17,
-            "md6.pm.value" = f64::NAN, "md6.pn.value" = f64::NAN,
+            "md6.pm.value" = 13, "md6.pn.value" = 17,
         }
     }
 
@@ -351,6 +353,34 @@ spec! {
                   </module>
                   <module copy="$m" g="(3,4)" name="m2" />"#;
         expect { "m.t.value" = "shown", "m.A.x" = 1, "m2.A.x" = 1 }
+        diagnostics ["cells-unsupported-attribute"]
+    }
+
+    // The attribute's content is the label's children (#4207), but for one
+    // whose default holds a component by a name, which it would lose.
+    case "a label among them takes the attribute as its children" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><label name="lab">Def</label></moduleAttributes>
+                    <text name="t">[$lab]</text>
+                  </module>
+                  <number name="k">4</number>
+                  <module name="c" copy="$m" lab="k is $k" />
+                  <module name="d" copy="$c" />
+                  <module name="e" extend="$c" />
+                  <module name="f" copy="$e" lab="F" />"#;
+        expect {
+            "m.t.value" = "[Def]", "c.t.value" = "[k is 4]", "d.t.value" = "[k is 4]",
+            "e.t.value" = "[k is 4]", "f.t.value" = "[F]",
+        }
+    }
+
+    case "a label whose default holds a component by a name takes no attribute" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><label name="lab"><math name="mm">x</math></label></moduleAttributes>
+                    <text name="t">$mm</text>
+                  </module>
+                  <module name="c" copy="$m" lab="One" />"#;
+        expect { "c.t.value" = "x" }
         diagnostics ["cells-unsupported-attribute"]
     }
 

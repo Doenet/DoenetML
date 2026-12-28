@@ -1,4 +1,5 @@
 its layout attributes are presentation: cells 22 · essential 1 · constant 20 · instrs 1 · components 7
+loose text is a panel: cells 20 · essential 0 · constant 20 · instrs 0 · components 5
 a size in em is relative: cells 19 · essential 0 · constant 19 · instrs 0 · components 5
 absolute sizes are read as relative, with a warning: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
 a width with no unit is absolute: cells 18 · essential 0 · constant 18 · instrs 0 · components 5

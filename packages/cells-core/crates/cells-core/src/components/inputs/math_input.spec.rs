@@ -84,7 +84,8 @@ spec! {
 
     // Its own defaults: 10 significant digits, and no small number shown
     // as zero; one written as zero there is. A math holding it takes
-    // none of its defaults, only what it writes (#3630).
+    // them, as what the value brings (INHERITANCE-1.8, VALUES-2.1). Its own `text`
+    // writes the power with `^` (#3603).
     case "a small number shows, not as zero, unless written so" {
         doenet r#"<mathInput name="mi"/><mathInput name="mz" displaySmallAsZero="false"/>
                   <text name="t" extend="$mi.text"/>
@@ -92,7 +93,7 @@ spec! {
                   <math name="n">$mz</math><text name="v" extend="$n.text"/>"#;
         request { "mi.expr" = "0.00000000000000004736286523434185" }
         request { "mz.expr" = "0.00000000000000004736286523434185" }
-        expect { "t.value" = "4.736286523 * 10⁻¹⁷", "u.value" = "0", "v.value" = "4.74 * 10⁻¹⁷" }
+        expect { "t.value" = "4.736286523 * 10^(-17)", "u.value" = "4.736286523 * 10⁻¹⁷", "v.value" = "4.736286523 * 10⁻¹⁷" }
     }
 
     case "unbound: what is typed, its value the number it is" {
@@ -302,5 +303,65 @@ spec! {
         expect { "mi.expr" = "2 x" }
         request { "mi.expr" = "3y" }
         expect { "mi.expr" = "3 y" }
+    }
+
+    // VALUES-1.4, INTERACTION-1.1 (#4317): the input is bound to a blank, and
+    // an entry is its own.
+    case "bound to a boolean, or starting as one, it is a blank with a warning" {
+        doenet r#"<list name="bl" type="boolean">true false</list><boolean name="b">true</boolean>
+                  <mathInput name="i" bindValueTo="$bl[1]"/><mathInput name="j">$b</mathInput><mathInput name="k" prefill="$b"/>"#;
+        diagnostics ["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "i.expr" = "", "j.expr" = "", "k.expr" = "" }
+        request { "i.expr" = "0" }
+        request { "j.expr" = "x" }
+        expect { "i.expr" = "0", "j.expr" = "x", "k.expr" = "", "bl[1].value" = 1, "b.value" = 1 }
+    }
+
+    // The coordinate is the number `$a`, or computed from it, which no math
+    // that is no number is written to; a point's entry is taken whole or not.
+    case "bound to a point over a number, an entry that is no number is refused whole" {
+        doenet r#"<number name="a">1</number><point name="P">($a,2$a)</point><point name="Q">($a,5)</point>
+                  <mathInput name="x">$P.x</mathInput><mathInput name="y">$P.y</mathInput><mathInput name="q">$Q</mathInput>"#;
+        request { "x.expr" = "z+1" }
+        dropped(1)
+        request { "y.expr" = "z+1" }
+        dropped(1)
+        request { "q.expr" = "(z,7)" }
+        dropped(1)
+        expect { "a.value" = 1.0, "Q.y" = 5.0 }
+        request { "q.expr" = "(4,7)" }
+        expect { "a.value" = 4.0, "Q.y" = 7.0, "P.y" = 8.0 }
+    }
+
+    // The constraint moves a number, and leaves a math that is none.
+    case "bound to a coordinate on a grid, an entry that is no number is taken" {
+        doenet r#"<point name="P">(1,2)<constrainToGrid/></point><mathInput name="i">$P.x</mathInput><text name="s">$P</text>"#;
+        request { "i.expr" = "z+1" }
+        expect { "s.value" = "(z + 1, 2)" }
+        request { "i.expr" = "3.2" }
+        expect { "s.value" = "(3, 2)" }
+    }
+
+    // An extend is its source, and a copy a `<math>` of its own.
+    case "bound to an extend or a copy of a math that is a number, an entry is written" {
+        doenet r#"<math name="m">3</math><math name="c" extend="$m"/><math name="d" copy="$m"/>
+                  <mathInput name="i">$c</mathInput><mathInput name="j">$d</mathInput><text name="s">$m, $c, $d</text>"#;
+        request { "i.expr" = "x" }
+        expect { "s.value" = "x, x, 3" }
+        request { "j.expr" = "7" }
+        expect { "s.value" = "x, x, 7" }
+    }
+
+    // VALUES-1.2, DIAGNOSTICS-2.2: the reader still has a box to enter in.
+    case "a prefill that is no math is a warning, and the input blank" {
+        doenet r#"<mathInput name="a" prefill="("><label>l</label></mathInput>
+                  <mathInput name="b" format="latex" prefill="\frac{1"><label>l</label></mathInput>
+                  <mathInput name="c" list prefill="(,1"><label>l</label></mathInput>
+                  <mathInput name="d" prefill=")"><label>l</label></mathInput>
+                  <text name="t">$a|$b|$c|$d.prefill|$d</text>"#;
+        diagnostics["cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math"]
+        expect { "t.value" = "\u{ff3f}|\u{ff3f}||\u{ff3f}|\u{ff3f}" }
+        request { "a.expr" = "3" }
+        expect { "a.value" = 3 }
     }
 }

@@ -792,11 +792,6 @@ expectedFailures:
         reason: "`.x` of a scalar is the whole scalar"
         fails:
             - "after step 2 (typeMath): shows"
-    cells:
-        ref: "#3241"
-        reason: "`.x` of a product of three factors gives the product"
-        fails:
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1356,12 +1351,6 @@ expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }] }
 steps:
     - { do: typeMath, name: mj, value: "0.0000000007", expect: { showsOf: [{ name: mj, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|＿" }] } }
     - { do: typeMath, name: mi, value: "0.0000000007", expect: { showsOf: [{ name: mi, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|7 * 10^(-10)" }] } }
-expectedFailures:
-    cells:
-        ref: "#3603"
-        reason: "a math input's text writes a small number's power as superscripts (7 * 10⁻¹⁰), where the case writes 10^(-10)"
-        fails:
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1370,12 +1359,6 @@ doenetML: <math name="m">2+()</math><mathInput name="mi">$m</mathInput><p name="
 expect: { shows: "2 + ＿ [2 +] 2 + ＿|2 + |" }
 steps:
     - { do: typeMath, name: mi, value: "2+3", expect: { shows: "2 + 3 [2 + 3] 2 + 3|2 + 3|" } }
-expectedFailures:
-    cells:
-        ref: "#4814"
-        reason: "the box and the latex have ＿ in the empty place"
-        fails:
-            - "after the load: shows"
 ```
 
 ### mathInput.hide-nan: a value that is `NaN` shows an empty box, unless `hideNaN="false"`

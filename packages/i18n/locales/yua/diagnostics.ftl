@@ -508,6 +508,10 @@ reference-no-referent = Maʼ kaxtaʼab baʼax ku yaʼalik le referensiaaʼ: `{ $
 
 reference-multiple-referents = Yaʼabach baʼax ku yaʼalik le referensiaaʼ: `{ $reference }`
 
+reference-names-nothing = Maʼ kaxtaʼab baʼax ku yaʼalik le referensiaaʼ: `{ $reference }`
+
+reference-names-several = Yaʼabach baʼax ku yaʼalik le referensiaaʼ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Maʼ maʼalob u formatoil le atributo { $attribute } tiʼ `<{ $componentType }>`.

@@ -72,7 +72,7 @@ spec! {
     case "a domain that is not one interval is an error at domain, and ignored" {
         doenet r#"<function name="f" domain="(-1,2) (0,3)">x</function>
                   <evaluate forceNumeric name="a" function="$f" input="5"/>"#;
-        diagnostics["cells-bad-domain"]
+        diagnostics["doenet-w0039"]
         expect { "f.domainMin" = f64::NEG_INFINITY, "a.value" = 5 }
     }
 
@@ -107,11 +107,22 @@ spec! {
                   </graph>"#;
         expect { "P.coords" = (1, 0.1) }
         request { "P.coords" = (-8, 8) }
-        dropped(1)
         expect { "P.coords" = (-4, 1.6) }
         request { "P.coords" = (9, 0) }
-        dropped(1)
         expect { "P.coords" = (7, 4.9) }
+    }
+
+    // #4298: a domain named, an interval's, a list's or a function's, read as
+    // the document runs; the whole line while it is no interval.
+    case "a domain given as references to intervals" {
+        doenet r#"<mathInput name="a" prefill="2"/><math name="m">(0,1)</math><interval name="i">[0,$a)</interval><list type="interval" name="l">(0,1) (3,4]</list>
+                  <function name="f" domain="$i">x^2</function><function name="g" domain="$l[2]">x</function><function name="h" variables="x y" domain="$l">x+y</function>
+                  <function name="k" variables="x y" domain="$i [0,$a]">x+y</function><function name="n" domain="$f.domain">x</function>
+                  <evaluate name="f1" function="$f" input="1"/><evaluate name="f2" function="$f" input="2"/><evaluate name="g2" function="$g" input="2"/><evaluate name="g4" function="$g" input="4"/>
+                  <evaluate name="h1" function="$h" input="0.5 4"/><evaluate name="h2" function="$h" input="4 0.5"/><evaluate name="k1" function="$k" input="1 2"/><evaluate name="k2" function="$k" input="2 1"/><evaluate name="n2" function="$n" input="2"/>"#;
+        expect { "f.xmin" = 0, "f1.value" = 1, "f2.value" = crate::program::MISSING, "g2.value" = crate::program::MISSING, "g4.value" = 4, "h1.value" = 4.5, "h2.value" = crate::program::MISSING, "k1.value" = 3, "k2.value" = crate::program::MISSING, "n2.value" = crate::program::MISSING }
+        request { "a.value" = 3 }
+        expect { "f2.value" = 4, "k2.value" = 3, "n2.value" = 2 }
     }
 
     case "a point constrained to it stays a step inside an open domain" {
@@ -120,7 +131,6 @@ spec! {
                     <point name="P" x="1" y="2"><constrainTo>$f</constrainTo></point>
                   </graph>"#;
         request { "P.coords" = (-8, 8) }
-        dropped(1)
         expect { "P.coords" = (-3.999996, -3.999996) }
     }
 
@@ -198,7 +208,7 @@ spec! {
     case "a variable that is no name is an error at variables, and the default used" {
         doenet r#"<function name="f" variables="sin(x)">x+1</function>
                   <evaluate name="a" function="$f" input="1"/>"#;
-        diagnostics["cells-bad-variable"]
+        diagnostics["doenet-w0017"]
         expect { "a.expr" = "2" }
     }
 
@@ -274,6 +284,14 @@ spec! {
     }
 
     // A derivative's one derivative and the variable it is by.
+    case "a coordinate of one of its extrema, by its name" {
+        doenet r#"<function name="f">x^2-2x</function><mathInput name="k" prefill="1"><label>k</label></mathInput>
+                  <text name="p">$f.minima[1].x, $f.extrema[$k].y, $f.minima[2].x</text>
+                  <math name="m">$f.minima[1].y+1</math><point name="P" x="$f.minima[1].x" y="4"/>"#;
+        diagnostics["doenet-i0054"]
+        expect { "p.value" = "1, -1, ＿", "P.x" = 1 }
+    }
+
     case "a list of its extrema is a list of points, as the current core's (CORE-REQUESTS row 192)" {
         doenet r#"<function name="f">x^3-3x</function>
                   <graph decorative><list name="l" extend="$f.extrema" styleNumber="2"/></graph>

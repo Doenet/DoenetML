@@ -473,6 +473,10 @@ reference-no-referent = A ho ngo wanala tshithu kha tshisumbedzo: `{ $reference 
 
 reference-multiple-referents = Ho wanala zwithu zwinzhi kha tshisumbedzo: `{ $reference }`
 
+reference-names-nothing = A ho ngo wanala tshithu kha tshisumbedzo: `{ $reference }`
+
+reference-names-several = Ho wanala zwithu zwinzhi kha tshisumbedzo: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Tshivhumbeo tsho khakheaho tsha tshiteṅwa { $attribute } tsha `<{ $componentType }>`.

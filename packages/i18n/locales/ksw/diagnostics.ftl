@@ -525,6 +525,10 @@ reference-no-referent = reference အဂီၢ် တၢ်လၢအဘၣ်ထ
 
 reference-multiple-referents = reference အဂီၢ် တၢ်လၢအဘၣ်ထွဲ အါခါ ထံၣ်န့ၢ်ဝဲ: `{ $reference }`
 
+reference-names-nothing = reference အဂီၢ် တၢ်လၢအဘၣ်ထွဲ တထံၣ်ဘၣ်: `{ $reference }`
+
+reference-names-several = reference အဂီၢ် တၢ်လၢအဘၣ်ထွဲ အါခါ ထံၣ်န့ၢ်ဝဲ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` အ attribute { $attribute } အကျဲ တဘၣ်ဘၣ်။

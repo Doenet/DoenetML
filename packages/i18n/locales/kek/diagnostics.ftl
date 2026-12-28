@@ -492,6 +492,10 @@ reference-no-referent = Inkʼaʼ xtawmank kʼaʼru naxye li referensia: `{ $refe
 
 reference-multiple-referents = Kʼiila li naxye li referensia: `{ $reference }`
 
+reference-names-nothing = Inkʼaʼ xtawmank kʼaʼru naxye li referensia: `{ $reference }`
+
+reference-names-several = Kʼiila li naxye li referensia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Inkʼaʼ us li formato re li atributo { $attribute } re `<{ $componentType }>`.

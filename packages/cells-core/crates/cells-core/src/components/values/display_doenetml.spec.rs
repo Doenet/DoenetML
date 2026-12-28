@@ -26,9 +26,25 @@ spec! {
         expect { "d.value" = "<text>hi</text>", "e.value" = "String with no space.", "f.value" = "$f" }
     }
 
+    case "it is the source as written: quotes, spaces, comments and an entity" {
+        doenet r#"<p><displayDoenetML name="d"><p  a='1'>x &lt; y</p ><!-- why --><graph></graph> é𝑥<point/></displayDoenetML></p>
+                  <displayDoenetML name="e" extend="$d"/>"#;
+        expect {
+            "d.value" = "<p  a='1'>x &lt; y</p ><!-- why --><graph></graph> é𝑥<point/>",
+            "e.value" = "<p  a='1'>x &lt; y</p ><!-- why --><graph></graph> é𝑥<point/>",
+        }
+    }
+
+    case "invalid markup in it is shown as written, with no error" {
+        doenet r#"<p><displayDoenetML name="d"><p>mismatched</div></displayDoenetML>
+                  <displayDoenetML name="e">a &amp; b <c</displayDoenetML></p>"#;
+        expect { "d.value" = "<p>mismatched</div>", "e.value" = "a &amp; b <c" }
+        diagnostics[]
+    }
+
     case "what it shows is never made: no lint, no unread attribute" {
         doenet r#"<p><displayDoenetML name="d"><graph><point name="P" foo="bar"/></graph><mathInput/></displayDoenetML></p>"#;
-        expect { "d.value" = "<graph><point name=\"P\" foo=\"bar\" /></graph><mathInput />" }
+        expect { "d.value" = "<graph><point name=\"P\" foo=\"bar\"/></graph><mathInput/>" }
     }
 
     case "an extend shows the same" {

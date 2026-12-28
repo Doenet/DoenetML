@@ -20,7 +20,7 @@ component! {
     /// of the text that changes the count rebuilds the document (ADR
     /// 0004). Shown as a list unless `asList="false"`.
     tags: ["split"],
-    flags: [copyable],
+    flags: [copyable, derived_items],
     structure: Repeat { count: numComponents },
     item: Text(item),
     props {
@@ -102,7 +102,7 @@ pub(crate) mod pieces {
     component! {
         /// The pieces of a text, made for `$t.words` and its kin.
         tags: ["_textPieces"],
-        flags: [internal, copyable],
+        flags: [internal, copyable, derived_items],
         roles: [TextPieces],
         structure: Repeat { count: numComponents },
         item: Text(super::item),

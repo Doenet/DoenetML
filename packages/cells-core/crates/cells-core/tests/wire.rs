@@ -24,6 +24,10 @@ const SOURCES: &[&str] = &[
     "<function name=\"f\">x^2</function><group name=\"g\">$f</group>\n\
 <p>$$f(3), $$f(1, $f[1]) and $$g[1](2 x) $$f</p>",
     "",
+    // Content that is source, not components, as it was written: with an
+    // astral character before it, indices in UTF-16 units.
+    "<text>𝑥é</text><codeEditor name=\"c\">\n  <p  a='1'>𝑥<!-- c --></p>\n  $x[1]\n</codeEditor>\n\
+<displayDoenetML><m>x</m ></displayDoenetML><displayDoenetML/><CODEEDITOR>y</CODEEDITOR>",
 ];
 
 #[test]

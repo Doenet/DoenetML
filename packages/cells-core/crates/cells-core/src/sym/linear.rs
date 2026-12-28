@@ -22,7 +22,16 @@ impl Engine {
         let ([lhs, rhs], [me::expr::RelOp::Eq]) = (&operands[..], &ops[..]) else {
             return None;
         };
-        let diff = Expr::Add(vec![lhs.clone(), Expr::Neg(Box::new(rhs.clone()))]);
+        // `0 = a x + b y + c`, the form a line's equation is written in,
+        // keeps its coefficients, as one written in the tag does.
+        let zero = |e: &Expr| {
+            me::evaluate_fast_f64(e, &HashMap::new()).is_some_and(|z| z.re == 0.0 && z.im == 0.0)
+        };
+        let diff = if zero(lhs) && !zero(rhs) {
+            rhs.clone()
+        } else {
+            Expr::Add(vec![lhs.clone(), Expr::Neg(Box::new(rhs.clone()))])
+        };
         let at = |x: f64, y: f64| -> Option<f64> {
             let bindings = HashMap::from([(vx.to_string(), x), (vy.to_string(), y)]);
             let z = me::evaluate_fast_f64(&diff, &bindings)?;

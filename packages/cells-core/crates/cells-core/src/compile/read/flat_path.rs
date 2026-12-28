@@ -4,7 +4,7 @@
 //! ([`refs`](super::refs)) takes by name, and plans nothing: where the walk
 //! would read a prop, an entry or a value, it stops and leaves the rest.
 
-use super::refs::{names_nothing, parse_index, rounded_index};
+use super::refs::{names_nothing, parse_index, whole_index};
 use crate::api::{AnalysisResolution, FlatPathPart};
 use crate::compile::*;
 
@@ -104,7 +104,7 @@ impl SourceReader<'_> {
                 // A path written in content another document gave sees
                 // that document's names (NAMES-1.6), as a reference does.
                 let doc = crate::compile::ir::names::elem_doc(self.dast, self.outlined(t), scope);
-                match self.lookup_id(t, scope, id, doc) {
+                match self.lookup_id(t, scope, id, doc, None) {
                     Err(()) => return NotUnique,
                     Ok(None) => return NotFound,
                     Ok(Some((hops, e))) => at = Place::Elem(self.template_up(t, hops), e),
@@ -182,10 +182,10 @@ impl SourceReader<'_> {
                 }
             }
             for (k, index) in part.index.iter().enumerate() {
-                // A literal below 1, rounded (NAMES-1.3), or a number that
-                // is not finite, can never name anything.
+                // A literal below 1, or a number that is no whole number,
+                // can never name anything (DIAGNOSTICS-2.7).
                 let text = index.trim();
-                if let Some(n) = parse_index(text.chars()).or_else(|| rounded_index(text)) {
+                if let Some(n) = parse_index(text.chars()).or_else(|| whole_index(text)) {
                     if n < 1 {
                         return NotFound;
                     }
@@ -253,7 +253,7 @@ impl SourceReader<'_> {
                 }
             }
         }
-        found.sort_unstable();
+        found.order();
         let mut seen = HashSet::default();
         found
             .into_iter()

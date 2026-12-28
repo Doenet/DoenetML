@@ -527,6 +527,10 @@ reference-no-referent = Nisavo referento či arakhadilo vaš e referensa: `{ $re
 
 reference-multiple-referents = But referentura arakhadile vaš e referensa: `{ $reference }`
 
+reference-names-nothing = Nisavo referento či arakhadilo vaš e referensa: `{ $reference }`
+
+reference-names-several = But referentura arakhadile vaš e referensa: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Bičačo formato vaš o atributo { $attribute } jekhe `<{ $componentType }>`-esko.

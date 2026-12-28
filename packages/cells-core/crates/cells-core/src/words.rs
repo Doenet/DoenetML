@@ -19,6 +19,7 @@
 //! word that holds one, or a template that holds another or one twice,
 //! would be misread, so it is refused and its English stays.
 
+use crate::order::InOrder as _;
 use std::collections::BTreeMap;
 
 /// Stands for the name (`$sectionName`) in a template.
@@ -92,7 +93,7 @@ impl Words {
                 words.refused.push(id);
             }
         }
-        words.refused.sort_unstable();
+        words.refused.order();
         words
     }
 

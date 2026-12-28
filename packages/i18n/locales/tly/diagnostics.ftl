@@ -519,6 +519,10 @@ reference-no-referent = İstinodro obyekt peydo nıbe: `{ $reference }`
 
 reference-multiple-referents = İstinodro çand obyekt peydo be: `{ $reference }`
 
+reference-names-nothing = İstinodro obyekt peydo nıbe: `{ $reference }`
+
+reference-names-several = İstinodro çand obyekt peydo be: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` komponenti { $attribute } atributi format səhve.

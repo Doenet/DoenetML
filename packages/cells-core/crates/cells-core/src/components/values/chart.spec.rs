@@ -33,7 +33,7 @@ spec! {
     case "no type, or one it does not know, is none" {
         doenet r#"<chart name="c" categories="A B C"><number>4</number><number>9</number><number>2</number></chart>
                   <chart name="d" type="donut"><number>4</number></chart>"#;
-        diagnostics["cells-chart-no-type", "cells-chart-no-type"]
+        diagnostics["doenet-w0146", "doenet-w0146"]
         expect { "c.values" = [4, 9, 2], "d.values" = 4, "d.numValues" = 1, "c.type" = "", "d.type" = "" }
     }
 

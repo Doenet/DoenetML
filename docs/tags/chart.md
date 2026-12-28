@@ -138,14 +138,6 @@ steps:
     - { do: click, name: add3, expect: { showsOf: [{ name: p, shows: "3|1|3" }] } }
     - { do: click, name: add5, expect: { showsOf: [{ name: p, shows: "3, 5|1|3, 5" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "3, 5|1|3, 5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4105"
-        reason: "the list and the comma are read as one math, NaN"
-        fails:
-            - "after step 1 (click): p shows"
-            - "after step 2 (click): p shows"
-            - "after step 3 (reload): p shows"
 ```
 
 ```yaml case
@@ -373,10 +365,10 @@ expectedFailures:
         reason: "a chart has no showLegend"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$named.showLegend"'
-            - 'after the load: unexpected error cells-unknown-prop at "$unnamed.showLegend"'
-            - 'after the load: unexpected error cells-unknown-prop at "$off.showLegend"'
-            - 'after the load: unexpected error cells-unknown-prop at "$none.showLegend"'
+            - "after the load: unexpected error doenet-e0106 at \"$named.showLegend\""
+            - "after the load: unexpected error doenet-e0106 at \"$unnamed.showLegend\""
+            - "after the load: unexpected error doenet-e0106 at \"$off.showLegend\""
+            - "after the load: unexpected error doenet-e0106 at \"$none.showLegend\""
 ```
 
 ### chart.series-style: the series take consecutive style numbers from the chart's, unless one writes its own
@@ -432,10 +424,10 @@ expectedFailures:
         reason: "a chart has no xLabel or yLabel"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$c.xLabel"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.yLabel"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.xLabel"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.yLabel"'
+            - "after the load: unexpected error doenet-e0106 at \"$c.xLabel\""
+            - "after the load: unexpected error doenet-e0106 at \"$c.yLabel\""
+            - "after the load: unexpected error doenet-e0106 at \"$d.xLabel\""
+            - "after the load: unexpected error doenet-e0106 at \"$d.yLabel\""
 ```
 
 ### chart.title: `title` is the text of the chart's `<title>`, empty with none; a hidden title is no title

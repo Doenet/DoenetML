@@ -509,6 +509,10 @@ reference-no-referent = Tena nia' acuan nigappa untu' referensi: `{ $reference }
 
 reference-multiple-referents = Nigappa jai acuan untu' referensi: `{ $reference }`
 
+reference-names-nothing = Tena nia' acuan nigappa untu' referensi: `{ $reference }`
+
+reference-names-several = Nigappa jai acuan untu' referensi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } ri `<{ $componentType }>` sala.

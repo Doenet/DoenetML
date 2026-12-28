@@ -9,6 +9,7 @@
 //! `n` counts the openings and whose duration is their sum. Tallies record
 //! only when the profile is on.
 
+use crate::order::Gather;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
@@ -256,7 +257,7 @@ pub fn to_json(spans: &[Span]) -> String {
                 "depth": s.depth,
                 "start_ms": s.start.as_secs_f64() * 1e3,
                 "duration_ms": s.duration.as_secs_f64() * 1e3,
-                "counts": s.counts.iter().map(|&(k, v)| (k.to_string(), serde_json::Value::from(v))).collect::<serde_json::Map<_, _>>(),
+                "counts": s.counts.iter().map(|&(k, v)| (k.to_string(), serde_json::Value::from(v))).gathered::<serde_json::Map<_, _>>(),
             })
         })
         .collect();

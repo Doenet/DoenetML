@@ -18,7 +18,7 @@ fn p(kind: Kind, x: Option<f64>, y: Option<f64>) -> Given {
 /// each of `xs`.
 fn values(given: &[Given], scales: (f64, f64), xs: &[f64]) -> Vec<f64> {
     let mut engine = Engine::new();
-    let mut all = vec![0.0; HEAD_OUT + PIECE_OUT * max_pieces(given.len())];
+    let mut all = vec![0.0; HEAD_OUT + PIECE_OUT * max_pieces(given.len(), 1)];
     engine.interpolate(given, scales.0, scales.1, "x", &mut all);
     let out = &all[HEAD_OUT..];
     let var = engine.parse("x").unwrap().to_value();
@@ -116,7 +116,7 @@ fn its_knots_and_coefficients() {
     let pt = |x: f64, y: f64| p(Kind::Point, Some(x), Some(y));
     let given = [pt(0.0, 0.0), pt(1.0, 2.0), pt(3.0, 1.0)];
     let mut engine = Engine::new();
-    let mut all = vec![0.0; HEAD_OUT + PIECE_OUT * max_pieces(given.len())];
+    let mut all = vec![0.0; HEAD_OUT + PIECE_OUT * max_pieces(given.len(), 1)];
     engine.interpolate(&given, 1.0, 1.0, "x", &mut all);
     fn value(e: &Expr) -> f64 {
         match e {

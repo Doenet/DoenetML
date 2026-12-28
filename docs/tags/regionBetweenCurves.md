@@ -214,14 +214,6 @@ steps:
               - { name: o, shows: "2, 5" }
           renders:
               P: { coords: [5, 5] }
-expectedFailures:
-    cells:
-        ref: "#4961"
-        reason: "a list input bound to boundaryValues is an arity error"
-        fails:
-            - "after the load: mi shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"mi\" bindValueTo=\"$r.boundaryValues\"/>"'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ## Open items

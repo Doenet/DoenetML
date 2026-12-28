@@ -61,6 +61,36 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#s_input").should("have.value", "2");
     });
 
+    it("a slider of numbers moves between them with the keys (CORE-REQUESTS row 26)", () => {
+        // Its range input runs over the numbers themselves, where the
+        // browser's own arrow keys don't step; DoenetViewer's moves to the
+        // next or previous number.
+        loadPrototype(`
+  <slider name="s">
+    <number>1</number>
+    <number>2</number>
+    <number>5</number>
+  </slider>
+  <p>Value: <number name="sv">$s</number></p>
+  `);
+
+        cy.get("#sv").should("have.text", "1");
+        cy.get("#s_input").trigger("keydown", { key: "ArrowRight" });
+        cy.get("#sv").should("have.text", "2");
+        cy.get("#s_input").should("have.value", "2");
+        cy.get("#s_input").trigger("keydown", { key: "ArrowUp" });
+        cy.get("#sv").should("have.text", "5");
+        cy.get("#s_input").trigger("keydown", { key: "ArrowRight" });
+        cy.get("#sv").should("have.text", "5");
+        cy.get("#s_input").trigger("keydown", { key: "Home" });
+        cy.get("#sv").should("have.text", "1");
+        cy.get("#s_input").trigger("keydown", { key: "End" });
+        cy.get("#sv").should("have.text", "5");
+        cy.get("#s_input").trigger("keydown", { key: "ArrowLeft" });
+        cy.get("#sv").should("have.text", "2");
+        cy.get("#s_input").should("have.value", "2");
+    });
+
     it("no arguments, default to number slider from 0 to 10", () => {
         loadPrototype(`
   <slider name="s" />
@@ -186,7 +216,7 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#s-prevbutton").should("be.disabled");
     });
 
-    it("slider handle snaps to core-constrained", () => {
+    it("slider handle snaps to core-constrained on mouseup", () => {
         loadPrototype(`
   <slider name="s1" step="2"><label><m>s_1</m></label></slider>
   <slider name="s2" step="1" bindValueTo="$s1"><label><m>s_2</m></label></slider>
@@ -202,6 +232,14 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.log("drag s2 to 5: the core rounds both sliders to 6");
         cy.get("#s2_input").trigger("mousedown");
         drag("#s2_input", 5);
+
+        // While the drag is held, the dragged handle stays where the pointer
+        // put it; the other slider already shows the core's value.
+        cy.get("#sv1").should("have.text", "6");
+        cy.get("#sv2").should("have.text", "6");
+        cy.get("#s1_input").should("have.value", "6");
+        cy.get("#s2_input").should("have.value", "5");
+
         cy.get("#s2_input").trigger("mouseup");
 
         cy.get("#sv1").should("have.text", "6");

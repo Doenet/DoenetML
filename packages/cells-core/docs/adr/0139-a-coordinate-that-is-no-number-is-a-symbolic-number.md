@@ -64,8 +64,12 @@ every document.
    (`VecOp::Pair`: a vector's head, its tail plus its displacement), and
    a difference of coordinates (`Op::SubCoord`: a vector's or a ray's
    displacement from its two ends), a mean of points (`VecOp::Centroid`:
-   a segment's midpoint, a polygon's center), and a segment's length
-   (`VecOp::SegmentMeasures`, `sqrt((x2 - x1)^2 + (y2 - y1)^2)`), where an
+   a segment's midpoint, a polygon's center), a length
+   (`sqrt((x2 - x1)^2 + (y2 - y1)^2)`: a segment's, by
+   `VecOp::SegmentMeasures`; a vector's magnitude in the plane and a
+   circle's radius from its center to a point, by
+   `VecOp::CircleCenterPoint`), and a circle's diameter, circumference and
+   area (`Op::MulCoord`), where an
    input is a symbolic number are made by the engine,
    `math_expressions::simplify`d as the current core's `.simplify()`,
    and stored, a new symbolic number of a new expression, never an
@@ -199,3 +203,24 @@ A coordinate that is the blank alone stays the missing value. The two
 points of a tail and a displacement (`VecOp::Pair`) are blank coordinate by
 coordinate, and a text or a list written with a symbolic coordinate holds
 its math.
+
+## Amendment (2026-12-25): a line through symbolic points
+
+A line through `(a,b)` and `(c,d)` showed a blank equation and `NaN`. As on
+the current core, it has its equation, slope, intercepts and coefficients
+as math (`SymKind::LineMath`, `Engine::line_math`), simplified, each
+number's math planned only where the document names it. A slope or a
+direction puts the second point by a symbolic first one as math too
+(`symbolic_polar`). A line whose slope is a symbol is blank: the current
+core's has blanks in its equation, and what an equation with symbols means
+is open (#4066). `tests/line.rs` pins it.
+
+## Amendment (2026-12-25): arithmetic a coordinate is written with
+
+`<point>($P.x+1, 3)</point>` with `P` at `(a, 2)` was `(＿, 3)`: the build
+took the coordinate for a number, since `$P.x` is a number cell. It is now
+read as one that names a math is (`Plans::coord_maths`): its number, or its
+math where that is none. Which references may hold a symbolic number is told
+from how their cells are planned (`Plans::symbol_from`), followed through
+what passes one on or computes with one (an alias, a copy, a constraint, a
+segment's midpoint), so a coordinate of numbers alone costs what it did.

@@ -147,7 +147,7 @@ impl DirtyClosure {
                 let ins = &program.instrs[w * 64 + b];
                 let before = changed.len();
                 program.step(ins, sym, cells, Some(changed));
-                if !sym.state.exact.is_empty() {
+                if program.has_exact(ins, sym.state) {
                     program.carry_exact(ins, sym, cells, Some(changed));
                 }
                 for &c in &changed[before..] {

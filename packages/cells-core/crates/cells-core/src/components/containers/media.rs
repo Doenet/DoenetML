@@ -64,25 +64,41 @@ pub(crate) fn percent_width(size: &str) -> f64 {
     FRACTIONS[i] * 100.0
 }
 
+/// The width of preset `size` in its normal form, `255px`.
+fn pixels(size: &str) -> String {
+    format!("{}px", width_of(size))
+}
+
+/// The preset an element is drawn at: the `size` written, else the nearest
+/// to its `width`, else the default, the first of `presets`.
+fn chosen(
+    size: Option<&'static str>,
+    width: Option<Length>,
+    presets: &[&'static str],
+) -> &'static str {
+    size.unwrap_or_else(|| width.map_or(presets[0], nearest))
+}
+
 /// How an element is sized: its preset, a text cell, and its width.
 pub(crate) struct Layout {
     pub(crate) size: Wire,
     pub(crate) width: Wire,
 }
 
-/// The layout of an element given its `size` (attribute `id`, among
+/// The layout of an element given its `size` (among
 /// `presets`, the first its default) and `width`: the size written, else
 /// the nearest to the width, else the default.
 pub(crate) fn layout(
     ctx: &mut PlanCtx<'_, '_>,
     size: Option<&'static str>,
     width: Option<Length>,
-    id: Attr,
     presets: &[&'static str],
 ) -> Layout {
-    let size = size.unwrap_or_else(|| width.map_or(presets[0], nearest));
+    let size = chosen(size, width, presets);
     Layout {
-        size: Wire::given_text(GivenId::Attr(id, 0), ctx.intern(size)),
+        // A constant: a reader's change to a layout is refused
+        // (ATTRIBUTES-2.1's exception, #4076).
+        size: Wire::constant(ctx.intern(size).to_value()),
         width: Wire::constant(width_of(size)),
     }
 }
@@ -92,19 +108,25 @@ pub(crate) fn layout(
 /// 142): a size from a text, among `presets` (the first its default); a
 /// width from a number, in pixels, drawn at the nearest preset. A size
 /// written wins over a width. Literals are read as [`layout`] reads them.
+/// Its width is a number of pixels, or `as_text` the text of it (`255px`),
+/// a graph's in its normal form (graph.size, #4078).
 pub(crate) fn layout_following(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     size: Option<OrRef<&'static str>>,
     width: Option<OrRef<Length>>,
-    id: Attr,
     presets: &[&'static str],
+    as_text: bool,
 ) -> crate::error::Result<Layout> {
     let text = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, s: &str| {
         let id = ctx.intern(s);
         wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
     };
     let constant = |wiring: &mut ElemWiring, v: f64| wiring.hidden(Source::constant(v));
+    let drawn = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, size: &str| match as_text {
+        true => text(ctx, wiring, &pixels(size)),
+        false => constant(wiring, width_of(size)),
+    };
     match (size, width) {
         (Some(OrRef::Ref(p)), _) => {
             if ctx.ref_kind(p) != Some(ValueKind::Text) {
@@ -129,7 +151,8 @@ pub(crate) fn layout_following(
             let size = wiring.hidden(Source::computed(choice, names));
             let equals = OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
-                exact: true,
+                matching: crate::program::TextMatch::Whole,
+                blanks: true,
             });
             let mut pick = constant(wiring, 0.0);
             for (k, &key) in keys.iter().enumerate() {
@@ -139,7 +162,7 @@ pub(crate) fn layout_following(
             }
             let mut widths = vec![pick];
             for s in SIZES {
-                widths.push(constant(wiring, width_of(s)));
+                widths.push(drawn(ctx, wiring, s));
             }
             let choose = OpSpec::Vec(VecOp::Choose {
                 n: SIZES.len() as u8,
@@ -166,8 +189,7 @@ pub(crate) fn layout_following(
             // A size that says whether it is absolute: a text read as a
             // length is (`300px`, `50%`), or a `<componentSize>`
             // (CORE-REQUESTS row 212). In pixels where it is absolute, else
-            // a percent of the full width; one that is no size, the
-            // default's width.
+            // a percent of the full width.
             let absolute = if kind == Some(ValueKind::Text) {
                 let head =
                     wiring.hidden(Source::computed(OpSpec::Sym(SymKind::ParseLength), vec![w]));
@@ -189,9 +211,16 @@ pub(crate) fn layout_following(
                 ));
                 let scale = wiring.hidden(Source::computed_k(OpSpec::Add, per, 1.0));
                 let px = wiring.hidden(Source::computed(OpSpec::Mul, vec![w, scale]));
-                let default = constant(wiring, width_of(presets[0]));
-                w = wiring.hidden(Source::computed(OpSpec::NanTo, vec![px, default]));
+                w = px;
             }
+            // One that is no positive number is no size: the default's.
+            let finite = wiring.hidden(Source::computed_k(OpSpec::FiniteTo, w, 0.0));
+            let held = wiring.hidden(Source::computed_k(OpSpec::Max, finite, 0.0));
+            w = wiring.hidden(Source::computed_k(
+                OpSpec::ZeroTo,
+                held,
+                width_of(presets[0]),
+            ));
             let below: Vec<Port> = (0..SIZES.len() - 1)
                 .map(|i| {
                     let mid = (FRACTIONS[i] + FRACTIONS[i + 1]) / 2.0 * MAX_WIDTH;
@@ -207,7 +236,7 @@ pub(crate) fn layout_following(
             let mut widths = vec![pick];
             for s in SIZES {
                 names.push(text(ctx, wiring, s));
-                widths.push(constant(wiring, width_of(s)));
+                widths.push(drawn(ctx, wiring, s));
             }
             let choose = OpSpec::Vec(VecOp::Choose {
                 n: SIZES.len() as u8,
@@ -217,7 +246,14 @@ pub(crate) fn layout_following(
                 width: Wire::computed(choose, widths),
             })
         }
-        (size, width) => Ok(layout(ctx, literal(size), literal(width), id, presets)),
+        (size, width) => {
+            let size = chosen(literal(size), literal(width), presets);
+            let mut settled = layout(ctx, Some(size), None, presets);
+            if as_text {
+                settled.width = Wire::constant(ctx.intern(&pixels(size)).to_value());
+            }
+            Ok(settled)
+        }
     }
 }
 

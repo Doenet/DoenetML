@@ -75,6 +75,8 @@ pub(crate) struct Constants<'a, 'c> {
     /// An engine of the evaluator's own, for a math constant's value;
     /// made when first needed.
     engine: std::cell::RefCell<Option<crate::sym::Engine>>,
+    /// The warnings that checking the choices finds.
+    pub(crate) warnings: Vec<Diagnostic>,
 }
 
 impl<'a, 'c> Constants<'a, 'c> {
@@ -152,6 +154,7 @@ impl<'a, 'c> Constants<'a, 'c> {
             readers,
             flags,
             engine: std::cell::RefCell::new(None),
+            warnings: Vec::new(),
         };
         k.settle();
         k
@@ -308,7 +311,7 @@ impl<'a, 'c> Constants<'a, 'c> {
                 self.range(c)
             }
             Count::Picks(cid) => match self.num_to_select(cid) {
-                Some(n) => Range::point(n as f64),
+                Some(r) => r,
                 None => return Verdict::Unstable,
             },
         };
@@ -355,17 +358,23 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
     }
 
-    /// How many collect `n`, the node of its count or one that names it,
-    /// gathers, where the DoenetML fixes the count of every repeat it
-    /// gathers from.
-    fn gathers(&mut self, mut n: GraphNode) -> Option<f64> {
-        let g = self.g;
+    /// The node that `n`, by references alone, is.
+    fn named(&self, mut n: GraphNode) -> GraphNode {
         for _ in 0..64 {
-            let Def::Alias(v) = &g.defs[n.index()] else {
+            let Def::Alias(v) = &self.g.defs[n.index()] else {
                 break;
             };
             n = *v;
         }
+        n
+    }
+
+    /// How many collect `n`, the node of its count or one that names it,
+    /// gathers, where the DoenetML fixes the count of every repeat it
+    /// gathers from.
+    fn gathers(&mut self, n: GraphNode) -> Option<f64> {
+        let g = self.g;
+        let n = self.named(n);
         let (_, (t, e), from) = g.gathered.iter().find(|(c, ..)| *c == n)?;
         let mut total = 0.0;
         for &held in from {
@@ -412,10 +421,10 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
     }
 
-    /// The `numToSelect` of select `cid`: the value of its port when that
-    /// is the same in every scope; None otherwise. Not checked here (a
-    /// select's own check is `check_choices`).
-    pub(crate) fn num_to_select(&mut self, cid: ChoiceId) -> Option<u32> {
+    /// What the `numToSelect` of select `cid` can be; None where its port
+    /// is no constant. Not checked here (a select's own check is
+    /// `check_choices`).
+    pub(crate) fn num_to_select(&mut self, cid: ChoiceId) -> Option<Range> {
         let def = &self.c.plans.choices[cid.index()];
         let (t, e) = def.at;
         let pi = num_to_select_port(self.c.plans.templates[t.index()].row(e).component_type);
@@ -426,8 +435,7 @@ impl<'a, 'c> Constants<'a, 'c> {
         if self.nonconst[n.index()] {
             return None;
         }
-        let v = self.range(n).as_point()?;
-        (v >= 0.0 && v.fract() == 0.0 && v <= u32::MAX as f64).then_some(v as u32)
+        Some(self.range(n))
     }
 
     // ---- ranges ------------------------------------------------------------
@@ -712,6 +720,32 @@ fn show(r: Range) -> String {
     }
 }
 
+/// Parameter `name` and the values `r` it can take, in no language:
+/// "`to` = 3", "`to` ∈ [1, 3]".
+fn known(name: &str, r: Range) -> String {
+    match r {
+        Range::Top => format!("`{name}` ∈ (-∞, ∞)"),
+        Range::Span(lo, hi) if lo == hi => format!("`{name}` = {lo}"),
+        Range::Span(lo, hi) => format!("`{name}` ∈ [{lo}, {hi}]"),
+    }
+}
+
+/// [`known`] of the excludes: those of one value together.
+fn excluding(excludes: &[Range]) -> String {
+    let one: Vec<String> = (excludes.iter())
+        .filter_map(|x| x.as_point().map(|v| v.to_string()))
+        .collect();
+    let one = (!one.is_empty()).then(|| format!("`exclude` = {}", one.join(", ")));
+    (one.into_iter())
+        .chain(
+            (excludes.iter())
+                .filter(|x| x.as_point().is_none())
+                .map(|&x| known("exclude", x)),
+        )
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Check every load-time choice of `g` (ADR 0037): each parameter a
 /// constant, and every draw of every select possible for every value its
 /// parameters can take. Returns each select's `numToSelect`, by choice; a
@@ -720,7 +754,7 @@ pub(crate) fn check_choices(
     g: &TemplateGraph,
     k: &mut Constants<'_, '_>,
     c: CompiledRef<'_>,
-) -> std::result::Result<Vec<(ChoiceId, u32)>, Failure> {
+) -> std::result::Result<Vec<(ChoiceId, PickCount)>, Failure> {
     let mut picks = Vec::new();
     let mut more = Vec::new();
     for comp in &g.comps {
@@ -728,13 +762,25 @@ pub(crate) fn check_choices(
         let tpl = &c.plans.templates[t.index()];
         let row = tpl.row(e);
         let node = (!row.node.is_none()).then_some(row.node);
-        let fail = |error| Failure { error, node };
+        // A clone has no tag of its own: what the author wrote around it
+        // fails, the copy that made it, and not the whole document.
+        let fail = |error| Failure {
+            error,
+            node: super::cycles::written_around(c, g, super::Comp::Elem(t, e))
+                .filter(|&n| c.dast.str(n) != "document"),
+        };
         check_sequence(g, k, c, t, e).map_err(fail)?;
         let tag = match node {
             Some(n) if c.dast.kind(n) == crate::dast::NodeKind::Element => c.dast.str(n),
             _ => row.component_type.tag(),
         };
-        let found = c.plans.live_needs.get(&row.node).copied().unwrap_or(0);
+        let found = c
+            .plans
+            .live_needs
+            .items
+            .get(&row.node)
+            .copied()
+            .unwrap_or(0);
         if let Some(n) = check_capped(g, k, tpl.plan(e), tag, t, e, found).map_err(fail)? {
             more.push((row.node, n));
         }
@@ -750,9 +796,82 @@ pub(crate) fn check_choices(
             node: None,
         });
     }
-    picks.sort_by_key(|p| p.0);
+    picks.order_by_key(|p| p.0);
     picks.dedup_by_key(|p| p.0);
+    check_draw_indexes(g, k, c, &picks)?;
     Ok(picks)
+}
+
+/// A literal index past the most picks a select makes, or the most values
+/// a selection draws, where a value gives how many: it can never give
+/// anything (DIAGNOSTICS-2.7), as one past a literal count can't.
+fn check_draw_indexes(
+    g: &TemplateGraph,
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    picks: &[(ChoiceId, PickCount)],
+) -> std::result::Result<(), Failure> {
+    use crate::error::Holds;
+    let mut past: Vec<(RefId, i64, NodeId, Holds)> = Vec::new();
+    for &(cid, at, p) in &g.pick_indexes {
+        let def = &c.plans.choices[cid.index()];
+        if let Some(&(_, count)) = picks.iter().find(|p| p.0 == cid)
+            && def.num_to_select.is_none()
+            && at > i64::from(count.most)
+        {
+            let node = c.plans.templates[def.at.0.index()].row(def.at.1).node;
+            past.push((p, at, node, Holds::Picks(count.most as usize)));
+        }
+    }
+    for &(list, live, at, p) in &g.list_indexes {
+        let Comp::Elem(t, e) = list else { continue };
+        let node = c.plans.templates[t.index()].row(e).node;
+        let drawn = !node.is_none()
+            && ["numToSelect", "numSamples"]
+                .iter()
+                .any(|a| c.dast.attr_peek(node, a).is_some());
+        if drawn
+            && k.is_constant(live)
+            && let Range::Span(least, most) = k.range(live)
+        {
+            if at as f64 > most {
+                past.push((p, at, node, Holds::Items(most.max(0.0) as usize)));
+            } else if at as f64 > least
+                && matches!(
+                    g.scope_leaves.get(&k.named(live)),
+                    Some(ScopeLeaf::IterIndex(_))
+                )
+            {
+                // As many as the iteration's index: past the count of the
+                // first ones, for any seed (DIAGNOSTICS-2.2).
+                let m = c.plans.refs[p.index()].node;
+                let written = c.dast.macro_written(m);
+                let message = format!(
+                    "'${written}' names nothing in the iterations whose count is less than {at}: it shows a blank there"
+                );
+                k.warnings
+                    .push(Diagnostic::info("doenet-i0054", Some(m), message));
+            }
+        }
+    }
+    for (p, at, of, has) in past {
+        let node = c.plans.refs[p.index()].node;
+        if node.is_none() || of.is_none() {
+            continue;
+        }
+        let written = c.dast.macro_written(node);
+        let end = written.find(&format!("[{at}]")).unwrap_or(written.len());
+        return Err(Failure {
+            error: Error::NoEntry {
+                display: written[..end].to_string(),
+                entry: at,
+                referent: format!("the `<{}>`", c.dast.str(of)),
+                has,
+            },
+            node: Some(node),
+        });
+    }
+    Ok(())
 }
 
 /// An element that reads the first items of a collection (ADR 0129):
@@ -1149,6 +1268,12 @@ fn check_sequence(
             _ if i < n_params + n_exclude => rest,
             _ => "excludeCombinations",
         };
+        // The end of a sequence that writes its length instead.
+        let writes = |name| !node.is_none() && c.dast.attr_peek(node, name).is_some();
+        let name = match name {
+            "to" if !writes("to") && writes("length") => "length",
+            name => name,
+        };
         if let Err(e) = constant_param(k, c, tag, node, name, n)
             && !refused.iter().any(|r| r.attribute() == e.attribute())
         {
@@ -1180,6 +1305,8 @@ fn check_sequence(
                             attr_text(c, node, "numToSelect"),
                             show(count)
                         ),
+                        when: known("numToSelect", count),
+                        left: None,
                     });
                 }
             };
@@ -1200,25 +1327,34 @@ fn check_sequence(
         ..
     } = op
         && let Range::Span(_, most) = k.range(ports[ports.len() - 1])
-        && most >= 2.0 - 1e-6
+        && {
+            if most < 2.0 - 1e-6 {
+                // As beside one number drawn (#3933).
+                let (code, message) =
+                    crate::components::structure::select_from_sequence::COPRIME_ONE;
+                let mut w = Diagnostic::warning(code, Some(node), message.into());
+                w.attribute = Some("coprime".into());
+                k.warnings.push(w);
+            }
+            most >= 2.0 - 1e-6
+        }
         && let (Some(f), Some(s), Some(to)) = (
             k.range(ports[1]).as_point(),
             k.range(ports[2]).as_point(),
             k.range(ports[3]).as_point(),
         )
     {
-        let domain = |reason: &str| Error::ChoiceDomain {
-            tag: tag.into(),
-            reason: reason.into(),
-        };
+        let domain = crate::components::structure::combinations::refused;
         let last = f + (sequence_count(f, s, to) - 1.0) * s;
         if f.fract() != 0.0 || s.fract() != 0.0 || f <= 0.0 || last <= 0.0 {
             return Err(domain(
+                "doenet-e0041",
                 "Cannot select coprime combinations as not selecting positive integers.",
             ));
         }
         if crate::program::dists::gcd(&[f, s]) != 1.0 {
             return Err(domain(
+                "doenet-e0042",
                 "Cannot select coprime numbers. All possible values share a common factor. (Specified values of \"from\" or \"to\" must be coprime with \"step\".)",
             ));
         }
@@ -1230,9 +1366,11 @@ fn check_sequence(
         .iter()
         .map(|&n| k.range(n))
         .collect();
-    let domain = |reason: String| Error::ChoiceDomain {
+    let domain = |reason: String, when: String| Error::ChoiceDomain {
         tag: tag.into(),
         reason,
+        when,
+        left: None,
     };
     if names.len() == 2 {
         for (i, (name, r)) in names.iter().zip([r[0], r[1]]).enumerate() {
@@ -1254,10 +1392,7 @@ fn check_sequence(
         }
     }
     if excludes.contains(&Range::Top) {
-        return Err(domain(format!(
-            "an exclude (\"{}\") cannot be bounded",
-            attr_text(c, node, "exclude")
-        )));
+        return Err(not_analysable(c, node, tag, "exclude"));
     }
     let where_ = || {
         format!(
@@ -1267,19 +1402,24 @@ fn check_sequence(
             show(to)
         )
     };
+    let when = || {
+        [("from", from), ("step", step), ("to", to)]
+            .map(|(name, r)| known(name, r))
+            .join(", ")
+    };
     if step.may_be_zero() {
-        return Err(domain(format!("its step can be 0 ({})", where_())));
+        return Err(domain(
+            format!("its step can be 0 ({})", where_()),
+            known("step", step),
+        ));
     }
     if let (Some(f), Some(s), Some(to)) = (from.as_point(), step.as_point(), to.as_point()) {
         // Exact: the values the sequence holds, less those excluded.
         let count = sequence_count(f, s, to);
-        if count < 1.0 {
-            return Err(domain(format!("its sequence is empty ({})", where_())));
-        }
         if count < need {
             return Err(Error::SelectTooFewValues {
                 need,
-                length: count,
+                length: count.max(0.0),
             });
         }
         let mut hit: Vec<u64> = Vec::new();
@@ -1303,25 +1443,35 @@ fn check_sequence(
                 Range::Top => unsure += 1.0,
             }
         }
-        if count - hit.len() as f64 - unsure < need {
-            return Err(domain(format!(
-                "its exclude can leave {what} to pick ({})",
-                where_()
-            )));
+        let left = count - hit.len() as f64;
+        if left - unsure < need {
+            return Err(Error::ChoiceDomain {
+                tag: tag.into(),
+                reason: format!("its exclude can leave {what} to pick ({})", where_()),
+                when: format!("{}, {}", when(), excluding(excludes)),
+                left: (unsure == 0.0).then_some((left, need)),
+            });
         }
         return Ok(());
     }
     // Over ranges: the fewest values at a corner of the parameters' box,
     // each exclude that may fall in the sequence taken off.
-    let fewest = fewest_in_sequence(from, step, to);
+    // From a value to the same one (`from="$i" to="$i"`) is that one.
+    let fewest = match k.named(ports[1]) == k.named(ports[3]) {
+        true => 1.0,
+        false => fewest_in_sequence(from, step, to),
+    };
     if fewest < 1.0 {
-        return Err(domain(format!("its sequence can be empty ({})", where_())));
+        return Err(domain(
+            format!("its sequence can be empty ({})", where_()),
+            when(),
+        ));
     }
     if fewest < need {
-        return Err(domain(format!(
-            "its sequence can hold {what} to pick ({})",
-            where_()
-        )));
+        return Err(domain(
+            format!("its sequence can hold {what} to pick ({})", where_()),
+            when(),
+        ));
     }
     let hull = from.hull(to);
     let hits = excludes
@@ -1332,10 +1482,10 @@ fn check_sequence(
         })
         .count();
     if fewest - (hits as f64) < need {
-        return Err(domain(format!(
-            "its exclude can leave {what} to pick ({})",
-            where_()
-        )));
+        return Err(domain(
+            format!("its exclude can leave {what} to pick ({})", where_()),
+            format!("{}, {}", when(), excluding(excludes)),
+        ));
     }
     Ok(())
 }
@@ -1350,22 +1500,29 @@ fn check_primes(
     from: Range,
     to: Range,
     excludes: &[Range],
-    domain: impl Fn(String) -> Error,
+    domain: impl Fn(String, String) -> Error,
 ) -> std::result::Result<(), Error> {
     let (Range::Span(f0, f1), Range::Span(t0, t1)) = (from, to) else {
         let name = if from == Range::Top { "from" } else { "to" };
-        return Err(domain(format!(
-            "its {name} (\"{}\") cannot be bounded, so it cannot be known to hold a prime",
-            attr_text(c, node, name)
-        )));
+        return Err(domain(
+            format!(
+                "its {name} (\"{}\") cannot be bounded, so it cannot be known to hold a prime",
+                attr_text(c, node, name)
+            ),
+            format!("`{name}` = `{}`", attr_text(c, node, name)),
+        ));
     };
     let where_ = || format!("from is {}, to is {}", show(from), show(to));
+    let when = || format!("{}, {}", known("from", from), known("to", to));
     // The widest range any build draws from must be one a draw sieves.
     if primes_between(f0, t1).is_none() {
-        return Err(domain(format!(
-            "its range is wider than {MAX_PRIME_SPAN} or reaches past {MAX_PRIME} ({})",
-            where_()
-        )));
+        return Err(domain(
+            format!(
+                "its range is wider than {MAX_PRIME_SPAN} or reaches past {MAX_PRIME} ({})",
+                where_()
+            ),
+            when(),
+        ));
     }
     // The fewest primes: those in the narrowest range, less each exclude
     // that may be one of them.
@@ -1383,7 +1540,7 @@ fn check_primes(
             _ => unsure += 1,
         }
     }
-    exact.sort_unstable();
+    exact.order();
     exact.dedup();
     let left = primes.len() as f64 - (exact.len() + unsure) as f64;
     if left < need {
@@ -1392,17 +1549,25 @@ fn check_primes(
         } else {
             "no prime".to_string()
         };
-        return Err(domain(format!(
-            "its range can hold {what} to pick ({})",
-            where_()
-        )));
+        let exact = f0 == f1 && t0 == t1 && unsure == 0;
+        return Err(Error::ChoiceDomain {
+            tag: "selectPrimeNumbers".into(),
+            reason: format!("its range can hold {what} to pick ({})", where_()),
+            when: if excludes.is_empty() {
+                when()
+            } else {
+                format!("{}, {}", when(), excluding(excludes))
+            },
+            left: exact.then_some((left, need)),
+        });
     }
     Ok(())
 }
 
 /// A `<select>`, element `e` of template `t`, choice `cid`: its
-/// `numToSelect` the same whole number in every scope, and drawable from
-/// its options (ADR 0014). Returns the number.
+/// `numToSelect` a constant, and whatever it can be drawable from its
+/// options (ADR 0014). Returns the most it can be, and whether it varies
+/// by the scope or the variant.
 fn check_select(
     g: &TemplateGraph,
     k: &mut Constants<'_, '_>,
@@ -1410,25 +1575,44 @@ fn check_select(
     t: TemplateId,
     e: ElemId,
     cid: ChoiceId,
-) -> std::result::Result<u32, Error> {
+) -> std::result::Result<PickCount, Error> {
     let node = c.plans.templates[t.index()].row(e).node;
     let pi = num_to_select_port(c.plans.templates[t.index()].row(e).component_type);
     if (g.n_ports[t.index()][e.index()] as usize) <= pi {
-        return Ok(0);
+        return Ok(PickCount::default());
     }
     let port = g.port(t, e, pi);
     constant_param(k, c, "select", node, "numToSelect", port)?;
     let r = k.range(port);
-    let Some(v) = r.as_point() else {
-        return Err(Error::ChoiceDomain {
-            tag: "select".into(),
-            reason: format!(
-                "its numToSelect (\"{}\") must be the same in every scope, and is {}",
-                attr_text(c, node, "numToSelect"),
-                show(r)
-            ),
-        });
+    let domain = |reason: String, left| Error::ChoiceDomain {
+        tag: "select".into(),
+        reason,
+        when: known("numToSelect", r),
+        left,
     };
+    let varies = r.as_point().is_none();
+    let v = match r {
+        // One that is not whole at some draw picks as many as the next
+        // whole number, as the current core's does.
+        // One with no bound (an iteration of a repeat an input lengthens)
+        // draws with replacement whatever it is.
+        Range::Span(lo, hi) if lo >= 0.0 && varies => hi.ceil().min(f64::from(u32::MAX)),
+        Range::Span(lo, _) if !varies => lo,
+        _ => {
+            return Err(domain(
+                format!(
+                    "its numToSelect (\"{}\") must be a number of options, and is {}",
+                    attr_text(c, node, "numToSelect"),
+                    show(r)
+                ),
+                None,
+            ));
+        }
+    };
+    // One that varies is checked where it is drawn.
+    if !varies && v > crate::limits::MAX_PICKS as f64 {
+        return Err(crate::limits::too_many_picks(v));
+    }
     if v < 0.0 || v.fract() != 0.0 || v > u32::MAX as f64 {
         return Err(Error::BadValue {
             attr: "numToSelect".into(),
@@ -1442,10 +1626,21 @@ fn check_select(
     // for every iteration a student adds (ADR 0014).
     let n = def.branches.len();
     if n > 0 && num > 0 {
+        if varies && !def.with_replacement && num as usize > n {
+            return Err(domain(
+                format!(
+                    "it has {n} options, and its numToSelect (\"{}\") is {}",
+                    attr_text(c, node, "numToSelect"),
+                    show(r)
+                ),
+                Some((n as f64, v)),
+            ));
+        }
         if !def.with_replacement && num as usize > n {
-            return Err(Error::Unsupported(format!(
-                "numToSelect={num} is more than the {n} options of a <select> without replacement"
-            )));
+            return Err(Error::TooFewOptions {
+                wanted: num as usize,
+                options: n,
+            });
         }
         let drawable = def.weights.iter().filter(|&&w| w > 0.0).count();
         if drawable == 0 || !def.with_replacement && num as usize > drawable {
@@ -1454,5 +1649,5 @@ fn check_select(
             ));
         }
     }
-    Ok(num)
+    Ok(PickCount { most: num, varies })
 }

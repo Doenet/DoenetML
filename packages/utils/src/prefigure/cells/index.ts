@@ -203,7 +203,12 @@ export function cellsGraphToPrefigureInput(
         dependencyValues: { ...graphDependencyValues(graph), allDescendants },
         descendants,
         unsupported,
-        annotations: null,
+        // The author's `<annotations>`, as the view sends them (the JS
+        // core's `annotationSubtrees`: text, speech, sonify, circular, the
+        // ref's resolutions and the children).
+        annotations: Array.isArray(graph.data.props.annotations)
+            ? (graph.data.props.annotations as AnnotationNode[])
+            : null,
         graphComponentIdx: graph.data.id,
         functionToCurveComponentIdx: {},
         darkMode: view.darkMode ?? false,
@@ -224,8 +229,13 @@ function authorAnnotations(
     view: CellsGraphView,
     graph: CellsFlatDastElement,
 ): boolean {
-    return viewChildIds(graph).some(
-        (id) => viewElement(view, id)?.name === "annotations",
+    // The view sends `annotations` exactly where one is written, even an
+    // empty one, and no longer lists the `<annotations>` child itself.
+    return (
+        Array.isArray(graph.data.props.annotations) ||
+        viewChildIds(graph).some(
+            (id) => viewElement(view, id)?.name === "annotations",
+        )
     );
 }
 

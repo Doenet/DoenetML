@@ -96,7 +96,7 @@ spec! {
                     <row><cell name="a">A</cell><cell name="b">B</cell><cell name="c">C</cell></row>
                   </tabular><p>$a.hAlign $b.hAlign $c.hAlign $t.numColumns</p>"#;
         expect { "a.hAlign" = "start", "b.hAlign" = "end", "c.hAlign" = "center", "t.numColumns" = 3 }
-        diagnostics["cells-attribute-ignored", "cells-attribute-ignored"]
+        diagnostics["cells-bad-attribute-value", "cells-bad-attribute-value"]
     }
 
     // Its height as the current core writes a size, blank when not

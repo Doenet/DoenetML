@@ -473,6 +473,10 @@ reference-no-referent = Fɛn mu tofa yitandiyi ra: `{ $reference }`
 
 reference-multiple-referents = Fɛn wuyaxi tofaxi yitandiyi ra: `{ $reference }`
 
+reference-names-nothing = Fɛn mu tofa yitandiyi ra: `{ $reference }`
+
+reference-names-several = Fɛn wuyaxi tofaxi yitandiyi ra: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` taamasenyi { $attribute } lanma-lanma mu tonyi ra.

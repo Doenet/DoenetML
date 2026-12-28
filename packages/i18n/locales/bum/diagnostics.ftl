@@ -477,6 +477,10 @@ reference-no-referent = Jôm éziñ te é'a yiane asu langilila: `{ $reference }
 
 reference-multiple-referents = Bijôm bibui bi'a yiane asu langilila: `{ $reference }`
 
+reference-names-nothing = Jôm éziñ te é'a yiane asu langilila: `{ $reference }`
+
+reference-names-several = Bijôm bibui bi'a yiane asu langilila: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fɔrma é si mvaé ki asu mbamba { $attribute } a `<{ $componentType }>`.

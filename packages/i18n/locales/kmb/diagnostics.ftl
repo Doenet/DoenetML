@@ -474,6 +474,10 @@ reference-no-referent = Ki kwa sangelwe kima ko mu kizwelu: `{ $reference }`
 
 reference-multiple-referents = Kwa sangwa ima yavulu mu kizwelu: `{ $reference }`
 
+reference-names-nothing = Ki kwa sangelwe kima ko mu kizwelu: `{ $reference }`
+
+reference-names-several = Kwa sangwa ima yavulu mu kizwelu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = O kifwa kya attribute { $attribute } ya `<{ $componentType }>` ki kyabhonga ko.

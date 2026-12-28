@@ -34,8 +34,9 @@ fn a_stand_in_reads_a_prop_the_type_has() {
 
 /// Types that stand in as a value where today's flags read none: an angle
 /// is its measure (REFERENCES-2.2), which the core refused to extend as a
-/// number (ADR 0064's probes).
-const NEW_STAND_INS: &[ComponentType] = &[C::Angle];
+/// number (ADR 0064's probes), and a `<latex>` is the math it writes, where
+/// one alone in content is still its LaTeX (VALUES-2.7, #4516).
+const NEW_STAND_INS: &[ComponentType] = &[C::Angle, C::Latex];
 
 /// `reads_as` is the type a stand-in gives, and a type that *is* its value
 /// reads as it.
@@ -205,6 +206,8 @@ fn content_has_no_value_but_one_it_shows() {
         }
         let shown = match typing.stands_in {
             Some(StandsIn::Shows { prop, .. }) => Some(prop),
+            // A `<latex>` is the math it writes (VALUES-2.7, #4516).
+            Some(StandsIn::IsItsValue { prop, .. }) if t == C::Latex => Some(prop),
             _ => None,
         };
         assert_eq!(t.default_prop(), shown, "{t:?}");

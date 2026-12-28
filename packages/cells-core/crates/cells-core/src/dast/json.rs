@@ -1,12 +1,23 @@
 //! The JSON loader, for the DAST `@doenet/parser` emits.
 
-use super::{Dast, DastWriter, NodeId, NodeKind, StrId};
+use super::{Dast, DastWriter, NodeId, NodeKind, Span, StrId};
 
 impl Dast {
     /// Load from DAST JSON as produced by `@doenet/parser`.
     pub fn from_json(json: &str) -> crate::Result<Dast> {
         let mut b = DastWriter::new();
         let kids = parse_root(&mut b, json)?;
+        if !b.spans.is_empty() {
+            /// The root's `sources`, by the documents' indices.
+            #[derive(serde::Deserialize)]
+            struct Root {
+                #[serde(default)]
+                sources: Vec<String>,
+            }
+            if let Ok(root) = serde_json::from_str::<Root>(json) {
+                b.slice_contents(&root.sources);
+            }
+        }
         let mut dast = b.finish(&kids);
         dast.take_out_dollar_spaces();
         dast.settle_attributes();
@@ -136,6 +147,19 @@ impl Item for Field {
 /// A JSON array of nodes, returned as their ids (not yet attached).
 const NODES: Seq<Node> = Seq(Node, "an array of DAST nodes");
 
+/// A node's `position`, of which the offsets are read.
+#[derive(serde::Deserialize)]
+struct Position {
+    start: Offset,
+    end: Offset,
+}
+
+/// One end of a [`Position`].
+#[derive(serde::Deserialize)]
+struct Offset {
+    offset: Option<f64>,
+}
+
 /// One DAST node in the JSON, read into the writer.
 #[derive(Clone, Copy)]
 struct Node;
@@ -171,6 +195,7 @@ impl Item for Node {
                 // values of its blanks (ADR 0096).
                 let mut error = false;
                 let mut source_doc: Option<u32> = None;
+                let mut position: Option<Position> = None;
                 let mut message: Option<String> = None;
                 let mut error_type: Option<String> = None;
                 let mut code: Option<String> = None;
@@ -210,6 +235,7 @@ impl Item for Node {
                         "attributes" => attrs = m.next_value_seed(Seed(&mut *b, Attrs))?,
                         "children" => kids = m.next_value_seed(Seed(&mut *b, NODES))?,
                         "source_doc" => source_doc = m.next_value::<Option<u32>>()?,
+                        "position" => position = m.next_value::<Option<Position>>()?,
                         "message" => message = m.next_value::<Option<String>>()?,
                         "error_type" => error_type = m.next_value::<Option<String>>()?,
                         "code" => code = m.next_value::<Option<String>>()?,
@@ -257,6 +283,18 @@ impl Item for Node {
                     }
                     NodeKind::Other => b.leaf(NodeKind::Other, StrId::new(0)),
                 };
+                if let Some(Position {
+                    start:
+                        Offset {
+                            offset: Some(start),
+                        },
+                    end: Offset { offset: Some(end) },
+                }) = position
+                {
+                    let doc = source_doc.unwrap_or(0);
+                    let (start, end) = (start as usize, end as usize);
+                    b.spans.push((id, Span { doc, start, end }));
+                }
                 if error {
                     b.parse_error(super::ParseError {
                         node: id,

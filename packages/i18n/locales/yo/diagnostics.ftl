@@ -439,6 +439,10 @@ reference-no-referent = A kò rí ohun tí a tọ́ka sí fún ìtọ́kasí: `{
 
 reference-multiple-referents = A rí ohun púpọ̀ tí a tọ́ka sí fún ìtọ́kasí: `{ $reference }`
 
+reference-names-nothing = A kò rí ohun tí a tọ́ka sí fún ìtọ́kasí: `{ $reference }`
+
+reference-names-several = A rí ohun púpọ̀ tí a tọ́ka sí fún ìtọ́kasí: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ìlànà kò tọ́ fún ànímọ́ { $attribute } ti `<{ $componentType }>`.

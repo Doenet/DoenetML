@@ -519,13 +519,6 @@ steps:
       expect:
           renders:
               lg: { position: lowerright }
-expectedFailures:
-    cells:
-        ref: "#3989"
-        reason: "the view reads a written corner only as literal text: one from a reference is drawn upper right"
-        fails:
-            - "after the load: renders lg: position"
-            - "after step 1 (typeText): renders lg: position"
 ```
 
 ```yaml case
@@ -562,13 +555,10 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\">'
             - 'after step 1 (typeText): unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\">'
     cells:
-        ref: "#3989"
-        reason: "position is refused, with an error box"
+        ref: "#4210, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "no info while the reference is blank"
         fails:
-            - "after the load: $lg.position is"
             - 'after the load: no info at "position=\"$ti\""'
-            - "after step 1 (typeText): renders lg: position"
-            - "after step 1 (typeText): $lg.position is"
 ```
 
 ```yaml case
@@ -595,12 +585,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "position=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"middle\"><label>a</label></legend>"'
-    cells:
-        ref: "#3989"
-        reason: "position is refused, with an error box at the whole legend"
-        fails:
-            - "after the load: shows"
-            - "after the load: no error at \"position=\\\"middle\\\"\""
 ```
 
 ## What a legend holds

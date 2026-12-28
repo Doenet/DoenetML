@@ -78,28 +78,29 @@ fn picks_are_items_beside_others_a_tuple_in_brackets_and_a_blank_beside_text() {
 }
 
 /// Refused, not shown with something left out: options holding text beside
-/// their component, and a group holding a collection (LISTS-2.11).
+/// their component, which have no one type either (LISTS-1.8), and a group
+/// holding a collection (LISTS-2.11).
 #[test]
 fn what_a_list_can_t_hold_as_items_is_an_error() {
-    for (source, list, code) in [
+    for (source, list, want) in [
         (
             r#"<select name="s" numToSelect="2"><option><math>x</math> t</option><option><math>x</math> t</option></select>"#,
             "<list>$s</list>",
-            "cells-banned",
+            &["doenet-w0213", "cells-banned"][..],
         ),
         (
             r#"<group name="s"><repeat for="1 2" valueName="v"><math>x$v</math></repeat></group>"#,
             r#"<list extend="$s"/>"#,
-            "cells-list-of-lists",
+            &["cells-list-of-lists"][..],
         ),
         (
             r#"<section name="z"><math>x</math></section><group name="s"><collect from="$z" componentType="math"/></group>"#,
             r#"<list extend="$s"/>"#,
-            "cells-list-of-lists",
+            &["cells-list-of-lists"][..],
         ),
     ] {
         let (_, codes) = shown(&format!(r#"{source}<p name="p">{list}</p>"#));
-        assert_eq!(codes, [code], "{source}");
+        assert_eq!(codes, want, "{source}");
     }
 }
 

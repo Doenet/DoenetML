@@ -38,6 +38,13 @@ pub struct LiteralAttrs {
     /// order: what an annotation's renderer reads to tell one whose
     /// reference names nothing from one with none (CORE-REQUESTS row 188).
     referenced_ref: Vec<NodeId>,
+    /// The elements that write a `prefillLatex` they do not start as, in
+    /// node order: they are bound, or have content or a `prefill`.
+    overruled_latex: Vec<NodeId>,
+    /// Whether the source names a `styleNumber` as a part
+    /// (`$P.styleNumber`): a component's cell of it is then a value of its
+    /// own, which a write may set, whether or not it writes one.
+    names_style_number: bool,
 }
 
 impl LiteralAttrs {
@@ -64,6 +71,8 @@ impl LiteralAttrs {
             texts: Vec::new(),
             referenced_style: Vec::new(),
             referenced_ref: Vec::new(),
+            overruled_latex: Vec::new(),
+            names_style_number: dast.mentions_part("styleNumber"),
         };
         for n in elements() {
             if dast
@@ -77,6 +86,21 @@ impl LiteralAttrs {
                 .any(|a| !literal(a) && dast.attr_name(a).eq_ignore_ascii_case("ref"))
             {
                 out.referenced_ref.push(n);
+            }
+            let writes = |name: &str| {
+                dast.attrs(n)
+                    .any(|a| dast.attr_name(a).eq_ignore_ascii_case(name))
+            };
+            if writes("prefillLatex")
+                && (writes("prefill")
+                    || writes("bindValueTo")
+                    || dast.children(n).iter().any(|&c| match dast.kind(c) {
+                        NodeKind::Text => !dast.str(c).trim().is_empty(),
+                        NodeKind::Element => !matches!(dast.str(c), "label" | "shortDescription"),
+                        kind => kind == NodeKind::Macro,
+                    }))
+            {
+                out.overruled_latex.push(n);
             }
             let start = out.attrs.len() as u32;
             for a in dast.attrs(n).filter(|&a| literal(a)) {
@@ -117,9 +141,20 @@ impl LiteralAttrs {
         self.referenced_style.binary_search(&node).is_ok()
     }
 
+    /// Whether the source names a `styleNumber` as a part.
+    pub fn names_style_number(&self) -> bool {
+        self.names_style_number
+    }
+
     /// Whether `node` writes a `ref` that is no literal.
     pub fn references_ref(&self, node: NodeId) -> bool {
         self.referenced_ref.binary_search(&node).is_ok()
+    }
+
+    /// Whether `node` starts as what it writes other than its
+    /// `prefillLatex`.
+    pub fn overrules_latex(&self, node: NodeId) -> bool {
+        self.overruled_latex.binary_search(&node).is_ok()
     }
 
     /// Every node with a literal attribute, with its attributes.
@@ -155,5 +190,6 @@ impl LiteralAttrs {
             + self.texts.iter().map(|t| t.len() + 16).sum::<usize>()
             + self.referenced_style.capacity() * 4
             + self.referenced_ref.capacity() * 4
+            + self.overruled_latex.capacity() * 4
     }
 }

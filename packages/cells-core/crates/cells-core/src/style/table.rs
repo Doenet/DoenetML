@@ -4,6 +4,7 @@
 //! from a value) and the contrast checks over the result
 //! (`styleContrastAccessibility.ts`).
 
+use crate::order::Gather;
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value as Json};
@@ -269,7 +270,7 @@ impl Style {
                         },
                     )
                 })
-                .collect(),
+                .gathered(),
         )
     }
 
@@ -438,7 +439,7 @@ impl Style {
 
     /// `resolveStyleDefinition`: every key, with the renderer-facing
     /// fallback for one the style says nothing about, as JSON.
-    pub(crate) fn resolved_json(&self) -> Json {
+    pub(crate) fn resolved_map(&self) -> Map<String, Json> {
         let mut out = Map::new();
         for &k in Key::ALL {
             let v = match self.0.get(&k) {
@@ -450,7 +451,7 @@ impl Style {
             };
             out.insert(k.name().to_string(), v);
         }
-        Json::Object(out)
+        out
     }
 }
 

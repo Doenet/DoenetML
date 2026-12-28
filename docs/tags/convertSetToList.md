@@ -76,12 +76,6 @@ are first written.
 name: in a boolean, a converted set equals a list of its elements in any order
 doenetML: <p><convertSetToList name="c">{1,2,3}</convertSetToList>|<boolean>$c = <list>3 2 1</list></boolean>|<boolean>$c = <list>1 2 3</list></boolean>|<boolean>$c = <list>1 2 4</list></boolean>|<boolean>$c = <list>3 2</list></boolean></p>
 expect: { shows: "1, 2, 3|true|true|false|false" }
-expectedFailures:
-    cells:
-        ref: "#4722"
-        reason: "the converted set is compared in order"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -96,10 +90,4 @@ steps:
     - do: submit
       name: b
       expect: { shows: "[answer] [answer] 1 0" }
-expectedFailures:
-    cells:
-        ref: "#4722"
-        reason: "the converted set is compared in order"
-        fails:
-            - "after step 4 (submit): shows"
 ```

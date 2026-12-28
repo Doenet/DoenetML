@@ -488,6 +488,10 @@ reference-no-referent = Referens içün gönderme tapılmadı: `{ $reference }`
 
 reference-multiple-referents = Referens içün birden çoq gönderme tapıldı: `{ $reference }`
 
+reference-names-nothing = Referens içün gönderme tapılmadı: `{ $reference }`
+
+reference-names-several = Referens içün birden çoq gönderme tapıldı: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` elementiniñ { $attribute } atributınıñ formatı keçersiz.

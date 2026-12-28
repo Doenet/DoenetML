@@ -496,6 +496,10 @@ reference-no-referent = Referens için hedef bulunmadı: `{ $reference }`
 
 reference-multiple-referents = Referens için birdän çok hedef bulundu: `{ $reference }`
 
+reference-names-nothing = Referens için hedef bulunmadı: `{ $reference }`
+
+reference-names-several = Referens için birdän çok hedef bulundu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` elementinin { $attribute } atributunun formatı geçersiz.

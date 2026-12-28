@@ -106,6 +106,13 @@ impl<'c> Builder<'c> {
                 inst.iface_comps.push(ic);
             }
         }
+        if !def.reactive {
+            // A name in the picks that is a conditional stands for what that
+            // shows, by a stand-in of its own (`picked_now`).
+            for name in &def.used {
+                self.members(def, name, &inst);
+            }
+        }
         self.comp_choice.insert(comp, self.choice_insts.len());
         self.choice_insts.push(inst);
         Ok(kids)
@@ -285,7 +292,7 @@ impl<'c> Builder<'c> {
     /// order they were made.
     pub(super) fn size_stand_ins(&mut self) -> Result<()> {
         let mut waiting: Vec<CompIdx> = self.unsized_stand_ins.keys().copied().collect();
-        waiting.sort_unstable();
+        waiting.order();
         for w in waiting {
             if let Err(e) = self.size_stand_in(w, &mut Vec::new()) {
                 self.fail_at_comp(self.components.parent[w.index()]);
@@ -299,20 +306,10 @@ impl<'c> Builder<'c> {
     /// has, and the entries it decides.
     fn size_as(&mut self, w: CompIdx, members: &[CompIdx]) {
         let component_type = self.components.component_type[w.index()];
-        // Members of other types (a choice's cases joined, ADR 0076 §5)
-        // are read by prop name, so the stand-in has its type's props.
-        let n = if members
-            .iter()
-            .all(|&m| self.components.component_type[m.index()] == component_type)
-        {
-            members
-                .iter()
-                .map(|&m| self.slots().n_public(m))
-                .max()
-                .unwrap_or(component_type.prop_defs().len())
-        } else {
-            component_type.prop_defs().len()
-        };
+        let of: Vec<_> = (members.iter())
+            .map(|&m| (self.components.shape(m), self.slots().n_public(m)))
+            .collect();
+        let n = self.components.shape(w).stand_in_props(&of);
         self.allocate_slots(w, n);
         if n != component_type.prop_defs().len() {
             self.n_public[w.index()] = n as u32;
@@ -325,13 +322,27 @@ impl<'c> Builder<'c> {
         }
     }
 
+    /// The cell of member `m` that prop `pi` of its stand-in `w` reads. A
+    /// list's cells sit where its length puts them, which may be another in
+    /// each member.
+    pub(super) fn member_cell(&self, w: CompIdx, m: CompIdx, pi: usize) -> SameCell {
+        let n = |c: CompIdx| self.slots().n_public(c);
+        (self.components.shape(w)).cell_in(n(w), pi, self.components.shape(m), n(m))
+    }
+
     /// Sources and kinds of stand-in `w` for `members`: each prop chooses
-    /// among theirs by `choice`. The members hold one kind of value per
+    /// among theirs by `choice`; an index from a value, with `none`,
+    /// whether it names no member: a list is then one blank. The members hold one kind of value per
     /// prop, which the stand-in holds too.
-    fn stand_in_sources(&mut self, w: CompIdx, members: &[CompIdx], choice: SlotId) {
+    fn stand_in_sources(
+        &mut self,
+        w: CompIdx,
+        members: &[CompIdx],
+        choice: SlotId,
+        none: Option<SlotId>,
+    ) {
         let component_type = self.components.component_type[w.index()];
         let symbolic = members.iter().any(|&m| self.is_symbolic(m));
-        let n = byte(members.len());
         let expr = component_type.prop_index("expr");
         let scope = self.components.scope[w.index()];
         for pi in 0..self.slots().n_public(w) {
@@ -342,7 +353,8 @@ impl<'c> Builder<'c> {
                     let n_m = self.slots().n_public(m);
                     // A symbolic stand-in's expression, from a member whose
                     // value is a number (a lowered math, or a number): that
-                    // number as an expression, as the template graph has it.
+                    // number as an expression, as the template graph has it,
+                    // or its text as written (`$v + 1`, #3471).
                     if symbolic && Some(pi) == expr && !self.is_symbolic(m) {
                         return match mt
                             .default_prop()
@@ -351,6 +363,9 @@ impl<'c> Builder<'c> {
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
+                                if let Some(form) = self.lowered_form(value, scope) {
+                                    return form;
+                                }
                                 self.op_slot(
                                     OpSpec::Sym(SymKind::NumberAsMath {
                                         writes: false,
@@ -363,20 +378,11 @@ impl<'c> Builder<'c> {
                             None => self.missing_slot(),
                         };
                     }
-                    // A list's cells sit where its length puts them, which
-                    // may be another in each branch.
-                    let at = if mt == component_type {
-                        let (ws, ms) = (self.components.shape(w), self.components.shape(m));
-                        ws.same_cell(self.slots().n_public(w), pi, ms, n_m)
-                    } else {
-                        component_type
-                            .stand_in_prop(mt, pi)
-                            .map_or(SameCell::Past, SameCell::At)
-                    };
-                    match at {
-                        SameCell::At(q) if q < n_m => self.slot(m, q),
+                    match self.member_cell(w, m, pi) {
+                        SameCell::At(q) => self.slot(m, q),
                         SameCell::PastHidden => self.const_slot(1.0),
-                        _ => self.missing_slot(),
+                        SameCell::Is(v) => self.const_slot(v as f64),
+                        SameCell::Past => self.missing_slot(),
                     }
                 })
                 .collect();
@@ -393,8 +399,31 @@ impl<'c> Builder<'c> {
                 self.value_type(branch_slots[0])
             };
             let s = self.slot(w, pi);
-            let inputs: Vec<SlotId> = std::iter::once(choice).chain(branch_slots).collect();
-            let source = self.op_source(OpSpec::Vec(VecOp::Choose { n }), &inputs);
+            // By an index from a value: in chunks where it chooses among
+            // more than one choose reads, and what it names nothing by.
+            let source = if let Some(none) = none {
+                let chosen = self.choose_over(choice, &branch_slots, false, scope);
+                BuiltSource::Alias(if component_type.live_len() == Some(pi) {
+                    let one = self.const_slot(1.0);
+                    let which = self.op_slot(OpSpec::Add, &[none, one], scope);
+                    self.choose_over(which, &[chosen, one], false, scope)
+                } else if self
+                    .components
+                    .shape(w)
+                    .hide_slots(self.slots().n_public(w))
+                    .skip(1)
+                    .any(|h| h == pi)
+                {
+                    let hidden = self.op_slot(OpSpec::Truthy, &[chosen], scope);
+                    self.op_slot(OpSpec::Max, &[hidden, none], scope)
+                } else {
+                    chosen
+                })
+            } else {
+                let n = byte(branch_slots.len());
+                let inputs: Vec<SlotId> = std::iter::once(choice).chain(branch_slots).collect();
+                self.op_source(OpSpec::Vec(VecOp::Choose { n }), &inputs)
+            };
             self.set_source(s, source);
             // A text, and a math the members hold as an expression (a math
             // list's entries): the stand-in holds the same kind, else its
@@ -445,15 +474,25 @@ impl<'c> Builder<'c> {
             return Ok(indices.iter().map(|&i| i as usize - 1).collect());
         }
         let mut h = self.seeded_stream(scope, t, e);
-        // The number the check evaluated (ADR 0037).
-        let num_to_select = self.compiled.plans.num_to_select(cid);
+        // The number the check evaluated (ADR 0037), or its value in this
+        // scope as the build before this one had it (ADR 0129).
+        let num_to_select = match self.compiled.plans.num_to_select(cid) {
+            PickCount { varies: true, most } => self.live_picks(scope, t, e).min(most),
+            PickCount { most, .. } => most,
+        };
+        if num_to_select as usize > crate::limits::MAX_PICKS {
+            return Err(crate::limits::too_many_picks(f64::from(num_to_select)));
+        }
         // The options picked for the variant it is in (ADR 0085), in an
         // order drawn when it picks more than one.
         if !def.for_variants.is_empty()
             && let Some(name) = self.variant_name(scope, t, e)
         {
+            // One that names it twice is picked twice (#3902).
             let mut options: Vec<usize> = (0..n)
-                .filter(|&b| def.for_variants[b].contains(&name))
+                .flat_map(|b| def.for_variants[b].iter().map(move |v| (b, v)))
+                .filter(|&(_, v)| *v == name)
+                .map(|(b, _)| b)
                 .collect();
             if !options.is_empty() {
                 if num_to_select > 1 {
@@ -489,6 +528,28 @@ impl<'c> Builder<'c> {
         Ok(picks)
     }
 
+    /// How many options the select at `(scope, t, e)` picks, whose
+    /// `numToSelect` a value gives: as many as the build before found, none
+    /// in the first; kept in `lengths`, so another build follows one that
+    /// picked too few.
+    fn live_picks(&mut self, scope: ScopeId, t: TemplateId, e: ElemId) -> u32 {
+        let key = (scope, self.repeat_node(t, e));
+        let gathered = self.counts.get(key.0, key.1);
+        let list = self.scope_comps[scope.index()][e.index()];
+        if list != CompIdx::NONE
+            && !self.lengths.iter().any(|l| l.key == key)
+            && let Some(prop) = self.components.component_type[list.index()].prop_index("numItems")
+        {
+            self.lengths.push(Length {
+                list,
+                prop,
+                key,
+                gathered,
+            });
+        }
+        gathered
+    }
+
     /// Sources of the interface components of reactive choices: each
     /// public prop chooses among the branches' cells by the choice cell.
     /// Must run before instance sources.
@@ -503,15 +564,171 @@ impl<'c> Builder<'c> {
             let choice = self.slot(inst.comp, choice);
             for &ic in &inst.iface_comps {
                 let members = self.stand_ins[&ic].clone();
-                self.stand_in_sources(ic, &members, choice);
+                self.stand_in_sources(ic, &members, choice, None);
             }
         }
+        self.stand_ins_done = true;
+        self.index_stand_in_sources();
+    }
+
+    /// Sources of the stand-ins made since the last call for whichever item
+    /// an index from a value names.
+    fn index_stand_in_sources(&mut self) {
+        for (w, index) in std::mem::take(&mut self.index_stand_ins) {
+            let members = self.stand_ins[&w].clone();
+            let scope = self.components.scope[w.index()];
+            let ones = vec![self.const_slot(1.0); members.len()];
+            let one = self.choose_over(index, &ones, false, scope);
+            let some = self.op_slot(OpSpec::IsFinite, &[one], scope);
+            let none = self.op_slot(OpSpec::Not, &[some], scope);
+            self.stand_in_sources(w, &members, index, Some(none));
+        }
+    }
+
+    /// A stand-in of type `ty` for `m`, which the `extend` planned as `p`
+    /// names from `scope`, of a type that is a `ty`.
+    pub(super) fn shown_as(
+        &mut self,
+        m: CompIdx,
+        ty: ComponentType,
+        p: RefId,
+        scope: ScopeId,
+    ) -> CompIdx {
+        if let Some(&Some(w)) = self.extend_stand_ins.get(&(p, scope)) {
+            return w;
+        }
+        let w = self.stand_in(ty, &[m], self.components.parent[m.index()], scope);
+        self.stand_ins.insert(w, vec![m]);
+        self.extend_stand_ins.insert((p, scope), Some(w));
+        let first = self.const_slot(1.0);
+        self.index_stand_ins.push((w, first));
+        if self.stand_ins_done {
+            self.index_stand_in_sources();
+        }
+        w
+    }
+
+    /// The component `target`, which the `extend` planned as `p` names from
+    /// `scope`, is; by an index from a value, a stand-in for whichever item
+    /// it is, one for all that read it. None where it names nothing.
+    pub(super) fn extended_component(
+        &mut self,
+        target: Resolved,
+        p: RefId,
+        scope: ScopeId,
+    ) -> Result<Option<CompIdx>> {
+        let (index, items) = match target {
+            Resolved::Missing => return Ok(None),
+            Resolved::Chosen { index, items } => (index, items),
+            target => return self.single_component(target, p).map(Some),
+        };
+        if let Some(&w) = self.extend_stand_ins.get(&(p, scope)) {
+            return Ok(w);
+        }
+        // What a renderer reads through it goes by one index alone.
+        let target = match self.index_cells(p, scope) {
+            Some(_) => {
+                let own = self.compiled.plans.extended_as(p);
+                self.chosen_component(index, items, p, self.root, scope, own)?
+            }
+            None => Resolved::Chosen { index, items },
+        };
+        let w = match target {
+            Resolved::Missing => None,
+            target => Some(self.single_component(target, p)?),
+        };
+        self.extend_stand_ins.insert((p, scope), w);
+        if self.stand_ins_done {
+            self.index_stand_in_sources();
+        }
+        Ok(w)
+    }
+
+    /// The stand-in for whichever of `items` the cell `index` names, whole
+    /// (`$r[$i]`, REFERENCES-1.3), made for `parent`; nothing among none.
+    /// Refused where they are not each one component of one type whose
+    /// props are all it shows. Lists of one length are of the type `own`
+    /// where they are it (a `<sort>` a copied section holds).
+    pub(super) fn chosen_component(
+        &mut self,
+        index: SlotId,
+        items: Vec<Resolved>,
+        plan: RefId,
+        parent: CompIdx,
+        scope: ScopeId,
+        own: Option<ComponentType>,
+    ) -> Result<Resolved> {
+        let mut members = Vec::with_capacity(items.len());
+        // Where each item stands among the members: nowhere for one that is
+        // missing, an iteration's own repeat not having made it, or not yet
+        // (`$r[$i][2]`), which is a blank when chosen.
+        let mut places = Vec::with_capacity(items.len());
+        for item in &items {
+            match item {
+                Resolved::Missing => places.push(f64::NAN),
+                Resolved::Chosen { .. } => return Ok(Resolved::Chosen { index, items }),
+                item => {
+                    members.push(self.single_component(item.clone(), plan)?);
+                    places.push(members.len() as f64);
+                }
+            }
+        }
+        let Some(&first) = members.first() else {
+            return Ok(Resolved::Missing);
+        };
+        let ty = self.components.component_type[first.index()];
+        // An `extend`'s holds what it shows itself.
+        if parent != self.root && !crate::components::types::chosen_by_index(ty)
+            || members
+                .iter()
+                .any(|&m| self.components.component_type[m.index()] != ty)
+        {
+            return Ok(Resolved::Chosen { index, items });
+        }
+        if members.iter().any(|&m| self.unsized_list_copy(m)) {
+            return Ok(Resolved::Chosen { index, items });
+        }
+        let lens: Vec<usize> = members
+            .iter()
+            .map(|&m| self.components.shape(m).list_len(self.slots().n_public(m)))
+            .collect();
+        let shape = self.components.shape(first);
+        let same = members.iter().all(|&m| self.components.shape(m) == shape);
+        let one_len = same && lens.iter().all(|&n| n == lens[0]);
+        let any = shape.any_length().filter(|_| same);
+        let w = match any.filter(|_| !(one_len && own == Some(ty))) {
+            // A list, as long as whichever it is.
+            Some(ty) => {
+                let w = self.new_component(ty, StrId::NONE, parent, NodeId::NONE, scope, 0);
+                let longest = lens.iter().copied().max().unwrap_or(0);
+                let n = ty.prop_defs().len() + ty.list_props(longest);
+                self.allocate_slots(w, n);
+                self.n_public[w.index()] = n as u32;
+                w
+            }
+            None if one_len => self.stand_in(ty, &members, parent, scope),
+            None => return Ok(Resolved::Chosen { index, items }),
+        };
+        let index = if members.len() < places.len() {
+            let places: Vec<SlotId> = places.into_iter().map(|k| self.const_slot(k)).collect();
+            self.choose_over(index, &places, false, scope)
+        } else {
+            index
+        };
+        self.stand_ins.insert(w, members);
+        self.index_stand_ins.push((w, index));
+        self.stand_in_index.insert(w, index);
+        if let Some((base, cells, of)) = self.chosen_among(plan, &items, scope) {
+            self.chosen_slots.push((w, base, cells, of));
+        }
+        Ok(Resolved::Comp(w))
     }
 
     /// Where the interface name with name-table id `id` of choice `cid`
     /// lands from `cur`. From the missing value (a choice that is a box,
     /// read as undefined, ADR 0027) it is the missing value: a boxed
-    /// choice has no interface to look the name up in.
+    /// choice has no interface to look the name up in, and one has none for
+    /// a name only what is boxed reads.
     pub(in crate::build) fn resolve_iface(
         &self,
         cid: ChoiceId,
@@ -519,7 +736,17 @@ impl<'c> Builder<'c> {
         cur: Resolved,
     ) -> (Resolved, ScopeId) {
         let def = &self.compiled.plans.choices[cid.index()];
-        let u = def.used_at[id];
+        let Some(&u) = def.used_at.get(id) else {
+            return (Resolved::Missing, ScopeId::DOCUMENT);
+        };
+        // What an element in error holds is not made.
+        let made = |c: CompIdx| {
+            if c == CompIdx::NONE {
+                Resolved::Missing
+            } else {
+                Resolved::Comp(c)
+            }
+        };
         match cur {
             Resolved::Iter(c, s) => {
                 let elems = &def.iface[&def.used[u.index()]].1;
@@ -534,12 +761,12 @@ impl<'c> Builder<'c> {
                 // stand-in has it (`picked`): a one-pick select is what it
                 // picked (CORE-REQUESTS row 71).
                 let m = self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()];
-                (Resolved::Comp(self.picked_now(m)), s)
+                (made(self.picked_now(m)), s)
             }
             Resolved::Comp(c) => {
                 let inst = &self.choice_insts[self.comp_choice[&c]];
                 (
-                    Resolved::Comp(inst.iface_comps[u.index()]),
+                    made(inst.iface_comps[u.index()]),
                     self.components.scope[c.index()],
                 )
             }
@@ -594,24 +821,47 @@ impl<'c> Builder<'c> {
     }
 
     /// The element reference `p`, read from template `t` in `scope`, names:
-    /// its scope, template and place. By its names alone, whether it is
-    /// built yet or not; through an index, once it is.
+    /// its scope, template and place. By its names and iterations alone,
+    /// whether it is built yet or not; through a pick, once it is.
     fn site_of(
         &mut self,
         p: RefId,
         scope: ScopeId,
         t: TemplateId,
     ) -> Result<(ScopeId, TemplateId, ElemId)> {
-        let plan = &self.compiled.plans.refs[p.index()];
-        let named = plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
-        if named && let Some(&Step::Elem(x)) = plan.steps.last() {
+        let plans = self.compiled.plans;
+        let plan = &plans.refs[p.index()];
+        let indexed = |s: &Step| matches!(s, Step::Iter(ip) if !ip.is_dynamic());
+        let named = plan
+            .steps
+            .iter()
+            .all(|s| matches!(s, Step::Elem(_)) || indexed(s));
+        if named && matches!(plan.steps.last(), Some(Step::Elem(_))) {
             let (mut s, mut at) = (scope, t);
             for _ in 0..plan.hops {
                 s = self.scopes[s].0;
-                at = self.compiled.plans.templates[at.index()]
+                at = plans.templates[at.index()]
                     .parent
                     .ok_or_else(Self::draws_unknown)?
                     .0;
+            }
+            let mut x = ElemId::new(0);
+            for step in &plan.steps {
+                match step {
+                    Step::Elem(e) => x = *e,
+                    // The scope of that iteration, made or not.
+                    Step::Iter(ip) => {
+                        let k = u32::try_from(self.index_value(ip, scope))
+                            .map_err(|_| Self::draws_unknown())?;
+                        let Body::Repeat { template } = plans.templates[at.index()].row(x).body
+                        else {
+                            return Err(Self::draws_unknown());
+                        };
+                        s = self.scope_for(s, self.repeat_node(at, x), k);
+                        at = template;
+                    }
+                    _ => unreachable!("only names and iterations"),
+                }
             }
             return Ok((s, at, x));
         }
@@ -635,13 +885,18 @@ impl<'c> Builder<'c> {
         };
         let p = match choice {
             Some(def) if !def.reactive => def.follows.filter(|_| def.follow_pick.is_none()),
-            // A case is a copy of its element, not outlined again.
-            Some(def) if def.follows.is_some() => None,
+            // A case is a copy of its element, not outlined again, but in
+            // an extend of the conditional.
+            Some(def)
+                if def.follows.is_some() && (def.follow_held || row.source() == NodeId::NONE) =>
+            {
+                None
+            }
             _ => {
                 let bare = row.node != NodeId::NONE
                     && self.compiled.dast.kind(row.node) == crate::dast::NodeKind::Macro;
                 row.extend.filter(|_| {
-                    row.source != NodeId::NONE
+                    row.source() != NodeId::NONE
                         && !row.cloned
                         && (row.copy != crate::dast::CopyKind::Copy || bare)
                 })

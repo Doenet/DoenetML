@@ -64,6 +64,19 @@ point at `($a, 0)` is drawn at 2.5).
    so ADR 0139's rule stands: no arithmetic result carries a payload, and
    a symbolic number is still NaN to what computes.
 
+7. **As typed, where it lands on a math** (amended 2026-12-25). A math
+   shows what is entered as it was entered (math.content), so the map keeps
+   two maths beside a number: the one typed (`1+1`, `2/4`) and its
+   simplified number. The state of a `<math>` or of its tuple's entry shows
+   the first, and gives it to a math that reads it. Arithmetic (3), a
+   point's coordinate and a `<number>` read the second. An entry that runs
+   back through a formula lands simplified, as in (2). What is saved is the
+   math typed; its number is made again on load.
+   A point's own coordinate keeps the exact number entered in it, simplified
+   (`2/4` is `1/2`). The coordinates of the shapes that write theirs elsewhere
+   (a segment's endpoints, a vector's displacement, a curve's points) still
+   land as decimals.
+
 ## Consequences
 
 - The six #4371/#4353 cases need (2) through (4). A point's coordinate
@@ -163,5 +176,33 @@ exact too. The map now also starts from what is written.
 - A drag or any other write of a coordinate drops its exact number, and a
   saved coordinate comes back as it was saved.
 - Not done: a line's `equation` of exact points still has decimal
-  coefficients (`2.5 y`), where the current core has `\frac{5 y}{2}`; and a
-  coordinate `e` is shown as a decimal.
+  coefficients (`2.5 y`), where the current core has `\frac{5 y}{2}`.
+
+## Amendment (2026-12-25): a coordinate read from a math is exact
+
+`<point>$m</point>`, with `m` a math `(2e, 2)`, is at `5.44` and showed it,
+where point.properties has the point's coordinates shown as a math is:
+`(2 e, 2)`.
+
+- `SymKind::Coordinate`, which reads a coordinate's number from its math,
+  puts that math, simplified, in the map beside the number, where it is
+  more than a decimal or an integer (`Engine::exact_of`). Any change of the
+  math makes it again. The map then starts from a step too, so
+  `Program::has_exact` asks for `carry_exact` after each such step, with an
+  empty map as well.
+- A written coordinate with a decimal in it (`1.5e`) keeps its text as `2e`
+  does; one that comes to a decimal (`1.5/2`) has none.
+- A `<number>` that aliases such a coordinate has a cell of its own, as one
+  of a written coordinate does.
+- An entry of a math written as a tuple that is a constant and more than a
+  number, `(6/4, 2e)`, is a math cell of its own holding the math as written
+  (`Flow::WrittenEntry`), which a drag through it writes. `$m[1]` shows
+  `6/4`; a point of it simplifies, `3/2`. In a math that simplifies, it is
+  its number with the exact one beside it.
+- A coordinate written with a named constant, `2e`, is a number given, which
+  a drag writes; it was a constant that took none.
+- A circle's center is a decimal however it is given
+  (`Flags::center_in_numbers`).
+- Not done: what arithmetic makes of one that is no fraction is a decimal
+  (the displacement of a vector to `(2e, 2)` from `(1,1)` is `4.44`, on the
+  current core `2 e - 1`), and so is the head of a `<vector>$m</vector>`.

@@ -450,6 +450,10 @@ reference-no-referent = Hana meuteumeung nyang geutunyok lé rujukan: `{ $refere
 
 reference-multiple-referents = Le nyang geutunyok lé rujukan: `{ $reference }`
 
+reference-names-nothing = Hana meuteumeung nyang geutunyok lé rujukan: `{ $reference }`
+
+reference-names-several = Le nyang geutunyok lé rujukan: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } bak `<{ $componentType }>` hana sah.

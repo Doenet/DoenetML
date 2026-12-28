@@ -475,6 +475,10 @@ reference-no-referent = Geen verwysde gevind vir verwysing: `{ $reference }`
 
 reference-multiple-referents = Meer as een verwysde gevind vir verwysing: `{ $reference }`
 
+reference-names-nothing = Geen verwysde gevind vir verwysing: `{ $reference }`
+
+reference-names-several = Meer as een verwysde gevind vir verwysing: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ongeldige formaat vir die attribuut { $attribute } van `<{ $componentType }>`.

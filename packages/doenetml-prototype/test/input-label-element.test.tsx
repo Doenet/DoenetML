@@ -148,7 +148,7 @@ it("names a text input in a slot by the expression it is a gap in, unless someth
     const b = await loadCellsDocument(
         normalizeDocumentDast(
             lezerToDast(
-                `<me>x = <textInput name="t" /></me><me>y = <textInput name="u"><label>why</label></textInput></me><me>z = <textInput name="v" shortDescription="zed" /></me>`,
+                `<me>x = <textInput name="t" /></me><me>y = <textInput name="u"><label>why</label></textInput></me><me>z = <textInput name="v"><shortDescription>zed</shortDescription></textInput></me>`,
             ),
         ) as any,
     );

@@ -23,5 +23,16 @@ component! {
         hide: by_planner { rendered },
     }
     presentation { asList }
+    // Read where its values are counted, and by a copy whose own make it
+    // one whose count follows a value (`structural_sequence`).
+    attributes {
+        from: Scalar,
+        to: Scalar,
+        step: Scalar,
+        length: Scalar,
+        exclude: Entries,
+        r#type: Text,
+        hide: Flag(false),
+    }
     machinery: RepeatFor,
 }

@@ -465,6 +465,10 @@ reference-no-referent = ရည်ညွှန်းချက်အတွက် �
 
 reference-multiple-referents = ရည်ညွှန်းချက်အတွက် ပစ်မှတ်များစွာ တွေ့ရသည်: `{ $reference }`
 
+reference-names-nothing = ရည်ညွှန်းချက်အတွက် ပစ်မှတ် မတွေ့ရပါ: `{ $reference }`
+
+reference-names-several = ရည်ညွှန်းချက်အတွက် ပစ်မှတ်များစွာ တွေ့ရသည်: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ၏ { $attribute } အက်ထရီဗျုစ် ပုံစံ မမှန်ကန်ပါ။

@@ -1,10 +1,14 @@
 //! A copy of a name every case of a conditional writes (`<p
 //! copy="$cc.p"/>`, #3840): each case's element is made as the one
-//! written is, so a copy's input is its own; a collect through a case's
-//! container is refused at its reference, not at the conditional.
+//! written is, so a copy's input is its own; a collect through a
+//! container several cases name is refused at its reference, not at the
+//! conditional.
+
+mod common;
 
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
+use common::set;
 
 fn enter(doc: &mut Document, name: &str, s: &str) {
     let c = doc
@@ -30,9 +34,12 @@ fn a_copy_of_a_name_in_a_case_has_inputs_of_its_own() {
     assert_eq!(shown(&doc, "cp"), "m: 7");
 }
 
+/// A collect through the container of a conditional's only case follows it
+/// (tests/choice.rs); of one every case names it is refused, at its
+/// reference.
 #[test]
-fn a_collect_through_a_case_s_container_is_refused_at_its_reference() {
-    let cc = r#"<booleanInput name="bi"/><conditionalContent name="c" condition="$bi"><graph name="g"><point>(1,2)</point></graph></conditionalContent>"#;
+fn a_collect_through_a_container_of_several_cases_is_refused_at_its_reference() {
+    let cc = r#"<booleanInput name="bi"/><conditionalContent name="c"><case condition="$bi"><graph name="g"><point>(1,2)</point></graph></case><else><graph name="g"><point>(3,4)</point></graph></else></conditionalContent>"#;
     let refused = |doc: &Document| {
         doc.diagnostics()
             .iter()
@@ -49,24 +56,127 @@ fn a_collect_through_a_case_s_container_is_refused_at_its_reference() {
     assert_eq!(shown(&doc, "o"), "");
 }
 
-/// A copy of such a name written in a case of another conditional is made,
-/// in the current core, when that case is shown, from the case the named
-/// one shows then; made at load here, it would hold the wrong case once
-/// both switch: refused at the copy. Written outside any case, it holds
-/// the case shown at load, as there.
+/// A copy of such a name written in a case of another conditional is made
+/// when that case is first shown, from the case the named one shows then,
+/// and holds it, one that copies such a copy too. Written outside any case,
+/// it holds the case shown at load.
 #[test]
-fn a_copy_of_a_name_in_a_case_written_in_a_case_of_another_is_refused() {
-    let doc = load(
-        r#"<booleanInput name="b" prefill="true" /><conditionalContent name="cc"><case condition="$b"><p name="p">m: <mathInput name="a" prefill="1" /></p></case><else><p name="p">t: <textInput name="a" prefill="hi" /></p></else></conditionalContent><conditionalContent name="cc2"><case condition="$b"><p copy="$cc.p" name="cp" /></case><else><p copy="$cc.p" name="cp" /></else></conditionalContent><p copy="$cc.p" name="out" />"#,
+fn a_copy_of_a_name_in_a_case_written_in_a_case_of_another_is_made_when_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="b" prefill="true" /><conditionalContent name="cc"><case condition="$b"><p name="p">m: <mathInput name="a" prefill="1" /></p></case><else><p name="p">t: <textInput name="a" prefill="hi" /></p></else></conditionalContent><conditionalContent name="cc2"><case condition="$b"><p copy="$cc.p" name="cp" /></case><else><p copy="$cc.p" name="cp" /></else></conditionalContent><p copy="$cc.p" name="out" /><booleanInput name="d" /><conditionalContent name="c3" condition="$d"><p copy="$cc.p" name="q" /></conditionalContent><conditionalContent name="c4" condition="$d"><p copy="$c3.q" /></conditionalContent>"#,
     )
     .unwrap();
-    let codes: Vec<_> = doc
-        .diagnostics()
-        .iter()
-        .filter(|d| d.code.starts_with("cells-"))
-        .map(|d| d.code.to_string())
-        .collect();
-    assert_eq!(codes, ["cells-unsupported", "cells-unsupported"]);
-    assert_eq!(shown(&doc, "cc2"), "");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-"))
+    );
+    assert_eq!(shown(&doc, "cc2"), "m: 1");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(shown(&doc, "cc2"), "t: hi");
     assert_eq!(shown(&doc, "out"), "m: 1");
+    set(&mut doc, "d", "value", 1.0);
+    assert_eq!(
+        (shown(&doc, "c3"), shown(&doc, "c4")),
+        ("t: hi".into(), "t: hi".into())
+    );
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(
+        (shown(&doc, "c3"), shown(&doc, "c4")),
+        ("t: hi".into(), "t: hi".into())
+    );
+}
+
+/// The codes of a document's diagnostics, but for accessibility's.
+fn codes(doc: &Document) -> Vec<&str> {
+    let all = doc.diagnostics().iter().map(|d| d.code);
+    all.filter(|c| !c.starts_with("doenet-a")).collect()
+}
+
+/// The tags of the elements shown, each inside its container's braces, but
+/// for the spans a conditional and a group are.
+fn outline_of(doc: &Document) -> String {
+    use cells_core::api::{FlatDastContent, FlatDastElement, FlatDastRoot};
+    use cells_core::view::{DisplayFlags, View};
+    fn walk(root: &FlatDastRoot, id: u32, out: &mut String) {
+        let Some(FlatDastElement::Element { name, children, .. }) = root.elements.get(&id) else {
+            return;
+        };
+        let shown = name != "span" && name != "document";
+        if shown {
+            out.push_str(&format!("{name}{{"));
+        }
+        for c in children {
+            if let FlatDastContent::Element(c) = c {
+                walk(root, c.id, out);
+            }
+        }
+        if shown {
+            out.push('}');
+        }
+    }
+    let root = View::new(doc, DisplayFlags::default(), Default::default()).flat_dast(doc);
+    let mut out = String::new();
+    for c in &root.children {
+        if let FlatDastContent::Element(c) = c {
+            walk(&root, c.id, &mut out);
+        }
+    }
+    out
+}
+
+/// A tag made of what each case names is that component, in no second one
+/// of its type: one section, numbered once, with its case's title.
+#[test]
+fn a_container_made_of_a_cases_is_that_container_alone() {
+    for how in ["copy", "copyWithState", "extend"] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="c"><case condition="$b"><section name="x"><title>A</title></section></case><else><section name="x"><title>B</title></section></else></conditionalContent><section name="k" {how}="$c.x"/><section name="j"/><p name="p">$k.title $k.number $j.number</p>"#
+        ))
+        .unwrap();
+        assert_eq!(codes(&doc), [""; 0], "{how}");
+        assert_eq!(shown(&doc, "p"), "B 2 3", "{how}");
+        for (ty, tag) in [("graph", "graph"), ("ol", "ol"), ("problem", "division")] {
+            let doc = load(&format!(
+                r#"<conditionalContent name="c"><else><{ty} name="x"/></else></conditionalContent><{ty} name="k" {how}="$c.x"/>"#
+            ))
+            .unwrap();
+            assert_eq!(
+                outline_of(&doc),
+                format!("{tag}{{}}").repeat(2),
+                "{how} {ty}"
+            );
+        }
+    }
+}
+
+/// The attributes written on the tag are that component's.
+#[test]
+fn a_container_made_of_a_cases_has_the_attributes_written_on_it() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="c"><else><graph name="x" xMax="4"/></else></conditionalContent><graph name="k" extend="$c.x" xMin="-3" hide="$b"/><p name="p">$k.xMin $k.xMax $c.x.xMin</p><p name="q">$k.hide</p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "-3 4 -10");
+    assert_eq!(shown(&doc, "q"), "false");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(shown(&doc, "q"), "true");
+}
+
+/// With content of its own, which would show beside the one its case
+/// makes, a tag that draws something of its own is refused; a paragraph
+/// holds both.
+#[test]
+fn a_container_made_of_a_cases_with_content_of_its_own_is_refused() {
+    let made = |ty: &str, more: &str| {
+        load(&format!(
+            r#"<conditionalContent name="c"><else><{ty} name="x"/></else></conditionalContent><{ty} name="k" extend="$c.x">{more}</{ty}>"#
+        ))
+        .unwrap()
+    };
+    for (ty, more) in [("graph", "<point/>"), ("section", "<p>m</p>")] {
+        let doc = made(ty, more);
+        assert_eq!(codes(&doc), ["cells-unsupported"], "{ty}");
+    }
+    assert_eq!(codes(&made("p", "more")), [""; 0]);
 }

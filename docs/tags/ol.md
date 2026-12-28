@@ -54,15 +54,6 @@ expect:
         i2: { marker: ii. }
         A2: { marker: B. }
         I2: { marker: II. }
-expectedFailures:
-    cells:
-        ref: "#4123"
-        reason: "marker is ignored: every item is numbered 1., 2."
-        fails:
-            - "after the load: renders a2: marker"
-            - "after the load: renders i2: marker"
-            - "after the load: renders A2: marker"
-            - "after the load: renders I2: marker"
 ```
 
 ```yaml case
@@ -89,13 +80,6 @@ expect:
         d: { marker: b. }
         l2: { marker: a. }
         l6: { marker: "1." }
-expectedFailures:
-    cells:
-        ref: "#4123"
-        reason: "marker is ignored, and level is refused with an error: every list is numbered 1."
-        fails:
-            - "after the load: renders d: marker"
-            - "after the load: renders l2: marker"
 ```
 
 ```yaml case

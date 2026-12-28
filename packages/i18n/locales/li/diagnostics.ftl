@@ -529,6 +529,10 @@ reference-no-referent = Gein doel gevónje veur de verwiezing: `{ $reference }`
 
 reference-multiple-referents = Mie doele gevónje veur de verwiezing: `{ $reference }`
 
+reference-names-nothing = Gein doel gevónje veur de verwiezing: `{ $reference }`
+
+reference-names-several = Mie doele gevónje veur de verwiezing: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Óngeldig formaat veur 't kenmerk { $attribute } van `<{ $componentType }>`.

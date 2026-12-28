@@ -30,7 +30,7 @@ them.
 ADR 0084 settled the style tables from the source and reads a
 component's style at view time (`Document::style_number`,
 `Document::selected_style`). Nothing in the cell graph holds either, so a
-reference to one is `cells-unknown-prop`.
+reference to one is `doenet-e0106`.
 
 ## Decision
 
@@ -63,9 +63,8 @@ reference to one is `cells-unknown-prop`.
    reference keeps a slot when unread, as a flow does (ADR 0123,
    decision 3).
 4. **The view reads the cells.** `Document::style_number` reads the
-   component's `styleNumber` cell where it has one of its own, and the
-   walk of ADR 0084 otherwise: a bare reference has its source's cells,
-   which hold the source's whole answer, not what it writes (#5166). `selected_style` is unchanged.
+   component's `styleNumber` cell where it has one, and the walk of ADR
+   0084 otherwise. `selected_style` is unchanged.
 5. **Diagnostics are the compile's.** A `styleNumber="0"` written on a type
    that draws in a style's colors is an error, and so is a
    `<styleDefinition styleNumber="0">`. A 0 that reaches such a type
@@ -98,6 +97,23 @@ reference to one is `cells-unknown-prop`.
   English: the bridge would render the catalog's templates for them as
   it does a section's name (`cells_core::words`).
 - `<text>`'s `anchor` (CORE-REQUESTS row 67) is no style prop: not here.
+
+## Decision 1, writes (added 2026-12-25)
+
+A `styleNumber` a reference names (`$c.styleNumber`, which may be the
+target of an `<updateValue>` or bound to an input) is a value a write
+changes. Only a document with such a reference plans it so
+(`style::named_styles`); in any other each number is still a constant.
+
+- A literal is a given value of the element that writes it, in a hidden
+  port saved by the attribute's name. What takes its style from that
+  element (what is inside it, an extend of it) reads that element's
+  `styleNumber`, so a write to either changes both, as in the current core.
+- A named element that nothing gives a style starts at its type's default
+  and takes a write. If it is a container, what is inside it reads it.
+- A copy (`copy="$c"`) has a value of its own (INHERITANCE-1.7).
+- Writing 0 to what draws in a style's colors does nothing, as style 0
+  draws no graphics; the current core shows style 1.
 
 ## Consequences
 

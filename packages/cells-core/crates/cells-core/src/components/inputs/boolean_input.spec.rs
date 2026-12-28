@@ -31,6 +31,21 @@ spec! {
         expect { "b.value" = 0, "bi.value" = 0 }
     }
 
+    // INTERACTION-1.1, #3634: as a `<boolean>` holding it reads it.
+    case "a value written in place is what it is bound to" {
+        doenet r#"<numberInput name="n" value="3"/><boolean name="k">false</boolean>
+                  <booleanInput name="bi" bindValueTo="$k"> TRUE </booleanInput><booleanInput name="x" extend="$bi"/>
+                  <booleanInput name="c">$n > 2</booleanInput>"#;
+        diagnostics["cells-request-lands-nowhere"]
+        expect { "bi.value" = 1, "x.value" = 1, "c.value" = 1 }
+        request { "x.value" = 0 }
+        expect { "bi.value" = 0, "k.value" = 0 }
+        request { "c.value" = 0 } dropped(1)
+        expect { "c.value" = 1 }
+        request { "n.value" = 1 }
+        expect { "c.value" = 0 }
+    }
+
     // As the current core reads them.
     case "a reference child binds it, and wins over bindValueTo and prefill" {
         doenet r#"<boolean name="b1">true</boolean><boolean name="ignored">false</boolean>

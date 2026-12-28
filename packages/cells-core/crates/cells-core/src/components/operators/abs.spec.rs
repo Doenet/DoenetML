@@ -14,10 +14,10 @@ spec! {
         expect { "a.value" = 5.3, "b.value" = 3, "c.value" = 8 }
     }
 
-    case "nothing: no value; over math, its absolute value (ADR 0043)" {
+    case "nothing: the blank between bars; over math, its absolute value (ADR 0043)" {
         doenet r#"<abs name="a"/><abs name="b">-x</abs><abs name="c">-log(31)</abs>"#;
         expect {
-            "a.value" = f64::NAN, "a.expr" = "", "b.expr" = "|-x|", "b.value" = f64::NAN,
+            "a.value" = crate::program::MISSING, "a.expr" = "|＿|", "b.expr" = "|-x|", "b.value" = f64::NAN,
             "c.expr" = "3.4339872044851463", "c.value" = fmath::ln(31f64),
         }
     }

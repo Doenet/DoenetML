@@ -10,7 +10,7 @@ import { coreThunks, failLoad, leaveErrorState } from "../core/thunks";
 import type { Attempt } from "../core/thunks";
 import { DoenetMLFlags } from "../../../DoenetML";
 import { selfSelector as coreSelector } from "../core";
-import { isStaleLoad } from "../../instance";
+import { isStaleLoad, startNewLoad } from "../../instance";
 import {
     CORE_START_FAILED_MESSAGE,
     HandshakeTimeout,
@@ -145,7 +145,7 @@ export const dastThunks = {
             // A load started after this one makes this one stale: it calls
             // the worker no more, and what it gets back is dropped
             // (`DoenetInstance.loadGeneration`).
-            let generation = ++instance.loadGeneration;
+            let generation = startNewLoad(instance);
             instance.loadSource = source;
             instance.diagnosticsSent = undefined;
             leaveErrorState(dispatch, getState(), instance);
@@ -208,7 +208,7 @@ export const dastThunks = {
                         return;
                     }
                     // The hung attempt is overtaken by the next.
-                    generation = ++instance.loadGeneration;
+                    generation = startNewLoad(instance);
                     await new Promise((r) =>
                         setTimeout(r, retryDelayMs(tries)),
                     );

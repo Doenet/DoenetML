@@ -89,8 +89,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             *value = None;
         }
     }
-    // Over math, the places or digits as written: an integer.
-    let whole = |s: &Source| s.literal().map(|v| v.round() as i32);
+    // Over math, the places or digits as written, to a whole number.
+    let whole = |s: &Source| s.literal().map(|v| crate::program::js_round(v) as i32);
     let (op, by, post) = match &attrs.numDigits {
         Some(s) => (
             OpSpec::RoundDigits,

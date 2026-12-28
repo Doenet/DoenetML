@@ -517,6 +517,10 @@ reference-no-referent = Koa Bezug fia d Referenz gfundn: `{ $reference }`
 
 reference-multiple-referents = Mehrare Bezüg fia d Referenz gfundn: `{ $reference }`
 
+reference-names-nothing = Koa Bezug fia d Referenz gfundn: `{ $reference }`
+
+reference-names-several = Mehrare Bezüg fia d Referenz gfundn: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ungüitigs Format fia des Attribut { $attribute } vo am `<{ $componentType }>`.

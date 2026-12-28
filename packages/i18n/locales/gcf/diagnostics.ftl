@@ -513,6 +513,10 @@ reference-no-referent = Yo pa trouvé pon référan pou référans-la: `{ $refer
 
 reference-multiple-referents = Yo trouvé plizyè référan pou référans-la: `{ $reference }`
 
+reference-names-nothing = Yo pa trouvé pon référan pou référans-la: `{ $reference }`
+
+reference-names-several = Yo trouvé plizyè référan pou référans-la: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fòma pa valab pou atribi { $attribute } a on `<{ $componentType }>`.

@@ -219,7 +219,17 @@ export function createTranslator(
             );
         }
     }
-    if (includeBuiltinEnglish) {
+    // The built-in English ends every chain, unless the chain already holds
+    // that very source (the chrome's bundled `en`): parsed twice it would be
+    // held twice, for no message the first copy lacks.
+    if (
+        includeBuiltinEnglish &&
+        !bundles.some(
+            ({ locale }) =>
+                locale === DEFAULT_LOCALE &&
+                resources[locale] === EN_CATALOG_SOURCE,
+        )
+    ) {
         bundles.push(
             createChainLink(
                 DEFAULT_LOCALE,

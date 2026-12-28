@@ -265,9 +265,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#4179"
-        reason: "no info when the input's items are none, and it gives 1"
+        reason: "no info while the input's items are none, which they become after the load (decided 2026-12-21; ADR 0013)"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<searchSorted target=\"2\">$mi</searchSorted>"'
 ```
 

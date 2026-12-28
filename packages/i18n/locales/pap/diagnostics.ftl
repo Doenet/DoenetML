@@ -501,6 +501,10 @@ reference-no-referent = No a haña referente pa e referensia: `{ $reference }`
 
 reference-multiple-referents = A haña vários referente pa e referensia: `{ $reference }`
 
+reference-names-nothing = No a haña referente pa e referensia: `{ $reference }`
+
+reference-names-several = A haña vários referente pa e referensia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fòrmato inválido pa e atributo { $attribute } di `<{ $componentType }>`.

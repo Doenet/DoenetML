@@ -8,16 +8,16 @@ an entry by row then column: cells 22 · essential 0 · constant 22 · instrs 0 
 an entry by cells, and an error past the end: cells 25 · essential 0 · constant 24 · instrs 1 · components 12
 an entry by inputs follows them, and an input bound to one writes it: cells 61 · essential 24 · constant 17 · instrs 20 · components 12
 a size that follows a value is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
-of several maths, the last is used, with a warning: cells 14 · essential 0 · constant 14 · instrs 0 · components 4
+of several maths, the last is used, with a warning: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
 a math beside rows is ignored, with a warning: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 a row of cells: cells 17 · essential 0 · constant 17 · instrs 0 · components 8
-no coordinates, and a row is a vector: cells 31 · essential 0 · constant 31 · instrs 0 · components 13
+no coordinates, and a row is a vector: cells 32 · essential 0 · constant 32 · instrs 0 · components 13
 an entry in arithmetic is its number: cells 43 · essential 4 · constant 15 · instrs 24 · components 10
-a matrix times a point: cells 49 · essential 2 · constant 41 · instrs 6 · components 11
+a matrix times a point: cells 77 · essential 2 · constant 63 · instrs 12 · components 11
 an entry through .matrix, and in an m: cells 47 · essential 0 · constant 47 · instrs 0 · components 23
 functions in a column: cells 52 · essential 0 · constant 52 · instrs 0 · components 22
 references as function symbols in a line: cells 45 · essential 0 · constant 45 · instrs 0 · components 19
 a matrix's text, latex and isNumber read back as a math's: cells 23 · essential 0 · constant 23 · instrs 0 · components 9
 its reading settings read its rows' and columns' text: cells 36 · essential 0 · constant 36 · instrs 0 · components 18
-a level of simplify folds only what it says, and expand expands its entries: cells 43 · essential 0 · constant 43 · instrs 0 · components 20
+a level of simplify folds only what it says, and expand expands its entries: cells 44 · essential 0 · constant 44 · instrs 0 · components 20
 a simplify it does not take is an error at it, and the matrix is made without it: cells 18 · essential 0 · constant 18 · instrs 0 · components 6

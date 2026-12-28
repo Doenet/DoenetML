@@ -82,10 +82,11 @@ fn a_math_answer_in_a_text_place_is_refused() {
     accepted(&[r#"<answer name="g">x</answer><p><text>$g</text></p>"#]);
 }
 
-/// A math input bound to a text: a choice input's choice, a text input.
+/// A math input bound to a text shows the math it writes, and writes its
+/// text: a choice input's choice, a text input.
 #[test]
-fn a_math_input_bound_to_a_text_is_refused() {
-    refused(&[
+fn a_math_input_bound_to_a_text_is_accepted() {
+    accepted(&[
         r#"<choiceInput name="g"><choice>a</choice><choice>b</choice></choiceInput><mathInput bindValueTo="$g"/>"#,
         r#"<textInput name="g"/><mathInput bindValueTo="$g"/>"#,
     ]);

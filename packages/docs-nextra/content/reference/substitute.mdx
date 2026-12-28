@@ -230,7 +230,7 @@ By default, matching is case-insensitive with the `<substitution>{:dn}` componen
 <p>Replace the first letter with a "z"</p>
 
   <split name="splitName" type="text">$name</split>
-  <substitute name="zName" type="text" match="$splitName.values[1]" replacement="z" preserveCase="$preserve">
+  <substitute name="zName" type="text" match="$splitName[1]" replacement="z" preserveCase="$preserve">
       $name
   </substitute>
 

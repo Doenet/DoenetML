@@ -188,9 +188,25 @@ spec! {
         }
     }
 
-    case "a section-wide check work by reference must aggregate otherwise" {
-        doenet r#"<booleanInput name="b"/><section name="s" sectionWideCheckWork="$b"/>"#;
-        diagnostics ["cells-unsupported"]
+    // Its check work aggregates its scores (ADR 0097), so it carries its
+    // weight while the reference is true (#3010).
+    case "a section-wide check work by reference aggregates while it is on" {
+        doenet r#"<booleanInput name="b"/><problem name="pr">
+                    <section name="s" sectionWideCheckWork="$b" weight="3">
+                      <answer name="x"><mathInput name="mx"/>x</answer>
+                      <answer name="y" weight="2">y</answer>
+                    </section>
+                    <answer>z</answer></problem>"#;
+        diagnostics []
+        expect { "s.weight" = 0 }
+        request { "mx.expr" = "x" }
+        act("x", "submitAnswer")
+        expect { "pr.creditAchieved" = 0.25 }
+        request { "b.value" = 1 }
+        expect { "s.weight" = 3, "s.aggregateScores" = 1, "pr.creditAchieved" = 0.25,
+                 "s.creditAchieved" = 0.3333333333333333 }
+        request { "b.value" = 0 }
+        expect { "s.weight" = 0, "s.aggregateScores" = 0 }
     }
 
     // An aside, a proof, an introduction, a conclusion and a statement

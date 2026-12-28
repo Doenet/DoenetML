@@ -521,6 +521,10 @@ reference-no-referent = Viitele es lövvätäq objekti: `{ $reference }`
 
 reference-multiple-referents = Viitele löüti mitu objekti: `{ $reference }`
 
+reference-names-nothing = Viitele es lövvätäq objekti: `{ $reference }`
+
+reference-names-several = Viitele löüti mitu objekti: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Vigalinõ `<{ $componentType }>` atribuudi { $attribute } vorming.

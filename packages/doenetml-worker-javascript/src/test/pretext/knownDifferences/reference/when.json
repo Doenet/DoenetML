@@ -3,9 +3,6 @@
         "first": "<p>",
         "cause": "the JS core's export of a <mathInput list> is <_mathListInput />, no PreTeXt (#5168)"
     },
-    "reference/when.mdx#95f425af0e": {
-        "first": "<text>"
-    },
     "reference/when.mdx#a4d9d19597": {
         "first": "<p>",
         "cause": "the JS core's export of a <mathInput list> is <_mathListInput />, no PreTeXt (#5168)"

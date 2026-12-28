@@ -518,6 +518,10 @@ reference-no-referent = အရာ မဆေၚ်စပ် ကု reference ဟ�
 
 reference-multiple-referents = အရာ မဆေၚ်စပ် ကု reference ဂၠိုၚ်တၞး ဆဵုကေတ်: `{ $reference }`
 
+reference-names-nothing = အရာ မဆေၚ်စပ် ကု reference ဟွံဆဵု: `{ $reference }`
+
+reference-names-several = အရာ မဆေၚ်စပ် ကု reference ဂၠိုၚ်တၞး ဆဵုကေတ်: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` နူ attribute { $attribute } နူ ဗီုပြၚ် ဟွံဒးရး။

@@ -136,14 +136,6 @@ expect:
                 },
             ],
     }
-expectedFailures:
-    cells:
-        ref: "#4936"
-        reason: "a prefill written as a reference is unsupported"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<matrixInput name=\"f\" prefill=\"$M\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<matrixInput name=\"i\" prefill=\"$M\" numRows=\"1\" numColumns=\"2\"/>"'
 ```
 
 ## Its size
@@ -562,13 +554,6 @@ steps:
                       ],
               },
       }
-expectedFailures:
-    cells:
-        ref: "#3480"
-        reason: "a math holding a tuple takes no tuple of another size"
-        fails:
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$mt.numRows\" newValue=\"3\"/>"'
 ```
 
 ```yaml case
@@ -947,17 +932,6 @@ steps:
                       ],
               },
       }
-expectedFailures:
-    cells:
-        ref: "#4517"
-        reason: "an extend or a copy of a matrix input is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-banned at "<matrixInput name=\"e\" extend=\"$mi\"/>"'
-            - 'after the load: unexpected error cells-banned at "<matrixInput name=\"c\" copy=\"$mi\"/>"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected error cells-banned at "<matrixInput name=\"e\" extend=\"$mi\"/>"'
-            - 'after step 1 (click): unexpected error cells-banned at "<matrixInput name=\"c\" copy=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -1005,16 +979,6 @@ steps:
                       ],
               },
       }
-expectedFailures:
-    cells:
-        ref: "#4939"
-        reason: "an updateValue of a matrix input changes nothing"
-        fails:
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
-            - "after step 2 (reload): p shows"
-            - 'after step 2 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
 ```
 
 ```yaml case
@@ -1041,11 +1005,9 @@ expectedFailures:
         ref: "#4939"
         reason: "an updateValue of a matrix input changes nothing"
         fails:
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
             - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
             - "after step 2 (reload): p shows"
-            - 'after step 2 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$mi\" newValue=\"$N\"/>"'
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u\\\" target=\\\"$mi\\\" newValue=\\\"$N\\\"/>\""
 ```
 
 ```yaml case

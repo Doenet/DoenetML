@@ -43,6 +43,7 @@ import {
 import {
     type CellsLoadOptions,
     cellsCoreGeneration,
+    cellsCoreReady,
     loadCellsDocument,
 } from "../../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
@@ -230,6 +231,9 @@ export class CellsSession {
         this.free();
         const dast = this._dast;
         const handle = await theCore();
+        // After a trap, the instance its reset makes (`resetCellsCore`):
+        // the next document loads in it, however soon it comes.
+        await cellsCoreReady();
         this._checkInstance();
         const doc = new CellsDocument(handle, true);
         doc.setForceFlags(this._force);

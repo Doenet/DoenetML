@@ -474,6 +474,10 @@ reference-no-referent = Ka kwa sangiwile cimwe kondaka: `{ $reference }`
 
 reference-multiple-referents = Kwa sangiwa ovina vyalua kondaka: `{ $reference }`
 
+reference-names-nothing = Ka kwa sangiwile cimwe kondaka: `{ $reference }`
+
+reference-names-several = Kwa sangiwa ovina vyalua kondaka: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ocituwa ca attribute { $attribute } ya `<{ $componentType }>` ka ca sungulukile.

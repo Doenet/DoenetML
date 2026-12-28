@@ -37,11 +37,7 @@ fn an_items_text_is_refused_not_rounded_wrong() {
         <p name="t"><repeat for="$l" valueName="v">$v.text</repeat></p>"#,
     )
     .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unknown-prop")
-    );
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0106"));
 }
 
 #[test]

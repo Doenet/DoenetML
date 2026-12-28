@@ -476,6 +476,10 @@ reference-no-referent = Reference tân referent hmuh a ni lo: `{ $reference }`
 
 reference-multiple-referents = Reference tân referent tam tak hmuh a ni: `{ $reference }`
 
+reference-names-nothing = Reference tân referent hmuh a ni lo: `{ $reference }`
+
+reference-names-several = Reference tân referent tam tak hmuh a ni: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` attribute { $attribute } format a dik lo.

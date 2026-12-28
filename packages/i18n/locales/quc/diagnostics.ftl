@@ -456,6 +456,10 @@ reference-no-referent = Maj xriqitaj rech wa kʼamalbʼe: `{ $reference }`
 
 reference-multiple-referents = Kʼi xeriqitaj rech wa kʼamalbʼe: `{ $reference }`
 
+reference-names-nothing = Maj xriqitaj rech wa kʼamalbʼe: `{ $reference }`
+
+reference-names-several = Kʼi xeriqitaj rech wa kʼamalbʼe: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Man utz taj ri ubʼanik rech ri retal { $attribute } rech `<{ $componentType }>`.

@@ -18,7 +18,8 @@ fn coords_and_a_right_hand_side_read_their_shape_as_a_math() {
         .iter()
         .map(|d| d.code.to_string())
         .collect();
-    assert!(codes.is_empty(), "{codes:?}");
+    // `numListItems` counts in a math's words for `numDimensions` (#3585).
+    assert_eq!(codes, ["cells-renamed-prop"; 2]);
     let shown = |n| doc.rendered_text(doc.resolve_path(n).unwrap());
     assert_eq!(
         shown("a"),

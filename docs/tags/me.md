@@ -84,12 +84,6 @@ doenetML: |
     <mdn name="dd"><mrow name="r1">x</mrow><mrow name="r2">y</mrow></mdn><mdn extend="$dd"/><men name="z">z</men>
     <p name="p">$m.equationTag $n.equationTag $c.equationTag $d.equationTag $r1.equationTag $r2.equationTag $z.equationTag <ref to="$c"/></p>
 expect: { showsOf: [{ name: p, shows: "1 2 3 4 5 6 9 (3)" }] }
-expectedFailures:
-    cells:
-        ref: "#4811"
-        reason: "an extend has its source's number, and the rows of an extended display take none"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

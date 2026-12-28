@@ -1,9 +1,0 @@
-{
-    "reference/polyline.mdx#1e65e574bc": {
-        "first": "<p>"
-    },
-    "reference/polyline.mdx#cc7b9041ad": {
-        "first": "<text>",
-        "cause": "the cells core refuses an allowReflection written as a reference, so the polyline is an error (#4189)"
-    }
-}

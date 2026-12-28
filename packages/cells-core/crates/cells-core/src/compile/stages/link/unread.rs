@@ -51,6 +51,24 @@ impl Linking<'_, '_> {
             }
         }
         for (node, error) in unread {
+            // A module's, whose value what it declares can't take: the
+            // module is made as if it weren't written (module.types).
+            if let Error::UnsupportedAttribute { tag, attr } = &error
+                && tag == "module"
+                && let Some(&(t, e)) = at.get(&node)
+                && !self.rd.is_extend_elem(t, e)
+                && let Some(declared) = self.rd.module_declared(self.ar, t, e, attr)
+                && let Some(a) = self.rd.dast.attr_peek(node, attr)
+                && let Some(why) = self.rd.unfit_for_module(self.ar, t, declared, a)
+            {
+                found.push(crate::compile::stages::lint::rejected_value(
+                    self.rd.dast,
+                    node,
+                    a,
+                    why,
+                ));
+                continue;
+            }
             let error = match error {
                 Error::UnsupportedAttribute { tag, attr } if tag == "module" => {
                     self.module_attribute_error(&at, node, tag, attr)
@@ -200,6 +218,18 @@ impl Linking<'_, '_> {
     }
 }
 
+/// The tag the author wrote element `n` with: a `<section>` is read as a
+/// `<division type="section">`.
+fn written_tag(d: &Dast, n: NodeId) -> String {
+    let of_division = (d.attr_peek(n, "type"))
+        .filter(|_| d.str(n) == "division")
+        .and_then(|a| match *d.attr_children(a) {
+            [t] if d.kind(t) == NodeKind::Text => Some(d.str(t)),
+            _ => None,
+        });
+    of_division.unwrap_or_else(|| d.str(n)).to_string()
+}
+
 /// The elements, outside every boxed element, with an attribute nothing
 /// read while the document was planned and checked, with the error for
 /// each such attribute. Presentation attributes
@@ -240,7 +270,11 @@ fn unread_attributes(
         if ty.is_some_and(ComponentType::is_graphical) && crate::dast::same_attr("label", name) {
             return false;
         }
-        crate::components::PRESENTATION_ATTRS
+        // How a number shows, on what shows none: a container doesn't pass
+        // it down yet (INHERITANCE-1.8, #3214).
+        let ignored = ty.is_some_and(|ty| crate::components::derived::ignores_setting(ty, name));
+        let of_all = crate::components::PRESENTATION_ATTRS;
+        (if ignored { &[] } else { of_all })
             .iter()
             .chain(of_compare)
             .chain(of_type)
@@ -276,14 +310,12 @@ fn unread_attributes(
             // An attribute outlining reads as written, before references
             // are (a select's `type`, a choice input's `inline`): a
             // reference in it is an error at it (ATTRIBUTES-1.2).
-            let early = ty.and_then(|ty| {
-                dast.attrs(n).find(|&a| {
-                    read_as_written(ty, dast.attr_name(a))
-                        && dast
-                            .attr_children(a)
-                            .iter()
-                            .any(|&c| dast.kind(c) == NodeKind::Macro)
-                })
+            let early = dast.attrs(n).find(|&a| {
+                crate::components::read_as_written(tag, dast.attr_name(a))
+                    && dast
+                        .attr_children(a)
+                        .iter()
+                        .any(|&c| dast.kind(c) == NodeKind::Macro)
             });
             if let Some(a) = early {
                 out.push((
@@ -318,6 +350,40 @@ fn unread_attributes(
                     renamed.push(Diagnostic::error(Some(n), &error));
                 }
             }
+            // A setting the renderer reads as written, with no value to
+            // hold a reference in it: an error at it, and it is as if not
+            // written (ATTRIBUTES-1.2, DIAGNOSTICS-2.8).
+            for a in dast.attrs(n).filter(|&a| {
+                // Whether it holds a reference first: few do, and the rest
+                // compares the name with many.
+                (dast.attr_children(a).iter()).any(|&c| dast.kind(c) == NodeKind::Macro)
+                    && ty.is_some_and(|ty| {
+                        crate::components::derived::drawn_as_written(ty, dast.attr_name(a))
+                    })
+            }) {
+                let error = Error::AttributeWrittenAsReference {
+                    attr: dast.attr_name(a).to_string(),
+                };
+                renamed.push(Diagnostic {
+                    attribute: Some(dast.attr_name(a).to_string()),
+                    ..Diagnostic::error(Some(n), &error)
+                });
+            }
+            // How an answer's or an award's math is read: as if not written
+            // where a reference gives it (TYPES-2.5, #2990).
+            let reads_by_reference = |a: crate::dast::AttrId| {
+                matches!(tag, "answer" | "award")
+                    && (crate::compile::ir::record::READING_SETTINGS.iter())
+                        .any(|r| crate::dast::same_attr(r, dast.attr_name(a)))
+                    && (dast.attr_children(a).iter()).any(|&c| dast.kind(c) == NodeKind::Macro)
+            };
+            for a in dast.attrs(n).filter(|&a| reads_by_reference(a)) {
+                let attr = dast.attr_name(a).to_string();
+                renamed.push(Diagnostic {
+                    attribute: Some(attr.clone()),
+                    ..Diagnostic::error(Some(n), &Error::AttributeWrittenAsReference { attr })
+                });
+            }
             // `isResponse` designates only a component written in an
             // award, where an answer read it: anywhere else it is
             // ignored, with a warning at it (decided on #3792, #2982).
@@ -331,6 +397,7 @@ fn unread_attributes(
                 }
                 renamed.push(Diagnostic {
                     attribute: Some(dast.attr_name(a).to_string()),
+                    args: crate::diagnostics::texts(vec![("componentType", tag.to_string())]),
                     ..Diagnostic::warning(
                         "cells-is-response-outside-award",
                         Some(n),
@@ -345,6 +412,7 @@ fn unread_attributes(
                 !dast.attr_read(a)
                     && !crate::dast::same_attr("isResponse", name)
                     && !name.starts_with('_')
+                    && !reads_by_reference(a)
                     && !presentation(ty, name)
                     && !old_beside_new(dast, n, name)
                     // The digits its credit shows: read where a reference
@@ -357,7 +425,7 @@ fn unread_attributes(
                 out.push((
                     n,
                     Error::UnsupportedAttribute {
-                        tag: dast.str(n).to_string(),
+                        tag: written_tag(dast, n),
                         attr: dast.attr_name(a).to_string(),
                     },
                 ));
@@ -433,24 +501,11 @@ fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnosti
         let mut d = Diagnostic::warning(code, Some(n), message);
         // At the old attribute (DIAGNOSTICS-2.4).
         d.attribute = Some(name.to_string());
-        d.args = crate::diagnostics::texts([
+        d.args = crate::diagnostics::texts(vec![
             ("from", old.to_string()),
             ("to", new.to_string()),
             ("component", tag.to_string()),
         ]);
         out.push(d);
-    }
-}
-
-/// Whether attribute `attr` of `component_type` is read as written while
-/// outlining, before any reference is: a `<select>`'s `type`, which decides
-/// what its options are, and a `<choiceInput>`'s `inline`, which decides
-/// how its choices are made.
-fn read_as_written(component_type: ComponentType, attr: &str) -> bool {
-    use ComponentType as C;
-    match component_type {
-        C::Select => attr.eq_ignore_ascii_case("type"),
-        C::ChoiceInput | C::MathChoiceInput => attr.eq_ignore_ascii_case("inline"),
-        _ => false,
     }
 }

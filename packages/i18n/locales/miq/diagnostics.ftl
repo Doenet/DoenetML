@@ -273,6 +273,10 @@ composite-circular-dependency =
     }
 reference-no-referent = Naha riparens dukiara diara kum sakan apia: `{ $reference }`
 reference-multiple-referents = Naha riparens dukiara diara manis sakan: `{ $reference }`
+
+reference-names-nothing = Naha riparens dukiara diara kum sakan apia: `{ $reference }`
+
+reference-names-several = Naha riparens dukiara diara manis sakan: `{ $reference }`
 children-invalid-attribute-format = `<{ $componentType }>` ai { $attribute } atributu pormatka pain apia.
 children-invalid = `<{ $componentType }>` dukiara luhpia nani pain apia: Luhpia pain apia nani sakan: { $children }
 attribute-value-invalid-using-default = `{ $attribute }` atributu dukiara `{ $value }` balur pain apia, `{ $default }` balur ba yus munisa

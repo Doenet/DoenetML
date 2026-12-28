@@ -32,11 +32,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#2965"
-        reason: "the lists of eigenvalues and eigenvectors can't be read by a repeat"
+        reason: "a repeat can't run over the eigenvectors"
         fails:
             - "after the load: t shows"
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$e.eigenvectors\" valueName=\"w\"><number>$w.x</number></repeat>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$w.x"'
+            - 'after the load: unexpected error doenet-e0106 at "$w.x"'
 ```
 
 ### eigenDecomposition.sign: an eigenvector has length 1, its largest entry positive
@@ -64,12 +64,6 @@ doenetML: |
     <setup><math name="A" format="latex">\begin{bmatrix}2 & 1\\1 & 2\end{bmatrix}</math><eigenDecomposition name="e">$A</eigenDecomposition></setup>
     <p name="x">$e.eigenvectors[1].x $e.eigenvectors[2].x</p>
 expect: { showsOf: [{ name: x, shows: "0.707 0.707" }] }
-expectedFailures:
-    cells:
-        ref: "#4826"
-        reason: "the eigenvector is another multiple of it"
-        fails:
-            - "after the load: x shows"
 ```
 
 ```yaml case

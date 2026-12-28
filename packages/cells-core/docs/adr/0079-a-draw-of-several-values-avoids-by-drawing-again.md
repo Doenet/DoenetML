@@ -72,7 +72,7 @@ selection of values that are no positive whole numbers (`e0041`), whose
 4. **What the current core refuses before it draws is refused when
    compiled, from literals.** Over 70% of the draws excluded, counted as
    the current core estimates it (merging contained combinations, less
-   those counted twice), is a `cells-choice-domain` error on the
+   those counted twice), is a `doenet-e0044` or `doenet-e0051` error on the
    selection; so are `e0041`..`e0043`, and values left that all share a
    factor (the current core's `e0045`, which it reaches after 200 draws).
    `coprime` beside `excludeCombinations`, or on letters or math, is the

@@ -48,12 +48,6 @@ principle: VALUES-2.3
 name: with no content, or of a blank, it is a blank
 doenetML: <p>[<setSmallToZero/>] [<setSmallToZero><math/></setSmallToZero>]</p>
 expect: { shows: "[＿] [＿]" }
-expectedFailures:
-    cells:
-        ref: "#4933"
-        reason: "with no content it is NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ### setSmallToZero.list: given a list, it applies to each entry

@@ -73,6 +73,15 @@ reads that record (ADR 0019's amendment of 2026-10-29).
    by template slot are as they were. A pruned document refuses to read a
    prop whose cell is not live, as before.
 
+7. **An item read by position is any of the items** (amended 2026-12-25).
+   One iteration stands for every iteration, so `$c[$i]`, or the item of a
+   repeat over a `<collect>`, named the first of the things gathered in the
+   template graph, and only its ports were live: the others' were elided,
+   and the build failed the whole document. Each value read so now has the
+   others' as later definitions (`Stamp::over_items`), as a specialization
+   has its other source. They are the reader's, not the first item's, so an
+   item that reads another is no loop.
+
 ## Consequences
 
 - `sir.doenet`: a fresh wasm instance's load takes 43 pages, down from 53.

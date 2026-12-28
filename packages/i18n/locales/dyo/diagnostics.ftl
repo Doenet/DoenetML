@@ -501,6 +501,10 @@ reference-no-referent = Buka siit lëf ku kanuŋ arus: `{ $reference }`
 
 reference-multiple-referents = Buka siit sijaŋ siboor ku kanuŋ: `{ $reference }`
 
+reference-names-nothing = Buka siit lëf ku kanuŋ arus: `{ $reference }`
+
+reference-names-several = Buka siit sijaŋ siboor ku kanuŋ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ʌŋbay ku attribute { $attribute } ku `<{ $componentType }>` yem arus.

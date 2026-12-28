@@ -480,6 +480,10 @@ reference-no-referent = संदर्भासाठी लक्ष्य आ
 
 reference-multiple-referents = संदर्भासाठी अनेक लक्ष्ये आढळली: `{ $reference }`
 
+reference-names-nothing = संदर्भासाठी लक्ष्य आढळले नाही: `{ $reference }`
+
+reference-names-several = संदर्भासाठी अनेक लक्ष्ये आढळली: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` च्या { $attribute } ॲट्रिब्यूटची मांडणी अवैध आहे.

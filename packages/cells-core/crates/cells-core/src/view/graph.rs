@@ -4,24 +4,18 @@
 //! their value as math, or nothing. The bridge's contracts for them
 //! (`contracts.ts`), ported.
 
+use crate::order::Gather;
 use serde_json::{Map, Value, json};
 
 use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::SAMPLES;
 
-use super::elements::{Contract, Props};
+use super::elements::{Contract, Props, props};
 use super::inputs::{description_element, label, label_has_latex, label_value};
 use super::kinds::{TRANSPARENT, is};
 use super::read::{BLANK, Reader, flag, hidden_by_hide, is_tag, kept_child, prop_cell};
 use super::rest::short_description;
-use super::values::{format_number_decimals, js_number};
-
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
-}
+use super::values::js_number;
 
 /// A literal on/off attribute, through what `c` references, `fallback`
 /// when it is absent.
@@ -37,16 +31,6 @@ fn math_object(v: f64) -> Value {
     json!({ "math_object": js_number(v) })
 }
 
-/// A number as a tuple's entry: six significant digits, as JavaScript
-/// writes `Number(v.toPrecision(6))`.
-pub(crate) fn math_number(v: f64) -> String {
-    if !v.is_finite() {
-        return js_number(v);
-    }
-    let rounded: f64 = format!("{v:.5e}").parse().unwrap_or(v);
-    js_number(rounded)
-}
-
 /// Where a value is drawn in a graph: its anchor, where it sits against
 /// it (`positionFromAnchor`), and whether a drag moves it. Only a type
 /// with an anchor has these.
@@ -54,13 +38,6 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if prop_cell(r.doc, c, "anchorX").is_none() {
         return Props::new();
     }
-    // Its echo where planned (written as a reference, or read), else as
-    // written: an echo not planned holds no text.
-    let echo = crate::view::read::echo_cell(r.doc, c, "positionFromAnchor")
-        .and_then(|cell| r.kept(cell))
-        .filter(|&v| !crate::program::is_missing(v))
-        .filter(|id| !id.is_nan())
-        .map(|id| crate::view::read::string(r.doc, id));
     // One that is no position is centered (`positionFromAnchor.js`).
     const POSITIONS: [&str; 9] = [
         "center",
@@ -73,18 +50,13 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         "left",
         "right",
     ];
-    let position = echo
-        .or_else(|| r.doc.attr_through(c, "positionFromAnchor"))
+    let position = r
+        .doc
+        .attr_through(c, "positionFromAnchor")
         .map(|p| p.trim().to_lowercase())
         .filter(|p| POSITIONS.contains(&p.as_str()))
         .unwrap_or_else(|| "center".into());
-    // Its echo where the document reads it or writes it as a reference
-    // (ADR 0127), else as written.
-    let draggable = crate::view::read::echo_cell(r.doc, c, "draggable");
-    let draggable = match draggable.and_then(|cell| r.kept(cell)) {
-        Some(v) => v != 0.0,
-        None => flag_or(r.doc, c, "draggable", true),
-    };
+    let draggable = flag_or(r.doc, c, "draggable", true);
     let mut out = props([
         (
             "numericalAnchor",
@@ -184,14 +156,11 @@ fn point_label_position(r: &mut Reader<'_>, c: CompIdx) -> String {
 /// The style of `c` (`selectedStyle`, ADR 0084), every key, as the core
 /// resolves it, with the cells its style number reads recorded.
 pub(crate) fn style_of(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
-    let (json, reads) = r.doc.selected_style(c);
+    let (style, reads) = r.doc.selected_style_map(c);
     for cell in reads {
         r.follow(cell);
     }
-    match serde_json::from_str(&json) {
-        Ok(Value::Object(m)) => m,
-        _ => Map::new(),
-    }
+    style
 }
 
 /// The keys of a style that color text: what a value drawn in text reads
@@ -224,7 +193,7 @@ pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props)
     let colors: Map<String, Value> = TEXT_STYLE_KEYS
         .into_iter()
         .filter_map(|key| Some((key.to_string(), style.get(key)?.clone())))
-        .collect();
+        .gathered();
     out.insert("selectedStyle".into(), Value::Object(colors));
 }
 
@@ -236,7 +205,7 @@ fn label_text_style(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
     ["textColor", "textColorDarkMode"]
         .into_iter()
         .filter_map(|key| Some((key.to_string(), style.get(key)?.clone())))
-        .collect()
+        .gathered()
 }
 
 /// Whether the hold flag `name` (`fixed`, `fixLocation`) holds `c`,
@@ -645,33 +614,73 @@ fn curve_formula(r: &mut Reader<'_>, c: CompIdx, suffix: &str) -> Option<Value> 
         r.kept(cell).filter(|v| !v.is_nan())?;
         serde_json::from_str(&r.doc.math_ast(cell)).ok()
     };
-    let formula = tree("functionExpr")?;
+    let spline = ["splineKnots", "splineCoefficients"].map(&mut tree);
+    let formula = tree("functionExpr");
     let variable = tree("variable").unwrap_or_else(|| "x".into());
-    let (lo, hi) = (
-        r.num(c, &format!("domainMin{suffix}")),
-        r.num(c, &format!("domainMax{suffix}")),
-    );
-    let domain = if lo.is_finite() || hi.is_finite() {
-        json!([[
-            "interval",
-            ["tuple", lo, hi],
-            [
-                "tuple",
-                r.bool(c, &format!("domainMinClosed{suffix}")),
-                r.bool(c, &format!("domainMaxClosed{suffix}"))
-            ]
-        ]])
-    } else {
-        Value::Null
-    };
+    let domain = interval_domain(r, c, suffix);
+    if let [Some(knots), Some(coefficients)] = spline {
+        return Some(interpolated_definition(&knots, &coefficients, domain));
+    }
     Some(json!({
         "functionType": "formula",
-        "formula": formula,
+        "formula": formula?,
         "variables": [variable],
         "numInputs": 1,
         "numOutputs": 1,
         "domain": domain,
     }))
+}
+
+/// A function of one variable's domain (`domainMin` and the rest, with
+/// `suffix` on each name) as the current core's `fDefinitions` hold it;
+/// null for the whole line.
+pub(super) fn interval_domain(r: &mut Reader<'_>, c: CompIdx, suffix: &str) -> Value {
+    let mut end_of = |name: &str| {
+        r.kept_prop(c, &format!("{name}{suffix}"))
+            .unwrap_or(f64::NAN)
+    };
+    let (lo, hi) = (end_of("domainMin"), end_of("domainMax"));
+    if !lo.is_finite() && !hi.is_finite() {
+        return Value::Null;
+    }
+    // An infinite end as the math tree writes it (`{"$": "Inf"}`), which
+    // the converter's math reads as ±∞; `null` it can't read.
+    let end = |v: f64| -> Value {
+        if v.is_infinite() {
+            json!({ "$": if v > 0.0 { "Inf" } else { "-Inf" } })
+        } else {
+            json!(v)
+        }
+    };
+    json!([[
+        "interval",
+        ["tuple", end(lo), end(hi)],
+        [
+            "tuple",
+            r.bool(c, &format!("domainMinClosed{suffix}")),
+            r.bool(c, &format!("domainMaxClosed{suffix}"))
+        ]
+    ]])
+}
+
+/// An interpolated function as the current core's `fDefinition` of one
+/// (CORE-REQUESTS row 191): its spline's `knots` and each segment's
+/// `coefficients` in `x - x_i`, a tuple and a tuple of tuples, as arrays.
+fn interpolated_definition(knots: &Value, coefficients: &Value, domain: Value) -> Value {
+    let entries = |v: &Value| -> Vec<Value> {
+        v.as_array()
+            .map_or_else(Vec::new, |a| a.iter().skip(1).cloned().collect())
+    };
+    let coeffs: Vec<Value> = entries(coefficients)
+        .iter()
+        .map(|c| entries(c).into())
+        .collect();
+    json!({
+        "functionType": "interpolated",
+        "xs": entries(knots),
+        "coeffs": coeffs,
+        "domain": domain,
+    })
 }
 
 /// What the PreFigure conversion draws a function by (#2925), view only:
@@ -680,12 +689,121 @@ fn curve_formula(r: &mut Reader<'_>, c: CompIdx, suffix: &str) -> Option<Value> 
 /// domain.
 fn function_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     out.insert("componentType".into(), r.doc.component_type(c).tag().into());
-    if prop_cell(r.doc, c, "expr").is_some() {
+    let spline = ["splineKnots", "splineCoefficients"].map(|name| {
+        let cell = prop_cell(r.doc, c, name)?;
+        r.kept(cell).filter(|v| !v.is_nan())?;
+        serde_json::from_str(&r.doc.math_ast(cell)).ok()
+    });
+    if let [Some(knots), Some(coefficients)] = spline {
+        let domain = interval_domain(r, c, "");
+        out.insert(
+            "fDefinitions".into(),
+            json!([interpolated_definition(&knots, &coefficients, domain)]),
+        );
+    } else if r.doc.component_type(c).def().flags.evaluated_numerically
+        && let Some(definition) = piecewise_function_definition(r, c)
+    {
+        out.insert("fDefinitions".into(), json!([definition]));
+    } else if prop_cell(r.doc, c, "expr").is_some() {
         out.insert(
             "fDefinitions".into(),
             super::rest::formula_definitions(r, c, Some((1.0, 1.0))),
         );
     }
+}
+
+/// A `<piecewiseFunction>` as the current core's `fDefinition` of one: its
+/// pieces, an interpolated one's cubics among them, each on its domain cut
+/// to the function's own.
+fn piecewise_function_definition(r: &mut Reader<'_>, c: CompIdx) -> Option<Value> {
+    let mut tree = |name: &str| -> Option<Value> {
+        let cell = prop_cell(r.doc, c, name)?;
+        r.kept(cell).filter(|v| !v.is_nan())?;
+        serde_json::from_str(&r.doc.math_ast(cell)).ok()
+    };
+    let (pieces, variable) = (tree("evalExpr")?, tree("variable")?);
+    let own = Interval {
+        ends: ["domainMin", "domainMax"].map(|name| r.num(c, name)),
+        closed: ["domainMinClosed", "domainMaxClosed"].map(|name| r.bool(c, name)),
+    };
+    piecewise_definition(&pieces, &variable, Some(own))
+}
+
+/// An interval of the line, an infinite end open.
+#[derive(Clone, Copy)]
+struct Interval {
+    ends: [f64; 2],
+    closed: [bool; 2],
+}
+
+/// The pieces of a function evaluated by them (a list, a tuple per piece:
+/// its formula in `variable`, or its own pieces; its domain's ends; and
+/// whether it holds each) as the current core's `fDefinition` of a
+/// piecewise function. Each domain is cut to `within`, for which the
+/// definition says no domain of its own. A piece whose domain has an end
+/// that is no number, or none of `within`, is left out, as an evaluation
+/// leaves it out.
+fn piecewise_definition(
+    pieces: &Value,
+    variable: &Value,
+    within: Option<Interval>,
+) -> Option<Value> {
+    let entries = |v: &Value, head: &str| -> Option<Vec<Value>> {
+        let items = v.as_array()?;
+        (items.first()?.as_str()? == head).then(|| items[1..].to_vec())
+    };
+    let number = |v: &Value| match v.get("$").and_then(Value::as_str) {
+        Some("Inf") => f64::INFINITY,
+        Some("-Inf") => f64::NEG_INFINITY,
+        _ => v.as_f64().unwrap_or(f64::NAN),
+    };
+    let end = |v: f64| match v {
+        f64::INFINITY => json!({ "$": "Inf" }),
+        f64::NEG_INFINITY => json!({ "$": "-Inf" }),
+        v => json!(v),
+    };
+    let (mut definitions, mut domains) = (Vec::new(), Vec::new());
+    for piece in entries(pieces, "list")? {
+        let parts = entries(&piece, "tuple")?;
+        let [formula, lo, hi, lo_closed, hi_closed] = &parts[..] else {
+            return None;
+        };
+        let mut on = Interval {
+            ends: [number(lo), number(hi)],
+            closed: [number(lo_closed) == 1.0, number(hi_closed) == 1.0],
+        };
+        if let Some(within) = within {
+            // The nearer end of the two, held where both hold it.
+            for (k, nearer) in [(0, f64::gt as fn(&f64, &f64) -> bool), (1, f64::lt)] {
+                if nearer(&within.ends[k], &on.ends[k]) {
+                    (on.ends[k], on.closed[k]) = (within.ends[k], within.closed[k]);
+                } else if within.ends[k] == on.ends[k] {
+                    on.closed[k] &= within.closed[k];
+                }
+            }
+        }
+        let [lo, hi] = on.ends;
+        // An end that is NaN compares as neither.
+        if !(lo < hi || lo == hi && on.closed == [true, true]) {
+            continue;
+        }
+        definitions.push(match entries(formula, "list") {
+            Some(_) => piecewise_definition(formula, variable, None)?,
+            None => json!({
+                "functionType": "formula",
+                "formula": formula,
+                "variables": [variable],
+                "numInputs": 1,
+                "numOutputs": 1,
+            }),
+        });
+        domains.push(json!([[end(lo), end(hi)], on.closed]));
+    }
+    Some(json!({
+        "functionType": "piecewise",
+        "fDefinitionsOfChildren": definitions,
+        "numericalDomainsOfChildren": domains,
+    }))
 }
 
 /// Where a curve's samples `ys` jump across a pole (CORE-REQUESTS row
@@ -828,7 +946,9 @@ fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             ),
         ]);
     }
-    let decimals = r.doc.attr_through(c, "displayDecimals");
+    // Rounded by its display settings, as a number is, and the current
+    // core's `latexForRenderer`.
+    let display = r.display(c);
     // Read through a reference, so `$a` shows as its angle does.
     let in_degrees = r
         .doc
@@ -840,17 +960,14 @@ fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         "radiansExpr"
     };
     let measure = match prop_cell(r.doc, c, expr_prop) {
-        Some(cell) if !r.cell(cell).is_nan() => r.doc.math_latex(cell),
+        Some(cell) if !r.cell(cell).is_nan() => r.doc.display_latex(cell, &display),
         _ => {
             let name = if in_degrees { "degrees" } else { "radians" };
             match prop_cell(r.doc, c, name) {
-                None => format_number_decimals(f64::NAN, decimals),
-                Some(cell) => {
-                    if r.missing_cell(cell) {
-                        BLANK.into()
-                    } else {
-                        format_number_decimals(r.cell(cell), decimals)
-                    }
+                Some(cell) if r.missing_cell(cell) => BLANK.into(),
+                cell => {
+                    let value = cell.map_or(f64::NAN, |cell| r.cell(cell));
+                    r.number_shown_latex(value, &display)
                 }
             }
         }
@@ -875,13 +992,15 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n))
             || (!cells.is_empty() && cells.iter().all(|&cell| r.missing_cell(cell)));
         // A coordinate that is no number shows its math (#3441).
+        // Its numbers are written as its display settings say (#3435).
+        let display = r.display(c);
         let entries: Vec<String> = cells
             .into_iter()
             .map(|cell| match r.shown_value(cell) {
                 // One missing among others is the blank (VALUES-2.3).
                 _ if r.missing_cell(cell) => BLANK.to_string(),
                 v if crate::program::symbolic_handle(v).is_some() => {
-                    r.number_shown_latex(v, &crate::sym::Display::default())
+                    r.number_shown_latex(v, &display)
                 }
                 // A coordinate held as math (a sequence's entry read
                 // into it): its LaTeX, not the handle as a number.
@@ -891,7 +1010,7 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
                 {
                     r.doc.math_latex(cell)
                 }
-                v => math_number(v),
+                v => r.number_shown_latex(v, &display),
             })
             .collect();
         let latex = match &entries[..] {
@@ -1058,15 +1177,16 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             "legend",
             bare_with(|r, c| {
                 // Its corner, lower-cased as the current core sends it, and
-                // whether it is boxed (CORE-REQUESTS row 21).
-                let position = r
-                    .doc
-                    .attr_text(c, "position")
-                    .map(|p| p.trim().to_lowercase())
-                    .filter(|p| {
-                        ["upperright", "upperleft", "lowerright", "lowerleft"].contains(&p.as_str())
-                    })
-                    .unwrap_or_else(|| "upperright".into());
+                // whether it is boxed (CORE-REQUESTS row 21). One outside a
+                // graph isn't drawn, and the load keeps no corner of it.
+                let kept = r
+                    .kept_prop(c, "position")
+                    .is_some_and(|v| !crate::program::is_missing(v));
+                let position = if kept {
+                    r.text(c, "position")
+                } else {
+                    "upperright".to_string()
+                };
                 let mut out = props([
                     ("legendElements", legend_elements(r, c).into()),
                     ("position", position.into()),
@@ -1168,9 +1288,12 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     } else {
         r.text(c, "grid").into()
     };
+    // Its width's normal form, `425px`, as the size it is.
+    let width = r.text(c, "width");
+    let pixels: Option<f64> = width.strip_suffix("px").and_then(|w| w.parse().ok());
     out.insert(
         "width".into(),
-        json!({ "size": r.num(c, "width"), "isAbsolute": true }),
+        json!({ "size": pixels, "isAbsolute": true }),
     );
     out.insert("aspectRatio".into(), r.num(c, "aspectRatio").into());
     for name in ["horizontalAlign", "displayMode"] {
@@ -1657,7 +1780,7 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
             "point" | "equilibriumPoint" | "endpoint"
         )
     };
-    let closed_swatches = flag_or(doc, c, "displayClosedSwatches", false);
+    let closed_swatches = flag_or(r.doc, c, "displayClosedSwatches", false);
     // Its kind of swatch: 0 a line, 1 a marker, 2 a rectangle.
     let kind = |k: CompIdx| -> usize {
         if is_point(k) {
@@ -1686,9 +1809,8 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
         let Some(target) = doc.components.linked(l, for_object).next() else {
             continue;
         };
-        let names = |k: CompIdx| {
-            std::iter::successors(Some(k), |&x| doc.components.referent(x)).any(|x| x == target)
-        };
+        let names =
+            |k: CompIdx| std::iter::successors(Some(k), |&x| doc.referent(x)).any(|x| x == target);
         let Some(i) = objects.iter().position(|&(k, _)| names(k)) else {
             continue;
         };
@@ -1729,7 +1851,7 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
         let pick = |keys: &[&str]| -> Map<String, Value> {
             keys.iter()
                 .filter_map(|&key| Some((key.to_string(), style.get(key)?.clone())))
-                .collect()
+                .gathered()
         };
         let mut element = if swatch == 1 {
             let mut e = pick(&[

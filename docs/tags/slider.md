@@ -202,15 +202,6 @@ expectedFailures:
         fails:
             - "after step 2 (click): renders t: value"
             - "after step 3 (reload): renders t: value"
-    cells:
-        ref: "#4232, #4260"
-        reason: "the reference is a binding, both ways"
-        fails:
-            - "after step 1 (slide): $n is"
-            - "after step 2 (click): renders s: value"
-            - "after step 2 (click): renders t: value"
-            - "after step 3 (reload): renders s: value"
-            - "after step 3 (reload): renders t: value"
 ```
 
 ```yaml case
@@ -447,13 +438,6 @@ steps:
       expect:
           renders: { s: { value: 3 } }
           references: [{ ref: $n, value: 3 }]
-expectedFailures:
-    cells:
-        ref: "#4271"
-        reason: "the number written in it is ignored, and the slider goes from 0 to 10"
-        fails:
-            - "after the load: renders s: value"
-            - "after step 1 (slide): renders s: value"
 ```
 
 ```yaml case
@@ -469,14 +453,6 @@ steps:
       expect:
           renders: { s: { value: 6 } }
           references: [{ ref: $t, value: "6" }]
-expectedFailures:
-    cells:
-        ref: "#4262"
-        reason: "a slider bound to a text is refused"
-        fails:
-            - "after the load: renders s: it is"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<slider name=\"s\"'
-            - "after step 1 (slide): Error"
 ```
 
 ### slider.range: a slider follows its range and its step
@@ -648,10 +624,10 @@ expectedFailures:
         ref: "#4773"
         reason: "the errors at step stay after a slide, as every compile error does (ADR 0013), where the case's steps list none"
         fails:
-            - 'after step 1 (slide): unexpected error cells-bad-number at "step=\"0\""'
-            - 'after step 1 (slide): unexpected error cells-bad-number at "step=\"-1\""'
-            - 'after step 2 (slide): unexpected error cells-bad-number at "step=\"0\""'
-            - 'after step 2 (slide): unexpected error cells-bad-number at "step=\"-1\""'
+            - 'after step 1 (slide): unexpected error doenet-i0051 at "step=\"0\""'
+            - 'after step 1 (slide): unexpected error doenet-i0051 at "step=\"-1\""'
+            - 'after step 2 (slide): unexpected error doenet-i0051 at "step=\"0\""'
+            - 'after step 2 (slide): unexpected error doenet-i0051 at "step=\"-1\""'
 ```
 
 ```yaml case

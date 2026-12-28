@@ -500,6 +500,10 @@ reference-no-referent = Не знайдено об'єкта для посила�
 
 reference-multiple-referents = Знайдено кілька об'єктів для посилання: `{ $reference }`
 
+reference-names-nothing = Не знайдено об'єкта для посилання: `{ $reference }`
+
+reference-names-several = Знайдено кілька об'єктів для посилання: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Некоректний формат атрибута { $attribute } у `<{ $componentType }>`.

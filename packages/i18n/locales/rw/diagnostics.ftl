@@ -441,6 +441,10 @@ reference-no-referent = Nta cyerekezweho cyabonetse kuri: `{ $reference }`
 
 reference-multiple-referents = Habonetse ibyerekezweho byinshi kuri: `{ $reference }`
 
+reference-names-nothing = Nta cyerekezweho cyabonetse kuri: `{ $reference }`
+
+reference-names-several = Habonetse ibyerekezweho byinshi kuri: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Imiterere ntiyemewe ku kiranga { $attribute } cya `<{ $componentType }>`.

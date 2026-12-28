@@ -91,6 +91,28 @@ impl SlotCells {
                     )
             });
             stack.extend(hide.map(|s| self.cell_of(s)));
+            let ty = x.components.component_type[c.index()];
+            // A collect's hide is its copies' too.
+            let p = x.components.parent[c.index()];
+            if !p.is_none()
+                && let ty = x.components.component_type[p.index()]
+                && ty.def().machinery == Some(crate::components::Machinery::Collect)
+                && let Some(pi) = ty.prop_index("hide")
+            {
+                stack.push(self.cell_of(x.slots().slot(p, pi)));
+            }
+            // Whether a case is shown, so what it holds gives the entry.
+            let active = ty.gate_prop().map(|pi| x.slots().slot(c, pi));
+            stack.extend(active.map(|s| self.cell_of(s)));
+            // An extend of one is one too (#4680).
+            let list_input = ty.tag() == "mathInput"
+                && std::iter::successors(Some(c), |&r| x.components.referent(r)).any(|r| {
+                    let node = x.components.dast_node[r.index()];
+                    !node.is_none() && x.compiled.dast.attr_peek(node, "list").is_some()
+                });
+            if list_input && let Some(pi) = ty.prop_index("numItems") {
+                stack.push(self.cell_of(x.slots().slot(c, pi)));
+            }
             givers.extend(x.components.held(c));
             givers.extend(x.components.referent(c));
         }
@@ -100,11 +122,8 @@ impl SlotCells {
         if !overrides.is_empty() {
             for c in CompIdx::below(x.components.dast_node.len()) {
                 let node = x.components.dast_node[c.index()];
-                stack.extend(
-                    (0..crate::style::OVERRIDES.len() as u8)
-                        .filter_map(|k| overrides.get(&(node, k)))
-                        .map(|port| self.cell_of(x.slots().slot(c, port.index()))),
-                );
+                let ports = overrides.get(&node).into_iter().flatten();
+                stack.extend(ports.map(|(_, port)| self.cell_of(x.slots().slot(c, port.index()))));
             }
         }
         // What decides which components a collect gathers, read once it is
@@ -114,8 +133,7 @@ impl SlotCells {
             stack.extend(active.map(|pi| self.cell_of(x.slots().slot(g.case, pi))));
         }
         for l in &x.lengths {
-            let live = x.components.component_type[l.list.index()].live_len();
-            stack.extend(live.map(|pi| self.cell_of(x.slots().slot(l.list, pi))));
+            stack.push(self.cell_of(x.slots().slot(l.list, l.prop)));
         }
         // The display settings a stand-in chooses among its members', where
         // one writes them: the view reads them through a copy of it
@@ -141,17 +159,23 @@ impl SlotCells {
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);
-            // The echoes of what is drawn that are given
-            // (`Stamp::view_reads_echoes`).
-            if !echoes.is_empty() && (rendered[c.index()] || as_value[c.index()]) {
+            // The echoes whose attribute the document writes with a
+            // reference (`Stamp::view_reads_echoes`).
+            if !echoes.is_empty() {
                 let node = x.components.dast_node[c.index()];
-                stack.extend(ty.echoes_sent_if_given().filter_map(|(op, when)| {
+                stack.extend(
+                    crate::components::derived::echoes_of(ty)
+                        .filter(|(_, row)| x.compiled.plans.gives_setting(row.name))
+                        .filter_map(|(op, _)| echoes.get(&(node, op)))
+                        .map(|port| self.cell_of(x.slots().slot(c, port.index()))),
+                );
+            }
+            if !echoes.is_empty() {
+                let node = x.components.dast_node[c.index()];
+                stack.extend(ty.echoed_settings().filter_map(|op| {
                     let slot = x.slots().slot(c, echoes.get(&(node, op))?.index());
-                    when.is_output(match &x.sources[slot.index()] {
-                        BuiltSource::Const(v) => Some(*v),
-                        _ => None,
-                    })
-                    .then(|| self.cell_of(slot))
+                    (!matches!(x.sources[slot.index()], BuiltSource::Const(_)))
+                        .then(|| self.cell_of(slot))
                 }));
             }
             // Snapping reads a sticky group's settings and every point of
@@ -162,15 +186,16 @@ impl SlotCells {
             // What the view reads only where it is given (`define`'s walk).
             let given = |pi: usize| {
                 (rendered[c.index()] || as_value[c.index()])
-                    && ty.sent_if_given(pi).is_some_and(|when| {
-                        let slot = self.cell_of(x.slots().slot(c, pi));
-                        let def = self.def(slot).index();
-                        def < x.sources.len()
-                            && when.is_output(match &x.sources[def] {
-                                BuiltSource::Const(v) => Some(*v),
-                                _ => None,
-                            })
-                    })
+                    && (ty.echoes_setting(pi, &x.compiled.plans.given_settings)
+                        || ty.sent_if_given(pi).is_some_and(|when| {
+                            let slot = self.cell_of(x.slots().slot(c, pi));
+                            let def = self.def(slot).index();
+                            def < x.sources.len()
+                                && when.is_output(match &x.sources[def] {
+                                    BuiltSource::Const(v) => Some(*v),
+                                    _ => None,
+                                })
+                        }))
             };
             for pi in 0..np {
                 if sticky

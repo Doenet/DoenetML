@@ -15,7 +15,7 @@ component! {
     /// `<sideBySide>`: its children in columns, `widths` wide, between
     /// `margins`, aligned by `valigns`.
     tags: ["sideBySide"],
-    flags: [container],
+    flags: [container, gathered_whole],
     list_item: Panels,
     sequence: [widths, vAligns],
     props {
@@ -63,7 +63,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             });
         }
     }
-    let Some(n) = ctx.child_count() else {
+    let Some(n) = ctx.panel_count() else {
         let mut wiring = ElemWiring::with_list(ComponentType::SideBySide, 0);
         wiring.set_planned(Planned {
             margin1: Wire::absent(),

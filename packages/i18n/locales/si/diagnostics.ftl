@@ -442,6 +442,10 @@ reference-no-referent = යොමුව සඳහා යොමු වන දෙ�
 
 reference-multiple-referents = යොමුව සඳහා යොමු වන දේවල් කිහිපයක් හමු විය: `{ $reference }`
 
+reference-names-nothing = යොමුව සඳහා යොමු වන දෙයක් හමු නොවීය: `{ $reference }`
+
+reference-names-several = යොමුව සඳහා යොමු වන දේවල් කිහිපයක් හමු විය: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` හි { $attribute } උපලක්ෂණයේ ආකෘතිය අවලංගුය.

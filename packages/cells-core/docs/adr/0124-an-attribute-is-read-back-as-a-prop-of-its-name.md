@@ -10,7 +10,7 @@ The current core answers `$m.simplify`, `$p.hidden`, `$g.showNavigation`
 and hundreds of others: almost every attribute an author writes is also a
 property of its name, read back as the current core shows it. The cells
 core planned a prop only where its planner acts on the attribute, so a
-reference to any other attribute was an unknown prop (`cells-unknown-prop`),
+reference to any other attribute was an unknown prop (`doenet-e0106`),
 and an author's document that read one did not load as written (#2866).
 The property probe (#2981) lists 612 such props on 81 types.
 
@@ -47,9 +47,29 @@ ignores would no longer be refused.
    viewer does not see an echo: the core's `view::read::prop_cell`, and
    the bridge's `table.cell`, whose index leaves out the names
    `Core::type_echoes` lists. Neither side reads an echo's cell, and an
-   echo needs no `rendered` mark (ADR 0019).
+   echo needs no `rendered` mark (ADR 0019). The exception is decision 8.
 7. **An echo costs what a constant costs.** Unwritten, it is a pooled
    constant. Unread, it is elided (ADR 0123).
+8. **A setting written with a reference is drawn as its echo holds it**
+   (added 2026-12-25). `boxed="$b"` has no literal for the renderer to
+   read, and was drawn as not written, with no diagnostic.
+   `derived::given_settings` lists the attributes a document writes with a
+   reference that a prop of their type holds (an echo, or a check-work
+   button's `submitLabel`). Each is planned as if a reference read it, a
+   pruned load keeps it on every drawn component, and
+   `Document::attr_through` answers it where the nearest writer wrote a
+   reference, so a copy follows its source's. A document that writes no
+   setting so pays nothing. A name the current core has no property of
+   (a list's `marker`, a choice input's `placeHolder`, a `<cascade>`'s
+   `boxAll`), or that the type computes a prop of its own for (a
+   spreadsheet's `hiddenRows`), is held by an echo no reference can name
+   (`Echo::drawn`); a text one takes text and references together
+   (`placeHolder="Pick $t"`). A copy has no such echo: it reads its
+   referent's, which a pruned load keeps, drawn or not. A setting with no
+   prop (`derived::drawn_as_written`) is an error at the attribute (`doenet-e0090`), and the element
+   is drawn as if it were not written; one that decides how the element is
+   made (`components::read_as_written`) is an error in the element's place,
+   as in the current core.
 
 ## Consequences
 

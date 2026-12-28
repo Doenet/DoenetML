@@ -93,11 +93,6 @@ expectedFailures:
         reason: "left unevaluated: max(1/2, 0.3, 2/3)"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4236"
-        reason: "left unevaluated: max(1/2, 0.3, 2/3)"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

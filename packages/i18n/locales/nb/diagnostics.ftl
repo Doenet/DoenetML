@@ -458,6 +458,10 @@ reference-no-referent = Fant ingen referent for referansen: `{ $reference }`
 
 reference-multiple-referents = Fant flere referenter for referansen: `{ $reference }`
 
+reference-names-nothing = Fant ingen referent for referansen: `{ $reference }`
+
+reference-names-several = Fant flere referenter for referansen: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ugyldig format for attributtet { $attribute } på `<{ $componentType }>`.

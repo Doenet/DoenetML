@@ -497,6 +497,10 @@ reference-no-referent = Nu s-a găsit niciun referent pentru referința: `{ $ref
 
 reference-multiple-referents = S-au găsit mai mulți referenți pentru referința: `{ $reference }`
 
+reference-names-nothing = Nu s-a găsit niciun referent pentru referința: `{ $reference }`
+
+reference-names-several = S-au găsit mai mulți referenți pentru referința: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format nevalid pentru atributul { $attribute } al `<{ $componentType }>`.

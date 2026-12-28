@@ -1,7 +1,0 @@
-{
-    "reference/when.mdx#a4d9d19597": {
-        "ref": "#4817",
-        "reason": "a named `<when>` tells whether its condition held at the last submission, not now",
-        "fails": ["after step 1 (typeMath): shows"]
-    }
-}

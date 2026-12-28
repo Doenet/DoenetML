@@ -155,19 +155,6 @@ steps:
           shows: "[false] falso"
           references:
               - { ref: $bi, value: false }
-expectedFailures:
-    js:
-        ref: "#3537"
-        reason: "the words stay true and false in a document whose lang is es"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3537"
-        reason: "the words stay true and false in a document whose lang is es; a boolean input also has no text property (#3611)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case

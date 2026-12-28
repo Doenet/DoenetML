@@ -32,9 +32,21 @@ spec! {
     }
 
     case "without a match or a replacement, the math as it is" {
-        doenet r#"<substitute name="s" match="x">x+1</substitute>
+        doenet r#"<substitute name="s" match="x" simplify>x+1+1</substitute>
                   <substitute name="t" type="text" replacement="y">x+1</substitute>"#;
-        expect { "s.expr" = "x + 1", "t.value" = "x+1" }
+        expect { "s.expr" = "x + 1 + 1", "t.value" = "x+1" }
+    }
+
+    // An empty input's blank is a replacement (VALUES-2.3), at load as after
+    // an entry is taken back.
+    case "a blank replacement takes the match's place" {
+        doenet r#"<mathInput name="mi"/><substitute name="s" match="c" replacement="$mi">a+b=c</substitute>
+                  <text name="t">$s</text>"#;
+        expect { "t.value" = "a + b = ＿" }
+        request { "mi.expr" = "d" }
+        expect { "t.value" = "a + b = d" }
+        request { "mi.expr" = "" }
+        expect { "t.value" = "a + b = ＿" }
     }
 
     case "a request writes the math back" {
@@ -70,6 +82,28 @@ spec! {
         }
     }
 
+    case "its settings follow what a reference names" {
+        doenet r#"<booleanInput name="b"/><booleanInput name="w"/>
+                  <substitute name="s" type="text" match="z" replacement="q" preserveCase="$b">Zoe z</substitute>
+                  <substitute name="mc" type="text" match="z" replacement="q" matchCase="$b">Zoe z</substitute>
+                  <substitute name="ww" type="text" match="z" replacement="q" matchWholeWord="$w">z zz</substitute>
+                  <text name="read">$s.preserveCase $mc.matchCase $ww.matchWholeWord</text>
+                  <substitute name="m" match="x" replacement="q" preserveCase="$b">x+1</substitute>"#;
+        expect {
+            "s.value" = "qoe q", "mc.value" = "qoe q", "ww.value" = "q qq",
+            "read.value" = "false false false", "m.expr" = "q + 1"
+        }
+        request { "b.value" = 1 }
+        expect {
+            "s.value" = "Qoe q", "mc.value" = "Zoe q", "ww.value" = "q qq",
+            "read.value" = "true true false"
+        }
+        request { "w.value" = 1 }
+        expect { "ww.value" = "q zz", "s.value" = "Qoe q" }
+        request { "b.value" = 0 }
+        expect { "s.value" = "qoe q", "mc.value" = "qoe q" }
+    }
+
     case "a text that follows a value" {
         doenet r#"<textInput name="ti" prefill="hello there"/>
                   <textInput name="m" prefill="e"/>
@@ -91,5 +125,14 @@ spec! {
         doenet r#"<substitute name="s" match="X" replacement="b" matchCase matchWholeWord preserveCase>X+x</substitute>
                   <text name="p">$s.matchCase</text>"#;
         expect { "s.expr" = "b + x", "p.value" = "true" }
+    }
+
+    // A copy or an extend that names no type is of its referent's, through
+    // another such copy too.
+    case "a copy or an extend of a text one is of text" {
+        doenet r#"<substitute name="s" type="text" match="a" replacement="b">cat</substitute>
+                  <substitute name="e" extend="$s"/><substitute name="c" copy="$s"/>
+                  <substitute name="ee" extend="$e"/>"#;
+        expect { "s.value" = "cbt", "e.value" = "cbt", "c.value" = "cbt", "ee.value" = "cbt" }
     }
 }

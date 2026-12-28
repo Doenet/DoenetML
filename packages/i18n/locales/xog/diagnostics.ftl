@@ -546,6 +546,10 @@ reference-no-referent = Tewali kidhuuliddwa ku kiraga kino: `{ $reference }`
 
 reference-multiple-referents = Bidhuuliddwa ebintu bingi ku kiraga kino: `{ $reference }`
 
+reference-names-nothing = Tewali kidhuuliddwa ku kiraga kino: `{ $reference }`
+
+reference-names-several = Bidhuuliddwa ebintu bingi ku kiraga kino: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Enteekateeka y'engeri { $attribute } eya `<{ $componentType }>` tetuufu.
