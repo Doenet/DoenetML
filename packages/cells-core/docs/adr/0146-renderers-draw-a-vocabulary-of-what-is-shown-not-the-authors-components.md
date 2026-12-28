@@ -4,6 +4,7 @@ Status: proposed 2026-12-28. Nothing is implemented yet. Three of its
 choices are the maintainer's, made 2026-12-28 in the core-API discussion:
 an element type describes meaning, not pixels; specialized widgets stay
 types of their own; a renderer does not see the author's component type.
+Decision 8 (a renderer and its core are always the same release),
 Decision 9's rules for merging and naming types, Decision 10 (styles are
 sent once and referenced by id), Decision 11 (a boolean is sent with the
 document's word for it), Decision 12 (a math value is its LaTeX and its
@@ -172,12 +173,29 @@ one vocabulary for what it reads and what it writes; the author's
 property names are for hosts and graders (`readProperties`,
 `keyOf`), not renderers.
 
-### 8. An unknown type draws its children
+### 8. A renderer and its core are the same release, so every type is known
 
-A renderer that meets a type it does not know (from a newer core) draws
-the element's children, so text and math inside a new container still
-show. Each type puts in its children whatever of its content is text or
-other elements, not only in properties, where that is its meaning.
+Decided by the maintainer, 2026-12-28: renderers and the core are never
+run at different versions; they ship and are deployed together.
+
+1. **The list of types is closed for a release.** A renderer suite handles
+   every type of the release it is built with. There is no fallback for a
+   type a renderer does not know, because one never arrives: a core that
+   adds a type ships with the renderers that draw it.
+2. **The compiler checks it.** The element union is generated from the
+   core's types (Decision 5), so a renderer that switches on `type` is
+   checked to be exhaustive (TypeScript's `never` in the default branch),
+   and a type added in the core fails the renderer's build until it is
+   drawn. The prototype's registry is typed as a record over every type,
+   with the same effect.
+3. **An unknown type at run time is a bug.** If one reaches a renderer
+   (a build mixing releases by mistake), it shows an error in that
+   element's place, naming the type, and draws nothing of it: it does not
+   guess. A consumer that wants to check can compare `core.release` (ADR
+   0120 amendment, A13) with the release it was built for.
+4. **Renderers outside the viewer follow the same rule.** PreTeXt and
+   print, a screen reader view or a native viewer are built against a
+   release's generated types and shipped with that release's core.
 
 ### 9. The vocabulary
 
