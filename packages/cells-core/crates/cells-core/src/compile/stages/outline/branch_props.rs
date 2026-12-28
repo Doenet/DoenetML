@@ -274,6 +274,17 @@ impl Outlining<'_> {
                         {
                             break;
                         }
+                        // A property after a choice in a branch that
+                        // stands for the one component each of its
+                        // branches has of the name (`$P.x`, #4598) is
+                        // that component's, read in each.
+                        if j + 1 < names.len()
+                            && (self.settled.choices[cid.index()].branches.iter())
+                                .any(|&b| self.rd().through_inner_stand_in(b, &path, names[j + 1]))
+                            && self.make_inner_name(cid, &path, m, i)
+                        {
+                            break;
+                        }
                         if self
                             .rd()
                             .names_in_what_is_extended(&self.ar, cid, &path, names[j])

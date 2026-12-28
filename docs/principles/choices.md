@@ -4267,13 +4267,6 @@ expect:
     shows: "[false] 3 [⟦e0094⟧]"
     diagnostics:
         - { level: error, marks: $x, quotes: ["$x", "<math>", "<text>"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#4598, #3045"
-        reason: "the name is counted as the nested <conditionalContent>, which its message names as the type, not the <math> and <text> in its branches"
-        fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: unexpected error doenet-e0094 at "$x"'
 ```
 
 ```yaml case
@@ -4623,13 +4616,6 @@ expectedFailures:
 name: on a tag, a name a nested case without an else holds can be absent, whatever follows it
 doenetML: <booleanInput name="b"/><math name="x">5</math><conditionalContent><case condition="$b"><conditionalContent><case condition="$b"><point name="P">(1,2)</point></case></conditionalContent></case><else><point name="P">(3,4)</point></else></conditionalContent><p><number extend="$P.x"/></p>
 expect: { shows: "[false] 5 ( 3, 4 ) 3" }
-expectedFailures:
-    cells:
-        ref: "#4598"
-        reason: "$P.x is doenet-e0106 (the nested <conditionalContent> has no prop x): a blank and an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0106 at "$P.x"'
 ```
 
 ```yaml case

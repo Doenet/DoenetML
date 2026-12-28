@@ -9301,6 +9301,45 @@ impl<'a> SourceReader<'a> {
         false
     }
 
+    /// Whether the one name of `path` is, in branch `b`, a choice there
+    /// that stands for the component of that name each of its branches
+    /// holds ([`Self::in_each_branch_of`]), not one of that name, and
+    /// `next`, the name written after it, names no component inside any of
+    /// those, nor are they groups, which hold names: a property of theirs.
+    pub(in crate::compile) fn through_inner_stand_in(
+        &self,
+        b: TemplateId,
+        path: &[NameId],
+        next: StrId,
+    ) -> bool {
+        let &[id] = path else {
+            return false;
+        };
+        let Some(e) = self.names().entry(b, ROOT_SCOPE, id) else {
+            return false;
+        };
+        if e == crate::compile::ir::names::AMBIGUOUS
+            || !self.shows_from_inside(b, e, id)
+            || self.in_each_branch_of(b, e, id).is_none()
+        {
+            return false;
+        }
+        let Body::Choice(c) = self.outlined(b).elems[e.index()].body else {
+            return false;
+        };
+        let Some(next) = self.names().id_of(self.dast, next) else {
+            return true;
+        };
+        self.choice(c).branches.iter().all(|&ib| {
+            self.one_elem(ib).is_some_and(|z| {
+                let el = &self.outlined(ib).elems[z.index()];
+                !matches!(el.body, Body::Choice(_))
+                    && !el.component_type.plays(Role::Group)
+                    && self.names().entry(ib, z, next).is_none()
+            })
+        })
+    }
+
     /// Whether some branch of choice `e` of template `t`, one that shows
     /// its names, has a component at `path`.
     fn shown_inside(&self, t: TemplateId, e: ElemId, path: &[NameId]) -> bool {
