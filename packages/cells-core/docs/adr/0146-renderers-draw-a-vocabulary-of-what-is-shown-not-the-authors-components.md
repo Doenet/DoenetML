@@ -4,7 +4,9 @@ Status: proposed 2026-12-28. Nothing is implemented yet. Three of its
 choices are the maintainer's, made 2026-12-28 in the core-API discussion:
 an element type describes meaning, not pixels; specialized widgets stay
 types of their own; a renderer does not see the author's component type.
-The rest is proposed for the maintainer's decision. It refines ADR 0120's
+Decision 10 (styles are sent once and referenced by id) is the
+maintainer's, 2026-12-28. The rest is proposed for the maintainer's
+decision. It refines ADR 0120's
 Decision 3 ("the schema describes props by type and by context") and its
 2026-12-28 amendment, and supersedes ADR 0020's decision that a
 component's props are "whatever its prototype component renderer
@@ -148,13 +150,7 @@ properties repeated per contract:
   a `label` element whose children are its content (text, math, both),
   with a `labelPosition` where the type has one. It replaces `label`
   strings, `labelHasLatex`, `hasLatex` and `labelForGraph`.
-- **Styles are referenced, not repeated.** The tree carries the
-  document's styles once, `styles: Record<StyleId, Style>`, each a
-  resolved style of ADR 0126's tables with its dark-mode values beside its
-  light ones; an element carries `style: StyleId`. A change of a reader's
-  style overrides changes `styles`, not every element. It replaces
-  `selectedStyle` and the `…DarkMode` and `…Word` properties; the
-  renderer chooses light or dark.
+- **Styles are referenced, not repeated** (Decision 10).
 - **What may move is what may be written.** `draggable`, `movable`,
   `verticesDraggable`, `endpointsDraggable` and the like leave the
   properties: ADR 0120 amendment A8's `writableProperties` says what a
@@ -220,6 +216,80 @@ Two examples of meaning over today's shape:
   it is collapsible and open, not the HTML tag that holds it
   (`containerTag`) or how its first child aligns in a list item.
 
+### 10. Styles are resolved by the core, sent once, and referenced by id
+
+Decided by the maintainer, 2026-12-28.
+
+An element's look has three sources: the style table of its scope (ADR
+0084: the defaults or a `<stylePalette>`, with the `<styleDefinition>`s
+over it, inherited and changed section by section), its style number (ADR
+0126's order, which may be a reference and so change as the document
+runs), and the override attributes it or its referents write
+(`lineColor`, `markerStyle`, ...). Today the view resolves all three for
+every element and sends the result, up to 38 keys, as its
+`selectedStyle` (`document/styles.rs`, `selected_style_map`): twenty points
+in style 1 send the same style twenty times.
+
+1. **The core resolves a style exactly as it does now**, and keeps one copy
+   of each distinct result. The tree carries them once, beside its
+   elements:
+
+   ```ts
+   interface Tree {
+       root: ComponentIdx;
+       elements: Record<ComponentIdx, Element>;
+       styles: Record<StyleId, Style>;
+   }
+   ```
+
+   An element that draws in a style carries `style: StyleId`. Two elements
+   whose resolved styles are equal share an id; an element whose override
+   attributes give it a style of its own gets an entry of its own.
+2. **A `StyleId` is an opaque key**, like an element id: it is not the
+   style number (the same number names different styles in different
+   scopes, and overrides make more), it is stable while its style is in
+   the tree, and nothing may be stored by it. A renderer that has to say
+   which style something is says its color words, which are meaning.
+3. **A `Style` is complete and resolved.** Every key of the table
+   (`style/table.rs`): line, marker, fill, text, high-contrast and
+   background colors, each with its dark-mode value and the words for both;
+   widths, opacities, and line, marker and fill styles with their words.
+   Missing words and dark-mode colors are derived by the core (ADR 0084),
+   so an entry has every field, typed by a struct like the element types.
+   A renderer resolves nothing. Light or dark is the renderer's choice,
+   from the reader's setting, between values both in the entry.
+4. **A style changes in one place.** `TreeChanges` gains a channel for
+   styles:
+
+   ```ts
+   interface TreeChanges {
+       elements: Record<ComponentIdx, ElementChange>;
+       styles?: Record<StyleId, Style>;
+   }
+   ```
+
+   An entry in `styles` is a style that enters the tree or whose values
+   changed; it is sent whole (a style is small, and A9's rule then holds
+   for it too). An element moving to another style is a change of its
+   `style` property. A changed `<styleDefinition>` value changes one entry,
+   not every element drawn in it.
+5. **Styles are forgotten as elements are** (ADR 0120 amendment, A5). The
+   tree's styles are those its elements name; a style no element in the
+   tree names is dropped from it, decided over the whole call, and is sent
+   again whole if an element names it later. A consumer applying changes
+   keeps every style it was sent and needs no rule of its own: an unnamed
+   style is harmless, and a consumer that wants to may drop the entries no
+   element names.
+6. **Headings draw in the same styles.** A section's title colors
+   (`titleColor`, `titleColorDarkMode`, `titleColorWord`) leave its
+   properties: the title carries the `style` its colors come from.
+7. **A reader's preferences change styles, not elements.** ADR 0084 leaves
+   reader style overrides unsupported; if they come, they change entries of
+   `styles` (the core resolves them in), and no element is re-sent.
+
+This replaces `selectedStyle` and every `…DarkMode`, `…Word` and title
+color property on elements.
+
 ## Considered options
 
 - **Keep the author's tags, and type each component's properties.** One
@@ -231,6 +301,17 @@ Two examples of meaning over today's shape:
   closed, but it throws away what the thing is: a screen reader cannot say
   "the graph of f(x) = x²" from a path, and PreTeXt cannot emit PreFigure
   from one. Rejected by Decision 2.
+- **Styles resolved on every element** (today's `selectedStyle`). As
+  simple for a renderer as Decision 10, but every element repeats its
+  style, and a changed definition re-sends every element drawn in it.
+  Rejected by the maintainer.
+- **Send the style tables, numbers and overrides, and let the renderer
+  resolve.** Smallest, and closest to what the author wrote, but every
+  renderer would reimplement the core's style rules (scope tables, the
+  number's inheritance, overrides through references, a chart series
+  taking the next number, derived words and dark-mode colors), which about
+  33 principle cases test in the core today. Rejected by the maintainer:
+  it is logic every consumer has to understand.
 - **Send the component type beside the vocabulary type**, for renderers
   that want it. Rejected by Decision 4: a renderer that branches on the
   author's component ties itself to the author's language again, which is
@@ -260,9 +341,14 @@ After ADR 0120's amendment step 1 (the rename), since both rewrite the same
 contracts and renderers. Each step is a PR and leaves the prototype
 working.
 
-1. **The shared parts and the tree's styles.** `MathValue`, `StyleId` and
-   `Style` with the tree's `styles`, labels as elements, placement, in
-   `api.rs`, with their TypeScript and JSON Schema generated.
+1. **The shared parts and the tree's styles.** `MathValue`, labels as
+   elements and placement in `api.rs`, with their TypeScript and JSON
+   Schema generated. `StyleId`, `Style`, the tree's `styles` and the
+   `styles` channel of `TreeChanges` (Decision 10): the view interns each
+   resolved style per call, sends an element's `style` beside its
+   `selectedStyle` until its family moves, and forgets unnamed styles
+   with A5's walk; a test that a changed `<styleDefinition>` value sends
+   one style and no element.
 2. **One family at a time.** For each family of Decision 9 (values, then
    structure, inline, lists, revealable, graph, inputs, media, widgets):
    declare its types' structs, make the view's contracts map components
@@ -290,9 +376,6 @@ working.
 3. **Booleans**: sent as a value the renderer words, or with the
    document's words for `true` and `false` (the document's language is the
    core's, ADR 0001's amendment).
-4. **Styles**: a resolved style per `StyleId` (proposed), or the style
-   tables of ADR 0126 sent as they are, with the renderer resolving a
-   style number.
-5. **List-item layout** (`listItemInlineAlignment`,
+4. **List-item layout** (`listItemInlineAlignment`,
    `renderInlineForListItem`): whether "this block leads a list item" is a
    property of meaning the core decides, or the renderer's own layout.
