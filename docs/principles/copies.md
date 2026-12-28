@@ -4223,12 +4223,6 @@ expect: { showsOf: [{ name: p, shows: "1.235|1.235|1.2346" }, { name: q, shows: 
 steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2|1.235|1.2346" }] } }
     - { do: typeMath, name: mi, value: "9.87654321", expect: { showsOf: [{ name: q, shows: "9.87654321|1.23456789" }] } }
-expectedFailures:
-    cells:
-        ref: "#4418"
-        reason: "a copy of a math made from a property follows the source's rounding"
-        fails:
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

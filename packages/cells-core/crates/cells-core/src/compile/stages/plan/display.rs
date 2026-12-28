@@ -380,6 +380,12 @@ impl Planning<'_> {
                 // takes its child's settings, as the current core's.
                 if !coupled
                     && def.name != "hide"
+                    && let Some(source) = self.held_copy_setting(t, e, def.name)?
+                {
+                    // A copy that holds a value keeps how it was shown.
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                } else if !coupled
+                    && def.name != "hide"
                     && let Some(source) = self.extended_setting(t, e, def.name)?
                 {
                     // An extend's is its source's (INHERITANCE-1.8).
@@ -1004,6 +1010,76 @@ impl Planning<'_> {
         let whole = self.ar.refs[p.index()].clone();
         let q = self.ar.push_ref(whole);
         self.setting_of(t, q, name, false, false)
+    }
+
+    /// Setting `name` of a copy that holds the value it was made with (a
+    /// copy of a property, of a list's entry, of a math made from one):
+    /// the one its source showed when the copy was made, which it keeps
+    /// as the source changes (COPIES-1.5, #4418). One the source does not
+    /// set is still found where the view finds it.
+    fn held_copy_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let row = self.rd.own_row(t, e);
+        if !row.copy.unlinked() {
+            return Ok(None);
+        }
+        let ty = row.component_type;
+        let plan = &self.tables[t.index()].plans[e.index()];
+        let Some(p) = plan.extend.or(row.extend) else {
+            return Ok(None);
+        };
+        let held = ["expr", "value"].iter().any(|n| {
+            ty.prop_index(n)
+                .and_then(|k| plan.props.get(k))
+                .is_some_and(|s| matches!(s, Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(_)))))
+        });
+        if !held {
+            return Ok(None);
+        }
+        // A list's entry that is a component written in it: that
+        // component's own setting, before the list's.
+        let p = if self.ar.refs[p.index()].entries.is_empty() {
+            p
+        } else {
+            match self.entry_component_writing(t, p, name) {
+                Some(Ok(r)) => r,
+                _ => return Ok(None),
+            }
+        };
+        // One its source fixes at load (written, its default, or not
+        // given) the view finds as it is.
+        // Of a property, its component's.
+        let whole = if self.ar.refs[p.index()].prop.is_some() {
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.prop = None;
+            self.ar.push_ref(plan)
+        } else {
+            p
+        };
+        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, whole) {
+            let row = self.rd.referent_row(rt, re);
+            let fixed = match row.component_type.prop_index(name) {
+                Some(k) => (self.tables[rt.index()].plans[re.index()].props.get(k))
+                    .is_some_and(|s| matches!(s, Source::Leaf(Leaf::Const(_) | Leaf::Given(..)))),
+                // A type that holds none (a point) has what it writes.
+                None => {
+                    row.node == NodeId::NONE || self.rd.dast.attr_peek(row.node, name).is_none()
+                }
+            };
+            if fixed {
+                return Ok(None);
+            }
+        }
+        let Ok(q) = self.rd.plan_with_prop(&mut self.ar, t, p, name) else {
+            return Ok(None);
+        };
+        Ok(Some(Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
+            Arg::Ref(q, Sel::Whole),
+        )))))
     }
 
     /// Setting `name` of the component whose settings fill in element

@@ -60,7 +60,7 @@ the cells core. Of the unmarked ones:
 | decimals or fractions from a drag through a repeat's value | **open in the spec** (#4066) |
 | a typed entry shown as typed (`1/3`) or as read (`\frac{1}{3}`) | not stated; both pass the case |
 | a math input bound to an angle of `degrees="$d"` (`d` a math of 90) shows `1.570796327`, not `\frac{\pi}{2}` (principles/interaction.md) | **fixed**: degrees by reference are an expression, as written ones are; no tags page for `<angle>`, so the current core |
-| a copy of a list entry (`copy="$l[1]"`) follows the entry's `displayDigits` from an input after it is made (principles/lists.md, step 1: `2.7`, not `2.71828`) | **finding**: COPIES-1.5, "it keeps the display settings the value showed"; the value is held, its settings are read live (beside #4418) |
+| a copy of a list entry (`copy="$l[1]"`) follows the entry's `displayDigits` from an input after it is made (principles/lists.md, step 1: `2.7`, not `2.71828`) | **fixed**: COPIES-1.5, "it keeps the display settings the value showed": a copy that holds a value seeds the settings its source showed (#4418 too) |
 | a boolean shows `true`, not `verdadero`, in a `<document lang="es">`; a text input bound to one shows `false` | **cells as the spec states**: boolean.text, "a boolean is shown as the word `true` or `false`"; its `text` is in the language |
 | a section in a solution counted `1 2 3` where the JavaScript core shows blanks (principles/properties.md) | **cells as the spec states**: the case's own title |
 | a piecewise function shows `-f i n <` in the JavaScript core | **cells as the spec states** |

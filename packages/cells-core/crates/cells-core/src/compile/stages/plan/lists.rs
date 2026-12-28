@@ -461,6 +461,17 @@ impl<'a> Planning<'a> {
     /// entries aren't fixed), an error: which entry it is, and so whether
     /// it is hidden, isn't known at load. None to keep `p`.
     pub(super) fn entry_component(&mut self, t: TemplateId, p: RefId) -> Option<Result<RefId>> {
+        self.entry_component_writing(t, p, "hide")
+    }
+
+    /// `$l[k]` alone, as [`Self::entry_component`] finds it, where the
+    /// entry is a component that writes attribute `attr`.
+    pub(super) fn entry_component_writing(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        attr: &str,
+    ) -> Option<Result<RefId>> {
         let plan = &self.ar.refs[p.index()];
         let [only] = &plan.entries[..] else {
             return None;
@@ -499,7 +510,7 @@ impl<'a> Planning<'a> {
                 return None;
             }
             let node = row.node;
-            (node != NodeId::NONE && pl.rd.dast.attr_peek(node, "hide").is_some()).then_some(c)
+            (node != NodeId::NONE && pl.rd.dast.attr_peek(node, attr).is_some()).then_some(c)
         };
         if !pieces
             .iter()
