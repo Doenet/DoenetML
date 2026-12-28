@@ -636,7 +636,7 @@ it gives…") now cites `#5170 (decided 2026-12-28)`. The rest of the cluster
 follows the spec and gets implemented.
 
 **Owner:** display settings from a reference (displayDigits, styleNumber: #4307,
-#4419, #4418, #5030): C7. Still to be assigned: simplify, allowPermutations and
+#4419, #4418, #5030): C7. C11, after rows 29 and 205: simplify, allowPermutations and
 the matchesPattern settings written as references (#3010, #4903), numToSelect
 written as a sum (#5085), and withReplacement written as a reference (#3004). The
 layout attribute (`hAlign`, cells-banned, #4032) is presentation and is not in
@@ -795,6 +795,70 @@ Three kinds, none of them a core build gap:
 - `tags/polyline.md#a polyline flipped, and one with allowReflection="false" that is an error at load` (#4120)
 - `tags/searchSorted.md#items from an input that are none for now are an info` (#4179)
 - `tags/slider.md#a step of 0 or less is an error, and the slider's step is 1` (#4773)
+
+## 16. A compile-stage info for a condition a value can make true is missing (15 markers)
+
+**Owner:** not routed yet (P2 proposes it).
+
+**Symptom.** "no info at …", most often after the load, where the case expects the
+info a value-decided condition gets (DIAGNOSTICS-2.2), given at compile and kept
+(ADR 0013). Examples:
+
+- a sequence parameter from an input that can be invalid (`to="$n"`, #3798)
+- an index past an end that can change (`$pl[3]` for a legend, #4697; `$r[1][2]` after
+  an iteration that is one reference, #4642; `$n[$five]` in a boolean, #1499)
+- a point or a vector whose content from an input gives one coordinate where its
+  attributes give the rest (#4608, #4853)
+- a point from `$a.submittedResponses` (#4592, #4480)
+- an angle or a math from a text of LaTeX without `isLatex` (#4336, #4515)
+- an anchor whose value isn't a point (#3488)
+
+**Mechanism.** The core gives these infos from its compile-time range analysis:
+`compile/graph/eval.rs` `check_draw_indexes` (~808) gives `doenet-i0054` for an
+index past what a count can be. The point and angle planners
+(`components/geometry/point.rs`, `angle.rs`, `compile/stages/plan/entries.rs`) give
+`doenet-i0053` for a point that can be missing. Each condition above is a case that
+analysis doesn't reach yet:
+
+- a parameter's validity, beyond its range
+- an index through an iteration, a legend or a boolean's operand
+- a point's arity from attributes plus content
+- a reference into an answer's responses
+- a text read as LaTeX
+- an anchor's type
+
+So this is not one fix but one place to extend, check by check, each S.
+
+- `principles/lists.md#a repeat of points in brackets over a sequence whose length and step come from inputs, and a repeatForSequence of them, are a blank while either is blank` (#3798)
+- `principles/lists.md#a legend's label for an entry the list grows to is drawn once the entry is there, with an info while it isn't` (#4697)
+- `principles/names.md#an index after an iteration that is one reference to a sequence selects its term, bare and through an extend, as terms are added and all taken away` (#4642)
+- `principles/references.md#an angle from a text of LaTeX without isLatex is missing, as a math from it is, with an info, and with isLatex is its measure` (#4336, #4515)
+- `principles/references.md#a point from the submitted responses of an answer with one response is missing, with an info, before a submission, and one from its current responses is that response` (#4592, #4480)
+- `principles/repeats.md#a repeat over a sequence whose end is an input that starts empty has no iterations, beside one over a sequence of two` (#3798)
+- `principles/values.md#a point's content from an input, of one coordinate, is overridden by x, an info while it is; of two, it gives y` (#4608, #4853)
+- `principles/values.md#a vector's content from an input, of one coordinate, is overridden by x, an info while it is; of two, it gives y` (#4608, #4853)
+- `principles/values.md#content of a point or a vector its attributes give every coordinate of is a warning naming them, whatever its form; content that gives another is used` (#4853)
+- `tags/boolean.md#a blank entry from an index past the end counts, so a list holding one doesn't equal the list without it` (#1499)
+- `tags/math.md#an anchor whose value isn't a point is an info, and the last point is kept` (#3488, #3293, #4253, #4414)
+- `tags/sequence.md#a parameter from an input shows nothing while it is invalid, with an info` (#3798)
+
+Three more cases expect the info only after a step, where the value makes the
+condition true, and none at load:
+
+- `tags/functionIterates.md#a formula, variables and an initial value from math inputs, blank with an info until all three have one size` (#4404, #4299)
+- `tags/repeatForSequence.md#a letters from that stops being letters shows nothing, and the iterations come back, of one component or of several` (#3798)
+- `tags/sequence.md#a length no whole letters step can honor is an error at length, or an info when read from a value` (#3862)
+
+By the maintainer's ruling (#3949, decided 2026-12-21; ADR 0013), diagnostics are of
+the compile stage and don't come and go as values change. These three cases may
+then be decided against: the info at load and kept. That is the orchestrator's
+call.
+
+**Touches:** `compile/graph/eval.rs` (the range checks),
+`components/geometry/point.rs`, `angle.rs`, `compile/stages/plan/entries.rs`,
+`components/values/sequence.rs` (its parameters), and the
+anchor planning. **Estimate:** S per check, M in all.
+
 
 ## Not clustered yet
 
