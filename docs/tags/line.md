@@ -1144,7 +1144,8 @@ expectedFailures:
 `through` move by the same amount, and so do the points they are written from; a line written with a
 point and a `slope` keeps its slope, and its point moves, and a slope written from an input still
 sets it after the drag; a line written as an equation takes the equation of the line where it is
-dropped, and an equation written from an input is written back to it. A point written from a point
+dropped, and an equation written from an input is written back to it, as is a number written into
+the equation: dragging `<line>y=$n</line>` changes `n` (INTERACTION-1.2). A point written from a point
 constrained to a grid moves the whole line by where that point lands (point.drag-constrained). A line whose point is a
 symbol, or blank, can't move as a whole, so it doesn't move (INTERACTION-1.4). `fixed`,
 `fixLocation` and `draggable="false"` hold it (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3),
@@ -1297,6 +1298,42 @@ steps:
               - { ref: $mi, value: "y = -x + 3" }
               - { ref: $mu, value: "v = 3u - 2" }
               - { ref: $g3.l.slope, value: -1 }
+```
+
+```yaml case
+name: a number written into the equation takes the drag
+doenetML: |
+    <number name="n">1</number>
+    <graph><line name="l">y=$n</line><line name="k">y=2x+$n</line></graph>
+    <p name="p">$n|$l.equation|$k.equation</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1|y = 1|y = 2 x + 1" }
+steps:
+    - do: drag
+      name: l
+      to: [[0, 3], [1, 3]]
+      expect:
+          showsOf:
+              - { name: p, shows: "3|y = 3|y = 2 x + 3" }
+    - do: drag
+      name: k
+      to: [[-1.6, 1.8], [-1.4, 2.2]]
+      expect:
+          showsOf:
+              - { name: p, shows: "5|y = 5|y = 2 x + 5" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "5|y = 5|y = 2 x + 5" }
+expectedFailures:
+    js:
+        ref: "#5119"
+        reason: "a drag of a line written as an equation with a number in it doesn't move it, and the number stays"
+        fails:
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (reload): p shows"
 ```
 
 ```yaml case

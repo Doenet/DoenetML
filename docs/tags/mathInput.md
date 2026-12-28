@@ -1875,32 +1875,52 @@ steps:
     - { do: typeMath, name: a, value: "z", expect: { showsOf: [{ name: p, shows: "false false|true true" }] } }
 ```
 
-### mathInput.function-names: the editor's function names, with a warning at an entry that isn't one
+### mathInput.function-names: the editor's function names, with an error at an entry that isn't one
 
 **Statement.** `additionalFunctionNames` adds words the editor formats as function names as they
 are typed (`erf`), `removedFunctionNames` removes built-in ones (`min`), and `resetFunctionNames`
 replaces the whole list, the other two then unused. A name is two or more letters: an entry that
-isn't one is left out, with a warning at the attribute that quotes it; an attribute that isn't used
+isn't one is left out, with an error at the attribute that quotes it, as one bad entry of any
+list attribute is (ATTRIBUTES-1.1), and an error box after the input; an attribute that isn't used
 gives none. They change how the editor formats what is typed, not how an entry is read: `erf(x)`
 is read the same with or without `erf` as a name. How the editor formats it isn't checked here: the
 input sends the names to its editor, which a case doesn't read.
 
 ```yaml case
-name: an entry that isn't a function name is a warning at its attribute
+name: an entry that isn't a function name is an error at its attribute
 doenetML: <mathInput name="mi" additionalFunctionNames="erf e f1"/><mathInput resetFunctionNames="abc a x1" additionalFunctionNames="b"/><mathInput additionalFunctionNames="erf" removedFunctionNames="min"/>
 expect:
-    shows: "[] [] []"
+    shows: "[]⟦⟧ []⟦⟧ []"
     diagnostics:
         - {
-              level: warning,
+              level: error,
               marks: additionalFunctionNames="erf e f1",
               quotes: [e, f1],
           }
         - {
-              level: warning,
+              level: error,
               marks: resetFunctionNames="abc a x1",
               quotes: [a, x1],
           }
+expectedFailures:
+    js:
+        ref: "#5114"
+        reason: "a warning at each attribute, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "additionalFunctionNames=\"erf e f1\"" quoting ["e","f1"]'
+            - 'after the load: no error at "resetFunctionNames=\"abc a x1\"" quoting ["a","x1"]'
+            - 'after the load: unexpected warning doenet-w0082 at "additionalFunctionNames=\"erf e f1\""'
+            - 'after the load: unexpected warning doenet-w0082 at "resetFunctionNames=\"abc a x1\""'
+    cells:
+        ref: "#5115"
+        reason: "a warning at each attribute, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "additionalFunctionNames=\"erf e f1\"" quoting ["e","f1"]'
+            - 'after the load: no error at "resetFunctionNames=\"abc a x1\"" quoting ["a","x1"]'
+            - 'after the load: unexpected warning doenet-w0082 at "additionalFunctionNames=\"erf e f1\""'
+            - 'after the load: unexpected warning doenet-w0082 at "resetFunctionNames=\"abc a x1\""'
 ```
 
 ```yaml case

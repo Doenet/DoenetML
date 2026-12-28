@@ -406,6 +406,12 @@ hold a path alone: `$(P.)` isn't one, and is text as written, and `$(P.1)` names
 A tag in brackets right after `$(…)` is text too, with a warning that says to write the index inside
 the parentheses.
 
+`$$` is only for evaluating a function: `$$f(2)` (function.evaluate). `$$s` that isn't a function
+being evaluated, with no arguments in parentheses after it (`$$s`, `$$s[1]`), is an error at the
+reference, shown as an error box; it is never read as `$s`. In `copy="$$s"` and `extend="$$s"` it
+is an error too; where that error is marked, at the tag or at the attribute, is open (the
+`<function>` spec's Open items).
+
 A scalar has no entries. An index is read as the document runs and rounded to an integer, so
 `$l[$i]` follows `i`. An index may be any expression that is a number (`$l[2*$k]`,
 `$l[round($s+3)]`). An index that names nothing gives a blank; it is an error when the DoenetML
@@ -428,6 +434,7 @@ DoenetML fixes), and an info where it may name something later (DIAGNOSTICS-2.7)
 | `<number name="n">5</number><p>$n[1]</p>` | an error at `$n[1]` |
 | `<point name="P">(3,4)</point><p>$P.x[2]</p>` | an error at `$P.x[2]` |
 | `<p name="q"><math>1</math><math>2</math></p><p>$q[1]</p>` | an error at `$q[1]`, saying to name the child |
+| `<math name="s">x+1</math><p>$$s</p>` | shows `x + 1`, then an error box; an error at `$$s` |
 
 **Exceptions.**
 - An index after a `<group>`, an iteration, a pick or a shown case holding one component passes to
@@ -454,7 +461,8 @@ the iteration, not by its value), #4546 (an index after an entry of a list of po
 blank), #4547 (an index into one value is ignored), #4551 (an index after an answer's one response is
 refused), #4572 (a `<callAction>` that moves a point, named through an extend or a copy too, is a
 warning, `w0102`), #4895 (a child whose name is also a property's isn't found by a bare reference
-through an extend or a copy).
+through an extend or a copy), #5117 (the JavaScript core reads `$$s` that evaluates nothing as `$s`),
+#5118 (the cells core makes it a blank with no diagnostic, or an error that doesn't quote it).
 
 **Cases.**
 
@@ -462,6 +470,73 @@ through an extend or a copy).
 name: a path walks down through names
 doenetML: <p name="p">a <math name="m">x</math></p><p>$p.m</p>
 expect: { shows: a x x }
+```
+
+```yaml case
+name: $$ before what isn't a function being evaluated is an error at the reference, not read as $
+doenetML: |
+    <math name="s">x+1</math><function name="f">x^2</function><text name="t">hi</text>
+    <p name="a">$$s</p><p name="b">$$f</p><p name="c">$$t</p>
+    <p name="g">$$f(3)</p>
+expect:
+    showsOf:
+        - { name: a, shows: "⟦⟧" }
+        - { name: b, shows: "⟦⟧" }
+        - { name: c, shows: "⟦⟧" }
+        - { name: g, shows: "9" }
+    diagnostics:
+        - { level: error, marks: $$s, quotes: [$$s] }
+        - { level: error, marks: $$f, quotes: [$$f] }
+        - { level: error, marks: $$t, quotes: [$$t] }
+expectedFailures:
+    js:
+        ref: "#5117"
+        reason: "each is read with one $ ($$s as $s), with no diagnostic"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - "after the load: c shows"
+            - 'after the load: no error at "$$s" quoting ["$$s"]'
+            - 'after the load: no error at "$$f" quoting ["$$f"]'
+            - 'after the load: no error at "$$t" quoting ["$$t"]'
+    cells:
+        ref: "#5118"
+        reason: "a blank with no diagnostic for a math or a function; for a text, an error that doesn't quote $$t"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - 'after the load: no error at "$$s" quoting ["$$s"]'
+            - 'after the load: no error at "$$f" quoting ["$$f"]'
+            - 'after the load: no error at "$$t" quoting ["$$t"]'
+            - 'after the load: unexpected error cells-unknown-prop at "$$t"'
+```
+
+```yaml case
+name: a function call left unclosed evaluates nothing, so its $$ is an error, and the closed call inside it is evaluated
+doenetML: |
+    <function name="f" variables="x">x^2</function>
+    <function name="g" variables="a b">a+b</function>
+    <p name="p">$$g($$f(<math>3</math>)</p>
+    <p name="q">$$g($$f(<math>3</math>), 2)</p>
+expect:
+    showsOf:
+        - { name: p, shows: "⟦⟧(9" }
+        - { name: q, shows: "11" }
+    diagnostics:
+        - { level: error, marks: $$g, quotes: [$$g] }
+expectedFailures:
+    js:
+        ref: "#5117"
+        reason: "$$g is read as $g, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$$g" quoting ["$$g"]'
+    cells:
+        ref: "#5118"
+        reason: "a blank with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$$g" quoting ["$$g"]'
 ```
 
 ```yaml case
@@ -1823,17 +1898,32 @@ steps:
 ```
 
 ```yaml case
-name: two indices on a spreadsheet, or one after a function reference's $$, name nothing, with a warning that says to use its cells
+name: two indices on a spreadsheet name nothing, with a warning that says to use its cells, and one after $$ is an error
 doenetML: |
     <spreadsheet name="s" minNumRows="1" minNumColumns="2"><row><cell>a</cell><cell>b</cell></row></spreadsheet>
     <p name="p">$s[1][2]|$$s[1]</p><p name="q">$s.cells[1][2]</p>
 expect:
     showsOf:
-        - { name: p, shows: '＿|＿' }
+        - { name: p, shows: '＿|⟦⟧' }
         - { name: q, shows: 'b' }
     diagnostics:
         - { level: warning, marks: '$s[1][2]' }
-        - { level: warning, marks: '$$s[1]' }
+        - { level: error, marks: '$$s[1]' }
+expectedFailures:
+    js:
+        ref: "#5117"
+        reason: "$$s[1] is read as $s[1]: a blank, with its warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$$s[1]"'
+            - 'after the load: unexpected warning doenet-w0182 at "$$s[1]"'
+    cells:
+        ref: "#5118"
+        reason: "$$s[1] is read as $s[1]: a blank, with its warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$$s[1]"'
+            - 'after the load: unexpected warning doenet-w0182 at "$$s[1]"'
 ```
 
 ```yaml case

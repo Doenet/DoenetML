@@ -36,7 +36,7 @@ their cases; a statement here names the principle:
   that can change (DIAGNOSTICS-2.2).
 
 Open, and stated nowhere here: what a number is beyond the clear cases, and so what a comparison of
-`NaN`, of infinities or of complex numbers gives (#3501).
+infinities or of complex numbers gives (#3501). `NaN` equals nothing (boolean.compare).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a boolean is the
 word `true` or `false`, and a reference check is a reference's exact `value`.
@@ -199,8 +199,9 @@ doesn't. Functions in them are evaluated (`mod`, `floor`, `abs`, `cos`), and a s
 arguments is a function of them, so `(f(a)-g(b))(x)` equals `(g(b)-f(a))(-x)`. A math or a number
 written in the content, or read by reference, is an operand (VALUES-1.5, VALUES-1.1), and a number
 compares with a math by its value: `<number>5</number> = <math>5</math>` holds. A comparison follows
-the values it reads as they change. Booleans compare as booleans:
-`<boolean>false</boolean> != true` holds. Sets: ANSWERS-1.6; texts: boolean.compare-text; lists:
+the values it reads as they change. `NaN`, a number with no value (VALUES-1.1), equals nothing,
+another `NaN` and itself included, so `$n = $n` is `false` and `$n != $n` is `true` for a `NaN` `n`
+(decided on #3250). Booleans compare as booleans: `<boolean>false</boolean> != true` holds. Sets: ANSWERS-1.6; texts: boolean.compare-text; lists:
 boolean.lists.
 
 ```yaml case
@@ -209,6 +210,20 @@ doenetML: |
     <p><boolean>3+1 > 1</boolean>|<boolean>xy = x*y</boolean>|<boolean><math>xy</math> = xy</boolean>|<boolean>x+x = 2x</boolean>|<boolean>(x+1)^2 = x^2+2x+1</boolean>|<boolean>x = y</boolean>|<boolean>x != y</boolean>|<boolean><math>1</math> &lt; <math>3</math></boolean>|<boolean>1 &lt;= 1</boolean>|<boolean>2 >= 3</boolean>|<boolean><math>1 > 2</math> = <math>2 &lt; 1</math></boolean></p>
     <p><boolean><number>5</number> = <math>5</math></boolean>|<boolean><number>3</number> != 1 and <boolean>true</boolean></boolean>|<boolean><number>3</number> != 1 and <boolean>true</boolean> and <number>4</number> = <math>4</math></boolean></p>
 expect: { shows: "true|true|true|true|true|false|true|true|true|false|true true|true|true" }
+```
+
+```yaml case
+name: NaN equals nothing, another NaN and itself included
+doenetML: |
+    <setup><number name="n">x</number><number name="z">0/0</number></setup>
+    <p name="p"><boolean>$n = $n</boolean> <boolean>$n != $n</boolean> <boolean>$n = $z</boolean> <boolean><number>0/0</number> = <number>0/0</number></boolean> <boolean><number>-0/0</number> = <number>0/0</number></boolean> <boolean><number>0/0</number> = <math simplify>0/0</math></boolean></p>
+expect: { showsOf: [{ name: p, shows: "false true false false false false" }] }
+expectedFailures:
+    js:
+        ref: "#5124"
+        reason: "NaN equals NaN"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case

@@ -372,7 +372,10 @@ component written there is a default, and its name is an attribute of the module
 
 **Status.** Known violations: #2013 (a declared boolean written with no value or empty is `false`,
 and an empty number is `NaN`, with no diagnostic), #4214 (the cells core: an empty number is an error at
-the whole tag, not a warning at the attribute), #4633 (and an empty boolean is `true`, with none).
+the whole tag, not a warning at the attribute), #4633 (and an empty boolean is `true`, with none),
+#5065 (a declared number or text written with no value is read as one written empty: on the
+JavaScript core `NaN` or an empty text, with no diagnostic; on the cells core an error at the whole
+tag).
 
 **Cases.**
 
@@ -419,6 +422,29 @@ expectedFailures:
         reason: "the bare boolean is false"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a declared number written with no value is true, which it doesn't take, so an error at it and the default holds, and a declared text so written is the text true
+principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.8]
+doenetML: <module name="m"><moduleAttributes><number name="n">1</number><text name="t">a</text></moduleAttributes><p>$n $t</p></module><module copy="$m" n t/>
+expect:
+    shows: 1 a 1 true ⟦⟧
+    diagnostics: [{ level: error, marks: n }]
+expectedFailures:
+    js:
+        ref: "#5065"
+        reason: "read as written empty: the number is NaN and the text empty, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "n"'
+    cells:
+        ref: "#5065"
+        reason: "read as written empty: an error at the whole tag for each, and the defaults hold"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "n"'
+            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" n t/>"'
 ```
 
 ```yaml case

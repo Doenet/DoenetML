@@ -9,7 +9,7 @@ DoenetML is a **markup language** much like HTML. When creating content in Doene
 
 * **Components** - also called "tags" informally, describe the type of content that is being defined or rendered. Typically, a component will consist of an opening tag `<componentName>` and a closing tag `</componentName>`, with content, content specifications, or other components occuring between these two tags. Some components, if they do not require additional information, may be self-closing, `<componentName/>`.
 
-* **Attributes** - provide information necessary to define the component's desired behavior within the opening tag. The syntax for specifying an attribute is: `<componentName attr="value">`.
+* **Attributes** - provide information necessary to define the component's desired behavior within the opening tag. The syntax for specifying an attribute is: `<componentName attr="value">`. An attribute written with no value, as in `<math simplify>{:dn}`, is the same as one written `="true"`: it turns on an attribute that is true or false, and on an attribute that takes a number, such as `displayDigits`, it is an error. An attribute written empty, `displayDigits=""`, is read as not written, with a warning.
 
 * **Properties (or Props)** - props are stored information relating to a component that may be accessed by referencing the component by name, followed by the name of the property. 
 
@@ -127,6 +127,10 @@ of them separate the entries by the same rule:
 Adding one comma changes how the rest of the list is read: `x y, z` is the
 two entries `xy` (the product) and `z`. In a list written between tags,
 anything the rule can't express can be written as children, one per entry.
+
+In an attribute that takes a list, every entry has to be one the attribute takes: one entry
+that isn't, such as the `2` in `parameters="2 y"` of a `<matchesPattern>{:dn}`, is an error at
+the attribute, however many of the others are good.
 
 ```doenet-editor
 <p>Spaces: <list name="spaces">x y z</list></p>

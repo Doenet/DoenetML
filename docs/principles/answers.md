@@ -2161,7 +2161,9 @@ distinct from `x`. Round, square and angle brackets around one value are only gr
 `(x)`, `[x]` and `⟨x⟩` are `x`. Sets compare as sets: order and repeated elements don't matter,
 except under `symbolicEquality`, where each element counts as often as it is written. A relation
 that needs a set on one side (`∈`, `⊂`, `⊆`, …) and gets a lone value there is false, and its
-negation true, so `x ∈ x` is false.
+negation true, so `x ∈ x` is false. `NaN`, a number with no value, equals nothing, another `NaN`
+included (decided on #3250): an award or a `<when>` that compares a `NaN` response with a `NaN`
+earns nothing.
 
 **Examples.**
 | Response | Award `x` | Award `{x}` |
@@ -2210,6 +2212,22 @@ steps:
     - do: submit
       name: g
       expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 0 0 0 0" }
+```
+
+```yaml case
+name: a NaN response compared with a NaN award earns nothing
+doenetML: <mathInput name="mi" prefill="0/0"/><answer name="a"><award><when><number>$mi</number> = <number>0/0</number></when></award></answer><answer name="b"><mathInput name="mj" prefill="0/0"/><award><number>0/0</number></award></answer><p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[\\frac{0}{0}] [answer] [answer] 0 0" }
+steps:
+    - { do: submit, name: a, expect: { shows: "[\\frac{0}{0}] [answer] [answer] 0 0" } }
+    - { do: submit, name: b, expect: { shows: "[\\frac{0}{0}] [answer] [answer] 0 0" } }
+expectedFailures:
+    js:
+        ref: "#5124"
+        reason: "NaN equals NaN: each answer earns 1"
+        fails:
+            - "after step 1 (submit): shows"
+            - "after step 2 (submit): shows"
 ```
 
 ```yaml case

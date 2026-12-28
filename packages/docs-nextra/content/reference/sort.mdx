@@ -229,7 +229,7 @@ steps:
 
 
 A value that is blank, like `$extra` here until a score is typed, is a blank (`＿`). A
-`<sort>{:dn}` keeps it and puts it after every value, whatever the type. A number that has no value (`NaN`) and a math holding a blank are blanks too, and go there in any list. Blanks keep the order they were written in.
+`<sort>{:dn}` keeps it and puts it after every value, whatever the type. A math holding a blank is a blank too, and goes there in any list. A number that has no value (`NaN`) isn't a blank: it is sorted by its text, like a value with no numerical value, so `x`, `NaN` and `1` sort as `1, NaN, x`. Blanks keep the order they were written in.
 
 
 

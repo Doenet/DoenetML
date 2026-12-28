@@ -7074,7 +7074,9 @@ A `<variantControl>` made with `extend`, `copy` or `copyWithState` is an error a
 whole of it is ignored (`variantControl.written-out`).
 
 An empty `numVariants` isn't one of these: like any attribute of one value written empty, it is read
-as not written, with a warning (DIAGNOSTICS-2.8). A `numVariants` out of range, names
+as not written, with a warning (DIAGNOSTICS-2.8). One written with no value is one of these: it is
+`numVariants="true"` (ATTRIBUTES-1.1), which is no number, so an error at it, and read as not
+written. A `numVariants` out of range, names
 past the number of variants, too few `seeds`, and `seeds` that have no effect, have a warning too, and
 not an error (`variantControl.num-variants-limits`, `variantControl.names`, `variantControl.seeds`).
 
@@ -7088,7 +7090,8 @@ not an error (`variantControl.num-variants-limits`, `variantControl.names`, `var
 **Related.** DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, CHOICES-2.10.
 
 **Status.** Known violations: #5055 (an empty `numVariants` is an error on the JavaScript core
-and silent on the cells core, not a warning). On the cells core:
+and silent on the cells core, not a warning), #5065 (one written with no value is silent on the
+cells core, not an error). On the cells core:
 #5051 (an unknown name gives no error; names that exclude every variant, or a `variantsToInclude` that
 names none, leave one variant, named as the first, with no error), #5053 (a `numVariants` that isn't a
 number gives no error), #5054 (what is written beside a reference is ignored with it) and #5067 (a
@@ -7283,6 +7286,22 @@ expectedFailures:
             - 'after step 2 (load): no error at "numVariants=\"Infinity\""'
             - 'after step 3 (load): no error at "numVariants=\"$\""'
             - 'after step 4 (load): no error at "numVariants=\"x$m\""'
+```
+
+```yaml case
+principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.8]
+name: a numVariants written with no value is true, which is no number, so an error at it, and the other attributes are followed
+doenetML: <variantControl numVariants uniqueVariants="false"/><selectFromSequence to="3"/>
+expect: { numVariants: 100, variant: a, diagnostics: [{ level: error, marks: numVariants }] }
+steps:
+    - { do: load, variant: 1, doenetML: '<variantControl numVariants variantsToExclude="a"/><selectFromSequence to="1000"/>', expect: { numVariants: 99, variant: b, diagnostics: [{ level: error, marks: numVariants }] } }
+expectedFailures:
+    cells:
+        ref: "#5065"
+        reason: "read as not written, with no diagnostic"
+        fails:
+            - 'after the load: no error at "numVariants"'
+            - 'after step 1 (load): no error at "numVariants"'
 ```
 
 ```yaml case
