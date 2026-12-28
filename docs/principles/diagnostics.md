@@ -3079,6 +3079,12 @@ expectedFailures:
         reason: "a warning at the reference too, for the one mistake"
         fails:
             - 'after the load: unexpected warning doenet-w0104 at "$l[<_weird>2</_weird>]"'
+    cells:
+        ref: "#4187"
+        reason: "the parser lifts the tag out of the brackets, leaving an empty index, which is an error of its own"
+        fails:
+            - 'after the load: shows'
+            - "after the load: unexpected error doenet-w0163 at \"$l[<_weird>2</_weird>]\""
 ```
 
 ```yaml case
