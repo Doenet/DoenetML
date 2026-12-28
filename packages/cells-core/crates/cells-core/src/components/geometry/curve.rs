@@ -257,7 +257,9 @@ pub(crate) mod control_vectors_tag {
             numItems: by_planner,
             numDimensions: computed(OpSpec::Copy, [(2.0)]),
         }
-        alternate_names { numVectors: numItems }
+        // The current core's names for its count (`numVectors`, its
+        // `numComponents`, and a value list's `numValues`).
+        alternate_names { numVectors: numItems, numComponents: numItems, numValues: numItems }
         attributes {
             direction: ChoiceOrRef(&DIRECTIONS),
             pointNumber: Literal(0.0),

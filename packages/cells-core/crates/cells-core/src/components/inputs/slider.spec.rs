@@ -11,6 +11,17 @@ spec! {
         expect { "s.from" = 0, "s.to" = 10, "s.step" = 1, "s.value" = 0, "s.index" = 0 }
     }
 
+    case "type=\"number\", the current core's default, written: the same slider" {
+        doenet r#"<slider name="s" type="Number" from="1" to="3"/><slider name="t" type="number"><number>1</number><number>4</number></slider>"#;
+        expect { "s.value" = 1, "s.to" = 3, "t.value" = 1 }
+    }
+
+    case "a type that is no slider's is warned at, and the slider is numeric" {
+        doenet r#"<slider name="s" type="point"/>"#;
+        expect { "s.value" = 0 }
+        diagnostics ["cells-bad-keyword"]
+    }
+
     case "without an initialValue: at `from`, wherever that is" {
         doenet r#"<slider name="s" from="3" to="9" step="2"/>"#;
         expect { "s.value" = 3, "s.index" = 0 }

@@ -52,6 +52,9 @@ component! {
     presentation { showTicks, showControls, showValue, rotateTickLabels, width, height }
     drag { renames { value: preliminaryValue } }
     attributes {
+        // `number`, the current core's default: `text` makes a
+        // `TextSlider` (`with_items`).
+        r#type: Choice(&["number"]),
         initialValue: Value,
         bindValueTo: Ref,
         // Read only to warn that they do nothing (slider.items).

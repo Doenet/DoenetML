@@ -27,32 +27,27 @@
 *.doenetML                         #4057  deferred
 
 # Every public property and attribute of the shared tags: a name no tag has,
-*@referencesAreResponses           #2866
 cobwebPolyline@rotationHandleVertices #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
-*@video                            #2866
-*@videoCreditLabel                 #2866
 *@z                                #2866
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
 *.colorCorrectness                 #2866
-*.conditionSatisfied               #2866
+*.conditionSatisfied               #2866  ADR 0017: a case's name names no component (case only)
 *.creditAchievedIfSubmit           #2866
 *.effectiveRenderer                #2866
 *.f                                #2866
 *.fractionSatisfiedIfSubmit        #2866
 *.fs                               #2866
 *.hasAuthorAnnotations             #2866
-*.maxNumber                        #2866
-*.numComponents                    #2866
+*.maxNumber                        #2866  accepted: a list setting that changes no curve on the current core (controlVectors only, as its @maxNumber)
 *.numSubmittedResponses            #2866
-*.numValues                        #2866
-*.outliers                         #2866
+*.outliers                         #2866  parked: chart geometry, with the PreFigure drawing port (a series drawn as a box plot)
 *.prefigureXML                     #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
-*.xLabel                           #2866
-*.yLabel                           #2866
-*.z                                #2866
+*.xLabel                           #2866  parked: chart geometry, with the PreFigure drawing port
+*.yLabel                           #2866  parked: chart geometry, with the PreFigure drawing port
+*.z                                #2866  accepted: LISTS-1.3, a number or a matrix has no coordinates (argMax, argMin, clampNumber, wrapNumberPeriodic, matrix; as their x and y)
 
 # ...and each one some tags have.
 anyOrder@asList                    #2866
@@ -67,7 +62,7 @@ argMin.assumptions                 #2866
 argMin@functionSymbols             #2866
 argMin.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
 argMin.y                           #2866  accepted: LISTS-1.3, a number has no coordinates
-case.styleNumber                   #2866
+case.styleNumber                   #2866  ADR 0017: a case's name names no component
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
 case.hide                          #2866  ADR 0017: a case's name names no component
@@ -103,7 +98,6 @@ cobwebPolyline@rotationVertex      #2866  accepted: it says how a whole shape tu
 cobwebPolyline@vertices            #2866  accepted: inert on the current core, which computes them
 codeEditor.height                  #2866
 codeEditor.width                   #2866
-collect@maxNumber                  #2866
 controlVectors@asList              #2866  accepted: a list setting that changes no curve on the current core
 controlVectors@maxNumber           #2866  accepted: a list setting that changes no curve on the current core
 controlVectors@unordered           #2866  accepted: a list setting that changes no curve on the current core
@@ -158,7 +152,6 @@ pretzel@displayDigitsForResponses  #2866
 sampleMultivariateRandomNumber@variantDeterminesSeed #2866
 searchSorted@asList                #2866
 searchSorted.numItems              #4191
-slider@type                        #2866
 wrapFunctionPeriodic@extrema       #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@maxima        #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@minima        #2866  accepted: the current core declares it and never gives it a value

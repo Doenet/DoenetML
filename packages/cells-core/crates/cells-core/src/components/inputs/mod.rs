@@ -939,6 +939,9 @@ pub(crate) mod slider {
         // next buttons, and its value beside it.
         presentation { showTicks, showControls, showValue, rotateTickLabels, width, height }
         attributes {
+            // `number`, the current core's default: `text` makes a
+            // `TextSlider` (`with_items`).
+            r#type: Choice(&["number"]),
             from: Value,
             to: Value,
             step: Value,
