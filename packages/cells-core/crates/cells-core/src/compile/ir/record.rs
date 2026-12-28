@@ -623,6 +623,21 @@ impl Record {
         Some(self)
     }
 
+    /// The record with text `id` (`text`) as its children, read as a
+    /// value's, where the element wrote no content: what a group of one
+    /// text holds, of a text extending it (LISTS-2.4).
+    pub(crate) fn given_child_text(mut self, text: String, id: StrId) -> Record {
+        if matches!(self.children.content, Content::Absent) {
+            self.children.content = Content::Value(ValueChildren {
+                nodes: Box::new([]),
+                value: ChildValue::Text { text, id: Some(id) },
+                element: None,
+                references: 0,
+            });
+        }
+        self
+    }
+
     /// The record with `pieces` as its children, read as a list's, where
     /// the element wrote no content (ADR 0073).
     pub(crate) fn given_children(mut self, pieces: Vec<ListPiece>) -> Record {

@@ -1086,7 +1086,12 @@ impl<'a> Planning<'a> {
     /// [`Self::plan_extend_prop_as_children`], giving the references to
     /// the parts of a combined prop it made its entries (none for one
     /// reference child).
-    fn plan_prop_as_children(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Vec<RefId>> {
+    pub(super) fn plan_prop_as_children(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Result<Vec<RefId>> {
         let component_type = self.rd.own_row(t, e).component_type;
         let kind = component_type.def().children.kind;
         let record = self.parsed.record(t, e)?;
@@ -1133,7 +1138,7 @@ impl<'a> Planning<'a> {
 
     /// Plans element `e` from `record` by its type's planner, as an element
     /// that extends nothing, `math` what it reads where it writes none.
-    fn plan_record(
+    pub(super) fn plan_record(
         &mut self,
         t: TemplateId,
         e: ElemId,
