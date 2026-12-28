@@ -2111,12 +2111,12 @@ INHERITANCE-1.11, INHERITANCE-2.4, ANSWERS-1.4, LISTS-1.5, REFERENCES-1.5.
 INHERITANCE-1.13), #3214 (a container doesn't pass display settings or `draggable` down: on a
 `<section>` or `<graph>` they are attributes the tag doesn't have), #3218 (in the JavaScript core, a
 reference or copy of a component with no `styleNumber` written takes the source's default style, not
-the container it sits in), #3221 (`maxNumAttempts` and `disableAfterCorrect` don't pass from a
-container to the answers inside), #3313 (in the JavaScript core, a copy whose `styleNumber` becomes
-0 through a reference takes style 1, not its source's, and is drawn in it), #4198 (on the cells
-core, `<styleDefinition styleNumber="0">` is no error, and restyles style 1), #4819 (both cores: a
-write to a `styleNumber` taken from the graph goes to the graph; the JavaScript core: a 0 is taken),
-#2825 (no error box after a tag with an attribute in error).
+the container it sits in), #3221 (the JavaScript core: `maxNumAttempts` and `disableAfterCorrect`
+don't pass from a container to the answers inside), #3313 (in the JavaScript core, a copy whose
+`styleNumber` becomes 0 through a reference takes style 1, not its source's, and is drawn in it),
+#4198 (on the cells core, `<styleDefinition styleNumber="0">` is no error, and restyles style 1),
+#4819 (both cores: a write to a `styleNumber` taken from the graph goes to the graph; the JavaScript
+core: a 0 is taken), #2825 (no error box after a tag with an attribute in error).
 
 **Cases.**
 

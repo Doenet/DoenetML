@@ -5918,15 +5918,18 @@ fn a_fields_function_of_two_inputs_sends_its_domain() {
 /// leaves out what nothing reads keeps it.
 #[test]
 fn a_curve_s_function_has_its_domain_beside_a_written_range() {
-    let doc = load(
-        r#"<graph><curve name="c" parMin="-10" parMax="10"><function domain="(-1,1)">x^2</function></curve></graph>"#,
-    )
+    for tag in ["curve", "equilibriumCurve"] {
+        let doc = load(&format!(
+        r#"<graph><{tag} name="c" parMin="-10" parMax="10"><function domain="(-1,1)">x^2</function></{tag}></graph>"#
+    ))
     .unwrap();
-    let (view, root) = view(&doc, DisplayFlags::default());
-    assert_eq!(
-        props(element(&root, &view, &doc, "c"))["fDefinitions"][0]["domain"],
-        serde_json::json!([["interval", ["tuple", -1.0, 1.0], ["tuple", false, false]]])
-    );
+        let (view, root) = view(&doc, DisplayFlags::default());
+        assert_eq!(
+            props(element(&root, &view, &doc, "c"))["fDefinitions"][0]["domain"],
+            serde_json::json!([["interval", ["tuple", -1.0, 1.0], ["tuple", false, false]]]),
+            "{tag}"
+        );
+    }
 }
 
 /// A field's function that is no formula sends its kind, as the current

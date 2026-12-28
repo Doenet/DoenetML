@@ -1475,10 +1475,10 @@ everywhere.
 **Status.** Known violations: #2674 (a name or property after a collection is a warning, or an error
 with no error box), #4191 (an `<indexOf>` or `<searchSorted>` of one target is a list of one on the
 JavaScript core), #3984 (one of a list target is one number on the cells core), #3241 (`.x` of a
-scalar or a matrix is the whole value, or a matrix's first row, with no error; `.z` past the last
-coordinate is a silent blank; a matrix's row is a 1×n matrix in JavaScript, not a vector, and a
-`<matrix>` of `<row>`s fails to load on cells), #5155 (the cells core: `.x` of a transposed vector
-is the whole vector).
+scalar, on the JavaScript core, or of a matrix is the whole value, or a matrix's first row, with no
+error; `.z` past the last coordinate is a silent blank; a matrix's row is a 1×n matrix in
+JavaScript, not a vector, and a `<matrix>` of `<row>`s fails to load on cells), #5155 (the cells
+core: `.x` of a transposed vector is the whole vector).
 
 **Cases.**
 

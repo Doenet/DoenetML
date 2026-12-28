@@ -1778,7 +1778,8 @@ write lands: INTERACTION-1.2, ATTRIBUTES-1.2, ATTRIBUTES-2.4. The warnings for a
 
 **Status.** Known violation: #3221 (JavaScript: `disableAfterCorrect` is an invalid attribute on
 `<section>` and `<problem>`, and a section's `maxNumAttempts` limits only its own check work, not
-the answers in it).
+the answers in it; the cells core: an extend of an answer takes the `maxNumAttempts` of its source's
+section, not of its own).
 
 **Cases.**
 
@@ -1907,7 +1908,7 @@ expectedFailures:
             - "after step 4 (submit): p shows"
     cells:
         ref: "#3221"
-        reason: "a section's maxNumAttempts doesn't pass down to the answers in it"
+        reason: "the extend stops at its source's section's maxNumAttempts, not at its own section's"
         fails:
             - "after the load: p shows"
             - "after step 2 (submit): p shows"

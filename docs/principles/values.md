@@ -1330,11 +1330,10 @@ hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a pa
 **Status.** Known violations: #3210 (the JavaScript core shows `NaN` for a number computed from a
 blank input or entry, for a number list's blank entry and `<sum>`, and for `<number
 extend="$P.z"/>`), #4475 (the cells core: a symbolic function at a blank is a blank), #4478 (and a
-coordinate computed from one drops the rest), #4555 (and an image's `aspectRatio`,
-written and then cleared through an input, is `NaN`), #4448 (the JavaScript core gives an empty
-text for the value of a text choice no longer shown), #3235 (the JavaScript core's flat document
-shows a missing tag as the tag written empty), #3202 (the cells core: clearing an input bound to a
-number property makes it a blank).
+coordinate computed from one drops the rest), #4448 (the JavaScript core gives an empty text for the
+value of a text choice no longer shown), #3235 (the JavaScript core's flat document shows a missing
+tag as the tag written empty), #3202 (the cells core: clearing an input bound to a number property
+makes it a blank).
 
 **Cases.**
 
@@ -1712,8 +1711,8 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
     cells:
-        ref: "#4555"
-        reason: "a cleared input makes the aspectRatio NaN"
+        ref: "#3202"
+        reason: "a cleared input makes the aspectRatio blank"
         fails:
             - "after step 1 (typeMath): shows"
 ```

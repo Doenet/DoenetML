@@ -6067,7 +6067,7 @@ expectedFailures:
         fails:
             - "after the load: q shows"
     cells:
-        ref: "#3250"
+        ref: "#5176"
         reason: "a `<selectRandomNumbers>` made from one has no numItems (e0106)"
         fails:
             - "after step 3 (load): q shows"

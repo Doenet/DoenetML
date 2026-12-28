@@ -6,4 +6,4 @@
 "doenet-vscode-extension": patch
 ---
 
-Cells core: a `<curve>` with a `parMin` and `parMax` keeps its function's domain in a graph drawn with PreFigure. Before, the drawing was given no domain.
+Cells core: a `<curve>` or an `<equilibriumCurve>` with a `parMin` and `parMax` keeps its function's domain in a graph drawn with PreFigure. Before, the drawing was given no domain.

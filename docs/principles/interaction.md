@@ -1783,7 +1783,7 @@ steps:
     - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] 1[1] 1, 2, 3[1, 2, 3]" } }
 expectedFailures:
     cells:
-        ref: "#4531, #3903"
+        ref: "#4805"
         reason: "one bound to a list of empty groups, which no entry can change, has a warning"
         fails:
             - 'unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig1\">$g1</mathInput>"'
