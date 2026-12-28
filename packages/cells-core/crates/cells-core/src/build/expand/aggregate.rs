@@ -484,6 +484,7 @@ impl<'c> Builder<'c> {
         self.allocate_slots(made, ty.prop_defs().len());
         let (expr, value) = ty.math_ports().expect("a math's expression");
         let missing = self.missing_slot();
+        let anchor = ty.anchor_props().unwrap_or([usize::MAX; 2]);
         self.typed_slots
             .push((self.slot(made, expr), ValueType::Math));
         for pi in 0..ty.prop_defs().len() {
@@ -526,6 +527,13 @@ impl<'c> Builder<'c> {
             } else if Some(pi) == ty.prop_index("written") {
                 // It shows its `expr`.
                 BuiltSource::Const(f64::NAN)
+            } else if let Some(k) = anchor.iter().position(|&a| a == pi) {
+                // Where it is drawn in a graph: where its value is, else
+                // the origin, as a math written there with none is.
+                match row_type.anchor_props() {
+                    Some(at) => BuiltSource::Alias(self.slot(row, at[k])),
+                    None => BuiltSource::Const(0.0),
+                }
             } else {
                 BuiltSource::Alias(missing)
             };

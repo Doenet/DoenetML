@@ -932,6 +932,8 @@ impl<'c> Stamp<'c> {
             Some(self.slot(list, at))
         });
         let of = |kind, n| Def::op(GraphOp::Spec(OpSpec::Sym(kind)), vec![n]);
+        let anchor = ty.anchor_props().unwrap_or([usize::MAX; 2]);
+        let row_anchor = self.component_type(row).anchor_props();
         for pi in 0..ty.prop_defs().len() {
             let def = if pi == expr {
                 match self.value_type(held) {
@@ -959,6 +961,13 @@ impl<'c> Stamp<'c> {
                 Def::Alias(h)
             } else if Some(pi) == ty.prop_index("written") {
                 Def::Const(Known::of(f64::NAN))
+            } else if let Some(k) = anchor.iter().position(|&a| a == pi) {
+                // Where it is drawn in a graph: where its value is, else
+                // the origin, as a math written there with none is.
+                match row_anchor {
+                    Some(at) => Def::Alias(self.slot(row, at[k])),
+                    None => Def::Const(Known::of(0.0)),
+                }
             } else {
                 Def::Alias(missing)
             };

@@ -760,6 +760,35 @@ impl<'a> Planning<'a> {
                 },
             );
         }
+        // A prop that is a point, two props of its table (`$m.anchor`): the
+        // tuple of the two, a math whatever names it, as the current core's
+        // point-valued prop is (row 68 of the viewer's core requests).
+        let plan = &self.ar.refs[p.index()];
+        if let Some(rp) = plan.prop
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && let PropSel::Parts { list: false, .. } = rp.sel
+            && let &[x, y] = rp.sel.parts()
+        {
+            let mut names = Vec::with_capacity(2);
+            let mut leaves = Vec::with_capacity(2);
+            for pi in [x, y] {
+                let mut one = self.ar.refs[p.index()].clone();
+                one.prop = Some(RefProp::of(
+                    rp.of,
+                    PropSel::At(PropAt::Position(usize::from(pi))),
+                ));
+                let q = self.ar.push_ref(one);
+                names.push(crate::sym::engine::leaf_name(q.get(), false));
+                leaves.push(self.ar.arena.push(Expr::Cell(q)));
+            }
+            let id = self.ar.arena.push(Expr::Written(leaves));
+            self.ar.sym_text.insert(
+                id,
+                SymText::Spelled(format!("(({}), ({}))", names[0], names[1])),
+            );
+            return id;
+        }
         let id = self.ar.arena.push(Expr::Cell(p));
         self.ar.sym_text.insert(id, SymText::Leaf(p));
         id
