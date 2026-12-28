@@ -3302,7 +3302,7 @@ through another attribute of an extend or a copy at the tag, not at the referenc
 JavaScript core: an entry read by the index of another entry of its list is a cycle), #5146 (the
 JavaScript core: a second error, at a group or a module made with `extend` or `copy` that holds a
 reference to itself), #5147 (the JavaScript core: one error of two for a point held to a line through
-it), #5129, #5130, #5132, #5134 and #5137 (the cells core: another error, one at the tag or none, for
+it), #5129, #5130, #5132, #5134, #5137 and #5149 (the cells core: another error, one at the tag or none, for
 some cycles), #5131, #5133 and #5136 (the cells core: false cycles, through a name in another branch,
 an award's credit and an index from a fixed number), #5143 (the cells core: a `copyWithState` of
 itself, or a `copy` of the group it is in, never finishes loading).
@@ -4663,6 +4663,24 @@ expect:
         - { level: error, marks: $e }
         - { level: error, marks: $g }
         - { level: error, marks: $f }
+```
+
+```yaml case
+name: a boolean whose index into a list of numbers reads the boolean is an error at each reference
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><list name="l" type="number">1 2 3</list></setup><p><boolean name="i">$l[$i]</boolean></p><p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    diagnostics: [{ level: error, marks: "$l[$i]" }, { level: error, marks: $i }]
+expectedFailures:
+    cells:
+        ref: "#5149"
+        reason: "a warning that a number is not a boolean, and no cycle"
+        fails:
+            - 'after the load: no error at "$l[$i]"'
+            - 'after the load: no error at "$i"'
+            - 'after the load: unexpected warning doenet-w0203 at "$l[$i]"'
 ```
 
 ```yaml case
