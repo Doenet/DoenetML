@@ -202,17 +202,17 @@ fn an_entry_through_another_list_takes_the_flag_written_on_its_source() {
     let mut doc = load(
         r#"<booleanInput name="b" />
     <list name="ml"><math fixed="$b">a</math><math>b</math></list>
-    <list name="u">$ml</list><list name="u2">$ml[1] $ml[2]</list><list extend="$ml" name="j"/>
-    <math copy="$u[1]" name="a"/><math copy="$u2[1]" name="c"/><math extend="$j[1]" name="e"/><math copy="$u[2]" name="f"/>
+    <list name="u">$ml</list><list name="u2">$ml[1] $ml[2]</list><list extend="$ml" name="j"/><list copy="$ml" name="k"/>
+    <math copy="$u[1]" name="a"/><math extend="$k[1]" name="g"/><math copy="$u2[1]" name="c"/><math extend="$j[1]" name="e"/><math copy="$u[2]" name="f"/>
     <graph>
     <list type="point" name="pl"><point>(1,2)</point><point fixLocation>(3,4)</point></list>
     <list type="point" name="o">$pl</list><list type="point" name="o2">$pl[1] $pl[2]</list>
     <point copy="$o[2]" name="oC2" /><point copy="$o2[2]" name="o2C2" />
     </graph>
-    <p name="p">$a.fixed $c.fixed $e.fixed $f.fixed $oC2.fixLocation $o2C2.fixLocation</p>"#,
+    <p name="p">$a.fixed $c.fixed $e.fixed $f.fixed $oC2.fixLocation $o2C2.fixLocation $g.fixed</p>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "p"), "false false false false true true");
+    assert_eq!(text(&doc, "p"), "false false false false true true false");
     set(&mut doc, "b", "value", 1.0);
-    assert_eq!(text(&doc, "p"), "true true true false true true");
+    assert_eq!(text(&doc, "p"), "true true true false true true true");
 }

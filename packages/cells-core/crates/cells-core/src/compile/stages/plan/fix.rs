@@ -1070,8 +1070,14 @@ impl<'a> Planning<'a> {
             .cloned()
             .collect();
         if let Some(q) = row.extend {
-            // A linked extend of a whole list, with no content of its own.
-            if row.copy != CopyKind::Extend || !content.is_empty() || !whole(self, q) {
+            // An extend or a copy of a whole list, with no content of its
+            // own: a copy takes what is written on its source too
+            // (COPIES-1.9).
+            // What a copy clones of its source's content is no content of
+            // its own.
+            let cloned = |c: &Child| matches!(*c, Child::Elem(x) if self.rd.own_row(ht, x).node == NodeId::NONE);
+            let own = content.iter().any(|c| !(row.copy.unlinked() && cloned(c)));
+            if own || !whole(self, q) {
                 return None;
             }
             return self.written_entry_ref(ht, q, k, depth + 1);
