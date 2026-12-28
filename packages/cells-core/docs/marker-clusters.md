@@ -315,6 +315,22 @@ conditional case shown (shared with cluster 1). **Estimate:** M (sort over shape
 plus M (a bare reference to a composite gives its components), and S each for an
 atom's symbol and a cell's text.
 
+**Status (C5, 2026-12-28).** Done:
+- #4654: a33c1c38, via the `math_in_math` flag read in `parse_math_text` and `extend_as`.
+- #4034, its math and number part: a33c1c38. The text part is open, and the case's `7+1` is on #5169.
+- #4698: 80c5ee0f.
+- #4717, its two cases: 44e163c0. A sort by a prop of objects of one type, in a list that says no other type.
+
+Parked:
+- #4719 (3 cases): refused on purpose until a list's declared item type reaches its objects (`$l[1].width` reads the rectangle's width too).
+- #4443: the parser rewrites `<numberList>` to `<list type>` before any core sees it, so the core can't apply list.typed-tags' group exception. Options are on #5169; the planner guard is ready.
+- #5093 (L), in three parts:
+  1. outline types a child only by its direct parent (`add_elem_inner` → `child_type`), so a `<row>` in a group or a repeat body is the tabular `Row`. A `typing_parent` that walks past a group or repeat, and from an iteration template to its repeat, fixes this.
+  2. `matrix.rs` builds a static grid, but `repeat_object_refs` gives per-iteration refs only for `<repeatForSequence>`'s literal count. `for="1 2"` gave no text through `attr_text` or the attr's children, and a live count would need a live-sized matrix.
+  3. a group of rows: `item_refs` is None, so the group needs its own accessor.
+- #5017 (M+): `<math>$cc</math>` of all-math or all-text cases works; mixed doesn't. Relaxing `reactive_choice_of_ones` to treat math and text as one type doesn't reach it, so the math path that resolves conditionals needs tracing first.
+- #4273 (L): a list through a conditional, with writes from a list input over 14 steps.
+
 
 ## 6. `fixed` doesn't flow through derived values (16 markers)
 
