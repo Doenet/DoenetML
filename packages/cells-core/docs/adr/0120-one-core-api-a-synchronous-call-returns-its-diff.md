@@ -1166,7 +1166,7 @@ None remain open.
 ## Amendment: the tree a consumer holds, named from the consumer's side (2026-12-28)
 
 Status: accepted 2026-12-28 for implementation, with the maintainer's
-decisions on its questions (A6–A9). Nothing is implemented yet. It changes the
+decisions on its questions (A6–A10). Nothing is implemented yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.
@@ -1413,11 +1413,26 @@ with the absent ones `null`, was not chosen: several depend on context
 (inside a graph or not), `null` already means NaN for a number, and the
 rule above already spares the consumer.
 
-### Still open
+#### A10. An anchor is an opaque key
 
-Whether `anchor` keeps the `:k` spelling (`a.b:2.c`), which exists
-because `[` and `]` are not allowed in an HTML id, or is the path itself
-(`a.b[2].c`), with an HTML page encoding it.
+The spelling stays as it is: `a.b:2.c` for `$a.b[2].c` (decided
+2026-12-28). It is readable so a person debugging or writing a test can
+recognise it, and it is valid as an HTML id and a URL fragment.
+
+To a consumer an anchor is opaque: it compares anchors, uses one as an
+id or a link's target, and keys records by one, but never parses one or
+builds one from a path. A consumer that wants a component by its path
+asks `resolvePath`. The API guarantees of an anchor only that it is
+unique among the elements the document shows and the same for the
+document's life. Its spelling may change between releases.
+
+A host keys an answer's submissions by its anchor across sessions, so
+the same answer should have the same anchor in every load of the same
+source and variant. A named answer does. An `_id_<n>` follows the order
+the view first met each element, so it may differ when a saved state
+loads with more of a repeat than the first session started with; an
+`_oid_` differs between runs by design. Whether answers can get either
+needs a test before hosts rely on it.
 
 ### Migration
 

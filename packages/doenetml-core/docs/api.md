@@ -145,6 +145,12 @@ author wrote things in (a matching's items). A withheld element has
 none. An answer's `anchor` in `CallResult.answers` is the same value, so
 a host can key an answer's submissions by it.
 
+Treat an anchor as an opaque key: compare it, use it as an id or a
+link's target, key records by it, but never parse it or build one from
+a path (ask `resolvePath` for a component by its path). It is unique
+among the elements shown and the same for the document's life; its
+spelling may change between releases.
+
 **Where an element was written** is not in the tree. An editor asks:
 `sourcePosition(id)` gives the source range to go to when an element is
 clicked, and `elementAt(offset)` gives the element to scroll to from a
