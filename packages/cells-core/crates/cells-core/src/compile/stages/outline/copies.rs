@@ -1957,7 +1957,9 @@ impl Outlining<'_> {
             return self.outlined(rt).elems[x.index()].extend.is_some()
                 || d.is_case_list_node(node);
         }
-        blank
+        // A list, written with entries or not: the collection's items, then
+        // those written (REFERENCES-1.9, #4975).
+        (blank || whole)
             && plan.prop.is_none()
             && plan.entries.is_empty()
             // Named whole, not one pick or iteration of it (`$s[1]`).
@@ -1993,6 +1995,16 @@ impl Outlining<'_> {
                         }
                         // A sort or a shuffle: its items, in its order.
                         Body::Plain if rt.reads_literals_as_math() => true,
+                        // A sequence whose values the DoenetML writes: its
+                        // values, as `<list>$s</list>` reads them (#4975).
+                        Body::Plain
+                            if {
+                                let node = self.outlined(rt_t).elems[re.index()].node;
+                                node != NodeId::NONE && d.str(node) == "sequence"
+                            } =>
+                        {
+                            true
+                        }
                         // A select of several picks (LISTS-2.5).
                         Body::Choice(cid) => {
                             let def = &self.settled.choices[cid.index()];
@@ -2176,7 +2188,9 @@ impl Outlining<'_> {
             {
                 let kids =
                     self.add_children(t, Some(e), name_scope, self.dast.attr_children(a), false);
-                self.outlined_mut(t).elems[e.index()].children.extend(kids);
+                // Before what is written in it (REFERENCES-1.9).
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.children.splice(0..0, kids);
             }
             return Ok(None);
         }

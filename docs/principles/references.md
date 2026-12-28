@@ -3478,32 +3478,10 @@ steps:
           diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
 expectedFailures:
     cells:
-        ref: "#4975"
-        reason: "a list made by extend from a collection is refused, or holds only the entries written in it"
+        ref: "#5164"
+        reason: "the input bound to the sequence's entry warns that a change to it can never land, which the case doesn't list: the entry snaps back"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: n shows'
-            - 'after the load: q shows'
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
-            - 'after the load: unexpected error doenet-e0065 at "<numberList extend=\"$s\">3</numberList>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
-            - 'after step 1 (typeMath): mi shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<numberList extend=\"$s\">3</numberList>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"a\" extend=\"$s\">3</list>"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$so\">7</list>"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$c\">7</list>"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$r\">7</list>"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<numberList extend=\"$s\">3</numberList>"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"d\" extend=\"$sh\">7</list>"'
+            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$a[1]</mathInput>"'
 ```
 
 ```yaml case
