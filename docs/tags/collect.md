@@ -70,12 +70,6 @@ doenetML: |
     <graph><collect from="$g" componentType="polygon"/></graph>
 expect:
     shows: "[graph: triangle, polygon, point] [graph: triangle, polygon]"
-expectedFailures:
-    cells:
-        ref: "#3846"
-        reason: "a tag built on componentType (a triangle for polygon) isn't collected"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

@@ -11038,13 +11038,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "$r[2]"'
-    cells:
-        ref: "#4586"
-        reason: "the error is at the whole list (cells-bad-math), a box in its place, not at the reference"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$r[2]"'
-            - 'after the load: unexpected error cells-bad-math at "<list type=\"math\">$r[2]</list>"'
 ```
 
 ```yaml case
