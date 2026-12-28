@@ -277,7 +277,7 @@ steps:
     - { do: typeMath, name: e, value: "3x+", expect: { showsOf: [{ name: p, shows: "false |true 3" }] } }
 ```
 
-### matchesPattern.parameter-warnings: a parameter the pattern lacks is a warning at `parameters`, and an entry that isn't a variable is ignored
+### matchesPattern.parameter-warnings: a parameter the pattern lacks is a warning at `parameters`, and an entry that isn't a variable is an error there, left out
 
 **Statement.** A parameter written in `parameters` that the pattern doesn't have keeps its place
 in `patternMatches`, where it matches a blank, and is a warning at `parameters`. An entry of
