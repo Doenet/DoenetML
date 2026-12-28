@@ -978,16 +978,14 @@ impl Planning<'_> {
     }
 
     /// Setting `name` of the component element `e` extends whole, a
-    /// reference to it: what `$y.displayDigits` of the extend reads.
+    /// reference to it: what `$y.displayDigits` of the extend reads, or of
+    /// a copy, which shows by its source's too (COPIES-1.9, #5030).
     fn extended_setting(
         &mut self,
         t: TemplateId,
         e: ElemId,
         name: &'static str,
     ) -> Result<Option<Source>> {
-        if self.rd.own_row(t, e).copy.unlinked() {
-            return Ok(None);
-        }
         let Some(p) = self.tables[t.index()].plans[e.index()].extend else {
             return Ok(None);
         };

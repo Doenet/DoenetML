@@ -5626,12 +5626,6 @@ doenetML: |
     <setup><math name="m" displayDigits="2">1.2345</math><math name="r" extend="$m"/><math name="c" copy="$r"/><math name="r2" extend="$m" displayDigits="4"/><math name="c2" copy="$r2"/><p name="p"><math name="i" extend="$m"/></p><p name="cp" copy="$p"/></setup>
     <p name="q">$c.displayDigits|$c2.displayDigits|$cp.i.displayDigits</p>
 expect: { shows: "2|4|2" }
-expectedFailures:
-    cells:
-        ref: "#5030"
-        reason: "the displayDigits read from a copy is the default 3 whatever its source writes"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
