@@ -445,6 +445,14 @@ now".
 
 ## Keys: what a host keeps things by
 
+A component has three names, each for its own use:
+
+| Name | For | Holds for |
+| --- | --- | --- |
+| id | rendering: the same element as last call | the document's life |
+| anchor | links, page ids, tests | the document's life; spelling may change between releases |
+| key | what you keep | every load of the same source and every variant, within a release |
+
 An id and an anchor hold for one document's life. To keep something
 across sessions, students or versions of a document (an answer's
 submissions, a record of what a student did), key it by the
@@ -454,6 +462,18 @@ source (ADR 0017). `keyOf(id)` gives a component's key and
 `componentByKey(key)` goes back. Each answer in `CallResult.answers` and
 `getAnswers()` carries its `key`; record its submissions under it. Keys
 are for the host: they are never in the tree.
+
+**Recording what a student did.** A document's history is its load
+input and its calls, in order, with `core.release`. A recorded call names
+components by id, which is right for replaying that session (the same
+release and inputs give the same ids) but not for comparing sessions:
+ids follow the order components are first seen, so two students can
+have different ids for the same question. Record `keyOf(id)` beside each
+call as you record it, and group across students and attempts by key.
+To follow a question across releases, or to label a report, use the
+author's name (`resolvePath("$q3")` works on any release): a key's
+spelling is not kept across releases, and an unnamed component has no
+name that is.
 
 ## Calls as values
 

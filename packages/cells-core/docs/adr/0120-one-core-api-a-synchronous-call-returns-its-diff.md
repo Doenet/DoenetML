@@ -1166,7 +1166,7 @@ None remain open.
 ## Amendment: the tree a consumer holds, named from the consumer's side (2026-12-28)
 
 Status: accepted 2026-12-28 for implementation, with the maintainer's
-decisions on its questions (A6–A14). Nothing is implemented yet. It changes the
+decisions on its questions (A6–A15). Nothing is implemented yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.
@@ -1541,9 +1541,67 @@ not the consumer's:
 names (`is_writable_prop`, `is_interactive`) may stay. Both renames are
 mechanical and land with step 1.
 
+#### A15. Three names for a component, and which one history uses
+
+Decided by the maintainer, 2026-12-28. Integer ids were inherited, not
+weighed: the old Rust core's flat DAST gave each element its component's
+index (`id: usize`), the prototype's renderers were written against it,
+and Decision 3 made the id stable for a document's life without asking
+whether it should be an anchor or a key. This records why it stays an
+integer, and which name a host uses for what it keeps.
+
+**Three names, three audiences, three lifetimes.**
+
+| Name | For | Holds for | Readable |
+| --- | --- | --- | --- |
+| id (`ComponentIdx`) | renderers, within one session | the document's life | no: a bare handle |
+| anchor (A6, A10) | links, page ids, tests | the document's life; its spelling may change between releases | yes, but opaque |
+| key (A12) | what a host keeps | every load of the same source, every variant, ordinary edits; within a release | yes; host-only |
+
+The view keeps each component's identity (its DAST node and scope, or for
+a component the compile made, its parent's identity, type and place) and
+gives each identity the next integer when first seen (`view/mod.rs`,
+`id_for_key`). The id is a short handle over that identity:
+
+- **Not the anchor.** Not every element has one (a withheld element has
+  none, and an unnamed one's `_id_<n>` is an integer in disguise); an
+  anchor is made from the author's names, so an id that is one would need
+  the salted `_oid_` treatment wherever a name tells something; a readable
+  id invites parsing; and ids are in every list of children and every
+  change, where a small number costs less than a name.
+- **Not the key.** A key is built to outlast a session, and tells the
+  document's structure and the author's positions (`#2`), so it is
+  host-only and never in the tree (A12). A renderer needs only "the same
+  thing as last call".
+
+Merging two of the names would make one meet both sets of constraints:
+an id that is a key would outlast a reload and tell the document's
+structure in the student's browser; an id that is an anchor would give
+every element a readable, hashed name. The costs of the integer: it
+means nothing in a log (`keyOf` and the anchor name it); `elements`'
+keys are strings in JSON; and ids follow the order components are first
+seen, so they are not comparable between sessions, which is meant.
+
+**Which name history uses.** A document's history is its load input and
+its calls, in order, with the release (A13), and a recorded call names a
+component by id:
+
+| To | Use |
+| --- | --- |
+| Replay one session exactly | the ids in its recorded calls: the same release and inputs give the same ids (A11) |
+| Group across students and attempts | keys: ids are not comparable between sessions (a student who opens a hint or grows a repeat first gets other ids for what follows) |
+| Follow a component across releases, or label a report | the author's names, resolved with `resolvePath` on any release: a key's spelling is not kept across releases (ADR 0017), and an unnamed component has no name that is |
+
+`keyOf` needs a live document, so a host that records history records the
+key beside each call as it records it (as it derives intent, Decision
+4), or replays the log on the same release to read keys later. The first
+needs no old release kept. Authors who want something followed across
+releases name it. The API adds nothing for this: logs and statements
+stay the host's (A13).
+
 ### Migration
 
-1. **Rename (mechanical).** Change the types in
+1. **Rename (mechanical). Change the types in
    `crates/cells-core/src/api.rs` (A1–A4) and everything that reads them,
    in one PR, since the TypeScript is generated: the view
    (`crates/cells-core/src/view`), the wasm binding, the API's TypeScript
