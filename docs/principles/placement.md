@@ -438,13 +438,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "n"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty: an error at the whole tag for each, and the defaults hold"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "n"'
-            - "after the load: unexpected warning doenet-e0072 at \"n\""
 ```
 
 ```yaml case

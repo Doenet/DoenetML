@@ -6112,13 +6112,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: no warning at "displayDigits=\"\""'
-    cells:
-        ref: "#5105"
-        reason: "the digits are read as 1, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: no warning at "displayDigits=\"\""'
 ```
 
 ```yaml case
@@ -6246,13 +6239,6 @@ expectedFailures:
             - 'after the load: no warning at "withReplacement=\"\""'
             - 'after the load: no warning at "hide=\"\""'
             - 'after the load: unexpected info doenet-i0024 at "<select numToSelect=\"3\" withReplacement=\"\"><option>a</option></select>"'
-    cells:
-        ref: "#5099"
-        reason: "each is read as true, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "withReplacement=\"\""'
-            - 'after the load: no error at "<select numToSelect=\"3\" withReplacement=\"\"><option>a</option></select>"'
 ```
 
 ---

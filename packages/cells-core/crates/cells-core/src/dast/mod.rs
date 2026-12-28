@@ -1021,6 +1021,7 @@ impl Dast {
     /// What every loader does once the tree is built: takes out the
     /// attributes the core reads as not written.
     pub(crate) fn settle_attributes(&mut self) {
+        self.write_bare_true();
         self.hide_empty_values(crate::components::attr_takes_one_value);
         crate::components::values::sequence_parameters::take_out_invalid(self);
         self.take_out_negative_styles();
@@ -1028,6 +1029,39 @@ impl Dast {
         self.round_counts();
         self.gather_table_rows();
         self.write_conditions(crate::components::attr_is_flag);
+    }
+
+    /// Each attribute written with no value (`hide`, not `hide=""`) is
+    /// that attribute written `"true"`, whatever its type (ATTRIBUTES-1.1,
+    /// #5065): a text attribute is the text `true`, and one that reads a
+    /// number doesn't take it, an error at it. Not a name or a reference,
+    /// whose own readers judge one written with nothing, nor the parser's
+    /// bookkeeping.
+    fn write_bare_true(&mut self) {
+        let names = ["name", "extend", "copy", "copyWithState"];
+        let found: Vec<AttrId> = NodeId::below(self.len())
+            .filter(|&n| self.kind(n) == NodeKind::Element)
+            .flat_map(|n| self.attrs(n))
+            .filter(|&a| {
+                let name = self.attr_name(a);
+                self.attr_children(a).is_empty()
+                    && !is_bookkeeping(name)
+                    && !names.iter().any(|n| n.eq_ignore_ascii_case(name))
+            })
+            .collect();
+        if found.is_empty() {
+            return;
+        }
+        let mut w = DastWriter::resume(std::mem::take(self));
+        let word = w.intern("true");
+        for a in found {
+            let text = w.leaf(NodeKind::Text, word);
+            let d = &mut w.dast;
+            d.attr_c_start[a.index()] = d.children.len() as u32;
+            d.attr_c_count[a.index()] = 1;
+            d.children.push(text);
+        }
+        *self = w.dast;
     }
 
     /// Takes out a `styleNumber` written below 0 on what a style styles: an

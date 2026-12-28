@@ -2793,6 +2793,8 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
     if quoted
         && (attr.eq_ignore_ascii_case("isResponse")
             || attr.eq_ignore_ascii_case("convertBoolean")
+            || attr.eq_ignore_ascii_case("hide")
+            || (ty == ComponentType::Select && attr.eq_ignore_ascii_case("withReplacement"))
             || ty
                 .prop_defs()
                 .iter()
@@ -2800,6 +2802,16 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
                 .is_some_and(|d| boolean(ty.prop_type(d.name))))
     {
         return true;
+    }
+    // How a number shows, on any type (ADR 0058): `displayDigits=""` is
+    // read as not written (DIAGNOSTICS-2.8, #5105).
+    if let Some(name) = PRESENTATION_ATTRS
+        .iter()
+        .find(|n| n.eq_ignore_ascii_case(attr))
+        && let Some(t @ PropType::Is(_)) = ty.prop_type(name)
+    {
+        return matches!(t.value_kind(), Some(K::Number))
+            || (quoted && t.value_kind() == Some(K::Boolean));
     }
     // The prop the attribute gives, or the props it combines (a circle's
     // `center`): one a display setting reads, or a style, has its own

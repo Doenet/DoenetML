@@ -1565,6 +1565,9 @@ fn literal_setting(name: &str, text: &str) -> f64 {
     let text = text.trim().to_ascii_lowercase();
     match text.as_str() {
         "" | "true" if name == "displaySmallAsZero" => 1e-14,
+        // A count of digits written `true` (or with no value) is a value it
+        // doesn't take: an error at it (ATTRIBUTES-1.1, #5065).
+        "true" | "false" if matches!(name, "displayDigits" | "displayDecimals") => f64::NAN,
         "" | "true" => 1.0,
         "false" => 0.0,
         _ => text.parse().unwrap_or(f64::NAN),

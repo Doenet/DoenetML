@@ -270,9 +270,4 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0072 at "<indexOf name=\"io\" target>$l</indexOf>"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty: an empty list of positions"
-        fails:
-            - "after the load: p shows"
 ```

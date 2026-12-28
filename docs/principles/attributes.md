@@ -135,15 +135,6 @@ expectedFailures:
             - 'after the load: no error at "step"'
             - 'after the load: unexpected error doenet-e0072 at "<number displayDigits>1.23456</number>"'
             - 'after the load: unexpected error doenet-e0072 at "<sequence from=\"1\" to=\"3\" step/>"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty: the digits are 1, with no diagnostic, and the step is read as not written, with a warning"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no error at "displayDigits"'
-            - 'after the load: no error at "step"'
-            - 'after the load: unexpected warning doenet-e0072 at "step"'
 ```
 
 ```yaml case
@@ -161,12 +152,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "displayDigits=\"\""'
-    cells:
-        ref: "#5105"
-        reason: "the digits are read as 1, with no warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "displayDigits=\"\""'
 ```
 
 ```yaml case
@@ -180,11 +165,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0072 at "<textInput name=\"ti\" prefill/>"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty: the input holds nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -206,12 +186,6 @@ expectedFailures:
             - "after the load: renders"
             - 'after the load: no error at "widths"'
             - 'after the load: unexpected error doenet-e0072 at "<sideBySide name=\"s\" widths><p>a</p><p>b</p></sideBySide>"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty, with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "widths"'
 ```
 
 ```yaml case
