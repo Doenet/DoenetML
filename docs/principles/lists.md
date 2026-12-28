@@ -5027,7 +5027,8 @@ types reading each other's entries: the JavaScript core reports only the first, 
 neither), #4619 (the JavaScript core: a list holding an item in error, beside a text, is no type
 mix), #4719 (both cores read an entry's property from the tag written, not the list's type: a
 rectangle's `width` beside a `<polygon>` or a `<triangle>`), #4717 (the cells core refuses a
-`<sort>` of a referenced list of objects).
+`<sort>` of a referenced list of objects), #5150 (the cells core: a reference to a `<matrixInput>` in a
+list or a sort is an error), #5151 (the cells core: a `<matrix>` beside a number or a math is no error).
 
 **Cases.**
 
@@ -5779,6 +5780,27 @@ expect:
     shows: "[x] 0, 3 | 0, 1, 3 | 1, 4 | x, 3 | x, 3 1 [1] 1, 2"
     diagnostics:
         - { level: warning, marks: <mathList>$mi 3</mathList>, code: doenet-w0267 }
+```
+
+```yaml case
+name: a matrix input referenced in a list or a sort is one entry, its matrix
+principle: [REFERENCES-1.11, LISTS-1.3]
+doenetML: |
+    <p name="p1"><list name="l">1 $mi</list></p><p name="p2"><sort>$mi 1</sort></p><p name="p3">$l.numItems</p>
+    <matrixInput name="mi" prefill="(a,b)"/>
+expect:
+    showsOf:
+        - { name: p1, shows: "1, \\begin{bmatrix} a \\ b \\end{bmatrix}" }
+        - { name: p2, shows: "1, \\begin{bmatrix} a \\ b \\end{bmatrix}" }
+        - { name: p3, shows: "2" }
+expectedFailures:
+    cells:
+        ref: "#5150"
+        reason: "an error at each reference, that it would make a list of lists, and a blank for the entry"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - 'after the load: unexpected error cells-list-of-lists at "$mi"'
 ```
 
 ```yaml case
