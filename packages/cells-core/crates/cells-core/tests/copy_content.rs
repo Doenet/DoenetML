@@ -42,3 +42,33 @@ fn math_in_a_copy_of_a_math_input_is_what_it_is_bound_to() {
     type_into(&mut doc, "child", "5");
     assert_eq!(text(&doc, "p"), "4|7|4 + 1|4 + 1|4 + 1|y");
 }
+
+/// What a copy of a number, a text or a point doesn't take, a circle or a
+/// label (a point or a vector in a number too), is left out with a
+/// warning at the copy, and the value is the source's (#4968).
+#[test]
+fn what_a_copy_does_not_take_is_a_warning_and_left_out() {
+    for (body, shows, child) in [
+        (r#"<number copy="$n"><point/></number>"#, "2", "point"),
+        (
+            r#"<number copy="$n"><label>L</label></number>"#,
+            "2",
+            "label",
+        ),
+        (r#"<number copy="$n"><circle/></number>"#, "2", "circle"),
+        (r#"<text copy="$t"><label>L</label></text>"#, "hi", "label"),
+        (r#"<point copy="$P"><circle/></point>"#, "(1, 2)", "circle"),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><number name="n">2</number><text name="t">hi</text><point name="P">(1,2)</point></setup><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), shows, "{body}");
+        let warned: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .map(|d| (d.code, d.message.contains(&format!("`<{child}>`"))))
+            .collect();
+        assert_eq!(warned, [("doenet-w0107", true)], "{body}");
+    }
+}

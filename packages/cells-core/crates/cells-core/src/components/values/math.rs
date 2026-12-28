@@ -899,17 +899,25 @@ fn one_expression(
 
 /// Whether a `<number>`, node `n` of `d`, leaves out its child `c`: a
 /// point or a vector, which is several numbers and none of what it takes
-/// (DIAGNOSTICS-2.1, #3163).
+/// (DIAGNOSTICS-2.1, #3163). A copy of a number, a text or a point leaves
+/// out the same way what it doesn't take, where an extend is an error
+/// (COPIES-1.10, #4968): a circle or a label in a number, a label in a
+/// text, a circle in a point.
 pub(crate) fn left_out_of_number(
     d: &crate::dast::Dast,
     n: crate::dast::NodeId,
     c: crate::dast::NodeId,
 ) -> bool {
     use crate::dast::NodeKind::Element;
-    d.kind(c) == Element
-        && matches!(d.str(c), "point" | "vector")
-        && d.kind(n) == Element
-        && d.str(n) == "number"
+    if d.kind(c) != Element || d.kind(n) != Element {
+        return false;
+    }
+    let copied = d.copy_kind(n).is_some_and(|k| k.unlinked());
+    match (d.str(n), d.str(c)) {
+        ("number", "point" | "vector") => true,
+        ("number", "circle" | "label") | ("text", "label") | ("point", "circle") => copied,
+        _ => false,
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]

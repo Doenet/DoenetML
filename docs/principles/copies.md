@@ -4981,28 +4981,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4968"
-        reason: "what the tag doesn't take replaces its value or is an error, with no warning at the copy, and a label in a number is dropped with none"
+        reason: "a reference to a label in a copy of a text is read as its text, with no warning at the copy"
         fails:
-            - 'after the load: q shows'
             - 'after the load: r shows'
-            - 'after the load: s shows'
-            - 'after the load: no warning at "<number copy=\"$n\"><circle/></number>"'
-            - 'after the load: no warning at "<number copy=\"$n\"><label>L</label></number>"'
-            - 'after the load: no warning at "<text copy=\"$t\"><label>L</label></text>"'
             - 'after the load: no warning at "<text copy=\"$t\">$lab</text>"'
-            - 'after the load: no warning at "<point copy=\"$P\"><circle/></point>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<circle/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
-            - 'after step 1 (reload): q shows'
             - 'after step 1 (reload): r shows'
-            - 'after step 1 (reload): s shows'
-            - 'after step 1 (reload): no warning at "<number copy=\"$n\"><circle/></number>"'
-            - 'after step 1 (reload): no warning at "<number copy=\"$n\"><label>L</label></number>"'
-            - 'after step 1 (reload): no warning at "<text copy=\"$t\"><label>L</label></text>"'
             - 'after step 1 (reload): no warning at "<text copy=\"$t\">$lab</text>"'
-            - 'after step 1 (reload): no warning at "<point copy=\"$P\"><circle/></point>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0203 at "<circle/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
 ```
 
 ```yaml case
