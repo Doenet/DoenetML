@@ -294,6 +294,9 @@ struct Rare {
     /// The `<boolean>`s made of boolean attributes written as expressions
     /// ([`Dast::write_conditions`]), each with its element, in node order.
     conditions: Vec<(NodeId, NodeId)>,
+    /// The `true` texts given to the attributes written with no value
+    /// ([`Dast::write_bare_true`]), in node order.
+    bare_true: Vec<NodeId>,
 }
 
 /// The document's part of a tree with sites: how many nodes and macro path
@@ -1054,14 +1057,25 @@ impl Dast {
         }
         let mut w = DastWriter::resume(std::mem::take(self));
         let word = w.intern("true");
+        let mut made = Vec::with_capacity(found.len());
         for a in found {
             let text = w.leaf(NodeKind::Text, word);
             let d = &mut w.dast;
             d.attr_c_start[a.index()] = d.children.len() as u32;
             d.attr_c_count[a.index()] = 1;
             d.children.push(text);
+            made.push(text);
         }
         *self = w.dast;
+        self.rare_mut().bare_true = made;
+    }
+
+    /// Whether text node `n` is the `true` given to an attribute written
+    /// with no value ([`Dast::write_bare_true`]).
+    pub(crate) fn is_bare_true(&self, n: NodeId) -> bool {
+        self.rare
+            .as_ref()
+            .is_some_and(|r| r.bare_true.binary_search(&n).is_ok())
     }
 
     /// Takes out a `styleNumber` written below 0 on what a style styles: an
