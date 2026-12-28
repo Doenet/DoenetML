@@ -492,6 +492,10 @@ export type MessageKey =
     | "variant-control-reference"
     | "variant-name-repeated"
     | "variants-all-excluded"
+    | "variant-num-variants-limited"
+    | "variant-names-unused"
+    | "variant-seeds-no-effect"
+    | "variant-seeds-too-few"
     | "variant-control-made-from"
     | "reference-to-variant-control"
     | "side-by-side-absolute-widths"
@@ -1523,6 +1527,10 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "variant-control-reference",
     "variant-name-repeated",
     "variants-all-excluded",
+    "variant-num-variants-limited",
+    "variant-names-unused",
+    "variant-seeds-no-effect",
+    "variant-seeds-too-few",
     "variant-control-made-from",
     "reference-to-variant-control",
     "side-by-side-absolute-widths",

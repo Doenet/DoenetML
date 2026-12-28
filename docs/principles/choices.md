@@ -7411,16 +7411,6 @@ expectedFailures:
             - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
             - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
             - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<select><option selectForVariants=\"'
-            - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
-            - 'after the load (variant 2): no info at "<select><option selectForVariants=\"'
-            - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
-            - 'after the load (variant 3): no info at "<select><option selectForVariants=\"'
-            - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
 ```
 
 ```yaml case
@@ -7428,12 +7418,11 @@ name: variants named without numVariants are as many as the names, where the sel
 doenetML: <variantControl variantNames="x y"/><selectFromSequence to="1000"/>
 expect: { variantNames: [x, y], variant: x }
 expectedFailures:
-    js: &namedCount
+    js:
         ref: "#2653"
         reason: "there are 100 variants, not 2"
         fails:
             - "after the load: the variants are named"
-    cells: *namedCount
 ```
 
 ```yaml case
@@ -7479,7 +7468,7 @@ steps:
     # not unique, so there may be more variants than combinations
     - { do: load, variant: 3, doenetML: '<variantControl variantNames="x y z" uniqueVariants="false"/><select>u v</select>', expect: { variantNames: [x, y, z], variant: z } }
 expectedFailures:
-    js: &namedUncounted
+    js:
         ref: "#2653"
         reason: "there are 100 variants, not as many as the names"
         fails:
@@ -7487,7 +7476,6 @@ expectedFailures:
             - "after step 1 (load): the variants are named"
             - "after step 2 (load): the variants are named"
             - "after step 3 (load): the variants are named"
-    cells: *namedUncounted
 ```
 
 ```yaml case

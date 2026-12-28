@@ -129,14 +129,10 @@ expectedFailures:
     js:
         ref: "#5059"
         reason: "the number of variants is right, and there is no warning"
-        fails: &nowarnFails
+        fails:
             - 'after the load: no warning at "numVariants=\"0\""'
             - 'after step 1 (load): no warning at "numVariants=\"-3.5\""'
             - 'after step 2 (load): no warning at "numVariants=\"10000\""'
-    cells:
-        ref: "#5059"
-        reason: "the number of variants is right, and there is no warning"
-        fails: *nowarnFails
 ```
 
 ### variantControl.unique-variants: with `uniqueVariants="false"` each variant draws on its own
@@ -336,14 +332,10 @@ expectedFailures:
     js:
         ref: "#5059"
         reason: "the names are right, and there is no warning"
-        fails: &nameFails
+        fails:
             - 'after the load: no warning at "variantNames=\"cat dog cow\""'
             - 'after step 1 (load): no warning at "variantNames=\"cat dog cow\""'
             - 'after step 2 (load): no warning at "variantNames=\"cat dog cow\""'
-    cells:
-        ref: "#5059"
-        reason: "the names are right, and there is no warning"
-        fails: *nameFails
 ```
 
 ```yaml case
@@ -550,7 +542,7 @@ steps:
     - { do: load, doenetML: '<variantControl numVariants="3" seeds="7 8 9"/><p name="p"><selectFromSequence to="1000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: warning, marks: 'seeds="7 8 9"', quotes: ["uniqueVariants"] }] } }
     - { do: load, doenetML: '<variantControl numVariants="3" seeds="7"/><p name="p"><selectFromSequence to="1000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: warning, marks: 'seeds="7"', quotes: ["uniqueVariants"] }] } }
 expectedFailures:
-    js: &f6
+    js:
         ref: "#5059"
         reason: "no draw changes, and there is no warning"
         fails:
@@ -560,7 +552,6 @@ expectedFailures:
             - 'after step 2 (load) (variant 2): no warning at "seeds=\"7\"" quoting ["uniqueVariants"]'
             - 'after step 1 (load) (variant 3): no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
             - 'after step 2 (load) (variant 3): no warning at "seeds=\"7\"" quoting ["uniqueVariants"]'
-    cells: *f6
 ```
 
 ```yaml case
@@ -572,14 +563,13 @@ steps:
     - { do: load, doenetML: '<variantControl numVariants="3" uniqueVariants="true" seeds="7 8 9"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 3 } }
     - { do: load, doenetML: '<problem><variantControl numVariants="3" seeds="7 8 9"/><selectFromSequence to="1000"/></problem>', expect: { numVariants: 3, diagnostics: [{ level: warning, marks: 'seeds="7 8 9"', quotes: ["uniqueVariants"] }] } }
 expectedFailures:
-    js: &f7
+    js:
         ref: "#5059"
         reason: "there is no warning"
         fails:
             - 'after the load: no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
             - 'after step 1 (load): no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
             - 'after step 3 (load): no warning at "seeds=\"7 8 9\"" quoting ["uniqueVariants"]'
-    cells: *f7
 ```
 
 ```yaml case
@@ -595,13 +585,9 @@ expectedFailures:
     js:
         ref: "#5059"
         reason: "the seeds are not used, and there is no warning"
-        fails: &seedFails
+        fails:
             - 'after the load (variant 1): no warning at "seeds=\"50 20\"" quoting ["3"]'
             - 'after the load (variant 2): no warning at "seeds=\"50 20\"" quoting ["3"]'
-    cells:
-        ref: "#5059"
-        reason: "the seeds are not used, and there is no warning"
-        fails: *seedFails
 ```
 
 ```yaml case
@@ -612,14 +598,13 @@ steps:
     - { do: load, variant: 2, doenetML: '<variantControl numVariants="2" uniqueVariants="false" seeds="50 20"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }] } }
     - { do: load, variant: 2, doenetML: '<variantControl variantNames="x y" uniqueVariants="false" seeds="50 20"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { variantNames: [x, y], variant: y, showsOf: [{ name: p, shows: "«a»" }] } }
 expectedFailures:
-    js: &seedsForNames
+    js:
         ref: "#5059, #2653"
         reason: "no warning, and 100 variants beside two names, so that two seeds are too few"
         fails:
             - 'after the load: no warning at "seeds=\"50 20\"" quoting ["100"]'
             - "after step 2 (load): p shows"
             - "after step 2 (load): the variants are named"
-    cells: *seedsForNames
 ```
 
 ```yaml case

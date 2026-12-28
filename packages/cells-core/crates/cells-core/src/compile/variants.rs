@@ -1073,6 +1073,105 @@ impl<'a> Analysis<'a> {
         out
     }
 
+    /// The warnings at what the `<variantControl>` at `n` writes that is
+    /// changed or not used, its section's variants being `variants`
+    /// (#5059): a `numVariants` past 1 to 1000
+    /// (`variantControl.num-variants-limits`), names past the variants
+    /// there are (`variantControl.names`), and `seeds` where the variants
+    /// are unique or too few to follow (`variantControl.seeds`). Each is
+    /// decided from what is written alone, at compile.
+    fn limit_diagnostics(
+        &self,
+        n: NodeId,
+        control: &Control,
+        variants: &SectionVariants,
+    ) -> Vec<crate::Diagnostic> {
+        let d = self.rd.dast;
+        let warning = |attribute: &str,
+                       code: &'static str,
+                       message: String,
+                       args: Vec<(&'static str, String)>| crate::Diagnostic {
+            kind: crate::DiagnosticKind::Warning,
+            level: None,
+            code,
+            message,
+            node: Some(n),
+            args: crate::diagnostics::texts(args),
+            attribute: Some(attribute.to_string()),
+        };
+        let plural =
+            |k: usize, one: &str, many: String| if k == 1 { one.to_string() } else { many };
+        let mut out = Vec::new();
+        if let Some(v) = control.num_variants.filter(|v| v.is_finite()) {
+            let rounded = (v + 0.5).floor();
+            if !(1.0..=1000.0).contains(&rounded)
+                && let Some(a) = d.attr_peek(n, "numVariants")
+            {
+                let value = self.beside_refs(a).unwrap_or_default().trim().to_string();
+                let num = rounded.clamp(1.0, 1000.0);
+                out.push(warning(
+                    d.attr_name(a),
+                    "doenet-w0273",
+                    format!("`numVariants` is {value}, but a document has from 1 to 1000 variants, so it has {num}."),
+                    vec![("value", value.clone()), ("numVariants", num.to_string())],
+                ));
+            }
+        }
+        let names = control.variant_names.as_deref().unwrap_or_default();
+        if names.len() > variants.available
+            && let Some(a) = d.attr_peek(n, "variantNames")
+        {
+            let unused: Vec<String> = names[variants.available..]
+                .iter()
+                .map(|x| format!("`{x}`"))
+                .collect();
+            let listed = match unused.as_slice() {
+                [one] => one.clone(),
+                [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+                [] => unreachable!(),
+            };
+            let k = variants.available;
+            out.push(warning(
+                d.attr_name(a),
+                "doenet-w0274",
+                format!(
+                    "`variantNames` names more variants than there are, so these names are not used: {listed}. There {}.",
+                    plural(k, "is one variant", format!("are {k} variants")),
+                ),
+                vec![
+                    ("names", listed.clone()),
+                    ("count", unused.len().to_string()),
+                    ("numVariants", k.to_string()),
+                ],
+            ));
+        }
+        if let Some(a) = d.attr_peek(n, "seeds") {
+            let given = control.seeds.as_ref().map_or(0, Vec::len);
+            let needed = variants.all_names.len();
+            if variants.unique {
+                out.push(warning(
+                    d.attr_name(a),
+                    "doenet-w0275",
+                    "`seeds` has no effect: the variants are unique, each a combination of the selections rather than a draw from a seed. To draw each variant from its seed, write `uniqueVariants=\"false\"`.".to_string(),
+                    Vec::new(),
+                ));
+            } else if given < needed && self.rd.attr_text(a).is_some() {
+                // With a reference among them, the error at it is enough.
+                out.push(warning(
+                    d.attr_name(a),
+                    "doenet-w0276",
+                    format!(
+                        "`seeds` lists {}, but there {}, so none is used. Write a seed for each variant.",
+                        plural(given, "one seed", format!("{given} seeds")),
+                        plural(needed, "is one variant", format!("are {needed} variants")),
+                    ),
+                    vec![("given", given.to_string()), ("numVariants", needed.to_string())],
+                ));
+            }
+        }
+        out
+    }
+
     /// The errors in what the `<variantControl>` at `n` names of the
     /// `variants` of the `tag` holding it, each at its attribute: a name of
     /// no variant (`doenet-e0079`), and names that exclude every variant
@@ -1357,6 +1456,29 @@ impl<'a> Analysis<'a> {
                 self.stop_info(n, Stop::not_literal("numToSelect"));
             } else if not_literal("withReplacement") {
                 self.stop_info(n, Stop::not_literal("withReplacement"));
+            }
+            // Options that pick by variant or by weight can't be counted
+            // in error either, as without one; the error says enough, so
+            // no info (select.option-select-for-variants). One that
+            // selects none adds no variants all the same (CHOICES-2.10).
+            let none = d
+                .attr_peek(n, "numToSelect")
+                .and_then(|a| self.rd.attr_text(a))
+                .is_some_and(|t| t.trim().parse::<f64>().is_ok_and(|v| v == 0.0));
+            let weighted = !none
+                && d.children(n).iter().any(|&o| {
+                    d.kind(o) == NodeKind::Element
+                        && (d.attr_peek(o, "selectForVariants").is_some()
+                            || d.attr_peek(o, "selectWeight").is_some())
+                });
+            if weighted {
+                return Some(self.push(VNode {
+                    node: NodeId::NONE,
+                    at: (t, e),
+                    kind: VKind::Product,
+                    children: Vec::new(),
+                    count: None,
+                }));
             }
         }
         // What its type is to the variants: its definition says (ADR 0038).
@@ -2048,6 +2170,8 @@ impl<'a> Analysis<'a> {
                     .map_or_else(|| d.str(el).to_string(), |ty| ty.trim().to_string())
             };
             self.name_diagnostics(n, &tag, &variants);
+            let found = self.limit_diagnostics(n, &control, &variants);
+            self.out.diagnostics.extend(found);
         }
         let count = Some(variants.names.len() as f64);
         Some(self.push(VNode {
@@ -2067,10 +2191,17 @@ fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants 
     let mut specified_unique = specified_names.clone();
     specified_unique.order();
     specified_unique.dedup();
+    // With no `numVariants`, as many as the names written, else 100
+    // (`variantControl.num-variants`, #2653).
+    let unwritten = if specified_unique.is_empty() {
+        100.0
+    } else {
+        specified_unique.len() as f64
+    };
     let num_specified = control
         .num_variants
         .filter(|v| v.is_finite())
-        .map_or(100.0, |v| (v + 0.5).floor())
+        .map_or(unwritten, |v| (v + 0.5).floor())
         .clamp(1.0, 1000.0) as usize;
     let mut names = specified_names.clone();
     if names.len() < num_specified {
@@ -2115,7 +2246,12 @@ fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants 
     if all_excluded {
         include = available.to_vec();
     }
-    let mut seeds = control.seeds.clone().unwrap_or_default();
+    // Where the variants are unique, `seeds` does nothing: they are 1, 2,
+    // 3 and so on (`variantControl.seeds`).
+    let mut seeds = match unique {
+        Some(_) => Vec::new(),
+        None => control.seeds.clone().unwrap_or_default(),
+    };
     if seeds.len() < num_specified {
         seeds = (1..=num_specified).map(|i| i.to_string()).collect();
     } else {

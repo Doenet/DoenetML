@@ -362,6 +362,10 @@ const DOENET_DIAGNOSTIC_CODES = {
     "doenet-w0270": "for-answer-not-an-answer",
     "doenet-w0271": "credit-not-a-number",
     "doenet-w0272": "aggregate-scores-false-with-check-work",
+    "doenet-w0273": "variant-num-variants-limited",
+    "doenet-w0274": "variant-names-unused",
+    "doenet-w0275": "variant-seeds-no-effect",
+    "doenet-w0276": "variant-seeds-too-few",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",

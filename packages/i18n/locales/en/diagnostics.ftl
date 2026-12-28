@@ -236,6 +236,35 @@ variants-all-excluded = `variantsToExclude` excludes every variant of this { $co
        *[no] {""}
     }, which leaves none. Every variant is included.
 
+# Translators: `numVariants` stays in English. $value is the number written,
+# as written; $numVariants is the number of variants there are instead, 1 or
+# 1000.
+variant-num-variants-limited = `numVariants` is { $value }, but a document has from 1 to 1000 variants, so it has { $numVariants }.
+
+# Translators: `variantNames` stays in English. $names lists the names that
+# are not used, each already in backticks; $count is how many there are.
+# $numVariants is how many variants there are, fewer than the names: those
+# `numVariants` says, or the combinations of the selections.
+variant-names-unused = `variantNames` names more variants than there are, so these names are not used: { $names }. There { $numVariants ->
+        [one] is one variant
+       *[other] are { $numVariants } variants
+    }.
+
+# Translators: `seeds` and `uniqueVariants="false"` stay in English. Where
+# the variants are unique, each is one combination of the selections, so
+# the seeds written do nothing.
+variant-seeds-no-effect = `seeds` has no effect: the variants are unique, each a combination of the selections rather than a draw from a seed. To draw each variant from its seed, write `uniqueVariants="false"`.
+
+# Translators: `seeds` stays in English. $given is how many seeds are written;
+# $numVariants is how many variants there are, each needing one.
+variant-seeds-too-few = `seeds` lists { $given ->
+        [one] one seed
+       *[other] { $given } seeds
+    }, but there { $numVariants ->
+        [one] is one variant
+       *[other] are { $numVariants } variants
+    }, so none is used. Write a seed for each variant.
+
 # Translators: `<variantControl>`, `extend`, `copy` and `copyWithState` stay
 # in English. A document's variants are decided before anything else in it,
 # so a `<variantControl>` can't be made from another: the author must write
