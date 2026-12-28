@@ -3299,11 +3299,12 @@ section, not in a `<p>`; the title of a section in a case or an iteration, read 
 `<p>`; a section's title in the condition of a `<conditionalContent>` inside it; and a section's number
 as the text of a paragraph whose `hide` reads that text), #5098 (the JavaScript core marks a cycle
 through another attribute of an extend or a copy at the tag, not at the reference), #5145 (the
-JavaScript core: an entry read by the index of another entry of its list is a cycle), #5146 (the
+JavaScript core: an entry read by the index of another entry of its list, or that an input starts from
+beside a sequence, is a cycle), #5146 (the
 JavaScript core: a second error, at a group or a module made with `extend` or `copy` that holds a
 reference to itself), #5147 (the JavaScript core: one error of two for a point held to a line through
-it), #5129, #5130, #5132, #5134, #5137 and #5149 (the cells core: another error, one at the tag or none, for
-some cycles), #5131 and #5136 (the cells core: false cycles, through a name in another branch and an
+it), #5129, #5130, #5132, #5134, #5137 and #5149 (the cells core: another error, a
+warning, an error at the tag or none, for some cycles), #5131 and #5136 (the cells core: false cycles, through a name in another branch and an
 index from a fixed number), #5143 (the cells core: a `copyWithState` of
 itself, or a `copy` of the group it is in, never finishes loading).
 
@@ -4539,7 +4540,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5129"
-        reason: "each is another error, at the attribute or the whole tag"
+        reason: "all but the selectRandomNumbers' bound are another error, at the attribute or the whole tag"
         fails:
             - 'after the load: no error at "$a[1]"'
             - 'after the load: no error at "$b.x"'
@@ -4931,8 +4932,8 @@ expect:
         - { level: error, marks: "$r4[1].m" }
 expectedFailures:
     cells:
-        ref: "#5130, #3794"
-        reason: "the error is at the math that holds the reference, not at the reference"
+        ref: "#5130"
+        reason: "the error is at the math that holds the reference, not at the reference; for an iteration of two maths it is another error, there too"
         fails:
             - 'after the load: no error at "$r1[1]"'
             - 'after the load: no error at "$r2[2]"'
@@ -5303,7 +5304,7 @@ expect: { showsOf: [{ name: p, shows: "6, 2" }, { name: q, shows: "b, 2" }] }
 expectedFailures:
     js:
         ref: "#5145"
-        reason: "a false cycle: an error at each reference to the list"
+        reason: "false cycles: an error at the index in each list, and at the reference in the number"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
@@ -5324,7 +5325,7 @@ expect: { showsOf: [{ name: p, shows: "b, b b" }, { name: q, shows: "true, true 
 expectedFailures:
     cells:
         ref: "#5136"
-        reason: "a false cycle: an error at each reference"
+        reason: "in all but the last, a false cycle: an error at each reference on it"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'

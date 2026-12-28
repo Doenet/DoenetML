@@ -5551,7 +5551,7 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }]
     diagnostics:
-        - { level: error, marks: "$(l[0])" }
+        - { level: error, marks: "$(l[0])", quotes: ["$l[0]"] }
         - { level: error, marks: "$l[0].x", quotes: ["$l[0].x"] }
         - { level: error, marks: "$r[0]", quotes: ["$r[0]"] }
         - { level: error, marks: "$n.bogus[1]", quotes: ["$n.bogus[1]"] }
