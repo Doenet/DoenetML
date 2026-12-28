@@ -132,6 +132,9 @@ struct Planning<'a> {
     /// (`<cell extend="$s.cells[2][1]"/>`), each with the reference to
     /// that place's text, which its planner reads as its content.
     place_texts: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// The original of the clone whose flags are planned again for where
+    /// it sits ([`Planning::hold_where_it_sits`]), while they are.
+    holding_of: Option<(TemplateId, ElemId)>,
     /// The points and vectors with coordinates that are one reference to a
     /// point or a vector, whose dimension they take (`followed_dimensions`).
     follow_dims: Vec<FollowDims>,
@@ -285,6 +288,7 @@ impl<'a> Planning<'a> {
             placing: None,
             host: Default::default(),
             place_texts: Default::default(),
+            holding_of: None,
             follow_dims: Vec::new(),
             held_dims: Vec::new(),
         }

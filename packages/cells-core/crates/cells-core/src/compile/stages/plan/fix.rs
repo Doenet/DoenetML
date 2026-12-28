@@ -163,7 +163,10 @@ impl<'a> Planning<'a> {
             again = true;
         }
         if again {
-            let hold = self.plan_holds(t, e, true)?;
+            let outer = self.holding_of.replace(of);
+            let hold = self.plan_holds(t, e, true);
+            self.holding_of = outer;
+            let hold = hold?;
             self.tables[t.index()].plans[e.index()].hold = hold;
         }
         Ok(())
@@ -585,6 +588,36 @@ impl<'a> Planning<'a> {
             {
                 r
             }
+            // One whose original is an extend is fixed while that
+            // extend's source is, whatever the copy writes
+            // (INHERITANCE-1.6, #4996).
+            (Some(c), Some(_)) if cloned && unlinked && k != DISABLED => {
+                match self.extended_source_flag(t, e, referent, name)? {
+                    Some(src) if !is_constant(&src, 0.0) => {
+                        if is_constant(&c, 0.0) || is_constant(&src, 1.0) {
+                            src
+                        } else if is_constant(&c, 1.0) {
+                            c
+                        } else {
+                            // A literal is a value of its own a change sets
+                            // (INHERITANCE-1.1), still under the source's.
+                            let ca = match c {
+                                Source::Leaf(Leaf::Given(_, _)) => {
+                                    Some(self.hidden_given_flag(t, e, name, c.clone()))
+                                }
+                                _ => as_arg(&c),
+                            };
+                            match (ca, as_arg(&src)) {
+                                (Some(ca), Some(sa)) => {
+                                    Source::Flow(Flow::op(OpSpec::Max, vec![ca, sa]))
+                                }
+                                _ => c,
+                            }
+                        }
+                    }
+                    _ => c,
+                }
+            }
             (Some(c), Some(_)) if cloned && (unlinked || k == DISABLED) => c,
             (Some(_), Some(r)) if source_writes => r,
             (None, Some(r)) => r,
@@ -989,6 +1022,35 @@ impl<'a> Planning<'a> {
             }
         }
         false
+    }
+
+    /// The flag `name` of the source of clone `e` of a copied container
+    /// whose original is an extend (`<math extend="$mf"/>` in a section a
+    /// copy writes again): the clone is a reference too, so it is fixed
+    /// while its source is (INHERITANCE-1.6, 1.7). `referent` is the
+    /// clone's referent, that extend's written again.
+    fn extended_source_flag(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        referent: Option<RefId>,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let Some((ot, oe)) = self.holding_of else {
+            return Ok(None);
+        };
+        let original = self.rd.own_row(ot, oe);
+        let written = self.rd.dast.attr_peek(original.node, "extend");
+        let extends = original.extend.is_some()
+            && !original.cloned
+            && written.is_some_and(|a| {
+                CopyKind::of_attr(self.rd.dast.attr_name(a)) == Some(CopyKind::Extend)
+            });
+        let Some(p) = referent.filter(|_| extends) else {
+            return Ok(None);
+        };
+        let graphical = self.rd.own_row(t, e).component_type.is_graphical();
+        self.referent_flag(t, p, name, graphical)
     }
 
     /// Whether the element reference `p` names writes attribute `name`

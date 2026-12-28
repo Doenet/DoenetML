@@ -127,3 +127,23 @@ fn an_input_in_an_extend_of_a_disabled_container_takes_nothing() {
     type_into(&mut doc, "H.A", "y");
     assert_eq!(text(&doc, "q"), "y");
 }
+
+/// INHERITANCE-1.6, 1.7 (#4996): an extend inside a copied container is
+/// written again as an extend, so it is fixed while its source is,
+/// whatever `fixed` the copy writes; what is fixed only by the container
+/// follows the copy.
+#[test]
+fn an_extend_in_a_copied_container_is_fixed_by_its_source() {
+    let doc = load(
+        r#"<setup><math name="mf" fixed>y</math><math name="m">y</math></setup>
+<section name="s" fixed><math extend="$mf" name="i"/><math extend="$m" name="j"/><math name="k">x</math></section>
+<section copy="$s" fixed="false" name="s3"/>
+<section copy="$s" name="s5"/>
+<graph><point name="P" fixed>(1,2)</point></graph>
+<section name="g"><point extend="$P" name="Q"/></section>
+<section copy="$g" fixed="false" name="g2"/>
+<p name="p">$s3.i.fixed $s3.j.fixed $s3.k.fixed|$s5.i.fixed $s5.j.fixed $s5.k.fixed|$g2.Q.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "true false false|true true true|true");
+}

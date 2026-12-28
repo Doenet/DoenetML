@@ -5435,12 +5435,6 @@ doenetML: |
     <p name="p">$s.i.fixed $s2.i.fixed $s4.i.fixed|$s.j.fixed $s2.j.fixed $s3.j.fixed $s4.j.fixed</p>
     <p name="p3">$s3.i.fixed</p>
 expect: { showsOf: [{ name: p, shows: "true true true|false false false true" }, { name: p3, shows: "true" }] }
-expectedFailures:
-    cells:
-        ref: "#4996"
-        reason: "an extend of a fixed math in a section's copy that writes false isn't fixed"
-        fails:
-            - 'after the load: p3 shows'
 ```
 
 ```yaml case
