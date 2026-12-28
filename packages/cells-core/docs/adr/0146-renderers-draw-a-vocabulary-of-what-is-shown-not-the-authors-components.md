@@ -4,7 +4,8 @@ Status: proposed 2026-12-28. Nothing is implemented yet. Three of its
 choices are the maintainer's, made 2026-12-28 in the core-API discussion:
 an element type describes meaning, not pixels; specialized widgets stay
 types of their own; a renderer does not see the author's component type.
-Decision 10 (styles are sent once and referenced by id) is the
+Decision 10 (styles are sent once and referenced by id) and Decision 11
+(a boolean is sent with the document's word for it) are the
 maintainer's, 2026-12-28. The rest is proposed for the maintainer's
 decision. It refines ADR 0120's
 Decision 3 ("the schema describes props by type and by context") and its
@@ -146,6 +147,8 @@ properties repeated per contract:
   and the number when the value is one. It replaces `latex`,
   `renderMode`, the `{ "math_object": ... }` encoding of the old Rust
   core, and the `numerical…` duplicates.
+- **`BooleanValue`**: `{ value: boolean | null; text: string }`
+  (Decision 11).
 - **A label is an element.** An object's label is `label?: ComponentIdx`,
   a `label` element whose children are its content (text, math, both),
   with a `labelPosition` where the type has one. It replaces `label`
@@ -290,6 +293,52 @@ in style 1 send the same style twenty times.
 This replaces `selectedStyle` and every `…DarkMode`, `…Word` and title
 color property on elements.
 
+### 11. A boolean is sent with the document's word for it
+
+Decided by the maintainer, 2026-12-28.
+
+A `<boolean>`, and each of the 12 operators that shows one (`and`, `or`,
+`not`, `isNumber`, `matchesPattern`, ...), sends `value` today: `true` or
+`false`, or the blank `＿` as a string when the value is missing
+(`view/math.rs`, `bool_value`). The prototype prints it as `String(value)`,
+in English. The core already has the document's words for true and
+false: the host gives them in the locale data (`boolean-true`,
+`boolean-false`), and the core uses them wherever a boolean becomes text
+(`sym/engine.rs`, `boolean_word`). So in `<document lang="es">` a
+boolean's `$t.text` shows "verdadero" (the tag case "a boolean's text is
+in the document's language, and its value isn't", `docs/tags/boolean.md`),
+while the same boolean shown on its own shows "true"; and a toggle button's
+label takes a third set of words, the renderer's own (`tContent`).
+
+1. **A boolean is a `BooleanValue`**, a shared part like `MathValue`:
+
+   ```ts
+   interface BooleanValue {
+       value: boolean | null; // null: missing
+       text: string;          // the document's word for it
+   }
+   ```
+
+   `value` is the meaning: a renderer may draw a mark, set an accessible
+   state, or style true and false apart. `text` is the word in the
+   document's language, the word the boolean's `text` property gives
+   (`$t.text`), and the blank when `value` is null. A `boolean` element's
+   properties are `{ value: BooleanValue }`, and every other boolean a type
+   shows is one.
+2. **One source of words.** A document shows the same word for a boolean
+   wherever it is shown, and a renderer needs no words of its own to print
+   one. A renderer that draws it otherwise (an icon, a switch) uses
+   `value`.
+3. **The words are the document's, not the reader's interface.** A
+   boolean's words are content, set by the document's language. A
+   toggle-button `toggle` (`booleanInput` with `asToggleButton`) labels its
+   two states from its `BooleanValue`, and is not worded by the renderer.
+   What is the renderer's own interface, such as a check-work button's
+   words, stays the renderer's.
+
+This replaces the `value` that is a boolean or the blank's string, and the
+renderer's words for a boolean.
+
 ## Considered options
 
 - **Keep the author's tags, and type each component's properties.** One
@@ -312,6 +361,14 @@ color property on elements.
   taking the next number, derived words and dark-mode colors), which about
   33 principle cases test in the core today. Rejected by the maintainer:
   it is logic every consumer has to understand.
+- **A boolean's value only, worded by each renderer.** The meaning alone,
+  but every renderer (viewer, PreTeXt, print, a screen reader) would need
+  words of its own that match the core's, and today's split shows they
+  drift: a host that gives the core Spanish words shows "verdadero" from
+  `$t.text` and "true" from the boolean. Rejected by the maintainer.
+- **A boolean as its word only**, a `text`. A renderer could not tell it
+  is a boolean, to draw a mark or give an accessible state. Rejected by
+  Decision 2.
 - **Send the component type beside the vocabulary type**, for renderers
   that want it. Rejected by Decision 4: a renderer that branches on the
   author's component ties itself to the author's language again, which is
@@ -341,7 +398,8 @@ After ADR 0120's amendment step 1 (the rename), since both rewrite the same
 contracts and renderers. Each step is a PR and leaves the prototype
 working.
 
-1. **The shared parts and the tree's styles.** `MathValue`, labels as
+1. **The shared parts and the tree's styles.** `MathValue`, `BooleanValue`
+   (its `text` from `boolean_word` with the document's words), labels as
    elements and placement in `api.rs`, with their TypeScript and JSON
    Schema generated. `StyleId`, `Style`, the tree's `styles` and the
    `styles` channel of `TreeChanges` (Decision 10): the view interns each
@@ -373,9 +431,6 @@ working.
    `segment` and `ray` stay apart from `line`), and the names themselves.
 2. **`MathValue`'s `text`**: the engine's text form, or a spoken form for
    screen readers, or both.
-3. **Booleans**: sent as a value the renderer words, or with the
-   document's words for `true` and `false` (the document's language is the
-   core's, ADR 0001's amendment).
-4. **List-item layout** (`listItemInlineAlignment`,
+3. **List-item layout** (`listItemInlineAlignment`,
    `renderInlineForListItem`): whether "this block leads a list item" is a
    property of meaning the core decides, or the renderer's own layout.
