@@ -706,6 +706,13 @@ pub enum Error {
         /// Why it does not parse.
         reason: String,
     },
+    /// `$$s` with no inputs after it: `$$` calls a function at the inputs in
+    /// the parentheses after it, so one with none evaluates nothing
+    /// (NAMES-1.3, #5118). Holds the reference as written.
+    #[error(
+        "'{0}' evaluates nothing: $$ calls a function at the inputs in parentheses after it, as $$f(2); a value is named with one $"
+    )]
+    EvaluatesNothing(String),
     /// The source (or saved state) uses something this core does not implement,
     /// such as a tuple too long or a `<selectFromSequence>` of letters.
     #[error("unsupported: {0}")]

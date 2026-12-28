@@ -1635,6 +1635,11 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         m: NodeId,
     ) -> Result<RefId> {
+        // `$$s` with no parentheses: its `<evaluate>` is the error, and
+        // the reference names nothing, with nothing to say (#5118).
+        if self.dast.is_bare_call_function(m) {
+            return Ok(self.nothing(ar, m));
+        }
         match self.plan_ref_naming(ar, t, scope, m) {
             // A reference that names nothing is an error where it is
             // written (DIAGNOSTICS-2.7), and missing: the element it is in still

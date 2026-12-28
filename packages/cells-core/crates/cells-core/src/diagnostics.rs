@@ -931,6 +931,7 @@ impl Error {
             UnknownName(name) if name.contains(['.', '[']) => "doenet-w0104",
             // reference-names-nothing
             UnknownName(_) | IndexBelowOne(_) => "doenet-e0104",
+            EvaluatesNothing(_) => "cells-evaluates-nothing",
             IndexSelectsNothing { .. } => "doenet-w0180",
             SortOfGroup { .. } => "doenet-e0077",
             // reference-property-not-on-component

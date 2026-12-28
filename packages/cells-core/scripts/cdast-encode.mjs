@@ -112,7 +112,8 @@ const PARSER_ERROR = Symbol("parser error");
  * node's message (`Dast`'s `parse_errors`, ADR 0096), so a DAST holding one
  * loads with less from it than from JSON: under `refuseParserErrors` the
  * walk stops at the first such node and returns `null`, for the caller to
- * send JSON instead.
+ * send JSON instead. So it does at a function macro written with no
+ * parentheses (`$$s`), an error the format doesn't carry either.
  */
 export function encodeDast(dast, { refuseParserErrors = false } = {}) {
     try {
@@ -294,6 +295,12 @@ function encode(dast, refuseParserErrors) {
                 // nodes, then a macro of the path, a comma between two
                 // arguments, and the element, `<evaluate function="$f"
                 // input="a, b"/>`.
+                // One written with no parentheses (`$$s`) evaluates
+                // nothing, an error the binary format doesn't carry
+                // (`Dast::is_bare_call`, #5118): JSON is sent instead.
+                if (refuseParserErrors && n.input == null) {
+                    throw PARSER_ERROR;
+                }
                 const parts = pathParts(n);
                 const args = (n.input ?? []).map((arg) => arg.map(node));
                 const m = writeMacro(parts);

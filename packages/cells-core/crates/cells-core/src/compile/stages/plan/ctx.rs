@@ -1932,6 +1932,21 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem().node
     }
 
+    /// The function macro written with no parentheses (`$$s`) that the
+    /// element, an `<evaluate>`, stands for, as written; None for any
+    /// other (#5118).
+    pub(crate) fn bare_call_written(&self) -> Option<String> {
+        let d = self.p.rd.dast;
+        let n = self.node();
+        if !d.is_bare_call(n) {
+            return None;
+        }
+        let m = d
+            .attr_peek(n, "function")
+            .and_then(|a| d.attr_children(a).first().copied())?;
+        Some(format!("$${}", d.macro_written(m)))
+    }
+
     /// Reference `p` to an element child that is notation a math reads as
     /// math (an `<m>`, #3163), as one to its `math`; None for any other.
     pub(crate) fn notation_math(&mut self, p: RefId) -> Option<RefId> {

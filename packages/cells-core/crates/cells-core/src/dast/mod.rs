@@ -255,6 +255,9 @@ pub struct Dast {
 struct Rare {
     /// The parser's error nodes, by node ([`ParseError`]).
     parse_errors: Vec<ParseError>,
+    /// The `<evaluate>`s a function macro written with no parentheses
+    /// (`$$s`) stands for, in node order ([`Dast::is_bare_call`]).
+    bare_calls: Vec<NodeId>,
     /// The elements another document gave, each with that document's
     /// index in the parser's `sources` (1 or more), in node order: content
     /// an external reference loaded (`copy="doenet:…"`, NAMES-1.6). Empty
@@ -471,6 +474,9 @@ impl Dast {
         }
         for &(n, s) in self.contents() {
             h = words(h, [n.index() as u32, s.index() as u32].into_iter());
+        }
+        if let Some(r) = &self.rare {
+            h = words(h, r.bare_calls.iter().map(|n| n.index() as u32));
         }
         // What the parser's error nodes say is part of the source.
         for e in self.parse_errors() {
@@ -921,6 +927,35 @@ impl Dast {
         let (function, input) = (attrs.next()?, attrs.next()?);
         let read = self.attr_children(input);
         (self.attr_children(function) == [n] && read.first()?.index() < n.index()).then_some(read)
+    }
+
+    /// Whether element `n` is the `<evaluate>` a function macro written
+    /// with no parentheses stands for (`$$s`, not `$$s(2)` nor `$$s()`):
+    /// one that evaluates nothing (#5118). The binary wire format doesn't
+    /// carry it: the encoder refuses such a DAST, as one with a parser
+    /// error, for JSON to be sent.
+    pub(crate) fn is_bare_call(&self, n: NodeId) -> bool {
+        self.rare
+            .as_ref()
+            .is_some_and(|r| r.bare_calls.binary_search(&n).is_ok())
+    }
+
+    /// Whether macro `m` is the function of a function macro written with
+    /// no parentheses (`$$s`, [`Dast::is_bare_call`]): it names nothing,
+    /// as its `<evaluate>` is the error.
+    pub(crate) fn is_bare_call_function(&self, m: NodeId) -> bool {
+        if self.rare.as_ref().is_none_or(|r| r.bare_calls.is_empty()) {
+            return false;
+        }
+        (m.index() + 1..self.len())
+            .map(NodeId::from_index)
+            .find(|&k| self.kind(k) != NodeKind::Text)
+            .is_some_and(|e| {
+                self.is_bare_call(e)
+                    && self
+                        .attr_peek(e, "function")
+                        .is_some_and(|a| self.attr_children(a) == [m])
+            })
     }
 
     /// Whether node `n` is the function of a function macro (`$$f(2)`).
@@ -1510,6 +1545,10 @@ pub(crate) struct DastWriter {
     /// order: read from JSON alone, to slice an element's content from
     /// ([`DastWriter::slice_contents`]).
     spans: Vec<(NodeId, Span)>,
+    /// How many references' indices the reader is inside: a function
+    /// macro written there with no parentheses, `$hex[$$k]`, is the value
+    /// of `k`, not a bare call ([`DastWriter::bare_call`]).
+    pub(crate) in_index: u32,
 }
 
 /// A node's place in the source document it came from: its start and end
@@ -1548,6 +1587,7 @@ impl DastWriter {
             },
             intern: HashMap::default(),
             spans: Vec::new(),
+            in_index: 0,
         };
         let empty = w.intern("");
         w.push_node(NodeKind::Element, empty);
@@ -1625,6 +1665,7 @@ impl DastWriter {
             dast,
             intern,
             spans: Vec::new(),
+            in_index: 0,
         }
     }
 

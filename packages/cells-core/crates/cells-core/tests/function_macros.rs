@@ -115,3 +115,27 @@ fn an_argument_may_hold_spaces() {
         assert_eq!(common::text(&doc, "p"), shown, "{content}");
     }
 }
+
+/// `$$` with no parentheses after it calls nothing: an error at the
+/// reference quoting what is written, never read as one `$` (#5118). In a
+/// reference's index, `$hex[$$k]`, it stays the value of `k` (choice.rs).
+#[test]
+fn a_function_macro_with_no_call_is_an_error_at_the_reference() {
+    let doc = load(
+        r#"<math name="s">x+1</math><function name="f">x^2</function><text name="t">hi</text>
+           <p name="a">$$s</p><p name="b">$$f</p><p name="c">$$t</p>"#,
+    )
+    .unwrap();
+    let errs: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-evaluates-nothing")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(errs.len(), 3, "{:?}", doc.diagnostics());
+    for (e, w) in errs.iter().zip(["$$s", "$$f", "$$t"]) {
+        assert!(e.contains(&format!("'{w}'")), "{e}");
+    }
+    // Never read as `$t`.
+    assert!(!text(&doc, "c").contains("hi"), "{}", text(&doc, "c"));
+}

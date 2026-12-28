@@ -3580,7 +3580,9 @@ mod tests {
         // hidden series or title of a chart is none (#4981).
         // `chosen_at_load`: a point made from a choice input whose choice
         // at the load is no tuple is missing, with an info (#4480).
-        const PLAN_CTX_METHODS: usize = 310;
+        // `bare_call_written`: `$$s`, with no parentheses, is an error at
+        // the reference (#5118).
+        const PLAN_CTX_METHODS: usize = 311;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

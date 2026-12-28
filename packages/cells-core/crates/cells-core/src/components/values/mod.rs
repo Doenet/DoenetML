@@ -1630,6 +1630,11 @@ pub(crate) mod evaluate {
     /// input says, an expression; `value` is the one the function's kind
     /// picks, or the element's `force`.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        // `$$s` with no inputs evaluates nothing: an error where it is
+        // written, not read as `$s` (NAMES-1.3, #5118).
+        if let Some(written) = ctx.bare_call_written() {
+            return Err(crate::error::Error::EvaluatesNothing(written));
+        }
         let attrs = Attrs::of(ctx.record());
         let at = Props::PORTS;
         let mut wiring = ElemWiring::of(ctx.component_type());

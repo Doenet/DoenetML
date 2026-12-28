@@ -499,16 +499,6 @@ expectedFailures:
             - 'after the load: no error at "$$s" quoting ["$$s"]'
             - 'after the load: no error at "$$f" quoting ["$$f"]'
             - 'after the load: no error at "$$t" quoting ["$$t"]'
-    cells:
-        ref: "#5118"
-        reason: "a blank with no diagnostic for a math or a function; for a text, an error that doesn't quote $$t"
-        fails:
-            - "after the load: a shows"
-            - "after the load: b shows"
-            - 'after the load: no error at "$$s" quoting ["$$s"]'
-            - 'after the load: no error at "$$f" quoting ["$$f"]'
-            - 'after the load: no error at "$$t" quoting ["$$t"]'
-            - "after the load: unexpected error doenet-e0106 at \"$$t\""
 ```
 
 ```yaml case
@@ -528,12 +518,6 @@ expectedFailures:
     js:
         ref: "#5117"
         reason: "$$g is read as $g, with no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$$g" quoting ["$$g"]'
-    cells:
-        ref: "#5118"
-        reason: "a blank with no diagnostic"
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "$$g" quoting ["$$g"]'
@@ -1912,13 +1896,6 @@ expect:
 expectedFailures:
     js:
         ref: "#5117"
-        reason: "$$s[1] is read as $s[1]: a blank, with its warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$$s[1]"'
-            - 'after the load: unexpected warning doenet-w0182 at "$$s[1]"'
-    cells:
-        ref: "#5118"
         reason: "$$s[1] is read as $s[1]: a blank, with its warning"
         fails:
             - "after the load: p shows"
