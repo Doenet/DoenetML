@@ -323,11 +323,9 @@ expectedFailures:
         reason: "a list of tags of different dimensions is an arity error"
         fails:
             - 'after the load: p shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected error doenet-e0064 at \"<vector name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<vector>` can't be made from `$l[2]` (a `<list>`): that is"
+            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"l\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>"'
             - 'after step 1 (reload): p shows'
-            - "after step 1 (reload): unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
-            - "after step 1 (reload): unexpected error doenet-e0064 at \"<vector name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<vector>` can't be made from `$l[2]` (a `<list>`): that is"
+            - 'after step 1 (reload): unexpected error cells-arity-mismatch at "<list name=\"l\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>"'
 ```
 
 ```yaml case

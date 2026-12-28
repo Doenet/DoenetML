@@ -4418,10 +4418,14 @@ steps:
               - { name: p, shows: "1 + 1, 2 + 1, 3 + 1" }
 expectedFailures:
     cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
+        ref: "#5164"
+        reason: "an input bound to a sequence value plus another under fixed=\"false\" has a warning the case doesn't list: the values match"
         fails:
-            - 'after step 3 (drag): renders r3[2].P: coords is'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
+            - 'after step 1 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
+            - 'after step 2 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
+            - 'after step 3 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
+            - 'after step 4 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
 ```
 
 ```yaml case
