@@ -301,6 +301,12 @@ export class CellsDocument implements DoenetDocument {
     /** The entropy the core's view keys its opaque html ids with: one per
      * document, so a reload keeps the ids the viewer holds. */
     readonly _salt = Math.random();
+    /** The load's own seed, apart from its variant's: what a sampler
+     * without `variantDeterminesSeed` draws from, so a new load in the
+     * same variant draws again (#3011). Fresh at each `load`, and kept by
+     * that load's reloads (a change of its flags or variant, a state
+     * loaded); a saved state brings back the draws it saved. */
+    _loadSeed = newLoadSeed();
 
     /** How text becomes a DAST, which the API's core gives (`loadCore`);
      * a document made without them, as the cells worker makes it, loads
@@ -374,6 +380,7 @@ export class CellsDocument implements DoenetDocument {
             this._parseText(),
         );
         this._variantIndex = input.variantIndex ?? DEFAULT_VARIANT;
+        this._loadSeed = newLoadSeed();
         // The source, parsed and normalized as the viewer does, with each
         // external reference the caller supplied expanded.
         if (!parsed && !this._parsers) {
@@ -1844,6 +1851,7 @@ export class CellsDocument implements DoenetDocument {
             // And `solutionDisplayMode`, which fixes every solution's
             // `open` where the reader can't change it (#4529).
             solutionDisplayMode: this._display().solutionDisplayMode,
+            loadSeed: this._loadSeed,
         };
         this._unrestorable = undefined;
         const memory = this._core.memory();
@@ -2599,4 +2607,9 @@ function mathAsNumber(text: string): unknown {
     return text.trim() !== "" && Number.isFinite(n) && String(n) === text
         ? n
         : text;
+}
+
+/** A seed for a new load (`CellsDocument._loadSeed`, #3011). */
+function newLoadSeed(): number {
+    return Math.floor(Math.random() * 2 ** 32);
 }

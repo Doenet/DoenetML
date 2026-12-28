@@ -2569,10 +2569,14 @@ describe("random selections, sequences, reordering and list operators", () => {
         ).toEqual([undefined, { latex: "11" }, { latex: "13" }]);
     });
 
-    it("draws the numbers a sampler or a shuffle drew, the same on every load", async () => {
+    // What the variant decides is the same on every load; a sampler without
+    // `variantDeterminesSeed` draws again on a new load (#3011,
+    // selectPrimeNumbers.md): five primes up to 10000, so the same draw by
+    // chance is negligible.
+    it("draws the numbers a sampler or a shuffle drew: a selection and a shuffle the same on every load, a sample again", async () => {
         const source = `<p><selectRandomNumbers type="discreteUniform" from="1" to="6" numToSelect="4"/></p>
 <p><sampleRandomNumbers numSamples="2"/></p>
-<p><samplePrimeNumbers numSamples="3"/></p>
+<p><samplePrimeNumbers numSamples="5" to="10000"/></p>
 <p><shuffle>1 2 3 4</shuffle></p>`;
         const first = (await open(source)).texts();
         expect(first).toHaveLength(4);
@@ -2582,7 +2586,9 @@ describe("random selections, sequences, reordering and list operators", () => {
             expect(Number.isInteger(x) && x >= 1 && x <= 6).toBe(true);
         }
         expect(first[3].split(", ").map(Number).sort()).toEqual([1, 2, 3, 4]);
-        expect((await open(source)).texts()).toEqual(first);
+        const again = (await open(source)).texts();
+        expect([again[0], again[3]]).toEqual([first[0], first[3]]);
+        expect(again[2]).not.toEqual(first[2]);
     });
 
     // A multivariate sample stands as its numbers, one per category, which
@@ -4084,5 +4090,49 @@ describe("the graph's controls", () => {
         for (const [x, y] of vertices("h")) {
             expect(Math.hypot(x - hx, y - hy)).toBeCloseTo(3);
         }
+    });
+
+    // CORE-REQUESTS row 30: the graph controls' radius field.
+    it("sizes a circle from its radius control, a negative radius 0, one not a number nothing", async () => {
+        const { value, send } = await open(`<graph>
+<circle name="c" center="(1,2)" radius="2"/>
+</graph>
+<p name="d">$c.diameter</p>`);
+        send("c", "changeRadius", { radius: 3 });
+        expect(value("c", "radius")).toBe(3);
+        expect(value("c", "diameter")).toBe(6);
+        expect([value("c", "cx"), value("c", "cy")]).toEqual([1, 2]);
+        send("c", "changeRadius", { radius: NaN });
+        expect(value("c", "radius")).toBe(3);
+        send("c", "changeRadius", { radius: -1 });
+        expect(value("c", "radius")).toBe(0);
+    });
+
+    // CORE-REQUESTS row 66: what a video's player reports is the video's.
+    it("keeps what a video's player reports: its duration, time, state and the seconds watched", async () => {
+        const { value, send } = await open(
+            `<video name="v" youtube="tJ4ypc5L6uU"/>`,
+        );
+        send("v", "recordVideoReady", { duration: 100 });
+        expect(value("v", "duration")).toBe(100);
+        send("v", "recordVideoStarted", {
+            beginTime: 0,
+            duration: 100,
+            rate: 1,
+        });
+        send("v", "recordVideoWatched", {
+            beginTime: 0,
+            endTime: 30,
+            duration: 100,
+            rates: [],
+        });
+        send("v", "setTime", { time: 30 });
+        send("v", "recordVideoPaused", { endTime: 30, duration: 100 });
+        expect(value("v", "time")).toBe(30);
+        expect(value("v", "secondsWatched")).toBe(30);
+        expect(value("v", "fractionWatched")).toBeCloseTo(0.3);
+        send("v", "recordVideoSourceChanged", {});
+        expect(value("v", "time")).toBe(0);
+        expect(value("v", "secondsWatched")).toBeCloseTo(0);
     });
 });

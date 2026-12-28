@@ -45,7 +45,10 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { x: 3, y: 4, pointRole: "endpoint2" },
         ],
     },
-    circle: { moveCircle: [{ center: [1, 1] }] },
+    circle: {
+        moveCircle: [{ center: [1, 1] }],
+        changeRadius: [{ radius: 3 }, { radius: -1 }, { radius: NaN }],
+    },
     polyline: {
         movePolyline: [
             { pointCoords: { 0: [1, 1], 1: [2, 1], 2: [1, 2] } },
@@ -79,6 +82,8 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         recordVideoCompleted: [{ duration: 60 }],
         recordVideoSourceChanged: [{}],
         setTime: [{ time: 5 }],
+        playVideo: [{}],
+        pauseVideo: [{}],
     },
     solution: { revealSolution: [{}], closeSolution: [{}] },
     // A click or a focus (ADR 0092).

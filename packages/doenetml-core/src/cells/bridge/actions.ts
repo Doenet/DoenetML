@@ -300,6 +300,21 @@ const fixed: Resolver = () => ({ kind: "none" });
 /** An action the core has nothing to do for yet. */
 const nothing: Resolver = () => ({ kind: "none" });
 
+/** A video's core action `action`, its arguments the renderer's named
+ * `names`, in that order; one missing or not a number is NaN, which the
+ * core reads as not known. */
+function videoAction(action: string, names: string[]): Resolver {
+    return (_t, c, args) => ({
+        kind: "act",
+        component: c,
+        action,
+        args: names.map((n) => {
+            const v = args?.[n];
+            return typeof v === "number" ? v : NaN;
+        }),
+    });
+}
+
 /** Keyed by component type, then action name. */
 /** A division a reader opens and closes (ADR 0084): its own open state,
  * which shows while it is collapsible. */
@@ -695,18 +710,36 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         }),
     },
     // A video's player reports what it does (the current core's
-    // `Video.js`). The core holds no watch state yet (#2920), so each
-    // changes nothing; the worker records the events the current core
-    // records for them (`actionEvent`, `./events.ts`).
+    // `Video.js`): the core keeps its state, time, duration and the
+    // segments watched (CORE-REQUESTS row 66), each the core action of
+    // that name with its arguments in the core's order. The worker also
+    // records the events the current core records for them
+    // (`actionEvent`, `./events.ts`).
     video: {
-        recordVideoReady: nothing,
-        recordVideoStarted: nothing,
-        recordVideoWatched: nothing,
-        recordVideoPaused: nothing,
-        recordVideoSkipped: nothing,
-        recordVideoCompleted: nothing,
-        recordVideoSourceChanged: nothing,
-        setTime: nothing,
+        recordVideoReady: videoAction("recordVideoReady", ["duration"]),
+        recordVideoStarted: videoAction("recordVideoStarted", [
+            "beginTime",
+            "duration",
+        ]),
+        recordVideoWatched: videoAction("recordVideoWatched", [
+            "beginTime",
+            "endTime",
+            "duration",
+        ]),
+        recordVideoPaused: videoAction("recordVideoPaused", [
+            "endTime",
+            "duration",
+        ]),
+        recordVideoSkipped: videoAction("recordVideoSkipped", [
+            "beginTime",
+            "endTime",
+            "duration",
+        ]),
+        recordVideoCompleted: videoAction("recordVideoCompleted", ["duration"]),
+        recordVideoSourceChanged: videoAction("recordVideoSourceChanged", []),
+        setTime: videoAction("setTime", ["time"]),
+        playVideo: videoAction("playVideo", []),
+        pauseVideo: videoAction("pauseVideo", []),
     },
     triggerSet: {
         triggerActions: (_t, c) => ({ kind: "trigger", component: c }),
@@ -1174,9 +1207,17 @@ for (const [type, name] of [
             return [cx + (x - cx) * k, cy + (y - cy) * k];
         },
     );
-    // A circle's radius is not one a request may write (no component
-    // definition marks it interactive, ADR 0018): its control has no
-    // action here yet (#4042).
+    // A circle's radius, from its graph control: a request on `radius`,
+    // which the core marks interactive (CORE-REQUESTS row 30). As the
+    // current core's changeRadius, one that is no finite number changes
+    // nothing; a negative one is 0.
+    RENDERER_ACTIONS.circle.changeRadius = (t, c, { radius }) =>
+        finite(radius)
+            ? {
+                  kind: "request",
+                  pairs: [[cellOf(t, c, "radius"), Math.max(0, radius)]],
+              }
+            : { kind: "none" };
     RENDERER_ACTIONS.point.movePoint = resolve("point", "move");
     RENDERER_ACTIONS.lineSegment.moveLineSegmentSinglePoint = (
         t,

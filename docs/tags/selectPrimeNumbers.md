@@ -390,13 +390,6 @@ steps:
               - { name: p, shows: "«b»" }
     - do: reload
       expect: { shows: "«b»" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "needs a prototype-side seed: the host (the bridge) gives no seed of a load's own, apart from the variant's, so a new load in the same variant draws the same; the core draws from whatever seed it is given"
-        fails:
-            - "after step 1 (load) (variant 1): shows"
-            - "after step 1 (load) (variant 2): shows"
 ```
 
 ```yaml case

@@ -1793,7 +1793,12 @@ describe("showReference", () => {
             const b = declared.load({ source, variantIndex, references });
             expect(b.diff).toEqual(a.diff);
             expect(declared.getDiagnostics()).toEqual(plain.getDiagnostics());
-            expect(declared.saveState()).toEqual(plain.saveState());
+            // Each load has a seed of its own for what samples without
+            // `variantDeterminesSeed` (#3011), saved with the state; this
+            // document samples nothing, so the rest is the same.
+            expect(withoutSampleSeed(declared.saveState())).toEqual(
+                withoutSampleSeed(plain.saveState()),
+            );
             expect(declared.getFlatDast()).toEqual(plain.getFlatDast());
             plain.dispose();
             declared.dispose();
@@ -1859,3 +1864,9 @@ describe("what the core's view sends", () => {
         doc.dispose();
     });
 });
+
+/** A saved state without the load's own seed (`sampleSeed`, #3011). */
+function withoutSampleSeed(saved: { state: string }) {
+    const { sampleSeed: _, ...state } = JSON.parse(saved.state);
+    return { ...saved, state };
+}
