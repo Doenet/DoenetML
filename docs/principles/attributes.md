@@ -31,7 +31,13 @@ attribute's type:
 - a boolean attribute is read as a `<boolean>` reads its content, so an expression written there is
   computed: `hide="3 > 2"` hides, and `disabled="1 = 2"` is false;
 - a keyword is read without case: `simplify="FULL"` and `hide="TRUE"` work;
-- an attribute written with no value is its value for true: `simplify` is `full`, `hide` hides.
+- an attribute written with no value is that attribute written `"true"`, whatever its type: `hide`
+  hides, `simplify` is `full` (`simplify="true"`), a text attribute is the text `true`
+  (`<textInput prefill/>` holds `true`), and a list attribute is a list holding `true`, judged as
+  one. On an attribute that reads a number (`<number displayDigits>`), `true` is a value it doesn't
+  take, so it is an error at the attribute, as below. An attribute written empty
+  (`displayDigits=""`) isn't one with no value: it is read as not written, with a warning
+  (DIAGNOSTICS-2.8).
 
 Text that isn't a value of the attribute's type (a keyword the attribute doesn't take, a word
 where it reads a number) is an error at the attribute, and the tag is made as if the attribute
@@ -52,6 +58,9 @@ the entry left out (matchesPattern.parameter-warnings, mathInput.function-names)
 | `<point name="P" xs="1 2"/><p>$P.x $P.y</p>` | shows `(1, 2) 1 2` |
 | `<p><matchesPattern pattern="yx" parameters="2 y">3x</matchesPattern></p>` | shows `true`, then an error box; error at `parameters="2 y"` |
 | `<p hide="3 > 2">a</p><p>b</p>` | shows `b` |
+| `<textInput name="ti" prefill/><p>$ti</p>` | shows `[true] true` |
+| `<number displayDigits>1.23456</number>` | error at `displayDigits`: shows `1.23` (the default digits), then an error box |
+| `<number displayDigits="">1.23456</number>` | shows `1.23`; a warning at `displayDigits=""` |
 | `<number displayDigits="bad">1.23456</number>` | error at `displayDigits="bad"`: shows `1.23` (the default digits), then an error box |
 | `<math simplify="nonsense">x+x</math>` | error at `simplify="nonsense"`: shows `x + x`, then an error box |
 
@@ -69,8 +78,11 @@ an attribute in error),
 #5062 (`numVariants="2+2"` on a `<variantControl>` is ignored), #5074 (`numToSelect="1+1"` is read, with an
 info that it isn't a whole number), #5114, #5115 (one bad entry of a list
 attribute is a warning: on the JavaScript core in `parameters`, `variables` and a math input's
-function names, on the cells core in the function names), #5116 (the cells core
-doesn't compute an expression with no reference in a boolean attribute: it is false).
+function names, on the cells core in the function names), #5096 (the cells core
+doesn't compute an expression with no reference in a boolean attribute: it is false), #5065 (an
+attribute written with no value is read as one written empty: on the JavaScript core an error at
+the whole tag, unless it is a boolean or a keyword; on the cells core silently empty, or read as not
+written with a warning).
 
 **Cases.**
 
@@ -96,6 +108,107 @@ expect: { shows: "1.2346" }
 name: a keyword attribute with no value is its value for true
 doenetML: <math simplify>x+x</math>
 expect: { shows: 2x }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a number attribute written with no value is true, which it doesn't take, so an error at the attribute, and the tag is made without it
+doenetML: <p name="p"><number displayDigits>1.23456</number></p><p name="q"><sequence from="1" to="3" step/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "1.23⟦⟧" }
+        - { name: q, shows: "1, 2, 3⟦⟧" }
+    diagnostics:
+        - { level: error, marks: displayDigits }
+        - { level: error, marks: step }
+expectedFailures:
+    js:
+        ref: "#5065"
+        reason: "an error at the whole tag, which is made as an error box alone: the number's digits aren't rounded and the sequence isn't shown"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "displayDigits"'
+            - 'after the load: no error at "step"'
+            - 'after the load: unexpected error doenet-e0072 at "<number displayDigits>1.23456</number>"'
+            - 'after the load: unexpected error doenet-e0072 at "<sequence from=\"1\" to=\"3\" step/>"'
+    cells:
+        ref: "#5065"
+        reason: "read as written empty: the digits are 1, with no diagnostic, and the step is read as not written, with a warning"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "displayDigits"'
+            - 'after the load: no error at "step"'
+            - 'after the load: unexpected warning doenet-e0072 at "step"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a number attribute written empty is read as not written, with a warning, unlike one with no value
+doenetML: <p name="p"><number displayDigits="">1.23456</number></p>
+expect:
+    showsOf: [{ name: p, shows: "1.23" }]
+    diagnostics:
+        - { level: warning, marks: displayDigits="" }
+expectedFailures:
+    js:
+        ref: "#5104"
+        reason: "no warning, and the digits are read as no value: 1.23456"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "displayDigits=\"\""'
+    cells:
+        ref: "#5105"
+        reason: "the digits are read as 1, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "displayDigits=\"\""'
+```
+
+```yaml case
+name: a text attribute written with no value is the text true
+doenetML: <textInput name="ti" prefill/><p name="p">$ti</p>
+expect: { shows: "[true] true" }
+expectedFailures:
+    js:
+        ref: "#5065"
+        reason: "an error at the whole tag, an error box in place of the input"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0072 at "<textInput name=\"ti\" prefill/>"'
+    cells:
+        ref: "#5065"
+        reason: "read as written empty: the input holds nothing"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.8, sideBySide.widths]
+name: a list attribute written with no value is a list holding true, judged as one, so on a widths an error at it, read whole as not written
+doenetML: <sideBySide name="s" widths><p>a</p><p>b</p></sideBySide>
+expect:
+    shows: a b ⟦⟧
+    renders:
+        s: { widths: [50, 50], margins: [0, 0] }
+    diagnostics:
+        - { level: error, marks: widths }
+expectedFailures:
+    js:
+        ref: "#5065"
+        reason: "an error at the whole tag, an error box in place of the side by side"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders"
+            - 'after the load: no error at "widths"'
+            - 'after the load: unexpected error doenet-e0072 at "<sideBySide name=\"s\" widths><p>a</p><p>b</p></sideBySide>"'
+    cells:
+        ref: "#5065"
+        reason: "read as written empty, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "widths"'
 ```
 
 ```yaml case
@@ -146,7 +259,7 @@ steps:
     - { do: typeText, name: ti, value: "hi", expect: { shows: "[3] c [hi] [] false true" } }
 expectedFailures:
     cells:
-        ref: "#5116"
+        ref: "#5096"
         reason: "an expression with no reference in a boolean attribute isn't computed: the attribute is false"
         fails:
             - "after the load: shows"
@@ -172,7 +285,7 @@ doenetML: |
 expect: { showsOf: [{ name: v, shows: "false false true true true true false false" }] }
 expectedFailures:
     cells:
-        ref: "#5116"
+        ref: "#5096"
         reason: "a comparison with no reference in a boolean attribute isn't computed: the attribute is false"
         fails:
             - "after the load: v shows"

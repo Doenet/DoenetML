@@ -47,6 +47,11 @@ while the text input `ti` is empty. To ask whether something is
 blank, use [`<isBlank>{:dn}`](isBlank), or `isblank()` in a
 `<boolean>{:dn}`'s text: `<boolean>isblank($x) or $x = 1</boolean>{:dn}`.
 
+A number with no value, `NaN` (such as `<number>0/0</number>{:dn}`), isn't a
+blank, but it also equals nothing, not even another `NaN` or itself: `$n = $n`
+is `false` and `$n != $n` is `true` when `n` is `NaN`, and an answer comparing a
+`NaN` response with a `NaN` earns no credit.
+
 A set written with braces is compared as a set: order and repeated elements
 don't matter, so `{1, 2, 2} = {2, 1}` is `true` (with `symbolicEquality`, each
 element counts as often as it is written, so it is `false`). A single value

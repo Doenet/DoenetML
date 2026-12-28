@@ -4583,7 +4583,9 @@ equality alike: two that have a numerical value by value (a number and a math al
 whose value isn't a real number, such as `i`, has no numerical value. Ties keep
 their written order. A blank equals nothing, and a value holding a blank goes after every other
 value, in the order written; `<argMin>`, `<argMax>` and `<searchSorted>` skip blanks, though the
-position still counts them. Points and vectors sort as they are. Objects and content have nothing to compare, so a
+position still counts them. `NaN`, a number with no value (VALUES-1.1), isn't a blank: it is
+ordered by its text, but it equals nothing, another `NaN` and itself included (decided on #3250), so
+an `<indexOf>` never finds it and a `<tally>` doesn't count it. Points and vectors sort as they are. Objects and content have nothing to compare, so a
 `<sort>` of them needs `sortByProp`, and without it is an error at load. An `<m>` is content, not
 a math: to sort it with maths, write `<math><m>…</m></math>`.
 
@@ -5291,7 +5293,7 @@ expectedFailures:
 
 ```yaml case
 principle: [VALUES-2.3, tally.counts]
-name: a number with no value is NaN, which has no numerical value, so it compares by its text, equal to another NaN; a number made from a blank is a blank, through a reload
+name: a number with no value is NaN, which has no numerical value, so it is ordered by its text, and equals nothing, another NaN included; a number made from a blank is a blank, through a reload
 doenetML: |
     <setup><math name="e"/><number name="n">x</number><number name="m">$e</number></setup>
     <p name="po"><sort>x $n 1</sort> | <sort>$n x 1 $e</sort> | <sortIndices>x $n 1</sortIndices></p>
@@ -5305,11 +5307,11 @@ expect:
     showsOf:
         - { name: po, shows: "1, NaN, x | 1, NaN, x, ＿ | 3, 2, 1" }
         - { name: pm, shows: "1, 2, NaN, ＿" }
-        - { name: pi, shows: "1 2" }
+        - { name: pi, shows: "0 0" }
         - { name: pb, shows: "0" }
         - { name: pa, shows: "3 2" }
         - { name: ps, shows: "2" }
-        - { name: pt, shows: "2" }
+        - { name: pt, shows: "0" }
     diagnostics:
         - { level: info, marks: '<tally categories="$n">$n $n 1</tally>', code: doenet-i0050 }
 steps:
@@ -5318,43 +5320,37 @@ steps:
           showsOf:
               - { name: po, shows: "1, NaN, x | 1, NaN, x, ＿ | 3, 2, 1" }
               - { name: pm, shows: "1, 2, NaN, ＿" }
-              - { name: pi, shows: "1 2" }
+              - { name: pi, shows: "0 0" }
               - { name: pb, shows: "0" }
               - { name: pa, shows: "3 2" }
               - { name: ps, shows: "2" }
-              - { name: pt, shows: "2" }
+              - { name: pt, shows: "0" }
           diagnostics:
               - { level: info, marks: '<tally categories="$n">$n $n 1</tally>', code: doenet-i0050 }
 expectedFailures:
     js:
-        ref: "#4540, #3210, #4341"
-        reason: "a number with no value is compared as a blank: after x, equal to nothing, not counted; a number made from a blank is NaN"
+        ref: "#4540, #3210"
+        reason: "a number with no value is ordered as a blank, after x; a number made from a blank is NaN"
         fails:
             - 'after the load: po shows'
             - 'after the load: pm shows'
-            - 'after the load: pi shows'
             - 'after the load: pa shows'
             - 'after the load: ps shows'
-            - 'after the load: pt shows'
             - 'after the load: unexpected warning doenet-w0164 at "<searchSorted target=\"2\">1 $n x</searchSorted>"'
             - 'after step 1 (reload): po shows'
             - 'after step 1 (reload): pm shows'
-            - 'after step 1 (reload): pi shows'
             - 'after step 1 (reload): pa shows'
             - 'after step 1 (reload): ps shows'
-            - 'after step 1 (reload): pt shows'
             - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"2\">1 $n x</searchSorted>"'
     cells:
         ref: "#4342, #4624"
-        reason: "a blank goes before NaN and NaN in 1 NaN isn't found; the numbers with no value are left out of the tally, 0, with no info"
+        reason: "a blank goes before NaN, and a NaN target is found where it is the first item; the tally gives no info for the items no category counts"
         fails:
             - 'after the load: pm shows'
             - 'after the load: pi shows'
-            - 'after the load: pt shows'
             - 'after the load: no info at "<tally categories=\"$n\">$n $n 1</tally>"'
             - 'after step 1 (reload): pm shows'
             - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): pt shows'
             - 'after step 1 (reload): no info at "<tally categories=\"$n\">$n $n 1</tally>"'
 ```
 
@@ -7662,7 +7658,10 @@ expectedFailures:
 With a value type, `point`, `vector` or `interval`, an entry of another type is read as if wrapped
 in the type's tag (`<point>`, `<math>`, `<text>`, …), so what converts is what that tag reads
 (VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`), such as a
-`<line>` in a list of numbers or of texts (a line is read only as a math). A `<group>` of several,
+`<line>` in a list of numbers or of texts (a line is read only as a math). A `<sequence>` among the
+items is its items (LISTS-2.5), each an entry read so: in a list of points each is a point of one
+dimension, so `(1,2) <sequence from="4" length="2"/>` is `(1,2), 4, 5`, written there or by
+reference (`(1,2) $s`), and in a copy of a list of points too (decided on #3250). A `<group>` of several,
 as an item, is an error too, until a group can be kept whole as a row (LISTS-2.11). An entry of
 the type keeps its identity, with the properties of the list's type, and a change made through an
 entry, such as a drag, goes back through the tag. Which properties can be read from an entry is
@@ -8589,6 +8588,44 @@ doenetML: |
     <setup><list name="n" type="number">1 2</list><list name="m" type="math">1 2</list><list name="o" type="number">8 9</list></setup>
     <p><list type="number" copy="$n"><sequence from="3" length="2"/> 7</list>|<list type="math" copy="$m"><sequence from="3" length="1"/></list>|<list type="math" copy="$m">$o</list></p>
 expect: { shows: "1, 2, 3, 4, 7|1, 2, 3|1, 2, 8, 9" }
+```
+
+```yaml case
+name: a sequence in a list of points is its items, each a point of one dimension, written there, by reference or in a copy
+doenetML: |
+    <setup><sequence name="s" from="4" length="2"/><list name="pl" type="point">(1,2)</list></setup>
+    <p name="a"><list name="l" type="point">(1,2) <sequence from="4" length="2"/></list></p>
+    <p name="b"><list name="m" type="point">(1,2) $s</list></p>
+    <p name="c"><list type="point" copy="$pl"><sequence from="3" length="1"/></list></p>
+    <p name="d">$l.numItems $m.numItems $l[2].numDimensions $m[3].x</p>
+expect:
+    showsOf:
+        - { name: a, shows: "(1, 2), 4, 5" }
+        - { name: b, shows: "(1, 2), 4, 5" }
+        - { name: c, shows: "(1, 2), 3" }
+        - { name: d, shows: "3 3 1 5" }
+expectedFailures:
+    js:
+        ref: "#5125"
+        reason: "a sequence written in the list is one blank point, with a warning; one by reference is left out, with a warning"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - "after the load: c shows"
+            - "after the load: d shows"
+            - 'after the load: unexpected warning doenet-w0203 at "<sequence from=\"4\" length=\"2\"/>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<sequence from=\"3\" length=\"1\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<list name=\"m\" type=\"point\">(1,2) $s</list>"'
+    cells:
+        ref: "#5126"
+        reason: "the sequence's items are one point, (4, 5); in a copy of a list of points it is an error at the copy"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - "after the load: c shows"
+            - "after the load: d shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$pl\"><sequence from=\"3\" length=\"1\"/></list>"'
+            - 'after the load: unexpected error cells-bad-index at "$m[3].x"'
 ```
 
 ```yaml case
