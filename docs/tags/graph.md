@@ -1038,7 +1038,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3000"
-        reason: "the typed edit never reaches the core: the core takes it (a typed and entered edit writes $g.xLabel), but the bridge refuses the input's action, so $g.xLabel stays as it is"
+        reason: "the entry writes nothing where an <xLabel> child gives the label: the core's updateValue drops it, with no diagnostic, and the input snaps back, so $g.xLabel stays as it is (a label with no child, yLabel, takes it)"
         fails:
             - "after step 1 (typeText): renders g: xLabel"
             - "after step 1 (typeText): $g.xLabel is"
