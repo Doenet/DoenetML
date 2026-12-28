@@ -1,16 +1,11 @@
 # Renderers draw a vocabulary of what is shown, not the author's components
 
-Status: proposed 2026-12-28. Nothing is implemented yet. Three of its
-choices are the maintainer's, made 2026-12-28 in the core-API discussion:
-an element type describes meaning, not pixels; specialized widgets stay
-types of their own; a renderer does not see the author's component type.
-Decision 8 (a renderer and its core are always the same release),
-Decision 9's rules for merging and naming types, Decision 10 (styles are
-sent once and referenced by id), Decision 11 (a boolean is sent with the
-document's word for it), Decision 12 (a math value is its LaTeX and its
-number, with no text form) and Decision 13 (a list item's layout is the
-renderer's) are the maintainer's, 2026-12-28. The rest is proposed for
-the maintainer's decision. It refines ADR 0120's
+Status: accepted 2026-12-28 for implementation. Nothing is implemented
+yet. Every decision is the maintainer's, made 2026-12-28 in the core-API
+discussion: the three principles (an element type describes meaning, not
+pixels; specialized widgets stay types of their own; a renderer does not
+see the author's component type), Decisions 5 to 7 as drafted, and
+Decisions 8 to 13 as each was settled. It refines ADR 0120's
 Decision 3 ("the schema describes props by type and by context") and its
 2026-12-28 amendment, and supersedes ADR 0020's decision that a
 component's props are "whatever its prototype component renderer
