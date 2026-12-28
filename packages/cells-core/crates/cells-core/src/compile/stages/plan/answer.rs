@@ -3181,15 +3181,18 @@ impl<'a> Planning<'a> {
             award_wiring.set_public_sources(award::Props {
                 credit,
                 writtenCredit: written,
-                fractionSatisfied: Source::own(holds),
-                creditAchieved: Source::computed(
+                fractionSatisfied: Source::given(0.0),
+                fractionSatisfiedIfSubmit: Source::own(holds),
+                creditAchieved: Source::given(0.0),
+                awarded: Source::given(0.0),
+                creditAchievedIfSubmit: Source::computed(
                     OpSpec::Mul,
                     vec![
                         award::Props::PORTS.credit,
-                        award::Props::PORTS.fractionSatisfied,
+                        award::Props::PORTS.fractionSatisfiedIfSubmit,
                     ],
                 ),
-                awarded,
+                awardedIfSubmit: awarded,
                 feedbackText: feedback.text,
                 numFeedbacks: feedback.count,
                 feedback: feedback.first,
@@ -3456,15 +3459,18 @@ impl<'a> Planning<'a> {
                 award_wiring.set_public_sources(award::Props {
                     credit,
                     writtenCredit: written,
-                    fractionSatisfied: Source::own(holds),
-                    creditAchieved: Source::computed(
+                    fractionSatisfied: Source::given(0.0),
+                    fractionSatisfiedIfSubmit: Source::own(holds),
+                    creditAchieved: Source::given(0.0),
+                    awarded: Source::given(0.0),
+                    creditAchievedIfSubmit: Source::computed(
                         OpSpec::Mul,
                         vec![
                             award::Props::PORTS.credit,
-                            award::Props::PORTS.fractionSatisfied,
+                            award::Props::PORTS.fractionSatisfiedIfSubmit,
                         ],
                     ),
-                    awarded,
+                    awardedIfSubmit: awarded,
                     feedbackText: feedback.text,
                     numFeedbacks: feedback.count,
                     feedback: feedback.first,
@@ -3853,19 +3859,22 @@ impl<'a> Planning<'a> {
         wiring.set_public_sources(award::Props {
             credit,
             writtenCredit: written,
-            fractionSatisfied: if never {
+            fractionSatisfied: Source::given(0.0),
+            fractionSatisfiedIfSubmit: if never {
                 Source::constant(0.0)
             } else {
                 Source::own(holds)
             },
-            creditAchieved: Source::computed(
+            creditAchieved: Source::given(0.0),
+            awarded: Source::given(0.0),
+            creditAchievedIfSubmit: Source::computed(
                 OpSpec::Mul,
                 vec![
                     award::Props::PORTS.credit,
-                    award::Props::PORTS.fractionSatisfied,
+                    award::Props::PORTS.fractionSatisfiedIfSubmit,
                 ],
             ),
-            awarded,
+            awardedIfSubmit: awarded,
             feedbackText: feedback.text,
             numFeedbacks: feedback.count,
             feedback: feedback.first,
@@ -3931,7 +3940,7 @@ impl<'a> Planning<'a> {
                 every.push(award_earned(&mut w, a));
             }
             for &a in awards {
-                every.push(w.hidden(Source::alias(Arg::Elem(a, at.fractionSatisfied))));
+                every.push(w.hidden(Source::alias(Arg::Elem(a, at.fractionSatisfiedIfSubmit))));
             }
             let (mut earned, mut most) = (None, None);
             for j in reading {
@@ -5548,7 +5557,7 @@ const DEFAULT_FEEDBACK: &[(&str, &str)] = &[
 fn award_earned(wiring: &mut ElemWiring, a: ElemId) -> Port {
     wiring.hidden(Source::alias(Arg::Elem(
         a,
-        award::Props::PORTS.creditAchieved,
+        award::Props::PORTS.creditAchievedIfSubmit,
     )))
 }
 
@@ -5576,7 +5585,7 @@ fn award_awarded(
     if j >= m || 2 * m + dynamic > MAX_VEC_IN {
         let earned = wiring.hidden(Source::op(
             OpSpec::Lt,
-            vec![Arg::Const(0.0), Arg::Own(at.creditAchieved)],
+            vec![Arg::Const(0.0), Arg::Own(at.creditAchievedIfSubmit)],
         ));
         return Source::computed(OpSpec::Mul, vec![earned, ever]);
     }
@@ -5586,16 +5595,16 @@ fn award_awarded(
     }
     for (i, &a) in awards.iter().enumerate() {
         inputs.push(if i == j {
-            at.creditAchieved
+            at.creditAchievedIfSubmit
         } else {
             award_earned(wiring, a)
         });
     }
     for (i, &a) in awards.iter().enumerate() {
         inputs.push(if i == j {
-            at.fractionSatisfied
+            at.fractionSatisfiedIfSubmit
         } else {
-            wiring.hidden(Source::alias(Arg::Elem(a, at.fractionSatisfied)))
+            wiring.hidden(Source::alias(Arg::Elem(a, at.fractionSatisfiedIfSubmit)))
         });
     }
     let used = wiring.hidden(Source::computed(

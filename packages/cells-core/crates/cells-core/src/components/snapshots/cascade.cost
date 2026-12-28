@@ -13,6 +13,6 @@ a step in an inactive case is no step: cells 122 · essential 30 · constant 34 
 a title in a cascade is warned of and is no step: cells 26 · essential 2 · constant 24 · instrs 0 · components 7
 a copy of a cascade shares its count: cells 110 · essential 18 · constant 38 · instrs 42 · components 20
 a hand-graded step is complete once answered: cells 144 · essential 38 · constant 34 · instrs 60 · components 14
-a hand-graded choice is answered once one is chosen, and a box at once: cells 145 · essential 33 · constant 42 · instrs 57 · components 18
+a hand-graded choice is answered once one is chosen, and a box at once: cells 153 · essential 36 · constant 43 · instrs 61 · components 18
 a cascade does not change scoring (ANSWERS-1.5): cells 285 · essential 78 · constant 51 · instrs 134 · components 21
 a cascade's asList is its parent's; a cascadeMessage is a p: cells 51 · essential 3 · constant 48 · instrs 0 · components 9
