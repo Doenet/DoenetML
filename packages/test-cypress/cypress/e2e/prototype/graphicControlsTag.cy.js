@@ -355,12 +355,8 @@ describe(
             cy.get("#gRight").parent().should("have.css", "order", "1");
         });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "renders and updates circle, regular polygon, rectangle, line segment, and vector controls",
-            () => {
-                loadGraphTest(`
+        it("renders and updates circle, regular polygon, rectangle, line segment, and vector controls", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <circle name="C" labelIsName center="(1,2)" radius="3" addControls="centerAndRadius" />
@@ -375,128 +371,113 @@ describe(
 <number name="LEndpoint1X" extend="$L.endpoint1.x" />
 <number name="VHeadX" extend="$V.head.x" />
 `);
-                expandControlCardIfCollapsed("R");
-                expandControlCardIfCollapsed("L");
-                expandControlCardIfCollapsed("V");
+            expandControlCardIfCollapsed("R");
+            expandControlCardIfCollapsed("L");
+            expandControlCardIfCollapsed("V");
 
-                cy.get("#CRadius").scrollIntoView().should("have.text", "3");
-                cy.get("#RPRadius")
-                    .scrollIntoView()
-                    .should("not.have.text", "NaN");
-                cy.get("#RWidth").scrollIntoView().should("have.text", "2");
-                cy.get("#LEndpoint1X")
-                    .scrollIntoView()
-                    .should("have.text", "0");
-                cy.get("#VHeadX").scrollIntoView().should("have.text", "2");
+            cy.get("#CRadius").scrollIntoView().should("have.text", "3");
+            cy.get("#RPRadius").scrollIntoView().should("not.have.text", "NaN");
+            cy.get("#RWidth").scrollIntoView().should("have.text", "2");
+            cy.get("#LEndpoint1X").scrollIntoView().should("have.text", "0");
+            cy.get("#VHeadX").scrollIntoView().should("have.text", "2");
 
-                cy.get('[aria-label="center x coordinate for C"]').should(
-                    "exist",
-                );
-                cy.get('[aria-label="radius for C"]').should("exist");
-                cy.get('[aria-label="center x coordinate for RP"]').should(
-                    "exist",
-                );
-                cy.get('[aria-label="radius for RP"]').should("exist");
-                cy.get('[aria-label="center x coordinate for R"]').should(
-                    "exist",
-                );
-                cy.get('[aria-label="width for R"]').should("exist");
-                cy.get('[aria-label="height for R"]').should("exist");
-                cy.get('[aria-label="endpoint 1 x coordinate for L"]').should(
-                    "exist",
-                );
-                cy.get('[aria-label="endpoint 2 y coordinate for L"]').should(
-                    "exist",
-                );
-                cy.get('[aria-label="displacement x for V"]').should("exist");
-                cy.get('[aria-label="displacement y for V"]').should("exist");
+            cy.get('[aria-label="center x coordinate for C"]').should("exist");
+            cy.get('[aria-label="radius for C"]').should("exist");
+            cy.get('[aria-label="center x coordinate for RP"]').should("exist");
+            cy.get('[aria-label="radius for RP"]').should("exist");
+            cy.get('[aria-label="center x coordinate for R"]').should("exist");
+            cy.get('[aria-label="width for R"]').should("exist");
+            cy.get('[aria-label="height for R"]').should("exist");
+            cy.get('[aria-label="endpoint 1 x coordinate for L"]').should(
+                "exist",
+            );
+            cy.get('[aria-label="endpoint 2 y coordinate for L"]').should(
+                "exist",
+            );
+            cy.get('[aria-label="displacement x for V"]').should("exist");
+            cy.get('[aria-label="displacement y for V"]').should("exist");
 
-                cy.get("#g-controls").should("exist");
-                cy.get('[id^="g-controls_control_"][id$="-circles"]').should(
-                    "exist",
-                );
-                cy.get(
-                    '[id^="g-controls_control_"][id$="-regularPolygons"]',
-                ).should("exist");
-                cy.get('[id^="g-controls_control_"][id$="-rectangles"]').should(
-                    "exist",
-                );
-                cy.get(
-                    '[id^="g-controls_control_"][id$="-lineSegments"]',
-                ).should("exist");
-                cy.get('[id^="g-controls_control_"][id$="-vectors"]').should(
-                    "exist",
-                );
-                cy.get('[id^="g-controls_control_"][id$="-points"]').should(
-                    "not.exist",
-                );
+            cy.get("#g-controls").should("exist");
+            cy.get('[id^="g-controls_control_"][id$="-circles"]').should(
+                "exist",
+            );
+            cy.get(
+                '[id^="g-controls_control_"][id$="-regularPolygons"]',
+            ).should("exist");
+            cy.get('[id^="g-controls_control_"][id$="-rectangles"]').should(
+                "exist",
+            );
+            cy.get('[id^="g-controls_control_"][id$="-lineSegments"]').should(
+                "exist",
+            );
+            cy.get('[id^="g-controls_control_"][id$="-vectors"]').should(
+                "exist",
+            );
+            cy.get('[id^="g-controls_control_"][id$="-points"]').should(
+                "not.exist",
+            );
 
-                cy.get('[aria-label="radius for C"]').trigger("pointerdown");
-                cy.get('[aria-label="radius for C"]')
-                    .invoke("val", "5")
-                    .trigger("input");
-                cy.get('[aria-label="radius for C"]').trigger("pointerup");
-                cy.get("#CRadius").scrollIntoView().should("have.text", "5");
-                cy.get('[aria-label="radius for C"]').should("have.value", "5");
+            cy.get('[aria-label="radius for C"]').trigger("pointerdown");
+            cy.get('[aria-label="radius for C"]')
+                .invoke("val", "5")
+                .trigger("input");
+            cy.get('[aria-label="radius for C"]').trigger("pointerup");
+            cy.get("#CRadius").scrollIntoView().should("have.text", "5");
+            cy.get('[aria-label="radius for C"]').should("have.value", "5");
 
-                cy.get('[aria-label="radius input for C"]').clear().type("6");
-                cy.get('[aria-label="radius input for C"]').blur();
-                cy.get("#CRadius").scrollIntoView().should("have.text", "6");
-                cy.get('[aria-label="radius for C"]').should("have.value", "6");
+            cy.get('[aria-label="radius input for C"]').clear().type("6");
+            cy.get('[aria-label="radius input for C"]').blur();
+            cy.get("#CRadius").scrollIntoView().should("have.text", "6");
+            cy.get('[aria-label="radius for C"]').should("have.value", "6");
 
-                cy.get('[aria-label="center x coordinate for RP"]').trigger(
-                    "pointerdown",
-                );
-                cy.get('[aria-label="center x coordinate for RP"]')
-                    .invoke("val", "3")
-                    .trigger("input");
-                cy.get('[aria-label="center x coordinate for RP"]').trigger(
-                    "pointerup",
-                );
+            cy.get('[aria-label="center x coordinate for RP"]').trigger(
+                "pointerdown",
+            );
+            cy.get('[aria-label="center x coordinate for RP"]')
+                .invoke("val", "3")
+                .trigger("input");
+            cy.get('[aria-label="center x coordinate for RP"]').trigger(
+                "pointerup",
+            );
 
-                cy.get('[aria-label="radius input for RP"]').clear().type("4");
-                cy.get('[aria-label="radius input for RP"]').blur();
-                cy.get("#RPRadius").scrollIntoView().should("have.text", "4");
+            cy.get('[aria-label="radius input for RP"]').clear().type("4");
+            cy.get('[aria-label="radius input for RP"]').blur();
+            cy.get("#RPRadius").scrollIntoView().should("have.text", "4");
 
-                cy.get('[aria-label="width input for R"]').clear().type("5");
-                cy.get('[aria-label="width input for R"]').blur();
-                cy.get("#RWidth").scrollIntoView().should("have.text", "5");
+            cy.get('[aria-label="width input for R"]').clear().type("5");
+            cy.get('[aria-label="width input for R"]').blur();
+            cy.get("#RWidth").scrollIntoView().should("have.text", "5");
 
-                cy.get('[aria-label="endpoint 1 x coordinate for L"]').trigger(
-                    "pointerdown",
-                    { pointerId: 1, buttons: 1 },
-                );
-                cy.get('[aria-label="endpoint 1 x coordinate for L"]')
-                    .invoke("val", "4")
-                    .trigger("input");
-                cy.get('[aria-label="endpoint 1 x coordinate for L"]').trigger(
-                    "pointerup",
-                    { pointerId: 1, buttons: 0 },
-                );
-                cy.get("#LEndpoint1X")
-                    .scrollIntoView()
-                    .should("have.text", "4");
-                cy.get('[aria-label="endpoint 1 x coordinate for L"]').should(
-                    "have.value",
-                    "4",
-                );
+            cy.get('[aria-label="endpoint 1 x coordinate for L"]').trigger(
+                "pointerdown",
+                { pointerId: 1, buttons: 1 },
+            );
+            cy.get('[aria-label="endpoint 1 x coordinate for L"]')
+                .invoke("val", "4")
+                .trigger("input");
+            cy.get('[aria-label="endpoint 1 x coordinate for L"]').trigger(
+                "pointerup",
+                { pointerId: 1, buttons: 0 },
+            );
+            cy.get("#LEndpoint1X").scrollIntoView().should("have.text", "4");
+            cy.get('[aria-label="endpoint 1 x coordinate for L"]').should(
+                "have.value",
+                "4",
+            );
 
-                cy.get('[aria-label="displacement x for V"]').trigger(
-                    "pointerdown",
-                );
-                cy.get('[aria-label="displacement x for V"]')
-                    .invoke("val", "1")
-                    .trigger("input");
-                cy.get('[aria-label="displacement x for V"]').trigger(
-                    "pointerup",
-                );
-                cy.get("#VHeadX").scrollIntoView().should("have.text", "1");
-                cy.get('[aria-label="displacement x for V"]').should(
-                    "have.value",
-                    "1",
-                );
-            },
-        );
+            cy.get('[aria-label="displacement x for V"]').trigger(
+                "pointerdown",
+            );
+            cy.get('[aria-label="displacement x for V"]')
+                .invoke("val", "1")
+                .trigger("input");
+            cy.get('[aria-label="displacement x for V"]').trigger("pointerup");
+            cy.get("#VHeadX").scrollIntoView().should("have.text", "1");
+            cy.get('[aria-label="displacement x for V"]').should(
+                "have.value",
+                "1",
+            );
+        });
 
         it("renders regular polygon control modes and preserves fallback numbering", () => {
             loadGraphTest(`
@@ -1887,12 +1868,8 @@ describe(
                 });
         });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "circle radius slider dragged to zero and back recovers circle",
-            () => {
-                loadGraphTest(`
+        it("circle radius slider dragged to zero and back recovers circle", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <circle name="C" labelIsName center="(1,2)" radius="2" addControls="centerAndRadius" />
@@ -1900,57 +1877,52 @@ describe(
 <number name="Cr" extend="$C.radius" />
 `);
 
-                const radiusSlider = '[aria-label="radius for C"]';
-                const radiusInput = '[aria-label="radius input for C"]';
+            const radiusSlider = '[aria-label="radius for C"]';
+            const radiusInput = '[aria-label="radius input for C"]';
 
-                cy.get("#Cr").scrollIntoView().should("have.text", "2");
+            cy.get("#Cr").scrollIntoView().should("have.text", "2");
 
-                cy.get(radiusSlider).trigger("pointerdown", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    buttons: 1,
-                    force: true,
-                });
-                cy.get(radiusSlider).invoke("val", "0").trigger("input", {
-                    force: true,
-                });
-                cy.get(radiusSlider).trigger("pointerup", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    force: true,
-                });
+            cy.get(radiusSlider).trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
+            cy.get(radiusSlider).invoke("val", "0").trigger("input", {
+                force: true,
+            });
+            cy.get(radiusSlider).trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                cy.get("#Cr").scrollIntoView().should("have.text", "0");
-                cy.get(radiusSlider).should("have.attr", "value", "0");
+            cy.get("#Cr").scrollIntoView().should("have.text", "0");
+            cy.get(radiusSlider).should("have.attr", "value", "0");
 
-                // Now drag back to a positive radius and verify the circle recovers
-                cy.get(radiusSlider).trigger("pointerdown", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    buttons: 1,
-                    force: true,
-                });
-                cy.get(radiusSlider).invoke("val", "3").trigger("input", {
-                    force: true,
-                });
-                cy.get(radiusSlider).trigger("pointerup", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    force: true,
-                });
+            // Now drag back to a positive radius and verify the circle recovers
+            cy.get(radiusSlider).trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
+            cy.get(radiusSlider).invoke("val", "3").trigger("input", {
+                force: true,
+            });
+            cy.get(radiusSlider).trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                cy.get("#Cr").scrollIntoView().should("have.text", "3");
-                cy.get(radiusSlider).should("have.attr", "value", "3");
-                cy.get(radiusInput).should("have.attr", "value", "3");
-            },
-        );
+            cy.get("#Cr").scrollIntoView().should("have.text", "3");
+            cy.get(radiusSlider).should("have.attr", "value", "3");
+            cy.get(radiusInput).should("have.attr", "value", "3");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "snaps constrained circle radius slider and input to grid-constrained value",
-            () => {
-                loadGraphTest(`
+        it("snaps constrained circle radius slider and input to grid-constrained value", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <circle name="C" labelIsName center="(1,2)" radius="$P.x" addControls="centerAndRadius" />
@@ -1959,41 +1931,40 @@ describe(
 <number name="Cr" extend="$C.radius" />
 `);
 
-                const radiusSlider = '[aria-label="radius for C"]';
-                const radiusInput = '[aria-label="radius input for C"]';
+            const radiusSlider = '[aria-label="radius for C"]';
+            const radiusInput = '[aria-label="radius input for C"]';
 
-                cy.get("#Cr").scrollIntoView().should("have.text", "3");
-                cy.get(radiusSlider).should("have.attr", "value", "3");
+            cy.get("#Cr").scrollIntoView().should("have.text", "3");
+            cy.get(radiusSlider).should("have.attr", "value", "3");
 
-                cy.get(radiusSlider).trigger("pointerdown", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    buttons: 1,
-                    force: true,
-                });
-                cy.get(radiusSlider).invoke("val", "3.6").trigger("input", {
-                    force: true,
-                });
+            cy.get(radiusSlider).trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
+            cy.get(radiusSlider).invoke("val", "3.6").trigger("input", {
+                force: true,
+            });
 
-                cy.get("#Cr").scrollIntoView().should("have.text", "4");
-                cy.get(radiusSlider).should("have.attr", "value", "3.6");
+            cy.get("#Cr").scrollIntoView().should("have.text", "4");
+            cy.get(radiusSlider).should("have.attr", "value", "3.6");
 
-                cy.get(radiusSlider).trigger("pointerup", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    force: true,
-                });
+            cy.get(radiusSlider).trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                cy.get("#Cr").scrollIntoView().should("have.text", "4");
-                cy.get(radiusSlider).should("have.attr", "value", "4");
-                cy.get(radiusInput).should("have.attr", "value", "4");
+            cy.get("#Cr").scrollIntoView().should("have.text", "4");
+            cy.get(radiusSlider).should("have.attr", "value", "4");
+            cy.get(radiusInput).should("have.attr", "value", "4");
 
-                cy.get(radiusInput).clear().type("5.6").blur();
-                cy.get("#Cr").scrollIntoView().should("have.text", "6");
-                cy.get(radiusSlider).should("have.attr", "value", "6");
-                cy.get(radiusInput).should("have.attr", "value", "6");
-            },
-        );
+            cy.get(radiusInput).clear().type("5.6").blur();
+            cy.get("#Cr").scrollIntoView().should("have.text", "6");
+            cy.get(radiusSlider).should("have.attr", "value", "6");
+            cy.get(radiusInput).should("have.attr", "value", "6");
+        });
 
         it("clears transient constrained circle radius slider value on blur", () => {
             loadGraphTest(`
