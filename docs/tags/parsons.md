@@ -171,12 +171,6 @@ doenetML: |
     </parsons>
     <p name="q">$p.numBlocksInSolution|$p.solutionOrder|$p.solutionIndents</p>
 expect: { showsOf: [{ name: q, shows: "0||" }] }
-expectedFailures:
-    cells:
-        ref: "#4927"
-        reason: "solutionOrder and solutionIndents hold a blank for each block"
-        fails:
-            - "after the load: q shows"
 ```
 
 Beyond the empty solution column, no case checks this yet (`a step for <parsons>`).
@@ -343,12 +337,6 @@ expect:
         - level: warning
           marks: "<parsons><shortDescription>a</shortDescription><block>a</block><p>x</p><block>b</block></parsons>"
           code: doenet-w0107
-expectedFailures:
-    cells:
-        ref: "#4928"
-        reason: "no warning for a child a parsons doesn't take"
-        fails:
-            - "after the load: no warning at"
 ```
 
 ## Open items
