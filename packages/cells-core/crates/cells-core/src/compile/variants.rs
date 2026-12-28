@@ -1428,8 +1428,15 @@ impl<'a> Analysis<'a> {
                     .iter()
                     .filter(|c| matches!(c, Child::Elem(k) if self.is(t, *k, V::Choice)))
                     .count() as u32;
+                // Beside the choices, only what makes none: a label, a
+                // short description (#5069).
                 let simple = kids.iter().all(|c| match c {
-                    Child::Elem(k) => self.is(t, *k, V::Choice),
+                    Child::Elem(k) => {
+                        let el = self.elem(t, *k);
+                        self.is(t, *k, V::Choice)
+                            || el.component_type.creates_variants().is_none()
+                                && el.node != NodeId::NONE
+                    }
                     Child::Text(s) => d.strings.get(*s).trim().is_empty(),
                     Child::Macro(_) => false,
                 });
@@ -1440,6 +1447,26 @@ impl<'a> Analysis<'a> {
                 };
                 self.shuffle((t, e), under, simple.then_some((n_choices, shuffled)))
             }
+            V::Arranged(crate::components::Arrangement {
+                item,
+                group,
+                shuffle_attr: attr,
+            }) => {
+                let kids = el.children.clone();
+                let under = self.gather(t, &kids);
+                // Shuffled unless the attribute says false; one that holds
+                // a reference isn't counted.
+                let shuffled = match d.attr_peek(n, attr).map(|a| self.rd.attr_text(a)) {
+                    None => Some(true),
+                    Some(None) => None,
+                    Some(Some(text)) => Some(!text.trim().eq_ignore_ascii_case("false")),
+                };
+                if shuffled == Some(false) {
+                    return Some(self.product((t, e), under));
+                }
+                let items = shuffled.and_then(|_| self.arranged_items(t, &kids, item, group, true));
+                self.shuffle((t, e), under, items.map(|k| (k, k)))
+            }
             V::Section | V::Document => self.section(t, e)?,
             V::Product => {
                 let kids = el.children.clone();
@@ -1449,6 +1476,40 @@ impl<'a> Analysis<'a> {
             // Read where they sit, no variant component.
             V::Control | V::Choice => return None,
         })
+    }
+
+    /// How many `item`s a `<cardSort>` or a `<parsons>` holds among
+    /// `children` of template `t`, those inside a `group` too (at the top
+    /// only); None where something there may make items, so they can't be
+    /// counted from what is written (a reference, a repeat, a select).
+    fn arranged_items(
+        &self,
+        t: TemplateId,
+        children: &[Child],
+        item: ComponentType,
+        group: ComponentType,
+        top: bool,
+    ) -> Option<u32> {
+        let mut count = 0;
+        for c in children {
+            match c {
+                Child::Text(_) => {}
+                Child::Macro(_) => return None,
+                Child::Elem(k) => {
+                    let el = self.elem(t, *k);
+                    let ty = el.component_type;
+                    if ty == item {
+                        count += 1;
+                    } else if top && ty == group {
+                        let kids = el.children.clone();
+                        count += self.arranged_items(t, &kids, item, group, false)?;
+                    } else if ty.creates_variants().is_some() || el.node == NodeId::NONE {
+                        return None;
+                    }
+                }
+            }
+        }
+        Some(count)
     }
 
     /// Whether the element at `(t, e)` is `decl` to the variants.

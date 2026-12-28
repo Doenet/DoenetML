@@ -65,12 +65,6 @@ expect: { showsOf: [{ name: p, shows: "«o»" }] }
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "«o»" }] } }
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠o»" }] } }
-expectedFailures:
-    cells:
-        ref: "#4907"
-        reason: "the cards are shown in the same order in every variant, and premiseOrder holds one entry"
-        fails:
-            - "after step 2 (load): p shows"
 ```
 
 ## What the reader does

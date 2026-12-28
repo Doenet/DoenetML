@@ -472,3 +472,37 @@ fn a_problem_selects_what_it_selects_alone_where_the_variants_around_it_are_not_
         }
     }
 }
+
+/// `cardSort.order`, `parsons.order` (#4907, #5064): the orders of a card
+/// sort's cards and of a problem's blocks are counted among the variants,
+/// each variant one order.
+#[test]
+fn the_orders_of_cards_and_blocks_are_counted() {
+    let count = |src: &str| {
+        load_variant(src, 1.0)
+            .session
+            .variant
+            .as_ref()
+            .unwrap()
+            .all_possible
+            .len()
+    };
+    let cards = r#"<cardSort name="c"><label>M</label><pile><card>a</card><card>b</card></pile><card>c</card></cardSort><p name="p">$c.premiseOrder[1] $c.premiseOrder[2] $c.premiseOrder[3]</p>"#;
+    assert_eq!(count(cards), 6);
+    let orders: HashSet<String> = (1..=6)
+        .map(|i| text(&load_variant(cards, i as f64), "p"))
+        .collect();
+    assert_eq!(orders.len(), 6, "{orders:?}");
+    assert_eq!(
+        count(
+            r#"<parsons><shortDescription>S</shortDescription><block>a</block><block>b</block><block>c</block><block distractor>d</block></parsons>"#
+        ),
+        24
+    );
+    assert_eq!(
+        count(
+            r#"<parsons shuffle="false"><block>a</block><block>b</block><block>c</block></parsons>"#
+        ),
+        1
+    );
+}

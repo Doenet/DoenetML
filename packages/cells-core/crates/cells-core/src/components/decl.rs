@@ -191,6 +191,19 @@ pub struct ComponentDef {
     pub sticky: Option<(crate::tick::snap::Shape, StickyPoints)>,
 }
 
+/// What a [`VariantDecl::Arranged`] type arranges: its items, the groups
+/// they may sit in (at the top only), and the attribute that turns the
+/// shuffle off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Arrangement {
+    /// The type of the items drawn in order: a card, a block.
+    pub item: super::ComponentType,
+    /// The type an item may sit in: a pile, an `<anyOrder>`.
+    pub group: super::ComponentType,
+    /// The attribute that, false, shows the items in the order written.
+    pub shuffle_attr: &'static str,
+}
+
 /// What a type is to the document's variants (ADR 0085), as the current
 /// core's `createsVariants` types count their unique variants
 /// (`compile/variants.rs`).
@@ -213,6 +226,11 @@ pub enum VariantDecl {
     Shuffle,
     /// A choice input, the order of its choices drawn with `shuffleOrder`.
     ChoiceInput,
+    /// An order of its items drawn at load, one per variant unless its
+    /// shuffle attribute is false: a `<cardSort>`'s cards, a `<parsons>`'s
+    /// blocks, each also inside a pile or an `<anyOrder>` (`cardSort.order`,
+    /// `parsons.order`).
+    Arranged(Arrangement),
     /// A choice of a choice input: counted by it, no variant component.
     Choice,
     /// The variants of the components under it, combined.

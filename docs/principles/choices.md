@@ -217,12 +217,6 @@ steps:
           showsOf:
               - { name: p, shows: "«c»" }
               - { name: q, shows: "«b»" }
-expectedFailures:
-    cells:
-        ref: "#3931"
-        reason: "a sampler without variantDeterminesSeed draws from the variant: a fresh load draws the same"
-        fails:
-            - "after step 1 (load): p shows"
 ```
 
 ```yaml case
@@ -7463,11 +7457,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#5068"
-        reason: "the orders aren't counted, but for a shuffle of tags"
+        reason: "the orders of a pretzel's problems and of a matching's items aren't counted, nor those of a shuffle of text"
         fails:
             - "after step 1 (load): the document has 1 variants"
             - "after step 3 (load): the document has 1 variants"
-            - "after step 4 (load): the document has 1 variants"
             - "after step 2 (load): the document has 100 variants, expected 6"
 ```
 
@@ -7478,13 +7471,12 @@ expect: { numVariants: 6 }
 steps:
     - { do: load, doenetML: '<choiceInput shuffleOrder><shortDescription>L</shortDescription><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>', expect: { numVariants: 6 } }
 expectedFailures:
-    js: &labeledChoices
+    js:
         ref: "#5069"
         reason: "the order isn't counted beside a label or a short description"
         fails:
             - "after the load: the document has 100 variants"
             - "after step 1 (load): the document has 100 variants"
-    cells: *labeledChoices
 ```
 
 ```yaml case

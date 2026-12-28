@@ -2292,6 +2292,16 @@ impl ComponentType {
             | RepeatForLetterSequence
             | RepeatForMathSequence => VariantDecl::Repeat,
             Shuffle => VariantDecl::Shuffle,
+            CardSort => VariantDecl::Arranged(Arrangement {
+                item: Card,
+                group: Pile,
+                shuffle_attr: "shuffleOrder",
+            }),
+            Parsons => VariantDecl::Arranged(Arrangement {
+                item: Block,
+                group: AnyOrder,
+                shuffle_attr: "shuffle",
+            }),
             SelectRandomNumbers => VariantDecl::Uncounted(UncountedStops::DiscreteNumToSelect),
             SampleRandomNumbers => VariantDecl::Sampler,
             SelectPrimeNumbers => VariantDecl::Uncounted(UncountedStops::Parameters),

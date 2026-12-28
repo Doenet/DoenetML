@@ -74,9 +74,11 @@ impl Document {
             }
             VKind::Shuffle { .. } => {
                 let c = self.made_in(node.node, scope)?;
-                let indices: Vec<f64> = self
-                    .built
-                    .prop_cells(c, "componentOrder")?
+                // A `<shuffle>`'s order, a `<cardSort>`'s or a `<parsons>`'s.
+                let order = ["componentOrder", "premiseOrder", "initialOrder"]
+                    .into_iter()
+                    .find_map(|p| self.built.prop_cells(c, p))?;
+                let indices: Vec<f64> = order
                     .iter()
                     .map(|&cell| self.built.cells[cell.index()])
                     .collect();
