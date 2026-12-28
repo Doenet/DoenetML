@@ -7519,9 +7519,9 @@ expectedFailures:
         reason: "the orders aren't counted, but for a shuffle of tags"
         fails:
             - "after step 1 (load): the document has 1 variants"
-            - "after step 2 (load): the document has 1 variants"
             - "after step 3 (load): the document has 1 variants"
             - "after step 4 (load): the document has 1 variants"
+            - "after step 2 (load): the document has 100 variants, expected 6"
 ```
 
 ```yaml case
