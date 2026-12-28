@@ -132,7 +132,7 @@ inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 
 **Status.** Known violations: #2646 (`<text extend="$pl.vertices"/>` of all a polyline's vertices is
 an empty text with no error; the values of a choice input whose math choices a `<repeat>` makes are
-`e0091`), #4626 (the JavaScript core: a list of a choice input whose choice is a reference to a text
+`e0091`), #5162 (the JavaScript core: a list of a choice input whose choice is a reference to a text
 is an error).
 
 **Cases.**
@@ -452,7 +452,7 @@ steps:
     - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: p, shows: a }] } }
 expectedFailures:
     js:
-        ref: "#4626"
+        ref: "#5162"
         reason: "an error, its values' type not decided"
         fails:
             - 'unexpected error doenet-e0091 at "$ci"'

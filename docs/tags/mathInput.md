@@ -2044,7 +2044,7 @@ expectedFailures:
 name: a minWidth that can't be read is an error at the attribute, and the box is drawn as if it weren't written
 doenetML: <mathInput name="a" minWidth="abc"/><mathInput name="b" minWidth="-5"/>
 expect:
-    shows: "[] []"
+    shows: "[] ⟦⟧ [] ⟦⟧"
     renders:
         a: { minWidth: "50px" }
         b: { minWidth: "50px" }
@@ -2053,12 +2053,18 @@ expect:
         - { level: error, marks: minWidth="-5" }
 expectedFailures:
     js:
-        ref: "#3072, #4005"
-        reason: "minWidth is an integer: abc is silently the default (#3072), and -5 silently clamped to 0 (#4005)"
+        ref: "#3072, #4005, #2825"
+        reason: "minWidth is an integer: abc is silently the default (#3072), and -5 silently clamped to 0 (#4005); so no error box"
         fails:
+            - "after the load: shows"
             - "after the load: renders b: minWidth"
             - 'after the load: no error at "minWidth=\"abc\""'
             - 'after the load: no error at "minWidth=\"-5\""'
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
 ```
 
 ### mathInput.label-position: `labelPosition` places the label before or after the box, before it by default

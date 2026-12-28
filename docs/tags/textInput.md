@@ -765,7 +765,7 @@ expectedFailures:
 name: a size that can't be read is an error at the attribute, and the input is drawn as if it weren't written
 doenetML: <textInput name="t" width="-20px"/><textInput name="u" width="abc"/><textInput name="v" expanded height="abc"/>
 expect:
-    shows: "[] [] []"
+    shows: "[] ⟦⟧ [] ⟦⟧ [] ⟦⟧"
     renders:
         t: { width: "100px" }
         u: { width: "100px" }
@@ -776,15 +776,21 @@ expect:
         - { level: error, marks: height="abc" }
 expectedFailures:
     js:
-        ref: "#3072"
-        reason: "a size that can't be read is a warning, not an error; the input is drawn at its default"
+        ref: "#3072, #2825"
+        reason: "a size that can't be read is a warning, not an error; the input is drawn at its default; so no error box"
         fails:
+            - "after the load: shows"
             - 'after the load: no error at "width=\"-20px\""'
             - 'after the load: no error at "width=\"abc\""'
             - 'after the load: no error at "height=\"abc\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"abc\""'
             - 'after the load: unexpected warning doenet-w0218 at "height=\"abc\""'
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

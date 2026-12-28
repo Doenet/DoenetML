@@ -1055,9 +1055,20 @@ expect: { shows: "[answer]" }
 name: a type that disagrees with the input is an error at type
 doenetML: <answer type="math"><textInput/>hello</answer>
 expect:
-    shows: "[answer]"
+    shows: "[answer] ⟦⟧"
     diagnostics:
         - { level: error, marks: type="math", code: doenet-e0092 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1191,7 +1202,7 @@ steps:
 name: a type that disagrees with the input is ignored, and the input's type compares
 doenetML: <answer name="a" type="math"><textInput name="ti"/>hello there</answer><p>$a.creditAchieved</p>
 expect:
-    shows: "[answer] 0"
+    shows: "[answer] ⟦⟧ 0"
     diagnostics:
         - { level: error, marks: type="math", quotes: ['type="math"'] }
 steps:
@@ -1204,26 +1215,45 @@ steps:
     - do: submit
       name: a
       expect:
-          shows: "[answer] 1"
+          shows: "[answer] ⟦⟧ 1"
           diagnostics:
               - { level: error, marks: type="math" }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
 name: the error quotes the type as written, and is at a type with spaces around it too
 doenetML: <answer type="Math"><textInput/>x</answer><answer type=" math"><textInput/>hello</answer>
 expect:
-    shows: "[answer] [answer]"
+    shows: "[answer] ⟦⟧ [answer] ⟦⟧"
     diagnostics:
         - { level: error, marks: type="Math", quotes: ['type="Math"'] }
         - { level: warning, marks: type="Math" }
         - { level: error, marks: type=" math" }
 expectedFailures:
     js:
-        ref: "#2647"
-        reason: "a type in another case is applied with no warning"
+        ref: "#2647, #2825"
+        reason: "a type in another case is applied with no warning; and no error box after the tag"
         fails:
+            - "after the load: shows"
             - 'after the load: no warning at "type=\"Math\""'
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

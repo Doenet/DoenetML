@@ -7309,27 +7309,60 @@ ignored).
 name: an empty variantsToInclude is an error at it
 doenetML: <variantControl numVariants="3" variantsToInclude=""/><p>hi</p>
 expect:
-    shows: hi
+    shows: "⟦⟧ hi"
     diagnostics:
         - { level: error, marks: variantsToInclude="", code: doenet-e0072 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
 name: a variant name written twice is an error at variantNames
 doenetML: <variantControl numVariants="3" variantNames="a b a" uniqueVariants="false"/><p>hi</p>
 expect:
-    shows: hi
+    shows: "⟦⟧ hi"
     diagnostics:
         - { level: error, marks: variantNames="a b a", code: doenet-e0086 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
 name: a reference in numVariants is an error at it
 doenetML: <variantControl numVariants="$n"/><number name="n">3</number><p>hi</p>
 expect:
-    shows: 3 hi
+    shows: "⟦⟧ 3 hi"
     diagnostics:
         - { level: error, marks: numVariants="$n", code: doenet-e0085 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

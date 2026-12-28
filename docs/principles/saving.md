@@ -1373,7 +1373,8 @@ split a student's submissions between two answers.
 
 **Status.** Known violations: #3195 (a section's or document's `submitted` event, and the events of
 other components, name their object only by its index, and the field naming its kind isn't
-added; the viewer's DOM ids of unnamed components are index-based).
+added; the viewer's DOM ids of unnamed components are index-based), #5163 (the JavaScript core names
+the inputs of an extended section without their paths).
 
 ---
 

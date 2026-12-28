@@ -534,10 +534,6 @@ expect:
 - **A `type` written empty**: not stated. DIAGNOSTICS-2.8 reads an attribute written empty as not
   written, with a warning at it, and neither core warns at the attribute: the JavaScript core gives
   an info at the chart and the warning of no type, the cells core the warning of no type alone.
-- **A `type` written on an extend** (`<chart extend="$c" type="pie"/>`): not stated. The
-  JavaScript core draws the extend as a pie and leaves `$c` a bar chart; the cells core gives error
-  `e0056`, an extend can't change what a tag makes (REFERENCES-1.9). Whether a chart's type is what
-  it makes or how it looks isn't decided.
 - **A value that isn't a number**: not stated. In a bar chart, a series holding `<math>x</math>`
   is warning `w0144` on the JavaScript core, and nothing on the cells core.
 - **`barWidth` outside (0, 1]**: not stated. Both cores warn at the chart (`w0143`) and draw the

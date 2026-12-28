@@ -2272,9 +2272,20 @@ expect: { shows: "a 0 black" }
 name: an author can't redefine style 0, the page's text
 doenetML: <setup><styleDefinition styleNumber="0" textColor="red"/></setup><text name="t">a</text><p>$t.textColor</p>
 expect:
-    shows: "a black"
+    shows: "⟦⟧ a black"
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0107 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2322,12 +2333,23 @@ expect:
 name: styleNumber="0" on a graphical object is an error, and it is drawn in style 1
 doenetML: <graph><point name="P" styleNumber="0"/><circle name="c" styleNumber="0"/></graph><p>$P.styleNumber $c.styleNumber</p>
 expect:
-    shows: "[graph] 1 1"
+    shows: "[graph] ⟦⟧ ⟦⟧ 1 1"
     renders:
         c: { style: { lineColor: "#1f5dff", lineColorDarkMode: "#648FFF" } }
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

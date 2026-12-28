@@ -4298,6 +4298,10 @@ steps:
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.5 } ] } }
   - { do: typeMath, name: m, value: "0", expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [2] [0] [graph: point, point] [answer] 1" } }
+  - { do: drag, name: "r[1].P", to: [1, 1], expect: {} }
+  - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.5 } ] } }
+  - { do: drag, name: "r[2].P", to: [2, 1], expect: {} }
+  - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0 } ] } }
 ```
 
 ```yaml case
@@ -4587,7 +4591,7 @@ doenetML: |
     <answer splitSymbols="$split" name="c"><mathInput name="mi" /><award><math>xyz</math></award></answer>
     <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
 expect:
-    shows: "[false] [answer] [answer] [answer] 0 0 0"
+    shows: "[false] [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0 0"
     diagnostics:
         - { level: error, marks: splitSymbols="$split" }
         - { level: error, marks: splitSymbols="$split" }
@@ -4601,7 +4605,7 @@ steps:
     - do: submit
       name: c
       expect:
-          shows: "[false] [answer] [answer] [answer] 1 1 1"
+          shows: "[false] [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 1 1 1"
           diagnostics:
               - { level: error, marks: splitSymbols="$split" }
               - { level: error, marks: splitSymbols="$split" }
@@ -4615,16 +4619,18 @@ steps:
     - do: submit
       name: c
       expect:
-          shows: "[true] [answer] [answer] [answer] 0 0 0"
+          shows: "[true] [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0 0"
           diagnostics:
               - { level: error, marks: splitSymbols="$split" }
               - { level: error, marks: splitSymbols="$split" }
               - { level: error, marks: splitSymbols="$split" }
 expectedFailures:
     js:
-        ref: "#3482"
-        reason: "splitSymbols follows the reference, with no error"
+        ref: "#3482, #2825"
+        reason: "splitSymbols follows the reference, with no error; so no error box"
         fails:
+            - "after the load: shows"
+            - "after step 13 (submit): shows"
             - 'no error at "splitSymbols=\"$split\"'
             - "after step 6 (submit): shows"
     cells:
@@ -4649,7 +4655,7 @@ doenetML: |
     <answer name="d"><award splitSymbols="$split">xyz</award></answer>
     <p>$p.creditAchieved $q.creditAchieved $d.creditAchieved</p>
 expect:
-    shows: "[true] [false] [answer] [answer] [answer] 0 0 0"
+    shows: "[true] [false] [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0 0"
     diagnostics:
         - { level: error, marks: parseScientificNotation="$sci" }
         - { level: error, marks: parseScientificNotation="$sci" }
@@ -4663,7 +4669,7 @@ steps:
     - do: submit
       name: d
       expect:
-          shows: "[true] [false] [answer] [answer] [answer] 1 1 1"
+          shows: "[true] [false] [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 1 1 1"
           diagnostics:
               - { level: error, marks: parseScientificNotation="$sci" }
               - { level: error, marks: parseScientificNotation="$sci" }
@@ -4676,16 +4682,17 @@ steps:
     - do: submit
       name: d
       expect:
-          shows: "[true] [false] [answer] [answer] [answer] 0 0 1"
+          shows: "[true] [false] [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0 1"
           diagnostics:
               - { level: error, marks: parseScientificNotation="$sci" }
               - { level: error, marks: parseScientificNotation="$sci" }
               - { level: error, marks: splitSymbols="$split" }
 expectedFailures:
     js:
-        ref: "#3482"
-        reason: "parseScientificNotation and an award's splitSymbols follow the reference, with no error"
+        ref: "#3482, #2825"
+        reason: "parseScientificNotation and an award's splitSymbols follow the reference, with no error; so no error box"
         fails:
+            - "after the load: shows"
             - 'no error at "parseScientificNotation=\"$sci\"'
             - 'no error at "splitSymbols=\"$split\"'
             - "after step 6 (submit): shows"
@@ -6427,25 +6434,25 @@ doenetML: |
     <updateValue name="uvText" target="$c.credit" newValue="0.25" type="text"/>
     <p>$aw.credit, $c.credit</p>
 expect:
-    shows: "[answer] [] 1, 0"
+    shows: "[answer] ⟦⟧ [] ⟦⟧ 1, 0"
     diagnostics:
         - { level: error, marks: type="boolean" }
         - { level: error, marks: type="text" }
 steps:
-    - { do: click, name: uv0, expect: { shows: "[answer] [] 0, 0", diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
-    - { do: click, name: uvBool, expect: { shows: "[answer] [] 1, 0", diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
-    - { do: click, name: uvText, expect: { shows: "[answer] [] 1, 0.25", diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
+    - { do: click, name: uv0, expect: { shows: "[answer] ⟦⟧ [] ⟦⟧ 0, 0", diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
+    - { do: click, name: uvBool, expect: { shows: "[answer] ⟦⟧ [] ⟦⟧ 1, 0", diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
+    - { do: click, name: uvText, expect: { shows: "[answer] ⟦⟧ [] ⟦⟧ 1, 0.25", diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
     - { do: typeMath, name: x, value: "1", expect: { diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
     - { do: submit, name: ans, expect: { references: [{ ref: $ans.creditAchieved, value: 1 }], diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
 expectedFailures:
-    cells:
-        ref: "#3758"
-        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; a type that disagrees boxes the <updateValue> rather than being an error at its attribute"
+    js:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
         fails:
-            - "after step 3 (click): shows"
             - "after the load: shows"
             - "after step 1 (click): shows"
             - "after step 2 (click): shows"
+            - "after step 3 (click): shows"
 ```
 
 ```yaml case
