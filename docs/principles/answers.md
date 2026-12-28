@@ -987,7 +987,8 @@ DIAGNOSTICS-2.4.
 **Status.** Known violations: #2764 (an answer whose award is a point past the end of a list, or in
 error, has no input), #2580 (an answer adds a `<mathInput>` for a copied award whose source isn't
 known at load), #2647 (`type` in another case has no `w0197` yet), #3670 (a `type` that names no
-type is also an info at the whole answer when the answer adds a math input).
+type is also an info at the whole answer when the answer adds a math input), #2825 (no error box
+after an answer whose `type` is in error).
 
 **Cases.**
 

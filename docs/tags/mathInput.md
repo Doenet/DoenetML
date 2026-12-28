@@ -1365,15 +1365,15 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a blank in the value is an empty place in the box, and ＿ in the text
-doenetML: <math name="m">2+()</math><mathInput name="mi">$m</mathInput><p name="p">$mi.text</p>
-expect: { shows: "2 + ＿ [2 +] 2 + ＿" }
+name: a blank in the value is an empty place in the box and in the latex, and ＿ in the text
+doenetML: <math name="m">2+()</math><mathInput name="mi">$m</mathInput><p name="p">$mi.text|$mi.latex|</p>
+expect: { shows: "2 + ＿ [2 +] 2 + ＿|2 + |" }
 steps:
-    - { do: typeMath, name: mi, value: "2+3", expect: { shows: "2 + 3 [2 + 3] 2 + 3" } }
+    - { do: typeMath, name: mi, value: "2+3", expect: { shows: "2 + 3 [2 + 3] 2 + 3|2 + 3|" } }
 expectedFailures:
     cells:
         ref: "#4814"
-        reason: "the box shows ＿ in the empty place"
+        reason: "the box and the latex have ＿ in the empty place"
         fails:
             - "after the load: shows"
 ```

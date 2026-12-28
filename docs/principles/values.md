@@ -4422,7 +4422,7 @@ expectedFailures:
             - "after the load: $t is"
     cells:
         ref: "#21"
-        reason: "the value keeps every space"
+        reason: "the value keeps every space, and numCharacters is 3, that of the trimmed text"
         fails:
             - "after the load: shows"
             - "after the load: $t is"

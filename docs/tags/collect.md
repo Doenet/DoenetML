@@ -176,14 +176,14 @@ expect:
 expectedFailures:
     js:
         ref: "#4804"
-        reason: "a collect of lists gathers their entries, or fails with an error at the collect"
+        reason: "no error: a collect of `list` gathers nothing, and one of `numberList` the list of numbers"
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "componentType=\"list\""'
             - 'after the load: no error at "componentType=\"numberList\""'
     cells:
         ref: "#4804"
-        reason: "a collect of lists gathers their entries, or fails with an error at the collect"
+        reason: "no error for `numberList`, which gathers the list of numbers"
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "componentType=\"numberList\""'
@@ -218,7 +218,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<count><collect from=\"$s\" componentType=\"answer\"/></count>"'
     cells:
         ref: "#4815"
-        reason: "no error, or one that isn't at the reference"
+        reason: "no error"
         fails:
             - 'after the load: no error at "$g"'
             - 'after the load: no error at "$s"'

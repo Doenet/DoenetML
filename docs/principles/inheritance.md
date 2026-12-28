@@ -2130,9 +2130,10 @@ reference or copy of a component with no `styleNumber` written takes the source'
 the container it sits in), #3221 (`maxNumAttempts` and `disableAfterCorrect` don't pass from a
 container to the answers inside), #3313 (in the JavaScript core, a copy whose `styleNumber` becomes
 0 through a reference takes style 1, not its source's, and is drawn in it), #4198 (on the cells
-core, `<styleDefinition styleNumber="0">` is no error, and restyles style 1), #4819 (both cores: a
-write to a `styleNumber` or a `fixed` that comes from the graph; and a 0 written to a `styleNumber`,
-which the JavaScript core takes).
+core, `<styleDefinition styleNumber="0">` is no error, and restyles style 1), #4819 (the
+JavaScript core: a write to a `styleNumber` taken from the graph goes to the graph, and a 0 is taken;
+the cells core: a `styleNumber` takes no write, and one to a graph's `fixed` doesn't free what is in
+it), #2825 (no error box after a tag with an attribute in error).
 
 **Cases.**
 
@@ -3024,13 +3025,13 @@ steps:
 expectedFailures:
     js:
         ref: "#4819"
-        reason: "a write to a styleNumber taken from the graph goes to the graph, or nowhere"
+        reason: "a write to a styleNumber taken from the graph goes to the graph"
         fails:
             - "after step 1 (click): p shows"
             - "after step 2 (click): p shows"
     cells:
         ref: "#4819"
-        reason: "a write to a styleNumber taken from the graph goes to the graph, or nowhere"
+        reason: "a styleNumber takes no write, the circle's or the graph's"
         fails:
             - "after step 1 (click): p shows"
             - 'unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$c.styleNumber\" newValue=\"2\"/>"'
@@ -3053,7 +3054,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4819"
-        reason: "a write to the graph's fixed, or to what takes it from the graph, doesn't free it"
+        reason: "a write to the graph's fixed doesn't free the point in it"
         fails:
             - "after step 2 (click): p shows"
             - "after step 3 (drag): renders P: coords"
@@ -3083,7 +3084,7 @@ expectedFailures:
             - "after step 3 (typeMath): p shows"
     cells:
         ref: "#4819"
-        reason: "a styleNumber no longer takes a value once an entry of 0 is refused"
+        reason: "a styleNumber takes no value from an input"
         fails:
             - "after step 3 (typeMath): p shows"
 ```

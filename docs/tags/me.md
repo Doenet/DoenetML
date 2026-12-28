@@ -87,7 +87,13 @@ expect: { showsOf: [{ name: p, shows: "1 2 3 4 5 6 9 (3)" }] }
 expectedFailures:
     cells:
         ref: "#4811"
-        reason: "an extend and a copy don't take numbers as decided"
+        reason: "an extend has its source's number, and the rows of an extended display take none"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+name: a reference to an equation takes a number where it is written
+doenetML: <men name="m">a</men><p>$m</p><men name="n">b</men><p name="p">$m.equationTag $n.equationTag</p>
+expect: { showsOf: [{ name: p, shows: "1 3" }] }
 ```

@@ -7301,7 +7301,7 @@ cells core, not an error). On the cells core:
 names none, leave one variant, named as the first, with no error), #5053 (a `numVariants` that isn't a
 number gives no error), #5054 (what is written beside a reference is ignored with it) and #5067 (a
 `<variantControl>` made with `extend` or `copy` has its error at the attribute, and isn't wholly
-ignored).
+ignored). On both cores: #2825 (an attribute in error shows no error box).
 
 **Cases.**
 

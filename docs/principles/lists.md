@@ -6657,7 +6657,9 @@ error box), #4702 (an empty list input given as all of a function's arguments gi
 (the JavaScript core gives a function an atom's or an ion's symbol, a function or an interval as a
 value, with no warning), #4655 (the cells core gives a function a function or an interval as a
 value, with no warning), #4581 (the cells core refuses a function given an atom, an ion or a list of
-functions), #3312 (no commas between the items of a list of labels, groups or `<m>`s).
+functions), #3312 (no commas between the items of a list of labels, groups or `<m>`s), #2857 (the
+JavaScript core: the error box of an input's `list` written with a reference takes the input's
+place).
 
 **Cases.**
 

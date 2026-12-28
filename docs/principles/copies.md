@@ -6521,8 +6521,8 @@ expectedFailures:
         fails:
             - "after the load: q shows"
     cells:
-        ref: "#4795, #3250"
-        reason: "a tag in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says; a copied collect has no numItems (cells-unknown-prop)"
+        ref: "#3250"
+        reason: "a `<selectRandomNumbers>` made from one has no numItems (cells-unknown-prop)"
         fails:
             - "after step 3 (load): q shows"
             - 'after step 3 (load): unexpected error cells-unknown-prop at "$c.numItems"'

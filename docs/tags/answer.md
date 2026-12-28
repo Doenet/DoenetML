@@ -6099,6 +6099,22 @@ expectedFailures:
             - "after step 3 (typeMath): p shows"
 ```
 
+```yaml case
+name: a change to the response of a hand-graded answer ends justSubmitted, with an award or none
+principle: answer.hand-graded
+doenetML: |
+    <answer name="a" handGraded><mathInput name="mi"/><award>3</award></answer><answer name="b" handGraded><mathInput name="mj"/></answer>
+    <p name="p">$a.justSubmitted $b.justSubmitted</p>
+expect: { showsOf: [{ name: p, shows: "false false" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true false" }] } }
+    - { do: typeMath, name: mi, value: "4", expect: { showsOf: [{ name: p, shows: "false false" }] } }
+    - { do: typeMath, name: mj, value: "4", expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "false true" }] } }
+    - { do: typeMath, name: mj, value: "5", expect: { showsOf: [{ name: p, shows: "false false" }] } }
+```
+
 ### answer.own-response: an award reading its own answer's response is an error at load
 
 **Statement.** An award can't read its own answer's responses, current or submitted (`$a`,
@@ -9433,5 +9449,40 @@ expectedFailures:
         ref: "#4813"
         reason: "a weight below 0 isn't counted as 0"
         fails:
+            - "after step 4 (submit): p shows"
+```
+
+```yaml case
+name: a problem's weight that holds no number counts as 1, and one below 0 as 0
+doenetML: |
+    <document name="d">
+      <mathInput name="n"/><number name="w">-1</number><mathInput name="m"/>
+      <problem weight="$n"><answer name="a"><award><when>$m = 3</when></award></answer></problem>
+      <problem weight="$w"><answer name="b"><award><when>$m = 3</when></award></answer></problem>
+      <problem><answer name="c"><award><when>$m = 4</when></award></answer></problem>
+      <p name="p">$d.creditAchieved</p>
+    </document>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    diagnostics: &d [{ level: info, marks: weight="$n" }]
+steps:
+    - { do: typeMath, name: m, value: "4", expect: { diagnostics: *d } }
+    - { do: submit, name: a, expect: { diagnostics: *d } }
+    - { do: submit, name: b, expect: { diagnostics: *d } }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.5" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4813"
+        reason: "neither weight is counted as decided, and there is no info"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "weight=\"$n\""'
+            - "after step 4 (submit): p shows"
+    cells:
+        ref: "#4813"
+        reason: "the document has no credit while the weight holds no number, and there is no info"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "weight=\"$n\""'
             - "after step 4 (submit): p shows"
 ```

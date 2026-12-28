@@ -276,34 +276,33 @@ navigates outside the box).
 Most often `updateWith` goes with a `condition`, to respond to a particular mistake only once the student submits it:
 
 ```doenet-editor-horiz
-<math name="y">x-2</math>
-
 <p><answer name="ans">
-  <label>Enter the expression two more than <m>x</m></label>
-  <mathInput name="mi"/>
+  <mathInput name="mi">
+    <label>Enter the expression two more than <m>x</m></label>
+  </mathInput>
   <award>x+2</award>
 </answer></p>
 
-<feedback condition="$mi = $y" updateWith="$ans">
+<feedback condition="$mi = x-2" updateWith="$ans">
   That is two less than <m>x</m>.
 </feedback>
 ```
 
 ```yaml expect
-expect: { shows: "x - 2 [answer]" }
+expect: { shows: "[answer]" }
 steps:
-    - { do: typeMath, name: mi, value: x-2, expect: { shows: "x - 2 [answer]" } }
+    - { do: typeMath, name: mi, value: x-2, expect: { shows: "[answer]" } }
     - do: submit
       name: ans
-      expect: { shows: "x - 2 [answer] That is two less than x." }
+      expect: { shows: "[answer] That is two less than x." }
     - do: typeMath
       name: mi
       value: x+2
-      expect: { shows: "x - 2 [answer] That is two less than x." }
-    - { do: submit, name: ans, expect: { shows: "x - 2 [answer]" } }
+      expect: { shows: "[answer] That is two less than x." }
+    - { do: submit, name: ans, expect: { shows: "[answer]" } }
 ```
 
 Without `updateWith`, the feedback would appear as soon as the student typed `x-2`, before submitting anything.
 The other way to wait for a submission is to name an [`<award>{:dn}`](award) and use it as the `condition`, as in
-[the example above](#example-feedback-tied-to-an-award): an award changes only when the answer is submitted.
+[the example above](#example-feedbackdn-tied-to-an-awarddn): an award changes only when the answer is submitted.
 Naming a [`<when>{:dn}`](when) instead doesn't wait, as a `<when>{:dn}` tells whether its condition holds now.

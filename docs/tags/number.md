@@ -180,8 +180,8 @@ expectedFailures:
             - 'no warning at "<number><math>2+()</math></number>"'
             - "after step 1 (typeMath): shows"
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile and stays after the value changes; the case expects it to go"
+        ref: "#4814, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the box shows ＿ in the empty place (#4814); the info is decided at compile and stays after the value changes, where the case expects it to go (#3949)"
         fails:
             - "after the load: shows"
             - 'after step 1 (typeMath): unexpected info cells-number-of-blank at "<number><math name=\"m\">2+()</math></number>"'

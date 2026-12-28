@@ -460,7 +460,7 @@ steps:
 
 The `allowReflection` attribute controls whether the `<polyline>{:dn}` may be flipped (reflected) across a vertical line through its center, the mean of its vertices. The default value is `true`.
 
-Reflection is not currently triggered by a built-in drag or click gesture; it is performed by the `reflectPolyline` action. In this example that action is invoked with [`<callAction>{:dn}`](callAction.mdx) whenever a polyline is clicked. The first polyline reflects on each click. The second takes `allowReflection` from the check box, so clicking it has no effect until the box is checked. With `allowReflection="false"` written on the polyline, the action could never do anything, so the `<callAction>{:dn}` would be an error.
+Reflection is not currently triggered by a built-in drag or click gesture; it is performed by the `reflectPolyline` action. In this example that action is invoked with [`<callAction>{:dn}`](callAction.mdx) whenever a polyline is clicked. The first polyline reflects on each click. The second takes `allowReflection` from the check box, so clicking it has no effect until the box is checked. With `allowReflection="false"` written on the polyline, the action could never do anything, so there would be no use for the `<callAction>{:dn}`.
 
 
 
