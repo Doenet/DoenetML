@@ -452,8 +452,12 @@ impl<'a> Planning<'a> {
                 .prop_defs()
                 .get(value)
                 .is_some_and(|d| d.text);
+            // A number's copy of a text seeds from the number the text
+            // reads as, as its extend reads it (COPIES-1.8), below.
+            let of_text = !text && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text);
             if let Some(kind) = self.rd.ref_value_kind(&self.ar, t, p)
                 && text != (kind == ValueKind::Text)
+                && !of_text
             {
                 return Err(Error::Unsupported(format!(
                     "a copy of '${}', which is no {}, as a <{}>: the copy of its value as one is not made yet",
@@ -490,6 +494,13 @@ impl<'a> Planning<'a> {
                 &mut hidden,
                 false,
             ) {
+                Source::Flow(Flow::Alias(_)) if of_text => {
+                    return Err(Error::Unsupported(format!(
+                        "a copy of '${}', which is no value but a text, as a <{}>: the copy of its value as one is not made yet",
+                        self.ar.ref_display(self.rd.dast, p),
+                        component_type.tag()
+                    )));
+                }
                 Source::Flow(Flow::Alias(_)) => whole,
                 read => {
                     hidden.push(read);
@@ -497,9 +508,30 @@ impl<'a> Planning<'a> {
                     Arg::Own(Port::table(n - 1))
                 }
             };
+            // Of a text whose value its content makes (`<text>$ti</text>`),
+            // no input: the copy is that content again, read live
+            // (COPIES-1.6); an input's value is held (COPIES-2.2).
+            let node = self.rd.own_row(t, e).node;
+            let written_bare = node != NodeId::NONE
+                && crate::dast::EXTEND_ATTRS
+                    .iter()
+                    .find_map(|a| self.rd.dast.attr_peek(node, a))
+                    .and_then(|a| self.rd.single_macro(a))
+                    .is_some_and(|m| self.rd.dast.macro_parts(m).len() == 1);
+            let live = of_text
+                && written_bare
+                && self
+                    .rd
+                    .static_target(&self.ar, t, p)
+                    .is_some_and(|(rt, x)| !self.rd.own_row(rt, x).component_type.is_input());
             let mut props: Vec<Source> = (0..component_type.prop_defs().len())
                 .map(|pi| {
-                    if pi == value {
+                    if pi == value && live {
+                        match read {
+                            Arg::Own(q) => Source::own(q),
+                            r => Source::Flow(Flow::Alias(r)),
+                        }
+                    } else if pi == value {
                         Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(read)))
                     } else if as_number && component_type.prop_defs()[pi].name == "numDimensions" {
                         // Held in its value, a math of one entry.

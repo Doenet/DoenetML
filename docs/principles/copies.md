@@ -4191,17 +4191,6 @@ doenetML: <textInput name="ti" prefill="3"/><setup><text name="t">$ti</text></se
 expect: { shows: "[3] 3|3" }
 steps:
     - { do: typeText, name: ti, value: "5", expect: { shows: "[5] 3|5" } }
-expectedFailures:
-    cells:
-        ref: "#4520"
-        reason: "a copy of a text, or of its value, as a number is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<number copy=\"$ti.value\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<number copy=\"$t\"/>"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported at "<number copy=\"$ti.value\"/>"'
-            - 'after step 1 (typeText): unexpected error cells-unsupported at "<number copy=\"$t\"/>"'
 ```
 
 ```yaml case

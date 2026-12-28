@@ -1340,12 +1340,12 @@ fn rarely_seen_messages_send_their_values() {
             ],
         ),
         (
-            r#"<textInput name="ti" prefill="3" /><number copy="$ti.value" />"#,
+            r#"<text name="t">x</text><math copy="$t" />"#,
             "cells-unsupported",
             &[
-                ("componentType", "number"),
+                ("componentType", "math"),
                 ("reason", "copy"),
-                ("reference", "$ti.value"),
+                ("reference", "$t"),
             ],
         ),
         (
