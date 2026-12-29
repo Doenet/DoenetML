@@ -59,6 +59,13 @@ export default class MathOperator extends MathComponent {
      */
     static countsMissingOperands = false;
 
+    /**
+     * Whether the operator has a value when it has no items (`<sum>`,
+     * `<product>`, `<count>`), which it computes from an empty array. Any
+     * other operator is a blank then (#4235).
+     */
+    static hasValueWithNoItems = false;
+
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
         attributes.forceSymbolic = {
@@ -114,6 +121,7 @@ export default class MathOperator extends MathComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
         const countsMissingOperands = this.countsMissingOperands;
+        const hasValueWithNoItems = this.hasValueWithNoItems;
         const componentType = this.componentType;
 
         let roundingDefinitions = returnNumberDisplayStateVariableDefinitions({
@@ -288,6 +296,13 @@ export default class MathOperator extends MathComponent {
                 doenetML: {
                     dependencyType: "doenetML",
                 },
+                // made for a reference to what is missing, as `<count
+                // copy="$bad"/>` of a tag in error: a blank, not an operator
+                // with no items (VALUES-1.2)
+                missing: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "missing",
+                },
             }),
             definition: function ({ dependencyValues, componentInfoObjects }) {
                 const operands = operandChildren(
@@ -300,8 +315,14 @@ export default class MathOperator extends MathComponent {
                     const written = !/^<[^>]*(\/>|>\s*<\/[^>]*>)$/.test(
                         (dependencyValues.doenetML ?? "").trim(),
                     );
+                    let unnormalizedValue = me.fromAst("\uff3f");
+                    if (hasValueWithNoItems && !dependencyValues.missing) {
+                        unnormalizedValue = dependencyValues.isNumericOperator
+                            ? me.fromAst(dependencyValues.numericOperator([]))
+                            : dependencyValues.mathOperator([]);
+                    }
                     return {
-                        setValue: { unnormalizedValue: me.fromAst("\uff3f") },
+                        setValue: { unnormalizedValue },
                         ...(written || countsMissingOperands
                             ? {}
                             : {
