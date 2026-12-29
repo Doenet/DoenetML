@@ -1181,12 +1181,9 @@ fn lists_2_8_an_extend_reads_its_added_children_with_its_sources_type() {
             .collect();
         assert!(errors.is_empty(), "{src}: {errors:?}");
     }
-    for src in [
-        r#"<list name="ml"><math>1</math><math>2</math></list><list extend="$ml"><point>(1,2)</point></list>"#,
-    ] {
-        let (code, _) = load_error(src);
-        assert_eq!(code, "doenet-e0076", "{src}");
-    }
+    let src = r#"<list name="ml"><math>1</math><math>2</math></list><list extend="$ml"><point>(1,2)</point></list>"#;
+    let (code, _) = load_error(src);
+    assert_eq!(code, "doenet-e0076", "{src}");
 }
 
 /// LISTS-2.8, TYPES-2.5: an extend of a list whose `type` is written in
