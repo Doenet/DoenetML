@@ -2482,7 +2482,10 @@ impl<'a> PlanCtx<'_, 'a> {
         let mut first = true;
         for entry in entries {
             let pieces: Vec<Vec<Token>> = match entry[..] {
-                [Token::Cell(p)] if self.p.rd.names_a_list(&self.p.ar, self.t, p) => {
+                [Token::Cell(p)]
+                    if self.p.rd.names_a_list(&self.p.ar, self.t, p)
+                        || self.p.rd.draws_several_written(&self.p.ar, self.t, p) =>
+                {
                     let refs = self.fixed_entries(p)?;
                     // An entry whose value is a list (a `<convertSetToList>`
                     // in it) is no one coordinate: refused, rather than a

@@ -117,6 +117,40 @@ impl<'a> SourceReader<'a> {
         self.is_a_list(ar, p, ty)
     }
 
+    /// Whether reference `p` names whole a sampler or a selection that
+    /// draws a literal count of more than one (`numToSelect="2"`): among a
+    /// point's coordinates, that many, as a sequence's entries are (ADR
+    /// 0041 decision 2, #4849).
+    pub(in crate::compile) fn draws_several_written(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((cur_t, e)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let el = &self.outlined(cur_t).elems[e.index()];
+        let Some(attr) = crate::components::structure::one_draw_count_attr(el.component_type)
+        else {
+            return false;
+        };
+        el.node != NodeId::NONE
+            && el.component_type.lists_entries()
+            && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
+            && !(self.dast.is_macro(plan.node) && self.dast.macro_has_index(plan.node))
+            && self
+                .dast
+                .attr_peek(el.node, attr)
+                .and_then(|a| self.attr_text(a))
+                .and_then(|v| v.trim().parse::<u32>().ok())
+                .is_some_and(|n| n > 1)
+    }
+
     /// [`Self::names_a_list`], in math: a name every case of a conditional
     /// gives a list too (`$cc.x`, ADR 0143), of the type they share, and an
     /// iteration's or a pick's.

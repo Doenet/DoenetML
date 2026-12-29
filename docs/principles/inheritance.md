@@ -4724,15 +4724,6 @@ steps:
       expect:
           renders:
               P7: { coords: [7, 8] }
-expectedFailures:
-    cells:
-        ref: "#4849, #3892, #3799"
-        reason: "a point written as `($a)` of two picks is an arity error; fixed=\"false\" is ignored"
-        fails:
-            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
-            - "after step 1 (drag): unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
-            - "after step 2 (drag): unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
-            - 'after step 3 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
