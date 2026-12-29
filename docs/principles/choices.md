@@ -3336,11 +3336,11 @@ an error at a component on it, and the rest renders (DIAGNOSTICS-2.5).
 | Written | Result |
 |---|---|
 | `<selectFromSequence from="1" to="$a" numToSelect="3" sort/><selectFromSequence name="a" from="3" to="3"/>` | shows `1, 2, 3 3`; no error, and an info at the first tag that variants may repeat (CHOICES-2.10) |
-| `<selectFromSequence name="a" from="1" to="$b"/><selectFromSequence name="b" from="1" to="$a"/>` | shows two error boxes; an error at `$b` and at `$a`, and an info at the first tag that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence name="a" from="1" to="$b"/><selectFromSequence name="b" from="1" to="$a"/>` | shows two error boxes; an error at `$b` and at `$a`, and no info that variants may repeat: the errors say enough (CHOICES-2.10) |
 
 **Related.** CHOICES-2.5, DIAGNOSTICS-2.5, NAMES-1.7.
 
-**Status.** Holds.
+**Status.** Known violation: #3888 (the JavaScript core: an info beside the errors of a cycle).
 
 **Cases.**
 

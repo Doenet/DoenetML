@@ -2247,6 +2247,20 @@ expect: { shows: "a [graph] 0 1" }
 ```
 
 ```yaml case
+name: a legend is style 0 by default, and takes a styleNumber written on it or on its graph
+doenetML: |
+    <graph><function name="f">x^2</function><legend name="g" boxed><label forObject="$f">a</label></legend><legend name="h" styleNumber="2"><label forObject="$f">a</label></legend></graph>
+    <graph styleNumber="3"><function name="k">x^2</function><legend name="i"><label forObject="$k">a</label></legend></graph><p name="p">$g.styleNumber $h.styleNumber $i.styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "0 2 3" }] }
+expectedFailures:
+    cells:
+        ref: "#5477"
+        reason: "a legend with no styleNumber is style 1"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
 name: styleNumber="0" returns text in a styled container to the page's text
 doenetML: <group styleNumber="2"><text name="t" styleNumber="0">a</text></group><p>$t.styleNumber $t.textColor</p>
 expect: { shows: "a 0 black" }

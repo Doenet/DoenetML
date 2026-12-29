@@ -8548,7 +8548,7 @@ added child.
 | Written | Result |
 |---|---|
 | `<section name="A"><number name="n">1</number><group name="g"><p name="p">$n</p></group></section><section name="T"><number name="n">2</number><group extend="$A.g" name="ge"/></section>` | shows `1 1 2 1` |
-| `<section name="s"><title>Old</title><p>This section: $s.title</p></section><section extend="$s"><title>New</title></section>` | shows `This section: Old This section: New` |
+| `<section name="s"><title>Old</title><p>This section: $s.title</p></section><section extend="$s"><title>New</title></section>` | shows `Old This section: Old New This section: New` |
 | `<section name="A"><number name="n">1</number><group name="g"><p>n is $n</p></group></section><section name="B"><number name="n">2</number><group name="gB" extend="$A.g"/></section><section name="C"><number name="n">3</number><group name="gC" extend="$B.gB"/></section><section name="D"><number name="n">4</number><group name="gD" copy="$C.gC"/></section><section name="E"><number name="n">6</number><group name="gE" extend="$D.gD"/></section>` | shows `1 n is 1 2 n is 1 3 n is 1 4 n is 1 6 n is 1` |
 
 **Exceptions.** References inside a copy: COPIES-1.4, COPIES-1.6. Where a reference written on an
