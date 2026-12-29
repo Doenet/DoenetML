@@ -6563,7 +6563,8 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   mismatch, a blank with a warning; collect its maths into a list first. An atom, an ion, a function
   and an interval aren't arguments either, though a `<math>` may hold an atom or an ion
   (REFERENCES-2.2): given to a function, alone or in a list, each is a blank with a warning at the
-  reference. Too many or too few arguments is a warning, or an info, at load, when a value that can
+  reference. Too many or too few arguments is a warning (an error at the attribute where they are
+  written in an `<evaluate>`'s `input`, evaluate.value), or an info, at load, when a value that can
   change decides the count: a list input given as all of them may be empty, too few, so there is an
   info at the reference (DIAGNOSTICS-2.9).
 - **`<mathInput list>`** (written as a literal) holds a list of maths: `$mi[2]` is an entry. In a
@@ -11510,8 +11511,8 @@ expectedFailures:
 place gives `0`: for `<indexOf>`, one that isn't among the items; for `<searchSorted>`, one that
 takes no part in the ordering, such as a symbol among numbers. A `<searchSorted>` target written in
 the DoenetML that can never have a place is a warning at load, at `target`. A target of either tag
-that doesn't parse (TYPES-2.6) has one warning, at `target`, the text that causes it: having no
-place follows from that one cause (DIAGNOSTICS-2.4).
+that doesn't parse (`x²`) is one error, at `target` (TYPES-2.6, DIAGNOSTICS-2.8), and gives `0`:
+having no place follows from that one cause (DIAGNOSTICS-2.4).
 
 **Examples.**
 

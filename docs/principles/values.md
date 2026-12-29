@@ -2441,7 +2441,8 @@ coordinate it uses is one. A vector takes the same order, with `displacement` in
 | `<vector x="3">(5,6)</vector><vector x="3"/>` | shows `(3, 6) (3, 0)` |
 
 **Exceptions.** An array given as coordinates (`<point>[5,6]</point>`) is a blank coordinate with a
-warning, suggesting a tuple: DIAGNOSTICS-2.2 says when it is an info.
+warning, suggesting a tuple, or an error where an attribute is written so (DIAGNOSTICS-2.8):
+DIAGNOSTICS-2.2 says when it is an info.
 
 **Related.** VALUES-2.3, INTERACTION-1.4.
 
@@ -3012,7 +3013,9 @@ expectedFailures:
 **Rule.** A boolean is not a number, and a number, a math, a text, a point or a vector is not a
 boolean. Where one is
 read as the other (in a tag's content, an operator, an attribute), it is a type mix: a blank in its
-place, with a warning at it that says how to ask. A word or a symbol written as a `<boolean>`'s
+place, with a warning at it that says how to ask. Written so in a boolean attribute (`hide="1"`,
+`condition="not 1"`), it is a value the attribute can't use, an error at the attribute
+(DIAGNOSTICS-2.8). A word or a symbol written as a `<boolean>`'s
 content that isn't `true` or `false` (`hello`, `x`, `ture`) is read as a math, so it is a type mix
 too, `false`, with the warning at the `<boolean>`. `<number convertBoolean>` counts every boolean
 in its expression as `1` or `0`, and a comparison (`$n != 0`, `$t = true`) decides a boolean.
@@ -3030,6 +3033,7 @@ asks for the count: `true` is full credit and `false` none.
 | `<number name="n">1</number><boolean>$n</boolean>` | shows `1 false`, a warning at `$n` |
 | `<boolean>1</boolean>` | shows `false`, a warning at the `<boolean>` |
 | `<boolean>hello</boolean>` | shows `false`, a warning at the `<boolean>` |
+| `<p hide="1">hi</p>` | shows `hi`, then an error box; an error at `hide="1"` |
 | `<point name="P">(1,2)</point><boolean>$P</boolean>` | shows `(1, 2) false`, a warning at `$P` |
 | `<text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>` | shows `true false true`, a warning at the first `$t` |
 | `<text name="t">true</text><p hide="$t">hi</p>` | shows `true hi`, a warning at `$t` |
@@ -3623,7 +3627,7 @@ doenetML: |
     <conditionalContent><case condition="1">A</case><else>B</else></conditionalContent>
     <answer name="a"><award><when>not 1</when></award></answer><p name="c">$a.creditAchieved</p>
 expect:
-    shows: "true|true|true|false|false x2 B ⟦⟧ [answer] 0"
+    shows: "true|true|true|false|false x1 ⟦⟧ x2 ⟦⟧ B ⟦⟧ [answer] 0"
     diagnostics:
         - { level: warning, marks: <boolean>not 1</boolean> }
         - { level: warning, marks: <boolean>not 0</boolean> }

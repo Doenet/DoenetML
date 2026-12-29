@@ -16,8 +16,8 @@ a value follows it (ATTRIBUTES-1.2).
 made `0`, a negative one too; a number at the threshold or above is kept, so
 `<setSmallToZero>10^(-14)</setSmallToZero>` is `10^(-14)` and `10^(-15)` is `0`. A term that becomes 0 is dropped from its sum:
 `0.05 x + 0.2` with `threshold="0.1"` is `0.2`. In a tuple each entry is treated alike, and a `<number>` inside is treated as its value. Its value
-follows its content, and `threshold` is as written. An input bound to one writes what is typed to its
-content, and shows it with its small numbers made `0` (INTERACTION-2.3).
+follows its content, and `threshold` is as written. An input bound to one writes to its content
+what is typed, with its small numbers made `0` (INTERACTION-2.3).
 
 ```yaml case
 name: below the threshold is 0, at it is kept
@@ -61,12 +61,12 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "5 5" }] }
 steps:
     - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "7 7" }] } }
-    - { do: typeMath, name: mi, value: "0.002", expect: { showsOf: [{ name: p, shows: "0.002 0" }, { name: mi, shows: "[0]" }] } }
-    - { do: reload, expect: { showsOf: [{ name: p, shows: "0.002 0" }, { name: mi, shows: "[0]" }] } }
+    - { do: typeMath, name: mi, value: "0.002", expect: { showsOf: [{ name: p, shows: "0 0" }, { name: mi, shows: "[0]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "0 0" }, { name: mi, shows: "[0]" }] } }
 expectedFailures:
-    cells:
-        ref: "#5248"
-        reason: "an entry below the threshold writes 0"
+    js:
+        ref: "#3220"
+        reason: "an entry below the threshold is written as typed, not as the 0 shown"
         fails:
             - "after step 2 (typeMath): p shows"
             - "after step 3 (reload): p shows"

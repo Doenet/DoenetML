@@ -1248,7 +1248,8 @@ by value, before those without, which compare by their text. A math keeps its va
 is `7`. `type="number"` asks for numbers, and words need `type="text"`: as maths, `apple` is a
 product of letters. A piece that doesn't parse (`x²`) is a blank with the diagnostic the same text
 gives in a `<math>` (VALUES-1.2, DIAGNOSTICS-2.2): a warning, at the tag holding the piece, which
-has no tag of its own. A piece `＿` is a blank with no diagnostic, as `<math>＿</math>` is.
+has no tag of its own, or, where the text is an attribute (`target="x²"`), an error at the
+attribute (DIAGNOSTICS-2.8). A piece `＿` is a blank with no diagnostic, as `<math>＿</math>` is.
 
 Components in those tags are typed by their tags, and a `<number>` beside a `<text>` in a
 `<markers>`, or in a `<tally>` with no `type`, is an error at the tag, as LISTS-2.5 makes it for
@@ -1275,9 +1276,7 @@ is never such a mix.
 - In an `<answer>`'s awards, plain text is read as the answer's type: ANSWERS-1.3.
 - A `<sort>` or `<shuffle>` of components of more than one type, and a `type` written on one: LISTS-2.5.
 - How text is cut into pieces: LISTS-1.6.
-- A `target` of `<searchSorted>` or `<indexOf>` that doesn't parse has its one warning at `target`,
-  the text that causes it (DIAGNOSTICS-2.4), not at the tag: LISTS-2.12. "At the tag" is for a
-  piece of the tag's content, which has nothing smaller to mark.
+- What a `<searchSorted>` or an `<indexOf>` gives for a `target` that doesn't parse: LISTS-2.12.
 
 **Related.** TYPES-2.1, LISTS-2.5, LISTS-1.6, LISTS-1.8, LISTS-2.12, REPEATS-2.1, ANSWERS-1.3.
 
@@ -1477,8 +1476,8 @@ expect:
         - { level: info, marks: '<tally categories="＿">x² ＿ $e</tally>', code: doenet-i0050 }
         - { level: info, marks: '<tally categories="x ＿">x ＿ x²</tally>', code: doenet-i0050 }
         - { level: info, marks: '<tally categories="＿ ＿">＿</tally>', code: doenet-i0050 }
-        - { level: error, marks: 'categories="＿ x²"' }
-        - { level: error, marks: 'categories="x²"' }
+        - { level: info, marks: '<tally type="math" categories="＿ x²">＿</tally>', code: doenet-i0050 }
+        - { level: info, marks: '<tally categories="x²">＿ $e</tally>', code: doenet-i0050 }
 steps:
     - do: reload
       expect:
@@ -1515,8 +1514,8 @@ steps:
               - { level: info, marks: '<tally categories="＿">x² ＿ $e</tally>', code: doenet-i0050 }
               - { level: info, marks: '<tally categories="x ＿">x ＿ x²</tally>', code: doenet-i0050 }
               - { level: info, marks: '<tally categories="＿ ＿">＿</tally>', code: doenet-i0050 }
-              - { level: error, marks: 'categories="＿ x²"' }
-              - { level: error, marks: 'categories="x²"' }
+              - { level: info, marks: '<tally type="math" categories="＿ x²">＿</tally>', code: doenet-i0050 }
+              - { level: info, marks: '<tally categories="x²">＿ $e</tally>', code: doenet-i0050 }
 expectedFailures:
     js:
         ref: "#2581, #1965, #5234"
@@ -1541,8 +1540,6 @@ expectedFailures:
             - 'no warning at "<sort>x² 1 ＿ a</sort>"'
             - 'no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
             - 'no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
-            - 'unexpected info doenet-i0050 at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
-            - 'unexpected info doenet-i0050 at "<tally categories=\"x²\">＿ $e</tally>"'
     cells:
         ref: "#4616, #4624, #1965, #5234"
         reason: "no warning at the tag, or none at all, for a piece that doesn't parse, and no error at an attribute"
@@ -1569,6 +1566,8 @@ expectedFailures:
             - 'no info at "<tally categories=\"＿\">x² ＿ $e</tally>"'
             - 'no info at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
             - 'no info at "<tally categories=\"＿ ＿\">＿</tally>"'
+            - 'no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
+            - 'no info at "<tally categories=\"x²\">＿ $e</tally>"'
             - 'unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
             - 'unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
             - 'unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'

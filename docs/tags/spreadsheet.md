@@ -19,10 +19,10 @@ and `colNum` are ignored (`tabular.row-col-num-ignored`).
 What every tag does, a spreadsheet too, is stated by the principles, and checked there; a statement
 here names the principle:
 
-- a child a spreadsheet doesn't use, such as text or a `<p>` loose in it, is a warning at the
-  spreadsheet (DIAGNOSTICS-2.1); a `<cell>` and a `<row>` are used in a spreadsheet without a
+- a tag a spreadsheet doesn't use, such as a `<p>`, is a warning at the tag, and loose text one at
+  the spreadsheet (DIAGNOSTICS-2.1); a `<cell>` and a `<row>` are used in a spreadsheet without a
   `<tabular>` around them;
-- a spreadsheet in a `<p>` is a warning at the `<p>`, and is still drawn (DIAGNOSTICS-2.1);
+- a spreadsheet in a `<p>` is a warning at the spreadsheet, and is still drawn (DIAGNOSTICS-2.1);
 - a spreadsheet is indexed through `cells`: `$s.cells[1][2]` is a cell, and `$s[1]` names nothing,
   with a warning (NAMES-1.3);
 - a cell's address past the grid's edge, `$s.cellC1` of a spreadsheet two columns wide, names

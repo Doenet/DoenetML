@@ -5143,14 +5143,20 @@ doenetML: |
     <p name="p">$g.controlVectors[1][1]|$g.controlVectors[1][2]</p>
 expect:
     showsOf: [{ name: p, shows: "(7, 8)|(-7, -8)" }]
-    diagnostics: [{ level: warning, marks: "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>", code: doenet-w0107 }]
+    diagnostics: [{ level: warning, marks: "<point>(1,2)</point>" }]
 expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
     cells:
         ref: "#4967"
         reason: "a name on bezierControls and a math among the controls are refused"
         fails:
             - 'after the load: p shows'
-            - 'after the load: no warning at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
+            - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: unexpected error cells-unsupported at "<curve name=\"g\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls></curve>"'
 ```
 

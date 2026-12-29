@@ -1681,16 +1681,22 @@ doenetML: |
 expect:
     shows: "[graph: polygon, polyline] 0 0"
     diagnostics:
-        - {
-              level: warning,
-              marks: '<polygon name="pg"><point>(1,2)</point><point>(3,4)</point></polygon>',
-              code: doenet-w0107,
-          }
+        - { level: warning, marks: '<point>(1,2)</point>' }
+        - { level: warning, marks: '<point>(3,4)</point>' }
         - {
               level: warning,
               marks: '<polyline name="c">(1,2) (3,4) (5,0)</polyline>',
               code: doenet-w0107,
           }
+expectedFailures:
+    js: &pgFails
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: no warning at "<point>(3,4)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>"'
+    cells: *pgFails
 ```
 
 ```yaml case

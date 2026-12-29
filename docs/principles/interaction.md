@@ -9641,7 +9641,7 @@ expectedFailures:
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
 
 **Rule.** An operator that snaps its value (`<round>`, `<floor>`, `<ceil>`, `<clampNumber>`,
-`<wrapNumberPeriodic>`, `<abs>`, a slider's `step`) runs backward by writing to its source the
+`<wrapNumberPeriodic>`, `<abs>`, `<setSmallToZero>`, a slider's `step`) runs backward by writing to its source the
 value it shows: what was entered, snapped. A slider does this whether it is dragged or its value is
 written by another input bound to the same value. An author who wants the raw entry reads it from
 the input.
@@ -9663,7 +9663,7 @@ a source value that gives exactly what is shown: nothing is guessed, unlike `$a+
 **Related.** INTERACTION-1.3, INTERACTION-2.2.
 
 **Status.** Known violations: #3220 (the JavaScript core writes the value typed through `<round>`,
-`<floor>` and `<ceil>`, and both cores keep a value another input writes to a slider's value
+`<floor>`, `<ceil>` and `<setSmallToZero>`, and both cores keep a value another input writes to a slider's value
 unsnapped).
 
 **Cases.**

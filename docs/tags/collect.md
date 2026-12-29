@@ -595,7 +595,7 @@ expect:
 
 **Statement.** With `maxNumber`, a collect gathers at most that many components, the first in
 document order; with no `maxNumber`, there is no limit. A `maxNumber` larger than what there is
-gathers them all, and a `maxNumber` of 0 gathers none (written as `0`, a warning:
+gathers them all, and one a value makes 0 gathers none (written as `0`, it is an error:
 `collect.gathers-nothing`). `maxNumber` may come from a value that can
 change, such as an input: the collect follows it, and follows the count of what it gathers from,
 keeping the first that many.

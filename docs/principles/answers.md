@@ -1493,10 +1493,21 @@ doenetML: |
     <p>$c.creditAchieved</p>
 expect:
     shows: "[answer] [answer] [answer] 0"
-    diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <answer><textInput/> <award><text>hello</text></award> <math>x</math></answer> }, { level: warning, marks: <answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer> }, { level: warning, marks: <answer name="c"><text>hello</text><award><text>hi</text></award><math>y</math></answer> }]
+    diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <math>x</math> }, { level: warning, marks: <math>y</math> }, { level: warning, marks: <math>y</math> }]
 steps:
-    - { do: typeText, name: c, value: hi, expect: { diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <answer><textInput/> <award><text>hello</text></award> <math>x</math></answer> }, { level: warning, marks: <answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer> }, { level: warning, marks: <answer name="c"><text>hello</text><award><text>hi</text></award><math>y</math></answer> }] } }
-    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 1", diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <answer><textInput/> <award><text>hello</text></award> <math>x</math></answer> }, { level: warning, marks: <answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer> }, { level: warning, marks: <answer name="c"><text>hello</text><award><text>hi</text></award><math>y</math></answer> }] } }
+    - { do: typeText, name: c, value: hi, expect: { diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <math>x</math> }, { level: warning, marks: <math>y</math> }, { level: warning, marks: <math>y</math> }] } }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 1", diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <math>x</math> }, { level: warning, marks: <math>y</math> }, { level: warning, marks: <math>y</math> }] } }
+expectedFailures:
+    js: &runFails
+        ref: "#5232"
+        reason: "the warning is at the answer that holds the misplaced math, not at it"
+        fails:
+            - 'no warning at "<math>x</math>"'
+            - 'no warning at "<math>y</math>"'
+            - 'unexpected warning doenet-w0107 at "<answer><textInput/> <award><text>hello</text></award> <math>x</math></answer>"'
+            - 'unexpected warning doenet-w0107 at "<answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer>"'
+            - 'unexpected warning doenet-w0107 at "<answer name=\"c\"><text>hello</text><award><text>hi</text></award><math>y</math></answer>"'
+    cells: *runFails
 ```
 
 ```yaml case
