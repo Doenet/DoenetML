@@ -17,9 +17,9 @@ whatever it is sorted as, and `internal` for a test that reads private state
 ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
 tags don't follow its category here.
 
-Both files call the JavaScript core's own functions on components they build, not on a document. What
-those functions decide, an author sees: what an index or a property after a tag reaches, the type of
-a list's items, and which `type` a list takes.
+Both files call the JavaScript core's own functions, on components they build or on a tag's name, not
+on a document. What those functions decide, an author sees: what an index or a property after a tag
+reaches, the type of a list's items, and which `type` a list takes.
 
 ## [`collectionsAtLoad.test.ts`](../../../packages/doenetml-worker-javascript/src/test/utils/collectionsAtLoad.test.ts)
 

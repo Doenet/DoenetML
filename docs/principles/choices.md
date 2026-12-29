@@ -8077,7 +8077,8 @@ only says how bare text becomes options.
 
 **Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
 
-**Status.** Known violation: #2674 (`$cc.numItems` is a warning and a blank).
+**Status.** Known violation: #2674 (`$cc.numItems` is a warning and a blank). Open: whether one that
+shows a list has the list's `numItems` (#5613).
 
 **Cases.**
 

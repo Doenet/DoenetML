@@ -21,10 +21,10 @@ whatever it is sorted as, and `internal` for a test that reads private state
 ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
 tags don't follow its category here.
 
-The tests call the JavaScript core's own functions with content already taken apart: the pieces of
-a `<math>` and the values between them, the attributes a list passes to its entries, a repeat's
-template. Where what a function gives is what a document shows, or what an entry changes, the
-row names the case; the rest is how the core goes about it.
+All but the one in `rootNames.test.ts`, which loads a document, check the JavaScript core's own
+functions, with content already taken apart: the pieces of a `<math>` and the values between them,
+the attributes a list passes to its entries, a repeat's template. Where what a function
+gives is what a document shows, or what an entry changes, the row names the case; the rest is how the core goes about it.
 
 ## [`valueFunctions.test.ts`](../../../packages/doenetml-worker-javascript/src/test/utils/valueFunctions.test.ts)
 

@@ -5914,8 +5914,8 @@ INTERACTION-2.3.
 
 **Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
 fraction in a math or a math input), #5597 (the cells core: typing beside a LaTeX command, such as a
-`\frac`, in a tuple snaps back), #5607 (the JavaScript core: an
-entry of more coordinates than the tuple has is written). Open: whether a text that holds a list takes a change (#5598).
+`\frac`, in a tuple snaps back), #5607 (the JavaScript core: an entry of more coordinates than the
+tuple has is written). Open: whether a text that holds a list takes a change (#5598).
 
 **Cases.**
 

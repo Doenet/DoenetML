@@ -5486,16 +5486,17 @@ An index into a selection of several whose
 options differ in type (`$sel[1]`) has no one type, so among these items it is an error at the
 reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). The types are:
 
-- **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, a reference to an input,
-  `$mi`, and, as an item, any other tag whose value is one of these and that is no object or content
-  below, such as a `<sum>`, a `<latex>` or an `<and>`) has its value's type. **Integer, number and
-  math are one type**, the widest present (a math, if any item is one); so they are wherever one
-  type is asked for: a list, a `<sort>`, a repeat's `for`, the branches of a choice (CHOICES-1.5), an `<updateValue>`'s target;
+- **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, and a reference to an
+  input, `$mi`) has its value's type. So does, as an item, any other tag whose value is one of
+  these, such as a `<sum>`, a `<latex>` or an `<and>`, unless it is an object or content, below.
+  **Integer, number and math are one type**, the widest present (a math, if any item is one); so
+  they are wherever one type is asked for: a list, a `<sort>`, a repeat's `for`, the branches of a
+  choice (CHOICES-1.5), an `<updateValue>`'s target;
 - **an object** (`<point>`, `<line>`, `<circle>`, `<function>`, `<interval>`, `<matrix>`,
   `<subsetOfReals>`, `<angle>`, `<atom>`, `<answer>`, …) has its tag, taking the tags built on it
-  (a `<triangle>` is a `<polygon>`). Items of one tag are of that tag, and items of a tag and of tags built on it are
-  of that tag: two `<rectangle>`s are a list of rectangles, and a `<rectangle>` beside a
-  `<polygon>` a list of polygons, whose entries have only a polygon's properties (LISTS-2.8).
+  (a `<triangle>` is a `<polygon>`). Items of one tag are of that tag, and items of a tag and of
+  tags built on it are of that tag: two `<rectangle>`s are a list of rectangles, and a
+  `<rectangle>` beside a `<polygon>` a list of polygons, whose entries have only a polygon's properties (LISTS-2.8).
   Items of tags that differ but are all built on one common tag are of the nearest such tag: a
   `<rectangle>` beside a `<triangle>` is a list of polygons, so `numVertices` is read from an
   entry and `width` is an error at load. Objects whose tags have no common tag an author can
