@@ -1456,8 +1456,9 @@ expectedFailures:
 ### CHOICES-2.4: a selection never fails by chance
 
 **Rule.** If a valid choice exists, the selection finds one, drawing among the valid choices
-rather than retrying up to a limit. Each valid combination is equally likely, whatever `exclude`,
-`excludeCombinations` and `coprime` leave out. Which values a variant gets may change for this. A
+rather than retrying up to a limit. Each valid combination, in the order picked, is equally
+likely, whatever `exclude`, `excludeCombinations` and `coprime` leave out; the options of a `<select>`
+go by their `selectWeight` (select.option-select-weight). Which values a variant gets may change for this. A
 choice with no valid combination at all (a `coprime` request whose values all share a factor) is an error
 at load (CHOICES-2.5).
 
@@ -1587,13 +1588,13 @@ expectedFailures:
 ```
 
 ```yaml case
-name: "each valid combination is equally likely, with coprime, excludeCombinations and exclude: of 300 draws of each, the pairs counted, half, a tenth and a sixth of the valid ones, come up about that often (by chance outside these ranges less than once in 100 000)"
+name: "each valid combination is equally likely, with coprime, with replacement too, excludeCombinations and exclude: counted over 300 draws of each (by chance outside these ranges less than once in 100,000)"
 doenetML: |
     <variantControl uniqueVariants="false"/>
-    <setup><repeatForSequence name="r" length="300"><selectFromSequence name="a" from="1" to="6" exclude="3 5" numToSelect="2" coprime/><selectFromSequence name="b" from="1" to="4" numToSelect="2" excludeCombinations="(1 2) (1 3)"/><selectFromSequence name="c" from="1" to="5" exclude="2 4" numToSelect="2"/></repeatForSequence>
-    <sum name="na"><repeatForSequence length="300" indexName="i"><number convertBoolean>$r[$i].a[1] = 1</number></repeatForSequence></sum><sum name="nb"><repeatForSequence length="300" indexName="i"><number convertBoolean>$r[$i].b[1] = 1</number></repeatForSequence></sum><sum name="nc"><repeatForSequence length="300" indexName="i"><number convertBoolean>$r[$i].c[1] = 1 and $r[$i].c[2] = 3</number></repeatForSequence></sum></setup>
-    <p name="p"><boolean>107 &lt; $na &lt; 193</boolean> <boolean>4 &lt; $nb &lt; 58</boolean> <boolean>18 &lt; $nc &lt; 83</boolean></p>
-expect: { showsOf: [{ name: p, shows: "true true true" }] }
+    <setup><repeatForSequence name="r" length="300"><selectFromSequence name="a" from="1" to="6" exclude="3 5" numToSelect="2" coprime/><selectFromSequence name="d" from="1" to="6" exclude="3 5" numToSelect="2" withReplacement coprime/><selectFromSequence name="b" from="1" to="4" numToSelect="2" excludeCombinations="(1 2) (1 3)"/><selectFromSequence name="c" from="1" to="5" exclude="2 4" numToSelect="2"/></repeatForSequence>
+    <sum name="na"><repeatForSequence length="300" indexName="i"><number convertBoolean>$r[$i].a[1] = 1</number></repeatForSequence></sum><sum name="nd"><repeatForSequence length="300" indexName="i"><number convertBoolean>$r[$i].d[1] = 1</number></repeatForSequence></sum><sum name="nb"><repeatForSequence length="300" indexName="i"><number convertBoolean>$r[$i].b[1] = 1</number></repeatForSequence></sum><sum name="nc"><repeatForSequence length="300" indexName="i"><number convertBoolean>$r[$i].c[1] = 1 and $r[$i].c[2] = 3</number></repeatForSequence></sum></setup>
+    <p name="p"><boolean>107 &lt; $na &lt; 193</boolean> <boolean>4 &lt; $nb &lt; 58</boolean> <boolean>18 &lt; $nc &lt; 83</boolean> <boolean>128 &lt; $nd &lt; 215</boolean></p>
+expect: { showsOf: [{ name: p, shows: "true true true true" }] }
 ```
 
 ### CHOICES-2.5: that a selection can be made is proven at load, over every value its parameters can take
@@ -4126,7 +4127,8 @@ JavaScript core takes a group of several and a group made from an iteration hold
 type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case
 that may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds
 nothing), #5615 (the JavaScript core takes a `<sum>` and a `<math>` as two types, and the cells core
-a `<latex>` and a `<text>`).
+a `<latex>` and a `<text>`). Open: whether an input in one branch and a value of its type in another
+are one type.
 
 **Cases.**
 
@@ -8183,8 +8185,9 @@ reaches into that, as after a `<group>` of one (`$cc[2]` of a shown point `(1,2)
 a branch holding several components an index is an error at load (CHOICES-1.5); through one
 holding none, it names nothing. It is not a collection, and has no `numItems` of its own: a list it
 shows, or another collection, gives its own, as after a `<group>` holding one (LISTS-2.4), so
-`$cc.numItems` follows what is shown. Where no branch holds a collection it is an error, and where
-only some do, a warning and a blank while another is shown (LISTS-2.4). A selection made
+`$cc.numItems` follows what is shown. Where no branch's component has a `numItems`, or a
+branch holds several components, it is an error; where every branch holds one and only some have
+it, a warning, and a blank while one without it is shown (LISTS-2.4). A selection made
 with `extend` or `copy` of one that picks one, writing no `numToSelect` of its own, picks one too.
 A selection with any other `numToSelect`, a literal or a reference, is a collection of its picks
 (LISTS-1.3). Which of these a tag is comes from what is

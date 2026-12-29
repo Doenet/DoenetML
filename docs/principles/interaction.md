@@ -5919,6 +5919,7 @@ INTERACTION-2.3.
 fraction in a math or a math input), #5597 (the cells core: typing beside a LaTeX command, such as a
 `\frac`, in a tuple snaps back), #5607 (the JavaScript core: an entry of more coordinates than the
 tuple has is written), #5598 (both cores: what is typed for a text that holds a list).
+Open: whether a text that is a list of one text takes an entry with a comma whole, as both cores do.
 
 **Cases.**
 
@@ -6915,7 +6916,8 @@ binding to one of these is a warning (INTERACTION-1.1).
 | `<math name="n">3</math><math name="t" simplify>$n(3,4)</math><mathInput name="mi" bindValueTo="$t"/>` | shows `3 (9, 12) [(9, 12)]`, a warning at the `<mathInput>` quoting `$t`. Type `(6,8)` in `mi`: the same |
 | `<math name="u">1</math><math name="c" fixed>-2</math><graph><point name="P" x="$u+$c" y="0"/></graph>` | shows `1 -2 [graph]`, `P` at (-1, 0). Drag `P` to (5, 0): `7 -2 [graph]`, `P` at (5, 0): `c` is fixed, so `u` is the one changeable value |
 
-**Exceptions.** A tuple writes the coordinates that run backward: INTERACTION-1.3.
+**Exceptions.** A tuple, and a text that is one list, write the parts that can take a change:
+INTERACTION-1.3.
 
 **Why.** A change that could land in more than one way (`$a+$b`, `$a xor $b`), or in none, would
 guess; snapping back shows the reader the value didn't change. A boolean that reduces to `$b` or

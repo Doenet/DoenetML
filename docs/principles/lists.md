@@ -5487,8 +5487,9 @@ options differ in type (`$sel[1]`) has no one type, so among these items it is a
 reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). The types are:
 
 - **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, and a reference to an
-  input, `$mi`) has its value's type. So does, as an item, any other tag whose value is one of
-  these, such as a `<sum>`, a `<latex>` or an `<and>`, unless it is an object or content, below.
+  input, `$mi`) has its value's type. So does, as an item or as what a branch of a
+  choice holds (CHOICES-1.5), any other tag whose value is one of these, such as a `<sum>`, a
+  `<latex>` or an `<and>`, unless it is an object or content, below.
   **Integer, number and math are one type**, the widest present (a math, if any item is one); so
   they are wherever one type is asked for: a list, a `<sort>`, a repeat's `for`, the branches of a
   choice (CHOICES-1.5), an `<updateValue>`'s target;
