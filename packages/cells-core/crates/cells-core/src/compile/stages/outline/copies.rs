@@ -4698,6 +4698,15 @@ impl Outlining<'_> {
     }
 }
 
+/// Whether types `a` and `b` hold their points as one list of the same
+/// names (a rectangle's and a polygon's `vertices`).
+fn same_points(a: ComponentType, b: ComponentType) -> bool {
+    match (&a.def().list, &b.def().list) {
+        (Some(x), Some(y)) => x.names == y.names && x.item == y.item,
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::compile::*;
@@ -4732,14 +4741,5 @@ mod tests {
             assert!(tpl.elems[e.index()].extend.is_some(), "{name}");
             assert_eq!(tpl.plan(e).extend.is_some(), copy, "{name}");
         }
-    }
-}
-
-/// Whether types `a` and `b` hold their points as one list of the same
-/// names (a rectangle's and a polygon's `vertices`).
-fn same_points(a: ComponentType, b: ComponentType) -> bool {
-    match (&a.def().list, &b.def().list) {
-        (Some(x), Some(y)) => x.names == y.names && x.item == y.item,
-        _ => false,
     }
 }

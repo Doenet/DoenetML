@@ -37,7 +37,7 @@ fn maths(doc: &Document) -> Vec<String> {
             children,
             properties: data_props,
             ..
-        } = &root.elements[&*e]
+        } = &root.elements[e]
         {
             if name == "math" {
                 out.push(data_props["latex"].as_str().unwrap().to_string());

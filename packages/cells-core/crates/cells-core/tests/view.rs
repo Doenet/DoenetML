@@ -55,7 +55,7 @@ fn props(e: &Element) -> &std::collections::BTreeMap<String, Value> {
         Element::Component {
             properties: data_props,
             ..
-        } => &data_props,
+        } => data_props,
         Element::Error { .. } => panic!("an error box"),
     }
 }
@@ -101,7 +101,7 @@ fn a_document_names_its_title_as_its_heading_and_does_not_show_it_as_a_child() {
     let Child::Element(top) = &Child::Element(root.root) else {
         panic!("the document");
     };
-    assert_eq!(props(&root.elements[&*top])["title"], Value::Null);
+    assert_eq!(props(&root.elements[top])["title"], Value::Null);
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn a_solution_sends_what_it_holds_once_open() {
     let Child::Element(p) = &update.children().unwrap()[0] else {
         panic!("the solution's paragraph");
     };
-    assert!(diff.elements[&*p].element().is_some());
+    assert!(diff.elements[p].element().is_some());
 }
 
 #[test]
@@ -1642,7 +1642,7 @@ fn a_division_shown_as_a_list_shows_its_items_alone() {
         let names: Vec<String> = children
             .iter()
             .filter_map(|c| match c {
-                Child::Element(e) => match &root.elements[&*e] {
+                Child::Element(e) => match &root.elements[e] {
                     Element::Component {
                         component_type: name,
                         ..
@@ -1682,7 +1682,7 @@ fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
         component_type: name,
         properties: data_props,
         ..
-    } = &root.elements[&*e]
+    } = &root.elements[e]
     else {
         panic!("an angle");
     };
@@ -2840,7 +2840,7 @@ fn a_coordinate_referred_to_is_drawn_as_math() {
         children
             .iter()
             .filter_map(|c| match c {
-                Child::Element(e) => Some(&root.elements[&*e]),
+                Child::Element(e) => Some(&root.elements[e]),
                 _ => None,
             })
             .map(|e| match e {
@@ -3112,7 +3112,7 @@ fn a_matching_sends_its_premises_and_responses_by_their_slots_shown() {
     let names: Vec<String> = children
         .iter()
         .map(|c| match c {
-            Child::Element(x) => match &root.elements[&*x] {
+            Child::Element(x) => match &root.elements[x] {
                 Element::Component {
                     component_type: name,
                     ..
@@ -3269,7 +3269,7 @@ fn a_math_value_is_written_by_its_display_settings() {
             }
             for c in children.iter().rev() {
                 if let Child::Element(ch) = c {
-                    stack.push(&root.elements[&*ch]);
+                    stack.push(&root.elements[ch]);
                 }
             }
         }
@@ -3456,13 +3456,13 @@ fn a_copy_of_a_label_keeps_its_markup() {
         component_type: name,
         children,
         ..
-    } = &root.elements[&*copy]
+    } = &root.elements[copy]
     else {
         panic!("the copy is drawn");
     };
     assert_eq!(name, "label");
     assert!(children.iter().any(|k| matches!(k, Child::Element(e)
-        if matches!(&root.elements[&*e], Element::Component { component_type: name, .. } if name == "delete"))));
+        if matches!(&root.elements[e], Element::Component { component_type: name, .. } if name == "delete"))));
 }
 
 /// A bare `$ci.selectedValue` before a choice is sent as the blank, flagged
@@ -3825,7 +3825,7 @@ fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
         };
         for b in children {
             if let Child::Element(b) = b {
-                names.push(props(&root.elements[&*b])["shortDescription"].clone());
+                names.push(props(&root.elements[b])["shortDescription"].clone());
             }
         }
     }
@@ -4785,7 +4785,7 @@ fn a_sections_credit_shows_its_digits() {
     let texts: Vec<_> = children
         .iter()
         .filter_map(|c| match c {
-            Child::Element(e) => Some(props(&root.elements[&*e])["text"].clone()),
+            Child::Element(e) => Some(props(&root.elements[e])["text"].clone()),
             _ => None,
         })
         .collect();
@@ -5409,7 +5409,7 @@ fn an_extends_label_is_drawn_as_its_sources_or_its_own_name() {
     let Element::Component {
         component_type: name,
         ..
-    } = &root.elements[&*l]
+    } = &root.elements[l]
     else {
         panic!("an error box")
     };
@@ -5796,7 +5796,7 @@ fn a_reference_in_a_graph_says_it_was_made_by_one() {
         .iter()
         .filter_map(|c| match c {
             Child::Element(e) => {
-                Some(props(&root.elements[&*e]).get("madeByReference") == Some(&Value::Bool(true)))
+                Some(props(&root.elements[e]).get("madeByReference") == Some(&Value::Bool(true)))
             }
             Child::Text(_) => None,
         })
@@ -6123,7 +6123,7 @@ fn an_endpoints_coordinates_in_text_show_as_latex() {
         let Element::Component {
             properties: data_props,
             ..
-        } = &root.elements[&*copy]
+        } = &root.elements[copy]
         else {
             panic!("{p}'s copy is an element");
         };
@@ -7240,7 +7240,7 @@ fn a_points_coordinates_shown_whole_are_maths() {
         };
         (children.iter())
             .filter_map(|c| match c {
-                Child::Element(e) => match &root.elements[&*e] {
+                Child::Element(e) => match &root.elements[e] {
                     Element::Component {
                         component_type: name,
                         properties: data_props,
