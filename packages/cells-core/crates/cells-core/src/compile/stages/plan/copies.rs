@@ -158,7 +158,8 @@ impl<'a> Planning<'a> {
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
         // One value can't be made from a property that is a list, whatever
-        // its count (`<math extend="$P.xs"/>`, LISTS-1.3, #4735).
+        // its count (`<math extend="$P.xs"/>`, a tally's `categories`,
+        // LISTS-1.3, #4735).
         let plan = &self.ar.refs[p.index()];
         if matches!(
             component_type.def().extend_value,
@@ -169,6 +170,13 @@ impl<'a> Planning<'a> {
                 rp.sel.is_list_parts()
                     || matches!(rp.sel, PropSel::At(PropAt::List) | PropSel::TableList)
                     || rp.is_points_as_math()
+                    // A named sequence the reference writes (a tally's
+                    // `categories`), not one a point reads a math by.
+                    || matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+                        && plan.node != NodeId::NONE
+                        && self.rd.dast.macro_path(plan.node).last().is_some_and(|&last| {
+                            rp.name().eq_ignore_ascii_case(self.rd.dast.strings.get(last))
+                        })
             })
         {
             return Err(Error::ExtendsSeveral {
@@ -1834,6 +1842,25 @@ impl<'a> Planning<'a> {
         } else {
             &[]
         };
+        // Each such one written is ignored, which a warning at it says
+        // (DIAGNOSTICS-2.8, #4827).
+        if written {
+            let tag = self.rd.own_row(t, e).component_type.tag();
+            for a in d.attrs(el) {
+                let name = d.attr_name(a);
+                if let Some(&start) = starts.iter().find(|s| s.eq_ignore_ascii_case(name)) {
+                    let message = format!(
+                        "The `{start}` attribute is ignored: a `<{tag}>` with `extend` shows the same content as the component it extends."
+                    );
+                    let args = vec![
+                        ("attribute", start.to_string()),
+                        ("componentType", tag.to_string()),
+                    ];
+                    self.ar
+                        .warn_at_attr_with(el, start, "doenet-w0168", &message, args);
+                }
+            }
+        }
         let own_attrs: Vec<String> = if written {
             d.attrs(el)
                 .map(|a| d.attr_name(a).to_string())

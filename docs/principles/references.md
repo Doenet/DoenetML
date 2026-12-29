@@ -4023,13 +4023,6 @@ expectedFailures:
         reason: "no error box in the case that isn't shown"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5037"
-        reason: "no error, and the extend shows its source"
-        fails:
-            - "after the load: shows"
-            - 'no error at "<number extend=\"$n\"><label>L</label></number>" quoting ["$n","<label>"]'
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -4099,14 +4092,6 @@ expectedFailures:
             - 'no warning at "prefill=\"b\""'
             - 'no warning at "prefill=\"true\""'
             - 'no warning at "bindValueTo=\"$m\""'
-    cells:
-        ref: "#4827"
-        reason: "a starting value on an extend is ignored with no warning"
-        fails:
-            - 'no warning at "prefill=\"4\""'
-            - 'no warning at "prefill=\"b\""'
-            - 'no warning at "prefill=\"true\""'
-            - 'no warning at "bindValueTo=\"$m\""'
 ```
 
 ```yaml case
@@ -4133,12 +4118,6 @@ expectedFailures:
             - 'no warning at "initialValue=\"4\""'
             - 'no warning at "preselectChoice=\"2\""'
             - "after step 1 (slide): p shows"
-    cells:
-        ref: "#4827"
-        reason: "a starting value on an extend is ignored with no warning"
-        fails:
-            - 'no warning at "initialValue=\"4\""'
-            - 'no warning at "preselectChoice=\"2\""'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -7224,15 +7203,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: &d16 [{ level: error, marks: '<point extend="$t.categories"/>' }, { level: error, marks: '<point extend="$e.categories"/>' }] }
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: *d16 } }
-expectedFailures:
-    cells:
-        ref: "#4735"
-        reason: "the point from the categories of the tally of numbers is made, with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<point extend=\"$t.categories\"/>"'
-            - 'after step 1 (reload): p shows'
-            - 'after step 1 (reload): no error at "<point extend=\"$t.categories\"/>"'
 ```
 
 ```yaml case
