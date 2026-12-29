@@ -1027,6 +1027,10 @@ An `expect` has any of:
     - `points`: each `{ at, color }`; `lines`: each `{ through, color }`, the points it goes through,
       in order, those past the axes' ends too, though the line is cut off there.
     - `slices`: each `{ from, to, color }`, in degrees clockwise from the top.
+    - `boxes`: each `{ over, box, median, whiskers, outliers, color }`, a box plot's: the position it is
+      over; what its box covers of the vertical axis, `[2.25, 4.75]`; its median; what its box and its
+      whiskers cover together, `[1, 6]`; and the outliers drawn as points, a list. What lies past the
+      axis's ends is left out, `box` and `whiskers` `null` when all of either does.
     - `printed`: each `{ text, at, side }`, a value or a pie's name printed beside a mark, the place
       it is printed at (`at`, in the axes' numbers, or in a pie, whose center is `[0, 0]` and radius 1)
       and the side of it, as `positionFromAnchor` says it (`top`, `upperright`, …). One that a bar is drawn over isn't there.
@@ -1035,7 +1039,7 @@ An `expect` has any of:
     - `spoken`: what a screen reader says at each mark, in order, `["North: 41", "South: 63"]`; in a
       chart of several series, each series' `{ series, marks }`: its name, and its marks'.
 
-  `bars`, `points`, `lines`, `slices`, `printed` and `entries` are in the order drawn, series by
+  `bars`, `points`, `lines`, `slices`, `boxes`, `printed` and `entries` are in the order drawn, series by
   series. **How many there are is always compared**, and of each entry the fields the case writes
   (`{}` checks only that it is there). The other lists are compared whole, and numbers to within 1e-9
   (1e-9 of its size, for a number larger than 1). A drawing that is wrong whatever the case expects

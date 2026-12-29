@@ -967,6 +967,29 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$p.yMax"'
 ```
 
+```yaml case
+name: a histogram has all four bounds, and a box plot the two of its vertical axis
+principle: [PROPERTIES-2.1, chart.boxes, chart.bins]
+doenetML: |
+    <chart name="h" type="histogram">2 3 3 4 4 4 5 5 6 9</chart><chart name="b" type="box">1 2 3 4 5 6</chart>
+    <p name="p">$h.xMin $h.xMax $h.yMin $h.yMax|$b.xMin $b.xMax $b.yMin $b.yMax</p>
+expect: { showsOf: [{ name: p, shows: "2 10 0 6|＿ ＿ 0 8" }] }
+expectedFailures:
+    cells:
+        ref: "#5584"
+        reason: "a chart has none of the four properties"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0106 at "$h.xMin"'
+            - 'after the load: unexpected error doenet-e0106 at "$h.xMax"'
+            - 'after the load: unexpected error doenet-e0106 at "$h.yMin"'
+            - 'after the load: unexpected error doenet-e0106 at "$h.yMax"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.xMin"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.xMax"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.yMin"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.yMax"'
+```
+
 ### chart.slices: a pie draws the values of its one series as shares of a circle, clockwise from the top
 
 **Statement.** A pie draws each value as a slice, the value's share of their total: the first starts
@@ -1086,6 +1109,532 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0152 at "<chart name=\"c\" type=\"pie\"><series>1 1</series><series>3 5</series></chart>"'
 ```
 
+### chart.boxes: a box plot draws the five-number summary of each series, and the values far from it as points
+
+**Statement.** A `box` chart draws a box for each series, side by side, each over its position, with
+its label under it, or its number with none. (A chart written with values and no series has one
+box.) The box runs from the first quartile to the third, with a line across it at the median. A
+whisker runs from each end of it to the furthest value within one and a half times the box's height
+of that end, and each value further out, an outlier, is a point of its own. Where no value lies past
+an end, there is no whisker there: one value, or one repeated, is a line at that value. The quartiles
+are those of `<summaryStatistics>` (chart.series-summary).
+
+Its vertical axis is a scatter's (chart.axes): it needn't hold 0, a box is cut off at a bound, and
+an outlier past one isn't drawn. A series with no values keeps its position and its label, with
+nothing over it. A value that isn't a number isn't counted, a warning at it, or at the tag it is in
+for text (DIAGNOSTICS-2.1).
+
+A box plot has no legend, as its boxes are named under them, and no categories: `$c.categories` is
+empty, and a `categories` written is a warning at it (DIAGNOSTICS-2.8).
+
+```yaml case
+name: a box runs from the first quartile to the third, its whiskers to the furthest values near it, and a value further out is a point
+doenetML: |
+    <chart name="a" type="box">1 2 3 4 5 6</chart>
+    <chart name="b" type="box">44 55 58 60 62 65 66 70 72 96</chart>
+    <chart name="d" type="box">0.1 0.2 0.3 0.4</chart>
+expect:
+    renders:
+        a: { kind: chart, xRange: [0, 2], yRange: [0, 8], boxes: [{ over: 1, box: [2.25, 4.75], median: 3.5, whiskers: [1, 6], outliers: [] }] }
+        b: { kind: chart, boxes: [{ box: [58.5, 69], median: 63.5, whiskers: [44, 72], outliers: [96] }] }
+        d: { kind: chart, boxes: [{ box: [0.175, 0.325], median: 0.25, whiskers: [0.1, 0.4] }] }
+```
+
+```yaml case
+name: each series has a box over its label, or its number, in its own color, with no legend, and one with no values keeps its place
+principle: [chart.series-style, chart.legend]
+doenetML: |
+    <chart name="c" type="box">
+        <series><label>morning</label>52 61 63 68 70 71 75 78 84 91</series>
+        <series><label>group <m>x</m></label></series>
+        <series>60 62 64 65 66 68 70</series>
+    </chart>
+    <p name="p">$c.showLegend</p>
+expect:
+    renders:
+        c:
+            kind: chart
+            xRange: [0, 4]
+            yRange: [50, 100]
+            xNames: [morning, 'group \(x\)', "3"]
+            boxes:
+                - { over: 1, box: [64.25, 77.25], median: 70.5, whiskers: [52, 91], color: "#1F5DFF" }
+                - { over: 3, box: [63, 67], median: 65, whiskers: [60, 70], color: "#A6510C" }
+            legend: null
+    showsOf: [{ name: p, shows: "false" }]
+expectedFailures:
+    js:
+        ref: "#5618"
+        reason: "a warning about the marker of a third series"
+        fails:
+            - 'after the load: unexpected warning doenet-w0093 at "<chart name=\"c\" type=\"box\">\n    <series><label>morning</label>52 61 63 68 70 71 75 78 84 91</series>\n    <series><label>group <m>x</m></label></series>\n    <series>60 62 64 65 66 68 70</series>\n</chart>"'
+    cells:
+        ref: "#5617"
+        reason: "showLegend is true"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a value alone, or repeated, is a line at it, and there is no whisker where no value lies past the box
+doenetML: |
+    <chart name="a" type="box">5</chart>
+    <chart name="b" type="box">7 7 7 7</chart>
+    <chart name="d" type="box">2 2 2 2 2 2 2 6 9 12</chart>
+expect:
+    renders:
+        a: { kind: chart, boxes: [{ box: [5, 5], median: 5, whiskers: [5, 5], outliers: [] }] }
+        b: { kind: chart, boxes: [{ box: [7, 7], median: 7, whiskers: [7, 7], outliers: [] }] }
+        d: { kind: chart, boxes: [{ box: [2, 5], median: 2, whiskers: [2, 9], outliers: [12] }] }
+```
+
+```yaml case
+name: a box plot's axis needn't hold 0, and what lies past a bound is cut off or left out
+principle: chart.axes
+doenetML: |
+    <chart name="a" type="box">158 162 165 168 170 172 175 178 181</chart>
+    <chart name="b" type="box" yMin="60" yMax="90">44 55 58 60 62 65 66 70 72 96</chart>
+    <chart name="d" type="box" yMin="0" yMax="10">44 55 58 60 62 65 66 70 72 96</chart>
+expect:
+    renders:
+        a: { kind: chart, yRange: [150, 190] }
+        b: { kind: chart, yRange: [60, 90], boxes: [{ box: [60, 69], median: 63.5, whiskers: [60, 72], outliers: [] }] }
+        d: { kind: chart, yRange: [0, 10], boxes: [] }
+```
+
+```yaml case
+name: a box plot of the largest numbers is drawn, and one of numbers a rounding error apart
+doenetML: |
+    <chart name="a" type="box">1E308 1.5E308</chart>
+    <chart name="b" type="box">1 1.0000000000001 1.00000000000005</chart>
+expect:
+    renders:
+        a: { kind: chart, boxes: [{ median: 1.25e+308 }] }
+        b: { kind: chart, boxes: [{ median: 1, outliers: [] }] }
+expectedFailures:
+    js:
+        ref: "#1895"
+        reason: "quartiles closer than a rounding error come out wrong, so a value is drawn as an outlier"
+        fails:
+            - 'after the load: renders b: boxes[1].outliers is [1.0000000000001], expected []'
+    cells:
+        ref: "#1895"
+        reason: "quartiles closer than a rounding error come out wrong, so a value is drawn as an outlier"
+        fails:
+            - 'after the load: renders b: boxes[1].outliers is [1.0000000000001], expected []'
+```
+
+```yaml case
+name: a box plot with no values draws its axes alone
+doenetML: <chart name="c" type="box"/>
+expect: { renders: { c: { kind: chart, drawn: true, boxes: [] } } }
+```
+
+```yaml case
+name: a value of a box plot that isn't a number isn't counted, a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <chart name="c" type="box">1 2 3 4 5 6 <math>x</math></chart>
+expect:
+    renders: { c: { kind: chart, boxes: [{ box: [2.25, 4.75], median: 3.5 }] } }
+    diagnostics: [{ level: warning, marks: "<math>x</math>" }]
+expectedFailures:
+    js:
+        ref: "#5581"
+        reason: "the warning is at the chart"
+        fails:
+            - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: unexpected warning doenet-w0154 at "<chart name=\"c\" type=\"box\">1 2 3 4 5 6 <math>x</math></chart>"'
+    cells:
+        ref: "#5581"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>x</math>"'
+```
+
+```yaml case
+name: categories on a box plot do nothing, a warning at them
+principle: [chart.categories, DIAGNOSTICS-2.8]
+doenetML: |
+    <chart name="c" type="box" categories="North South"><series><label>A</label>1 2 3</series><series><label>B</label>4 5 6</series></chart>
+    <p name="p">[$c.categories]</p>
+expect:
+    renders: { c: { kind: chart, xNames: [A, B] } }
+    showsOf: [{ name: p, shows: "[]" }]
+    diagnostics: [{ level: warning, marks: 'categories="North South"' }]
+expectedFailures:
+    js:
+        ref: "#5581"
+        reason: "the warning is at the chart"
+        fails:
+            - 'after the load: no warning at "categories=\"North South\""'
+            - 'after the load: unexpected warning doenet-w0155 at "<chart name=\"c\" type=\"box\" categories=\"North South\"><series><label>A</label>1 2 3</series><series><label>B</label>4 5 6</series></chart>"'
+```
+
+### chart.series-summary: `$s.minimum`, `$s.quartile1`, `$s.median`, `$s.quartile3`, `$s.maximum` and `$s.outliers` summarize a series
+
+**Statement.** A `<series>` has as properties its five-number summary, `minimum`, `quartile1`,
+`median`, `quartile3` and `maximum`, the numbers `<summaryStatistics>` gives for the same values,
+and `outliers`, the values a box plot draws as points (chart.boxes), whatever the type of its
+chart. With no numbers to summarize, the five are blanks (VALUES-2.3) and `outliers` is empty.
+
+```yaml case
+name: a series' summary is the one summaryStatistics gives, on any chart
+doenetML: |
+    <chart type="box"><series name="s">1 2 3 4 5 6</series></chart>
+    <chart type="bar"><series name="b">1 2 3 4 5 6</series></chart>
+    <summaryStatistics name="ss" statisticsToDisplay="fiveNumberSummary">1 2 3 4 5 6</summaryStatistics>
+    <chart type="box"><series name="e"/></chart>
+    <p name="p">$s.minimum $s.quartile1 $s.median $s.quartile3 $s.maximum</p>
+    <p name="q">$ss.minimum $ss.quartile1 $ss.median $ss.quartile3 $ss.maximum</p>
+    <p name="r">$b.median|$e.minimum $e.median $e.maximum</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1 2.25 3.5 4.75 6" }
+        - { name: q, shows: "1 2.25 3.5 4.75 6" }
+        - { name: r, shows: "3.5|＿ ＿ ＿" }
+expectedFailures:
+    cells:
+        ref: "#5617"
+        reason: "the summary of no numbers is NaN"
+        fails:
+            - 'after the load: r shows'
+```
+
+```yaml case
+name: a series' outliers are the values a box plot draws as points
+principle: chart.boxes
+doenetML: |
+    <chart type="box"><series name="s">44 55 58 60 62 65 66 70 72 96</series><series name="u">1 2 3 4 5 6</series></chart>
+    <p name="p">$s.outliers|$s.outliers[1]|[$u.outliers]</p>
+expect: { showsOf: [{ name: p, shows: "96|96|[]" }] }
+expectedFailures:
+    cells:
+        ref: "#5617"
+        reason: "a series has no outliers"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0106 at "$s.outliers"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.outliers[1]"'
+            - 'after the load: unexpected error doenet-e0106 at "$u.outliers"'
+```
+
+### chart.bins: a histogram draws a bar for each bin, as tall as the number of values in it
+
+**Statement.** A `histogram` divides the range of its values into bins, and draws a bar over each,
+standing on 0 and as tall as the number of values in it, with no gap between a bar and the next. A
+bin with no values has a bar of no height. `bins` says what the bins are: two numbers or more are
+the points it cuts the range at, none smaller than the one before it; one is how many bins of the same width to
+cut the range of the values into, a whole number from 1 to 1000; with no `bins`, the chart picks
+round numbers to cut it at, so that every value is in a bin. A value on a cut point is in the bin
+that starts there, and with `closed="right"` in the one that ends there; the first and the last cut
+point are in the first and the last bin either way.
+
+The vertical axis starts at 0 and counts in whole numbers. The horizontal one runs from the first
+cut point to the last, unless `xMin` or `xMax` is written, and is numbered at cut points when the
+bins are all as wide, every one of them or, with many, every second, third, and so on; else at a
+round step (chart.axes).
+
+`$c.binEdges` is the list of the cut points and `$c.binCounts` that of the counts, both empty in a
+chart of another type.
+
+A histogram draws its first series: each other is a warning at it. A value that isn't a number isn't
+counted, a warning at it, or at the tag it is in for text (DIAGNOSTICS-2.1). `bins` that can't be used (a number of
+bins that isn't a whole number from 1 to 1000, cut points that decrease or that aren't numbers) is
+an error at it, read as not written (DIAGNOSTICS-2.8). `categories` and `barWidth` do nothing, a
+warning at each, and `$c.categories` is empty.
+
+```yaml case
+name: with no bins written, the bars stand side by side over round numbers, each as tall as its count
+doenetML: |
+    <chart name="c" type="histogram">2 3 3 4 4 4 5 5 6 9</chart>
+    <chart name="d" type="histogram">7 7 7</chart>
+expect:
+    renders:
+        c:
+            kind: chart
+            xRange: [2, 10]
+            yRange: [0, 6]
+            xNumbers: [2, 4, 6, 8, 10]
+            yNumbers: [0, 2, 4, 6]
+            xNames: null
+            bars: [{ x: [2, 4], y: [0, 3] }, { x: [4, 6], y: [0, 5] }, { x: [6, 8], y: [0, 1] }, { x: [8, 10], y: [0, 1] }]
+            legend: null
+            spoken: ["2 to 4, count 3", "4 to 6, count 5", "6 to 8, count 1", "8 to 10, count 1"]
+        d: { kind: chart, xRange: [6, 8], bars: [{ x: [6, 8], y: [0, 3] }] }
+```
+
+```yaml case
+name: one number for bins is how many there are, of the same width, over the range of the values
+doenetML: |
+    <chart name="a" type="histogram" bins="4">1 2 3 4 5 6 7 8 9 10</chart>
+    <chart name="b" type="histogram" bins="4">7 7 7</chart>
+    <chart name="d" type="histogram" bins="5">-2.8461937482716 -1.5 -0.9 0 0.4 1.2 1.9 2.7</chart>
+expect:
+    renders:
+        a:
+            kind: chart
+            xNumbers: [1, 3.25, 5.5, 7.75, 10]
+            bars: [{ x: [1, 3.25], y: [0, 3] }, { x: [3.25, 5.5], y: [0, 2] }, { x: [5.5, 7.75], y: [0, 2] }, { x: [7.75, 10], y: [0, 3] }]
+        b: { kind: chart, bars: [{ y: [0, 0] }, { y: [0, 0] }, { x: [7, 7.5], y: [0, 3] }, { y: [0, 0] }] }
+        d:
+            kind: chart
+            xRange: [-2.8461937482716, 2.7]
+            bars: [{ y: [0, 1] }, { y: [0, 2] }, { y: [0, 2] }, { y: [0, 1] }, { y: [0, 2] }]
+```
+
+```yaml case
+name: several numbers for bins are the cut points, and a bin with no values has a bar of no height
+doenetML: |
+    <chart name="a" type="histogram" bins="0 5 10 20">1 2 3 11 12</chart>
+    <chart name="b" type="histogram" bins="0 5 10"/>
+    <chart name="e" type="histogram"/>
+    <chart name="f" type="histogram" bins="5 5">5 5</chart>
+expect:
+    renders:
+        a:
+            kind: chart
+            xRange: [0, 20]
+            xNumbers: [0, 5, 10, 15, 20]
+            yRange: [0, 4]
+            bars: [{ x: [0, 5], y: [0, 3] }, { x: [5, 10], y: [0, 0] }, { x: [10, 20], y: [0, 2] }]
+        b: { kind: chart, bars: [{ x: [0, 5], y: [0, 0] }, { x: [5, 10], y: [0, 0] }] }
+        e: { kind: chart, drawn: true, bars: [] }
+        f: { kind: chart, xRange: [4, 6], bars: [{ x: [5, 5], y: [0, 2] }] }
+```
+
+```yaml case
+name: a value on a cut point is in the bin that starts there, or with closed right the one that ends there
+doenetML: |
+    <chart name="l" type="histogram" bins="0 5 10">0 5 10</chart>
+    <chart name="r" type="histogram" bins="0 5 10" closed="right">0 5 10</chart>
+expect:
+    renders:
+        l: { kind: chart, bars: [{ y: [0, 1] }, { y: [0, 2] }] }
+        r: { kind: chart, bars: [{ y: [0, 2] }, { y: [0, 1] }] }
+```
+
+```yaml case
+name: every value is in a bin, however close the values are
+doenetML: |
+    <chart name="a" type="histogram">111365559.74588975 111365559.70256011 111365559.78202449 111365559.80143051 111365559.6999208</chart>
+    <chart name="b" type="histogram"><number>1</number><number>1.0000000000000002</number></chart>
+    <chart name="d" type="histogram" bins="-1e308 1e308">0 1 2</chart>
+expect:
+    renders:
+        a: { kind: chart, bars: [{ y: [0, 3] }, { y: [0, 1] }, { y: [0, 1] }] }
+        b: { kind: chart, bars: [{ y: [0, 2] }] }
+        d: { kind: chart, bars: [{ y: [0, 3] }] }
+```
+
+```yaml case
+name: the horizontal axis is numbered at cut points, every few of them when there are many, or at a round step
+principle: chart.axes
+doenetML: |
+    <chart name="a" type="histogram" bins="0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20">1 2 3</chart>
+    <chart name="b" type="histogram" xMin="-5" xMax="14" yMax="9">2 3 3 4 4 4 5 5 6 9</chart>
+    <chart name="d" type="histogram" xMin="-100" xMax="100">2 3 3 4 4 4 5 5 6 9</chart>
+    <chart name="e" type="histogram" bins="6">1013.21 1013.26 1013.29 1013.15 1013.33 1013.16 1013.29 1013.16 1013.17 1013.34 1013.32</chart>
+    <setup><list type="number" name="cuts"><sequence from="0" to="2" step="1/3"/></list></setup>
+    <chart name="f" type="histogram" bins="$cuts">0.1 0.4 0.5 0.8 1.1 1.2 1.5 1.9</chart>
+    <chart name="g" type="histogram" bins="1000000000 1000000001 1000000002.001">1000000000.5 1000000001.5</chart>
+    <chart name="h" type="histogram" bins="1000000000 1000000001 1000000002">1000000000.5 1000000001.5</chart>
+    <chart name="i" type="histogram" bins="5">1.234567890123456 3 5 7 9.876543210987654</chart>
+expect:
+    renders:
+        a: { kind: chart, xNumbers: [0, 4, 8, 12, 16, 20] }
+        b: { kind: chart, xRange: [-5, 14], yRange: [0, 9], xNumbers: [-4, -2, 0, 2, 4, 6, 8, 10, 12, 14] }
+        d: { kind: chart, xRange: [-100, 100], xNumbers: [-100, -50, 0, 50, 100] }
+        e: { kind: chart, xRange: [1013.15, 1013.34], xNumbers: [1013.15, 1013.18166667, 1013.21333333, 1013.245, 1013.27666667, 1013.30833333, 1013.34] }
+        f: { kind: chart, xNumbers: [0, 0.333333333333, 0.666666666667, 1, 1.33333333333, 1.66666666667, 2] }
+        g: { kind: chart, xNumbers: [1000000000, 1000000000.5, 1000000001, 1000000001.5, 1000000002] }
+        h: { kind: chart, xNumbers: [1000000000, 1000000001, 1000000002] }
+        i: { kind: chart, xRange: [1.234567890123456, 9.876543210987654], xNumbers: [1.23456789012, 2.96296295430, 4.69135801847, 6.41975308264, 8.14814814681, 9.87654321099] }
+```
+
+```yaml case
+name: binEdges and binCounts are the cut points and the counts, as binCounts counts them, empty for another type
+doenetML: |
+    <chart name="c" type="histogram">2 3 3 4 4 4 5 5 6 9</chart>
+    <chart name="d" type="histogram" bins="0 4 8 12">2 3 3 4 4 4 5 5 6 9</chart>
+    <chart name="b" type="bar">4 9</chart>
+    <p name="p">$c.binEdges|$c.binCounts|$c.binEdges[2]|<max>$c.binCounts</max></p>
+    <p name="q">$d.binCounts|<binCounts bins="0 4 8 12">2 3 3 4 4 4 5 5 6 9</binCounts></p>
+    <p name="r">[$b.binEdges][$b.binCounts]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "2, 4, 6, 8, 10|3, 5, 1, 1|4|5" }
+        - { name: q, shows: "3, 6, 1|3, 6, 1" }
+        - { name: r, shows: "[][]" }
+expectedFailures:
+    cells:
+        ref: "#5617"
+        reason: "a chart has no binEdges or binCounts"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+            - 'after the load: unexpected error doenet-e0106 at "$c.binEdges"'
+            - 'after the load: unexpected error doenet-e0106 at "$c.binCounts"'
+            - 'after the load: unexpected error doenet-e0106 at "$c.binEdges[2]"'
+            - 'after the load: unexpected error doenet-e0106 at "$c.binCounts"'
+            - 'after the load: unexpected error doenet-e0106 at "$d.binCounts"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.binEdges"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.binCounts"'
+```
+
+```yaml case
+name: the bins follow the values and a bins a reader changes
+doenetML: |
+    <mathInput name="last" prefill="9"/><mathInput name="n" prefill="4"/>
+    <chart name="a" type="histogram">2 3 3 4 4 4 5 5 6 $last</chart>
+    <chart name="b" type="histogram" bins="$n">1 2 3 4 5 6 7 8 9 10</chart>
+expect:
+    renders:
+        a: { kind: chart, bars: [{ x: [2, 4] }, { x: [4, 6] }, { x: [6, 8] }, { x: [8, 10] }] }
+        b: { kind: chart, bars: [{ y: [0, 3] }, { y: [0, 2] }, { y: [0, 2] }, { y: [0, 3] }] }
+    diagnostics: [{ level: info, marks: "$last" }, { level: info, marks: 'bins="$n"' }]
+steps:
+    - do: typeMath
+      name: last
+      value: "29"
+      expect: { renders: { a: { kind: chart, bars: [{ x: [0, 10], y: [0, 9] }, { x: [10, 20], y: [0, 0] }, { x: [20, 30], y: [0, 1] }] } } }
+    - do: typeMath
+      name: n
+      value: "5"
+      expect: { renders: { b: { kind: chart, bars: [{ x: [1, 2.8], y: [0, 2] }, { y: [0, 2] }, { y: [0, 2] }, { y: [0, 2] }, { x: [8.2, 10], y: [0, 2] }] } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$last"'
+            - 'after the load: no info at "bins=\"$n\""'
+            - 'after step 1 (typeMath): no info at "$last"'
+            - 'after step 1 (typeMath): no info at "bins=\"$n\""'
+            - 'after step 2 (typeMath): no info at "$last"'
+            - 'after step 2 (typeMath): no info at "bins=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$last"'
+            - 'after the load: no info at "bins=\"$n\""'
+            - 'after step 1 (typeMath): no info at "$last"'
+            - 'after step 1 (typeMath): no info at "bins=\"$n\""'
+            - 'after step 2 (typeMath): no info at "$last"'
+            - 'after step 2 (typeMath): no info at "bins=\"$n\""'
+```
+
+```yaml case
+name: a histogram's values are printed above its bars, its legend names its series, and a screen reader says each bin and its count
+principle: [chart.printed-values, chart.legend, chart.spoken]
+doenetML: |
+    <chart name="c" type="histogram" bins="0 5 10" displayValues><series><label>heights</label>1 2 3 4 5 6</series></chart>
+expect:
+    renders:
+        c:
+            kind: chart
+            printed: [{ text: "4", at: [2.5, 4], side: top }, { text: "2", at: [7.5, 2], side: top }]
+            legend: { entries: [{ swatch: rectangle, label: heights, color: "#1F5DFF" }] }
+            spoken: ["0 to 5, count 4", "5 to 10, count 2"]
+```
+
+```yaml case
+name: a histogram draws its first series, and counts no value that isn't a number, with a warning at each
+principle: [chart.series, DIAGNOSTICS-2.1]
+doenetML: |
+    <chart name="a" type="histogram" bins="0 5 10"><series>1 2 3</series><series>6 7 8 9</series></chart>
+    <chart name="b" type="histogram" bins="0 5 10">1 2 <math>x</math></chart>
+expect:
+    renders:
+        a: { kind: chart, bars: [{ y: [0, 3] }, { y: [0, 0] }] }
+        b: { kind: chart, bars: [{ y: [0, 2] }, { y: [0, 0] }] }
+    diagnostics: [{ level: warning, marks: "<series>6 7 8 9</series>" }, { level: warning, marks: "<math>x</math>" }]
+expectedFailures:
+    js:
+        ref: "#5581"
+        reason: "the warnings are at the chart"
+        fails:
+            - 'after the load: no warning at "<series>6 7 8 9</series>"'
+            - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: unexpected warning doenet-w0157 at "<chart name=\"a\" type=\"histogram\" bins=\"0 5 10\"><series>1 2 3</series><series>6 7 8 9</series></chart>"'
+            - 'after the load: unexpected warning doenet-w0156 at "<chart name=\"b\" type=\"histogram\" bins=\"0 5 10\">1 2 <math>x</math></chart>"'
+    cells:
+        ref: "#5581"
+        reason: "one warning, at the chart, and none for the value"
+        fails:
+            - 'after the load: no warning at "<series>6 7 8 9</series>"'
+            - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: unexpected warning doenet-w0157 at "<chart name=\"a\" type=\"histogram\" bins=\"0 5 10\"><series>1 2 3</series><series>6 7 8 9</series></chart>"'
+```
+
+```yaml case
+name: bins that can't be used is an error at it, and the chart picks its own
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <chart name="a" type="histogram" bins="2.5">2 3 3 4 4 4 5 5 6 9</chart>
+    <chart name="b" type="histogram" bins="0">2 3 3 4 4 4 5 5 6 9</chart>
+    <chart name="d" type="histogram" bins="0 10 5">2 3 3 4 4 4 5 5 6 9</chart>
+    <chart name="e" type="histogram" bins="0 5 Infinity">2 3 3 4 4 4 5 5 6 9</chart>
+expect:
+    renders:
+        a: { kind: chart, xNumbers: [2, 4, 6, 8, 10] }
+        b: { kind: chart, xNumbers: [2, 4, 6, 8, 10] }
+        d: { kind: chart, xNumbers: [2, 4, 6, 8, 10] }
+        e: { kind: chart, xNumbers: [2, 4, 6, 8, 10] }
+    diagnostics:
+        - { level: error, marks: 'bins="2.5"' }
+        - { level: error, marks: 'bins="0"' }
+        - { level: error, marks: 'bins="0 10 5"' }
+        - { level: error, marks: 'bins="0 5 Infinity"' }
+expectedFailures:
+    js:
+        ref: "#5582"
+        reason: "a warning at the chart"
+        fails:
+            - 'after the load: no error at "bins=\"2.5\""'
+            - 'after the load: no error at "bins=\"0\""'
+            - 'after the load: no error at "bins=\"0 10 5\""'
+            - 'after the load: no error at "bins=\"0 5 Infinity\""'
+            - 'after the load: unexpected warning doenet-w0158 at "<chart name=\"a\" type=\"histogram\" bins=\"2.5\">2 3 3 4 4 4 5 5 6 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0158 at "<chart name=\"b\" type=\"histogram\" bins=\"0\">2 3 3 4 4 4 5 5 6 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0159 at "<chart name=\"d\" type=\"histogram\" bins=\"0 10 5\">2 3 3 4 4 4 5 5 6 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0159 at "<chart name=\"e\" type=\"histogram\" bins=\"0 5 Infinity\">2 3 3 4 4 4 5 5 6 9</chart>"'
+    cells:
+        ref: "#5582"
+        reason: "a warning, not an error"
+        fails:
+            - 'after the load: no error at "bins=\"2.5\""'
+            - 'after the load: no error at "bins=\"0\""'
+            - 'after the load: no error at "bins=\"0 10 5\""'
+            - 'after the load: no error at "bins=\"0 5 Infinity\""'
+            - 'after the load: unexpected warning doenet-w0158 at "bins=\"2.5\""'
+            - 'after the load: unexpected warning doenet-w0158 at "bins=\"0\""'
+            - 'after the load: unexpected warning doenet-w0159 at "bins=\"0 10 5\""'
+            - 'after the load: unexpected warning doenet-w0159 at "bins=\"0 5 Infinity\""'
+```
+
+```yaml case
+name: categories and barWidth on a histogram do nothing, a warning at each
+principle: [chart.categories, DIAGNOSTICS-2.8]
+doenetML: |
+    <chart name="c" type="histogram" categories="North South" barWidth="0.5">1 2 3</chart><p name="p">[$c.categories]</p>
+expect:
+    renders: { c: { kind: chart, bars: [{ x: [1, 2] }, { x: [2, 3] }] } }
+    showsOf: [{ name: p, shows: "[]" }]
+    diagnostics: [{ level: warning, marks: 'categories="North South"' }, { level: warning, marks: 'barWidth="0.5"' }]
+expectedFailures:
+    js:
+        ref: "#5581"
+        reason: "the warnings are at the chart"
+        fails:
+            - 'after the load: no warning at "categories=\"North South\""'
+            - 'after the load: no warning at "barWidth=\"0.5\""'
+            - 'after the load: unexpected warning doenet-w0160 at "<chart name=\"c\" type=\"histogram\" categories=\"North South\" barWidth=\"0.5\">1 2 3</chart>"'
+            - 'after the load: unexpected warning doenet-w0161 at "<chart name=\"c\" type=\"histogram\" categories=\"North South\" barWidth=\"0.5\">1 2 3</chart>"'
+```
+
 ### chart.printed-values: `displayValues` prints each value beside what is drawn for it
 
 **Statement.** With `displayValues`, each value is printed beside its mark (one of a bar that lies
@@ -1164,7 +1713,8 @@ and point over a position by the position's name and its value (`North: 41`), an
 `x` by its two numbers (`1, 4`); a bar that lies past a bound aside (open items). A chart of several series has them as a level of its own, each by
 its label, or by its place, as `series 2`, when it has none or one with no text in it
 (DIAGNOSTICS-1.3), with its marks in it. A line chart that draws no points has one stop for each
-line, its series' label or place.
+line, its series' label or place. A box is said by its label and its five-number summary, and an
+outlier by its label and its value; a histogram's bar by its bin and its count.
 
 ```yaml case
 name: each mark is said by its name and its value, or by its two numbers
@@ -1179,6 +1729,24 @@ expect:
         p: { kind: chart, spoken: ["1: 3", "2: 5"] }
         s: { kind: chart, spoken: ["1, 4", "2, 9"] }
         l: { kind: chart, spoken: ["A: 4", "B: 9"] }
+```
+
+```yaml case
+name: a box is said by its five-number summary, and each outlier by its value
+principle: chart.boxes
+doenetML: |
+    <chart name="a" type="box"><series><label>A</label>44 55 58 60 62 65 66 70 72 96</series></chart>
+    <chart name="b" type="box"><series><label>morning</label>1 2 3 4 5 6</series><series>7</series></chart>
+expect:
+    renders:
+        a:
+            kind: chart
+            spoken: ["A: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96", "A: outlier 96"]
+        b:
+            kind: chart
+            spoken:
+                - { series: morning, marks: ["morning: minimum 1, first quartile 2.25, median 3.5, third quartile 4.75, maximum 6"] }
+                - { series: series 2, marks: ["2: minimum 7, first quartile 7, median 7, third quartile 7, maximum 7"] }
 ```
 
 ```yaml case
@@ -1860,6 +2428,8 @@ expectedFailures:
   both.
 - **More `categories` than positions**: the names past the last position name nothing on both cores;
   whether they are a warning is open (#5585).
+- **A value outside a histogram's cut points**: it is in no bar, and what to say about it is open
+  (#5585). The JavaScript core has an info at the chart, and the cells core nothing.
 - **A pie's shares**: whether a slice prints or says its percentage is #1892.
 - **A label's math in what a screen reader says**: it is said as its LaTeX (#1899).
 - **Whether a drawing fits its picture**: the room left for the numbers, the names, the title and a

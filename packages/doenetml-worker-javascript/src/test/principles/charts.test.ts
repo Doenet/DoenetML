@@ -85,6 +85,14 @@ describe("what a diagram draws", () => {
                 `<axes decorations="no" vlabels="(0,0.1,0.3)" hlabels="(2,2,6)"><xlabel alignment="nw">x &amp; <m>y^2</m></xlabel></axes><tick-mark axis="horizontal" location="1">A</tick-mark><tick-mark axis="horizontal" location="2">B</tick-mark>`,
             ),
         );
+        // A rounded step still ends at the last number.
+        expect(
+            describeDiagram(
+                diagram(
+                    `<axes decorations="no" vlabels="(1,0.333333333333,2)" />`,
+                ),
+            ).yNumbers,
+        ).toEqual([1, 1.33333333333, 1.66666666667, 2]);
         expect(d).toMatchObject({
             xRange: [0, 3],
             yRange: [0, 10],
@@ -159,6 +167,44 @@ describe("what a diagram draws", () => {
         expect(() =>
             describeDiagram(diagram(slices, "", "(-1,-1,1,1)")),
         ).toThrow(/isn't round/);
+    });
+
+    it("has a box plot's boxes, with their medians, whiskers and outliers, cut off at the edges", () => {
+        const line = (p1: string, p2: string) =>
+            `<line p1="${p1}" p2="${p2}" cliptobbox="yes" stroke="red" />`;
+        const box =
+            bar("(0.75,2)", "(0.5,3)") +
+            line("(0.75,4)", "(1.25,4)") +
+            line("(1,2)", "(1,1)") +
+            line("(0.875,1)", "(1.125,1)") +
+            `<point at="o" p="(1,9)" fill="red" />`;
+        const boxes = (bbox: string) =>
+            describeDiagram(diagram(AXES + box, "", bbox)).boxes;
+        const all = {
+            over: 1,
+            box: [2, 5],
+            median: 4,
+            whiskers: [1, 5],
+            outliers: [9],
+            color: "#AAA",
+        };
+        expect(boxes("(0,0,2,10)")).toEqual([all]);
+        expect(boxes("(0,4.5,2,10)")).toEqual([
+            { ...all, box: [4.5, 5], median: null, whiskers: [4.5, 5] },
+        ]);
+        expect(boxes("(0,6,2,10)")).toEqual([
+            { ...all, box: null, median: null, whiskers: null },
+        ]);
+        const d = describeDiagram(diagram(AXES + box, "", "(0,0,2,10)"));
+        expect(d.bars).toEqual([]);
+        expect(d.points).toEqual([]);
+        expect(() =>
+            describeDiagram(
+                diagram(
+                    AXES + box.replace(/cliptobbox="yes" stroke/, "stroke"),
+                ),
+            ),
+        ).toThrow(/cut off/);
     });
 
     it("tells its title from what is printed beside a mark", () => {
@@ -271,6 +317,7 @@ describe("a chart", () => {
             points: [],
             lines: [],
             slices: [],
+            boxes: [],
             printed: [],
             legend: {
                 position: "outsideright",
@@ -432,6 +479,7 @@ describe("a check of a chart", () => {
                 bars: [{ x: [0, 1], color: "red" }],
                 lines: [{ through: [[0, 1]] }],
                 slices: [{ from: 0, to: 90 }],
+                boxes: [{ over: 1, box: null, median: 4, outliers: [9] }],
                 printed: [{ text: "4", at: [1, 4], side: "top" }],
                 legend: { position: "upperleft", entries: [{ label: "a" }] },
                 spoken: ["A: 1", { series: "s", marks: ["A: 1"] }],
@@ -445,6 +493,8 @@ describe("a check of a chart", () => {
             [{ bars: [{ x: 1 }] }, /bars\[1\]\.x/],
             [{ printed: [{ text: 4 }] }, /printed\[1\]\.text/],
             [{ lines: [{ through: [1, 2] }] }, /lines\[1\]\.through/],
+            [{ boxes: [{ over: [1, 2] }] }, /boxes\[1\]\.over/],
+            [{ boxes: [{ whiskers: 4 }] }, /boxes\[1\]\.whiskers/],
             [{ yRange: [1] }, /yRange is not two numbers/],
             [{ xNames: [1, 2] }, /xNames is not a list of texts/],
             [{ yNumbers: ["1"] }, /yNumbers is not a list of numbers/],

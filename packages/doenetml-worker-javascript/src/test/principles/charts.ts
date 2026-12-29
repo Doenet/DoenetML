@@ -34,6 +34,17 @@ export type ChartLine = { through: Pair[]; color?: string };
 /** A pie's slice, from one direction to another, in degrees clockwise from
  * the top. */
 export type ChartSlice = { from: number; to: number; color?: string };
+/** A box plot's box over the position `over`: what of the vertical axis its
+ * box covers, and its box and whiskers together (each `null` when all of it
+ * is past the axis' ends), the median, and the outliers drawn. */
+export type ChartBox = {
+    over: number;
+    box: Pair | null;
+    median: number | null;
+    whiskers: Pair | null;
+    outliers: number[];
+    color?: string;
+};
 /** A number, or a slice's name, written beside a mark. */
 export type ChartPrinted = { text: string; at: Pair; side: string };
 export type ChartLegend = {
@@ -70,6 +81,7 @@ export type ChartDescription = {
     points?: ChartPoint[];
     lines?: ChartLine[];
     slices?: ChartSlice[];
+    boxes?: ChartBox[];
     printed?: ChartPrinted[];
     legend?: ChartLegend | null;
     spoken?: ChartSpoken[];
@@ -93,6 +105,7 @@ const MARK_FIELDS: Record<string, string[]> = {
     points: ["at", "color"],
     lines: ["through", "color"],
     slices: ["from", "to", "color"],
+    boxes: ["over", "box", "median", "whiskers", "outliers", "color"],
     printed: ["text", "at", "side"],
 };
 const ENTRY_FIELDS = ["swatch", "label", "color"];
@@ -201,14 +214,20 @@ function numbersIn(value: string | undefined): number[] {
 const pairIn = (value: string | undefined) =>
     numbersIn(value).slice(0, 2) as Pair;
 
-/** The run of numbers an axis is numbered with, `(first,step,last)`. */
+/** The run of numbers an axis is numbered with, `(first,step,last)`:
+ * PreFigure spaces them evenly from the first to the last, so a step the
+ * converter has rounded still ends at the last. */
 function runOf(value: string | undefined): number[] | null {
     if (value === undefined) return null;
     const [first, step, last] = numbersIn(value);
-    const count = Math.floor((last - first) / step + 1e-9) + 1;
-    if (!(count <= 1000)) throw Error(`an axis with ${count} numbers`);
-    return Array.from({ length: Math.max(count, 0) }, (_, i) =>
-        Number((first + i * step).toPrecision(12)),
+    const steps = (last - first) / step;
+    const whole = Math.round(steps);
+    const ends = Math.abs(steps - whole) < 1e-3;
+    const count = ends ? whole : Math.floor(steps);
+    if (!(count < 1000)) throw Error(`an axis with ${count} numbers`);
+    const apart = ends && whole > 0 ? (last - first) / whole : step;
+    return Array.from({ length: Math.max(count + 1, 0) }, (_, i) =>
+        Number((first + i * apart).toPrecision(12)),
     );
 }
 
@@ -277,6 +296,10 @@ export function describeDiagram(
     const points: ChartPoint[] = [];
     const lines: ChartLine[] = [];
     const slices: ChartSlice[] = [];
+    // Only a box plot has straight lines: its medians and its whiskers.
+    const isBoxPlot = xml.includes("<line ");
+    const boxes: (ChartBox & { box: Pair; whiskers: Pair; width: number })[] =
+        [];
     const names: string[] = [];
     const marks = new Map<string, Tag>();
     let printed: ChartPrinted[] = [];
@@ -300,6 +323,19 @@ export function describeDiagram(
             if (attributes.cliptobbox !== "yes") {
                 throw Error("a bar isn't cut off at the edges of its chart");
             }
+            if (isBoxPlot) {
+                const box: Pair = [bottom, bottom + height];
+                boxes.push({
+                    over: Number((left + width / 2).toPrecision(12)),
+                    box,
+                    median: null,
+                    whiskers: [...box],
+                    outliers: [],
+                    color,
+                    width,
+                });
+                return;
+            }
             // One that lies past an edge isn't seen.
             if (!across || !up) return;
             bars.push({ x: across, y: up, color });
@@ -309,6 +345,24 @@ export function describeDiagram(
                     !within([at[0], at[0]], across) ||
                     !within([at[1], at[1]], up),
             );
+        } else if (name === "line") {
+            const [fromX, fromY] = pairIn(attributes.p1);
+            const [toX, toY] = pairIn(attributes.p2);
+            const box = boxes[boxes.length - 1];
+            if (attributes.cliptobbox !== "yes" || attributes.fill) {
+                throw Error("a line of a box is filled, or isn't cut off");
+            }
+            if (fromX === toX) {
+                box.whiskers = [
+                    Math.min(box.whiskers[0], toY),
+                    Math.max(box.whiskers[1], toY),
+                ];
+            } else if (Math.abs(toX - fromX - box.width) < 1e-9) {
+                box.median = fromY;
+            }
+            // Else it is the short line across a whisker's end.
+        } else if (name === "point" && isBoxPlot) {
+            boxes[boxes.length - 1].outliers.push(pairIn(attributes.p)[1]);
         } else if (name === "point") {
             // The converter leaves out one past an edge.
             if (attributes.cliptobbox === "yes") {
@@ -389,6 +443,18 @@ export function describeDiagram(
         points,
         lines,
         slices,
+        boxes: boxes
+            .map(({ width, ...box }) => ({
+                ...box,
+                box: within(box.box, y),
+                median:
+                    box.median !== null && within([box.median, box.median], y)
+                        ? box.median
+                        : null,
+                whiskers: within(box.whiskers, y),
+            }))
+            // One past the axis' ends isn't seen.
+            .filter((box) => box.whiskers || box.outliers.length > 0),
         printed,
         legend: legend ? legendOf(legend, xMin, marks) : null,
         spoken: spokenOf(diagram),
@@ -650,7 +716,16 @@ const isMapping = (v: unknown): v is Record<string, unknown> =>
 
 /** Whether `value` is the form a mark's field `field` is written in. */
 function isMarkValue(field: string, value: unknown): boolean {
-    if (field === "from" || field === "to") return isNumber(value);
+    if (field === "from" || field === "to" || field === "over") {
+        return isNumber(value);
+    }
+    if (field === "median") return value === null || isNumber(value);
+    if (field === "box" || field === "whiskers") {
+        return value === null || isPair(value);
+    }
+    if (field === "outliers") {
+        return Array.isArray(value) && value.every(isNumber);
+    }
     if (field === "through") return Array.isArray(value) && value.every(isPair);
     if (field === "x" || field === "y" || field === "at") return isPair(value);
     return isText(value);
