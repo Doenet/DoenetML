@@ -678,13 +678,33 @@ doenetML: |
     <math name="r">pi/2</math><angle name="ar" radians="$r"/><math name="d">90</math><angle name="ad" degrees="$d"/><angle name="t" through="(1,0) (0,0) (0,1)"/></setup>
     <mathInput name="i1">$a</mathInput><mathInput name="i2">$mm</mathInput><mathInput name="i3">$ar</mathInput><mathInput name="i4">$ad</mathInput><mathInput name="i5" bindValueTo="$t"/>
     <p name="p">$m $a.radians|$m2 $a2.radians|$r|$d|$t.degrees</p>
-expect: { showsOf: [{ name: p, shows: '\frac{\pi}{2} \frac{\pi}{2}|\frac{\pi}{3} \frac{\pi}{3}|\frac{\pi}{2}|90|90' }] }
+expect:
+    showsOf: [{ name: p, shows: '\frac{\pi}{2} \frac{\pi}{2}|\frac{\pi}{3} \frac{\pi}{3}|\frac{\pi}{2}|90|90' }]
+    diagnostics:
+        - { level: info, marks: 'radians="$r"' }
+        - { level: info, marks: 'degrees="$d"' }
+        - { level: warning, marks: '<mathInput name="i5" bindValueTo="$t"/>' }
 steps:
     - { do: typeMath, name: i1, value: "1", expect: {} }
     - { do: typeMath, name: i2, value: "2", expect: {} }
     - { do: typeMath, name: i3, value: "3", expect: {} }
     - { do: typeMath, name: i4, value: "\\pi", expect: {} }
     - { do: typeMath, name: i5, value: "1", expect: { showsOf: [{ name: p, shows: "1 1|2 2|3|180|90" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #3178"
+        reason: "no info at load where a reader could cause it, and no warning at an input that can never write"
+        fails:
+            - 'no info at "radians=\"$r\""'
+            - 'no info at "degrees=\"$d\""'
+            - 'no warning at "<mathInput name=\"i5\" bindValueTo=\"$t\"/>"'
+    cells:
+        ref: "#5180, #3178"
+        reason: "no info at load where a reader could cause it, and no warning at an input that can never write"
+        fails:
+            - 'no info at "radians=\"$r\""'
+            - 'no info at "degrees=\"$d\""'
+            - 'no warning at "<mathInput name=\"i5\" bindValueTo=\"$t\"/>"'
 ```
 
 ```yaml case

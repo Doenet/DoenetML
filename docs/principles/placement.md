@@ -667,6 +667,11 @@ expect:
         - { level: error, marks: '<module extend="$m" name="g" Item="c"/>', quotes: ["$m"], code: doenet-e0060 }
         - { level: error, marks: displayDigits="3", code: doenet-e0004 }
 expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "an undeclared attribute has no error box"
+        fails:
+            - 'after the load: sh shows'
     cells:
         ref: "#4991, #4730"
         reason: "the attribute in another letter case is undeclared, the undeclared one is no error, and the message has the name without its $"
@@ -676,11 +681,6 @@ expectedFailures:
             - 'after the load: no error at "<module extend=\"$m\" name=\"g\" Item=\"c\"/>"'
             - 'after the load: unexpected error doenet-e0060 at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
             - 'after the load: unexpected error doenet-e0004 at "Item=\"c\""'
-    js:
-        ref: "#2825"
-        reason: "an undeclared attribute has no error box"
-        fails:
-            - 'after the load: sh shows'
 ```
 
 ```yaml case
@@ -780,11 +780,6 @@ expect: { shows: after }
 
 - **That a `<group>`'s or a `<solution>`'s content is not created** until it is first shown,
   rather than created and withheld. What an author sees is PLACEMENT-1.2's and PLACEMENT-1.5's.
-- **A typed list tag reads a `<group>`'s components as its items:**
-  `<numberList><group><number>1</number><number>2</number></group> 5</numberList>` is `1, 2, 5`.
-  A `<list>` doesn't: there a group of several is one item (LISTS-2.5), and
-  `<list type="number">` with the same content is an error (LISTS-2.11). The typed list tags are being phased
-  out.
 - **How the JavaScript core builds these tags.** It splices what a tag produces into the tag's
   parent, and turns a `collect`, `sort`, `shuffle` or a repeat of single values into one list
   component when the result looks the same. The cells core does neither: it stamps what a repeat

@@ -159,7 +159,82 @@ placed and sized by what is written of these:
 
 A vertex or a center written as a reference to a point is that point (ATTRIBUTES-1.2). An empty `vertices`
 is a list of no points, with no diagnostic, and an empty `center` or measure is read as not written, with a
-warning at it (DIAGNOSTICS-2.8), as for a circle.
+warning at it (DIAGNOSTICS-2.8), as for a circle. A negative measure is a value it can't use, read as not
+written, as a circle's radius is (circle.definition): written, it is an error at the attribute; from a value
+nothing can change, a warning there; from one a reader can change, an info there at load, and it is read as
+not written while the value is negative (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
+
+```yaml case
+name: a negative measure is read as not written, with an error at it, or a warning at one from a fixed value
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><number name="r" fixed>-3</number></setup>
+    <graph>
+      <regularPolygon name="a" numSides="4" circumRadius="-2"/><regularPolygon name="b" numSides="4" radius="-2.5"/><regularPolygon name="c" numSides="4" inRadius="-4"/>
+      <regularPolygon name="d" numSides="4" apothem="-5"/><regularPolygon name="e" numSides="4" sideLength="-6"/><regularPolygon name="f" numSides="4" perimeter="-7"/>
+      <regularPolygon name="g" numSides="4" area="-8"/><regularPolygon name="h" numSides="4" circumRadius="$r"/>
+    </graph>
+expect:
+    renders:
+        a: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+        b: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+        c: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+        d: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+        e: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+        f: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+        g: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+        h: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+    diagnostics:
+        - { level: error, marks: 'circumRadius="-2"' }
+        - { level: error, marks: 'radius="-2.5"' }
+        - { level: error, marks: 'inRadius="-4"' }
+        - { level: error, marks: 'apothem="-5"' }
+        - { level: error, marks: 'sideLength="-6"' }
+        - { level: error, marks: 'perimeter="-7"' }
+        - { level: error, marks: 'area="-8"' }
+        - { level: warning, marks: 'circumRadius="$r"' }
+expectedFailures:
+    js:
+        ref: "#5485"
+        reason: "the polygon is turned half a turn, or not drawn for a negative area, with no diagnostic"
+        fails:
+            - "after the load: renders a: vertices"
+            - "after the load: renders b: vertices"
+            - "after the load: renders c: vertices"
+            - "after the load: renders d: vertices"
+            - "after the load: renders e: vertices"
+            - "after the load: renders f: vertices"
+            - "after the load: renders g: vertices"
+            - "after the load: renders h: vertices"
+            - 'after the load: no error at "circumRadius=\"-2\""'
+            - 'after the load: no error at "radius=\"-2.5\""'
+            - 'after the load: no error at "inRadius=\"-4\""'
+            - 'after the load: no error at "apothem=\"-5\""'
+            - 'after the load: no error at "sideLength=\"-6\""'
+            - 'after the load: no error at "perimeter=\"-7\""'
+            - 'after the load: no error at "area=\"-8\""'
+            - 'after the load: no warning at "circumRadius=\"$r\""'
+    cells:
+        ref: "#5485"
+        reason: "the polygon is turned half a turn, or not drawn for a negative area, with no diagnostic"
+        fails:
+            - "after the load: renders a: vertices"
+            - "after the load: renders b: vertices"
+            - "after the load: renders c: vertices"
+            - "after the load: renders d: vertices"
+            - "after the load: renders e: vertices"
+            - "after the load: renders f: vertices"
+            - "after the load: renders g: vertices"
+            - "after the load: renders h: vertices"
+            - 'after the load: no error at "circumRadius=\"-2\""'
+            - 'after the load: no error at "radius=\"-2.5\""'
+            - 'after the load: no error at "inRadius=\"-4\""'
+            - 'after the load: no error at "apothem=\"-5\""'
+            - 'after the load: no error at "sideLength=\"-6\""'
+            - 'after the load: no error at "perimeter=\"-7\""'
+            - 'after the load: no error at "area=\"-8\""'
+            - 'after the load: no warning at "circumRadius=\"$r\""'
+```
 
 ```yaml case
 name: a square of the same size given by each of its measures
@@ -346,7 +421,8 @@ expectedFailures:
 
 **Statement.** A vertex or a center is a point: one written as a number is an error at its attribute, as
 a polygon's vertex is (polygon.vertex-not-a-point). A vertex, a center or a measure that isn't numbers
-(`vertices="(a,b)"`) has no diagnostic. A regular polygon placed or sized by one isn't drawn, and a
+(`vertices="(a,b)"`) has no diagnostic; a vertex written with a blank coordinate (`(,1)`) has a warning
+at `vertices` (polygon.vertex-not-a-point). A regular polygon placed or sized by one isn't drawn, and a
 measure worked out from it is a blank (VALUES-1.2). Whether the center of one placed by symbols keeps
 their math, as a circle's does (circle.point-not-a-point), and whether a measure that doesn't come from
 the symbols is given, isn't stated. A regular polygon is drawn in a plane: a vertex or a center written
@@ -595,7 +671,53 @@ every other measure follows. A change to how many vertices it has, through `numV
 are written from, keeps what places and sizes it: a polygon written with a measure keeps that measure, one
 written with its first two vertices keeps them, and any other keeps its center and its first vertex. A
 change to its `center`, or a point that extends it, dragged, moves the whole polygon. Each is restored on
-a reload (SAVING-2.1). What a negative measure, written or entered, gives isn't stated.
+a reload (SAVING-2.1). A negative measure typed is refused, and the entry snaps back (INTERACTION-1.1).
+
+```yaml case
+name: a negative measure typed for the polygon is refused, and one typed for the value a measure is written from is read as not written
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="n" prefill="3"/>
+    <graph><regularPolygon name="a" numSides="4" circumRadius="$n"/><regularPolygon name="b" numSides="4" circumRadius="2"/></graph>
+    <mathInput name="cr" bindValueTo="$b.circumRadius"/><mathInput name="pe" bindValueTo="$b.perimeter"/><mathInput name="ar" bindValueTo="$b.area"/>
+    <p name="p">$a.circumRadius $b.circumRadius $b.area</p>
+expect:
+    showsOf: [{ name: p, shows: "3 2 8" }]
+    diagnostics: [{ level: info, marks: 'circumRadius="$n"' }]
+steps:
+    - { do: typeMath, name: n, value: "-5", expect: { showsOf: [{ name: p, shows: "1 2 8" }], renders: { a: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] } } } }
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "4 2 8" }] } }
+    - { do: typeMath, name: cr, value: "-4", expect: { showsOf: [{ name: p, shows: "4 2 8" }, { name: cr, shows: "[2]" }], renders: { b: { vertices: [[2, 0], [0, 2], [-2, 0], [0, -2]] } } } }
+    - { do: typeMath, name: pe, value: "-4", expect: { showsOf: [{ name: p, shows: "4 2 8" }] } }
+    - { do: typeMath, name: ar, value: "-4", expect: { showsOf: [{ name: p, shows: "4 2 8" }, { name: ar, shows: "[8]" }] } }
+expectedFailures:
+    js:
+        ref: "#5485, #3949"
+        reason: "a negative measure is its size, turned, and no info at load where a reader could cause it"
+        fails:
+            - 'no info at "circumRadius=\"$n\""'
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): renders a: vertices"
+            - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): cr shows"
+            - "after step 3 (typeMath): renders b: vertices"
+            - "after step 4 (typeMath): p shows"
+            - "after step 5 (typeMath): p shows"
+            - "after step 5 (typeMath): ar shows"
+    cells:
+        ref: "#5485, #5180"
+        reason: "a negative measure is its size, turned, and no info at load where a reader could cause it"
+        fails:
+            - 'no info at "circumRadius=\"$n\""'
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): renders a: vertices"
+            - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): cr shows"
+            - "after step 3 (typeMath): renders b: vertices"
+            - "after step 4 (typeMath): p shows"
+            - "after step 5 (typeMath): p shows"
+            - "after step 5 (typeMath): ar shows"
+```
 
 ```yaml case
 name: each measure typed scales the polygon about its center

@@ -6035,6 +6035,24 @@ steps:
 ```
 
 ```yaml case
+name: an entry that parses to the response submitted ends justSubmitted too, entered or not
+doenetML: |
+    <answer name="a"><mathInput name="mi"/><award>1</award></answer> <answer name="b"><textInput name="ti"/><award><text>hi</text></award></answer>
+    <p name="p">$a.justSubmitted $a.creditAchieved $b.justSubmitted $b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "false 0 false 0" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "false 0 false 0" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true 1 false 0" }] } }
+    - { do: editMath, name: mi, value: "(1)", expect: { showsOf: [{ name: p, shows: "false 1 false 0" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true 1 false 0" }] } }
+    - { do: typeMath, name: mi, value: "1.0", expect: { showsOf: [{ name: p, shows: "false 1 false 0" }] } }
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "false 1 false 0" }] } }
+    - { do: typeText, name: ti, value: "hi", expect: { showsOf: [{ name: p, shows: "false 1 false 0" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "false 1 true 1" }] } }
+    - { do: typeText, name: ti, value: "hi ", expect: { showsOf: [{ name: p, shows: "false 1 false 1" }] } }
+```
+
+```yaml case
 name: a response no award reads changing leaves justSubmitted true, unless it changes whether anything is entered
 doenetML: |
     <mathInput name="a"/> <mathInput name="b"/>

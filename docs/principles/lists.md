@@ -2046,6 +2046,12 @@ expect:
         - { level: error, marks: <math extend="$P7.xs"/>, quotes: [$P7.xs, <math>] }
         - { level: error, marks: <math extend="$P8.xs"/>, quotes: [$P8.xs, <math>] }
         - { level: error, marks: <math extend="$P9.xs"/>, quotes: [$P9.xs, <math>] }
+        - { level: warning, marks: 'xs="5"' }
+        - { level: warning, marks: 'xs="1 2 3"' }
+        - { level: warning, marks: 'xs="1 2"' }
+        - { level: warning, marks: 'xs="1 2"' }
+        - { level: warning, marks: 'xs="1 2"' }
+        - { level: warning, marks: 'xs="1 2"' }
 steps:
     - do: reload
       expect:
@@ -2053,8 +2059,8 @@ steps:
           diagnostics: *d8
 expectedFailures:
     js:
-        ref: "#4522, #4734"
-        reason: "a math made from a property of one value is that value, and one whose count the point coords decide at run time is no error"
+        ref: "#4522, #4734, #4071"
+        reason: "a math made from a property of one value is that value, and one whose count the point coords decide at run time is no error; no warning at an xs that coords overrides"
         fails:
             - 'after the load: q shows'
             - 'after the load: no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
@@ -2066,6 +2072,16 @@ expectedFailures:
             - 'after step 1 (reload): no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
+            - 'no warning at "xs=\"5\""'
+            - 'no warning at "xs=\"1 2 3\""'
+            - 'no warning at "xs=\"1 2\""'
+    cells:
+        ref: "#4071"
+        reason: "no warning at an xs that coords overrides"
+        fails:
+            - 'no warning at "xs=\"5\""'
+            - 'no warning at "xs=\"1 2 3\""'
+            - 'no warning at "xs=\"1 2\""'
 ```
 
 ```yaml case
@@ -9781,14 +9797,6 @@ expect:
         - { level: info, marks: '<list type="text" copy="$l">$rVector</list>', code: doenet-i0065 }
         - { level: info, marks: '<list type="text">$l $rVector</list>', code: doenet-i0065 }
 expectedFailures:
-    cells:
-        ref: "#4653"
-        reason: "an info at the list for an entry holding a comma is missing"
-        fails:
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
-            - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
     js:
         ref: "#3254, #4977"
         reason: "an angle written there is an error at the list, and a point or a vector is an empty entry with a warning"
@@ -9807,6 +9815,14 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<vector>(5,6)</vector>"'
             - 'after the load: unexpected warning doenet-w0107 at "$rVector"'
+    cells:
+        ref: "#4653"
+        reason: "an info at the list for an entry holding a comma is missing"
+        fails:
+            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
+            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
+            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
+            - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
 ```
 
 ```yaml case
@@ -13928,9 +13944,7 @@ steps:
   a `<group asList>` sorted, shuffled or indexed as a list to a `<list>`. Until then each acts as a
   `<list>` of its type, with these differences: it keeps `numComponents` (and `numPoints`,
   `numVectors`, `numValues`, `numIntervals`) beside `numItems`, names that go with the tags
-  (LISTS-2.3); it reads a `<group>`'s components as
-  its items, where a `<list>` takes a group of several as one item (PLACEMENT's Tier 3); a
-  `<tupleList>` checks that each piece is in brackets. A typed list's own entry brackets
+  (LISTS-2.3); a `<tupleList>` checks that each piece is in brackets. A typed list's own entry brackets
   (`excludeCombinations`, a tuple or interval list) take only `( [ {`. Their tests that pin these
   (`listcomponentvaluelists.test.ts`, `listcomponentpointlists.test.ts`) keep their values once
   rewritten with `<list>`.
