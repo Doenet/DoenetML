@@ -174,7 +174,9 @@ impl Document {
             // One behind a branch not picked may still change whether
             // anything is entered.
             read = now.to_vec();
-        } else if ty.prop_index("entered").is_none() || hand {
+        } else if ty.prop_index("entered").is_none() || hand || !self.has_award(c) {
+            // An answer with no award grades nothing either: any change
+            // to its response makes it not just submitted (#4824).
             read.fill(true);
         }
         walk(
@@ -309,6 +311,29 @@ impl Document {
             }
         }
         writes.extend(clears);
+    }
+
+    /// Whether answer `c` has an award, among its descendants short of
+    /// another answer.
+    fn has_award(&self, c: CompIdx) -> bool {
+        let kids = |k: CompIdx| {
+            self.children(k).filter_map(|ch| match ch {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            })
+        };
+        let mut todo: Vec<CompIdx> = kids(c).collect();
+        while let Some(k) = todo.pop() {
+            let ty = self.component_type(k);
+            if ty.def().submit.is_some() {
+                continue;
+            }
+            if ty.plays(crate::components::Role::Award) {
+                return true;
+            }
+            todo.extend(kids(k));
+        }
+        false
     }
 
     /// The awards of answer `c`, among its descendants short of another

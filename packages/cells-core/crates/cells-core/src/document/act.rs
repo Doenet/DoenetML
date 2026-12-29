@@ -179,6 +179,12 @@ impl ActionView<'_> {
         self.doc.cells[self.doc.comp_cells(comp)[prop].index()]
     }
 
+    /// The cell behind prop `prop` of component `comp`: one an extend
+    /// shares with its source.
+    pub(crate) fn cell_of(&self, comp: CompIdx, prop: usize) -> crate::CellIdx {
+        self.doc.comp_cells(comp)[prop]
+    }
+
     /// A request for `value` on prop `prop` of another component, `comp`,
     /// which must be one an action may write, as [`Self::request`]'s: a
     /// choice input that selects several writes its choices' flags.
