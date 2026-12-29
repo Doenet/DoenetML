@@ -93,3 +93,33 @@ fn a_coordinate_after_a_vertexs_coords_is_read() {
         "(5, 10)|4|7"
     );
 }
+
+/// An index past a shape's point's two coordinates, after the point or its
+/// `xs`, names nothing: an error where it is written (DIAGNOSTICS-2.7,
+/// #3075). One by name (`.z`) is not.
+#[test]
+fn an_index_past_a_shape_points_coordinates_is_an_error() {
+    let doc = load(
+        r#"<graph decorative><line name="l" through="(1,2) (3,4)"/><polygon name="pg" vertices="(1,2) (3,4) (5,6)"/></graph>
+        <p name="t">$l.points[1][3]|<number extend="$l.points[1].xs[3]"/>|<text extend="$l.points[1].xs[3].latex"/>|$pg.vertices[1][3]|$pg.vertices[2].xs[3]|$l.points[2][2]|$pg.vertices[3].xs[1]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("t").unwrap()),
+        "＿|＿|＿|＿|＿|4|5"
+    );
+    let errors: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-no-entry")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(errors.len(), 5, "{errors:?}");
+    // A shape written with a point of three has a third coordinate.
+    let doc = load(
+        r#"<graph decorative><polygon name="pg" vertices="(1,2,3) (3,4)"/></graph><p name="t">$pg.vertices[1][3]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("t").unwrap()), "3");
+    assert!(doc.diagnostics().iter().all(|d| d.code != "cells-no-entry"));
+}

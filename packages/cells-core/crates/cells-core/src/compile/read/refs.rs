@@ -1720,7 +1720,10 @@ impl<'a> SourceReader<'a> {
                     self.info_index_from_input(ar, t, r, m);
                 }
                 self.check_grid_address(ar, t, r, m);
-                if self.check_coord_index(ar, t, r, m) || self.check_point_index(ar, t, r, m) {
+                if self.check_coord_index(ar, t, r, m)
+                    || self.check_point_index(ar, t, r, m)
+                    || self.check_shape_point_coord(ar, t, r, m)
+                {
                     return Ok(self.nothing(ar, m));
                 }
                 let past_one = |ip: &IndexPlan| ip.constant_value().is_some_and(|k| k > 1);
@@ -13248,6 +13251,51 @@ impl SourceReader<'_> {
     /// (`$pg.vertices[4]` of a polygon of three written vertices, or
     /// `$l.points[3]` of a line's two) names nothing in any state: an
     /// error where it is written (DIAGNOSTICS-2.7, #3075).
+    /// A literal index past the two coordinates of a point of a shape's
+    /// points or vertices (`$l.points[1][3]`, `$pg.vertices[1].xs[3]`),
+    /// each two cells wide (ADR 0041), names nothing in any state: an
+    /// error where it is written (DIAGNOSTICS-2.7, #3075). Not a
+    /// coordinate by name (`.z`).
+    fn check_shape_point_coord(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) -> bool {
+        let plan = &ar.refs[p.index()];
+        let (Some(rp), [entry]) = (plan.prop, &plan.entries[..]) else {
+            return false;
+        };
+        // Its latex or its text after it (`.xs[3].latex`) too.
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        // One point of a table's points (`$l.points[1]`) or of the type's
+        // given list (`$pg.vertices[1]`), where its DoenetML writes every
+        // point of two coordinates: one may have three (`vertices="$F
+        // (1,2,3)"`).
+        let shape_point = match rp.sel {
+            PropSel::Parts {
+                len: 2,
+                list: false,
+                ..
+            } => rp
+                .of
+                .list()
+                .is_some_and(|l| matches!(l.points, crate::components::ListPoints::Table(_))),
+            PropSel::At(PropAt::Item(_)) => rp.of.list_width() == 2,
+            _ => false,
+        };
+        let rt = self.template_up(t, plan.hops);
+        let point = shape_point
+            && matches!(plan.steps.last(), Some(&Step::Elem(e))
+                if self.elem(rt, e).component_type == rp.of
+                    && self.written_given_dims(rt, e) == Some(2));
+        let written = self.dast.macro_written(m);
+        // An index after the point's, or after its `xs`.
+        let indexed = written.matches('[').count() > 1;
+        if point && indexed && entry.index.constant_value().is_some_and(|k| k > 2) {
+            ar.error_at(m, &Error::IndexPastEnd(written));
+            return true;
+        }
+        false
+    }
+
     fn check_point_index(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) -> bool {
         let plan = &ar.refs[p.index()];
         let Some(rp) = plan.prop else {
@@ -13299,6 +13347,61 @@ impl SourceReader<'_> {
     /// them, up to its type's most; `None` when the source doesn't fix it
     /// (a reference among them, an extend), or the type makes points of
     /// its own (a triangle's defaults, a rectangle's corners).
+    /// The coordinates every point written in the attribute that gives
+    /// shape `e` of template `t` its points has, each a literal tuple
+    /// (`vertices="(1,2) (3,4)"`): None where any is not, or they differ.
+    fn written_given_dims(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let el = self.elem(t, e);
+        let (d, node) = (self.dast, el.node);
+        if node == NodeId::NONE
+            || ["extend", "copy"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        // The attribute that gives the points, else, of a shape whose
+        // points are its table's (a line's), every attribute written: none
+        // a reference, which may be a point of three.
+        let given = el.component_type.given_from();
+        let attrs: Vec<_> = match given {
+            Some((attribute, _)) => vec![d.attr_peek(node, attribute.name())?],
+            None => d.attrs(node).collect(),
+        };
+        let mut text = String::new();
+        for a in attrs {
+            let nodes = d.attr_children(a);
+            if nodes.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+                return None;
+            }
+            let written: String = nodes.iter().map(|&c| d.str(c)).collect();
+            if written.contains('(') || given.is_some() {
+                text.push_str(&written);
+                text.push(' ');
+            }
+        }
+        let (mut depth, mut dims, mut entries) = (0i32, None, 1usize);
+        for c in text.chars() {
+            match c {
+                '(' => depth += 1,
+                ')' if depth == 1 => {
+                    depth = 0;
+                    if dims.is_some_and(|n| n != entries) {
+                        return None;
+                    }
+                    dims = Some(entries);
+                    entries = 1;
+                }
+                ')' => depth -= 1,
+                ',' if depth == 1 => entries += 1,
+                c if depth == 0 && !c.is_whitespace() => return None,
+                '$' | '[' | '{' => return None,
+                _ => {}
+            }
+        }
+        (depth == 0).then_some(dims).flatten()
+    }
+
     fn written_points(&self, t: TemplateId, e: ElemId) -> Option<usize> {
         let el = self.elem(t, e);
         let (d, node) = (self.dast, el.node);
