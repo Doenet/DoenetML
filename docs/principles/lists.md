@@ -13310,13 +13310,13 @@ expectedFailures:
 
 **Related.** LISTS-2.7, LISTS-1.4, INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2.
 
-**Status.** Known violations: #4657 (the JavaScript core: a list's usual default digits win over
-the digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
-cells core: a list's usual default digits win over what an entry's value brings, an extend written
-in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
-an item written in it), #4283
-(both cores: an extend's display settings override an entry's own), #4278 (the cells core: a hidden list shows
-through a reference in another list, and an extend of a list shows its hidden entry).
+**Status.** Known violations: #4657 (the JavaScript core: a list's usual default digits win over the
+digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display
+settings), #4658 (the cells core: a list's usual default digits win over what an entry's value
+brings, an extend written in a list keeps its source's settings over the list's, and a sort's or
+shuffle's settings win over an item written in it), #4283 (the JavaScript core: an extend's display
+settings override an entry's own), #4278 (the cells core: a hidden list shows through a reference in
+another list, and an extend of a list shows its hidden entry).
 
 **Cases.**
 

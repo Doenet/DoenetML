@@ -496,8 +496,7 @@ that names nothing is.
 **Related.** PROPERTIES-1.1, PROPERTIES-1.2, NAMES-1.3, LISTS-2.3, DIAGNOSTICS-2.7.
 
 **Status.** Known violations: #2852 (a step that names nothing is a warning, or an info after an
-index from an input), #2674 (nor is an index past a fixed end an error), #4417 (the cells core
-refuses a property after a property).
+index from an input), #2674 (nor is an index past a fixed end an error).
 
 **Cases.**
 

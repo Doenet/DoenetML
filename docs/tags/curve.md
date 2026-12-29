@@ -1155,7 +1155,7 @@ with `extrapolateBackward` before its first, as far as the edge of its graph. It
 point in the direction the curve has there: along a line where the curve doesn't bend there, or
 where its direction there is level or upright, else along a parabola that opens up or down, or to a
 side. `$c.extrapolateForwardMode` and `$c.extrapolateBackwardMode` say which: `line`,
-`parabolaVertical` or `parabolaHorizontal`, and nothing where neither attribute asks for it. A curve
+`parabolaVertical` or `parabolaHorizontal`, and each is nothing where its attribute isn't set. A curve
 has no direction at an end whose control vector is (0,0), as every point's is with
 `splineTension="0"`, so it isn't extended past that end, whether its last segment is straight or
 bends; its mode there is still `line`.

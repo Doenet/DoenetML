@@ -3589,8 +3589,9 @@ makes its content, through a copy or an index into what a case shows), #3075 (th
 on a `<list>`'s extend is no error), #2701 (the JavaScript core: rows written inside a
 `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its source's), #4132 (the
 JavaScript core: an extended solution or collapsible section shares its source's `open`), #4827 (the
-JavaScript core takes a slider's and a choice input's starting value written on an extend; neither
-core warns), #2825 (the JavaScript core: no error box in a case that isn't shown).
+JavaScript core takes a slider's and a choice input's starting value written on an extend, and gives
+no warning at one on any input), #2825 (the JavaScript core: no error box in a case that isn't
+shown).
 
 **Cases.**
 
@@ -5504,13 +5505,10 @@ TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
 **Status.** Known violations: #2727 (a wrapper of one input is typed at load as the input, not its
 value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
-judged), #4480 (the cells core refuses a point or a vector from a math input), #4511 (the cells core
-refuses a math from a function, and a math or a text from an `<m>`), #4520 (and refuses a number
-copied from a text), #4522 (the JavaScript core makes a number from a list of one entry), #4457 (the
-cells core refuses a tag made from a `<conditionalContent>` with no `<else>`), #4654 (the cells core
-refuses an atom or an ion in a `<math>`, and a `<math>` made from one), #5108 (the JavaScript core
-makes a polygon from a rectangle, a triangle or a regular polygon with no vertices, and a warning),
-#5109 (the cells core refuses a polygon made from a rectangle or a triangle), #2825 (the JavaScript
+judged), #4480 (the cells core refuses a point or a vector from a math input), #4522 (the JavaScript
+core makes a number from a list of one entry), #4457 (the cells core refuses a tag made from a
+`<conditionalContent>` with no `<else>`), #5108 (the JavaScript core makes a polygon from a
+rectangle, a triangle or a regular polygon with no vertices, and a warning), #2825 (the JavaScript
 core: no error box in a case that isn't shown), #5187 (both cores: a line in a text or a label is a
 blank with a warning, not its equation), #5252 (the JavaScript core: a module made from a math
 holding an error is no error).

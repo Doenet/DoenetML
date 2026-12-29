@@ -4529,8 +4529,7 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
-error), #4521 (the cells core ignores content in a copy of a property), #5232 (both cores: the
-warning for a misplaced tag is at what holds it, not at the tag).
+error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at the tag).
 
 **Cases.**
 

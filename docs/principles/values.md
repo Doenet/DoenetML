@@ -2521,12 +2521,13 @@ steps:
 
 ### VALUES-2.6: a point takes each coordinate from its attributes first, and is blank only when a coordinate it uses is
 
-**Rule.** A point takes each coordinate from `x`, `y` and `z` first, then from `coords` (or
-`xs`), then from its content, coordinate by coordinate. Content those override entirely isn't used,
-with a warning, or an info when a value decides it. Content whose size a value decides gives as
-many coordinates as its value has; a number never fills `y`. The point is a blank only when a
-coordinate it uses is one. A vector takes the same order, with `displacement` in place of `coords`;
-`x`, `y` or `z` written alone give it at least two coordinates, the rest `0`.
+**Rule.** A point takes each coordinate from `x`, `y` and `z` first, then from `coords` (or `xs`),
+then from its content, coordinate by coordinate. Content those override entirely isn't used, with a
+warning, or an info when a value decides it; nor is a `coords` or an `xs` that `x`, `y` and `z`
+override entirely, with the warning at it (point.attribute-order). Content whose size a value
+decides gives as many coordinates as its value has; a number never fills `y`. The point is a blank
+only when a coordinate it uses is one. A vector takes the same order, with `displacement` in place
+of `coords`; `x`, `y` or `z` written alone give it at least two coordinates, the rest `0`.
 
 **Examples.**
 | Written | Result |

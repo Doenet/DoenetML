@@ -6473,8 +6473,7 @@ only says how bare text becomes options.
 
 **Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
 
-**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank), #5047 (the cells core
-doesn't load a document with a repeat over a conditional whose `valueName` is read).
+**Status.** Known violation: #2674 (`$cc.numItems` is a warning and a blank).
 
 **Cases.**
 
@@ -7762,14 +7761,8 @@ few `seeds`. Names past the number of variants, and `seeds` that have no effect,
 
 **Related.** DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, CHOICES-2.10.
 
-**Status.** Known violations: #5055 (an empty `numVariants` is an error on the JavaScript core
-and silent on the cells core, not a warning), #5065 (one written with no value is silent on the
-cells core, not an error). On the cells core:
-#5051 (an unknown name gives no error; names that exclude every variant, or a `variantsToInclude` that
-names none, leave one variant, named as the first, with no error), #5053 (a `numVariants` that isn't a
-number gives no error), #5054 (what is written beside a reference is ignored with it) and #5067 (a
-`<variantControl>` made with `extend` or `copy` has its error at the attribute, and isn't wholly
-ignored). On both cores: #2825 (an attribute in error shows no error box).
+**Status.** Known violations: #5055 (the JavaScript core: an empty `numVariants` is an error, not a
+warning), #2825 (the JavaScript core: an attribute in error shows no error box).
 
 **Cases.**
 
@@ -8078,17 +8071,16 @@ variant shows (CHOICES-1.6).
 
 **Related.** CHOICES-1.6, CHOICES-2.9, CHOICES-2.11.
 
-**Status.** Known violations: #2653 (variants named without `numVariants` are 100, not as many as the
-names, counted or not, so options pinned to the names are an error; a select whose options depend on another
-selection claims more variants than it has), #3222 (the info's
-wording and link), #3888 (one info in a document, at its first such selection only; an info for
-`sort` and for a selection in error), #3932 (no info for a computed `numToSelect` on a
-`<selectRandomNumbers>` of a discrete `type`), #2942 (the cells core doesn't count a
-`<selectPrimeNumbers>`), #5049 (on the cells core, a selection of nothing makes variants repeat),
-#5060 (a selection in error makes variants repeat: most on the JavaScript core, some on the cells
-core), #5061 (on both cores, a `<selectRandomNumbers>` of nothing or in error does), #5064 (on
-both cores, the order of a `<parsons>` isn't counted), #5069 (on both cores, nor is that of a
-`<choiceInput>` with a label or a short description) and #5068 (on the cells core, nor are most others).
+**Status.** Known violations: #2653 (variants named without `numVariants` are 100, not as many as
+the names, counted or not, so options pinned to the names are an error; a select whose options
+depend on another selection claims more variants than it has), #3222 (the info's wording and link),
+#3888 (one info in a document, at its first such selection only; an info for `sort` and for a
+selection in error), #3932 (no info for a computed `numToSelect` on a `<selectRandomNumbers>` of a
+discrete `type`), #2942 (the cells core doesn't count a `<selectPrimeNumbers>`), #5060 (a selection
+in error makes variants repeat: most on the JavaScript core, some on the cells core), #5061 (on the
+JavaScript core, a `<selectRandomNumbers>` of nothing or in error does), #5064 (there too, the order
+of a `<parsons>` isn't counted) and #5069 (nor is that of a `<choiceInput>` with a label or a short
+description).
 
 **Cases.**
 

@@ -424,6 +424,27 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<group copy=\"$g\" rendered=\"false\"/>"'
 ```
 
+```yaml case
+name: a module that declares an attribute rendered has it, as any it declares, and a copy sets it
+principle: PLACEMENT-1.3
+doenetML: <module name="m"><moduleAttributes><boolean name="rendered">false</boolean></moduleAttributes><p>[$rendered]</p></module><module copy="$m" rendered="true"/>
+expect: { shows: "[false] [true]" }
+expectedFailures:
+    js:
+        ref: "#5406"
+        reason: "rendered is taken for an attribute every module has, so the one declared is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0075 at "<boolean name=\"rendered\">false</boolean>"'
+    cells:
+        ref: "#5406"
+        reason: "rendered is taken for an attribute every module has, so the one declared is refused, and the copy's is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0075 at "<boolean name=\"rendered\">false</boolean>"'
+            - 'after the load: unexpected error doenet-e0004 at "rendered=\"true\""'
+```
+
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend
 
 **Rule.** A `<module>` is a group whose `<moduleAttributes>` declare its parameters: each

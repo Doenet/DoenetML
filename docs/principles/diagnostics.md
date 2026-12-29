@@ -654,8 +654,7 @@ does when the tag still works.
 
 **Status.** Known violations: #2825. Of the examples, the answer shows no error box; so does an
 error in a hidden component or a case not shown. #5073 (the JavaScript core shows the text inside an
-unknown tag after its box), #5081, #5088 (the cells core: errors with no box, and boxes drawn inside
-a list, a feedback or a cell).
+unknown tag after its box).
 
 **Cases.**
 
@@ -3290,14 +3289,14 @@ anything more.
 **Related.** DIAGNOSTICS-2.3, DIAGNOSTICS-2.5, NAMES-1.7.
 
 **Status.** Known violations: #3886 (the JavaScript core marks an error in a reference written in
-`extend="$cc.x"` at the tag, not at the reference), #3903 (a select with no options is no error at
-the select; both cores report at the references into it instead, bare and through groups holding
-it), #4671 (the cells core reports a name a branch declares as a `<collect>` with no `componentType`
-again at the reference, and shows that error's box there, not a blank), #3872 (the JavaScript core:
-that collect is a warning, and a reference to it shows nothing), #5138 (the cells core: an index
-after a select in error is a second error), #5354 (the cells core: no warning at a function's
-`variables` that is a reference to a text that isn't a symbol). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
-blank does to it).
+`extend="$cc.x"` at the tag, not at the reference), #3903 (the JavaScript core: a select with no
+options is no error at the select; the references into it are reported instead, bare and through
+groups holding it), #4671 (the cells core reports a name a branch declares as a `<collect>` with no
+`componentType` again at the reference, and shows that error's box there, not a blank), #3872 (the
+JavaScript core: that collect is a warning, and a reference to it shows nothing), #5138 (the cells
+core: an index after a select in error is a second error), #5354 (the cells core: no warning at a
+function's `variables` that is a reference to a text that isn't a symbol). Open: #2857 (whether a
+tag made with a blank for a reference in error also reports what the blank does to it).
 
 **Cases.**
 
@@ -4124,13 +4123,12 @@ whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` 
 cycle after an update, or one where no composite can be singled out, still stops the document),
 #4620 (the JavaScript core: a `<tally>` holding an item in error is the error, and shows its pieces
 as text), #5072 (the JavaScript core: a reference to a name in a conditional stays a blank after the
-case that has it in error is left), #5077, #5080, #5082, #5083 (the cells core: an unknown tag in a
-point, a function in error evaluated, an index that isn't math after a name in error, and a function
-reference in error as a coordinate), #5190 (both cores: a `<sort>` or a `<shuffle>` holding a math
-on a cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box
-of an unknown tag inside a list's item stands among the items, or in place of the whole list), #5380
-(the cells core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an input, nor
-after a `<matrix>` holding any item in error).
+case that has it in error is left), #5077, #5080 (the cells core: an unknown tag in a point, and a
+function in error evaluated), #5190 (both cores: a `<sort>` or a `<shuffle>` holding a math on a
+cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box of an
+unknown tag inside a list's item stands among the items, or in place of the whole list), #5380 (the
+cells core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an input, nor after
+a `<matrix>` holding any item in error).
 
 **Cases.**
 
@@ -6290,10 +6288,10 @@ tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
 
 **Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, REFERENCES-1.9, COPIES-1.9.
 
-**Status.** Known violations: #3072 (an invalid value is error `e0099` only on `<list type>`;
-`<sort type="banana">` is warning `w0145`, `<math simplify="banana">` and a sampler's or slider's
-`type` are warning `i0048` at the whole tag, and `displayDigits="abc"` and `draggable="maybe"` are
-silent; so are an alignment or a border a table tag doesn't take, read as the default and not as not
+**Status.** Known violations: #3072 (an invalid value is error `e0099` only on `<list type>`; `<sort
+type="banana">` is warning `w0145`, `<math simplify="banana">` and a sampler's or slider's `type`
+are warning `i0048` at the whole tag, and `displayDigits="abc"` and `draggable="maybe"` are silent;
+so are an alignment or a border a table tag doesn't take, read as the default and not as not
 written), #2825 (no error box after a tag with an attribute in error), #4037 (`rowNum` and `colNum`
 on a row or a cell of a `<tabular>` are ignored with no warning), #4169 (an empty `slope` or
 `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<slider>`'s `step` of 0 or
@@ -6301,15 +6299,15 @@ less is no error), #4270 (one blank for now isn't read as not written), #4271 (t
 `from`, `to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style
 attribute written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no
 warning), #4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is
-`convertBoolean=""`), #5055 (an empty `numVariants` of a `<variantControl>` is an error on the
-JavaScript core and silent on the cells core), #5104, #5105 (`displayDigits=""` has no warning, and
-isn't read as not written), #5099, #5100 (nor have `withReplacement=""` and `hide=""`, which the
-cells core reads as true), #5234 (both cores: more values that are errors now are a warning, or
-silent), #5253 (the cells core: an attribute written twice on an unknown tag gives a warning beside
-the tag's error), #5292 (the cells core: `simplifyOnCompare` or `expandOnCompare` on a `<boolean>`
-without `symbolicEquality` has no warning), #5293 (the cells core: a `type` that names no
-distribution refuses the sampler), #5344 (the cells core: a second `name` on a `<division>` whose
-`type` names no division gives a warning beside the tag's error).
+`convertBoolean=""`), #5055 (the JavaScript core: an empty `numVariants` of a `<variantControl>` is
+an error, not a warning), #5104 (the JavaScript core: `displayDigits=""` has no warning, and isn't
+read as not written), #5100 (nor have `withReplacement=""` and `hide=""` a warning), #5234 (both
+cores: more values that are errors now are a warning, or silent), #5253 (the cells core: an
+attribute written twice on an unknown tag gives a warning beside the tag's error), #5292 (the cells
+core: `simplifyOnCompare` or `expandOnCompare` on a `<boolean>` without `symbolicEquality` has no
+warning), #5293 (the cells core: a `type` that names no distribution refuses the sampler), #5344
+(the cells core: a second `name` on a `<division>` whose `type` names no division gives a warning
+beside the tag's error).
 
 **Cases.**
 

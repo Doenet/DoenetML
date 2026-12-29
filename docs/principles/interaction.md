@@ -1992,7 +1992,7 @@ point turned 3D by a reader would leave its graph.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.7, ACTIONS-1.4, DIAGNOSTICS-2.2.
 
-**Status.** Known violations: #4120 (on both cores, an `<updateValue>` that would change a
+**Status.** Known violations: #4120 (the JavaScript core: an `<updateValue>` that would change a
 dimension both written is a warning when clicked, not an error at load), #5322 (the cells core: a
 list of vectors written with `<vector>` tags drops their third components).
 

@@ -1146,7 +1146,8 @@ item (`$r[:].P`) is not available: LISTS-2.3.
 names nothing, and its suggestion names nothing either; a property after a repeat in error adds a
 warning), #4391 (the JavaScript core: a `type` written on a repeat doesn't convert an item of
 another type, `e0081`), #3826 (the cells core: a `type` on a repeat converts wrongly or is refused),
-#5234 (both cores: a warning, or nothing, where the diagnostic is an error at the attribute).
+#5234 (the JavaScript core: a warning, or nothing, where the diagnostic is an error at the
+attribute).
 
 **Cases.**
 

@@ -3501,14 +3501,13 @@ one error of two for a point held to a line through it), #5129, #5130, #5132, #5
 (the cells core: another error, a warning, an error at the tag or none, for some cycles), #5131 and
 #5136 (the cells core: false cycles, through a name in another branch and an index from a fixed
 number), #4793 (the JavaScript core: a component's `hide`, `fixed` or `styleNumber` or a display
-setting read in its own content is a cycle), #5177 (the cells core: a slider's `initialValue` that
-reads its value is no error), #5186 (the JavaScript core: a label that reads its object in an
-`<em>`, or a paragraph that shows an extend of the object, is a cycle), #5188 (both cores: a
-reference to a `<setup>` in it, a `<controlVectors>`'s `hide` and an index into a `<collect>` in
-what it gathers from aren't one error at the reference), #5189 (the cells core: a math in an
-`<evaluate>` that reads it is a cycle), #5233 (both cores: a cycle through an `extend` or a copy is
-marked at the tag, not at the reference), #5414 (the cells core: a repeat made from a name in a copy
-that is a cycle is a second error).
+setting read in its own content is a cycle), #5186 (the JavaScript core: a label that reads its
+object in an `<em>`, or a paragraph that shows an extend of the object, is a cycle), #5188 (both
+cores: a reference to a `<setup>` in it, a `<controlVectors>`'s `hide` and an index into a
+`<collect>` in what it gathers from aren't one error at the reference), #5189 (the cells core: a
+math in an `<evaluate>` that reads it is a cycle), #5233 (both cores: a cycle through an `extend` or
+a copy is marked at the tag, not at the reference), #5414 (the cells core: a repeat made from a name
+in a copy that is a cycle is a second error).
 
 **Cases.**
 
@@ -3644,7 +3643,7 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
     cells:
         ref: "#5233"
-        reason: "each error is at the tag, not at the reference, but the one at a bare reference"
+        reason: "each error is at the tag, not at the reference, and the math that reads the copy is a blank with none"
         fails:
             - 'after the load: no error at "$z"'
             - 'after the load: no error at "$b"'
