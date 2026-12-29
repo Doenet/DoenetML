@@ -1,5 +1,10 @@
 # Switching `@doenet/doenetml` to the prototype viewer
 
+> The proposed order of work for 0.8.0-alpha.1, with the JavaScript core left
+> out of every published package, is in
+> [`docs/cells-cutover-plan.md`](../../../docs/cells-cutover-plan.md). Where the
+> two pages differ, that one is the newer proposal.
+
 The decision: the prototype viewer (this package, on the cells core)
 replaces the current viewer under the same name, `@doenet/doenetml`
 ([ADR 0147](../../cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md),
