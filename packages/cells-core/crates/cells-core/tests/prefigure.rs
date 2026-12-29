@@ -14,9 +14,10 @@ fn coded(src: &str) -> Vec<(String, Option<String>, String)> {
         .collect()
 }
 
-/// An axis label PreFigure can't place, a width or an aspect ratio that is
-/// no positive number: a warning at each attribute, only where PreFigure
-/// draws the graph.
+/// An axis label PreFigure can't place, or a width that is no positive
+/// number: a warning at each attribute, only where PreFigure draws the
+/// graph. An aspect ratio that is none is an error at it whatever draws
+/// the graph (graph.size, warningLevels row 472).
 #[test]
 fn a_graph_setting_prefigure_cannot_follow_is_a_warning_at_it() {
     let src = |renderer: &str| {
@@ -33,9 +34,20 @@ fn a_graph_setting_prefigure_cannot_follow_is_a_warning_at_it() {
         ("doenet-w0060", Some("xLabelPosition")),
         ("doenet-w0061", Some("yLabelPosition")),
         ("doenet-w0063", Some("width")),
-        ("doenet-w0064", Some("aspectRatio")),
     ] {
         assert!(at.contains(&want), "{want:?} in {got:?}");
+    }
+    for renderer in ["prefigure", "doenet"] {
+        let doc = load(&src(renderer)).unwrap();
+        let ratio: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.attribute.as_deref() == Some("aspectRatio"))
+            .collect();
+        assert!(
+            ratio.len() == 1 && ratio[0].kind == cells_core::DiagnosticKind::Error,
+            "{renderer}: {ratio:?}"
+        );
     }
     let doenet: Vec<_> = coded(&src("doenet"))
         .into_iter()

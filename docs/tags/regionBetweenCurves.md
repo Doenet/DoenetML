@@ -139,11 +139,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "boundaryValues=\"$a $b\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "boundaryValues=\"$a $b\""'
 ```
 
 ```yaml case
@@ -207,11 +202,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "boundaryValues=\"1 $b\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "boundaryValues=\"1 $b\""'
 ```

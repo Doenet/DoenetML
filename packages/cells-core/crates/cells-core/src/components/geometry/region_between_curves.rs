@@ -257,6 +257,13 @@ pub(crate) fn boundary_values(
     given: Vec<Source>,
     at: Attr,
 ) -> Result<[Wire; 2]> {
+    // A boundary a reader may leave no number holds no point meanwhile
+    // (DIAGNOSTICS-2.9, #5180).
+    ctx.info_if_reader_decides(
+        "boundaryValues",
+        crate::diagnostics::Meanwhile::Blank,
+        "`boundaryValues` is read from what a reader enters: while a boundary is no number, the region holds no point",
+    );
     // Written empty, it is read as not written, a warning at it
     // (regionBetweenCurves.diagnostics, DIAGNOSTICS-2.8, #5247).
     if ctx

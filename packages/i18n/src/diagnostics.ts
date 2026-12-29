@@ -560,6 +560,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-parabola-too-many-points": "parabola-given-too-many-points",
     "cells-path-too-deep": "reference-goes-too-far",
     "cells-position-from-input": "position-from-input",
+    "cells-chart-value-from-input": "chart-value-from-input",
     "cells-preselect-no-choice": "choice-input-preselect-names-none",
     "cells-quotes-compared": "text-compared-with-quotes",
     "cells-ref-no-text": "ref-no-text",

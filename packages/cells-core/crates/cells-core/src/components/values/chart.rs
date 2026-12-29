@@ -302,6 +302,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(OrRef::Ref(p)) => (None, Some(p)),
         None => (None, None),
     };
+    // A value a reader decides may be no number, which has no place on
+    // the chart meanwhile: an info at its reference (DIAGNOSTICS-2.9,
+    // #5180).
+    for (node, written) in ctx.content_refs_reading_an_input() {
+        ctx.info_at_attribute_of(
+            node,
+            None,
+            "cells-chart-value-from-input",
+            &format!(
+                "`{written}` is read from what a reader enters: while that isn't a number, it has no place on this chart"
+            ),
+            &[("reference", written.clone())],
+        );
+    }
     prefigure_value_warnings(ctx, written.as_deref(), &pieces);
     // A pie and a histogram draw their first series alone (CORE-REQUESTS
     // row 187).
@@ -415,6 +429,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 text.trim()
             ),
             &[("barWidth", text.trim().to_string())],
+        );
+    }
+    // One a reader may make no fraction of a slot (DIAGNOSTICS-2.9, #5180).
+    if let Some(width) = attrs.barWidth.as_ref()
+        && ctx
+            .input_may_leave_invalid(width, |x| x > 0.0 && x <= 1.0)
+            .is_some()
+    {
+        ctx.info_at_attribute(
+            Some("barWidth"),
+            "cells-setting-default",
+            &format!(
+                "`barWidth` is read from what a reader enters: while that is no fraction of a slot (greater than 0 and at most 1), the bars are drawn {DEFAULT_BAR_WIDTH} wide"
+            ),
+            &crate::diagnostics::meanwhile_args(
+                "barWidth",
+                crate::diagnostics::Meanwhile::Default(&DEFAULT_BAR_WIDTH.to_string()),
+            ),
         );
     }
     let bar_width = checked(&mut wiring, attrs.barWidth, DEFAULT_BAR_WIDTH, |w, x| {

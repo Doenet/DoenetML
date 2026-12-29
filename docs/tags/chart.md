@@ -97,11 +97,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$mi"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi"'
 ```
 
 ```yaml case
@@ -146,11 +141,6 @@ expectedFailures:
         fails:
             - 'no info at "$m"'
             - 'after step 1 (typeMath): unexpected info doenet-w0144 at "<chart name=\"c\" type=\"bar\"><shortDescription>S</shortDescription>4 $m</chart>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$m"'
 ```
 
 ```yaml case
@@ -520,11 +510,6 @@ expectedFailures:
         fails:
             - 'no info at "barWidth=\"$w\""'
             - 'after step 1 (typeMath): unexpected info doenet-w0143 at "<chart type=\"bar\" barWidth=\"$w\"><shortDescription>S</shortDescription>4</chart>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "barWidth=\"$w\""'
 ```
 
 ### chart.legend: a legend is drawn when a series has a label, unless `legend` is false; `showLegend` says whether it is

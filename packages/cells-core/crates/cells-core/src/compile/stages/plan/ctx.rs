@@ -8267,6 +8267,28 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.reads_an_input(self.t, scope, rd.dast.children(node))
     }
 
+    /// The references written directly in the element's content that read
+    /// an input by any chain of references (`$mi` in a chart's `4 $mi`, or
+    /// `$v` a repeat over one gives): each a value a reader decides
+    /// (DIAGNOSTICS-2.9, #5180).
+    pub(crate) fn content_refs_reading_an_input(&self) -> Vec<(NodeId, String)> {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return Vec::new();
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        let d = rd.dast;
+        d.children(node)
+            .iter()
+            .copied()
+            .filter(|&n| {
+                d.kind(n) == crate::dast::NodeKind::Macro && rd.reads_an_input(self.t, scope, &[n])
+            })
+            .map(|n| (n, format!("${}", d.macro_written(n))))
+            .collect()
+    }
+
     /// Whether a position written at the element's attribute `attr`, or
     /// in its content with none, reads an input by any chain of
     /// references (`<point>($x,2)</point>`, `through="$A $C"`), a value a
@@ -8284,7 +8306,8 @@ impl<'a> PlanCtx<'_, 'a> {
                 Some(a) => d.attr_children(a).to_vec(),
                 None => return false,
             },
-            // Its value's text and references, not the tags beside it (a
+            // Its value's text and references, a function macro's
+            // evaluation among them (`$$f(3)`), not the tags beside it (a
             // `<label>`, a constraint, a case of them).
             None => d
                 .children(node)
@@ -8294,7 +8317,8 @@ impl<'a> PlanCtx<'_, 'a> {
                     matches!(
                         d.kind(n),
                         crate::dast::NodeKind::Text | crate::dast::NodeKind::Macro
-                    )
+                    ) || (d.kind(n) == crate::dast::NodeKind::Element
+                        && d.is_from_function_macro(n))
                 })
                 .collect(),
         };

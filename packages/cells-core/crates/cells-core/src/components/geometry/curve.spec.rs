@@ -70,6 +70,8 @@ spec! {
     case "a parameter range that follows an input" {
         doenet r#"<numberInput name="n" value="2"/>
                   <graph><curve name="c" parMin="$n" parMax="3">(x, x^2)</curve></graph>"#;
+        // A value a reader decides is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "c.samplesX" = 2, "c.samples" = 4 }
         request { "n.value" = -1 }
         expect { "c.samplesX" = -1, "c.samples" = 1 }

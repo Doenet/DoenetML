@@ -45,6 +45,13 @@ component! {
 /// Its three values from its attributes: flags, and a number 0 when not
 /// given.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A boundary a reader may leave no number holds no point meanwhile
+    // (DIAGNOSTICS-2.9, #5180).
+    ctx.info_if_reader_decides(
+        "boundaryValue",
+        crate::diagnostics::Meanwhile::Blank,
+        "`boundaryValue` is read from what a reader enters: while it is no number, the region holds no point",
+    );
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::RegionHalfPlane);
     wiring.set_planned(Planned {

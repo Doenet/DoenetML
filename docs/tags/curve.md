@@ -451,12 +451,6 @@ expectedFailures:
         fails:
             - 'no info at "parMin=\"$lo\""'
             - 'no info at "parMax=\"$hi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load"
-        fails:
-            - 'no info at "parMin=\"$lo\""'
-            - 'no info at "parMax=\"$hi\""'
 ```
 
 ```yaml case

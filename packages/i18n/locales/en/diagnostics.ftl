@@ -4180,6 +4180,10 @@ position-from-input =
        *[other] `{ $attribute }` is read from what a reader enters: while that isn't coordinates, this `<{ $componentType }>` isn't drawn.
     }
 
+# $reference is the reference as written, such as `$mi`.
+chart-value-from-input =
+    `{ $reference }` is read from what a reader enters: while that isn't a number, it has no place on this chart.
+
 graph-bounds-may-cross =
     { $axes ->
         [x] A reader can set this `<graph>`'s `xMin` or `xMax`: while `xMin` is greater than `xMax`, the x-axis is drawn reversed, and while they are equal, the graph can't be drawn.

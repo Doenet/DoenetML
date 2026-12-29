@@ -3762,7 +3762,9 @@ mod tests {
         // action, an info at load (#5179).
         // `extended_entry_start`: a point made from a list's entry of a
         // math input is missing, with an info, while it is no tuple (#4480).
-        const PLAN_CTX_METHODS: usize = 351;
+        // `content_refs_reading_an_input`: a chart's value a reader
+        // decides is an info at its reference (#5180).
+        const PLAN_CTX_METHODS: usize = 352;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

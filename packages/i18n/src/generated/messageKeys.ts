@@ -945,6 +945,7 @@ export type MessageKey =
     | "choice-parameter-may-change"
     | "graph-bounds-cross"
     | "position-from-input"
+    | "chart-value-from-input"
     | "graph-bounds-may-cross"
     | "anchor-may-be-no-point"
     | "constraint-may-have-no-object"
@@ -2008,6 +2009,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "choice-parameter-may-change",
     "graph-bounds-cross",
     "position-from-input",
+    "chart-value-from-input",
     "graph-bounds-may-cross",
     "anchor-may-be-no-point",
     "constraint-may-have-no-object",

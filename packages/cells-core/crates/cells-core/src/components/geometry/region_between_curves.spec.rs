@@ -31,6 +31,8 @@ spec! {
                     <regionBetweenCurves name="r" boundaryValues="$a $b">$f1 $f2</regionBetweenCurves>
                     <point name="P">(0,5)<constrainTo>$r</constrainTo></point>
                   </graph>"#;
+        // A value a reader decides is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "P.coords" = (0, 1), "P.constraintUsed" = 1 }
         // Below, to the upper left, the lower left, the left.
         request { "P.coords" = (-2, -6) }

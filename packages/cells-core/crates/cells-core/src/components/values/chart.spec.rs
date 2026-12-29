@@ -11,6 +11,8 @@ spec! {
                   <chart name="p" type=" Pie "><number>4</number>0<math>3+3</math></chart>
                   <numberInput name="n" value="5"><label>n</label></numberInput>
                   <chart name="r" type="line">1 $n</chart>"#;
+        // A value a reader decides is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-chart-value-from-input"]
         expect { "c.values" = [4, 9, 2], "c.numValues" = 3, "c.numSeries" = 1, "c.type" = "bar",
                  "p.values" = [4, 0, 6], "p.type" = "pie", "r.values" = [1, 5] }
         request { "n.value" = 7 }
