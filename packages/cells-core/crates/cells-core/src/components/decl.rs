@@ -161,6 +161,10 @@ pub struct ComponentDef {
     /// How a point is constrained to a component of the type: a type without
     /// one is no constraint target.
     pub constrain_target: Option<ConstrainTarget>,
+    /// What an element of the type is as a constraint target where its
+    /// record decides other than [`Self::constrain_target`] says: a
+    /// `<function>` returning a pair is a parametric curve (#5258).
+    pub refine_target: Option<ByElementTarget>,
     /// What a reader's drag of the type's props holds and where it writes
     /// (ADR 0125): read by the core API, which takes a drag as requests
     /// on the props dragged.
@@ -547,6 +551,19 @@ pub enum ConstrainTarget {
         x_axis: bool,
         /// Whether the functions are of `y`, drawn `x = f(y)`.
         flipped: bool,
+    },
+    /// The point is held at the point of a parametric curve nearest what it
+    /// was asked (a `<curve>` of two coordinates' functions, #5258): its
+    /// props `parMin`, `parMax` and its two functions' (ADR 0092).
+    Parametric,
+    /// The point is held at the point of a `<curve>`'s Bézier spline
+    /// nearest what it was asked (#5258): its `n` through points and their
+    /// control vectors, past an end where it is extrapolated.
+    Spline {
+        /// How many through points it has, as written.
+        n: usize,
+        /// The uniform spline instead of the centripetal one.
+        uniform: bool,
     },
     /// Decided per element, by what its record says it is (ADR 0087): a
     /// `<curve>` that is a function's graph is ridden as the function, a

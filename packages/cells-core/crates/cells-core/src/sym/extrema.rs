@@ -768,8 +768,10 @@ fn piecewise_minima(pieces: &mut [Piece<'_>], d: &[f64], xscale: f64, spline: bo
                 continue;
             }
             let closed = |v: bool| if v { 1.0 } else { 0.0 };
-            let dom = Domain::of(&[lo, hi, closed(lo_in), closed(hi_in)], true, xscale);
+            let cells = [lo, hi, closed(lo_in), closed(hi_in)];
+            let dom = Domain::of(&cells, true, xscale);
             let found = formula_minima(&mut p.formula, dom, GRID, 0);
+            let found = beyond_the_grid(&mut p.formula, &cells, dom, found);
             let mut minima = found.local;
             if lo.is_finite() {
                 ends.push(lo);
@@ -878,9 +880,119 @@ pub(crate) fn search(engine: &mut Engine, f: &[f64], xscale: f64, max: bool, of:
         let Some(p) = pieces.first_mut() else {
             return Minima::default();
         };
-        formula_minima(&mut p.formula, Domain::of(d, true, xscale), GRID, 0)
+        let dom = Domain::of(d, true, xscale);
+        let found = formula_minima(&mut p.formula, dom, GRID, 0);
+        beyond_the_grid(&mut p.formula, d, dom, found)
     };
     if max { found.negated() } else { found }
+}
+
+/// The limit of `f` as `x` goes to infinity in direction `toward` (1 or
+/// -1), when the formula's values tell one: infinite where they grow
+/// without bound, else the number they settle at; none where they do
+/// neither (they oscillate, or grow slowly, as `log(x)`).
+fn limit_at_infinity(f: &mut Formula<'_>, toward: f64) -> Option<f64> {
+    let ys: Vec<f64> = [1e6, 1e8, 1e10, 1e12]
+        .into_iter()
+        .map(|x| f.f(toward * x))
+        .collect();
+    if ys.iter().any(|y| y.is_nan()) {
+        return None;
+    }
+    let [a, b, c, last] = ys[..] else {
+        return None;
+    };
+    if last.is_infinite() {
+        return Some(last);
+    }
+    // Growing as a power does, each step of x a hundredfold.
+    let grows = |p: f64, q: f64| q.signum() == p.signum() && q.abs() > 10.0 * p.abs();
+    if last.abs() > 1e8 && grows(b, c) && grows(c, last) {
+        return Some(f64::INFINITY.copysign(last));
+    }
+    let settled = |p: f64, q: f64| (p - q).abs() <= 1e-6 * (1.0 + q.abs());
+    if settled(a, b) && settled(b, c) && settled(c, last) {
+        let y = significant(last);
+        return Some(if y.abs() < 1e-9 { 0.0 } else { y });
+    }
+    None
+}
+
+/// Whether `f` decreases without bound near `x`, a pole there it falls
+/// toward: `1/f` has a root near it (found by Newton's method), and beside
+/// the root `f` is very negative.
+fn falls_without_bound(f: &mut Formula<'_>, x: f64, dom: Domain) -> bool {
+    let mut x = x;
+    for _ in 0..80 {
+        let y = f.f(x);
+        if y.is_infinite() {
+            break;
+        }
+        let u = 1.0 / y;
+        if !u.is_finite() || u.abs() < 1e-20 {
+            break;
+        }
+        let h = 1e-3 * u.abs().min(1e-3 * x.abs().max(1.0));
+        let du = (1.0 / f.f(x + h) - 1.0 / f.f(x - h)) / (2.0 * h);
+        if !du.is_finite() || du == 0.0 {
+            return false;
+        }
+        let next = x - u / du;
+        if !next.is_finite() || next < dom.minx || next > dom.maxx {
+            return false;
+        }
+        if next == x {
+            break;
+        }
+        x = next;
+    }
+    let y = f.f(x);
+    if !(y.is_infinite() || (1.0 / y).abs() < 1e-20) {
+        return false;
+    }
+    let eps = 1e-9 * x.abs().max(1.0);
+    f.f(x - eps).min(f.f(x + eps)) < -1e8
+}
+
+/// The minima of one formula once what its grid can't see is told
+/// (function.global-extrema, #5269): an end of the domain at infinity
+/// (cells `d`, the grid `dom` cut short there) gives the formula's limit
+/// there, at an infinite location, in place of the value where the grid
+/// stops; and a pole the infimum is beside is an infinite one, with no
+/// global minimum.
+fn beyond_the_grid(f: &mut Formula<'_>, d: &[f64], dom: Domain, mut found: Minima) -> Minima {
+    let buffer = 1e-10 * dom.minx.abs().max(dom.maxx.abs()).max(1.0);
+    let unbounded = |v: f64| v.is_nan() || v.is_infinite();
+    for (unbounded, cut, toward) in [
+        (unbounded(d[0]), dom.minx, -1.0),
+        (unbounded(d[1]), dom.maxx, 1.0),
+    ] {
+        if !unbounded {
+            continue;
+        }
+        let Some(limit) = limit_at_infinity(f, toward) else {
+            continue;
+        };
+        let at = (f64::INFINITY.copysign(toward), limit);
+        match found.infimum {
+            Some(inf) if (inf.0 - cut).abs() <= buffer || limit < inf.1 => found.infimum = Some(at),
+            None => found.infimum = Some(at),
+            _ => {}
+        }
+    }
+    if let Some(inf) = found.infimum
+        && inf.0.is_finite()
+        && falls_without_bound(f, inf.0, dom)
+    {
+        found.infimum = Some((inf.0, f64::NEG_INFINITY));
+    }
+    if let (Some(inf), Some(min)) = (found.infimum, found.global) {
+        let buffer = inf.1.abs().max(min.1.abs()) * 1e-12;
+        if inf.1 == f64::NEG_INFINITY || inf.1 < min.1 - buffer {
+            found.global = None;
+        }
+    }
+    found
 }
 
 fn handle(v: f64) -> Option<Handle> {

@@ -424,8 +424,7 @@ impl<'c> Builder<'c> {
         let Some(sel @ PropSel::Parts { .. }) = prop.sel_on(ty) else {
             return Ok(None);
         };
-        let Some(at) = ty.live_parts(sel, crate::aggregate::AggregateTree::plan_props(self, c))
-        else {
+        let Some(at) = ty.live_parts(sel, self.coords_plan_props(c)) else {
             return Ok(None);
         };
         self.coords_of(target, ty, sel, at, plan, scope).map(Some)
@@ -450,7 +449,7 @@ impl<'c> Builder<'c> {
         let Some(sel @ PropSel::Parts { .. }) = prop.sel_on(ty) else {
             return Ok(None);
         };
-        let props = crate::aggregate::AggregateTree::plan_props(self, c);
+        let props = self.coords_plan_props(c);
         let Some((at, flag)) = ty.made_parts(sel, props) else {
             return Ok(None);
         };

@@ -1617,6 +1617,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             });
             out[0] = f64::from(if cols { c } else { r });
         }
+        SymKind::RowAnchor => {
+            let k = v(1);
+            let k = if k.is_finite() && k >= 1.0 {
+                k as usize
+            } else {
+                0
+            };
+            let (x, y) = engine.row_anchor(handle(v(0)), k);
+            out[0] = x;
+            out[1] = y;
+        }
         // The blank (a NaN math cell) has blank parts.
         SymKind::FractionPart { den } => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.fraction_part(h, den).to_value());
@@ -1870,6 +1881,22 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             }
             out[along] = t;
             out[across] = y;
+        }
+        SymKind::NearestOnSpline { uniform } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let f = &vals[6..];
+            let [x, y] = nearest_by(&vals[..6], |ts, xs, ys| {
+                bezier_at(f, 0, uniform, true, ts, xs);
+                bezier_at(f, 1, uniform, true, ts, ys);
+            });
+            out[0] = x;
+            out[1] = y;
+        }
+        SymKind::NearestOnCurve => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let [x, y] = nearest_on_curve(engine, &vals);
+            out[0] = x;
+            out[1] = y;
         }
         SymKind::PackLists { lists, cap, .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
@@ -3166,6 +3193,57 @@ fn nearest_along(engine: &mut Engine, vals: &[f64], flipped: bool) -> f64 {
     t
 }
 
+/// The point of a parametric curve nearest a point, `vals` as
+/// [`SymKind::NearestOnCurve`] reads them ([`nearest_by`]).
+fn nearest_on_curve(engine: &mut Engine, vals: &[f64]) -> [f64; 2] {
+    let (fx, fy) = vals[6..].split_at(DOMAIN_CELLS + PIECE_CELLS);
+    nearest_by(&vals[..6], |ts, xs, ys| {
+        eval_function(engine, fx, ts, xs);
+        eval_function(engine, fy, ts, ys);
+    })
+}
+
+/// The point of a curve nearest a point, `head` the point, the scales
+/// distances are measured in and the range of the curve's parameter, and
+/// `at` the curve's x and y at given parameters: the best of evenly
+/// spaced parameters over the range, refined between its neighbors, as
+/// [`nearest_along`] refines; where it was asked to be where the curve
+/// has no point there.
+fn nearest_by(head: &[f64], mut at: impl FnMut(&[f64], &mut [f64], &mut [f64])) -> [f64; 2] {
+    const STEPS: usize = 1000;
+    const FINER: usize = 32;
+    let [u, v, su, sv, lo, hi] = [head[0], head[1], head[2], head[3], head[4], head[5]];
+    let asked = [u, v];
+    if !(u.is_finite() && v.is_finite() && lo.is_finite() && hi.is_finite()) || lo > hi {
+        return asked;
+    }
+    let mut nearest = |lo: f64, hi: f64, steps: usize| -> Option<(f64, f64, [f64; 2])> {
+        let step = (hi - lo) / steps as f64;
+        let mut ts: Vec<f64> = (0..steps).map(|i| lo + step * i as f64).collect();
+        ts.push(hi);
+        let mut xs = vec![f64::NAN; ts.len()];
+        let mut ys = vec![f64::NAN; ts.len()];
+        at(&ts, &mut xs, &mut ys);
+        let d2 = |x: f64, y: f64| ((x - u) / su).powi(2) + ((y - v) / sv).powi(2);
+        let best = (0..ts.len())
+            .map(|i| (ts[i], d2(xs[i], ys[i]), [xs[i], ys[i]]))
+            .filter(|(_, d, _)| d.is_finite())
+            .min_by(|a, b| a.1.total_cmp(&b.1))?;
+        Some((best.0, step, best.2))
+    };
+    let Some((mut t, mut step, mut point)) = nearest(lo, hi, STEPS) else {
+        return asked;
+    };
+    // Each round a sixteenth as wide, to the precision a least distance has.
+    for _ in 0..6 {
+        match nearest((t - step).max(lo), (t + step).min(hi), FINER) {
+            Some(finer) => (t, step, point) = finer,
+            None => break,
+        }
+    }
+    point
+}
+
 /// A function given as its domain and pieces (`f`: [`DOMAIN_CELLS`] cells,
 /// then [`PIECE_CELLS`] per piece; [`SymKind::EvalFunction`]) at each of
 /// `xs`, into `out`: NaN outside its domain, else the first piece whose
@@ -3719,6 +3797,29 @@ fn extrapolates(flag: f64) -> bool {
 /// control vector toward the other; past an end, its quadratic
 /// ([`bezier_extrapolation`]).
 fn sample_bezier(f: &[f64], coord: usize, uniform: bool, ends: bool, out: &mut [f64]) {
+    let pts = (f.len() - 1 - if ends { 6 } else { 0 }) / BEZIER_POINT_CELLS;
+    let len = pts.saturating_sub(1) as f64;
+    let flag = |k: usize| ends && extrapolates(f[f.len() - 6 + k]);
+    let (lo, hi) = (
+        if flag(0) { -len } else { 0.0 },
+        if flag(1) { 2.0 * len } else { len },
+    );
+    let last = out.len().saturating_sub(1);
+    let ts: Vec<f64> = (0..out.len())
+        .map(|k| {
+            if last == 0 {
+                lo
+            } else {
+                lo + (hi - lo) * k as f64 / last as f64
+            }
+        })
+        .collect();
+    bezier_at(f, coord, uniform, ends, &ts, out);
+}
+
+/// Coordinate `coord` of a Bézier spline ([`SymKind::SampleBezier`]'s
+/// inputs `f`) at the parameters `ts`, as [`sample_bezier`] reads them.
+fn bezier_at(f: &[f64], coord: usize, uniform: bool, ends: bool, ts: &[f64], out: &mut [f64]) {
     let (f, bounds, ends) = match ends {
         false => (f, &[][..], 0),
         true => {
@@ -3747,17 +3848,7 @@ fn sample_bezier(f: &[f64], coord: usize, uniform: bool, ends: bool, out: &mut [
     let forward = (ends & 2 != 0)
         .then(|| bezier_extrapolation(&coeffs, true, bounds))
         .flatten();
-    let (lo, hi) = (
-        if ends & 1 != 0 { -len } else { 0.0 },
-        if ends & 2 != 0 { 2.0 * len } else { len },
-    );
-    let last = out.len() - 1;
-    for (k, o) in out.iter_mut().enumerate() {
-        let t = if last == 0 {
-            lo
-        } else {
-            lo + (hi - lo) * k as f64 / last as f64
-        };
+    for (&t, o) in ts.iter().zip(out.iter_mut()) {
         if t < 0.0 {
             *o = match backward {
                 Some((_, c)) => (c[coord][2] * t + c[coord][1]) * t + c[coord][0],

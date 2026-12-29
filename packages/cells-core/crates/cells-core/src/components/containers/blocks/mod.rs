@@ -59,8 +59,10 @@ mod postpone_render_container_spec;
 containers! {
 
     /// `<solution>`: a block the reader reveals; `open` is its own state
-    /// (0 or 1). The sections inside it are numbered among themselves.
+    /// (0 or 1). The sections inside it are numbered among themselves. An
+    /// answer in it is no part of the score around it (#5236).
     solution: ["solution"] with [navigation, solution] {
+        scored: Skip,
         props {
             open: attr(0.0) { interactive, rendered },
         }

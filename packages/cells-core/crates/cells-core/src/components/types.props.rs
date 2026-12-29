@@ -286,6 +286,14 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("globalInfimum", Is(C::Math)),
     ("globalMaximum", Is(C::Math)),
     ("globalSupremum", Is(C::Math)),
+    ("globalMinimumLocation", Is(C::Number)),
+    ("globalMinimumValue", Is(C::Number)),
+    ("globalInfimumLocation", Is(C::Number)),
+    ("globalInfimumValue", Is(C::Number)),
+    ("globalMaximumLocation", Is(C::Number)),
+    ("globalMaximumValue", Is(C::Number)),
+    ("globalSupremumLocation", Is(C::Number)),
+    ("globalSupremumValue", Is(C::Number)),
     // A renderer's run of sampled values, read together.
     ("curve", Code),
     ("samples", Code),
@@ -593,6 +601,7 @@ impl ComponentType {
             Legend => &[("position", Is(Text))],
             Matching => &[
                 ("numPremises", Is(Integer)),
+                ("numSubmittedResponses", Is(Integer)),
                 ("numResponses", Is(Integer)),
                 ("activePremises", Is(Integer)),
                 ("activeResponses", Is(Integer)),
@@ -617,6 +626,7 @@ impl ComponentType {
             ],
             CardSort => &[
                 ("numPremises", Is(Integer)),
+                ("numSubmittedResponses", Is(Integer)),
                 ("responseOrder", Is(Math)),
                 ("activeCards", Is(Integer)),
                 ("numResponses", Is(Integer)),

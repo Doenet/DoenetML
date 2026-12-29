@@ -340,10 +340,26 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> Option<ValueKind> {
+        let plan = &ar.refs[p.index()];
+        // A prop of several cells of a list's row (`$s[1].anchor` of a sort,
+        // #4378) is read as a point's are, as the row's own would be.
+        if plan.entries.is_empty()
+            && matches!(
+                plan.steps.last(),
+                Some(Step::Item(Collection::ListPoints, _))
+            )
+            && let Some(rp) = plan.prop
+            && let crate::components::PropSel::Parts { list, .. } = rp.sel
+        {
+            return Some(if list {
+                ValueKind::List
+            } else {
+                ValueKind::Point
+            });
+        }
         let Typed::Is(ty) = self.ref_type(ar, t, p) else {
             return None;
         };
-        let plan = &ar.refs[p.index()];
         if plan.then.is_some() {
             return ty.value_kind();
         }

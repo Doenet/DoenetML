@@ -1061,6 +1061,28 @@ impl<'c> Builder<'c> {
     /// when they are not slots (a table list as a whole). A point of the
     /// list past the element's length is the missing value, as an index
     /// past a repeat's count is.
+    /// The plan of point or vector `comp` that counts its coordinates: its
+    /// own, or for a copy of one (a collect's item, #4850) the plan of the
+    /// one it copies. As the template graph finds it
+    /// (`Stamp::coords_plan_props`).
+    pub(in crate::build) fn coords_plan_props(
+        &self,
+        comp: CompIdx,
+    ) -> Option<&[crate::compile::api::Source]> {
+        let ty = self.components.component_type[comp.index()];
+        let mut c = comp;
+        for _ in 0..crate::limits::MAX_POINT_DIMS * 8 {
+            if let Some(props) = crate::aggregate::AggregateTree::plan_props(self, c) {
+                return Some(props);
+            }
+            match self.components.referent[c.index()] {
+                r if r != CompIdx::NONE && self.components.component_type[r.index()] == ty => c = r,
+                _ => return None,
+            }
+        }
+        None
+    }
+
     pub(in crate::build) fn sel_slots(
         &mut self,
         comp: CompIdx,
@@ -1069,10 +1091,7 @@ impl<'c> Builder<'c> {
         let at = match sel {
             PropSel::Parts { .. } => {
                 let ty = self.components.component_type[comp.index()];
-                let used = ty.parts_used(
-                    sel,
-                    crate::aggregate::AggregateTree::plan_props(&*self, comp),
-                );
+                let used = ty.parts_used(sel, self.coords_plan_props(comp));
                 return Some(
                     sel.parts()[..used]
                         .iter()
@@ -3015,6 +3034,19 @@ impl<'c> Builder<'c> {
                 })
                 .collect();
             return Ok(items);
+        }
+        // A sequence of points (a curve's control vectors): each entry's
+        // two cells in turn.
+        if let Some(PropSel::At(PropAt::Sequence(i))) = sel {
+            let shape = self.components.shape(comp);
+            if shape.sequence_width(i) == 2 {
+                let n = self.slots().n_public(comp);
+                let slots: Vec<usize> = shape.sequence_slots(n, i).collect();
+                return Ok(slots
+                    .chunks_exact(2)
+                    .map(|xy| [self.slot(comp, xy[0]), self.slot(comp, xy[1])])
+                    .collect());
+            }
         }
         if sel != Some(PropSel::TableList) {
             return Err(Error::UnknownProp {

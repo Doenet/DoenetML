@@ -558,6 +558,44 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => {}
         }
     }
+    // A style number of what draws in a style's colors can't be 0, which
+    // gives way to the style around it: a newValue of 0 written can never
+    // act, an error at load; one a reader enters may be 0, an info at load
+    // (ACTIONS-1.2, INHERITANCE-1.5, #4120, #5179).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx
+            .ref_prop_name(*p)
+            .is_some_and(|n| n.eq_ignore_ascii_case("styleNumber"))
+        && ctx.prop_refuses_zero(*p)
+        && let Some(v) = attrs.newValue.as_ref()
+    {
+        let literal = ctx
+            .literal_text(&v.nodes)
+            .and_then(|t| t.trim().parse::<f64>().ok());
+        if literal.is_some_and(|n| n.round() == 0.0) {
+            return Err(cannot_act(
+                "styleNumberZero",
+                "its newValue is 0, and its target is the style number of what draws in a style's colors, which a 0 can't be. Write a style number of 1 or more.",
+                vec![],
+            ));
+        }
+        let entered = match &v.value {
+            ChildValue::Reference(q) => ctx
+                .reference_type(*q)
+                .ok()
+                .flatten()
+                .is_some_and(|t| t.response().is_some()),
+            _ => false,
+        };
+        if entered {
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0223",
+                "this <updateValue> may change nothing: what a reader enters in its newValue may be 0, which the style number of what draws in a style's colors can't be",
+                &[],
+            );
+        }
+    }
     // A new value a reader decides that the target may not hold, or a
     // target whose dimension a value decides given a tuple: an info at
     // load, there for good, since a click with one it can't hold changes

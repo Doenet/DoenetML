@@ -330,14 +330,6 @@ expectedFailures:
             - 'after the load: no error at "format=\"new2\""'
             - 'after the load: unexpected info doenet-i0048 at "<math name=\"m\" format=\"new1\">sin(x)</math>"'
             - 'after the load: unexpected info doenet-i0048 at "<math extend=\"$m\" format=\"new2\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: r shows'
-            - 'after the load: no error at "format=\"new1\""'
-            - 'after the load: no error at "format=\"new2\""'
 ```
 
 ### math.split-symbols: a word is the product of its letters, unless `splitSymbols="false"`
@@ -1319,11 +1311,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
 ```
 
 ```yaml case
@@ -1337,11 +1324,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$d\""'
 ```
@@ -1367,11 +1349,6 @@ expectedFailures:
         reason: "every digit is shown, 35203423.02352343201, with no warning; no info at load where a reader could cause it"
         fails:
             - 'after the load: shows'
-            - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "displayDigits=\"$d\""'
 ```
 
@@ -1400,12 +1377,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no info at "displayDigits=\"$d\""'
             - 'no info at "displayDecimals=\"$e\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-            - 'no info at "displayDecimals=\"$e\""'
 ```
 
 ```yaml case
@@ -1424,12 +1395,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-            - 'no info at "displayDecimals=\"$e\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$d\""'
             - 'no info at "displayDecimals=\"$e\""'

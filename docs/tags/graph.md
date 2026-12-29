@@ -198,14 +198,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
             - 'after the load: no info at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
-    cells:
-        ref: "#4079"
-        reason: "a warning, not an info"
-        fails:
-            - 'after the load: no info at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
-            - 'after the load: no info at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
 ```
 
 ```yaml case
@@ -227,12 +219,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no info at "<graph name=\"g\" xMin=\"20\"/>"'
-    cells:
-        ref: "#4079"
-        reason: "a warning, not an info"
-        fails:
-            - 'after the load: no info at "<graph name=\"g\" xMin=\"20\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" xMin=\"20\"/>"'
 ```
 
 ```yaml case
@@ -286,15 +272,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
             - 'after the load: no error at "<graph xMin=\"1\" xMax=\"1\"/>"'
-    cells:
-        ref: "#4079"
-        reason: "a warning, with no error box, and the graph is drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
-            - 'after the load: no error at "<graph xMin=\"1\" xMax=\"1\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph xMin=\"1\" xMax=\"1\"/>"'
 ```
 
 ## Navigation
@@ -1783,15 +1760,6 @@ expectedFailures:
             - 'no error at "aspectRatio=\"0\""'
             - 'no info at "aspectRatio=\"$a\""'
             - 'after step 1 (typeMath): renders h: aspectRatio'
-    cells:
-        ref: "#5234, #5180"
-        reason: "no diagnostic, and the graph is drawn with that aspect ratio"
-        fails:
-            - "after the load: renders g: aspectRatio"
-            - "after the load: renders z: aspectRatio"
-            - 'no error at "aspectRatio=\"-1\""'
-            - 'no error at "aspectRatio=\"0\""'
-            - "after step 1 (typeMath): renders h: aspectRatio"
 ```
 
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up

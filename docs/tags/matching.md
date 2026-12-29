@@ -221,14 +221,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "0" }] }
 steps:
     - { do: submit, name: m, expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5245"
-        reason: "no property numSubmittedResponses"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (submit): p shows"
-            - 'unexpected error doenet-e0106 at "$m.numSubmittedResponses"'
 ```
 
 ## Warnings

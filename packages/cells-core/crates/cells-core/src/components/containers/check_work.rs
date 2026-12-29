@@ -309,12 +309,15 @@ fn warn_unused_weight(ctx: &mut PlanCtx<'_, '_>) {
 /// `submitAllAnswers` of a container whose `numAttemptsLeft` and
 /// `numSubmissions` are at `left` and `count`: with an attempt left, each
 /// answer under it (nested containers' too) that was not just submitted
-/// submits, and the submission is counted, in one tick (ADR 0042).
+/// submits, and the submission is counted, in one tick (ADR 0042). An
+/// answer and an extend of it in the container are one answer, which
+/// submits once (REFERENCES-1.9, #5154).
 pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Vec<Request> {
     if view.value(left) < 1.0 {
         return Vec::new();
     }
     let mut requests = Vec::new();
+    let mut submitted = Vec::new();
     for a in view.descendants_acting("submitAnswer") {
         // Its `justSubmitted`, where its type scores it: an answer's, a
         // pretzel's.
@@ -322,9 +325,11 @@ pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Ve
             Some(crate::components::Scored::Item { just_submitted, .. }) => just_submitted,
             _ => answer::Props::AT.justSubmitted,
         };
-        if view.value_of(a, just) == 1.0 {
+        let cell = view.cell_of(a, just);
+        if view.value_of(a, just) == 1.0 || submitted.contains(&cell) {
             continue;
         }
+        submitted.push(cell);
         requests.extend(view.act(a, "submitAnswer"));
     }
     requests.push(view.request(count, view.value(count) + 1.0));

@@ -412,14 +412,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
-    cells:
-        ref: "#4017, #4120"
-        reason: "$n, named in the one case, is an unknown reference (an error box at it), and the updateValue stays a button"
-        fails:
-            - 'after the load: no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
-            - "after the load: shows"
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case

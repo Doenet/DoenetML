@@ -1096,11 +1096,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$dd\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$dd\""'
 ```
 
 ```yaml case
@@ -2969,11 +2964,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$k\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$k\""'
 ```
@@ -7712,12 +7702,9 @@ expectedFailures:
             - 'after the load: no error at "<math extend=\"$h\"/>"'
     cells:
         ref: "#4716"
-        reason: "a collect of groups is refused, and so is the index after it; the math is an error too"
+        reason: "a copy of a collected group is refused"
         fails:
-            - 'after the load: unexpected error cells-not-indexable at "$c[1]"'
-            - "after the load: p shows \"[＿]\", expected \"[⟦⟧]\""
-            - "after the load: no error at \"<math extend=\\\"$h\\\"/>\""
-            - "after the load: unexpected error doenet-w0073 at \"componentType=\\\"group\\\"\""
+            - 'after the load: unexpected error cells-uncopyable-type at "$c[1]"'
 ```
 
 ```yaml case

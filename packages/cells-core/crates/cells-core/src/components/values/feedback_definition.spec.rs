@@ -181,7 +181,13 @@ spec! {
                   <text name="own">$c1.feedbacks[1]|$c1.feedbacks[2]|$c1.feedbacks[3]|$c2.feedbacks[1]</text>
                   <text name="up">$ci.feedbacks[2]|$ans.feedbacks[1]|$ans.feedbacks[$k]</text>
                   <text name="aws">$aw.feedbacks[1]|$b.feedbacks[1]|$b.feedbacks[2]</text>"#;
-        diagnostics["doenet-i0054"]
+        // An entry of the feedbacks shown names nothing while none is
+        // there, as a reader decides: an info at load at each that can name
+        // one (DIAGNOSTICS-2.9, #5180); `$c1.feedbacks[3]` can't.
+        diagnostics[
+            "doenet-i0054", "doenet-i0054", "doenet-i0054", "doenet-i0054", "doenet-i0054",
+            "doenet-i0054", "doenet-i0054", "doenet-i0054", "doenet-i0054"
+        ]
         expect { "own.value" = "＿|＿|＿|＿", "up.value" = "＿|＿|＿", "aws.value" = "＿|＿|＿" }
         request { "ci.selectedIndex" = 1 }
         act("ans", "submitAnswer")

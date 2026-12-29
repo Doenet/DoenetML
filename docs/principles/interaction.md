@@ -3300,14 +3300,6 @@ expectedFailures:
             - 'after step 6 (drag): b shows'
             - 'after step 6 (drag): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
             - 'after step 6 (drag): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-    cells:
-        ref: "#4850, #4120"
-        reason: "an index into the collect is an error in an input and as a target"
-        fails:
-            - 'after step 3 (typeMath): p shows "( 7, 8 ) ( 6, 6, 5 ) 2", expected "(7,8) (3,4,5) 2"'
-            - 'after step 4 (typeMath): p shows "( 7, 8 ) ( 6, 6, 5 ) 2", expected "(7,8) (6,6,6) 2"'
-            - 'after step 5 (click): p shows "( 9, 9 ) ( 6, 6, 5 ) 2", expected "(9,9) (6,6,6) 2"'
-            - 'after step 6 (drag): p shows "( -5, -6 ) ( 6, 6, 5 ) 2", expected "(-5,-6) (6,6,6) 2"'
 ```
 
 ```yaml case

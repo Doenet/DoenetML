@@ -768,7 +768,7 @@ impl<'c> Stamp<'c> {
         let sel = prop
             .sel_on(ty)
             .filter(|s| matches!(s, PropSel::Parts { .. }))?;
-        let live_at = ty.live_parts(sel, crate::aggregate::AggregateTree::plan_props(self, c))?;
+        let live_at = ty.live_parts(sel, self.coords_plan_props(c))?;
         Some(self.coords_of(p, at, ty, sel, live_at, label, t))
     }
 
@@ -789,7 +789,7 @@ impl<'c> Stamp<'c> {
         let sel = prop
             .sel_on(ty)
             .filter(|s| matches!(s, PropSel::Parts { .. }))?;
-        let props = crate::aggregate::AggregateTree::plan_props(self, c);
+        let props = self.coords_plan_props(c);
         let (live_at, flag) = ty.made_parts(sel, props)?;
         let (parts, live, mut label) = self.coords_of(p, at, ty, sel, live_at, label, t);
         let kind = SymKind::live_coords(parts.len(), flag.is_some());

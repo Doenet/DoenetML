@@ -938,6 +938,8 @@ fn in_space(ctx: &mut PlanCtx<'_, '_>, constraints: Vec<Member>) -> Result<Vec<M
                                 plane &= matches!(
                                     ctx.constrain_target(p),
                                     Ok(ConstrainTarget::Graph { .. }
+                                        | ConstrainTarget::Parametric
+                                        | ConstrainTarget::Spline { .. }
                                         | ConstrainTarget::Polygon { .. })
                                 ) || matches!(
                                     ctx.constrain_target(p),
@@ -1333,6 +1335,21 @@ impl Program {
                     }
                     _ => super::attract_to::Attrs::of(&c.record).children,
                 };
+                // Objects a repeat makes as many of as a reader enters: an
+                // info at load, there for good, as the constraint holds
+                // nothing while there are none (DIAGNOSTICS-2.2, #3798).
+                if ctx.content_count_read(c.node) {
+                    let tag = c.component_type.tag();
+                    ctx.info_at_attribute_of(
+                        c.node,
+                        None,
+                        "cells-constraint-may-have-no-object",
+                        &format!(
+                            "What this `<{tag}>` constrains to is made as many times as a reader enters. While that makes none, it does nothing."
+                        ),
+                        &[("componentType", tag.into())],
+                    );
+                }
                 let Targets { fixed, cases } = targets(ctx, &children, c.component_type.tag())?;
                 let Some((shown, cases)) = cases else {
                     return self.objects(ctx, wiring, c, &fixed);
@@ -1647,6 +1664,34 @@ impl Program {
                     self.code(code::POINT);
                     let scales = nearest_as_curve(ctx, p)?.then_some(self.scales);
                     for at in on_graph(ctx, wiring, point, p, target, scales)? {
+                        self.args.push(Arg::Own(wiring.hidden_wire(at)));
+                    }
+                }
+                // Its point nearest the point, in the graph's scales where
+                // the constraint says so (#5258).
+                ConstrainTarget::Parametric => {
+                    let Some(point) = self.point else {
+                        self.split = true;
+                        return Err(Error::Unsupported(
+                            "a constraint to a curve after another in one <case>".into(),
+                        ));
+                    };
+                    self.follows = true;
+                    self.code(code::POINT);
+                    for at in on_parametric(ctx, wiring, point, p, self.scales)? {
+                        self.args.push(Arg::Own(wiring.hidden_wire(at)));
+                    }
+                }
+                ConstrainTarget::Spline { n, uniform } => {
+                    let Some(point) = self.point else {
+                        self.split = true;
+                        return Err(Error::Unsupported(
+                            "a constraint to a curve after another in one <case>".into(),
+                        ));
+                    };
+                    self.follows = true;
+                    self.code(code::POINT);
+                    for at in on_spline(ctx, wiring, point, p, self.scales, n, uniform)? {
                         self.args.push(Arg::Own(wiring.hidden_wire(at)));
                     }
                 }
@@ -1985,6 +2030,168 @@ fn on_graph(
     } else {
         [along, across]
     })
+}
+
+/// The point of the parametric curve `p` names nearest the point asked,
+/// `[raw_x, raw_y]`, distances in `scales` (#5258): its x and y, over its
+/// parameter from `parMin` to `parMax`, each coordinate its function's
+/// value there (ADR 0092).
+fn on_parametric(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    [raw_x, raw_y]: [Port; 2],
+    p: RefId,
+    scales: [Arg; 2],
+) -> Result<[Wire; 2]> {
+    let port = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &'static str| {
+        Ok::<_, Error>(wiring.hidden(Source::reference(ctx.with_prop(p, name)?)))
+    };
+    let mut args = vec![Arg::Own(raw_x), Arg::Own(raw_y)];
+    args.extend(scales);
+    // A function returning a pair: its graph a curve from -10 to 10, as a
+    // curve's parameter runs where none is written, each coordinate an
+    // entry of its formula in its variable and over its domain.
+    if ctx.reference_type(p)? == Some(ComponentType::Function) {
+        let entries = match ctx.target_record(p)? {
+            Some((_, record)) => crate::components::values::curve::tuple_coordinates(ctx, &record)?,
+            None => None,
+        };
+        let Some(entries) = entries.filter(|e| e.len() == 2) else {
+            return Err(Error::Unsupported("constrainTo this <function>".into()));
+        };
+        args.extend([Arg::Const(-10.0), Arg::Const(10.0)]);
+        let var = wiring.hidden(Source::reference(ctx.with_prop(p, "variable")?));
+        let mut domain = Vec::with_capacity(4);
+        for name in &crate::components::FUNCTION_PROPS[1..] {
+            domain.push(wiring.hidden(Source::reference(ctx.with_prop(p, name)?)));
+        }
+        let domain: [Port; 4] = domain.try_into().expect("four domain props");
+        for entry in entries {
+            // Its formula read here: a reference in it would be read from
+            // where the point is, so one is refused.
+            if entry.iter().any(|t| matches!(t, Token::Cell(_))) {
+                return Err(Error::Unsupported(
+                    "constrainTo a <function> of a pair whose formula holds a reference".into(),
+                ));
+            }
+            let expr = ctx.sym_tokens(&entry)?;
+            let expr = wiring.hidden(expr);
+            let of = crate::components::values::curve::one_piece(wiring, expr, var, domain);
+            args.extend(of.into_iter().map(Arg::Own));
+        }
+        let at = wiring.hidden(Source::op(OpSpec::Sym(SymKind::NearestOnCurve), args));
+        return Ok([
+            Wire::own(at),
+            Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(at, 1)))),
+        ]);
+    }
+    for name in ["parMin", "parMax"] {
+        args.push(Arg::Own(port(ctx, wiring, name)?));
+    }
+    // Each coordinate's function: its expression, variable and domain.
+    const FUNCTIONS: [[&str; 6]; 2] = [
+        [
+            "functionExpr",
+            "variable",
+            "domainMin",
+            "domainMax",
+            "domainMinClosed",
+            "domainMaxClosed",
+        ],
+        [
+            "functionExpr2",
+            "variable2",
+            "domainMin2",
+            "domainMax2",
+            "domainMinClosed2",
+            "domainMaxClosed2",
+        ],
+    ];
+    for [expr, var, lo, hi, lo_closed, hi_closed] in FUNCTIONS {
+        let (expr, var) = (port(ctx, wiring, expr)?, port(ctx, wiring, var)?);
+        let domain = [
+            port(ctx, wiring, lo)?,
+            port(ctx, wiring, hi)?,
+            port(ctx, wiring, lo_closed)?,
+            port(ctx, wiring, hi_closed)?,
+        ];
+        let of = crate::components::values::curve::one_piece(wiring, expr, var, domain);
+        args.extend(of.into_iter().map(Arg::Own));
+    }
+    let at = wiring.hidden(Source::op(OpSpec::Sym(SymKind::NearestOnCurve), args));
+    Ok([
+        Wire::own(at),
+        Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(at, 1)))),
+    ])
+}
+
+/// The point of the spline of the `<curve>` `p` names, of `n` through
+/// points, nearest the point asked, `[raw_x, raw_y]`, distances in
+/// `scales` (#5258): its x and y, over its parameter from `parMin` to
+/// `parMax`, past an end where it is extrapolated, as it is drawn
+/// ([`SymKind::SampleBezier`]).
+fn on_spline(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    [raw_x, raw_y]: [Port; 2],
+    p: RefId,
+    scales: [Arg; 2],
+    n: usize,
+    uniform: bool,
+) -> Result<[Wire; 2]> {
+    let mut port = |ctx: &mut PlanCtx<'_, '_>, name: &'static str| -> Result<Port> {
+        Ok(wiring.hidden(Source::reference(ctx.with_prop(p, name)?)))
+    };
+    let mut args = vec![Arg::Own(raw_x), Arg::Own(raw_y)];
+    args.extend(scales);
+    for name in ["parMin", "parMax", "splineTension"] {
+        args.push(Arg::Own(port(ctx, name)?));
+    }
+    // Each through point, then its control vectors, toward the previous
+    // point and toward the next (ADR 0091).
+    let through = ctx.with_prop(p, "throughPoints")?;
+    let ty = ctx.reference_type(p)?.unwrap_or(ComponentType::Curve);
+    let mut sides = Vec::with_capacity(2);
+    for name in ["previousControls", "nextControls"] {
+        let Some(side) = ctx.with_sequence(p, ty, name) else {
+            return Err(Error::Unsupported(format!(
+                "a constraint to a <{}>",
+                ty.tag()
+            )));
+        };
+        sides.push(side);
+    }
+    for k in 0..n {
+        let points = [
+            GivenPoint::Item(through, k),
+            GivenPoint::Item(sides[0], k),
+            GivenPoint::Item(sides[1], k),
+        ];
+        for at in points {
+            for j in 0..2 {
+                args.push(Arg::Own(wiring.hidden(at.coord(j))));
+            }
+        }
+        args.push(Arg::Const(crate::program::bezier_controls::BOTH));
+    }
+    let flags = ["extrapolateBackward", "extrapolateForward"];
+    for name in flags {
+        let r = ctx.with_prop(p, name)?;
+        args.push(Arg::Own(wiring.hidden(Source::reference(r))));
+    }
+    // The graph's edges, where a parabola past an end turns back.
+    match graph_props(ctx, ["xmin", "xmax", "ymin", "ymax"]) {
+        Some(bounds) => args.extend(bounds.map(|b| Arg::Own(wiring.hidden(b)))),
+        None => args.extend([Arg::Const(NO_VALUE); 4]),
+    }
+    let at = wiring.hidden(Source::op(
+        OpSpec::Sym(SymKind::NearestOnSpline { uniform }),
+        args,
+    ));
+    Ok([
+        Wire::own(at),
+        Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(at, 1)))),
+    ])
 }
 
 #[cfg(all(test, feature = "testing"))]

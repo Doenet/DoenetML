@@ -2527,6 +2527,31 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// The plan of point or vector `c` that counts its coordinates: its
+    /// own, or for a copy of one (a collect's item, #4850) the plan of the
+    /// one it copies, whose `numDimensions` its own aliases. As the build
+    /// finds it (`Builder::coords_plan_props`).
+    pub(super) fn coords_plan_props(&self, c: Comp) -> Option<&[Source]> {
+        let ty = self.component_type(c);
+        let Some(crate::components::TextKind::Coords(n, ..)) = ty.text_kind() else {
+            return crate::aggregate::AggregateTree::plan_props(self, c);
+        };
+        let mut c = c;
+        for _ in 0..crate::limits::MAX_POINT_DIMS * 8 {
+            if let Comp::Elem(..) = c {
+                return crate::aggregate::AggregateTree::plan_props(self, c);
+            }
+            let Def::Alias(to) = self.g.defs[self.slot(c, n).index()] else {
+                return None;
+            };
+            match self.comp_of(to) {
+                Some((k, pi)) if pi == n && self.component_type(k) == ty => c = k,
+                _ => return None,
+            }
+        }
+        None
+    }
+
     /// How many public ports component `c` has.
     pub(super) fn n_public(&self, c: Comp) -> usize {
         match c {
@@ -2850,7 +2875,7 @@ impl<'c> Stamp<'c> {
             PropSel::Parts { .. } => {
                 let used = self
                     .component_type(c)
-                    .parts_used(sel, crate::aggregate::AggregateTree::plan_props(self, c));
+                    .parts_used(sel, self.coords_plan_props(c));
                 return Some(
                     sel.parts()[..used]
                         .iter()

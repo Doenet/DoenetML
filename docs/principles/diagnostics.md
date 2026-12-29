@@ -2056,11 +2056,6 @@ expectedFailures:
         reason: "shows `NaN`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "ADR 0037"
-        reason: "no info for parameters an input makes invalid"
-        fails:
-            - 'after the load: no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -2363,7 +2358,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<math>x</math>"'
             - 'after the load: no warning at "<math displayDigits=\"$n\">y</math>"'
-            - 'after the load: no info at "displayDigits=\"$n\""'
             - 'after the load: no warning at "<math>z</math>"'
             - 'after the load: no info at "styleNumber=\"$n\""'
 ```
@@ -4865,11 +4859,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
 ```
 
 ```yaml case

@@ -220,7 +220,6 @@ expectedFailures:
         ref: "#3222, #3906"
         reason: "the info that variants may repeat is at the tag, and none at an index past this variant's count"
         fails:
-            - 'no info at "$s[2]"'
             - 'unexpected info doenet-i0023 at "<selectPrimeNumbers name=\"s\" to=\"30\" numToSelect=\"$n\"/>"'
 ```
 

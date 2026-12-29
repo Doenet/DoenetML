@@ -1,8 +1,8 @@
 # Exit status: where `claude/cells-exit` stands against the exit criteria
 
-Measured on 2026-12-29 at 10:00 UTC against [exit-criteria.md](exit-criteria.md).
-- The runs are Pass 40, on `2c864cb79`, which ran locally on a fresh release wasm built with binaryen 117, as CI builds it.
-- The parity lock ran on `054b65176`.
+Measured on 2026-12-29 at 15:15 UTC against [exit-criteria.md](exit-criteria.md).
+- The runs are Pass 42, on `64aeb052e`, which ran locally on a fresh release wasm built with binaryen 117, as CI builds it.
+- The parity lock ran on `054b65176` (not re-run since 08:40).
 - CI evidence comes from the checkpoint `d62a4af3f` on `claude/cells-exit-ci`, because each next push cancels CI on the branch tip itself.
 
 Stream T (tip health) replaces this file at each six-hourly re-check. Reds on the tip are in
@@ -10,10 +10,10 @@ Stream T (tip health) replaces this file at each six-hourly re-check. Reds on th
 
 | Criterion | Status | In one line |
 | --- | --- | --- |
-| 1. The specification holds | fail | 7,045 cases; 670 carry a `cells` marker (646 to do, 24 accepted divergences) |
-| 2. Nothing silently missing | gap | 113 schema gaps; 19 docs examples known to fail, and 2 new failures routed |
-| 3. Every consumer on the core API | gap | #2930 and #2934 open; 7 of 256 parity rows open, 2 of them on the core |
-| 4. Students' work is safe | fail | 27 marked cases fail at a reload, none of them only there |
+| 1. The specification holds | fail | 7,194 cases; 572 carry a `cells` marker (548 to do, 24 accepted divergences) |
+| 2. Nothing silently missing | gap | 113 schema gaps; 19 docs examples known to fail, none failing otherwise |
+| 3. Every consumer on the core API | gap | #2930 and #2934 open; 6 of 256 parity rows open, 1 of them on the core |
+| 4. Students' work is safe | fail | 33 marked cases fail at a reload, none of them only there |
 | 5. No known crash from author input | fail | The nightly fuzzer on `main` failed its last 10 runs (12-20 to 12-29); its panics are with stream C4 |
 | 6. Not worse for students | pass | CI's Viewer Perf on `d62a4af3f`: first render 0.31×, drag 0.02×, key 0.03× |
 | The wasm's size | pass | CI on `d62a4af3f`: 9,241.9 kB raw (96.4% of the ceiling), 2,515.6 kB brotli (96.3%) |
@@ -23,14 +23,14 @@ Stream T (tip health) replaces this file at each six-hourly re-check. Reds on th
 
 ## 1. The specification holds: fail
 
-- **Cases** (Pass 40, on `2c864cb79`): every test in the principles directory passes (24,665). On cells
-  there was 1 unexpected pass and 5 drifts:
-  - The unexpected pass (selectPrimeNumbers.md) and the stale entries in lists.md and names.md were
-    cleared on `0474190a1`.
-  - The 3 drifts in interaction.md and matrixInput.md are P2's (#5179).
-- **Markers:** 670 of 7,045 on `2c864cb79`, down from 825 at Pass 39 (the baseline after #5194 is 740).
-  24 are accepted divergences. The JavaScript core has 2,065. `node scripts/cells-markers.mjs` gives the
-  table.
+- **Cases** (Pass 42, on `64aeb052e`): every test in the principles directory passes (25,118). On cells
+  there was no unexpected pass and 7 drifts:
+  - 4 were stale entries only, cleared in `5b19a27e7`.
+  - 3 in values.md are new infos `cells-position-from-input` from c8cf9ad5f (#5180), routed to its
+    author. One of them is at a point whose x and y give every coordinate, where the spec wants none.
+- **Markers:** 572 of 7,194 on `5b19a27e7`, down from 670 at Pass 40 and 627 at Pass 41 (the baseline
+  after #5194 is 740). 24 are accepted divergences. The JavaScript core has 2,177. `node
+  scripts/cells-markers.mjs` gives the table.
 - **Tag coverage:** 114 of the 272 schema tags have neither a page in `docs/tags` nor an entry in
   [removed-in-0.8.md](removed-in-0.8.md), the same as at the last re-check.
 - **Divergence list:** the maintainer hasn't reviewed a single list yet.
@@ -39,35 +39,34 @@ Stream T (tip health) replaces this file at each six-hourly re-check. Reds on th
 
 - **Audit:** P1's audit (not re-run) found no silent gap and 11 loud core gaps, all assigned.
 - **Properties and attributes:** `schema-gaps.txt` has 113 entries, down from 128.
-- **Docs examples** (on `2c864cb79`): 4,949 of 4,951. The cells known failures hold 19 records. The 2
-  failures are new load-time infos, routed:
-  - `circle.mdx:200` comes from 6730af674 (#5180).
-  - `updateValue.mdx:140` comes from 976e1d87e (#5179).
+- **Docs examples** (on `64aeb052e`): 4,951 of 4,951. The cells known failures hold 19 records. Since
+  the last re-check, `circle.mdx:200` was fixed (6764c8a1), `updateValue.mdx:140` was fixed (55853980c0)
+  and the 9 orbitalDiagram examples were fixed (b9871ee8).
 
 ## 3. Every consumer on the core API: gap
 
 - **Parity rows:** [CORE-REQUESTS.md](../../test-cypress/parity/CORE-REQUESTS.md) has 256 rows. By what
   each row says, 7 are open:
-  - On the core: 187 and 250.
+  - On the core: 187 (partly fixed).
   - With P2 and the prototype team: 119 and 120 (`<animateFromSequence>`), and 140 and 151 (the math parse
     layer).
   - Waiting on spec #4807: 234.
 
-  Row 252 is fixed in both halves; rows 253 to 256 are decided or fixed.
+  Row 250 was fixed in fa20500a (C9); rows 252 to 256 are decided or fixed.
 - **Parity lock** (on `054b65176`): 62 documents, 47 identical, no new difference. The legend document
   went back to 0.092% with d85f311e.
 - **Issues:** #2930 (UI strings through `@doenet/i18n`), #2934 (porting the behavioural specs) and #2868
   (the prototype viewer becomes the viewer) are open.
-- **What a host receives** (`doenetml-worker` `test/events.test.ts`, on `2c864cb79`): 146 of 146. Since
+- **What a host receives** (`doenetml-worker` `test/events.test.ts`, on `64aeb052e`): 146 of 146. Since
   step D (6e048606f), an action returns an `Update`, and its click-time messages are Refusals in
   `Update.refusedRequests`. A `Diagnostic` is made only in the compile (guard test
   `made_only_in_the_compile::what_makes_a_diagnostic_is_the_compiles`).
-- **Checkpoint CI:** all green on `d62a4af3f` (31 succeeded, 1 skipped). doenetml-core passes 291/291 on
-  `2c864cb79`.
+- **Checkpoint CI:** no newer checkpoint than `d62a4af3f` at this re-check; it is all green (31 succeeded, 1 skipped). doenetml-core passes 291/291 on
+  `64aeb052e`, and cargo 3,764/0.
 
 ## 4. Students' work is safe: fail
 
-- **Reloads:** 27 marked cases name a failure at a reload, down from 43. None fails only there: each
+- **Reloads:** 33 marked cases name a failure at a reload, up from 27. None fails only there: each
   fails before its first reload too.
 - **Saving** (stream 7, 12-26, not re-run): the unmarked cases with steps keep every value through a save
   and reload after each step.
@@ -75,7 +74,8 @@ Stream T (tip health) replaces this file at each six-hourly re-check. Reds on th
 
 ## 5. No known crash from author input: fail
 
-- **Fuzzer:** it has failed on `main` every night from 12-20 to 12-29; the last clean run was 12-19. On
+- **Fuzzer:** it has failed on `main` every night from 12-20 to 12-29; the last clean run was 12-19. The
+  12-30 run is due at about 06:45 UTC. On
   12-29 (`d31de6158`):
   - `load_and_tick` panics at `compile/read/reader.rs:343`.
   - `load_json` and `load_binary` time out on an input (32 s and 42 s; the limit is 30 s).

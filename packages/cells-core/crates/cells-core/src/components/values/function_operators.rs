@@ -74,6 +74,16 @@ component! {
         globalInfimum: by_planner { expr_when: globalInfimum },
         globalMaximum: by_planner { expr_when: globalMaximum },
         globalSupremum: by_planner { expr_when: globalSupremum },
+        // Each global extremum's location and value, a number, a blank
+        // where there is none (function.global-extrema, #5269).
+        globalMinimumLocation: by_planner { infinite },
+        globalMinimumValue: by_planner { infinite },
+        globalInfimumLocation: by_planner { infinite },
+        globalInfimumValue: by_planner { infinite },
+        globalMaximumLocation: by_planner { infinite },
+        globalMaximumValue: by_planner { infinite },
+        globalSupremumLocation: by_planner { infinite },
+        globalSupremumValue: by_planner { infinite },
         // Attributes read back as the current core shows them (ADR 0124).
         applyStyleToLabel: echo("false"),
         // Its label as text (INHERITANCE-1.9), as a `<function>`'s.
@@ -282,6 +292,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         globalInfimum: extrema.global_infimum,
         globalMaximum: extrema.global_maximum,
         globalSupremum: extrema.global_supremum,
+        globalMinimumLocation: extrema.global_minimum_location,
+        globalMinimumValue: extrema.global_minimum_value,
+        globalInfimumLocation: extrema.global_infimum_location,
+        globalInfimumValue: extrema.global_infimum_value,
+        globalMaximumLocation: extrema.global_maximum_location,
+        globalMaximumValue: extrema.global_maximum_value,
+        globalSupremumLocation: extrema.global_supremum_location,
+        globalSupremumValue: extrema.global_supremum_value,
     });
     Ok(wiring)
 }

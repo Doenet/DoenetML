@@ -6152,12 +6152,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true 3" }] } }
     - { do: typeMath, name: mi, value: "4", expect: { showsOf: [{ name: p, shows: "false 3" }] } }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true 4" }] } }
-expectedFailures:
-    cells:
-        ref: "#4824"
-        reason: "justSubmitted stays true once the response changes"
-        fails:
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -9439,11 +9433,6 @@ steps:
     - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "1 1 1 1" }] } }
 expectedFailures:
     js:
-        ref: "#5154"
-        reason: "the answer and its extend are each submitted, so the click uses two attempts"
-        fails:
-            - "after step 2 (submit): p shows"
-    cells:
         ref: "#5154"
         reason: "the answer and its extend are each submitted, so the click uses two attempts"
         fails:

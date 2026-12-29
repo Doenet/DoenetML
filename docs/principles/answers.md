@@ -546,11 +546,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no info at "$a.submittedResponses.mi[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.submittedResponses.mi[2]"'
 ```
 
 ```yaml case
@@ -728,11 +723,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no info at "$a.submittedResponses.ci[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.submittedResponses.ci[2]"'
 ```
 
 ```yaml case
@@ -831,14 +821,6 @@ expectedFailures:
             - 'no info at "$a.submittedResponse[2]"'
             - 'unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
             - 'unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.currentResponse[1]"'
-            - 'no info at "$a.currentResponse[2]"'
-            - 'no info at "$a.submittedResponse[1]"'
-            - 'no info at "$a.submittedResponse[2]"'
 ```
 
 ```yaml case
@@ -872,13 +854,6 @@ expectedFailures:
             - 'no info at "<text extend=\"$a.currentResponse[1]\"/>"'
             - 'no info at "$a.submittedResponse[2]"'
             - 'unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.currentResponse[1]"'
-            - 'no info at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'no info at "$a.submittedResponse[2]"'
 ```
 
 ```yaml case
@@ -2363,12 +2338,6 @@ expect:
 steps:
     - { do: typeMath, name: m, value: "1", expect: { diagnostics: *d } }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 1" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#4818"
-        reason: "the document's credit is 1 at the load, before the answer that isn't broken is submitted"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -2386,13 +2355,6 @@ expectedFailures:
         ref: "#5236"
         reason: "the answer in the solution counts in the credit once the solution is opened"
         fails:
-            - "after step 3 (open): p shows"
-            - "after step 4 (submit): p shows"
-    cells:
-        ref: "#5236"
-        reason: "the answer in the solution counts in the credit"
-        fails:
-            - "after step 2 (submit): p shows"
             - "after step 3 (open): p shows"
             - "after step 4 (submit): p shows"
 ```
@@ -4915,18 +4877,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "referencesAreResponses=\"n1 n2\""'
             - 'unexpected warning doenet-w0077 at "referencesAreResponses=\"n1 n2\""'
-    cells:
-        ref: "#5234"
-        reason: "the answer is refused, an error box in its place"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "referencesAreResponses=\"n1 n2\""'
-            - 'after step 1 (typeMath): no error at "referencesAreResponses=\"n1 n2\""'
-            - 'after step 2 (typeMath): no error at "referencesAreResponses=\"n1 n2\""'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
-            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that'
 ```
 
 ### ANSWERS-2.2: an award or a choice can only be copied

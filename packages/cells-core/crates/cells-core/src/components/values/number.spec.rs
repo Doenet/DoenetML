@@ -204,6 +204,8 @@ spec! {
     case "display settings are values" {
         doenet r#"<mathInput name="k" prefill="3"><label>k</label></mathInput>
                   <number name="n" displayDecimals="$k" displaySmallAsZero>1.23456</number>"#;
+        // Read from an input: an info at load (#3494).
+        diagnostics["cells-setting-default"]
         expect { "n.displayDecimals" = 3, "n.displaySmallAsZero" = 1e-14 }
         request { "k.expr" = "5" }
         expect { "n.displayDecimals" = 5 }

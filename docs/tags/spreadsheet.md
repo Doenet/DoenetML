@@ -908,14 +908,6 @@ doenetML: |
     <spreadsheet name="s" minNumRows="1" minNumColumns="3"><row><cell>(1,2)</cell><cell>3</cell><cell>(5,6)</cell></row></spreadsheet>
     <p name="p"><list name="l" extend="$s.pointsInCells"/></p><p name="q">$l.numItems $l[3].x</p>
 expect: { showsOf: [{ name: p, shows: "(1,2), ＿, (5,6)" }, { name: q, shows: "3 5" }] }
-expectedFailures:
-    cells:
-        ref: "#5253"
-        reason: "a list made from pointsInCells is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" extend=\"$s.pointsInCells\"/>"'
 ```
 
 ### spreadsheet.prefill-reference: a cell's `prefill` may be a reference, and the cell holds its text

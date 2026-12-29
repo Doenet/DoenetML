@@ -839,6 +839,42 @@ fn unscored_answers<'d, I: Iterator<Item = &'d Diagnostic>>(
         .collect()
 }
 
+/// The `<answer>`s of `plans` made from what names nothing: an error of the
+/// author's (`doenet-`) at the reference its `extend`, `copy` or
+/// `copyWithState` writes, so each of its props is the missing value. It
+/// is lost for what the author wrote, as a refused one is (DIAGNOSTICS-2.5,
+/// #4818).
+fn answers_made_of_nothing<'d, I: Iterator<Item = &'d Diagnostic>>(
+    dast: &Dast,
+    plans: &Plans,
+    errors: &dyn Fn() -> I,
+) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    let answers = plans
+        .templates
+        .iter()
+        .flat_map(|t| t.view().rows())
+        .map(|el| el.node)
+        .filter(|&n| !n.is_none() && dast.str(n) == "answer");
+    for answer in answers {
+        let at: HashSet<NodeId> = ["extend", "copy", "copyWithState"]
+            .iter()
+            .filter_map(|a| dast.attr_peek(answer, a))
+            .flat_map(|a| dast.attr_children(a).iter().copied())
+            .collect();
+        if !at.is_empty()
+            && errors().any(|d| {
+                d.kind == Kind::Error
+                    && d.code.starts_with("doenet-")
+                    && d.node.is_some_and(|n| at.contains(&n))
+            })
+        {
+            out.push(answer);
+        }
+    }
+    out
+}
+
 /// The compile's loop: plan `dast`, boxing every element that fails where
 /// it fails; then run `check` on the plan. An element `check` fails on, or
 /// a failure no element could carry, is boxed and the plan made again;
@@ -1085,6 +1121,10 @@ fn plan_and_check<T>(
         });
         let refused = unscored_answers(dast, &plans, &|| errors.iter().chain(&boxed_here));
         plans.unscored.extend(refused);
+        let made_of_nothing = answers_made_of_nothing(dast, &plans, &|| {
+            errors.iter().chain(&boxed_here).chain(&warnings)
+        });
+        plans.unscored.extend(made_of_nothing);
         match check(dast, &mut plans) {
             Ok(checked) => {
                 crate::trace::count("boxed", boxed_here.len());

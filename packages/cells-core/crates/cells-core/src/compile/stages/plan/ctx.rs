@@ -2876,6 +2876,29 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_with_prop(&mut self.p.ar, self.t, p, prop)
     }
 
+    /// The named sequence `name` of the element `p` names, of type `ty`,
+    /// one no reference names (a curve's `previousControls`): read by its
+    /// position. None where `p` names a prop, or `ty` has no such
+    /// sequence.
+    pub(crate) fn with_sequence(
+        &mut self,
+        p: RefId,
+        ty: ComponentType,
+        name: &'static str,
+    ) -> Option<RefId> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let at = ty.shape().sequence_position(name)?;
+        plan.prop = Some(RefProp::of(
+            ty,
+            crate::components::PropSel::At(crate::components::PropAt::Sequence(at)),
+        ));
+        plan.display = RefDisplay::Prop(Box::new(plan.display), name);
+        Some(self.p.ar.push_ref(plan))
+    }
+
     /// [`with_prop`](Self::with_prop) for a prop of the element `p` names,
     /// of type `ty`, that may be private, which no reference names: read
     /// by its position. None where `p` names a prop, or `ty` has no
@@ -2903,6 +2926,30 @@ impl<'a> PlanCtx<'_, 'a> {
     /// None for one that reads no prop.
     pub(crate) fn ref_prop_name(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
+    }
+
+    /// Whether the single-cell prop `p` names is planned so that a 0 can't
+    /// be written to it: a style number of what draws in a style's colors,
+    /// where a 0 gives way to the style around it (`ZeroTo`, INHERITANCE-1.5,
+    /// ADR 0126). False where its element is not planned yet.
+    pub(crate) fn prop_refuses_zero(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        let Some(RefProp {
+            sel: PropSel::At(PropAt::Position(pi)),
+            ..
+        }) = plan.prop
+        else {
+            return false;
+        };
+        if plan.hops != 0 || !plan.entries.is_empty() || plan.then.is_some() {
+            return false;
+        }
+        let Some((rt, re)) = self.p.rd.static_target(&self.p.ar, self.t, p) else {
+            return false;
+        };
+        let source =
+            (self.p.tables[rt.index()].plans.get(re.index())).and_then(|plan| plan.props.get(pi));
+        matches!(source, Some(Source::Flow(Flow::Op(op, _))) if **op == OpSpec::ZeroTo)
     }
 
     /// The prop of this very element that `p` names whole
@@ -3215,13 +3262,49 @@ impl<'a> PlanCtx<'_, 'a> {
             .constrain_target
             .or(pieces)
             .ok_or_else(|| Error::Unsupported(format!("constrainTo a <{}>", target.tag())))?;
+        // Where the type's record decides otherwise (a function returning a
+        // pair, #5258).
+        if let Some(refine) = target.def().refine_target
+            && let Some((_, record)) = self.target_record(p)?
+        {
+            return (refine.0)(self, &record);
+        }
         let ConstrainTarget::ByElement(decide) = declared else {
             return Ok(declared);
         };
         // Decided by what the element is (ADR 0087), from its record.
-        let (_, record) = self
-            .target_record(p)?
-            .ok_or_else(|| Error::Unsupported(format!("constrainTo a <{}>", target.tag())))?;
+        let Some((mut rt, mut re)) = self.p.rd.static_target(&self.p.ar, self.t, p) else {
+            return Err(Error::Unsupported(format!(
+                "constrainTo a <{}>",
+                target.tag()
+            )));
+        };
+        // A copy written with nothing of its own (`<curve extend="$c"
+        // nearestPointAsCurve/>` in the constraint, #5258) is what it
+        // copies; one writing its shape anew is refused.
+        for _ in 0..32 {
+            let el = self.p.rd.own_row(rt, re);
+            let Some(q) = el.extend else { break };
+            let d = self.p.rd.dast;
+            let node = el.node;
+            let writes = node != NodeId::NONE
+                && (d.children(node).iter().any(|&k| {
+                    d.kind(k) != crate::dast::NodeKind::Text || !d.str(k).trim().is_empty()
+                }) || EXTEND_SHAPE_ATTRS
+                    .iter()
+                    .any(|a| d.attr_peek(node, a).is_some()));
+            if writes {
+                return Err(Error::Unsupported(format!(
+                    "constrainTo a <{}> that copies another and writes more of its shape",
+                    target.tag()
+                )));
+            }
+            let Some(source) = self.p.rd.static_target(&self.p.ar, rt, q) else {
+                break;
+            };
+            (rt, re) = source;
+        }
+        let record = self.p.parsed.record(rt, re)?;
         (decide.0)(self, &record)
     }
 
@@ -3358,6 +3441,13 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn writes_these(&self, nodes: &[NodeId]) -> bool {
         let node = self.node();
         node != NodeId::NONE && (nodes.iter()).all(|n| self.p.rd.dast.children(node).contains(n))
+    }
+
+    /// Whether a graph above the element may draw and drag what it makes,
+    /// or a reference names an `anchor`: else where it is drawn costs no
+    /// state, as an anchor's doesn't (ADR 0019, 0047).
+    pub(crate) fn draws_in_graph(&self) -> bool {
+        self.p.anchor_named || self.p.rd.under_graph(self.t, self.e)
     }
 
     /// Whether the element's children as written are spaces or line
@@ -5145,6 +5235,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `condition`, or that of each of its `<case>`s, is `false` written
     /// literally, and it has no `<else>`.
     pub(crate) fn ref_never_shown(&self, p: RefId) -> bool {
+        if let Some(never) = self.named_in_cases_never_shown(p) {
+            return never;
+        }
         let Some(row) = self.ref_written_row(p) else {
             return false;
         };
@@ -5170,6 +5263,69 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         cases > 0
+    }
+
+    /// Whether `p`, a name a `<conditionalContent>` writes in its cases
+    /// (`$n` of `<case condition="false"><number name="n"/></case>`), is
+    /// written only in cases whose condition is `false` as written, so
+    /// never shown (#4120, ACTIONS-1.6). None where `p` is no such name.
+    fn named_in_cases_never_shown(&self, p: RefId) -> Option<bool> {
+        let plan = &self.p.ar.refs[p.index()];
+        let [Step::Elem(_), Step::Iface(..)] = &plan.steps[..] else {
+            return None;
+        };
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return None;
+        }
+        let d = self.p.rd.dast;
+        let [name] = d.macro_path(plan.node) else {
+            return None;
+        };
+        let name = d.strings.get(*name).trim().to_string();
+        let mut conditional = plan.clone();
+        conditional.steps.truncate(1);
+        let row = {
+            let r = &conditional;
+            let Some(&Step::Elem(x)) = r.steps.last() else {
+                return None;
+            };
+            let t = self.p.rd.template_up(self.t, r.hops);
+            self.p.rd.referent_row(t, x)
+        };
+        let node = row.node;
+        if node == NodeId::NONE || d.str(node) != "conditionalContent" {
+            return None;
+        }
+        let rd = &self.p.rd;
+        let literal_false = |n: NodeId| {
+            d.attr_peek(n, "condition")
+                .and_then(|a| rd.attr_text(a))
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+        };
+        fn names(d: &crate::dast::Dast, n: NodeId, name: &str, depth: u8) -> bool {
+            depth < 32
+                && d.children(n).iter().any(|&k| {
+                    d.kind(k) == NodeKind::Element
+                        && (d.attr_peek(k, "name").is_some_and(|a| {
+                            (d.attr_children(a).iter())
+                                .map(|&c| d.str(c))
+                                .collect::<String>()
+                                .trim()
+                                == name
+                        }) || names(d, k, name, depth + 1))
+                })
+        }
+        let mut found = false;
+        for &k in d.children(node) {
+            if d.kind(k) != NodeKind::Element || !names(d, k, &name, 0) {
+                continue;
+            }
+            if !(d.str(k) == "case" && literal_false(k)) && !literal_false(node) {
+                return Some(false);
+            }
+            found = true;
+        }
+        Some(found)
     }
 
     /// The texts of the `<choice>` children of the `<choiceInput>` that
@@ -7937,6 +8093,39 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|a| rd.reads_an_input(self.t, scope, rd.dast.attr_children(a)))
     }
 
+    /// Whether a repeat written in the content of node `node` (a member's,
+    /// as a point's `<constrainTo>`), or in a group there, has a count
+    /// that what a reader enters decides (`to="$n"`), so it may make
+    /// nothing (DIAGNOSTICS-2.2, #3798).
+    pub(crate) fn content_count_read(&self, node: NodeId) -> bool {
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        let mut todo: Vec<NodeId> = d.children(node).to_vec();
+        while let Some(n) = todo.pop() {
+            if d.kind(n) != crate::dast::NodeKind::Element || d.copy_kind(n).is_some() {
+                continue;
+            }
+            let counts: &[&str] = match d.str(n) {
+                "repeatForSequence" => &["from", "to", "length", "step"],
+                "repeat" => &["for"],
+                "group" => {
+                    todo.extend(d.children(n));
+                    continue;
+                }
+                _ => continue,
+            };
+            let read = counts.iter().any(|&name| {
+                d.attr(n, name)
+                    .is_some_and(|a| rd.reads_an_input(self.t, scope, d.attr_children(a)))
+            });
+            if read {
+                return true;
+            }
+        }
+        false
+    }
+
     /// Whether the element's own content, as written, reads an input by
     /// any chain of references (`<mean><sequence length="$n"/></mean>`):
     /// what a reader enters decides it (DIAGNOSTICS-2.2, #4235).
@@ -9655,4 +9844,15 @@ const READER_SET: &[&str] = &[
     "selectedValues",
     "selectedIndex",
     "selectedIndices",
+];
+
+/// The attributes that change what shape a copy is: a copy writing one is
+/// no constraint target as its referent is.
+const EXTEND_SHAPE_ATTRS: [&str; 6] = [
+    "through",
+    "flipFunction",
+    "splineForm",
+    "variable",
+    "parMin",
+    "parMax",
 ];

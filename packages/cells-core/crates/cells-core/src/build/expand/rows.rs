@@ -449,6 +449,20 @@ impl<'c> Builder<'c> {
         }
     }
 
+    /// Whether port `pi` of `c` is planned as a constant.
+    fn planned_const(&self, c: CompIdx, pi: usize) -> bool {
+        let i = self.comp_instance[c.index()];
+        if i.is_none() {
+            return false;
+        }
+        let inst = self.instances[i.index()];
+        let tpl = &self.compiled.plans.templates[inst.template.index()];
+        matches!(
+            tpl.plan(inst.elem).props.get(pi),
+            Some(Source::Leaf(Leaf::Const(_)))
+        )
+    }
+
     /// Port `pi` of `c`: its slot, or the constant planned for it where a
     /// pruned build gives the constant no slot (ADR 0126, decision 3).
     pub(in crate::build) fn slot_or_const(&mut self, c: CompIdx, pi: usize) -> Option<SlotId> {
@@ -518,6 +532,23 @@ impl<'c> Builder<'c> {
                     BuiltSource::Alias(entry)
                 };
                 self.set_source(s, source);
+            }
+            // Where a sort or a shuffle keeps where its rows were dragged
+            // (#4378): this row's anchor is its `k`-th, and a drag writes it
+            // there.
+            // Where no graph draws them, it keeps none (a constant).
+            if let (Some(list), Some(x), Some(y)) = (
+                list_ty.prop_index("rowAnchors"),
+                row.prop_index("anchorX"),
+                row.prop_index("anchorY"),
+            ) && !self.planned_const(comp, list)
+            {
+                let (list, k) = (self.slot(comp, list), self.const_slot(k as f64));
+                let sx = self.slot(m, x);
+                let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
+                self.set_source(sx, source);
+                let sy = self.slot(m, y);
+                self.set_source(sy, BuiltSource::VecOut(sx, 1));
             }
             // Not state: a made row has no essential key; what else its
             // type has, it has not.

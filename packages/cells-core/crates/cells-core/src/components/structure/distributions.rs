@@ -67,7 +67,7 @@ fn literals(params: &[Source]) -> Option<Vec<f64>> {
 /// would give where they describe no distribution, as an info at the tag,
 /// at the load and kept (DIAGNOSTICS-2.9, #5180). `message` and `args`
 /// are made only then.
-fn info_if_reader_decides(
+pub(crate) fn info_if_reader_decides(
     ctx: &mut PlanCtx<'_, '_>,
     params: &[Source],
     code: &'static str,
@@ -82,7 +82,7 @@ fn info_if_reader_decides(
 
 /// Parameter `attr` as a message shows it where a reader decides one: as
 /// written (`$m`), else `otherwise` (its default).
-fn as_written(ctx: &PlanCtx<'_, '_>, attr: &str, otherwise: &str) -> String {
+pub(crate) fn as_written(ctx: &PlanCtx<'_, '_>, attr: &str, otherwise: &str) -> String {
     ctx.written_attr_text(attr)
         .map(|t| t.trim().to_string())
         .filter(|t| !t.is_empty())

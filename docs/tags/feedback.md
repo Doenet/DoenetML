@@ -957,11 +957,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$ans.feedbacks[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$ans.feedbacks[1]"'
 ```
 
 ```yaml case
@@ -1210,11 +1205,4 @@ expectedFailures:
         reason: "the document doesn't load"
         fails:
             - "does not load: Error: Cannot read properties of undefined (reading 'createAttributesObject')"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$c1.feedbacks[1]"'
-            - 'no info at "$c1.feedbacks[2]"'
-            - 'no info at "$c2.feedbacks[1]"'
 ```

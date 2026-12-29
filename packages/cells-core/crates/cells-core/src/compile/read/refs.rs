@@ -879,7 +879,9 @@ impl<'a> SourceReader<'a> {
                 }
                 Step::Item(Collection::ListPoints, _) => {
                     ty = Some(match cur {
-                        Some(c) => list_row_type(self.outlined(t).elems[c.index()].component_type),
+                        Some(c) => self.made_row_type(t, c).unwrap_or_else(|| {
+                            list_row_type(self.outlined(t).elems[c.index()].component_type)
+                        }),
                         None => Role::ListPoint.ty(),
                     })
                 }
@@ -2623,6 +2625,36 @@ impl<'a> SourceReader<'a> {
                             written()
                         )
                     }
+                    // An entry of a response a reader enters or submits,
+                    // or of the feedbacks shown for it.
+                    (None, [Step::Elem(x)], false)
+                        if self.dast.macro_has_index(m)
+                            && plan.prop.as_ref().is_some_and(|p| {
+                                matches!(
+                                    &*p.name(),
+                                    "response"
+                                        | "responseTexts"
+                                        | "submitted"
+                                        | "submittedTexts"
+                                        | "_feedbacks[]"
+                                )
+                            })
+                            && matches!(
+                                self.elem(rt, *x).component_type.tag(),
+                                "answer" | "choice" | "choiceInput" | "award"
+                            )
+                            && plan.entries.first().is_none_or(|e| {
+                                e.index.constant_value().is_none_or(|k| {
+                                    self.most_entered(rt, *x)
+                                        .is_none_or(|most| k <= most as i64)
+                                })
+                            }) =>
+                    {
+                        format!(
+                            "'${}' names nothing while what a reader has entered has nothing there: it shows a blank then",
+                            written()
+                        )
+                    }
                     // A matrix input has a first row and column always.
                     (None, [Step::Elem(x)], false)
                         if self.dast.macro_has_index(m)
@@ -3132,6 +3164,49 @@ impl<'a> SourceReader<'a> {
                                 .is_some()
                     })
         })
+    }
+
+    /// The most entries a response or the feedbacks of element `x` of
+    /// template `t` can come to, where they are bounded: an answer's or
+    /// a choice input's choices, a choice's feedback codes and text. None:
+    /// unbounded (a tuple typed). An index past it names nothing ever:
+    /// no info.
+    fn most_entered(&self, t: TemplateId, x: ElemId) -> Option<usize> {
+        let el = self.elem(t, x);
+        let d = self.dast;
+        if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+            return None;
+        }
+        match el.component_type.tag() {
+            "choice" => {
+                let codes = d
+                    .attr_peek(el.node, "feedbackCodes")
+                    .and_then(|a| self.attr_text(a))
+                    .map_or(0, |v| v.split_whitespace().count());
+                let text = d.attr_peek(el.node, "feedbackText").is_some() as usize;
+                Some(codes + text)
+            }
+            "answer" | "choiceInput" => {
+                let mut stack = vec![el.node];
+                let mut choices = 0;
+                while let Some(n) = stack.pop() {
+                    for &k in d.children(n) {
+                        if d.kind(k) == NodeKind::Element {
+                            match d.str(k) {
+                                "choice" => choices += 1,
+                                // Another input's: unbounded.
+                                "mathInput" | "textInput" | "matrixInput" | "booleanInput" => {
+                                    return None;
+                                }
+                                _ => stack.push(k),
+                            }
+                        }
+                    }
+                }
+                (choices > 0).then_some(choices)
+            }
+            _ => None,
+        }
     }
 
     /// Whether reference `m` is written in an attribute of an action
@@ -5768,8 +5843,8 @@ impl<'a> SourceReader<'a> {
                     // reads it as cells: the reference ends at the grid,
                     // and the copy reads the address from it.
                     let whole = placed.is_none()
-                        && read_as.is_none()
-                        && ar.whole_grid
+                        && (read_as.is_none() && ar.whole_grid
+                            || read_as == Some(ReadAs::Point) && ar.whole_points)
                         && unindexed
                         && i + 1 == parts.len();
                     if placed.is_none() && !whole {
@@ -6595,7 +6670,8 @@ impl<'a> SourceReader<'a> {
                                     Some(Step::Item(Collection::ListPoints, _))
                                 ) =>
                                 {
-                                    list_row_type(component_type)
+                                    self.made_row_type(cur_t, e)
+                                        .unwrap_or_else(|| list_row_type(component_type))
                                 }
                                 // After `$l[$k]` of a list of components, one
                                 // of its items, all of one type.
@@ -7972,6 +8048,28 @@ impl<'a> SourceReader<'a> {
                         && i + 2 == parts.len()
                         && self.dast.strings.get(names[i + 1]).trim() == "value"
                         && self.dast.part_indices(parts[i + 1]).next().is_some();
+                    // `$s[k].anchor`: where the row a sort or a shuffle
+                    // makes for its `k`-th entry is drawn, which a drag of
+                    // that row moves (#4378).
+                    if !points
+                        && prop.is_none()
+                        && entries.is_empty()
+                        && i + 2 == parts.len()
+                        && self.made_row_type(cur_t, e).is_some()
+                        && self.literal_operands(ar, cur_t, e)
+                        && self.dast.part_indices(parts[i + 1]).next().is_none()
+                        && ["anchor", "anchorX", "anchorY"].iter().any(|a| {
+                            self.dast
+                                .strings
+                                .get(names[i + 1])
+                                .trim()
+                                .eq_ignore_ascii_case(a)
+                        })
+                    {
+                        let ip = self.plan_index(ar, t, scope, expr, display)?;
+                        steps.push(Step::Item(Collection::ListPoints, ip));
+                        continue;
+                    }
                     if prop.is_some() || (i + 1 != parts.len() && !coord_next && !value_next) {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
@@ -10089,6 +10187,63 @@ impl<'a> SourceReader<'a> {
     /// (#4405). Its entries are then points, two cells each (LISTS-2.3,
     /// #4313); not where one is written with another count of coordinates,
     /// each entry then a math.
+    /// The type of the rows element `e` of template `t` makes for its
+    /// entries, when it is a sort or a shuffle, which keeps where they are
+    /// drawn (#4378): its `type`'s, a math's where it writes none.
+    fn made_row_type(&self, t: TemplateId, e: ElemId) -> Option<ComponentType> {
+        let el = &self.outlined(t).elems[e.index()];
+        el.component_type.prop_index("rowAnchors")?;
+        let written = (el.node != NodeId::NONE)
+            .then(|| self.dast.attr_peek(el.node, "type"))
+            .flatten()
+            .and_then(|a| self.attr_text(a))
+            .map(|s| s.trim().to_ascii_lowercase());
+        Some(crate::components::entry_row_type(
+            match written.as_deref() {
+                Some("number") => EntryKind::Number,
+                Some("text") => EntryKind::Text,
+                Some("boolean") => EntryKind::Boolean,
+                _ => EntryKind::Math,
+            },
+        ))
+    }
+
+    /// Whether the operands of element `e` of template `t`, or of what it
+    /// copies, are bare text alone (`<sort>3 1 2</sort>`): its rows are made
+    /// from them, with nothing of their own. An operand that is an element
+    /// or a reference has an anchor of its own that a made row doesn't
+    /// keep, so a property after an entry of it stays refused (#4378).
+    fn literal_operands(&self, ar: &Arenas, mut t: TemplateId, mut e: ElemId) -> bool {
+        let d = self.dast;
+        for _ in 0..16 {
+            let el = self.elem(t, e);
+            let kids = if el.node == NodeId::NONE {
+                &[][..]
+            } else {
+                d.children(el.node)
+            };
+            if kids.iter().any(|&n| d.kind(n) != NodeKind::Text) {
+                return false;
+            }
+            if kids.iter().any(|&n| !d.str(n).trim().is_empty()) {
+                return true;
+            }
+            // A copy whose referent planning hasn't named yet: as it will
+            // be, which a later pass decides.
+            let Some(of) = el.extend else {
+                return el.node != NodeId::NONE
+                    && ["extend", "copy", "copyWithState"]
+                        .iter()
+                        .any(|a| d.attr_peek(el.node, a).is_some());
+            };
+            let Some(target) = self.static_target(ar, t, of) else {
+                return false;
+            };
+            (t, e) = target;
+        }
+        false
+    }
+
     fn orders_points(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         if el.node == NodeId::NONE || el.component_type.resolve_prop("componentOrder").is_none() {
@@ -14472,7 +14627,12 @@ impl SourceReader<'_> {
             return None;
         }
         let &name = self.dast.macro_path(plan.node).last()?;
-        let address = GridAddress::of(self.dast.strings.get(name).trim())?;
+        let name = self.dast.strings.get(name).trim();
+        let address = GridAddress::of(name).or_else(|| {
+            GridAddress::read_as(name)
+                .filter(|&(_, r)| r == ReadAs::Point)
+                .map(|(a, _)| a)
+        })?;
         let display = self.dast.macro_display(plan.node);
         let span = |a: i64, b: i64| a.min(b)..=a.max(b);
         let size = || -> Result<(i64, i64)> {
@@ -14521,6 +14681,62 @@ impl SourceReader<'_> {
             })
         })();
         Some(lines)
+    }
+
+    /// The places a reference to a spreadsheet's whole grid, row, column
+    /// or range read as points names (`$s.pointsInCells`, planned where a
+    /// list extends it, `Arenas::whole_points`): a reference to each
+    /// place's point, row by row (by column for `pointsInColumns`), a
+    /// blank where it holds none (#5253).
+    /// None for a reference to anything else.
+    pub(in crate::compile) fn grid_point_refs(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<Result<Vec<RefId>>> {
+        let plan = ar.refs[p.index()].clone();
+        let &name = self.dast.macro_path(plan.node).last()?;
+        let (address, _) = GridAddress::read_as(self.dast.strings.get(name).trim())
+            .filter(|&(_, r)| r == ReadAs::Point)?;
+        let lines = match self.grid_lines(ar, t, p)? {
+            Ok(lines) => lines,
+            Err(error) => return Some(Err(error)),
+        };
+        let Some(&Step::Elem(grid)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.template_up(t, plan.hops);
+        let item = ElemId::from_index(0);
+        let Body::Repeat { template: rows } = self.outlined(rt).elems[grid.index()].body else {
+            return None;
+        };
+        let Body::Repeat { template: cols } = self.outlined(rows).elems[item.index()].body else {
+            return None;
+        };
+        let place_ty = self.outlined(cols).elems[item.index()].component_type;
+        let point = RefProp::named(place_ty, "point")?;
+        // Row by row, or by column for `pointsInColumns`, as the current
+        // core groups them.
+        let mut places: Vec<(i64, i64)> = lines.lines.into_iter().flatten().collect();
+        if matches!(address, GridAddress::Columns) {
+            places.order_by_key(|&(r, c)| (c, r));
+        }
+        let refs = places
+            .into_iter()
+            .map(|(r, c)| {
+                let mut one = plan.clone();
+                one.steps.extend([
+                    Step::Iter(IndexPlan::constant(r)),
+                    Step::Elem(item),
+                    Step::Iter(IndexPlan::constant(c)),
+                    Step::Elem(item),
+                ]);
+                one.prop = Some(point);
+                ar.push_ref(one)
+            })
+            .collect();
+        Some(Ok(refs))
     }
 
     /// The rows and columns of spreadsheet `e` of template `t` when its

@@ -2946,11 +2946,11 @@ expectedFailures:
         ref: "#4176, #4378, #3822, #5180, #3798, #3494"
         reason: "a property after an index other than value, text, latex, number, hide or hidden is refused (displayDigits, fixed, anchor, and math on sortIndices), a repeat over the operator's results has no number on its values, a property of the operator itself is not an error, and an index past an end that can change has no info; no info at load where a reader could cause it"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 4 (typeMath): shows'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
             - 'no error at "$c.displayDigits"'
             - 'no error at "$c.styleNumber"'
             - 'no info at "$c[2].displayDigits"'
@@ -2959,7 +2959,6 @@ expectedFailures:
             - 'no info at "$c[2].styleNumber"'
             - 'no info at "$c[2].anchor"'
             - 'no info at "$c[1].fixed"'
-            - 'no info at "displayDigits=\"$dd\""'
 ```
 
 ```yaml case
@@ -3162,11 +3161,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no error at "$c.Q" quoting ["$c.Q","$c[1].Q"]'
             - 'after the load: unexpected warning doenet-w0200 at "$c.Q"'
-    cells:
-        ref: "#4716"
-        reason: "a collect of groups is refused"
-        fails:
-            - 'after the load: unexpected error doenet-w0073 at "componentType=\"group\""'
 ```
 
 ```yaml case
@@ -4684,11 +4678,6 @@ expectedFailures:
             - 'after step 9 (load): p shows'
             - 'after step 9 (load): no error at "$g[$i]"'
             - 'after step 9 (load): unexpected warning doenet-w0188 at "$g[$i]"'
-    cells:
-        ref: "#4716, #4714"
-        reason: "a collect of groups is refused"
-        fails:
-            - 'after step 3 (load): unexpected error doenet-w0073 at "componentType=\"group\""'
 ```
 
 ```yaml case
@@ -4841,10 +4830,9 @@ expectedFailures:
             - 'after step 9 (load): unexpected warning doenet-w0181 at "$h[5]"'
     cells:
         ref: "#3853"
-        reason: "a collect of groups is refused"
+        reason: "an index after an entry of a collect is refused"
         fails:
             - "after step 4 (load): p shows"
-            - 'after step 4 (load): unexpected error doenet-w0073 at "componentType=\"group\""'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
 ```
@@ -12443,11 +12431,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$dd\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$dd\""'
 ```
 
 ```yaml case
@@ -13413,11 +13396,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$d\""'
 ```

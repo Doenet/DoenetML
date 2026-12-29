@@ -295,6 +295,18 @@ fn warn_unread(ctx: &mut PlanCtx<'_, '_>, kind: &str, written: bool) {
     }
 }
 
+/// The distributions a `type` names, lower case.
+const TYPES: &[&str] = &[
+    "uniform",
+    "discreteuniform",
+    "gaussian",
+    "lognormal",
+    "normalmixture",
+    "hypergeometric",
+    "binomial",
+    "poisson",
+];
+
 /// A random-number sampler's list of `n` values ([`plan_draws`]), from
 /// the distribution `p` names, and what it reports of it.
 pub(super) fn plan_random(
@@ -302,9 +314,21 @@ pub(super) fn plan_random(
     n: usize,
     p: RandomParams,
 ) -> Result<(ElemWiring, RandomProps)> {
-    let kind = p.kind.as_deref().map(|t| t.trim().to_ascii_lowercase());
+    let mut kind = p.kind.as_deref().map(|t| t.trim().to_ascii_lowercase());
     let tag = ctx.component_type().tag();
-    let written = p.kind.is_some();
+    // A type naming no distribution: an error at it, read as not written,
+    // a uniform (DIAGNOSTICS-2.8, #5293).
+    if let Some(k) = kind.as_deref()
+        && !TYPES.contains(&k)
+    {
+        ctx.error_not_boxing(&Error::BadKeyword {
+            attr: "type".into(),
+            text: p.kind.as_deref().unwrap_or_default().trim().into(),
+            allowed: "uniform, discreteUniform, gaussian, logNormal, normalMixture, hypergeometric, binomial, poisson".into(),
+        });
+        kind = None;
+    }
+    let written = kind.is_some();
     warn_unread(ctx, kind.as_deref().unwrap_or("uniform"), written);
     // A default `to` is one past a literal `from`: by 1 for a uniform, by
     // the step for a discrete one.
@@ -433,7 +457,18 @@ pub(super) fn plan_random(
                     &[("mean", m.to_string()), ("standardDeviation", d.to_string())],
                 );
             }
-            (Dist::Gaussian, vec![mean, sd], Vec::new())
+            let params = vec![mean, sd];
+            distributions::info_if_reader_decides(ctx, &params, "doenet-w0126", |ctx| {
+                let m = distributions::as_written(ctx, "mean", "0");
+                let d = distributions::as_written(ctx, spread, "1");
+                (
+                    format!(
+                        "Invalid mean ({m}) or standardDeviation ({d}) for a gaussian random variable. The mean must be a finite number, and the standardDeviation (or the variance it is derived from) must be finite and non-negative. No numbers can be sampled."
+                    ),
+                    vec![("mean", m), ("standardDeviation", d)],
+                )
+            });
+            (Dist::Gaussian, params, Vec::new())
         }
         other => {
             let Some(planned) = distributions::plan(ctx, other, p.more, p.mean)? else {

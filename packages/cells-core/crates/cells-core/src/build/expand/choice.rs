@@ -479,7 +479,9 @@ impl<'c> Builder<'c> {
         // The number the check evaluated (ADR 0037), or its value in this
         // scope as the build before this one had it (ADR 0129).
         let num_to_select = match self.compiled.plans.num_to_select(cid) {
-            PickCount { varies: true, most } => self.live_picks(scope, t, e).min(most),
+            PickCount {
+                varies: true, most, ..
+            } => self.live_picks(scope, t, e).min(most),
             PickCount { most, .. } => most,
         };
         if num_to_select as usize > crate::limits::MAX_PICKS {

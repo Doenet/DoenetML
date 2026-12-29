@@ -153,20 +153,27 @@ fn an_operators_result_has_number_like_properties() {
     );
 }
 
-/// A vector made from an entry of a sort of vectors is refused: the sort's
-/// rows keep the vectors' displacements alone, so it would show its
-/// operand's displacement from the origin, not its tail and head (#4917).
-/// One that writes where it is reads the displacement alone.
+/// A vector made from an entry of a sort of vectors is the operand that
+/// entry is: its tail chosen by the sort's `componentOrder`, beside the
+/// entry as its displacement, not that displacement from the origin
+/// (#4917). One that writes where it is reads the displacement alone.
 #[test]
-fn a_vector_from_an_entry_of_a_sort_of_vectors_is_refused() {
+fn a_vector_from_an_entry_of_a_sort_of_vectors_has_its_operands_tail() {
     let vectors = r#"<vector name="a" tail="(1,1)" head="(4,1)"/><vector name="b" tail="(2,3)" head="(3,4)"/><sort name="s">$a $b</sort>"#;
-    let doc = load(&format!(r#"{vectors}<vector extend="$s[1]" name="v"/>"#)).unwrap();
+    let doc = load(&format!(
+        r#"{vectors}<vector extend="$s[1]" name="v"/><p name="t">$s[1] $v.tail $v.head</p>"#
+    ))
+    .unwrap();
     assert!(
-        doc.diagnostics()
+        !doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-unsupported" && d.message.contains("tails and heads")),
+            .any(|d| d.code == "cells-unsupported"),
         "{:?}",
         doc.diagnostics()
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("t").unwrap()),
+        "(1, 1) (2, 3) (3, 4)"
     );
     assert_eq!(
         shows(&format!(

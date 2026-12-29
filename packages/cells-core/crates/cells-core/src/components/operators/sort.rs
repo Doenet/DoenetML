@@ -70,6 +70,10 @@ component! {
         // are its operands themselves, drawn in `componentOrder`.
         numItems: by_planner { rendered },
         inOrderOfComponents: by_planner { rendered },
+        // Where each row it makes was dragged to (#4378): a list of
+        // `(x, y)`, row `k`'s anchor its `k`-th, saved, so a reload keeps
+        // it; no prop an author names.
+        rowAnchors: by_planner { private, written_by_action, expr_of: rowAnchors },
     }
     list {
         names: [values],
@@ -90,8 +94,19 @@ component! {
         sortVectorsBy: Text,
         sortByProp: Text,
     }
+    params { ROW_ANCHORS }
     children: List,
     planner: Plan(plan),
+}
+
+/// Where the sort keeps where its made rows were dragged (#4378): saved
+/// state where a graph draws them, else the blank, which costs none.
+fn row_anchors(ctx: &PlanCtx<'_, '_>) -> Wire {
+    if ctx.draws_in_graph() {
+        Wire::given_math(GivenId::Param(param::ROW_ANCHORS), None)
+    } else {
+        Wire::absent()
+    }
 }
 
 /// The order a type of this table puts its operands in.
@@ -198,6 +213,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
             asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
             numItems: Wire::constant(n as f64),
             inOrderOfComponents: Wire::constant(1.0),
+            rowAnchors: row_anchors(ctx),
         });
         return Ok(wiring);
     }
@@ -207,6 +223,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
         numItems: Source::own(Props::PORTS.numComponents).into(),
         inOrderOfComponents: Wire::constant(0.0),
+        rowAnchors: row_anchors(ctx),
     });
     Ok(wiring)
 }

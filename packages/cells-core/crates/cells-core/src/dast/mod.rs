@@ -89,6 +89,9 @@ pub(crate) enum Rejected {
     Overspecified,
     /// Written with no value, where it takes a text or a list (#5065).
     NoValue,
+    /// A boolean written as a condition of constants that mixes a number
+    /// with true and false (`hide="not 1"`, VALUES-1.4, #5234).
+    Mixed,
 }
 
 /// What an element is made from its referent as (ADR 0056).
@@ -280,8 +283,6 @@ struct Rare {
     /// or `false`, each with what it was written as
     /// ([`Dast::settle_conditions`]).
     settled: Vec<(NodeId, StrId)>,
-    /// Those attributes that hold a type mix, each with its element.
-    mixed: Vec<(NodeId, AttrId)>,
     /// The attributes the parser's external expansion writes for its own
     /// bookkeeping (`source-1:name`, `source:sequence`, NAMES-1.6), each
     /// with its element, in node order: taken out of what the element
@@ -1231,11 +1232,13 @@ impl Dast {
         self.rare_mut().conditions = made;
     }
 
-    /// Each boolean attribute written as a condition of constants (`hide="2
-    /// > 1"`, `hide="not 1"`) is read as the `true` or `false` it says, by
-    /// every reader (ATTRIBUTES-1.3). One holding a type mix is listed for
-    /// the lint to warn at ([`Dast::mixed`], VALUES-1.4, #4485).
+    /// Each boolean attribute written as a condition of constants
+    /// (`hide="2 > 1"`) is read as the `true` or `false` it says, by every
+    /// reader (ATTRIBUTES-1.3). One holding a type mix (`hide="not 1"`) is
+    /// taken out, read as not written, with the lint's error at it
+    /// (VALUES-1.4, DIAGNOSTICS-2.8, #4485, #5234).
     fn settle_conditions(&mut self) {
+        let mut mixed = Vec::new();
         for n in NodeId::below(self.len()) {
             if self.kind(n) != NodeKind::Element {
                 continue;
@@ -1263,17 +1266,25 @@ impl Dast {
                     self.intern_late(if says.holds { "true" } else { "false" });
                 let rare = self.rare_mut();
                 rare.settled.push((text, was));
-                if says.mixed {
-                    rare.mixed.push((n, a));
+                // One the element doesn't accept is refused as such, not
+                // taken out.
+                let accepted = || {
+                    crate::components::ComponentType::from_tag(self.str(n)).is_some_and(|ty| {
+                        crate::components::accepted_attributes(ty)
+                            .iter()
+                            .any(|(name, _)| name.eq_ignore_ascii_case(self.attr_name(a)))
+                    })
+                };
+                if says.mixed && accepted() {
+                    mixed.push((n, a));
                 }
             }
         }
-    }
-
-    /// The boolean attributes written as a condition of constants that
-    /// holds a type mix, each with its element.
-    pub(crate) fn mixed(&self) -> &[(NodeId, AttrId)] {
-        self.rare.as_ref().map_or(&[], |r| &r.mixed)
+        // The last of an element's first, so each earlier one stands where
+        // it did.
+        for (n, a) in mixed.into_iter().rev() {
+            self.take_out(n, a, Rejected::Mixed);
+        }
     }
 
     /// The text node `n` as written, where loading settled it

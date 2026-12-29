@@ -312,12 +312,6 @@ expectedFailures:
         fails:
             - 'no info at "displayDigits=\"$d\""'
             - 'no info at "displayDecimals=\"$e\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-            - 'no info at "displayDecimals=\"$e\""'
 ```
 
 ```yaml case
@@ -341,11 +335,6 @@ expectedFailures:
         reason: "every digit is shown, 35203423.023523435, with no warning; no info at load where a reader could cause it"
         fails:
             - 'after the load: shows'
-            - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "displayDigits=\"$d\""'
 ```
 

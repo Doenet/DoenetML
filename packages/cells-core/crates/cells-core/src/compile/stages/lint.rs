@@ -67,7 +67,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
     list.extend(rejected_values(dast, &shown));
-    list.extend(numbers_as_booleans(dast, &shown));
+    list.extend(unknown_formats(dast, &shown));
     list.extend(modules_own_names(dast, &shown));
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
@@ -368,6 +368,18 @@ pub(in crate::compile) fn rejected_value(
             e.attribute = Some(attr);
             return e;
         }
+        Rejected::Mixed => {
+            let mut e = Diagnostic::warning(
+                "doenet-w0203",
+                Some(n),
+                format!(
+                    "the `{attr}` attribute mixes a number with true and false: write `true` or `false`, or a comparison"
+                ),
+            );
+            e.kind = crate::DiagnosticKind::Error;
+            e.attribute = Some(attr);
+            return e;
+        }
         Rejected::Overspecified => {
             let mut w = Diagnostic::warning(
                 crate::diagnostics::IGNORED,
@@ -395,23 +407,42 @@ fn rejected_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnost
         .collect()
 }
 
-/// A warning at each boolean attribute written with a number where true or
-/// false is wanted, or the other way (`hide="not 1"`): a type mix, as
-/// loading read it ([`Dast::mixed`], VALUES-1.4, #4485).
-fn numbers_as_booleans(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
-    d.mixed()
-        .iter()
-        .filter(|(n, _)| !shown.contains(n))
-        .map(|&(n, a)| {
-            let name = d.attr_name(a).to_string();
-            let message = format!(
-                "the `{name}` attribute mixes a number with true and false: write `true` or `false`, or a comparison"
-            );
-            let mut w = Diagnostic::warning("doenet-w0203", Some(n), message);
-            w.attribute = Some(name);
-            w
-        })
-        .collect()
+/// An error at each `format` written as a literal that isn't one of the
+/// choices its element's `format` prop names (a `<math format="new1">`):
+/// read as not written, so the content is read as text (DIAGNOSTICS-2.8,
+/// #5234).
+fn unknown_formats(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        let Some(a) = d.attr_peek(n, "format") else {
+            continue;
+        };
+        let Some(choices) = crate::components::ComponentType::from_tag(d.str(n)).and_then(|ty| {
+            (ty.prop_defs().iter())
+                .find(|def| def.name == "format")
+                .and_then(|def| def.choices)
+        }) else {
+            continue;
+        };
+        let &[t] = d.attr_children(a) else { continue };
+        if d.kind(t) != NodeKind::Text {
+            continue;
+        }
+        let text = d.str(t).trim().to_string();
+        if text.is_empty() || choices.iter().any(|c| c.eq_ignore_ascii_case(&text)) {
+            continue;
+        }
+        let error = crate::error::Error::BadKeyword {
+            attr: "format".into(),
+            text,
+            allowed: choices.join(", "),
+        };
+        found.push(Diagnostic::error(Some(n), &error));
+    }
+    found
 }
 
 /// Whether a component declared in a `<moduleAttributes>` is named
@@ -660,7 +691,7 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
         }
         let crossed: Vec<&str> = [("xMin` and `xMax", x), ("yMin` and `yMax", y)]
             .into_iter()
-            .filter(|(_, range)| range.is_some_and(|(lo, hi)| lo >= hi))
+            .filter(|(_, range)| range.is_some_and(|(lo, hi)| lo > hi))
             .map(|(names, _)| names)
             .collect();
         if !crossed.is_empty() {
@@ -669,13 +700,16 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                 [names] if names.starts_with('x') => "x",
                 _ => "y",
             };
+            // Reversed bounds are kept, the axis drawn reversed: an info
+            // (graph.crossed-bounds, #4079). Equal ones box the graph as it
+            // is planned (`Error::GraphBoundsEqual`).
             out.push(Diagnostic {
                 args: texts(vec![("axes", axes.to_string())]),
-                ..Diagnostic::warning(
+                ..Diagnostic::info(
                     "cells-graph-bounds-cross",
                     Some(n),
                     format!(
-                        "this `<graph>`'s `{}` cross: its minimum isn't less than its maximum",
+                        "this `<graph>`'s `{}` are reversed: its minimum is greater than its maximum, so the axis is drawn reversed",
                         crossed.join("`, `")
                     ),
                 )

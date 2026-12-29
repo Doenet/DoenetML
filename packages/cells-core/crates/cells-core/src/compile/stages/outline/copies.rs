@@ -2746,6 +2746,10 @@ impl Outlining<'_> {
             use crate::components::containers::spreadsheet::placement::{Part, part_of};
             let ty = self.outlined(t).elems[e.index()].component_type;
             self.ar.whole_grid = matches!(part_of(ty), Part::Block | Part::Row | Part::Column);
+            // A list may extend one read as points, an entry each place
+            // (#5253).
+            self.ar.whole_points = ComponentType::from_tag(self.dast.str(node))
+                .is_some_and(crate::components::values::list::is_list);
         }
         // A select extended is shown again whole (ADR 0140).
         // So is one a `<group>` extends by its bare name (`$s`, #3893).
@@ -2762,6 +2766,7 @@ impl Outlining<'_> {
         self.ar.case_copy = true;
         let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, name_scope, m);
         self.ar.whole_grid = false;
+        let whole_points = std::mem::take(&mut self.ar.whole_points);
         self.ar.whole_select = false;
         self.ar.case_copy = false;
         // One thing made from a select of several, or of a count not
@@ -2779,6 +2784,21 @@ impl Outlining<'_> {
             }
             error => error,
         })?;
+        // A `<list>` of a spreadsheet's places read as points
+        // (`$s.pointsInCells`): a list of points, an entry each place's
+        // point, row by row, blank where it holds none (#5253).
+        if whole_points
+            && let Some(places) =
+                Reader::new(self.dast, &self.settled).grid_point_refs(&mut self.ar, t, p)
+        {
+            let places = places?;
+            let list_ty = crate::components::values::list::settled(Some("point"), &[])?.ty;
+            self.settled.grid_point_lists.insert((t, e), places);
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.component_type = list_ty;
+            el.planned_as = list_ty;
+            return Ok(None);
+        }
         // A value made from a group holding one reference is made from what
         // that names (LISTS-2.4, #3714).
         let own = self.outlined(t).elems[e.index()].component_type;

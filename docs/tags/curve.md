@@ -460,24 +460,11 @@ expectedFailures:
             - 'no info at "parMin=\"$lo\""'
             - 'no info at "parMax=\"$hi\""'
     cells:
-        ref: "#5258, #5180"
-        reason: "a constraint to a parametrized curve is refused, and no info at load"
+        ref: "#5180"
+        reason: "no info at load"
         fails:
             - 'no info at "parMin=\"$lo\""'
             - 'no info at "parMax=\"$hi\""'
-            - "after the load: p shows"
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 3 (typeMath): p shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
 ```
 
 ```yaml case
@@ -489,15 +476,6 @@ expect:
     showsOf: [{ name: p, shows: "(70.71,0.0707)" }]
 steps:
     - { do: drag, name: P, to: [-2, -0.001], expect: { showsOf: [{ name: p, shows: "(-89.44,-0.0447)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5258"
-        reason: "a constraint to a parametrized curve is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo relativeToGraphScales>$c</constrainTo>"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo relativeToGraphScales>$c</constrainTo>"'
 ```
 
 ```yaml case
@@ -513,23 +491,6 @@ steps:
     - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(4,2) (-6,0) (1,1)" }] } }
     - { do: setBoolean, name: on, value: true, expect: { showsOf: [{ name: p, shows: "(4,2) (-6,0) (7,7)" }] } }
     - { do: drag, name: R, to: [-3, 0.5], expect: { showsOf: [{ name: p, shows: "(4,2) (-6,0) (0,0)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5258"
-        reason: "a constraint to a curve through points is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 2 (setBoolean): p shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 3 (drag): p shows"
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
 ```
 
 ```yaml case
@@ -539,13 +500,6 @@ doenetML: |
     <p name="p">($P.x,$P.y)</p>
 expect:
     showsOf: [{ name: p, shows: "(5.02,2.42)" }]
-expectedFailures:
-    cells:
-        ref: "#5258"
-        reason: "a curve written in the constraint is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo><curve extend=\"$c\" nearestPointAsCurve/></constrainTo>"'
 ```
 
 ```yaml case
@@ -562,22 +516,6 @@ steps:
     - { do: drag, name: P, to: [-3, 4], expect: { showsOf: [{ name: p, shows: "(-3,4) (3,0) (2,4)" }] } }
     - { do: drag, name: Q, to: [1, 0.3], expect: { showsOf: [{ name: p, shows: "(-3,4) (1,0) (2,4)" }] } }
     - { do: drag, name: Q, to: [1, 3], expect: { showsOf: [{ name: p, shows: "(-3,4) (1,3) (2,4)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5258"
-        reason: "an attraction to a curve that isn't one function's is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
-            - "after step 2 (drag): p shows"
-            - 'after step 2 (drag): unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
-            - 'after step 2 (drag): unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
 ```
 
 ```yaml case
@@ -592,12 +530,6 @@ expectedFailures:
         reason: "the point stays where it is put"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5258"
-        reason: "refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
 ```
 
 ```yaml case
