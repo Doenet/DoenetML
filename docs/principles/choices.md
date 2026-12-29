@@ -8651,6 +8651,15 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: LISTS-1.3
+name: a copy of a select that picks one of its lists is that list where it is read, and one that picks several is a collection of lists
+doenetML: |
+    <setup><select name="s"><option><list>1 2</list></option><option><list>1 2</list></option></select><select name="c" copy="$s"/><select name="d" copy="$s" numToSelect="2"/></setup>
+    <p name="p">$c[2]|<list name="l">$c 3</list>|$l.numItems|$d.numItems|$d[2]</p>
+expect: { showsOf: [{ name: p, shows: "2|1, 2, 3|3|2|1, 2" }] }
+```
+
+```yaml case
 principle:
     - REFERENCES-1.9
     - COPIES-1.1

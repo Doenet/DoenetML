@@ -37,7 +37,7 @@ changed by then, which the cases named check.
 | 581 | a drag that %s rendered components leaves the same tree as an undeferred move | principle case | `REPEATS-1.3: a point dragged in a graph changes how many iterations a repeat has, in the graph and below it, through a reload` | A drag that takes iterations of a repeat away or adds them, below the graph, leaves what a move all at once does: the test's document. | internal |
 | 634 | a drag that %s rendered components on the graph lands with the drag step | principle case | `REPEATS-1.3: a point dragged in a graph changes how many iterations a repeat has, in the graph and below it, through a reload` | The same with the iterations in the graph: the test's document. That they are sent with the drag's step is internal. | internal |
 | 710 | a core terminated mid-drag sends nothing more | JavaScript internals |  | A document closed during a drag is sent nothing more. | internal |
-| 750 | a keystroke in a %s sends what reads it in the same batch | JavaScript internals | `INTERACTION-1.8: what reads immediateValue follows each keystroke` | What reads an input as it is typed into is sent with it. That it follows is the case's. | internal |
+| 750 | a keystroke in a %s sends what reads it in the same batch | JavaScript internals | `INTERACTION-1.8: what reads immediateValue follows each keystroke`, `mathInput.value: what is typed and not entered is the immediate value, not the value` | What reads an input as it is typed into is sent with it. That it follows is the cases'. | internal |
 | 820 | a keystroke sends what is on screen at once and the rest when idle | JavaScript internals | `INTERACTION-1.8: what reads immediateValue follows each keystroke` | What is scrolled away is sent once the core is idle. | internal |
 | 869 | an offscreen paragraph inside a visible section waits too | JavaScript internals |  | The same for a paragraph scrolled away in a section in view. | internal |
 | 899 | a block near the viewport counts as on screen | JavaScript internals |  | What is near the view counts as in view. | internal |
@@ -45,7 +45,7 @@ changed by then, which the cases named check.
 | 953 | the idle lane waits while core is busy | JavaScript internals |  | What is held back waits while the core works. | internal |
 | 982 | a drag holds the idle lane until it settles | JavaScript internals |  | It waits for a drag to stop. | internal |
 | 1010 | flushing pending renderers sends everything held back | JavaScript internals |  | All of it can be sent at once. | internal |
-| 1039 | a save that includes renderer state sends what was held back first | JavaScript internals |  | A save that holds what is drawn sends it first. | internal |
+| 1039 | a save that includes renderer state sends what was held back first | open: another spec | `how a document reports its state to its host` | The state a host is sent, when it holds what is drawn, holds what was held back too, as at the last keystroke. That it goes to the renderer first is internal. | internal |
 | 1077 | a report from a block that no longer exists forgets it | JavaScript internals |  | The core's record of what is in view, for a component that is gone. | internal |
 | 1171 | the idle lane sends its next chunk only once the viewer has drawn the last | JavaScript internals |  | The next part is sent once the viewer has drawn the last. | internal |
 | 1203 | the idle lane goes on without a viewer that never answers | JavaScript internals |  | It is sent, too, when the viewer never answers. | internal |

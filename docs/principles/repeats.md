@@ -1136,12 +1136,12 @@ steps:
 name: a point dragged in a graph changes how many iterations a repeat has, in the graph and below it, through a reload
 doenetML: |
     <graph><point name="P">(3,0)</point><repeat name="r" for="$s" valueName="v"><point name="Q">($v, 1)</point></repeat></graph>
-    <setup><sequence name="s" from="1" to="$P.x"/></setup><p><repeat for="$s" valueName="v"><number>$v</number></repeat></p>
-expect: { shows: "[graph: point, point, point, point] 1, 2, 3" }
+    <setup><sequence name="s" from="1" to="$P.x"/></setup><repeat for="$s" valueName="v"><p>Item <number>$v</number></p></repeat>
+expect: { shows: "[graph: point, point, point, point] Item 1 Item 2 Item 3" }
 steps:
-    - { do: drag, name: P, to: [2, 0], expect: { shows: "[graph: point, point, point] 1, 2" } }
-    - { do: drag, name: P, to: [5, 0], expect: { shows: "[graph: point, point, point, point, point, point] 1, 2, 3, 4, 5" } }
-    - { do: reload, expect: { shows: "[graph: point, point, point, point, point, point] 1, 2, 3, 4, 5" } }
+    - { do: drag, name: P, to: [2, 0], expect: { shows: "[graph: point, point, point] Item 1 Item 2" } }
+    - { do: drag, name: P, to: [5, 0], expect: { shows: "[graph: point, point, point, point, point, point] Item 1 Item 2 Item 3 Item 4 Item 5" } }
+    - { do: reload, expect: { shows: "[graph: point, point, point, point, point, point] Item 1 Item 2 Item 3 Item 4 Item 5" } }
 ```
 
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load

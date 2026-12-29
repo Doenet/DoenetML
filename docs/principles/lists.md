@@ -5860,6 +5860,18 @@ expect:
 ```
 
 ```yaml case
+name: "a reference to a sort of points is its points: beside a point they are of one type, and beside a text an error"
+doenetML: |
+    <setup><sort name="s" sortByProp="x"><point>(3,4)</point><point>(1,2)</point></sort></setup>
+    <p name="p"><list name="l" type="point">$s</list>|<list name="k">$s <point>(5,6)</point></list>|$l.numItems|$k[2].x</p><p name="q"><list>$s <text>a</text></list></p>
+expect:
+    showsOf:
+        - { name: p, shows: "(1, 2), (3, 4)|(1, 2), (3, 4), (5, 6)|2|3" }
+        - { name: q, shows: "⟦e0076⟧" }
+    diagnostics: [{ level: error, marks: <list>$s <text>a</text></list>, code: doenet-e0076 }]
+```
+
+```yaml case
 # Pinning: no statement decides what a summaryStatistics does with an item that has no numerical
 # value; both cores leave it out of its statistics, with no diagnostic (`absent`).
 name: a summaryStatistics reads a text among its numbers as a number, and leaves out one that reads as none
@@ -13784,6 +13796,19 @@ expectedFailures:
         fails:
             - "after the load: cl shows"
             - "after the load: el shows"
+```
+
+```yaml case
+principle: [REFERENCES-2.5, COPIES-2.3]
+name: a list's padZeros reaches an entry writing its own displayDigits, and an extend or a copy writing displayDigits keeps the source's padZeros and not its displayDecimals
+doenetML: |
+    <setup><list name="l" type="number" displayDecimals="3" padZeros>1 2.7182818</list></setup>
+    <p name="a"><list type="number" displayDecimals="3" padZeros><number displayDigits="2">2</number> 1</list></p>
+    <p name="b">$l|<list extend="$l" displayDigits="5"/>|<list copy="$l" displayDigits="5"/></p>
+expect:
+    showsOf:
+        - { name: a, shows: "2.0, 1.000" }
+        - { name: b, shows: "1.000, 2.718|1.0000, 2.7183|1.0000, 2.7183" }
 ```
 
 ```yaml case
