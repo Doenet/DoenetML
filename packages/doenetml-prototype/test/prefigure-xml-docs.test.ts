@@ -12,7 +12,12 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { createTranslator } from "@doenet/i18n";
-import { headlessFactory } from "../../doenetml-worker-javascript/src/test/utils/headless-cores";
+// The JavaScript core through its public headless entry, whose types are
+// its built declarations: its sources aren't type-checked (they are in the
+// repository's typecheck debt, `scripts/typecheck.mjs`), so this test
+// doesn't import them.
+import { createJavascriptHeadlessCoreFactory } from "@doenet/doenetml-worker-javascript/headless";
+import { createCellsApiHeadlessCoreFactory } from "../../doenetml-worker/src/cells/headless";
 import { prefigureXmlOf } from "../src/renderers/doenet/_prefigure-xml";
 
 const DOCS = path.resolve(__dirname, "../../docs-nextra/content");
@@ -28,6 +33,38 @@ const PAGES = [
     "guides/charting-a-simulation.mdx",
 ];
 const ENGLISH = createTranslator(["en"], {});
+
+const PACKAGES = path.resolve(__dirname, "../..");
+type Factory = Awaited<ReturnType<typeof createCellsApiHeadlessCoreFactory>>;
+const factories = new Map<"js" | "cells", Promise<Factory>>();
+/** Each core's headless factory, made once. */
+function headlessFactory(core: "js" | "cells"): Promise<Factory> {
+    if (!factories.has(core)) {
+        factories.set(
+            core,
+            core === "js"
+                ? Promise.resolve(
+                      createJavascriptHeadlessCoreFactory({
+                          wasm: fs.readFileSync(
+                              path.join(
+                                  PACKAGES,
+                                  "doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
+                              ),
+                          ),
+                      }),
+                  )
+                : createCellsApiHeadlessCoreFactory({
+                      wasm: fs.readFileSync(
+                          path.join(
+                              PACKAGES,
+                              "cells-core/pkg/cells_wasm_bg.wasm",
+                          ),
+                      ),
+                  }),
+        );
+    }
+    return factories.get(core)!;
+}
 
 /** Each example of `page` that draws through PreFigure. */
 function examples(page: string): { name: string; source: string }[] {
