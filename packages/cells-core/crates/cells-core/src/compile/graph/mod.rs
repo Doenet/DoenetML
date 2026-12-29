@@ -460,6 +460,11 @@ pub(crate) struct TemplateGraph {
     /// length by, with the list and the node of its length: held so too
     /// where a selection draws the list.
     pub(crate) list_indexes: Vec<(Comp, GraphNode, i64, RefId)>,
+    /// Each index a value gives (`$l[$k]`) into the entries a list has,
+    /// with how many it has and the node of its length where that can
+    /// change: past the end, where the load fixes the index, a warning
+    /// (DIAGNOSTICS-2.2, #5214).
+    pub(crate) value_indexes: Vec<(GraphNode, usize, Option<GraphNode>, RefId)>,
     /// The operators lowered from the author's math, in the order lowered,
     /// which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
@@ -710,6 +715,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         failure: None,
         context: NodeId::NONE,
         walking: RefId::NONE,
+        last_index: None,
         next_elem: false,
         next_pick: false,
         next_option: None,
@@ -843,6 +849,9 @@ pub(super) struct Stamp<'c> {
     pub(super) context: NodeId,
     /// The plan being walked, which a failure shows.
     pub(super) walking: RefId,
+    /// The index node an entry of a list was last chosen by, with how
+    /// many entries it chose among.
+    pub(super) last_index: Option<(GraphNode, usize)>,
     /// Whether the step after the one being walked names an element: a
     /// pick of a select of one option then enters that option (#3894).
     pub(super) next_elem: bool,

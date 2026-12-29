@@ -134,11 +134,6 @@ expectedFailures:
         reason: "no warning at an index the DoenetML fixes past the end"
         fails:
             - 'after the load: no warning at "$l[$five]"'
-    cells:
-        ref: "#5214"
-        reason: "no warning at an index the DoenetML fixes past the end"
-        fails:
-            - 'after the load: no warning at "$l[$five]"'
 ```
 
 ```yaml case

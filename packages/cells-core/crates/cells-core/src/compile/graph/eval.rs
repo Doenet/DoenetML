@@ -799,6 +799,7 @@ pub(crate) fn check_choices(
     picks.order_by_key(|p| p.0);
     picks.dedup_by_key(|p| p.0);
     check_draw_indexes(g, k, c, &picks)?;
+    warn_value_indexes(g, k, c);
     Ok(picks)
 }
 
@@ -827,6 +828,47 @@ fn least_count(k: &mut Constants<'_, '_>, n: GraphNode, depth: u32) -> f64 {
                 .sum()
         }
         _ => 0.0,
+    }
+}
+
+/// A warning at a reference whose index a value gives (`$l[$k]`), where
+/// the load fixes that value and the list's count, and the index is past
+/// the end: it names nothing, but where the load can't tell, a reference
+/// stays a warning, as one a tag between the brackets fixes (DIAGNOSTICS-2.2,
+/// DIAGNOSTICS-2.7, #4187, #5214).
+fn warn_value_indexes(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledRef<'_>) {
+    // A reference read in several places warns once.
+    let mut warned: Vec<NodeId> = Vec::new();
+    for &(index, n, live, p) in &g.value_indexes {
+        if !k.is_constant(index) {
+            continue;
+        }
+        let count = match live {
+            None => n as f64,
+            Some(live) if k.is_constant(live) => match k.range(live).as_point() {
+                Some(count) => count.min(n as f64),
+                None => continue,
+            },
+            Some(_) => continue,
+        };
+        let Some(at) = k.range(index).as_point() else {
+            continue;
+        };
+        if !at.is_finite() || at.fract() != 0.0 || (1.0..=count).contains(&at) {
+            continue;
+        }
+        let node = c.plans.refs[p.index()].node;
+        if node.is_none()
+            || c.dast.kind(node) != crate::dast::NodeKind::Macro
+            || warned.contains(&node)
+        {
+            continue;
+        }
+        warned.push(node);
+        let error = Error::IndexPastEnd(c.dast.macro_written(node));
+        let mut w = Diagnostic::warning(error.code(), Some(node), error.to_string());
+        w.args = crate::compile::diagnostics::texts(error.args());
+        k.warnings.push(w);
     }
 }
 

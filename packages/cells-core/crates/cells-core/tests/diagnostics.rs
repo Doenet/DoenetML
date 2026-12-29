@@ -1680,3 +1680,31 @@ fn an_index_past_a_collects_fixed_entries_is_an_info() {
         .collect();
     assert_eq!(marked, ["$c[3]", "$d[6]"]);
 }
+
+/// An index a value the load fixes gives, past the end of a list whose
+/// count the DoenetML fixes, is a warning at the reference; within it, or
+/// read from an input, none (DIAGNOSTICS-2.2, #5214).
+#[test]
+fn an_index_a_fixed_value_gives_past_a_fixed_end_is_a_warning() {
+    let warned = |src: &str| -> Vec<String> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Warning)
+            .map(|d| format!("{}: {}", d.code, d.message))
+            .collect()
+    };
+    assert_eq!(
+        warned(
+            r#"<list name="l">1 2</list><number name="five">5</number><p><sort>$l[$five] 3 1</sort></p>"#
+        ),
+        ["cells-no-entry: '$l[$five]' names nothing: the index is past the end"]
+    );
+    assert!(
+        warned(r#"<list name="l">1 2</list><number name="two">2</number><p>$l[$two]</p>"#)
+            .is_empty()
+    );
+    let entered = r#"<mathInput name="k" prefill="5"/><list name="l">1 2</list><p>$l[$k]</p>"#;
+    assert!(warned(entered).is_empty(), "{:?}", warned(entered));
+}

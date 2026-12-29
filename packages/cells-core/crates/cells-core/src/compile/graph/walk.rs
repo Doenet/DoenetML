@@ -1102,9 +1102,30 @@ impl<'c> Stamp<'c> {
             let live = self.slot(*c, live);
             self.g.list_indexes.push((*c, live, k, p));
         }
+        // An index a value gives, into a list's entries (#5214).
+        let live = match (&at, prop) {
+            (At::Comp(c @ Comp::Elem(..)), Some(prop))
+                if prop.sel == PropSel::At(PropAt::List)
+                    && entries.first().is_some_and(|e| e.index.is_dynamic()) =>
+            {
+                Some(
+                    self.component_type(*c)
+                        .live_len()
+                        .map(|live| self.slot(*c, live)),
+                )
+            }
+            _ => None,
+        };
         let (mut nodes, mut label) = self.targets_of(at, prop, label, t, None);
-        for entry in entries {
+        for (i, entry) in entries.iter().enumerate() {
+            self.last_index = None;
             (nodes, label) = self.entry_of(&nodes, entry, label, t);
+            if i == 0
+                && let Some(live) = live
+                && let Some((index, n)) = self.last_index.take()
+            {
+                self.g.value_indexes.push((index, n, live, p));
+            }
             self.walking = p;
         }
         (nodes, label)
@@ -1273,6 +1294,7 @@ impl<'c> Stamp<'c> {
             // The index cell's own walk, with its own label.
             let (index, index_label) = self.dynamic_index(&entry.index, t);
             let index = self.or_missing(index);
+            self.last_index = Some((index, n));
             let out = (0..width)
                 .map(|j| {
                     if n == 0 {

@@ -659,7 +659,6 @@ expectedFailures:
         fails:
             - 'no error at "$tl[2]"'
             - 'no error at "$pl[2]"'
-            - 'no warning at "$ml[$five]"'
             - "after step 5 (submit): shows"
 ```
 
@@ -685,7 +684,6 @@ expectedFailures:
         ref: "#3680, #2674, #1499"
         reason: "a considerAsResponses holding a polygon is refused (#3680); an index past the end of the list is no error (#2674), and one a number gives has no warning (#1499)"
         fails:
-            - 'no warning at "$bl[$five]"'
             - 'no error at "$pl[3]"'
             - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when></award><considerAsResponses><polygon vertices=\"(0,0) $pl[3] (1,1)\"/></considerAsResponses></answer>"'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"

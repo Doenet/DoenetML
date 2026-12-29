@@ -17,7 +17,7 @@ spec! {
                   <number name="plus" extend="$s[$i + 1]"/>
                   <number name="less" extend="$s[$j - 1]"/>
                   <number name="three" extend="$s[$i + $j + 1]"/>"#;
-        diagnostics["doenet-i0054", "doenet-i0054", "doenet-i0054"]
+        diagnostics["doenet-i0054", "doenet-i0054", "cells-no-entry", "doenet-i0054"]
         expect { "sum.value" = 2, "plus.value" = 2, "less.value" = crate::program::MISSING, "three.value" = 3 }
         request { "i.value" = 3 }
         expect { "sum.value" = 4, "plus.value" = 4, "three.value" = 5 }

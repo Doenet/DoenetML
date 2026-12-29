@@ -1909,12 +1909,6 @@ expect:
     shows: 1, 2, 3 0 ＿
     diagnostics:
         - { level: warning, marks: "$l[$i]", code: doenet-w0104 }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index the DoenetML fixes out of range reports nothing"
-        fails:
-            - 'after the load: no warning at "$l[$i]"'
 ```
 
 ```yaml case
@@ -2271,8 +2265,6 @@ expectedFailures:
         ref: "principles-alignment.md §4.3"
         reason: "no value-driven diagnostic: an index the DoenetML fixes out of range reports nothing"
         fails:
-            - 'after the load: no warning at "$l[$z]" quoting ["$l[$z]"]'
-            - 'after the load: no warning at "$l[$n]" quoting ["$l[$n]"]'
             - 'after the load: no warning at "$P.xs[$z]" quoting ["$P.xs[$z]"]'
 ```
 
