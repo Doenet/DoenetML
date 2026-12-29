@@ -79,3 +79,22 @@ fn an_entry_of_components_has_no_made_anchor_to_read() {
         );
     }
 }
+
+/// A dragged row's anchor follows its entry when the order changes, as the
+/// current core moves a replacement with its state.
+#[test]
+fn a_dragged_anchor_follows_its_entry_when_the_order_changes() {
+    let mut doc =
+        load(r#"<mathInput name="mi" prefill="5"/><graph><sort name="s">1 $mi 9</sort></graph>"#)
+            .unwrap();
+    let at = |doc: &Document, row: &str| (doc.value(row, "anchorX"), doc.value(row, "anchorY"));
+    drag(&mut doc, "s[2]", 4.0, 4.0);
+    assert_eq!(at(&doc, "s[2]"), (Some(4.0), Some(4.0)));
+    // 5 becomes 20: the entry dragged is now the third.
+    let mi = doc.resolve_path("mi").unwrap();
+    let h = doc.parse_math_latex_for(mi, "20").unwrap();
+    doc.act(mi, "updateImmediateValue", &[h]);
+    doc.act(mi, "updateValue", &[]);
+    assert_eq!(at(&doc, "s[2]"), (Some(0.0), Some(0.0)));
+    assert_eq!(at(&doc, "s[3]"), (Some(4.0), Some(4.0)));
+}

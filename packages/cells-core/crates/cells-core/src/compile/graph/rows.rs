@@ -433,8 +433,43 @@ impl<'c> Stamp<'c> {
                     self.set(s, Def::Alias(entry));
                 }
             }
+            // Where a sort keeps where its rows were dragged, as the build
+            // has it (#4378): the anchor reads the list's anchors and the
+            // operand the row shows.
+            let mut anchored = [usize::MAX; 2];
+            let list_ty = self.component_type(c);
+            if let (Some(list), Some(x), Some(y)) = (
+                list_ty.prop_index("rowAnchors"),
+                row.prop_index("anchorX"),
+                row.prop_index("anchorY"),
+            ) && !matches!(
+                c,
+                Comp::Elem(pt, pe) if matches!(
+                    self.c.plans.templates[pt.index()].plan(pe).props.get(list),
+                    Some(Source::Leaf(Leaf::Const(_)))
+                )
+            ) {
+                let operand = shape
+                    .sequence_position("componentOrder")
+                    .map(|i| shape.sequence_slots(n, i))
+                    .and_then(|r| r.clone().nth(k - 1).filter(|&s| s < r.end));
+                let anchors = self.slot(c, list);
+                let at = match operand {
+                    Some(at) => self.slot(c, at),
+                    None => self.constant(k as f64),
+                };
+                let sx = self.slot(Comp::Made(m), x);
+                let op = Def::op(
+                    GraphOp::Spec(OpSpec::Sym(SymKind::RowAnchor)),
+                    vec![anchors, at],
+                );
+                self.set(sx, op);
+                let sy = self.slot(Comp::Made(m), y);
+                self.set(sy, Def::VecOut(sx, 1));
+                anchored = [x, y];
+            }
             for pi in 0..row.prop_defs().len() {
-                if ports.contains(&pi) {
+                if ports.contains(&pi) || anchored.contains(&pi) {
                     continue;
                 }
                 let s = self.slot(Comp::Made(m), pi);

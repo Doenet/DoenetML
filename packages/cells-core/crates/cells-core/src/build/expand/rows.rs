@@ -543,7 +543,19 @@ impl<'c> Builder<'c> {
                 row.prop_index("anchorY"),
             ) && !self.planned_const(comp, list)
             {
-                let (list, k) = (self.slot(comp, list), self.const_slot(k as f64));
+                // Keyed by the operand the row shows, its place in
+                // `componentOrder`, so a dragged row's anchor follows its
+                // entry when the order changes, as the current core moves
+                // a replacement with its state.
+                let operand = shape
+                    .sequence_position("componentOrder")
+                    .map(|i| shape.sequence_slots(n, i))
+                    .and_then(|r| r.clone().nth(k - 1).filter(|&s| s < r.end));
+                let list = self.slot(comp, list);
+                let k = match operand {
+                    Some(at) => self.slot(comp, at),
+                    None => self.const_slot(k as f64),
+                };
                 let sx = self.slot(m, x);
                 let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
                 self.set_source(sx, source);
