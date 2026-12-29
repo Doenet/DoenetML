@@ -127,6 +127,24 @@ fn measure(
 /// and no measure nothing gives its measure, which is a blank (VALUES-2.3).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
+    // A measure read from what a reader enters can be blank, and a radius
+    // no number, which leaves it a blank (a measure that is a symbol is
+    // kept): an info at it, at load (DIAGNOSTICS-2.9, #5180).
+    for (name, when, what) in [
+        ("radians", "blank", "the angle's measure"),
+        ("degrees", "blank", "the angle's measure"),
+        ("radius", "no number", "its radius"),
+    ] {
+        // An entry of a list (`$l[$i]`) has its own.
+        if ctx.attr_ref_written(name).is_some_and(|r| r.contains('[')) {
+            continue;
+        }
+        ctx.info_if_reader_decides(
+            name,
+            crate::diagnostics::Meanwhile::Blank,
+            &format!("`{name}` is read from what a reader enters: while that is {when}, {what} is a blank"),
+        );
+    }
     let attrs = Attrs::of(ctx.record());
     let reflex = match attrs
         .chooseReflexAngle

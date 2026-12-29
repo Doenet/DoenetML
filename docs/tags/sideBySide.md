@@ -507,11 +507,6 @@ expectedFailures:
         reason: "no info while the width can't be read"
         fails:
             - 'no info at "width=\"$(w)%\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "width=\"$(w)%\""'
 ```
 
 ```yaml case
@@ -566,11 +561,6 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): renders s: widths'
             - 'no info at "widths=\"30% $(w)%\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "widths=\"30% $(w)%\""'
 ```
 
 ```yaml case
@@ -623,13 +613,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "widths=\"$(w1)% $(w2)%\""'
-            - 'no info at "margins=\"$(m)%\""'
-            - 'no info at "vAligns=\"$v bottom\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "widths=\"$(w1)% $(w2)%\""'
             - 'no info at "margins=\"$(m)%\""'

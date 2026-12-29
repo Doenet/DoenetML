@@ -727,12 +727,6 @@ expectedFailures:
         fails:
             - 'no info at "radians=\"$mi\""'
             - 'no info at "degrees=\"$md\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "radians=\"$mi\""'
-            - 'no info at "degrees=\"$md\""'
 ```
 
 ```yaml case
@@ -1488,7 +1482,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it, and the angle is drawn with radius 1 when its radius is no positive number"
         fails:
             - "after the load: renders a: radius"
-            - 'no info at "radius=\"$r\""'
             - "after step 2 (typeMath): renders a: radius"
             - "after step 3 (typeMath): renders a: radius"
 ```

@@ -5205,11 +5205,6 @@ expectedFailures:
         fails:
             - 'no info at "$s.cellC1"'
             - 'no info at "minNumColumns=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "minNumColumns=\"$n\""'
 ```
 
 ```yaml case

@@ -291,3 +291,16 @@ fn a_substitute_reading_an_input_is_an_info() {
     );
     assert!(codes_of(r#"<substitute match="x" replacement="y">x+y</substitute>"#).is_empty());
 }
+
+/// An angle's measure or radius read from an input is an info at it, at
+/// load (DIAGNOSTICS-2.9, #5180).
+#[test]
+fn an_angle_reading_an_input_is_an_info() {
+    assert_eq!(
+        codes_of(
+            r#"<mathInput name="d"/><mathInput name="r"/><graph><angle degrees="$d" radius="$r"/></graph>"#
+        ),
+        ["cells-setting-default", "cells-setting-default"]
+    );
+    assert!(codes_of(r#"<graph><angle degrees="60" radius="2"/></graph>"#).is_empty());
+}

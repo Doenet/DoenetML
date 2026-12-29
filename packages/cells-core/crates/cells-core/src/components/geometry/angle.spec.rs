@@ -97,6 +97,7 @@ spec! {
     case "a reference to an expression: one, following it" {
         doenet r#"<mathInput name="mi" prefill="theta"><label>m</label></mathInput>
                   <angle name="a" radians="$mi"/>"#;
+        diagnostics["cells-setting-default"]
         expect { "a.radiansExpr" = "θ", "a.degreesExpr" = "180 θ/π" }
         request { "mi.value" = 1 }
         expect { "a.radians" = 1, "a.degrees" = 180.0 / PI }

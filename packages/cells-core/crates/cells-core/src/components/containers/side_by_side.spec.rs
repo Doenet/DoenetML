@@ -59,7 +59,7 @@ spec! {
             "sw.value" = 20, "sm.value" = 10, "sg.value" = 30, "sv.value" = "middle", "sv2.value" = "bottom",
             "gw.value" = 52, "gm.value" = 7,
         }
-        diagnostics []
+        diagnostics ["cells-setting-default", "cells-setting-default", "cells-setting-default", "cells-setting-default"]
         request { "w1.value" = 30 }
         expect { "sw.value" = 30, "sg.value" = 20, "gw.value" = 42 }
         request { "v.value" = "up" }
