@@ -1166,7 +1166,7 @@ None remain open.
 ## Amendment: the tree a consumer holds, named from the consumer's side (2026-12-28)
 
 Status: accepted 2026-12-28 for implementation, with the maintainer's
-decisions on its questions (A6–A15, A17; A16 is proposed). Nothing is implemented yet. It changes the
+decisions on its questions (A6–A15, A17, A18; A16 is proposed). Nothing is implemented yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.
@@ -1308,13 +1308,13 @@ The renames:
 | `ReferenceShown.flatDast` | `ReferenceShown.tree` |
 | `PropChange { prop }` | `PropertyRequest { property }` (A14) |
 | `RefusedRequest { prop }`, `CallResult.refusedRequests` | `RefusedRequest { property }`, `CallResult.refusedRequests` (A14) |
-| `CallResult.stateChanged` | `CallResult.savedStateChanged` |
+| `CallResult.stateChanged` | `snapshotChanged` (A18) |
 | `notWritable` (a refusal's reason) | `notEditable` (A14) |
 | `CallResult`, `.changes`, `.score` | `Update`, `.tree`, `.credit` (A17) |
 | `CallResult.requests`, `HostRequest` | `questions`, `HostQuestion` (A14) |
 
-`savedStateChanged` keeps the word "state" because it names what
-`saveState()` returns, a concept of the API.
+(A4 first renamed `stateChanged` to `savedStateChanged`, keeping the word
+"state" for what `saveState()` returned; A18 names that a snapshot.)
 
 #### A5. A consumer holds the tree the root reaches
 
@@ -1503,7 +1503,7 @@ type Call =
     | { setLocale: LocaleData }
     | { setStyleOverrides: unknown | null }
     | { setVariant: number }
-    | { loadState: SavedState }
+    | { restore: Snapshot } // A18; was loadState
     | { setTime: number };
 ```
 
@@ -1693,9 +1693,9 @@ student enters or drags to", by type, by path.
    | `getAnswers()`, `getDocumentCredit()` | `grades()`, giving `{ credit, answers }` |
    | `CallResult.score` | `credit` |
    | `getDiagnostics()` | `diagnostics()` |
-   | `saveState()`, `SavedState`, `savedStateChanged` | `snapshot()`, `Snapshot`, `snapshotChanged` |
-   | `load({ savedState })`, `loadState(s)` | `load({ snapshot })`, `restore(snapshot)` |
-   | `savedStateMismatch` | `snapshotMismatch` |
+   | `saveState()`, `SavedState`, `savedStateChanged` | `snapshot()`, `Snapshot`, `snapshotChanged` (accepted: A18) |
+   | `load({ savedState })`, `loadState(s)` | `load({ snapshot })`, `restore(snapshot)` (accepted: A18) |
+   | `savedStateMismatch` | `snapshotMismatch` (accepted: A18) |
    | `variant`, `getDocumentStructure()` | `variant()` |
    | `getChildren(id)` | removed, once checked |
    | `getTree()` | `tree()` |
@@ -1771,7 +1771,7 @@ did not hold for the object that carries them.
    - `credit` (was `score`): the document's credit as last submitted;
    - `nextWakeAt: number | null`: when to call `setTime` next, `null` for
      never;
-   - `savedStateChanged: boolean` (`snapshotChanged` if A16 is accepted).
+   - `snapshotChanged: boolean` (A18).
 3. **Large state is a delta, under one rule: absent means unchanged.**
    - `tree?: TreeChanges` (was `changes`): what changed in the tree;
      never present for a document made with `render: false`;
@@ -1793,7 +1793,7 @@ interface Update {
     // small state, whole, every time
     credit: DocumentCredit;
     nextWakeAt: number | null;
-    savedStateChanged: boolean;
+    snapshotChanged: boolean;
     // large state, deltas: absent means unchanged
     tree?: TreeChanges;
     answers?: AnswerChange[];
@@ -1809,6 +1809,30 @@ interface Update {
 **Renames:** `CallResult` → `Update`, `CallResult.changes` → `tree`,
 `CallResult.score` → `credit`. The reads that re-read the state an update
 carries are unchanged by this entry (A16 proposes their names).
+
+#### A18. What a host keeps so a student can resume is a snapshot
+
+Decided by the maintainer, 2026-12-29, taken from A16's proposal ahead of
+the rest of it. The core does not save anything (saving is the host's),
+and what it gives is opaque: a value the host takes, stores and gives
+back. "Saved state" said neither. It is a **snapshot**, a copy of the
+document at one point that a host restores from, which stays the right
+word if it is ever made readable. "State" was rejected as the vaguest
+word of all, "progress" as suggesting a percentage, "work" as suggesting
+readable answers.
+
+| Was | Is |
+| --- | --- |
+| `saveState()` | `snapshot()` |
+| `SavedState` | `Snapshot` |
+| `savedStateChanged` (A4; in `Update`, A17) | `snapshotChanged` |
+| `LoadInput.savedState`, `load({ savedState })` | `snapshot`, `load({ snapshot })` |
+| `loadState(s)`, `{ loadState }` in `Call` | `restore(snapshot)`, `{ restore }` |
+| `savedStateMismatch` | `snapshotMismatch` |
+
+The envelope (`dataFormatVersion`, `coreKind`, `release`, `attempt`,
+`variantIndex`, around a `state` only its core reads) is unchanged; its
+inner `state` is the core's own field. A mechanical rename.
 
 ### Migration
 
