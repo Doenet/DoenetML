@@ -950,24 +950,24 @@ doenetML: |
 expect:
     shows: "3 x dog 5 false|false|false"
     diagnostics:
-        - { level: info, marks: "$n[$five]" }
-        - { level: info, marks: "$m[$five]" }
-        - { level: info, marks: "$t[$five]" }
+        - { level: warning, marks: "$n[$five]" }
+        - { level: warning, marks: "$m[$five]" }
+        - { level: warning, marks: "$t[$five]" }
 expectedFailures:
     js:
         ref: "#1499"
-        reason: "an index past the end, decided by a value, has no info"
+        reason: "a fixed index past the end has no warning"
         fails:
-            - 'after the load: no info at "$n[$five]"'
-            - 'after the load: no info at "$m[$five]"'
-            - 'after the load: no info at "$t[$five]"'
+            - 'after the load: no warning at "$n[$five]"'
+            - 'after the load: no warning at "$m[$five]"'
+            - 'after the load: no warning at "$t[$five]"'
     cells:
-        ref: "#1499"
-        reason: "an index past the end, decided by a value, has no info; the comparisons are right"
+        ref: "#5214"
+        reason: "a fixed index past the end has no warning; the comparisons are right"
         fails:
-            - 'after the load: no info at "$n[$five]"'
-            - 'after the load: no info at "$m[$five]"'
-            - 'after the load: no info at "$t[$five]"'
+            - 'after the load: no warning at "$n[$five]"'
+            - 'after the load: no warning at "$m[$five]"'
+            - 'after the load: no warning at "$t[$five]"'
 ```
 
 ```yaml case

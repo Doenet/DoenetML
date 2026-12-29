@@ -1375,7 +1375,7 @@ name: a cell where a value is read is read as its text, math or number
 doenetML: |
     <tabular><row><cell name="c">7</cell><cell name="d">x</cell></row></tabular>
     <p><text>$c</text> <math>$c+1</math> <number>$c+1</number> <math>$d^2</math></p>
-expect: { shows: "7x 7 7+1 8 x^{2}" }
+expect: { shows: "7x 7 7 + 1 8 x^{2}" }
 expectedFailures:
     cells:
         ref: "#4034"
