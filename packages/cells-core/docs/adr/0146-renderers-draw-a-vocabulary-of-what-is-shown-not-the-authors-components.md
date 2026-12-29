@@ -416,7 +416,8 @@ color property on elements.
 ### 10, revised (proposed). Styles are the renderer's; the core sends what the document says
 
 Status: proposed 2026-12-29 to replace Decision 10, for the maintainer's
-decision, except point 5, which is the maintainer's (2026-12-29). Step 1's
+decision, except point 5 and the overriding rule in point 2, which are
+the maintainer's (2026-12-29). Step 1's
 style work (the interned styles and their forgetting) is held until it is
 decided.
 
@@ -487,10 +488,15 @@ the theme, and a theme that draws style 1 in red leaves the text saying
    changed `<styleDefinition>` value changes one table, and no element; a
    style number that changes (a reference) changes the element's `style`.
 2. **The renderer owns the theme.** It maps a style number to a style
-   from its palette, lays the document's table (its chosen palette and its
-   definitions) and the element's overrides over it, and derives what is
-   missing: dark-mode and high-contrast colors, and the words. A theme the
-   student chooses is the renderer's palette; switching it is no call.
+   from its palette and derives what is missing: dark-mode and
+   high-contrast colors, and the words. A theme the student chooses is the
+   renderer's palette; switching it is no call. **A reader's theme
+   overrides the author's** (decided by the maintainer, 2026-12-29, for
+   now, to be revisited): where a reader has chosen a theme, its values
+   win over the author's `<stylePalette>`, `<styleDefinition>`s and
+   override attributes; with none chosen, the renderer lays the author's
+   table and the element's overrides over its default palette. A
+   `styleWord` follows what is drawn either way.
 3. **A style word shown is an element.** Where a document shows a style
    value (`$P.lineColorWord`, `$P.lineColor`, `$P.textStyleDescription`,
    `$P.styleDescriptionWithNoun`, ...), the tree holds an element, not
@@ -540,10 +546,10 @@ style words, from its theme's names for its own colors, and does not
 translate a boolean's words, which arrive translated.
 
 **To decide with it.**
-- Whether a reader's theme overrides the author's `<stylePalette>` and
-  `<styleDefinition>`s, or lays itself under them. (Proposed: under them;
-  the author's choices are the document's. A high-contrast theme may need
-  to override them.)
+- Revisiting point 2's rule later: ordinary themes under the author's
+  choices and accessibility themes over them, and a way for an author to
+  fix a style's colors (to match an image), were discussed and set aside
+  for now.
 - The `document` element's language, which the renderer needs for style
   words, as a property of the `document` type.
 - P2's step-1 questions: question 2 (the style beside the properties, and
