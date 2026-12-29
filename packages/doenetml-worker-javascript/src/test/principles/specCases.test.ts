@@ -997,6 +997,14 @@ describe("Spec-file cases", () => {
             "expect: renders f: passesThrough is not a list of points [x, y] (y null where it isn't drawn)",
         ]);
         expect(
+            problems({ a: { arc: [270, 0], square: true, vertex: [0, null] } }),
+        ).eqls([]);
+        expect(problems({ a: { arc: null } })).eqls([]);
+        expect(problems({ a: { arc: [90, null], vertex: 1 } })).eqls([
+            "expect: renders a: arc is not the directions of two sides, in degrees, or null (not drawn)",
+            "expect: renders a: vertex is not a list of numbers",
+        ]);
+        expect(
             problems({ c: { handles: ["next", "both", "none", "previous"] } }),
         ).eqls([]);
         for (const handles of ["both", ["next", "all"]]) {
