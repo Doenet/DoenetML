@@ -5,7 +5,7 @@ are written, their labels, and a diagram that is another's. This is a tag spec
 ([README](README.md)): each statement has an id from what it says, `orbitalDiagram.content`, and
 under it the cases that check it, run on the JavaScript core and the cells core. An atom's own is
 its `orbitalDiagram` (atom.properties). No spec states yet what an `<orbitalDiagramInput>` does, in
-which a reader builds a diagram, nor what a diagram's `value` reads as.
+which a reader builds a diagram.
 
 A diagram isn't text: `shows` gives nothing for it. A `renders` check reads its `orbitals`, its rows
 from the bottom up, each its `label` and its `boxes`, a box's arrows from left to right as `U` and
@@ -95,7 +95,7 @@ expectedFailures:
 
 ### orbitalDiagram.not-a-box: an entry that is no box is an empty one, with a warning
 
-**Statement.** An entry that isn't made of `u`, `d` and `e` can't be read: it is an empty box, with a
+**Statement.** An entry other than those (`x`, `uu`, `ue`) can't be read: it is an empty box, with a
 warning at the diagram (DIAGNOSTICS-2.1).
 
 ```yaml case
@@ -118,6 +118,34 @@ expectedFailures:
         reason: "no warning at the entry that is no box"
         fails:
             - 'after the load: no warning at "<orbitalDiagram name=\"o\">'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.1
+name: two arrows the same way, and an arrow with an e
+doenetML: <orbitalDiagram name="o">(uu, u)</orbitalDiagram><orbitalDiagram name="b">(ue, d)</orbitalDiagram>
+expect:
+    renders:
+        o: { orbitals: [{ label: "", boxes: ["", U] }] }
+        b: { orbitals: [{ label: "", boxes: ["", D] }] }
+    diagnostics:
+        - { level: warning, marks: '<orbitalDiagram name="o">(uu, u)</orbitalDiagram>' }
+        - { level: warning, marks: '<orbitalDiagram name="b">(ue, d)</orbitalDiagram>' }
+expectedFailures:
+    js:
+        ref: "#5531"
+        reason: "uu is two arrows, and neither entry has a warning"
+        fails:
+            - "after the load: renders o: orbitals"
+            - 'after the load: no warning at "<orbitalDiagram name=\"o\">'
+            - 'after the load: no warning at "<orbitalDiagram name=\"b\">'
+    cells:
+        ref: "#5531"
+        reason: "uu is two arrows, and neither entry has a warning"
+        fails:
+            - "after the load: renders o: orbitals"
+            - 'after the load: no warning at "<orbitalDiagram name=\"o\">'
+            - 'after the load: no warning at "<orbitalDiagram name=\"b\">'
 ```
 
 ### orbitalDiagram.of-another: a diagram made from another, or holding one, is that diagram
@@ -203,4 +231,80 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "true false false false" }
+```
+
+### orbitalDiagram.no-value: its rows aren't a property
+
+**Statement.** An `<orbitalDiagram>` has no public property `value`: a reference to it names nothing,
+an error at the reference (DIAGNOSTICS-2.7).
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: a value is read of a diagram, and of an atom's
+doenetML: |
+    <orbitalDiagram name="o" labels="1s">(u)</orbitalDiagram><atom name="n" symbol="H"/>
+    <p name="p">[<text>$o.value</text>] [<text>$n.orbitalDiagram.value</text>]</p>
+expect:
+    diagnostics: [{ level: error, marks: $o.value }, { level: error, marks: $n.orbitalDiagram.value }]
+expectedFailures:
+    js:
+        ref: "#5588"
+        reason: "value is a property"
+        fails:
+            - 'after the load: no error at "$o.value"'
+            - 'after the load: no error at "$n.orbitalDiagram.value"'
+            - 'after the load: unexpected warning doenet-w0107 at "<text>'
+    cells:
+        ref: "#5588"
+        reason: "value is a property"
+        fails:
+            - 'after the load: no error at "$o.value"'
+            - 'after the load: no error at "$n.orbitalDiagram.value"'
+```
+
+### orbitalDiagram.in-paragraph: a diagram in a `<p>` is drawn, with a warning
+
+**Statement.** An `<orbitalDiagram>` is a block of its own: in a `<p>` it is drawn where it is, with
+a warning at it (DIAGNOSTICS-2.1), as a graph there is (graph.in-paragraph). One a reference puts
+there, as `$n.orbitalDiagram`, has the warning at the reference.
+
+```yaml case
+principle: DIAGNOSTICS-2.1
+name: one written in a paragraph
+doenetML: <p>a <orbitalDiagram name="o">(u)</orbitalDiagram> b</p>
+expect:
+    renders: { o: { orbitals: [{ label: "", boxes: [U] }] } }
+    diagnostics: [{ level: warning, marks: '<orbitalDiagram name="o">(u)</orbitalDiagram>' }]
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the paragraph"
+        fails:
+            - 'after the load: no warning at "<orbitalDiagram name=\"o\">'
+            - 'after the load: unexpected warning doenet-w0107 at "<p>'
+    cells:
+        ref: "#5587"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<orbitalDiagram name=\"o\">'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.1
+name: an atom's, by reference
+doenetML: <atom name="n" symbol="H"/><p>a $n.orbitalDiagram b</p>
+expect:
+    diagnostics: [{ level: warning, marks: $n.orbitalDiagram }]
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the paragraph"
+        fails:
+            - 'after the load: no warning at "$n.orbitalDiagram"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p>'
+    cells:
+        ref: "#5587"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "$n.orbitalDiagram"'
 ```
