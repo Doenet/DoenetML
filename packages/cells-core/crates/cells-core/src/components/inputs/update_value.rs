@@ -141,7 +141,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &format!(
                 "this <updateValue> changes nothing until its target, `{reference}`, is there: the list has {count} entr{s} at load, and only a change to it adds entry {k}"
             ),
-            &[("reference", reference.clone())],
+            &[
+                ("source", "updateValue".to_string()),
+                ("reference", reference.clone()),
+            ],
         );
     }
     // A wrapper of one (a group, a pick, a case) as a target is its
