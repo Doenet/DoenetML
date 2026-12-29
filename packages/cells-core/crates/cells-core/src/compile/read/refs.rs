@@ -5860,7 +5860,14 @@ impl<'a> SourceReader<'a> {
                     && let Some((it, iter_steps)) =
                         self.iteration_extended(ar, cur_t, e, names[i], &steps)?
                 {
-                    steps = iter_steps;
+                    // The extend's steps are read from the group's
+                    // template, `hops` up from where this is written: its
+                    // iteration positions and index cells are as many
+                    // levels further (the nightly input of 12-29).
+                    steps = iter_steps
+                        .iter()
+                        .map(|s| shift_cells(ar, &s.shifted(hops), hops))
+                        .collect();
                     cur_t = it;
                     at = At::Iteration;
                 }
@@ -15592,3 +15599,30 @@ pub(in crate::compile) fn same_index(
 /// A choice's label, why a branch of it lacks a name, and the values that
 /// fill the code's message, but the reference.
 type LacksName = (String, String, Vec<(&'static str, String)>);
+
+/// Step `s`, read from `by` template levels further down than it was
+/// planned from: each index cell's reference with `by` more hops.
+fn shift_cells(ar: &mut Arenas, s: &Step, by: u32) -> Step {
+    if by == 0 {
+        return s.clone();
+    }
+    let mut shift = |ix: &IndexPlan| IndexPlan {
+        terms: ix
+            .terms
+            .iter()
+            .map(|t| match *t {
+                IndexTerm::Cell(c, neg) => {
+                    let mut plan = ar.refs[c.index()].clone();
+                    plan.hops += by;
+                    IndexTerm::Cell(ar.push_ref(plan), neg)
+                }
+                ref other => other.clone(),
+            })
+            .collect(),
+    };
+    match s {
+        Step::Iter(ix) => Step::Iter(shift(ix)),
+        Step::Item(c, ix) => Step::Item(*c, shift(ix)),
+        other => other.clone(),
+    }
+}
