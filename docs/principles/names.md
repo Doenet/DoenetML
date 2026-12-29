@@ -3458,8 +3458,10 @@ math written in an `<evaluate>` that reads the `<evaluate>` is only the warning 
 child (DIAGNOSTICS-2.1). A reference to a container written inside it is an error, a `<setup>`'s too,
 and so is one there to what shows the container again: a group, an iteration, an extend or a collect
 that holds it. That holds in the label of an object the container holds too. Only what the author writes in the
-container counts: a copy, in the label, of a text or a math that reads the container is a blank
-(VALUES-1.4), as a reference to the text is, with the one warning at the text's own reference.
+container counts, so a copy, in the label, of a text or a math that reads the container is no cycle: it
+shows what a reference to that text or math shows there. For a container with no value a text can read,
+such as a `<p>` or a `<div>`, that is a blank (VALUES-1.4), with the one warning at the text's own
+reference.
 A reference inside one branch reads only that branch's names.
 
 **Examples.**

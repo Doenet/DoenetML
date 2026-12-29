@@ -614,9 +614,10 @@ expectedFailures:
 ### boolean.symbolic-equality: `symbolicEquality` compares as written, and `simplifyOnCompare` and `expandOnCompare` say what is done first
 
 **Statement.** With `symbolicEquality`, two maths are equal only when they are written the same, so
-`x+x = 2x` and `y+x = x+y` don't hold. Some ways to write one thing count as the same:
-`sin^(-1)(x)` and `arcsin(x)`, `sin^2(x)` and `sin(x)^2`, `nCr(m,n)` and `binom(m,n)`, an angle or a
-line segment named from either end, an integral with `dx` before or after its integrand, and a tuple
+`x+x = 2x` and `y+x = x+y` don't hold. Some ways to write one thing count as the same, such as
+`sin^(-1)(x)` and `arcsin(x)`, `sin^2(x)` and `sin(x)^2`, `nCr(m,n)` and `binom(m,n)`, a difference and the sum with
+the negative (`7-5` and `7+(-5)`), `angle ABC` and `angle(A,B,C)`, an angle or a line segment named from
+either end, an integral with `dx` before or after its integrand, and a tuple
 and the vector or the interval it may be (math.simplify). A reference read in one is its value written there
 (VALUES-1.1), so `-$n` where `n` is `-5` is `-(-5)`, not `5`. `simplifyOnCompare` says what is
 simplified on both sides first: `full` (also written as the attribute alone, or `true`) simplifies

@@ -443,8 +443,8 @@ functions in a math: `sum`, `prod`, `mean`, `median`, `variance`, `std`, `count`
 `mod`, `round`, `floor`, `ceil`, `abs`, `sign`, `sqrt`, `cbrt`, `nthroot`, `exp`, `ln`, `log`
 (natural), `log10`, `binom`, `nCr`, `nPr`, and the trigonometric functions `sin`, `cos`, `tan`,
 `sec`, `csc` and `cot` and their inverses, each with two names (`arcsin` or `asin`, `arccos` or
-`acos`, and so on to `arccot` or `acot`), the hyperbolic ones (`sinh`, `arcsinh` or `asinh`), `atan2`,
-`erf`, `re`, `im`, `arg`, and `det` and `trace`, of a matrix. `n!` is the factorial, `|x|` is `abs(x)`, and in LaTeX
+`acos`, and so on to `arccot` or `acot`), the hyperbolic ones and their inverses (`sinh`, and `arcsinh` or `asinh`, and so on), `atan2`,
+`erf`, `re`, `im`, `arg`, and `det` and `trace`, of a matrix, or of a number, which is its own. `n!` is the factorial, `|x|` is `abs(x)`, and in LaTeX
 (math.format) `\lfloor x \rfloor` and `\lceil x \rceil` are `floor(x)` and `ceil(x)`. A word that
 isn't a function is the product of its letters (math.split-symbols): `product`, `var`, `stdev` and
 `factorial` aren't functions.

@@ -815,8 +815,9 @@ written comes before what the points or the lines give, and places the second si
 the one they give (angle.partly-placed). `betweenLines` comes before `through`. What isn't used is
 ignored, with a warning at it (DIAGNOSTICS-2.8). A measure in `radians` or `degrees` comes before one that
 is the angle's content, which is ignored, with a warning at the angle, as a point's content is
-(point.attribute-order). So it is for an extend: the measure its source is written with stays
-(REFERENCES-1.5), also beside three points or two lines of its own, which place its first side.
+(point.attribute-order). An extend that writes no measure of its own keeps the one its
+source is written with (REFERENCES-1.5), beside three points or two lines of its own too: they place its
+first side, with a warning at them, as on one tag.
 
 ```yaml case
 name: a measure in radians or degrees is used before the content, with a warning at the angle
@@ -1639,3 +1640,11 @@ expectedFailures:
         fails:
             - "after the load: shows"
 ```
+
+## Open items
+
+- **An extend that writes its measure in another way than its source** (`degrees` on an extend of an angle
+  written with `radians`, or with its measure as its content): which one is used, and whether there is a
+  warning, isn't stated. Beside a source's `radians`, both cores leave the extend's `degrees` unused, with
+  no warning. Beside a source's content, the JavaScript core uses the content, and the cells core the
+  `degrees`.

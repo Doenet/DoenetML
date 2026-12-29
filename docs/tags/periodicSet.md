@@ -21,8 +21,8 @@ offsets in another order, an offset written twice, or a smaller period with the 
 the set a reader enters with the right one earns its credit when they are the same set, and
 without `matchPartial`, nothing for another set, or for an offset that isn't a math. With
 `matchPartial`, a set that holds some of the right numbers earns part of it: `30, 211` against
-`30, 150`, with period `180`, earns 0.5, and `30, 150, 210, 211` earns 0.75. A list of numbers
-compared with a set of one offset earns part of it too, for those that follow each other by the
+`30, 150`, with period `180`, earns 0.5, and `30, 150, 210, 211` earns 0.75. With `matchPartial`, a list of numbers
+compared with a set of one offset earns part of the credit too, for those that follow each other by the
 period from its first, when that one is in the set: against `0`, with period `3`, `0, 3, 6` earns 0.9
 and `0, y, 6` earns 0.3. Letters and numbers that aren't real earn nothing. `minIndex` and `maxIndex` are
 the smallest and the largest whole number of periods added; the set goes on without end on a side
