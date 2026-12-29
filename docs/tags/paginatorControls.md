@@ -14,12 +14,35 @@ them is that paginator's page and how many it has. Controls that name no paginat
 show one page of one, and the document renders.
 
 ```yaml case
-name: controls before or after their paginator leave it as it is, and controls that name no paginator, or something else, let the document render
+name: controls before or after their paginator leave it as it is
 doenetML: |
     <paginatorControls paginator="$p"/><paginator name="p"><p>a</p><p>b</p></paginator><paginatorControls paginator="$p"/>
-    <paginatorControls paginator="$s"/><paginatorControls/><section name="s"><title>T</title><p>c</p></section>
     <p>$p.currentPage of $p.numPages</p>
-expect: { shows: a T c 1 of 2 }
+expect: { shows: a 1 of 2 }
+```
+
+```yaml case
+name: controls that name no paginator, or something else, are an error, and the rest renders
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.8]
+doenetML: <section name="s"><title>T</title><p name="p">c</p></section><paginatorControls/><paginatorControls paginator="$s"/>
+expect:
+    showsOf: [{ name: p, shows: c }]
+    diagnostics:
+        - { level: error, marks: <paginatorControls/> }
+        - { level: error, marks: paginator="$s" }
+expectedFailures:
+    js:
+        ref: "#5557"
+        reason: "no diagnostic"
+        fails:
+            - 'no error at "<paginatorControls/>"'
+            - 'no error at "paginator=\"$s\""'
+    cells:
+        ref: "#5557"
+        reason: "no diagnostic"
+        fails:
+            - 'no error at "<paginatorControls/>"'
+            - 'no error at "paginator=\"$s\""'
 ```
 
 ### paginatorControls.labels: its three labels are as written, or "Previous", "Next" and "Page"
@@ -35,8 +58,21 @@ doenetML: |
 expect: { shows: a Previous|Next|Page|Back|On|Question }
 ```
 
+```yaml case
+name: labels not written are in the document's language, and those written stay as they are
+doenetML: |
+    <document lang="es"><paginator name="p"><p>a</p><p>b</p></paginator><paginatorControls name="c" paginator="$p"/><paginatorControls name="d" paginator="$p" nextLabel="Next" pageLabel="Hoja"/>
+    <p name="q">$c.previousLabel|$c.nextLabel|$c.pageLabel|$d.previousLabel|$d.nextLabel|$d.pageLabel</p></document>
+expect: { showsOf: [{ name: q, shows: Anterior|Siguiente|Página|Anterior|Next|Hoja }] }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "the labels not written are in English"
+        fails:
+            - 'q shows'
+```
+
 ## Open items
 
 - **What the controls draw, and a click on them**: no `renders` field describes them, and no step
   clicks them. A case turns pages with a `<callAction>`.
-- **The words in another language**: no case checks the labels not written of a `<document lang="es">` yet.

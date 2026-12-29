@@ -29,7 +29,7 @@ drawn in an order made from the variant. Each statement has a box to type in, an
 answer: that of the problem written before it, and beside the first problem's the last one's. An answer's content is
 shown there, but not its `<label>` or its `<shortDescription>`. A problem with `isDistractor` is
 beside its own answer, and is passed over in finding the problem before another. What else a problem
-holds, such as a `<hint>`, isn't shown.
+holds, such as a `<hint>`, isn't shown, with a warning at it (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: each statement is beside the answer of the problem before it, a distractor beside its own, and nothing else a problem holds is shown
@@ -42,6 +42,22 @@ expect:
         - { name: p, shows: "A2 [1] P1 A1 [] P2" }
         - { name: q, shows: "x [1] Q1 B [] D" }
         - { name: n, shows: "2 2" }
+    diagnostics:
+        - { level: warning, marks: <hint>H</hint> }
+        - { level: warning, marks: <p>more</p> }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<hint>H</hint>"'
+            - 'no warning at "<p>more</p>"'
+    cells:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<hint>H</hint>"'
+            - 'no warning at "<p>more</p>"'
 ```
 
 ```yaml case
@@ -145,7 +161,7 @@ expectedFailures:
 **Statement.** The order of the problems is counted among the document's variants, with the random
 choices in the statements and answers (CHOICES-2.10): three problems have six orders, and with
 `mode="circuit"`, which keeps the first problem first, two. A random choice a problem holds outside
-its statement and answer isn't shown, so it isn't counted, and a `<variantControl>` there is ignored.
+its statement and answer isn't shown, so it isn't counted, and a `<variantControl>` there is ignored, each with a warning at it.
 
 ```yaml case
 name: a pretzel's variants are its orders times the choices in its statements and answers, and each is different
@@ -172,14 +188,28 @@ steps:
 name: a random choice outside a problem's statement and answer isn't counted, and a variantControl there is ignored
 principle: CHOICES-2.10
 doenetML: <pretzel><problem><selectFromSequence to="5"/><hint><p><selectFromSequence to="7"/></p></hint><statement>P1 <selectFromSequence to="3"/></statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem></pretzel>
-expect: { numVariants: 6 }
+expect:
+    numVariants: 6
+    diagnostics:
+        - { level: warning, marks: <selectFromSequence to="5"/> }
+        - { level: warning, marks: <hint><p><selectFromSequence to="7"/></p></hint> }
 steps:
-    - { do: load, doenetML: '<pretzel><problem><variantControl numVariants="10"/><statement>P1 <selectFromSequence to="3"/></statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem></pretzel>', expect: { numVariants: 6 } }
+    - { do: load, doenetML: '<pretzel><problem><variantControl numVariants="10"/><statement>P1 <selectFromSequence to="3"/></statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem></pretzel>', expect: { numVariants: 6, diagnostics: [{ level: warning, marks: <variantControl numVariants="10"/> }] } }
 expectedFailures:
-    cells:
-        ref: "#5499"
-        reason: "it is counted"
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
         fails:
+            - 'after the load: no warning at "<selectFromSequence to=\"5\"/>"'
+            - 'after the load: no warning at "<hint><p><selectFromSequence to=\"7\"/></p></hint>"'
+            - 'after step 1 (load): no warning at "<variantControl numVariants=\"10\"/>"'
+    cells:
+        ref: "#5499, #5558"
+        reason: "the choices are counted, with no warning at what is left out"
+        fails:
+            - 'after the load: no warning at "<selectFromSequence to=\"5\"/>"'
+            - 'after the load: no warning at "<hint><p><selectFromSequence to=\"7\"/></p></hint>"'
+            - 'after step 1 (load): no warning at "<variantControl numVariants=\"10\"/>"'
             - 'after the load: the document has'
 ```
 

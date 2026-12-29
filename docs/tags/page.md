@@ -16,7 +16,7 @@ its own. The sections and problems in it are numbered, and headed, with those be
 (PROPERTIES-2.2), and its answers count in the score around it as if they were written there
 (ANSWERS-1.5). In a `<problems>`, the problems on a page are items of the list (section.as-list), in a page in a
 `<cascade>` too, and what such a list doesn't show, a paragraph beside its problems, isn't shown on a
-page in it either. `$p.asList` is whether its parent lays its sections out as a list.
+page in it either, with a warning at it (DIAGNOSTICS-2.1). `$p.asList` is whether its parent lays its sections out as a list.
 
 ```yaml case
 name: a page shows its children, text included
@@ -81,15 +81,23 @@ name: a paragraph beside the problems of a list isn't shown, on a page in the li
 principle: section.as-list
 doenetML: |
     <problems><p>stray</p><introduction>I</introduction><problem><p>a</p></problem></problems>
-    <problems><page><p>stray</p><introduction>J</introduction><problem><p>b</p></problem></page></problems>
+    <problems><page><p>loose</p><introduction>J</introduction><problem><p>b</p></problem></page></problems>
     <page><p>c</p><problem><p>d</p></problem></page>
-expect: { shows: I a J b c d }
+expect: { shows: I a J b c d, diagnostics: [{ level: warning, marks: <p>stray</p> }, { level: warning, marks: <p>loose</p> }] }
 expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p>stray</p>"'
+            - 'no warning at "<p>loose</p>"'
     cells:
-        ref: "#5503"
-        reason: "the paragraph on the page is shown"
+        ref: "#5503, #5558"
+        reason: "the paragraph on the page is shown, and there is no warning at what is left out"
         fails:
             - 'after the load: shows'
+            - 'no warning at "<p>stray</p>"'
+            - 'no warning at "<p>loose</p>"'
 ```
 
 ```yaml case

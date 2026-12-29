@@ -118,7 +118,7 @@ expect: { showsOf: [{ name: p, shows: "0|-1|0|0|50" }] }
 
 **Statement.** An equation with something in it that has no numeric value, such as a subscript that
 isn't a name, can't be solved: the tag has no solutions, with a warning at it, or an info where a
-reader could enter it (DIAGNOSTICS-2.2). One with a letter without a value has no
+reader could enter it (DIAGNOSTICS-2.2); an empty tag has a warning too (DIAGNOSTICS-2.1). One with a letter without a value has no
 solutions and no warning.
 
 ```yaml case
@@ -136,11 +136,27 @@ expectedFailures:
             - 'no warning at "<solveEquations name=\"s\">x_(2t)=1</solveEquations>"'
 ```
 
+```yaml case
+name: an empty tag has no solutions, with a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: <solveEquations name="u"/><p>$u.numSolutions</p>
+expect: { shows: "0", diagnostics: [{ level: warning, marks: <solveEquations name="u"/> }] }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning"
+        fails:
+            - 'no warning at "<solveEquations name=\"u\"/>"'
+    cells:
+        ref: "#5558"
+        reason: "no warning"
+        fails:
+            - 'no warning at "<solveEquations name=\"u\"/>"'
+```
+
 ## Open items
 
 - **How many solutions it can miss**: it looks at `numDiscretizationPoints` places in the range, 100
   when not written, so it misses solutions between two of them; which it finds isn't stated.
 - **A place where the sides change order without being equal** is given as a solution (#163).
 - **An equation true everywhere** (`x=x`): what its solutions are isn't stated.
-- **A `<solveEquations>` with nothing in it**: by DIAGNOSTICS-2.1 a tag without content it needs is a
-  warning at the tag; no case checks it yet.

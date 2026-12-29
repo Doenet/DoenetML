@@ -15,15 +15,15 @@ drawn, so that a repeat by chance is negligible.
 **Statement.** A `<lorem>` writes that many words or sentences where it is written, or that many paragraphs. The number may come
 from an input, or from a section's number (PROPERTIES-1.4) before or after the section, and the lorem
 writes as many as it is now, none for 0. Text written for one of them that isn't a number is an error at the attribute, and nothing is written (ATTRIBUTES-1.1). While the numbers it reads stay as they are, so do its words.
-An index after it picks a word, a sentence or a paragraph. With none of the three it writes nothing.
+An index after it picks a word, a sentence or a paragraph. With none of the three it is an error at it (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: a lorem writes as many words and sentences as an input says, and none for 0
 doenetML: |
     <mathInput name="n" prefill="3"/>
     <setup><text name="w"><lorem generateWords="$n"/></text><text name="t"><lorem generateSentences="$n" minWordsPerSentence="2" maxWordsPerSentence="2"/></text></setup>
-    <p name="c">$w.numWords $t.numWords</p><p name="none">[<lorem/>]</p><p name="z">[<lorem generateWords="$n"/>]</p>
-expect: { showsOf: [{ name: c, shows: 3 6 }, { name: none, shows: "[]" }] }
+    <p name="c">$w.numWords $t.numWords</p><p name="z">[<lorem generateWords="$n"/>]</p>
+expect: { showsOf: [{ name: c, shows: 3 6 }] }
 steps:
     - { do: typeMath, name: n, value: "5", expect: { showsOf: [{ name: c, shows: 5 10 }] } }
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: c, shows: 2 4 }] } }
@@ -58,6 +58,26 @@ doenetML: |
     <setup><text name="b"><lorem generateWords="$s.sectionNumber"/></text><number name="k">$s.sectionNumber</number><text name="c"><lorem generateSentences="$k" minWordsPerSentence="3" maxWordsPerSentence="3"/></text></setup>
     <p name="n">$a.numWords $b.numWords $c.numWords</p>
 expect: { showsOf: [{ name: n, shows: 2 2 6 }] }
+```
+
+```yaml case
+name: a lorem told nothing is an error at it
+principle: DIAGNOSTICS-2.1
+doenetML: <p>[<lorem/>]</p>
+expect: { shows: "[⟦⟧]", diagnostics: [{ level: error, marks: <lorem/> }] }
+expectedFailures:
+    js:
+        ref: "#5557"
+        reason: "nothing is written, with no error and no box"
+        fails:
+            - 'shows'
+            - 'no error at "<lorem/>"'
+    cells:
+        ref: "#5557"
+        reason: "nothing is written, with no error and no box"
+        fails:
+            - 'shows'
+            - 'no error at "<lorem/>"'
 ```
 
 ```yaml case
