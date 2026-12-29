@@ -961,6 +961,43 @@ expectedFailures:
             - 'after step 2 (setBoolean): p shows'
 ```
 
+```yaml case
+name: an action in a case that isn't shown, or in an iteration that is gone, is triggered by nothing, and one shown again acts once
+principle: REPEATS-1.1
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph><booleanInput name="on"/><mathInput name="k" prefill="1"/><setup><number name="n">0</number><number name="w">0</number><number name="r">0</number></setup><updateValue name="go" target="$w" newValue="$w"><label>go</label></updateValue>
+    <conditionalContent condition="$on"><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$P"/><updateValue target="$w" newValue="$w+1" triggerWith="$go"/></conditionalContent>
+    <repeatForSequence length="$k"><updateValue target="$r" newValue="$r+1" triggerWhenObjectsClicked="$P"/></repeatForSequence>
+    <p name="p">$n $w $r</p>
+expect: { showsOf: [{ name: p, shows: 0 0 0 }], diagnostics: [{ level: info, marks: 'length="$k"' }] }
+steps:
+    - { do: click, name: P, expect: { showsOf: [{ name: p, shows: 0 0 1 }] } }
+    - { do: click, name: go, expect: { showsOf: [{ name: p, shows: 0 0 1 }] } }
+    - { do: setBoolean, name: on, value: true, expect: { showsOf: [{ name: p, shows: 0 0 1 }] } }
+    - { do: click, name: P, expect: { showsOf: [{ name: p, shows: 1 0 2 }] } }
+    - { do: click, name: go, expect: { showsOf: [{ name: p, shows: 1 1 2 }] } }
+    - { do: setBoolean, name: on, value: false, expect: { showsOf: [{ name: p, shows: 1 1 2 }] } }
+    - { do: click, name: P, expect: { showsOf: [{ name: p, shows: 1 1 3 }] } }
+    - { do: click, name: go, expect: { showsOf: [{ name: p, shows: 1 1 3 }] } }
+    - { do: setBoolean, name: on, value: true, expect: { showsOf: [{ name: p, shows: 1 1 3 }] } }
+    - { do: click, name: P, expect: { showsOf: [{ name: p, shows: 2 1 4 }] } }
+    - { do: typeMath, name: k, value: "0", expect: { showsOf: [{ name: p, shows: 2 1 4 }] } }
+    - { do: click, name: P, expect: { showsOf: [{ name: p, shows: 3 1 4 }] } }
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: 3 1 4 }] } }
+    - { do: click, name: P, expect: { showsOf: [{ name: p, shows: 4 1 6 }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$k\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$k\""'
+```
+
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
 
 **Rule.** `newValue` is computed at the moment the action acts, from the values then, and written to

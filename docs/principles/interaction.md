@@ -7511,6 +7511,30 @@ steps:
 ```
 
 ```yaml case
+name: a ray's endpoint, through point or direction, or a regular polygon's vertex or center, whose coordinates read one value, and a whole ray
+doenetML: |
+    <p name="p"><number name="x1">1</number> <math name="x2">1</math> <number name="x3">1</number> <math name="x4">1</math> <number name="x5">1</number> <math name="x6">1</math></p>
+    <graph>
+      <ray name="c1" endpoint="($x1,$x1+1)" through="(3,4)"/>
+      <ray name="c2" endpoint="(0,0)" through="($x2,$x2+1)"/>
+      <ray name="c3" endpoint="(0,0)" direction="($x3,$x3+1)"/>
+      <ray name="c4" endpoint="($x4,$x4+1)" through="(5,5)"/>
+      <regularPolygon name="c5" vertices="($x5,$x5+1)" center="(0,0)"/>
+      <regularPolygon name="c6" center="($x6,$x6+1)"/>
+    </graph>
+    <graph><point name="d1" extend="$c1.endpoint"/><point name="d2" extend="$c2.through"/><point name="d3" extend="$c3.through"/><point name="d6" extend="$c6.center"/></graph>
+expect:
+    showsOf: [{ name: p, shows: "1 1 1 1 1 1" }]
+steps:
+    - { do: drag, name: d1, to: [3, 10], expect: { showsOf: [{ name: p, shows: "3 1 1 1 1 1" }], renders: { c1: { endpoint: [3, 4] } } } }
+    - { do: drag, name: d2, to: [3, 10], expect: { showsOf: [{ name: p, shows: "3 3 1 1 1 1" }], renders: { c2: { through: [3, 4] } } } }
+    - { do: drag, name: d3, to: [3, 10], expect: { showsOf: [{ name: p, shows: "3 3 3 1 1 1" }], renders: { c3: { through: [3, 4] } } } }
+    - { do: drag, name: c4, to: [[3, 10], [7, 13]], expect: { showsOf: [{ name: p, shows: "3 3 3 3 1 1" }], renders: { c4: { endpoint: [3, 4] } } } }
+    - { do: drag, name: c5, part: 1, to: [3, 10], expect: { showsOf: [{ name: p, shows: "3 3 3 3 3 1" }] } }
+    - { do: drag, name: d6, to: [3, 10], expect: { showsOf: [{ name: p, shows: "3 3 3 3 3 3" }], references: [{ ref: $c6.center, value: "(3,4)" }] } }
+```
+
+```yaml case
 name: 'a circle''s center or a point it goes through, and a point''s coords or content, whose coordinates read one value'
 doenetML: |
     <p name="p"><number name="x1">1</number> <math name="x2">1</math> <number name="x3">1</number> <math name="x4">1</math> <number name="x5">1</number></p>
@@ -7669,7 +7693,8 @@ directly.
 core: a drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886
 (the cells core refuses a drag of a shape with a coordinate that can't move), #5407 (the JavaScript
 core: a vector whose third coordinate is a symbol stays where it was when it is dragged whole),
-#5415 (the cells core: so does one that extends an entry of a list).
+#5415 (the cells core: so does one that extends an entry of a list), #5438 (the cells core: a ray from
+a point that can't move turns when it is dragged whole).
 
 **Cases.**
 
@@ -7776,6 +7801,21 @@ steps:
           renders:
               B: { coords: [4, 4] }
               w: { tail: [2, 2], head: [4, 4] }
+```
+
+```yaml case
+name: a ray from a fixed point, or a circle about one, that isn't a number doesn't move whole
+doenetML: <graph><point name="F" fixed>(x,0)</point><ray name="r" endpoint="$F" through="(1,2)"/><circle name="c" center="$F" through="(1,2)"/></graph><p>$r.through $c.throughPoints[1]</p>
+expect: { references: [{ ref: $r.through, value: "(1,2)" }] }
+steps:
+    - { do: drag, name: r, to: [[1, 1], [2, 4]], expect: { references: [{ ref: $r.through, value: "(1,2)" }, { ref: $r.endpoint, value: "(x,0)" }] } }
+    - { do: drag, name: c, to: [3, 3], expect: { references: [{ ref: "$c.throughPoints[1]", value: "(1,2)" }, { ref: $c.center, value: "(x,0)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5438"
+        reason: "the ray's other point moves"
+        fails:
+            - "after step 1 (drag): $r.through"
 ```
 
 ```yaml case
@@ -7988,6 +8028,14 @@ steps:
               - { name: p, shows: "3 3 3 3 3" }
           renders:
               t: { vertices: [[3, 1], [6, 3], [7, 5]] }
+```
+
+```yaml case
+name: a whole ray whose endpoint and through point read one value takes the endpoint's write
+doenetML: <math name="x">1</math><graph><ray name="o" endpoint="($x, 1)" through="(2$x, 3)"/></graph>
+expect: { renders: { o: { endpoint: [1, 1], through: [2, 3] } } }
+steps:
+    - { do: drag, name: o, to: [[3, 1], [4, 3]], expect: { renders: { o: { endpoint: [3, 1], through: [6, 3] } }, references: [{ ref: $x, value: 3 }] } }
 ```
 
 ```yaml case

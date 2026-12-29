@@ -25,6 +25,14 @@ warning at it, or at the `<sideBySide>` for loose text (DIAGNOSTICS-2.1), that s
 drawn in a panel of its own, as it would be in a `<stack>`, since it means something on its own;
 an input there still works.
 
+A component that is never drawn, such as a `<setup>`, a `<moduleAttributes>` or a `<styleDefinition>`,
+is no panel and takes no width, written directly or in a `<group>`, a `<module>` or a `<repeat>`. A
+`<setup>` there has no diagnostic. A `<styleDefinition>` there changes nothing, with a warning at it
+(styleDefinition.scope). Nor is there a panel for what puts nothing in its place now, such as an empty
+`<group>` or a `<conditionalContent>` that shows nothing (PLACEMENT-1.1). A panel that is hidden is
+still one, and keeps its place and its width: only its content isn't drawn (INHERITANCE-1.12). `widths`
+and `vAligns`, read as properties, have one entry for each panel.
+
 **Examples.**
 | Written | Result |
 |---|---|
@@ -50,6 +58,133 @@ expectedFailures:
         fails:
             - "after the load: renders u: widths"
             - 'unexpected warning doenet-w0107 at "<sideBySide name=\"u\">'
+```
+
+```yaml case
+name: a setup and a moduleAttributes, in a group, a module, a repeat or an sbsGroup, or directly, are no panels
+doenetML: |
+    <sideBySide name="a"><group><setup><number>1</number></setup><graph/></group><group><setup><number>1</number></setup><graph/></group></sideBySide>
+    <sideBySide name="b"><module><moduleAttributes><number name="k">1</number></moduleAttributes><graph/></module><module><moduleAttributes><number name="k">1</number></moduleAttributes><graph/></module></sideBySide>
+    <sideBySide name="c"><module><moduleAttributes><number name="k">1</number></moduleAttributes><setup><number>1</number></setup><graph/></module><module><moduleAttributes><number name="k">1</number></moduleAttributes><setup><number>1</number></setup><graph/></module></sideBySide>
+    <sbsGroup><sideBySide name="d"><module><moduleAttributes><number name="k">1</number></moduleAttributes><setup><number>1</number></setup><graph/></module><module><moduleAttributes><number name="k">1</number></moduleAttributes><setup><number>1</number></setup><graph/></module></sideBySide></sbsGroup>
+    <sideBySide name="e"><repeat for="1 2" valueName="v"><setup><number>1</number></setup><graph/></repeat></sideBySide>
+    <sideBySide name="f"><setup><number>1</number></setup><graph/><graph/></sideBySide>
+    <sideBySide name="g"><group><graph/></group><group><graph/></group></sideBySide>
+    <sideBySide name="h" widths="30% 70%" vAligns="top bottom"><setup><number>1</number></setup><graph/><graph/></sideBySide>
+expect:
+    renders:
+        a: { widths: [50, 50], valigns: [top, top] }
+        b: { widths: [50, 50], valigns: [top, top] }
+        c: { widths: [50, 50], valigns: [top, top] }
+        d: { widths: [50, 50], valigns: [top, top] }
+        e: { widths: [50, 50], valigns: [top, top] }
+        f: { widths: [50, 50], valigns: [top, top] }
+        g: { widths: [50, 50], valigns: [top, top] }
+        h: { widths: [30, 70], valigns: [top, bottom] }
+expectedFailures:
+    cells:
+        ref: "#5540"
+        reason: "each one counts as a panel"
+        fails:
+            - "after the load: renders a: widths"
+            - "after the load: renders a: valigns"
+            - "after the load: renders b: widths"
+            - "after the load: renders b: valigns"
+            - "after the load: renders c: widths"
+            - "after the load: renders c: valigns"
+            - "after the load: renders d: widths"
+            - "after the load: renders d: valigns"
+            - "after the load: renders e: widths"
+            - "after the load: renders e: valigns"
+            - "after the load: renders f: widths"
+            - "after the load: renders f: valigns"
+            - "after the load: renders h: widths"
+            - "after the load: renders h: valigns"
+```
+
+```yaml case
+name: the widths and vAligns properties have an entry for each panel, and none for what is never drawn
+principle: PROPERTIES-1.1
+doenetML: |
+    <sideBySide name="a"><setup><number>1</number></setup><p>one</p><p>two</p></sideBySide>
+    <sideBySide name="b"><group><p>three</p></group><p>four</p></sideBySide>
+    <sideBySide name="c"><module><moduleAttributes><number name="k">1</number></moduleAttributes><setup><number>1</number></setup><p>five</p></module><p>six</p></sideBySide>
+    <sideBySide name="d"><repeat for="1 2" valueName="v"><setup><number>1</number></setup><p>$v</p></repeat></sideBySide>
+    <p name="p">$a.widths | $a.vAligns</p><p name="q">$b.widths | $b.vAligns</p><p name="r">$c.widths | $c.vAligns</p><p name="t">$d.widths | $d.vAligns</p>
+expect:
+    showsOf:
+        - { name: p, shows: "50, 50 | top, top" }
+        - { name: q, shows: "50, 50 | top, top" }
+        - { name: r, shows: "50, 50 | top, top" }
+        - { name: t, shows: "50, 50 | top, top" }
+expectedFailures:
+    cells:
+        ref: "#5540, #5553"
+        reason: "a setup counts as a panel, and the properties show nothing where a group, a module or a repeat gives one"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - "after the load: t shows"
+```
+
+```yaml case
+name: a styleDefinition is no panel, and changes nothing there, with a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: <sideBySide name="a"><styleDefinition styleNumber="2" markerColor="green"/><graph><point name="P" styleNumber="2">(1,2)</point></graph><p>two</p></sideBySide>
+expect:
+    renders: { a: { widths: [50, 50] }, P: { style: { markerColor: "#D4042D" } } }
+    diagnostics: [{ level: warning, marks: '<styleDefinition styleNumber="2" markerColor="green"/>' }]
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the side by side"
+        fails:
+            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"a\"><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><graph><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph><p>two</p></sideBySide>"'
+    cells:
+        ref: "#5540, #5232"
+        reason: "it counts as a panel, and the warning is at the side by side"
+        fails:
+            - "after the load: renders a: widths"
+            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"a\"><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><graph><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph><p>two</p></sideBySide>"'
+```
+
+```yaml case
+name: an empty group and a conditional that shows nothing are no panels, and one that shows something is
+principle: PLACEMENT-1.1
+doenetML: |
+    <booleanInput name="b"/>
+    <sideBySide name="s"><p>one</p><group></group><p>two</p></sideBySide>
+    <sideBySide name="t"><p>three</p><conditionalContent condition="$b"><p>four</p></conditionalContent><p>five</p></sideBySide>
+    <sideBySide name="u"><p>six</p><conditionalContent><case condition="$b"><p>seven</p></case><else><p>eight</p></else></conditionalContent></sideBySide>
+expect: { renders: { s: { widths: [50, 50] }, t: { widths: [50, 50] }, u: { widths: [50, 50] } } }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { renders: { t: { widths: [33.333333333333336, 33.333333333333336, 33.333333333333336] }, u: { widths: [50, 50] } } } }
+expectedFailures:
+    cells:
+        ref: "#5554"
+        reason: "the cases that aren't shown count as panels"
+        fails:
+            - "after the load: renders t: widths"
+            - "after the load: renders u: widths"
+            - "after step 1 (setBoolean): renders u: widths"
+```
+
+```yaml case
+name: a hidden panel keeps its place and its width
+principle: INHERITANCE-1.12
+doenetML: |
+    <booleanInput name="b"/>
+    <sideBySide name="s" widths="20% 30% 50%"><p>one</p><p hide>two</p><p>three</p></sideBySide>
+    <sideBySide name="t"><p>four</p><p hide="$b">five</p></sideBySide>
+    <p name="p">$s.widths</p>
+expect:
+    shows: "[false] one three four five 20, 30, 50"
+    renders: { s: { widths: [20, 30, 50] }, t: { widths: [50, 50] } }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { renders: { t: { widths: [50, 50] } } } }
 ```
 
 ```yaml case
