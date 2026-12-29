@@ -866,6 +866,25 @@ expect:
         - { level: info, marks: 'through="$A $B"' }
 steps:
     - { do: drag, name: B, to: [3, 4], expect: { showsOf: [{ name: p, shows: "＿|＿|2|4" }] } }
+expectedFailures:
+    js:
+        ref: "#4168, #3949"
+        reason: "the function is NaN, not a blank, and the diagnostic is at the function, not at through, and an info goes when the points part"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (drag): p shows'
+            - 'no warning at "through=\"(3,4) (3,5)\""'
+            - 'no info at "through=\"$A $B\""'
+            - 'unexpected warning doenet-w0042 at "<function name=\"f\" through=\"(3,4) (3,5)\"/>"'
+            - 'after the load: unexpected info doenet-w0042 at "<function name=\"g\" through=\"$A $B\"/>"'
+    cells:
+        ref: "#4168"
+        reason: "the function is NaN, not a blank, and no diagnostic says why"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (drag): p shows'
+            - 'no warning at "through=\"(3,4) (3,5)\""'
+            - 'no info at "through=\"$A $B\""'
 ```
 
 ```yaml case
@@ -887,6 +906,20 @@ expect:
 steps:
     - { do: typeMath, name: x, value: "1", expect: { showsOf: [{ name: p, shows: "4|＿|＿" }] } }
     - { do: typeMath, name: x, value: "3", expect: { showsOf: [{ name: p, shows: "4|2|4" }] } }
+expectedFailures:
+    js:
+        ref: "#4168, #3949"
+        reason: "no info at load where a reader could give the points one x; while they have one, the function is NaN and the info is at it, not at through"
+        fails:
+            - 'no info at "through=\"$A $C\""'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): unexpected info doenet-w0042 at "<function name=\"g\" through=\"$A $C\"/>"'
+    cells:
+        ref: "#4168"
+        reason: "no info at load where a reader could give the points one x, and the function is NaN while they have one"
+        fails:
+            - 'no info at "through=\"$A $C\""'
+            - 'after step 1 (typeMath): p shows'
 ```
 
 ### function.extrema: `minima` and `maxima` are its local extrema, as points

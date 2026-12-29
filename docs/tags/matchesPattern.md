@@ -343,6 +343,19 @@ expect:
 steps:
     - { do: typeMath, name: par, value: "x", expect: { showsOf: [{ name: p1, shows: "false ＿" }] } }
     - { do: typeMath, name: pat, value: "a+4", expect: { showsOf: [{ name: p2, shows: "true ＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "parameters=\"$par\""'
+            - 'no info at "parameters=\"b\""'
+    cells:
+        ref: "#4904, #5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "parameters=\"$par\""'
+            - 'no info at "parameters=\"b\""'
 ```
 
 ### matchesPattern.blanks: a math with a blank in it matches only with `matchExpressionWithBlanks`

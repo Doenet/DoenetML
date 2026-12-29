@@ -1786,12 +1786,12 @@ steps:
     - { do: typeMath, name: it, value: "1", expect: { shows: "[] [] [false][] 1[1] 4, 5[4, 5]" } }
     - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] [false][] 1[1] 1, 2, 3[1, 2, 3]" } }
 expectedFailures:
-    cells:
-        ref: "#4805"
-        reason: "one bound to a list of empty groups, which no entry can change, has a warning"
+    js:
+        ref: "#3178"
+        reason: "no warning at an input bound to a list of empty groups, where nothing entered can land"
         fails:
-            - 'unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig1\">$g1</mathInput>"'
-            - 'unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig2\">$g2</mathInput>"'
+            - 'no warning at "<mathInput list name=\"ig1\">$g1</mathInput>"'
+            - 'no warning at "<mathInput list name=\"ig2\">$g2</mathInput>"'
 ```
 
 ```yaml case

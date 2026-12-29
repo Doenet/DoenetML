@@ -1,14 +1,14 @@
 {
     "reference/polygon.mdx#1668e9ee10": {
-        "ref": "#3075",
-        "reason": "no info for the blank to",
-        "fails": ["after the load: no info at \"<repeatForSequence "]
+        "ref": "#3798",
+        "reason": "no info at load at a count a reader enters",
+        "fails": ["no info at \"to=\\\"$n\\\"\""]
     },
     "reference/polygon.mdx#482335b312": {
-        "ref": "#3949",
-        "reason": "the info at a refused click stays once the click is allowed, where the expectation has it go",
+        "ref": "#5179",
+        "reason": "the info at a reflection a reader can have refused comes at the first refused click, not at load",
         "fails": [
-            "unexpected info cells-action-refused at \"<callAction target=\\\"$poly2\\\""
+            "after the load: no info at \"<callAction target=\\\"$poly2\\\" actionName=\\\"reflectPolygon\\\" triggerWhenObjectsClicked=\\\"$poly2\\\"/>\""
         ]
     }
 }

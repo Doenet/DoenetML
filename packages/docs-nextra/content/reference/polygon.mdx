@@ -70,7 +70,7 @@ The default `<polygon>{:dn}` requires the `vertices` attribute as a minimum.
 ```yaml expect
 expect:
     diagnostics:
-        - { level: info, marks: "<repeatForSequence \n    name=\"points\" \n    from=\"1\" \n    to=\"$n\">\n      <point>\n      (<sampleRandomNumbers \n         from=\"-8\" to=\"8\"/>, \n      <sampleRandomNumbers \n        from=\"-8\" to=\"8\"/>)\n    </point>\n  </repeatForSequence>" }
+        - { level: info, marks: to="$n" }
 steps:
     - do: typeMath
       name: n

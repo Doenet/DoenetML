@@ -710,6 +710,18 @@ expect:
 steps:
     - { do: typeMath, name: x, value: "1", expect: { showsOf: [{ name: p, shows: "1|＿" }] } }
     - { do: typeMath, name: x, value: "5", expect: { showsOf: [{ name: p, shows: "1|0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load where a reader could put both points at one place, and the slope is NaN when they are"
+        fails:
+            - 'no info at "through=\"$A $C\""'
+            - 'after step 1 (typeMath): p shows'
+    cells:
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$A $C\""'
 ```
 
 ```yaml case
@@ -730,6 +742,18 @@ expect:
 steps:
     - { do: drag, name: B, to: [1.1, 2.1], expect: { showsOf: [{ name: p, shows: "＿" }] } }
     - { do: drag, name: B, to: [2.9, 2.1], expect: { showsOf: [{ name: p, shows: "0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load where a reader could put both points at one place, and the slope is NaN when they are"
+        fails:
+            - 'no info at "through=\"$A $B\""'
+            - 'after step 1 (drag): p shows'
+    cells:
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$A $B\""'
 ```
 
 ## Properties

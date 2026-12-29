@@ -355,15 +355,26 @@ doenetML: |
       <circle name="c" through="$A $B $C"/>
       <circle name="d" through="(0,0) (2,0) $D"/>
     </graph>
-    <p name="p">$c.center</p>
+    <p name="p">$c.center</p><p name="q">$d.radius</p>
 expect:
     showsOf:
         - { name: p, shows: "(1, 1)" }
     diagnostics:
         - { level: info, marks: 'through="(0,0) (2,0) $D"' }
 steps:
-    - { do: typeMath, name: y, value: "0", expect: { references: [{ ref: $d.radius, value: "\uff3f" }] } }
+    - { do: typeMath, name: y, value: "0", expect: { showsOf: [{ name: q, shows: ＿ }] } }
     - { do: drag, name: C, to: [0, 4], expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load where a reader could put the points in a line, and the radius is NaN when they are"
+        fails:
+            - 'no info at "through=\"(0,0) (2,0) $D\""'
+    cells:
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"(0,0) (2,0) $D\""'
 ```
 
 ### circle.empty-attribute: an empty `center` or `radius` is as if not written; an empty `through` is no points

@@ -2495,6 +2495,7 @@ expect:
         - { level: info, marks: "$s[2].math" }
         - { level: info, marks: "$s[2].text" }
         - { level: info, marks: "$s[$i].text" }
+        - { level: info, marks: '$c[1].fixed' }
 steps:
     - do: typeMath
       name: n
@@ -2545,6 +2546,7 @@ expectedFailures:
             - 'no info at "$s[2].math"'
             - 'no info at "$s[2].text"'
             - 'no info at "$s[$i].text"'
+            - 'no info at "$c[1].fixed"'
             - 'unexpected warning doenet-w0200 at "$c.value"'
             - 'unexpected warning doenet-w0200 at "$c.text"'
     cells:
@@ -2573,6 +2575,7 @@ expectedFailures:
             - 'no info at "$s[2].math"'
             - 'no info at "$s[2].text"'
             - 'no info at "$s[$i].text"'
+            - 'no info at "$c[1].fixed"'
             - 'unexpected error cells-path-too-deep at "$c[2].displayDigits"'
             - 'unexpected error cells-path-too-deep at "$c[2].fixed"'
             - 'unexpected error cells-path-too-deep at "$c[2].isNumber"'
