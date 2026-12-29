@@ -654,14 +654,6 @@ steps:
                       },
                   ],
           }
-expectedFailures:
-    cells:
-        ref: "#4938"
-        reason: "a resize of a matrix input bound to another one changes nothing"
-        fails:
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 1 (click): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 2 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
 ```
 
 ```yaml case

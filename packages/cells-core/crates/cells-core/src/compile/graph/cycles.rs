@@ -469,29 +469,11 @@ fn check_counts(
     }
     let mut memo = vec![0u32; n];
     let mut findings = CycleFindings::default();
-    for (ri, &(rt, re)) in g.repeats.iter().enumerate() {
+    // The depth bounds the build's passes, and is no author's concern: a
+    // count read from another repeat's iterations has no warning (#4875).
+    for ri in 0..g.repeats.len() {
         let d = depth(ri, &adj, &nests, &mut memo);
         findings.structural_depth = findings.structural_depth.max(d);
-        // A repeat a copy made is written nowhere, so there is no place to
-        // warn at: what it copies is warned at itself.
-        // Nor is a list over a value one its author wrote.
-        let row = tpls[rt.index()].row(re);
-        let node = match row.component_type.is_over_value() {
-            true => NodeId::NONE,
-            false => row.node,
-        };
-        if !adj[ri].is_empty() && node != NodeId::NONE {
-            let name = comp_label(c, g, Comp::Elem(rt, re));
-            let mut warning = Diagnostic::warning(
-                "cells-repeat-count-reads-iterations",
-                Some(node),
-                format!(
-                    "repeat '{name}' has structural depth {d}: its count reads a cell inside another repeat's iterations, so a change there costs {d} build passes instead of one"
-                ),
-            );
-            warning.args = crate::diagnostics::texts(vec![("depth", d.to_string())]);
-            findings.warnings.push(warning);
-        }
     }
     Ok(findings)
 }

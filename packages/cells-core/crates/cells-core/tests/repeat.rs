@@ -235,7 +235,8 @@ fn structural_depth_counts_cross_iteration_count_dependencies() {
     assert!(doc.warnings().is_empty());
 
     // A count that reads a cell inside another repeat's iterations is one
-    // link deeper, costs one more pass, and is reported.
+    // link deeper and costs one more pass, which is the core's own work,
+    // nothing an author can change: no warning (#4875).
     let (doc, t) = Document::load(cells_core::testing::test_utils::dast_json(
         r#"<numberInput name="n" value="3"/>
            <repeatForSequence name="a" length="$n" indexName="i"><number name="k">$i</number></repeatForSequence>
@@ -247,9 +248,8 @@ fn structural_depth_counts_cross_iteration_count_dependencies() {
     assert_eq!(doc.loaded.structural_depth, 3);
     assert_eq!(t.passes, 4);
     let w = doc.warnings();
-    assert_eq!(w.len(), 2, "{w:?}");
-    assert!(w[0].contains("'b'") && w[1].contains("'c'"), "{w:?}");
-    // The depth and the warnings are the abstract build's, so a load at a
+    assert!(w.is_empty(), "{w:?}");
+    // The depth is the abstract build's, so a load at a
     // count that stamps nothing reports the same (ADR 0014).
     let empty = load(
         r#"<numberInput name="n" value="0"/>
