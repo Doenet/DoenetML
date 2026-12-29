@@ -7118,6 +7118,29 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.ar.push_ref(plan))
     }
 
+    /// The type of the row an entry of a list of points is, where
+    /// reference `p` names one by an index (`$vl[1].head`): a vector of a
+    /// list of vectors, else a point (#5313). None for any other.
+    pub(crate) fn entry_row_type(&mut self, p: RefId) -> Option<ComponentType> {
+        let r = &self.p.ar.refs[p.index()];
+        let [elems @ .., Step::Item(Collection::ListPoints, _)] = &r.steps[..] else {
+            return None;
+        };
+        if !r.entries.is_empty() || !elems.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let mut plan = r.clone();
+        plan.steps.pop();
+        plan.prop = None;
+        let list = self.p.ar.push_ref(plan);
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, list)?;
+        let ty = self.p.rd.referent_row(rt, re).component_type;
+        ty.holds_list_points().then(|| {
+            ty.points_row_type()
+                .unwrap_or(crate::components::Role::ListPoint.ty())
+        })
+    }
+
     /// How many cells reference `p` reads, when its prop alone says: one
     /// for a table prop, a combined prop's parts; None for any other.
     pub(crate) fn ref_cells(&self, p: RefId) -> Option<usize> {

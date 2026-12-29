@@ -12,7 +12,7 @@ points sort by the coordinate sortByComponent names: cells 62 · essential 14 ·
 points keep their order by a coordinate they do not have: cells 49 · essential 11 · constant 31 · instrs 7 · components 7
 vectors sort by their displacement: cells 60 · essential 15 · constant 28 · instrs 10 · components 7
 vectors sort by their tail, by the coordinate sortByComponent names: cells 79 · essential 20 · constant 34 · instrs 14 · components 9
-a list of vectors sorts by the tails of the vectors written in it: cells 94 · essential 20 · constant 42 · instrs 28 · components 13
+a list of vectors sorts by the tails of the vectors written in it: cells 95 · essential 21 · constant 42 · instrs 28 · components 13
 points sort by a prop they have, any spelling: cells 62 · essential 14 · constant 35 · instrs 11 · components 9
 a drag of a shuffled point lands on the point it shows: cells 50 · essential 13 · constant 33 · instrs 4 · components 8
 a drag of a sorted point moves the point it shows, and the sort sorts again: cells 55 · essential 16 · constant 30 · instrs 8 · components 8

@@ -1336,9 +1336,11 @@ fn shape_coordinate(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
     let Some(name) = ctx.ref_prop_name(p) else {
         return false;
     };
+    // An entry of a list of vectors (`$vl[1].head[1]`): its row's (#5313).
     let Some(ty) = ctx
         .ref_of_elem(p)
         .and_then(|q| ctx.reference_type(q).ok().flatten())
+        .or_else(|| ctx.entry_row_type(p))
     else {
         return false;
     };

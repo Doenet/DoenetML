@@ -3787,7 +3787,9 @@ mod tests {
         // of its expression a change writes through (#5363).
         // `ancestor_entry`: a `<controlVectors>`'s direction is its
         // curve's at its point (#5266).
-        const PLAN_CTX_METHODS: usize = 358;
+        // `entry_row_type`: an input bound to a coordinate of an entry of
+        // a list of vectors takes it as a vector's (#5313).
+        const PLAN_CTX_METHODS: usize = 359;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -117,15 +117,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         })
         .collect();
     wiring.set_list(list);
-    // Saved state where a graph draws the entries, else the blank, which
-    // costs none.
-    let row_tails = if ctx.draws_in_graph() {
-        Wire::given_math(GivenId::Param(param::ROW_TAILS), None)
-    } else {
-        Wire::absent()
-    };
+    // Saved state, drawn or not: a change to an entry's tail or head
+    // through a reference moves it as a drag does (#5313).
     wiring.set_planned(Planned {
-        rowTails: row_tails,
+        rowTails: Wire::given_math(GivenId::Param(param::ROW_TAILS), None),
     });
     Ok(wiring)
 }

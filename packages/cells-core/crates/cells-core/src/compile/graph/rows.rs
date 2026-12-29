@@ -97,6 +97,9 @@ impl<'c> Stamp<'c> {
             self.operand_flags(t, e);
         }
         let mut last = None;
+        // The place of a row among those its reference gives in a run, as
+        // the build counts it.
+        let mut run: Option<(RefId, u32, u32)> = None;
         for &(k, x) in &c.plans.templates[t.index()].plan(e).entry_elems {
             let (EntryOf::StyleOf(p) | EntryOf::HiddenWith(p)) = x else {
                 continue;
@@ -108,10 +111,31 @@ impl<'c> Stamp<'c> {
                 continue;
             }
             if let EntryOf::HiddenWith(_) = x {
+                let j = match run {
+                    Some((q, at, j)) if q == p && at + 1 == k => j + 1,
+                    _ => 0,
+                };
+                run = Some((p, k, j));
+                let resolved = self.resolve(p, t);
                 if last.replace(p) != Some(p)
-                    && let (At::Comp(of), None, _) = self.resolve(p, t)
+                    && let (At::Comp(of), None, _) = resolved
                 {
                     self.view_reads_hides(of);
+                }
+                // An entry of a list written in it that is a vector
+                // written there, as the build makes it (#5313).
+                if let (At::Comp(Comp::Elem(lt, le)), None, _) = resolved
+                    && let Some(&row) = self.elem_children[&(t, e)].get(k as usize)
+                    && let Some(x) = c.plans.templates[lt.index()]
+                        .plan(le)
+                        .entry_elems
+                        .iter()
+                        .find_map(|&(i, x)| match x {
+                            EntryOf::Elem(x) if i == j => Some(x),
+                            _ => None,
+                        })
+                {
+                    self.row_of_vector(Comp::Elem(t, e), row, Comp::Elem(lt, x));
                 }
                 continue;
             }
@@ -131,35 +155,47 @@ impl<'c> Stamp<'c> {
                 let (s, from) = (self.slot(row, pi), self.slot(of, pi));
                 self.set(s, Def::Alias(from));
             }
-            // A vector of a list of vectors that names one: from its tail,
-            // as draggable as it is, as the build makes it (#4856, #4920).
-            if self
-                .component_type(Comp::Elem(t, e))
-                .prop_index("rowTails")
-                .is_some()
-                && let (Some(tx), Some(tyy), &[x, y]) = (
-                    ty.prop_index("tailX"),
-                    ty.prop_index("tailY"),
-                    &ty.entry_ports()[..],
-                )
-            {
-                for (tail, offset) in [(tx, x), (tyy, y)] {
-                    let (start, offset) = (self.slot(of, tail), self.slot(row, offset));
-                    let by = crate::program::PairBy::Offset;
-                    let pair = OpSpec::Vec(crate::program::VecOp::Pair { by, dim: 1 });
-                    let s = self.slot(row, tail);
-                    self.set(s, Def::op(GraphOp::Spec(pair), vec![start, offset]));
-                }
-                let holds = [0, 1].map(|f| ty.hold_prop(f)).into_iter().flatten();
-                for pi in ["draggable", "headDraggable", "tailDraggable"]
-                    .into_iter()
-                    .filter_map(|d| ty.prop_index(d))
-                    .chain(holds)
-                {
-                    let (s, from) = (self.slot(row, pi), self.slot(of, pi));
-                    self.set(s, Def::Alias(from));
-                }
-            }
+            self.row_of_vector(Comp::Elem(t, e), row, of);
+        }
+    }
+
+    /// Row `row` of list `list`, a vector of a list of vectors whose entry
+    /// is vector `of`: from its tail, its head that tail and its
+    /// displacement, as draggable and held as it is, as the build makes it
+    /// (#4856, #4920, #5313).
+    fn row_of_vector(&mut self, list: Comp, row: Comp, of: Comp) {
+        let ty = self.component_type(row);
+        if self.component_type(list).prop_index("rowTails").is_none()
+            || self.component_type(of) != ty
+        {
+            return;
+        }
+        let (Some(tx), Some(tyy), Some(hx), Some(hy), &[x, y]) = (
+            ty.prop_index("tailX"),
+            ty.prop_index("tailY"),
+            ty.prop_index("headX"),
+            ty.prop_index("headY"),
+            &ty.entry_ports()[..],
+        ) else {
+            return;
+        };
+        for (tail, head, offset) in [(tx, hx, x), (tyy, hy, y)] {
+            let (start, offset) = (self.slot(of, tail), self.slot(row, offset));
+            let by = crate::program::PairBy::Offset;
+            let pair = OpSpec::Vec(crate::program::VecOp::Pair { by, dim: 1 });
+            let s = self.slot(row, tail);
+            self.set(s, Def::op(GraphOp::Spec(pair), vec![start, offset]));
+            let h = self.slot(row, head);
+            self.set(h, Def::VecOut(s, 1));
+        }
+        let holds = [0, 1].map(|f| ty.hold_prop(f)).into_iter().flatten();
+        for pi in ["draggable", "headDraggable", "tailDraggable"]
+            .into_iter()
+            .filter_map(|d| ty.prop_index(d))
+            .chain(holds)
+        {
+            let (s, from) = (self.slot(row, pi), self.slot(of, pi));
+            self.set(s, Def::Alias(from));
         }
     }
 
