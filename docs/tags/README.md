@@ -284,7 +284,7 @@ renders:
 ```
 
 A `<chart>`'s drawing is described where the check says `kind: chart`: its axes (`xRange`, `yRange`,
-`xNumbers`, `yNumbers`, `xNames`, `xLabel`, `yLabel`), its `bars`, `points`, `lines` and `slices`, each
+`xNumbers`, `yNumbers`, `xNames`, `xLabel`, `yLabel`), its `bars`, `points`, `lines`, `slices` and `boxes`, each
 with its `color`, the values `printed`, its `legend`, its `title`, its `width` and `aspectRatio`, and
 what a screen reader says at each mark (`spoken`), described in the principles' README
 ([Checks](../principles/README.md#checks)) (`src/test/principles/charts.ts`):

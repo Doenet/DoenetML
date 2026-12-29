@@ -2072,6 +2072,9 @@ display or rounding attribute, `hide` or `fixed` written with a changing value
 
 - **A condition the DoenetML decides can't be an info**, even inside a case, option or iteration:
   what is written there is still the author's.
+  One exception: a value of a chart left out of view by a bound or by a histogram's cut points the
+  author wrote (`chart.axes`, `chart.bins`). Showing only the main part of the data can be what the
+  author means, and a warning is for what can never be right (decided on #3250).
 - **When it isn't clear whether a value can change, the level leans to info.** A false info costs
   less than a false warning on a document that is fine. So a whole write target's subtree counts
   as writable, `fixed="$b"` counts as not fixed, and a reference from inside a graph that isn't
