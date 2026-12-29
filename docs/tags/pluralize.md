@@ -75,7 +75,7 @@ name: basedOnNumber from an input follows it, also after a reload
 doenetML: |
     <mathInput name="n" prefill="1"/>
     <p>$n <pluralize basedOnNumber="$n">cat</pluralize></p>
-expect: { shows: "[1] 1 cat" }
+expect: { shows: "[1] 1 cat", diagnostics: [{ level: info, marks: 'basedOnNumber="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -83,6 +83,17 @@ steps:
       expect: { shows: "[3] 3 cats" }
     - do: reload
       expect: { shows: "[3] 3 cats" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "basedOnNumber=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "basedOnNumber=\"$n\""'
 ```
 
 ### pluralize.plural-form: `pluralForm` is the plural, put in place of the noun

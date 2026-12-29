@@ -217,7 +217,7 @@ the shuffle holds each of them once.
 ```yaml case
 name: a shuffle holds every item when there are more or fewer
 doenetML: <mathInput name="n" prefill="3"/><shuffle name="sh"><sequence length="$n"/></shuffle><p><sort>$sh</sort></p>
-expect: { shows: "[3] «a» 1, 2, 3" }
+expect: { shows: "[3] «a» 1, 2, 3", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -227,4 +227,15 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] «c» 1, 2" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```

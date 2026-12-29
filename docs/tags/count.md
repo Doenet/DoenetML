@@ -115,10 +115,21 @@ the count changes with them.
 ```yaml case
 name: a count follows how many items there are
 doenetML: <mathInput name="n" prefill="2"/><p><count><sequence length="$n"/></count></p>
-expect: { shows: "[2] 2" }
+expect: { shows: "[2] 2", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
       value: "5"
       expect: { shows: "[5] 5" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```

@@ -1,16 +1,17 @@
 {
     "reference/polygon.mdx#1668e9ee10": {
-        "ref": "#3797",
-        "reason": "the info for the empty count stays once a count is typed",
+        "ref": "#3797, #3949",
+        "reason": "the info that the count is blank is at the whole tag, not at to",
         "fails": [
-            "after step 1 (typeMath): unexpected info doenet-i0014 at \"<repeatForSequence "
+            "no info at \"to=\\\"$n\\\"\"",
+            "unexpected info doenet-i0014 at \"<repeatForSequence"
         ]
     },
     "reference/polygon.mdx#482335b312": {
-        "ref": "#4139",
-        "reason": "a click refused while allowReflection is false gives no info",
+        "ref": "#4139, #3949",
+        "reason": "no info at a reflection a reader can have refused",
         "fails": [
-            "after step 1 (click): no info at \"<callAction target=\\\"$poly2\\\""
+            "no info at \"<callAction target=\\\"$poly2\\\" actionName=\\\"reflectPolygon\\\" triggerWhenObjectsClicked=\\\"$poly2\\\"/>\""
         ]
     }
 }

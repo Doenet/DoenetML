@@ -23,8 +23,8 @@ here names the principle:
 - a parameter written for another `type` does nothing, with a warning saying which type reads it
   (DIAGNOSTICS-2.8);
 - parameters it can't draw from are an error at load where the DoenetML writes them, since the
-  draw can't be honored as written (DIAGNOSTICS-1.1, DIAGNOSTICS-2.1), and an info where they read
-  a value that can change (DIAGNOSTICS-2.2); the diagnostics are the same after a reload
+  draw can't be honored as written (DIAGNOSTICS-1.1, DIAGNOSTICS-2.1), and an info, at load,
+  where a value that can change could give them (DIAGNOSTICS-2.9); the diagnostics are the same after a reload
   (DIAGNOSTICS-2.6);
 - a `<callAction>` naming an action its target's tag doesn't have, as `resample` on a
   `<selectRandomNumbers>`, is an error at its `actionName`, with an error box in its place (ACTIONS-1.5).
@@ -769,19 +769,19 @@ expect: { shows: "12.34567891 12.3 12.346 12.0 12.3456 12.3 12.346 12.0 1234.57 
 Where the DoenetML writes them, the draw can't be honored as written, so it is an error at load
 (DIAGNOSTICS-1.1, DIAGNOSTICS-2.1), at the attribute whose value can't be drawn from, with an error
 box after the tag (DIAGNOSTICS-1.2); a parameter the distribution needs that isn't written is an
-error at the tag. Where they come from a value that can change, it is an info, never an error
-(DIAGNOSTICS-2.2). They are: for a gaussian, a `mean` that isn't a finite number, or a spread that
-is negative or not finite (a negative `standardDeviation` is refused as written, not squared); for
-a log-normal, the same of `logMean` and its spread; for a normal mixture, no `means`, a mean that
-isn't finite, a list of spreads or of weights that is neither one value nor one per component, a
-spread that is negative or not finite, or weights that are negative, not finite, all 0, or of a
+error at the tag. Where a value that can change could give them, it is an info, at load, never an
+error (DIAGNOSTICS-2.9). They are: for a gaussian, a `mean` that isn't a finite number, or a spread
+that is negative or not finite (a negative `standardDeviation` is refused as written, not squared);
+for a log-normal, the same of `logMean` and its spread; for a normal mixture, no `means`, a mean
+that isn't finite, a list of spreads or of weights that is neither one value nor one per component,
+a spread that is negative or not finite, or weights that are negative, not finite, all 0, or of a
 total too large for a number; for a discrete uniform, values that are none or would be counted
 without end (`sampleRandomNumbers.discrete-uniform`), marked at `to` for a `from` past it, and at
 the `step` or `from` that is 0 or not finite; for a hypergeometric, any of `numTotal`,
 `numSuccesses` and `numDraws` not written, or not a population, marked at the `numSuccesses` or
 `numDraws` that is more than `numTotal`; for a binomial, a `numTrials` that isn't a whole number
-from 0, or a `probability` outside 0 to 1; for a poisson, a `mean` that is negative or not finite.
-A resample draws nothing again, and a reload restores the error (DIAGNOSTICS-2.6). For a
+from 0, or a `probability` outside 0 to 1; for a poisson, a `mean` that is negative or not finite. A
+resample draws nothing again, and a reload restores the error (DIAGNOSTICS-2.6). For a
 `<selectRandomNumbers>`, such parameters are CHOICES-2.5's error, at the attribute too.
 
 ```yaml case
@@ -1395,8 +1395,8 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "$nums[2]"'
     cells:
-        ref: "#3906; ADR 0013"
-        reason: "no info at an index past this variant's count, which the diagnostics of the DoenetML alone don't know"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load (variant 1): no info at "$nums[2]"'
 ```

@@ -441,6 +441,8 @@ given direction and length on a point.
 expect:
     renders:
         segment1: { endpoints: [[-2, 0], [2, 0]] }
+    diagnostics:
+        - { level: info, marks: 'midpointOffset="$offset"' }
 steps:
     - do: typeMath
       name: offset

@@ -269,8 +269,8 @@ expectedFailures:
   `<response>` there as no tag at all (an error), where the JavaScript core warns (`w0250`, `w0107`,
   and an info).
 - **Every card hidden**: not stated. The JavaScript core warns that every card is hidden (`w0241`),
-  the cells core that no pile has two cards (`w0244`). Whether a warning may follow a value (`hide`
-  may be one) is #3949's.
+  the cells core that no pile has two cards (`w0244`). A diagnostic that depends on a value (`hide`
+  may be one) would be an info at load (DIAGNOSTICS-2.9).
 - **`numPremises`** of a card sort, the number of cards: not stated. Both cores have it, and count a
   hidden card; the reference page doesn't name it.
 - **A bare reference to a card sort, `$c`**: not stated. The JavaScript core shows its label and

@@ -338,7 +338,9 @@ passes**, and on a listed case that fails other than as listed, so the lists sta
 cells core, whose markers move each time main is merged, those two are reported instead of
 failed (`src/test/principles/markerDrift.ts`): the run ends with a summary, "unexpected passes: N" and
 "drifts: M" with each case, that CI also writes to the job summary, and the cells integrator's
-hourly pass clears them. A `fails` of the wrong form fails on both cores. The docs examples'
+hourly pass clears them. One failure of a listed case still fails there: when its `fails` names only
+infos that aren't there (`no info at …`), a line that no entry names and that isn't about an info. A
+`fails` of the wrong form fails on both cores. The docs examples'
 cells known-failure lists are treated the same. A core that
 throws while the case loads it, reads it or takes a step fails the case, as a check that doesn't
 hold does. Set `PRINCIPLE_CASES_REPORT` to a file path to have the runner append each case's
@@ -353,7 +355,7 @@ it. A case under no principle heading is an error. Under DIAGNOSTICS-2.2:
 
 ```yaml
 principle: DIAGNOSTICS-2.9
-name: an index from an input out of range is an info that follows the value
+name: an index from an input out of range at load is an info, which stays whatever the value is
 doenetML: <list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>
 expect:
     shows: 1, 2, 3 [0] ＿
@@ -365,11 +367,11 @@ steps:
       value: "2"
       expect: { shows: "1, 2, 3 [2] 2" }
 expectedFailures:
-    cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic"
+    js:
+        ref: "#3949"
+        reason: "the info goes once the index names an entry"
         fails:
-            - 'after the load: no info at "$l[$i]"'
+            - 'after step 1 (typeMath): no info at "$l[$i]"'
 ```
 
 (The fence above is `yaml`, not `yaml case`, so the runner doesn't read it.)
@@ -434,28 +436,28 @@ variants), then the check:
 | a diagnostic not expected | `after the load: unexpected error cells-bad-math at "<point name=\"P\">1</point>"` |
 | a core that throws | `after step 1 (click): Error: …`, or `does not load: …` |
 
-An entry names a failure line that contains it, unless it ends there mid-name, where the line
-goes on with a letter, digit, `_` or `-`, or with `.` and one of them, or `[`: `after the load:
-shows` names `after the load: shows "…"` but not `after the load: showsOf p: …`; `renders P:
-style.markerColor` names neither `renders P2: …`, `renders P-2: …` nor `renders P:
-style.markerColorDarkMode …`; and `renders g` doesn't name `renders g.P: …`, nor `$P` `$P.x is`.
-An entry ending in an index ends mid-path where the line goes on with `.` and a letter, digit or
-`_`, or with `[`: `renders t: rows[1]` doesn't name `renders t: rows[1].cells[2].hAlign …`.
+An entry names a failure line that contains it, unless it ends there mid-name, where the line goes
+on with a letter, digit, `_` or `-`, or with `.` and one of them, or `[`: `after the load: shows`
+names `after the load: shows "…"` but not `after the load: showsOf p: …`;
+`renders P: style.markerColor` names neither `renders P2: …`, `renders P-2: …` nor
+`renders P: style.markerColorDarkMode …`; and `renders g` doesn't name `renders g.P: …`, nor `$P`
+`$P.x is`. An entry ending in an index ends mid-path where the line goes on with `.` and a letter,
+digit or `_`, or with `[`: `renders t: rows[1]` doesn't name `renders t: rows[1].cells[2].hAlign …`.
 The test of a listed case fails when no entry of `fails` names a failure line (a check that passed
-and now fails, or a new reason to fail: the message prints those lines), and when an entry names
-no failure line (fixed: remove the entry, or the whole expected failure when nothing fails; or,
-when a line no other entry names contains it but goes on with a name or path there, cut too
-short: the message says which). Keep
-each entry short, but name the moment, the check and the component, so that another failure of
-the same kind doesn't match it: `after the load: renders P: movable`, not `renders`. A
-diagnostic's marks may be cut short once they name the tag, at the end of a name or path or after a
-character that isn't a letter or digit (`at "<point name=\"P\" x=\"3\"`, not `at "<point na`;
-`at "$cc.numItems`, not `at "$cc`).
-Write `fails` from the report: `PRINCIPLE_CASES_REPORT=/tmp/cases.txt npx vitest run
-src/test/principles/cases.test.ts` in `packages/doenetml-worker-javascript` lists each case's
-failure lines under it. An entry with `"` in it, as a diagnostic's marks have, is written in
-single quotes, where a backslash is only itself. The runner refuses an expected failure with no
-`fails`, or one that isn't a list of non-empty text.
+and now fails, or a new reason to fail: the message prints those lines), and when an entry names no
+failure line (fixed: remove the entry, or the whole expected failure when nothing fails; or, when a
+line no other entry names contains it but goes on with a name or path there, cut too short: the
+message says which). Keep each entry short, but name the moment, the check and the component, so
+that another failure of the same kind doesn't match it: `after the load: renders P: movable`, not
+`renders`. A diagnostic that is missing, or not expected, at every moment may leave the moment out,
+as one diagnostic is the same at each: `no info at "$l[$i]"`. A diagnostic's marks may be cut short
+once they name the tag, at the end of a name or path or after a character that isn't a letter or
+digit (`at "<point name=\"P\" x=\"3\"`, not `at "<point na`; `at "$cc.numItems`, not `at "$cc`).
+Write `fails` from the report:
+`PRINCIPLE_CASES_REPORT=/tmp/cases.txt npx vitest run src/test/principles/cases.test.ts` in
+`packages/doenetml-worker-javascript` lists each case's failure lines under it. An entry with `"` in
+it, as a diagnostic's marks have, is written in single quotes, where a backslash is only itself. The
+runner refuses an expected failure with no `fails`, or one that isn't a list of non-empty text.
 
 ### Steps
 
@@ -554,7 +556,12 @@ An `expect` has any of:
       it**: which code a situation gets, and a message's wording, can change without failing a
       case.
 
-  Left out, or empty, the document must report none. Accessibility diagnostics (`doenet-a…`) are
+  Left out after the load, or empty, the document must report none. **A step leaves them out:** every
+  diagnostic is there at load and stays (DIAGNOSTICS-1.1, DIAGNOSTICS-2.9), so a step that writes
+  none is checked for the ones its document was loaded with, and one that writes others than those
+  is refused as not well formed. A `load` step is a load of its own: one with a `doenetML` is checked
+  for the diagnostics it writes, none if it writes none; one without is checked for the case's,
+  unless it writes its own. Accessibility diagnostics (`doenet-a…`) are
   left out on both sides: `accessibility` checks them. A diagnostic's `marks` is the source text
   between the offsets of the `position` the core reports with it (`getDiagnostics`).
 

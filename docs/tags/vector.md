@@ -625,6 +625,9 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "(3, 5)" }
+    diagnostics:
+        - { level: info, marks: '<vector name="v" x="3">$ml[$i]</vector>', code: doenet-w0202 }
+        - { level: info, marks: '$ml[$i]' }
 steps:
     - do: typeMath
       name: i
@@ -632,16 +635,18 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "3" }
-          diagnostics:
-              - { level: info, marks: '<vector name="v" x="3">$ml[$i]</vector>', code: doenet-w0202 }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013), #4608"
-        reason: "an entry chosen by an input is an info that it may name nothing, decided at compile; and content a value decides gives no info when the attributes cover it"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$ml[$i]"'
-            - 'after step 1 (typeMath): no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$ml[$i]"'
+            - 'after the load: no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
+            - 'no info at "$ml[$i]"'
+    cells:
+        ref: "#4608"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
 ```
 
 ```yaml case
@@ -1789,7 +1794,9 @@ not at all (INTERACTION-1.4). A whole vector one of whose ends is constrained (w
 point constrained to a grid, say) moves rigidly by where that end lands: both ends move by the
 amount the constrained end moved, so the vector keeps its displacement. A whole vector whose tail
 and displacement read one value can't keep both: the tail's write is the first (INTERACTION-2.4), so
-the tail lands where it is dragged, and the head follows. Which parts a reader may
+the tail lands where it is dragged, and the head follows. One whose head and displacement read one
+value has its tail at the origin always, so dragged whole it doesn't move, and its head can still be
+dragged alone (INTERACTION-1.4). Which parts a reader may
 drag: vector.drag-parts.
 
 A vector one of whose ends is written from its own displacement (`head="$(v.displacement)"` or

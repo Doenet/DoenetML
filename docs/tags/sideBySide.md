@@ -152,13 +152,13 @@ the panels with no width, shared equally; else, when no margins are written, to 
 the gap between the panels (`gapWidth`), or with one panel to its trailing margin. When the widths
 and the margins add up to the width or more, a panel with no width gets none, and the rest are
 scaled down to fit. `vAlign` (or `vAligns`, one per panel) aligns the panels: `top`, `middle` or
-`bottom`; a panel `vAligns` leaves out is at the top. `width` gives every panel the same width, as `widths`
-would with that width once per panel. `margins="auto"` is as if no margins were written. A `width`,
-`margins` or `vAlign` whose value can't be read (`width="banana"`, `vAlign="up"`), or a `widths`,
-`margins` or `vAligns` with one entry that can't be read (`widths="30% abc 40%"`), is read as not
-written, whole, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error at the attribute
-and a box after the side by side; from a value that can change, such as an input's, an info while it
-can't be read.
+`bottom`; a panel `vAligns` leaves out is at the top. `width` gives every panel the same width, as
+`widths` would with that width once per panel. `margins="auto"` is as if no margins were written. A
+`width`, `margins` or `vAlign` whose value can't be read (`width="banana"`, `vAlign="up"`), or a
+`widths`, `margins` or `vAligns` with one entry that can't be read (`widths="30% abc 40%"`), is read
+as not written, whole, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error
+at the attribute and a box after the side by side; from a value that can change, such as an input's,
+an info at load.
 
 ```yaml case
 name: two panels share the width equally, with no margins, at the top
@@ -293,7 +293,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a width from an input that can't be read is read as not written, with an info while it can't
+name: a width from an input is read as not written while it can't be read, with an info at load
 principle: [sideBySide.widths, DIAGNOSTICS-2.8]
 doenetML: |
     <mathInput name="w" prefill="30"/>
@@ -302,6 +302,8 @@ expect:
     shows: "[30] a b"
     renders:
         s: { widths: [30, 30], margins: [10, 10] }
+    diagnostics:
+        - { level: info, marks: width="$(w)%" }
 steps:
     - do: typeMath
       name: w
@@ -309,8 +311,6 @@ steps:
       expect:
           renders:
               s: { widths: [50, 50], margins: [0, 0] }
-          diagnostics:
-              - { level: info, marks: width="$(w)%" }
     - do: typeMath
       name: w
       value: "40"
@@ -322,12 +322,12 @@ expectedFailures:
         ref: "#3072"
         reason: "no info while the width can't be read"
         fails:
-            - 'after step 1 (typeMath): no info at "width=\"$(w)%\""'
+            - 'no info at "width=\"$(w)%\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the width follows the input and is read as not written while it can't be read, but no info is given: one while it can't be read is no compile-time diagnostic (ADR 0013)"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "width=\"$(w)%\""'
+            - 'no info at "width=\"$(w)%\""'
 ```
 
 ```yaml case
@@ -351,7 +351,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a widths with one entry from an input that can't be read is read whole as not written, with an info while it can't
+name: a widths with one entry from an input is read whole as not written while it can't be read, with an info at load
 principle: [sideBySide.widths, DIAGNOSTICS-2.8]
 doenetML: |
     <mathInput name="w" prefill="40"/>
@@ -360,6 +360,8 @@ expect:
     shows: "[40] a b"
     renders:
         s: { widths: [30, 40], margins: [7.5, 7.5] }
+    diagnostics:
+        - { level: info, marks: widths="30% $(w)%" }
 steps:
     - do: typeMath
       name: w
@@ -367,8 +369,6 @@ steps:
       expect:
           renders:
               s: { widths: [50, 50], margins: [0, 0] }
-          diagnostics:
-              - { level: info, marks: widths="30% $(w)%" }
     - do: typeMath
       name: w
       value: "20"
@@ -380,13 +380,13 @@ expectedFailures:
         ref: "#3072"
         reason: "only the entry is read as not given, with no info"
         fails:
-            - "after step 1 (typeMath): renders s: widths"
-            - 'after step 1 (typeMath): no info at "widths=\"30% $(w)%\""'
+            - 'after step 1 (typeMath): renders s: widths'
+            - 'no info at "widths=\"30% $(w)%\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the widths follow the input and are read whole as not written while one can't be read, but no info is given: one while it can't be read is no compile-time diagnostic (ADR 0013)"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "widths=\"30% $(w)%\""'
+            - 'no info at "widths=\"30% $(w)%\""'
 ```
 
 ```yaml case
@@ -414,6 +414,10 @@ expect:
     shows: "[20] [10] [10] [middle] l r"
     renders:
         s: { widths: [20, 10], margins: [10, 10], valigns: [middle, bottom], gapWidth: 30 }
+    diagnostics:
+        - { level: info, marks: 'widths="$(w1)% $(w2)%"' }
+        - { level: info, marks: 'margins="$(m)%"' }
+        - { level: info, marks: 'vAligns="$v bottom"' }
 steps:
     - do: typeMath
       name: w1
@@ -431,6 +435,21 @@ steps:
       name: w2
       value: "90"
       expect: { renders: { s: { widths: [21.428571428571427, 64.28571428571429], margins: [3.5714285714285716, 3.5714285714285716], gapWidth: 0 } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "widths=\"$(w1)% $(w2)%\""'
+            - 'no info at "margins=\"$(m)%\""'
+            - 'no info at "vAligns=\"$v bottom\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "widths=\"$(w1)% $(w2)%\""'
+            - 'no info at "margins=\"$(m)%\""'
+            - 'no info at "vAligns=\"$v bottom\""'
 ```
 
 ```yaml case

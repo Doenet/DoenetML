@@ -143,7 +143,8 @@ expect:
 ### matrixInput.size: adding or removing a row or a column keeps what each box holds, and a box removed comes back with what it held
 
 **Statement.** Setting `numRows` or `numColumns`, as the size controls do, adds rows at the bottom
-and columns at the right, or removes them from there. A box that stays keeps what it holds. A box
+and columns at the right, or removes them from there; the controls stop at one row and one
+column. A box that stays keeps what it holds. A box
 added holds `defaultEntry`, empty when it isn't written, unless it was there before: a box removed
 and added again holds what it held, also a box of the prefill that the size written cut off. A
 size may be `0`, and the value is then the empty matrix. A reload keeps the size and what each box
@@ -1103,6 +1104,56 @@ expectedFailures:
             - "does not load: Error: Invalid array length"
 ```
 
+### matrixInput.min-component-width: `minComponentWidth` is the least width of each box, a size
+
+**Statement.** `minComponentWidth` works for each of its boxes as `minWidth` does for a
+`<mathInput>` (`mathInput.min-width`), as decided on #3250: a box is never narrower, and grows wider
+as what is typed needs. It is a size, a number of pixels or a length with a unit, and one that can't
+be read, or is negative, is an error at the attribute, and the input is made as if it weren't
+written. `$mi.minComponentWidth` shows the size in its normal form (`120px`).
+
+```yaml case
+name: minComponentWidth is a size, shown in pixels
+doenetML: |
+    <matrixInput name="a" minComponentWidth="120"/><matrixInput name="b" minComponentWidth="80px"/><matrixInput name="c"/><p name="p">$a.minComponentWidth $b.minComponentWidth</p>
+expect: { showsOf: [{ name: p, shows: "120px 80px" }] }
+expectedFailures:
+    js:
+        ref: "#5192"
+        reason: "it is no property, and isn't read as a size"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0106 at "$a.minComponentWidth"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.minComponentWidth"'
+    cells:
+        ref: "#5192"
+        reason: "it is no property, and isn't read as a size"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-i0051 at "minComponentWidth=\"80px\""'
+            - 'after the load: unexpected error doenet-e0106 at "$a.minComponentWidth"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.minComponentWidth"'
+```
+
+```yaml case
+name: a minComponentWidth that isn't a size, or is negative, is an error at the attribute
+doenetML: |
+    <matrixInput minComponentWidth="wide"/><matrixInput minComponentWidth="-5"/>
+expect: { diagnostics: [{ level: error, marks: minComponentWidth="wide" }, { level: error, marks: minComponentWidth="-5" }] }
+expectedFailures:
+    js:
+        ref: "#5192"
+        reason: "no error for a value that is no size"
+        fails:
+            - 'after the load: no error at "minComponentWidth=\"wide\""'
+            - 'after the load: no error at "minComponentWidth=\"-5\""'
+    cells:
+        ref: "#5192"
+        reason: "no error for a negative size"
+        fails:
+            - 'after the load: no error at "minComponentWidth=\"-5\""'
+```
+
 ## Open items
 
 - **Typing into a box**, its `immediateValue` before the entry and `valueChanged` after it: not
@@ -1142,4 +1193,7 @@ expectedFailures:
 - **`padZeros` and `avoidScientificNotation`** on its value: not stated. With
   `prefill="0.0000000007"`, the JavaScript core shows `0.0000000007000000000`, the cells core
   `0.000000000700`.
-- **`minComponentWidth`**, the least width of each box: not stated.
+- **How wide a box is drawn with `minComponentWidth`**: not checked; `renders` doesn't describe a box
+  (`a renders field`).
+- **The width where no `minComponentWidth` is written**: not stated. A `<mathInput>` has 50px; the
+  JavaScript core has 0 here.

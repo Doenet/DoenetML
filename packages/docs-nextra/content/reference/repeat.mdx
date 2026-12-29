@@ -84,6 +84,11 @@ A `<repeat>{:dn}` can be used to generate multiple graphical elements at once wh
 ```yaml expect
 expect:
     shows: "[3] x = [], [], [] Here are your answers: inputs[1] = [], inputs[2] = [], inputs[n] = []"
+    diagnostics:
+        - { level: info, marks: to="$n" }
+        - { level: info, marks: "$inputs[1]" }
+        - { level: info, marks: "$inputs[2]" }
+        - { level: info, marks: "$inputs[$n]" }
 steps:
     - do: typeMath
       name: n
@@ -251,6 +256,9 @@ attributes can be used.
 ```yaml expect
 expect:
     shows: "[3] (Note, more than 10 takes some processing time...) [graph: point, point, point] The generated points are: randomPoints = «p1», «p2», «p3» The n^{th} generated point is: randomPoints[3] = «p3»"
+    diagnostics:
+        - { level: info, marks: to="$n" }
+        - { level: info, marks: "$randomPoints[$n]" }
 steps:
     - do: typeMath
       name: n

@@ -384,6 +384,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "＿" }
+    diagnostics:
+        - { level: info, marks: 'domain="[0,$b]"' }
 steps:
     - do: typeMath
       name: b
@@ -395,6 +397,17 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "4" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "domain=\"[0,$b]\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"[0,$b]\""'
 ```
 
 ```yaml case
@@ -491,8 +504,8 @@ expectedFailures:
 `domain="5"`) is an error at `domain`, and the function is made as if `domain` weren't written,
 defined everywhere (DIAGNOSTICS-2.8). `domain=""` is as if not written, with a warning at it
 (DIAGNOSTICS-2.8). A domain written from a value (a reference to an `<interval>` holding a math
-input) that stops being an interval is an info at `domain`, and the function is defined everywhere
-until it is one again, when the info goes (DIAGNOSTICS-2.2, DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
+input) that could stop being an interval is an info at `domain`, at load, and while it isn't one the
+function is defined everywhere (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a domain that isn't an interval is an error, and the function is defined everywhere
@@ -547,7 +560,7 @@ expect:
 ```
 
 ```yaml case
-name: a domain from an interval that stops being one is an info, and the function is defined everywhere
+name: a domain from an interval that a reader can make none is an info at load, and the function is defined everywhere while it is none
 doenetML: |
     <mathInput name="d" prefill="[0,1]"/>
     <setup>
@@ -558,6 +571,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "＿ 0.25" }
+    diagnostics:
+        - { level: info, marks: 'domain="$i"' }
 steps:
     - do: typeMath
       name: d
@@ -565,8 +580,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "25 0.25" }
-          diagnostics:
-              - { level: info, marks: 'domain="$i"' }
     - do: typeMath
       name: d
       value: "[0,1]"
@@ -574,11 +587,16 @@ steps:
           showsOf:
               - { name: p, shows: "＿ 0.25" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "an info for what a value does as the document runs is not given"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 1 (typeMath): no info at "domain=\"$i\""'
+            - 'no info at "domain=\"$i\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"$i\""'
 ```
 
 ## Drawing

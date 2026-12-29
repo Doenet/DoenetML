@@ -637,6 +637,8 @@ expect:
         g3.pg: { vertices: [] }
     references:
         - { ref: $g3.pg.numVertices, value: 0 }
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -726,6 +728,17 @@ steps:
               g3.pg: { vertices: [[0, 0]] }
           references:
               - { ref: $g3.pg.numVertices, value: 1 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -853,11 +866,6 @@ expectedFailures:
         ref: "#4120"
         reason: "the callAction is a button whose click changes nothing, with no diagnostic"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<callAction name=\"flipD\" target=\"$d\" actionName=\"reflectPolyline\"><label>flip d</label></callAction>"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the error stays after the click, whose step leaves it out"
-        fails:
-            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipD\" target=\"$d\" actionName=\"reflectPolyline\"><label>flip d</label></callAction>"'
+            - 'after the load: shows'
+            - 'no error at "<callAction name=\"flipD\" target=\"$d\" actionName=\"reflectPolyline\"><label>flip d</label></callAction>"'
 ```

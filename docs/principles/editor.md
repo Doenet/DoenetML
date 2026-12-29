@@ -156,9 +156,9 @@ source").
 1. **The text:** the parser, the schema and the name resolver give tag and attribute names, what
    a name reaches, and a repeat's names.
 2. **What the DoenetML decides at load:** each property's type (TYPES-2.1), an answer's response
-   fields (ANSWERS-1.2), a module's declared attributes, and every error (DIAGNOSTICS-1.1).
-3. **What depends on values:** the value-driven infos (DIAGNOSTICS-2.2), and anything a drag or
-   an input changes.
+   fields (ANSWERS-1.2), a module's declared attributes, and every error, warning and info
+   (DIAGNOSTICS-1.1).
+3. **What depends on values:** anything a drag or an input changes.
 
 Information from the first two sources follows each edit, without the viewer. Information from
 the third comes from the viewer's last run. While a new answer is being worked out, the editor

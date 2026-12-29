@@ -64,8 +64,8 @@ expectedFailures:
 ### curve.function-domain: a function's curve is drawn only where the function is defined
 
 **Statement.** A curve of a function stops at the ends of the function's domain, also where a written
-`parMin` or `parMax` goes past them. Whether `$c.parMin` and `$c.parMax` then read as written isn't
-stated.
+`parMin` or `parMax` goes past them. Only the drawing stops there: `$c.parMin` and `$c.parMax` read as
+written.
 
 ```yaml case
 name: a written range past the function's domain is drawn within the domain
@@ -87,6 +87,12 @@ expectedFailures:
         fails:
             - "after the load: renders c: extent"
             - "after the load: renders c: passesThrough"
+```
+
+```yaml case
+name: parMin and parMax read as written past the function's domain
+doenetML: <graph><curve name="c" parMin="-10" parMax="10"><function domain="(-1,1)">x^2</function></curve></graph><p name="p">$c.parMin $c.parMax</p>
+expect: { showsOf: [{ name: p, shows: "-10 10" }] }
 ```
 
 ## Control points
