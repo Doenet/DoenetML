@@ -52,10 +52,13 @@ spec! {
         expect { "ce.immediateValue" = "other", "ce.value" = "other" }
     }
 
-    case "its sizes read back, as written, else the current core's defaults" {
-        doenet r#"<codeEditor name="a"/><codeEditor name="b" width="600px" height="20%"/>
-                  <text name="t">$a.width $a.height $b.width $b.height</text>"#;
-        expect { "t.value" = "100% 400px 600px 20%" }
+    // Its sizes are presentation, no properties: a reference to one is
+    // an error at it (codeEditor.md, #5238).
+    case "its sizes aren't properties" {
+        doenet r#"<codeEditor name="b" width="600px" height="20%"/>
+                  <text name="t">[$b.width] [$b.height]</text>"#;
+        diagnostics ["doenet-e0106", "doenet-e0106"]
+        expect { "t.value" = "[＿] [＿]" }
     }
 
     case "prefill" {

@@ -502,11 +502,10 @@ impl<'a> Planning<'a> {
             d.attr(el, name)
                 .is_some_and(|a| self.rd.reads_an_input(t, scope, d.attr_children(a)))
         };
-        let (count, function, initial) = (
-            reads("numIterates"),
-            reads("function"),
-            reads("initialValue"),
-        );
+        // A function's sizes are fixed when it loads, whatever a reader
+        // enters into its formula; an initial value a reader enters can
+        // be of any size (functionIterates.md, saving.md).
+        let (count, initial) = (reads("numIterates"), reads("initialValue"));
         if count {
             let mut said = Diagnostic::info(
                 "cells-setting-default",
@@ -520,11 +519,11 @@ impl<'a> Planning<'a> {
             said.attribute = Some("numIterates".into());
             self.ar.report(said);
         }
-        if function || initial {
+        if initial {
             let mut said = Diagnostic::info(
                 "cells-iterates-cannot",
                 Some(el),
-                "the function or the initial value is read from what a reader enters: while the function's inputs, its outputs and the initial value's entries don't agree in number, the iterates are blank".into(),
+                "the initial value is read from what a reader enters: while its entries and the function's inputs and outputs don't agree in number, the iterates are blank".into(),
             );
             said.args = texts(vec![("reason", "readerSizes".into())]);
             said.attribute = Some("function".into());

@@ -1233,11 +1233,6 @@ expectedFailures:
             - 'after the load: no error at "type=\"$t\""'
             - 'after the load: no error at "type=\"$u\""'
             - 'after the load: no error at "type=\"$o\""'
-    cells:
-        ref: "#4980, #5180"
-        reason: "a chart's type written with a reference is error e0090, not an error at the attribute"
-        fails:
-            - 'no error at "type=\"$t\""'
 ```
 
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load

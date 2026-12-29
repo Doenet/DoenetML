@@ -61,6 +61,12 @@ expect: { showsOf: [{ name: p, shows: "2 1 9 11" }] }
 steps:
     - { do: typeMath, name: b, value: "6", expect: { showsOf: [{ name: p, shows: "2 1 9 25" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "2 1 9 25" }] } }
+expectedFailures:
+    cells:
+        ref: "#5334 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
+        fails:
+            - 'unexpected info cells-setting-default at "domain='
 ```
 
 ```yaml case

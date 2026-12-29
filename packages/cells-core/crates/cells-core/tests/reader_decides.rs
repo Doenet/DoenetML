@@ -1,6 +1,6 @@
 //! An attribute a reader decides, read from an input by any chain of
 //! references, is an info at load, there for good (DIAGNOSTICS-2.9,
-//! #5180): a `<round>`'s `numDecimals`, an
+//! #5180): a function's `domain`, a `<round>`'s `numDecimals`, an
 //! `<extractMath>`'s `operandNumber` and `argumentNumber`, a
 //! `<functionIterates>`' `numIterates`, and its `function` where its
 //! function or initial value is from an input.
@@ -21,7 +21,15 @@ fn infos_at(src: &str) -> Vec<String> {
 
 #[test]
 fn an_attribute_from_an_input_is_an_info_at_load() {
-    let cases: [(&str, &[&str]); 4] = [
+    let cases: [(&str, &[&str]); 7] = [
+        (
+            r#"<mathInput name="b" prefill="1"/><setup><function name="f" domain="[0,$b]">x^2</function></setup><p>$$f(2)</p>"#,
+            &["domain"],
+        ),
+        (
+            r#"<mathInput name="d" prefill="[0,1]"/><setup><interval name="i">$d</interval><function name="f" domain="$i">x^2</function></setup><p>$$f(5)</p>"#,
+            &["domain"],
+        ),
         (
             r#"<mathInput name="n" prefill="2"/><p><round numDecimals="$n">3.14159</round></p>"#,
             &["numDecimals"],
@@ -37,6 +45,12 @@ fn an_attribute_from_an_input_is_an_info_at_load() {
         (
             r#"<mathInput name="u" prefill="(1,1)"/><setup><function name="f" variables="u v">(v, u+v)</function><functionIterates name="fi" function="$f" initialValue="$u" numIterates="2"/></setup><p>$fi.iterates</p>"#,
             &["function"],
+        ),
+        // A function's formula a reader changes leaves its sizes as they
+        // load: only the count is the reader's (saving.md).
+        (
+            r#"<mathInput name="a" prefill="1"/><mathInput name="n" prefill="2"/><setup><function name="f">$a x</function><functionIterates name="fi" function="$f" initialValue="1" numIterates="$n"/></setup><p>$fi.iterates</p>"#,
+            &["numIterates"],
         ),
     ];
     for (src, want) in cases {

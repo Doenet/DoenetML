@@ -536,6 +536,17 @@ pub(crate) fn plan_domains(
     let Some(nodes) = nodes else {
         return Ok((whole(), false));
     };
+    // One a reader changes (`[0, $b]`, `$i` of an interval from an input)
+    // is an info at load, there for good: while it is no interval, the
+    // function is defined on the whole line (DIAGNOSTICS-2.9, #5180).
+    let line = "(-infinity, infinity)";
+    ctx.info_if_reader_decides(
+        "domain",
+        crate::diagnostics::Meanwhile::Default(line),
+        &format!(
+            "`domain` is read from what a reader enters: while that is no interval, the function is defined on {line}"
+        ),
+    );
     if let Some(domains) = referenced_domains(ctx, wiring, nodes, n)? {
         return Ok((domains, true));
     }

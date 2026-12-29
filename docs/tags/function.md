@@ -919,11 +919,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "domain=\"[0,$b]\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "domain=\"[0,$b]\""'
 ```
 
 ```yaml case
@@ -1137,11 +1132,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'no info at "domain=\"$i\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"$i\""'
 ```
@@ -2200,6 +2190,12 @@ steps:
     - { do: typeMath, name: a, value: "-1", expect: { showsOf: [{ name: p, shows: "( 2.5, 1 )|( 7.5, -1 )" }] } }
     - { do: typeMath, name: b, value: "9", expect: { showsOf: [{ name: p, shows: "( 2.5, 1 )|( 7.5, -1 )" }] } }
     - { do: typeMath, name: t, value: "5", expect: { showsOf: [{ name: p, shows: "( 1.25, 1 ), ( 6.25, 1 )|( 3.75, -1 ), ( 8.75, -1 )" }] } }
+expectedFailures:
+    cells:
+        ref: "#5334 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
+        fails:
+            - 'unexpected info cells-setting-default at "domain='
 ```
 
 ```yaml case
@@ -2267,6 +2263,12 @@ steps:
     - { do: drag, name: A, to: [3.6, 5.1], expect: { showsOf: [{ name: p, shows: "( -1, 7 ), ( 3.6, 5.1 ), ( 5, 6 )|( -5, 6 ), ( 3, 4 ), ( 4.3, 5 )" }, { name: q, shows: "( -1, 7 ), ( 3.6, 5.1 )|( 3, 4 )" }] } }
     - { do: drag, name: A, to: [-9, 0], expect: { showsOf: [{ name: p, shows: "( -7, 7 ), ( -1, 7 ), ( 5, 6 )|( -5, 6 ), ( 3, 4 )" }] } }
     - { do: drag, name: M, to: [8, 6], expect: { showsOf: [{ name: p, shows: "( 5, 6 ), ( 7, 7 )|( 6, 5 ), ( 8, 6 )" }] } }
+expectedFailures:
+    cells:
+        ref: "#5334 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
+        fails:
+            - 'unexpected info cells-setting-default at "domain='
 ```
 
 ```yaml case
@@ -2464,6 +2466,12 @@ steps:
     - { do: typeMath, name: a, value: "-2", expect: { showsOf: [{ name: p, shows: "( -2, 6.99 )|( 7, 2 )" }, { name: q, shows: "( -2, 6.99 )|( 7, 2 )" }] } }
     - { do: typeMath, name: b, value: "4", expect: { showsOf: [{ name: p, shows: "( -2, 6.99 )|( 3, 4 )" }, { name: q, shows: "( -2, 6.99 )|( 3, 4 )" }] } }
     - { do: drag, name: A, to: [2, 2], expect: { showsOf: [{ name: p, shows: "( -1.5, 7 )|( 2, 2 )" }, { name: q, shows: "( -1.5, 7 )|( 2, 2 )" }] } }
+expectedFailures:
+    cells:
+        ref: "#5334 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
+        fails:
+            - 'unexpected info cells-setting-default at "domain='
 ```
 
 ```yaml case
