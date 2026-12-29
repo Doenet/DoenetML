@@ -6,9 +6,9 @@ Those consumers are viewers, headless grading, tests, PreTeXt export,
 printing and the language server.
 
 A consumer loads a document and changes it only by calls. Every call is
-synchronous, in the consumer's own thread, and returns a `CallResult`: the
-flat-DAST diff it caused, plus the host requests, changed credit, changed
-diagnostics and refused changes it produced. Nothing in a document changes
+synchronous, in the consumer's own thread, and returns an `Update`: the
+tree changes it caused, plus the host's questions, the credit, what it
+refused, and, from a call that compiles, the diagnostics. Nothing in a document changes
 except in response to a call. A web worker, when one is wanted, is the
 consumer's own wrapper around this API.
 

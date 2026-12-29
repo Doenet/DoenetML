@@ -5865,7 +5865,11 @@ fn a_list_extending_a_repeat_is_indexed_by_its_values() {
     // refused, its entry the blank (COPIES-1.9, #3015).
     assert_eq!(doc.rendered_text(p), "2 * 1|2 * 2|＿|2 * 2");
     assert!(doc.diagnostics().iter().all(|d| d.code != "cells-no-entry"));
-    assert!(doc.diagnostics().iter().any(|d| d.code == "cells-unsupported"));
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported")
+    );
 }
 
 /// A repeat written in a typed list whose iterations are each a bare

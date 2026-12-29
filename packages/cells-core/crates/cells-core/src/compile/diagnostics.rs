@@ -256,7 +256,11 @@ pub(crate) const LIMIT: &str = "cells-limit-reached";
 pub(crate) const CREDIT_NOT_A_NUMBER: &str = "doenet-w0271";
 
 /// The warning at the `credit` of `at`, a `<tag>`, whose `value` is no number.
-pub(crate) fn credit_not_a_number(at: NodeId, tag: String, value: String) -> Diagnostic {
+pub(in crate::compile) fn credit_not_a_number(
+    at: NodeId,
+    tag: String,
+    value: String,
+) -> Diagnostic {
     let mut warning = Diagnostic::warning(
         CREDIT_NOT_A_NUMBER,
         Some(at),
@@ -1392,6 +1396,48 @@ mod made_only_in_the_compile {
             !text.contains(wider),
             "a Sink or a list made outside the compile"
         );
+        // No function of the compile wider than it gives one away made:
+        // one that returns a Diagnostic by value (or a list or option of
+        // them) is pub(in crate::compile) at most. A reader that lends one
+        // (`&[Diagnostic]`) is no maker.
+        let mut wide = Vec::new();
+        let mut stack = vec![src.join("compile")];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                let file = std::fs::read_to_string(&path).unwrap();
+                for (at, _) in file
+                    .match_indices("pub(crate) fn ")
+                    .chain(file.match_indices("pub fn "))
+                {
+                    let rest = &file[at..];
+                    let signature = &rest[..rest.find(['{', ';']).unwrap_or(rest.len())];
+                    let Some((_, ret)) = signature.split_once("->") else {
+                        continue;
+                    };
+                    // The compile's own entry points, which run it on a DAST.
+                    let entry = ["pub fn diagnose(", "pub fn lint("]
+                        .iter()
+                        .any(|e| signature.starts_with(e));
+                    if !entry
+                        && ret.contains("Diagnostic")
+                        && !ret.contains("Diagnostics")
+                        && !ret.contains('&')
+                    {
+                        wide.push(format!(
+                            "{}: {}",
+                            path.display(),
+                            signature.lines().next().unwrap()
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(wide.is_empty(), "made outside the compile: {wide:#?}");
         // What a tick returns holds no diagnostic.
         let tick = std::fs::read_to_string(src.join("tick/mod.rs")).unwrap();
         let outcome = &tick[tick.find("pub struct TickOutcome").unwrap()..];

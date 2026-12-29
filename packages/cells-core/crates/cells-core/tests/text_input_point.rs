@@ -27,7 +27,7 @@ fn a_text_input_bound_to_a_point_shows_and_writes_it() {
         );
         assert_eq!(text(&doc, "q"), "(8, 9)|(8, 9)", "{body}");
         let a = doc.resolve_path("a").unwrap();
-        let mut enter = |doc: &mut cells_core::Document, typed: &str| {
+        let enter = |doc: &mut cells_core::Document, typed: &str| {
             let id = doc.typed_text(typed);
             doc.act(a, "updateImmediateValue", &[id]);
             doc.act(a, "updateValue", &[])

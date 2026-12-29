@@ -270,7 +270,7 @@ impl Graph for Cells<'_> {
 /// Requests the program cannot land (ADR 0026), once per template
 /// element: each interactive prop's cell once, with the first component
 /// that names it, in the order the graph lists components ([`TemplateGraph::comps`]).
-pub(crate) fn refuse_warnings(
+pub(in crate::compile) fn refuse_warnings(
     g: &TemplateGraph,
     d: &Defined,
     c: CompiledRef<'_>,

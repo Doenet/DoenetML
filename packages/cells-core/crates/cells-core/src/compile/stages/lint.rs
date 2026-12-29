@@ -308,7 +308,7 @@ fn empty_value(d: &Dast, n: NodeId, a: crate::dast::AttrId) -> Diagnostic {
 
 /// What says that attribute `a` of `n`, whose value isn't one of its own
 /// as `why` says, is read as not written.
-pub(crate) fn rejected_value(
+pub(in crate::compile) fn rejected_value(
     d: &Dast,
     n: NodeId,
     a: crate::dast::AttrId,
@@ -2964,7 +2964,11 @@ fn describes_nothing(d: &Dast, names: &Names, n: NodeId) -> bool {
 /// (DIAGNOSTICS-1.3), unless a reader never meets it, or its short
 /// description, its label, `labelIsName` or a `<label for>` written apart
 /// names the input.
-pub(crate) fn answer_input(d: &Dast, el: NodeId, naming: &AnswerNaming) -> Option<Diagnostic> {
+pub(in crate::compile) fn answer_input(
+    d: &Dast,
+    el: NodeId,
+    naming: &AnswerNaming,
+) -> Option<Diagnostic> {
     if naming.never_shown.contains(&el) {
         return None;
     }
