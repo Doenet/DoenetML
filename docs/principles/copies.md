@@ -2068,6 +2068,20 @@ expectedFailures:
             - 'after step 4 (reload): shows'
 ```
 
+```yaml case
+name: a copy of a group holding an input starts from the prefill, and a copyWithState from what the reader entered; neither follows the source or changes it, through a reload
+doenetML: |
+    <group name="g"><mathInput name="mi" prefill="7"/></group><booleanInput name="show"/><p name="p"><conditionalContent condition="$show"><group name="c" copy="$g"/> <group name="w" copyWithState="$g"/></conditionalContent></p>
+expect: { showsOf: [{ name: p, shows: "" }] }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "" }] } }
+    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "[7] [5]" }] } }
+    - { do: typeMath, name: mi, value: "6", expect: { showsOf: [{ name: p, shows: "[7] [5]" }] } }
+    - { do: typeMath, name: c.mi, value: "8", expect: { showsOf: [{ name: p, shows: "[8] [5]" }] } }
+    - { do: typeMath, name: w.mi, value: "9", expect: { showsOf: [{ name: p, shows: "[8] [9]" }, { name: mi, shows: "[6]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[8] [9]" }, { name: mi, shows: "[6]" }] } }
+```
+
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
 
 **Rule.** The random choices of a `<select>`, `<selectFromSequence>`, `<shuffle>`, sampler or

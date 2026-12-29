@@ -19,14 +19,6 @@ diagnostics/choiceFeasibility.test.ts
 diagnostics/choicesNeverBreak.test.ts
 diagnostics/choicesNeverFailByChance.test.ts
 diagnostics/compiledParameters.test.ts
-diagnostics/compositeFailures.test.ts
-diagnostics/compoundNamesAreCamelCase.test.ts
-diagnostics/diagnosticCodes.test.ts
-diagnostics/inputsWrittenWhereNotShown.test.ts
-diagnostics/namesAreCaseSensitive.test.ts
-diagnostics/selectErrorCodes.test.ts
-diagnostics/selectionParameters.test.ts
-diagnostics/warningLevelsReferences.test.ts
 dynamicalsystem/cobwebpolyline.test.ts
 dynamicalsystem/equilibriumcurve.test.ts
 dynamicalsystem/equilibriumline.test.ts
