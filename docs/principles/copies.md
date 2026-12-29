@@ -5215,11 +5215,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a math's inverse writes a part only where the new value has its shape, so 2$v asked for 50 solves nothing (the current core gives v = 25): both inputs snap back"
+        reason: "refused loudly (cells-unsupported): the copy would alias the repeat's entries, linked to them; the real fix is the copy pasting its own repeat (COPIES-1.9)"
         fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
             - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
             - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
             - 'after step 3 (reload): shows'
+            - 'after step 3 (reload): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
 ```
 
 ```yaml case
