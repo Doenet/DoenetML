@@ -1948,10 +1948,10 @@ steps:
 written, placed beside it as `positionFromAnchor` says, and a reader drags it by it (graph.anchor).
 `$m.anchor` is that point, and `$m.positionFromAnchor` the placement. An anchor the DoenetML shows
 isn't a point in the plane (`anchor="x"`) is an error at the anchor, and the math is drawn at the
-default one (DIAGNOSTICS-2.8). When a value gives it (`anchor="$ai"`), it is an info at the anchor
-(DIAGNOSTICS-2.2): the math keeps its last anchor that was a point, or the default one if it never
-had one, and moves when the value becomes a point. This holds for every object placed by an
-`anchor` (`<math>`, `<text>`, `<number>`, `<label>`, `<image>`, …).
+default one (DIAGNOSTICS-2.8). When a value that can change gives it (`anchor="$ai"`), there is an
+info at the anchor, at load (DIAGNOSTICS-2.9): while the value isn't a point, the math keeps its last
+anchor that was a point, or the default one if it never had one, and moves when the value becomes a
+point. This holds for every object placed by an `anchor` (`<math>`, `<text>`, `<number>`, `<label>`, `<image>`, …).
 
 ```yaml case
 name: a math in a graph and its anchor

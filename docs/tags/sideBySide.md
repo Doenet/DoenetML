@@ -417,6 +417,7 @@ expect:
     diagnostics:
         - { level: info, marks: 'widths="$(w1)% $(w2)%"' }
         - { level: info, marks: 'margins="$(m)%"' }
+        - { level: info, marks: 'vAligns="$v bottom"' }
 steps:
     - do: typeMath
       name: w1
@@ -441,12 +442,14 @@ expectedFailures:
         fails:
             - 'no info at "widths=\"$(w1)% $(w2)%\""'
             - 'no info at "margins=\"$(m)%\""'
+            - 'no info at "vAligns=\"$v bottom\""'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "widths=\"$(w1)% $(w2)%\""'
             - 'no info at "margins=\"$(m)%\""'
+            - 'no info at "vAligns=\"$v bottom\""'
 ```
 
 ```yaml case

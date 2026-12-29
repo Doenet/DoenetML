@@ -368,6 +368,8 @@ doenetML: |
 expect:
     renders:
         s: { endpoints: [[-2, 0], [2, 0]] }
+    diagnostics:
+        - { level: info, marks: 'midpointOffset="$o"' }
 steps:
     - do: typeMath
       name: o
@@ -401,6 +403,17 @@ steps:
       expect:
           renders:
               s: { endpoints: [[0, 0], [4, 0]] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "midpointOffset=\"$o\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "midpointOffset=\"$o\""'
 ```
 
 ```yaml case

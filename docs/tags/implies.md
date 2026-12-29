@@ -6,8 +6,7 @@ it, run on the JavaScript core and the cells core. What it shares with the other
 is the principles': a blank operand isn't true (VALUES-1.3), and a number or a math read as an
 operand is a type mix (VALUES-1.4).
 
-Not stated yet: what an implies of one operand or none is, and so whether a count a changing value
-decides is an info.
+Not stated yet: what an implies of one operand or none is.
 
 ## The value
 

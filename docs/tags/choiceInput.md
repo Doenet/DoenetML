@@ -162,7 +162,7 @@ doenetML: |
     <choiceInput name="ci" shuffleOrder selectMultiple><choice name="c1">cat</choice><choice name="c2">dog</choice><choice name="c3">monkey</choice><choice name="c4">mouse</choice></choiceInput>
     <p name="p">$ci.selectedIndices|$c1.selected $c2.selected $c3.selected $c4.selected|<boolean>$ci.selectedValues = $ci.choiceTexts</boolean></p>
     <p name="q"><boolean>$ci.selectedIndices[1] &lt; $ci.selectedIndices[2]</boolean> <boolean><indexOf type="text" target="$ci.selectedValues">$ci.choiceTexts</indexOf> = $ci.selectedIndices</boolean></p>
-expect: { showsOf: [{ name: p, shows: "|false false false false|false" }] }
+expect: { showsOf: [{ name: p, shows: "|false false false false|false" }], diagnostics: [{ level: info, marks: '$ci.selectedIndices[1]' }, { level: info, marks: '$ci.selectedIndices[2]' }] }
 steps:
     - do: choose
       name: ci
@@ -174,6 +174,19 @@ steps:
       expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
     - do: reload
       expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$ci.selectedIndices[1]"'
+            - 'no info at "$ci.selectedIndices[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$ci.selectedIndices[1]"'
+            - 'no info at "$ci.selectedIndices[2]"'
 ```
 
 ```yaml case
@@ -908,7 +921,7 @@ doenetML: |
     <textInput name="ts" prefill="monkey"/>
     <choiceInput name="cx" extend="$cs" inline/>
     <p name="q"><boolean>$ci.selectedIndices[1] &lt; $ci.selectedIndices[2]</boolean> <boolean><indexOf type="text" target="$cs">$cs.choiceTexts</indexOf> = $cs.selectedIndex</boolean> <boolean>$cx.selectedIndex = $cs.selectedIndex</boolean></p>
-expect: { showsOf: [{ name: o, shows: "«a», «b», «c»" }, { name: ti, shows: "[monkey]" }] }
+expect: { showsOf: [{ name: o, shows: "«a», «b», «c»" }, { name: ti, shows: "[monkey]" }], diagnostics: [{ level: info, marks: '$ci.selectedIndices[1]' }, { level: info, marks: '$ci.selectedIndices[2]' }] }
 steps:
     - do: choose
       name: ci
@@ -927,17 +940,25 @@ steps:
       text: cat
       expect: { showsOf: [{ name: ts, shows: "[cat]" }, { name: q, shows: "true true true" }] }
 expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "parked, feature work: selectMultiple with bindValueTo and shuffled choices is refused loudly (choice_input.rs `bound_chosen`, cells-unsupported); TextItemsNamed and its inverse read the choices as written, not as shown"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load (variant 3): o shows"
-            - 'unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder selectMultiple>'
+            - 'no info at "$ci.selectedIndices[1]"'
+            - 'no info at "$ci.selectedIndices[2]"'
+    cells:
+        ref: "#2995, #5180"
+        reason: "parked, feature work: selectMultiple with bindValueTo and shuffled choices is refused loudly (choice_input.rs `bound_chosen`, cells-unsupported); TextItemsNamed and its inverse read the choices as written, not as shown; no info at load where a reader could cause it"
+        fails:
+            - 'after the load (variant 3): o shows'
             - 'after step 1 (choose) (variant 3): Error: "ci" is a <_error>: a choose step chooses in a choice input'
-            - "after the load (variant 7): o shows"
+            - 'after the load (variant 7): o shows'
             - 'after step 1 (choose) (variant 7): Error: "ci" is a <_error>: a choose step chooses in a choice input'
-            - "after the load (variant 9): o shows"
+            - 'after the load (variant 9): o shows'
             - 'after step 1 (choose) (variant 9): Error: "ci" is a <_error>: a choose step chooses in a choice input'
+            - 'no info at "$ci.selectedIndices[1]"'
+            - 'no info at "$ci.selectedIndices[2]"'
+            - 'unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder selectMultiple><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>"'
 ```
 
 ```yaml case
@@ -1130,6 +1151,10 @@ doenetML: |
     <p name="p">$ci.selectedValues</p>
 expect:
     shows: "[] [] [] [] "
+    diagnostics:
+        - { level: info, marks: '$ci.selectedValues[1]' }
+        - { level: info, marks: '$ci.selectedValues[2]' }
+        - { level: info, marks: '$ci.selectedIndices[2]' }
 steps:
     - do: typeText
       name: a
@@ -1155,6 +1180,21 @@ steps:
       name: d
       value: "4"
       expect: { shows: "[yes, no] [yes] [no] [2] yes, no" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$ci.selectedValues[1]"'
+            - 'no info at "$ci.selectedValues[2]"'
+            - 'no info at "$ci.selectedIndices[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$ci.selectedValues[1]"'
+            - 'no info at "$ci.selectedValues[2]"'
+            - 'no info at "$ci.selectedIndices[2]"'
 ```
 
 ```yaml case

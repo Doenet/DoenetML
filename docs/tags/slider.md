@@ -462,7 +462,8 @@ change that leaves it at a value it no longer takes moves it to the nearest one 
 the reader left it at, or its initial value, is kept meanwhile: when the range takes it again, the
 slider goes back to it. A slider with no initial value that hasn't been moved is at `from`, and
 follows it. While a value gives `from`, `to` or `step` a blank, or something that isn't a number,
-that attribute is read as not written, with an info at it (DIAGNOSTICS-2.2, DIAGNOSTICS-2.8).
+that attribute is read as not written (DIAGNOSTICS-2.8), and where a reader could cause it there is
+an info at the attribute, at load (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a slider follows its range and step as they change, and goes back to its value when it can
@@ -475,6 +476,7 @@ expect:
         - { level: info, marks: 'from="$a"' }
         - { level: info, marks: 'to="$b"' }
         - { level: info, marks: 'step="$st"' }
+        - { level: info, marks: '<slider name="s" from="$a" to="$b" step="$st" initialValue="8"/>' }
 steps:
     - do: typeMath
       name: b
@@ -504,13 +506,15 @@ expectedFailures:
             - 'no info at "from=\"$a\""'
             - 'no info at "to=\"$b\""'
             - 'no info at "step=\"$st\""'
+            - 'no info at "<slider name=\"s\" from=\"$a\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
     cells:
-        ref: "#4270"
+        ref: "#4270, #4261"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "from=\"$a\""'
             - 'no info at "to=\"$b\""'
             - 'no info at "step=\"$st\""'
+            - 'no info at "<slider name=\"s\" from=\"$a\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
 ```
 
 ```yaml case
@@ -521,6 +525,7 @@ expect:
     renders: { s: { value: 0 } }
     diagnostics:
         - { level: info, marks: 'to="$b"' }
+        - { level: info, marks: '<slider name="s" to="$b"/>' }
 steps:
     - do: slide
       name: s
@@ -540,11 +545,13 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$b\""'
+            - 'no info at "<slider name=\"s\" to=\"$b\"/>"'
     cells:
-        ref: "#4270"
+        ref: "#4270, #4261"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$b\""'
+            - 'no info at "<slider name=\"s\" to=\"$b\"/>"'
 ```
 
 ```yaml case
@@ -555,6 +562,7 @@ expect:
     renders: { s: { value: 5 } }
     diagnostics:
         - { level: info, marks: 'from="$a"' }
+        - { level: info, marks: '<slider name="s" from="$a" to="20"/>' }
 steps:
     - do: typeMath
       name: a
@@ -578,11 +586,13 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "from=\"$a\""'
+            - 'no info at "<slider name=\"s\" from=\"$a\" to=\"20\"/>"'
     cells:
-        ref: "#4270"
+        ref: "#4270, #4261"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "from=\"$a\""'
+            - 'no info at "<slider name=\"s\" from=\"$a\" to=\"20\"/>"'
 ```
 
 ```yaml case
@@ -597,6 +607,8 @@ expect:
         - { level: info, marks: from="$f" }
         - { level: info, marks: to="$b" }
         - { level: info, marks: step="$st" }
+        - { level: info, marks: '<slider name="s" from="$f" initialValue="4"/>' }
+        - { level: info, marks: '<slider name="t" to="$b" initialValue="4"/>' }
 steps:
     - do: typeMath
       name: b
@@ -614,24 +626,28 @@ expectedFailures:
             - 'no info at "from=\"$f\""'
             - 'no info at "to=\"$b\""'
             - 'no info at "step=\"$st\""'
+            - 'no info at "<slider name=\"s\" from=\"$f\" initialValue=\"4\"/>"'
+            - 'no info at "<slider name=\"t\" to=\"$b\" initialValue=\"4\"/>"'
     cells:
-        ref: "#4270"
+        ref: "#4270, #4261"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "from=\"$f\""'
             - 'no info at "to=\"$b\""'
             - 'no info at "step=\"$st\""'
+            - 'no info at "<slider name=\"s\" from=\"$f\" initialValue=\"4\"/>"'
+            - 'no info at "<slider name=\"t\" to=\"$b\" initialValue=\"4\"/>"'
 ```
 
 ### slider.impossible: a step of 0 or less, or a `from` above `to`, can't work
 
 **Statement.** A `step` of 0 or less is an error at the `step`, and the slider is made as if it
 weren't written, with a step of 1 (DIAGNOSTICS-2.8). A `from` above `to` is an error at the slider,
-with an error box in its place: neither attribute alone is wrong. When a value decides either, the
-slider stays at `from` meanwhile, whatever the reader does, and there is an info at the `step` or at
-the slider, at load (DIAGNOSTICS-2.9). For the `step`, this is an exception to reading the attribute
-as not written (DIAGNOSTICS-2.8). When the values can work again, the slider goes back to where it
-was. Decided on #3250.
+with an error box in its place: neither attribute alone is wrong. Where a value makes either so, the
+slider stays at `from` meanwhile, whatever the reader does, and where a reader could cause it there
+is an info at the `step` or at the slider, at load (DIAGNOSTICS-2.9). For the `step`, this is an
+exception to reading the attribute as not written (DIAGNOSTICS-2.8). When the values can work again,
+the slider goes back to where it was. Decided on #3250.
 
 ```yaml case
 name: a step of 0 or less is an error, and the slider's step is 1
@@ -687,6 +703,7 @@ expect:
     diagnostics:
         - { level: info, marks: '<slider name="s" from="3" to="$b" step="$st" initialValue="8"/>' }
         - { level: info, marks: step="$st" }
+        - { level: info, marks: 'to="$b"' }
 steps:
     - do: typeMath
       name: b
@@ -725,12 +742,14 @@ expectedFailures:
             - 'after step 2 (slide): renders s: value'
             - 'no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
             - 'no info at "step=\"$st\""'
+            - 'no info at "to=\"$b\""'
     cells:
-        ref: "#4261, #5180, #4270"
+        ref: "#4261, #4270"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
             - 'no info at "step=\"$st\""'
+            - 'no info at "to=\"$b\""'
 ```
 
 ## Values written in it

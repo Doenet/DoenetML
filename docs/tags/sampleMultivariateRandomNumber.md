@@ -31,8 +31,8 @@ principle:
   so they are its own properties, and an index reaches one entry, `$s.means[2]` (LISTS-2.3);
 - `<callAction actionName="resample">` runs its `resample` action (ACTIONS-1.5);
 - parameters it can't draw from are an error at load when the DoenetML writes them, since the draw
-  can't be honored as written (DIAGNOSTICS-1.1, DIAGNOSTICS-2.1), and an info when they read a
-  value that can change (DIAGNOSTICS-2.2); nothing sampled is a blank, `＿` (DIAGNOSTICS-2.2,
+  can't be honored as written (DIAGNOSTICS-1.1, DIAGNOSTICS-2.1), and an info, at load,
+  when a value that can change could give them (DIAGNOSTICS-2.9); nothing sampled is a blank, `＿` (DIAGNOSTICS-2.2,
   #3074).
 
 A result reads as the principle cases do: `shows` is what the document shows, `＿` a blank. A draw

@@ -404,9 +404,10 @@ only between related types:
   `<text extend="$line"/>{:dn}`, which suggests
   `<text>$line.equation</text>{:dn}`. In the content of a `<text>{:dn}` or a
   `<label>{:dn}`, `$line` shows the line's equation: `<text>$line</text>{:dn}`.
-  A `<number>{:dn}` holding `$line` is a blank, with a warning, also when the line is shown by a composite it names,
-  as `$cc` of a `<conditionalContent>{:dn}` or `$r[1]` of a `<repeat>{:dn}`, or
-  by a `<conditionalContent>{:dn}` written in the `<number>{:dn}`.
+  A `<number>{:dn}` holding `$line` is a blank, with a warning, also when the
+  line is shown by a composite it names, as `$cc` of a
+  `<conditionalContent>{:dn}` or `$r[1]` of a `<repeat>{:dn}`, or by a
+  `<conditionalContent>{:dn}` written in the `<number>{:dn}`.
 
 A `<group>` can be made from another `<group>`, an iteration (`$r[1]`), a
 pick, a `<conditionalContent>` or a `<select>` that picks one, and holds what
@@ -641,10 +642,10 @@ where that can happen, whether or not it has:
   tag's own children, when the index names one. The bare reference `$r[$i]`
   shows `＿` too, and gives an info, as `$l[$i]` of a list does. That is when
   `i` can change, as an input can: the info is there even while `i` names an
-  entry. A literal index below 1, such as `$l[0]`, never
-  names anything, and is an error in either form. An index from a number
-  nothing can change, such as `$l[$i]` with `<number name="i">0</number>{:dn}`,
-  is a warning, as the DoenetML decides it (below).
+  entry. A literal index below 1, such as `$l[0]`, never names anything, and is
+  an error in either form. An index from a number nothing can change, such as
+  `$l[$i]` with `<number name="i">0</number>{:dn}`, is a warning, as the
+  DoenetML decides it (below).
 * **A composite that holds nothing.** `<math extend="$cc"/>{:dn}` of a
   `<conditionalContent>` with no `<else>` is missing while no case is true,
   and so is one whose chosen case holds nothing, or holds another
@@ -656,9 +657,9 @@ where that can happen, whether or not it has:
   `<list><sequence length="$n"/></list>{:dn}`, with a warning in
   place of the info.
 
-While the info lasts there is one, naming the value as it is now, and none for a
-tag in content that isn't there now, such as a case that isn't chosen. A `copy`
-does not follow its source, so it stays as it was made, and so does its info.
+There is one info at the tag, also for a tag in content that isn't there now, such as
+a case that isn't chosen. A `copy` does not follow its source, so it stays as it was
+made.
 
 The one component a composite holds is found through the references in it:
 `<point extend="$cc"/>{:dn}` of a `<conditionalContent>` whose case holds `$m`

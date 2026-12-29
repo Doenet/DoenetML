@@ -122,11 +122,24 @@ expect:
     showsOf: [{ name: p, shows: "true|y|2" }]
     references:
         - { ref: "$m.patternMatches[1]", value: 2 }
+    diagnostics:
+        - { level: info, marks: '$m.patternMatches[2]' }
 steps:
     - do: typeMath
       name: e
       value: "x+y"
       expect: { showsOf: [{ name: p, shows: "false|＿|0" }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$m.patternMatches[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$m.patternMatches[2]"'
 ```
 
 ## What a placeholder matches

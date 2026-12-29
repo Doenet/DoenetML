@@ -43,8 +43,8 @@ expectedFailures:
 
 **Statement.** An eigenvector is found only up to a factor, so one is fixed: it has length 1, and its
 entry largest in size is positive, and real where the eigenvector is complex. Where two entries tie
-for largest, the first of them is; entries equal up to rounding tie. So the same matrix gives the same eigenvectors on every load. Which
-eigenvectors a repeated eigenvalue gives isn't stated.
+for largest, the first of them is; entries equal up to rounding tie. So the same matrix gives the
+same eigenvectors on every load. Which eigenvectors a repeated eigenvalue gives isn't stated.
 
 ```yaml case
 name: the largest entry of each eigenvector is positive, wherever it is

@@ -1573,6 +1573,7 @@ expect:
         P: { coords: [1.2, 2.9] }
     diagnostics:
         - { level: info, marks: '<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line equation="y=$v"/></repeatForSequence></constrainTo>' }
+        - { level: info, marks: 'to="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -1592,11 +1593,13 @@ expectedFailures:
         reason: "no info while the constraint has no object"
         fails:
             - 'no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'no info at "to=\"$n\""'
     cells:
-        ref: "#4240"
+        ref: "#4240, #3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case

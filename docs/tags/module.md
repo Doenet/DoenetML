@@ -44,9 +44,20 @@ expect: { shows: "[1 false] [3 true]" }
 ```yaml case
 name: a value given by a reference changes with it
 doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><boolean name="b">false</boolean></moduleAttributes><p>[$n $b]</p></module></setup><mathInput name="mi" prefill="2"/><module copy="$m" n="$mi"/>
-expect: { shows: "[2] [2 false]" }
+expect: { shows: "[2] [2 false]", diagnostics: [{ level: info, marks: 'n="$mi"' }] }
 steps:
     - { do: typeMath, name: mi, value: "7", expect: { shows: "[7] [7 false]" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "n=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "n=\"$mi\""'
 ```
 
 ```yaml case
@@ -433,9 +444,20 @@ steps:
 ```yaml case
 name: a number may be an expression that reads as one, and follows its references
 doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n]</p></module></setup><mathInput name="a" prefill="2"/><module copy="$m" n="$a+1"/>
-expect: { shows: "[2] [3]" }
+expect: { shows: "[2] [3]", diagnostics: [{ level: info, marks: 'n="$a+1"' }] }
 steps:
     - { do: typeMath, name: a, value: "5", expect: { shows: "[5] [6]" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "n=\"$a+1\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "n=\"$a+1\""'
 ```
 
 ```yaml case

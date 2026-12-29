@@ -16,7 +16,7 @@ What it shares with the other list operators is the principles': its items are f
 **Statement.** A min compares its items by value, exact values included, and gives the smallest:
 `1/2 0.3 2/3` gives `0.3`, and a list of exact fractions its smallest fraction.
 When an item has no numerical value, it is an expression, `min(…)` of the items as written. No items is a blank: a warning at the min when the DoenetML shows it has no items, and an
-info when a value leaves it none for now (DIAGNOSTICS-2.2).
+info, at load, when a value that can change could leave it none (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: the smallest of numbers
@@ -73,7 +73,7 @@ expectedFailures:
 principle: DIAGNOSTICS-2.2
 name: items from a value that may be none are an info at load, and none is a blank
 doenetML: <mathInput name="n" prefill="2"/><p><min><sequence length="$n"/></min></p>
-expect: { shows: "[2] 1", diagnostics: [{ level: info, marks: <min><sequence length="$n"/></min> }] }
+expect: { shows: "[2] 1", diagnostics: [{ level: info, marks: <min><sequence length="$n"/></min> }, { level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -86,11 +86,13 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "<min><sequence length=\"$n\"/></min>"'
+            - 'no info at "length=\"$n\""'
     cells:
-        ref: "#4235"
+        ref: "#4235, #3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<min><sequence length=\"$n\"/></min>"'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

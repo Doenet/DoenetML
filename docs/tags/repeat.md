@@ -210,7 +210,7 @@ expect: { shows: "1, 2, 3" }
 ```yaml case
 name: the iterations follow a property whose value is a list as it grows
 doenetML: <setup><function name="f" variables="u v">(u+1, 2v)</function><functionIterates name="it" function="$f" initialValue="(0,1)" numIterates="$n" /></setup><mathInput name="n" prefill="3" /><p><repeat name="r" for="$it.allIteratesWithInitial" valueName="x" indexName="i"><number>$x[2] + $i</number></repeat></p><p>$r[2]</p>
-expect: { shows: "[3] 2, 4, 7, 12 4", diagnostics: [{ level: info, marks: 'numIterates="$n"' }] }
+expect: { shows: "[3] 2, 4, 7, 12 4", diagnostics: [{ level: info, marks: 'numIterates="$n"' }, { level: info, marks: '$r[2]' }] }
 steps:
     - do: typeMath
       name: n
@@ -222,11 +222,13 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "numIterates=\"$n\""'
+            - 'no info at "$r[2]"'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numIterates=\"$n\""'
+            - 'no info at "$r[2]"'
 ```
 
 ```yaml case

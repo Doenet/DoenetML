@@ -27,7 +27,7 @@ here names the principle:
   with a warning (NAMES-1.3);
 - a cell's address past the grid's edge, `$s.cellC1` of a spreadsheet two columns wide, names
   nothing: an error at the reference when the DoenetML fixes the grid's size (DIAGNOSTICS-2.7), an
-  info while a value decides it (DIAGNOSTICS-2.2);
+  info, at load, when a value that can change decides it (DIAGNOSTICS-2.9);
 - a property with an attribute's name is the attribute's value, written or default
   (PROPERTIES-2.1): `$s.minNumRows`, `$s.rowHeaders`, `$s.hiddenColumns`;
 - a change written to a cell's `math` or `text`, by an input bound to it, changes what the cell
@@ -129,6 +129,8 @@ expect:
     shows: "[2]"
     references:
         - { ref: $s.numRows, value: 2 }
+    diagnostics:
+        - { level: info, marks: 'minNumRows="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -137,6 +139,17 @@ steps:
           shows: "[5]"
           references:
               - { ref: $s.numRows, value: 5 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "minNumRows=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "minNumRows=\"$n\""'
 ```
 
 ### spreadsheet.layout: headers, hidden rows and columns, and rows and columns that stay in view
@@ -1804,7 +1817,7 @@ doenetML: |
     <spreadsheet name="s"><row><cell>A</cell><cell>B</cell></row><row><cell>D</cell><cell>E</cell></row></spreadsheet><mathInput name="n" prefill="1"/>
     <spreadsheet name="v" minNumRows="0" minNumColumns="0">$s.rows[$n]</spreadsheet>
     <tabular><row><cell name="e" extend="$v.cellB1"/></row></tabular><p name="p">[$e.text]</p>
-expect: { showsOf: [{ name: p, shows: "[B]" }], diagnostics: [{ level: info, marks: "$s.rows[$n]" }] }
+expect: { showsOf: [{ name: p, shows: "[B]" }], diagnostics: [{ level: info, marks: "$s.rows[$n]" }, { level: info, marks: '<cell name="e" extend="$v.cellB1"/>' }] }
 steps:
     - do: typeMath
       name: n
@@ -1817,6 +1830,7 @@ expectedFailures:
         reason: "no info at an index past an end that can change"
         fails:
             - 'no info at "$s.rows[$n]"'
+            - 'no info at "<cell name=\"e\" extend=\"$v.cellB1\"/>"'
     cells:
         ref: "#3367"
         reason: "a spreadsheet has none of its grid's properties"
@@ -1824,6 +1838,7 @@ expectedFailures:
             - 'after the load: p shows "[＿]", expected "[B]"'
             - 'after step 2 (typeMath): p shows "[＿]", expected "[E]"'
             - 'no info at "$s.rows[$n]"'
+            - 'no info at "<cell name=\"e\" extend=\"$v.cellB1\"/>"'
             - 'unexpected error cells-unsupported at "$s.rows[$n]"'
 ```
 

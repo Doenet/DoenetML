@@ -4802,7 +4802,7 @@ doenetML: |
   <function name="f">$magnitude cos(2*pi*(x-$offset)/$period)</function>
   <answer name="a"><mathInput name="x"/><award credit="$$f($x)"><when>true</when></award></answer>
   <p>$a.creditAchieved</p>
-expect: { shows: "[0] [1] [1] 1 \\cos(\\frac{2 \\pi (x - 0)}{1}) [answer] 0" }
+expect: { shows: "[0] [1] [1] 1 \\cos(\\frac{2 \\pi (x - 0)}{1}) [answer] 0", diagnostics: [{ level: info, marks: 'credit="$$f($x)"' }] }
 steps:
   - { do: typeMath, name: offset, value: "3", expect: {} }
   - { do: typeMath, name: period, value: "2", expect: {} }
@@ -4815,6 +4815,17 @@ steps:
   - { do: submit, name: a, expect: { shows: "[3] [2] [2] 2 \\cos(\\frac{2 \\pi (x - 3)}{2}) [answer] 0" } }
   - { do: typeMath, name: x, value: "10/3", expect: {} }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 1 } ] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "credit=\"$$f($x)\""'
+    cells:
+        ref: "#3734"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "credit=\"$$f($x)\""'
 ```
 
 ```yaml case
@@ -5452,7 +5463,18 @@ doenetML: |
     <mathInput name="mi" list prefill="1,2"/>
     <answer name="a"><considerAsResponses><repeat for="1 2" valueName="v">$mi[$v]</repeat></considerAsResponses><award><when>true</when></award></answer>
     <p name="n">$a.numResponses</p>
-expect: { showsOf: [{ name: n, shows: "2" }] }
+expect: { showsOf: [{ name: n, shows: "2" }], diagnostics: [{ level: info, marks: '$mi[$v]' }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'after the load: no info at "$mi[$v]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$mi[$v]"'
 ```
 
 ```yaml case
@@ -6011,9 +6033,9 @@ steps:
 
 **Statement.** An award can't read its own answer's responses, current or submitted (`$a`,
 `$a.currentResponse`, `$a.submittedResponse`, the record or a field), in its condition, in what it
-holds, or in its `credit`: the answer reads its awards to find its responses, and its submission writes the record the award would read. Such a reference is
-an error at load, at the reference, as a cycle is (NAMES-1.7); the award reads it as a blank, and the
-rest of the document renders.
+holds, or in its `credit`: the answer reads its awards to find its responses, and its submission
+writes the record the award would read. Such a reference is an error at load, at the reference, as a
+cycle is (NAMES-1.7); the award reads it as a blank, and the rest of the document renders.
 
 ```yaml case
 name: an award reading its own submitted response is an error at the reference, and earns nothing
@@ -6336,7 +6358,7 @@ doenetML: |
     <choiceInput><choice name="c">a</choice></choiceInput>
     <mathInput name="bind" bindValueTo="$c.credit"/>
     <p>$aw1.credit, $aw2.credit, $c.credit</p>
-expect: { shows: "[0.5] [answer] [answer] [] [0] 0.5, 1, 0" }
+expect: { shows: "[0.5] [answer] [answer] [] [0] 0.5, 1, 0", diagnostics: [{ level: info, marks: 'credit="$mi"' }] }
 steps:
     - { do: typeMath, name: mi, value: "3", expect: { shows: "[3] [answer] [answer] [] [0] 1, 1, 0" } }
     - { do: typeMath, name: mi, value: "0.2", expect: { shows: "[0.2] [answer] [answer] [] [0] 0.2, 1, 0" } }
@@ -6349,6 +6371,17 @@ steps:
     - { do: click, name: uv2, expect: { shows: "[0.2] [answer] [answer] [] [0.5] 0.2, 0.3, 0.5" } }
     - { do: typeMath, name: y, value: "1", expect: {} }
     - { do: submit, name: ans2, expect: { references: [{ ref: $ans2.creditAchieved, value: 0.3 }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "credit=\"$mi\""'
+    cells:
+        ref: "#3734"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "credit=\"$mi\""'
 ```
 
 ```yaml case
@@ -6473,7 +6506,7 @@ doenetML: |
       <award name="n2" credit="0"><when>isnumber($mi2)</when></award>
     </answer>
     <p>$a.creditAchieved: $g1 $g2 $d $n1 $n2</p>
-expect: { shows: "[1] [1] [] [] [answer] 0: false false false false false" }
+expect: { shows: "[1] [1] [] [] [answer] 0: false false false false false", diagnostics: [{ level: info, marks: 'numAwardsCredited="$nAwards"' }, { level: info, marks: 'credit="$combined"' }] }
 steps:
     - { do: typeMath, name: mi2, value: "1", expect: {} }
     - { do: submit, name: a, expect: { shows: "[1] [1] [] [1] [answer] 0: false false false false true" } }
@@ -6499,6 +6532,19 @@ steps:
     - { do: submit, name: a, expect: { shows: "[2] [0.2] [4] [5] [answer] 0.8: true true false false false" } }
     - { do: typeMath, name: nAwards, value: "3", expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [0.2] [4] [5] [answer] 1: true true true false false" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numAwardsCredited=\"$nAwards\""'
+            - 'no info at "credit=\"$combined\""'
+    cells:
+        ref: "#5180, #3734"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numAwardsCredited=\"$nAwards\""'
+            - 'no info at "credit=\"$combined\""'
 ```
 
 ```yaml case
@@ -6834,7 +6880,7 @@ doenetML: |
       </choiceInput>
     </answer>
     <p>$a.creditAchieved</p>
-expect: { shows: "[0.3] [bird] [answer] 0" }
+expect: { shows: "[0.3] [bird] [answer] 0", diagnostics: [{ level: info, marks: 'credit="$catCredit"' }] }
 steps:
     - { do: choose, name: ci, text: cat, expect: {} }
     - { do: submit, name: a, expect: { shows: "[0.3] [bird] [answer] 0.3" } }
@@ -6848,6 +6894,17 @@ steps:
     - { do: typeMath, name: catCredit, value: "0.2", expect: {} }
     - { do: choose, name: ci, text: cat, expect: {} }
     - { do: submit, name: a, expect: { shows: "[0.2] [mouse] [answer] 0.2" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "credit=\"$catCredit\""'
+    cells:
+        ref: "#3734"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "credit=\"$catCredit\""'
 ```
 
 ```yaml case
@@ -6863,7 +6920,7 @@ doenetML: |
       </choiceInput>
     </answer>
     <p>$a.creditAchieved</p>
-expect: { shows: "[3] [answer] 0", diagnostics: [{ level: info, marks: 'to="$num-1"' }] }
+expect: { shows: "[3] [answer] 0", diagnostics: [{ level: info, marks: 'to="$num-1"' }, { level: info, marks: 'credit="$m/($num-1)"' }] }
 steps:
     - { do: choose, name: ci, text: Get 1, expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [answer] 1" } }
@@ -6890,8 +6947,9 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$num-1\""'
+            - 'no info at "credit=\"$m/($num-1)\""'
     cells:
-        ref: "#3694, #3798"
+        ref: "#3694, #3798, #3734"
         reason: "a repeat among the choices is cells-unsupported; no info at load where a reader could cause it"
         fails:
             - 'after the load (variant 1): shows'
@@ -6899,6 +6957,7 @@ expectedFailures:
             - 'after the load (variant 2): shows'
             - 'after step 1 (choose) (variant 2): Error: "ci"'
             - 'no info at "to=\"$num-1\""'
+            - 'no info at "credit=\"$m/($num-1)\""'
             - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <choiceInput name=\"ci\" shuffleOrder>\n    <repeatForSequence from=\"0\" to=\"$num-1\" valueName=\"m\">\n      <choice credit=\"$m/($num-1)\">Get <number displayDigits=\"3\">$m/($num-1)</number></choice>\n    </repeatForSequence>\n  </choiceInput>\n</answer>"'
 ```
 
@@ -7568,7 +7627,7 @@ doenetML: |
     <mathInput name="limit" prefill="3"/>
     <answer name="a" maxNumAttempts="$limit">x</answer>
     <p>$a.numAttemptsLeft $a.numSubmissions</p>
-expect: { shows: "[3] [answer] 3 0" }
+expect: { shows: "[3] [answer] 3 0", diagnostics: [{ level: info, marks: 'maxNumAttempts="$limit"' }] }
 steps:
     - { do: typeMath, name: a, value: y, expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [answer] 2 1" } }
@@ -7578,6 +7637,17 @@ steps:
       name: limit
       value: "1"
       expect: { shows: "[1] [answer] 0 2" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "maxNumAttempts=\"$limit\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "maxNumAttempts=\"$limit\""'
 ```
 
 ```yaml case

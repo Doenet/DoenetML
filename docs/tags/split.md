@@ -52,7 +52,7 @@ name: it follows a text input, also after a reload
 doenetML: |
     <textInput name="ti" prefill="hello"/>
     <p><split name="s">$ti</split> $s[1]</p>
-expect: { shows: "[hello] h, e, l, l, o h" }
+expect: { shows: "[hello] h, e, l, l, o h", diagnostics: [{ level: info, marks: '$s[1]' }] }
 steps:
     - do: typeText
       name: ti
@@ -60,6 +60,17 @@ steps:
       expect: { shows: "[bye] b, y, e b" }
     - do: reload
       expect: { shows: "[bye] b, y, e b" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$s[1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$s[1]"'
 ```
 
 ```yaml case

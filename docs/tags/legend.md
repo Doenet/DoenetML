@@ -273,6 +273,7 @@ expect:
     diagnostics:
         - { level: info, marks: "<label>b</label>" }
         - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: '<label>a</label>' }
 steps:
     - do: typeMath
       name: n
@@ -290,12 +291,14 @@ expectedFailures:
         fails:
             - 'no info at "<label>b</label>"'
             - 'no info at "length=\"$n\""'
+            - 'no info at "<label>a</label>"'
     cells:
         ref: "#4081, #3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<label>b</label>"'
             - 'no info at "length=\"$n\""'
+            - 'no info at "<label>a</label>"'
 ```
 
 ```yaml case
@@ -315,6 +318,10 @@ expect:
                 - { swatch: line, label: hi }
     diagnostics:
         - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: '<label>hi</label>' }
+        - { level: info, marks: '<label><m>\int_a^b f(x) \,dx</m> is it!</label>' }
+        - { level: info, marks: '<label>only this</label>' }
+        - { level: info, marks: '<label><m>x^2</m></label>' }
 steps:
     - do: typeMath
       name: n
@@ -359,11 +366,19 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
+            - 'no info at "<label>hi</label>"'
+            - 'no info at "<label><m>\\int_a^b f(x) \\,dx</m> is it!</label>"'
+            - 'no info at "<label>only this</label>"'
+            - 'no info at "<label><m>x^2</m></label>"'
     cells:
-        ref: "#3798"
+        ref: "#3798, #4081"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
+            - 'no info at "<label>hi</label>"'
+            - 'no info at "<label><m>\\int_a^b f(x) \\,dx</m> is it!</label>"'
+            - 'no info at "<label>only this</label>"'
+            - 'no info at "<label><m>x^2</m></label>"'
 ```
 
 ### legend.closed-swatches: with `displayClosedSwatches`, a closed shape is drawn as a filled rectangle swatch
@@ -528,6 +543,8 @@ doenetML: |
 expect:
     renders:
         lg: { position: upperleft }
+    diagnostics:
+        - { level: info, marks: 'position="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -535,6 +552,17 @@ steps:
       expect:
           renders:
               lg: { position: lowerright }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "position=\"$ti\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "position=\"$ti\""'
 ```
 
 ```yaml case

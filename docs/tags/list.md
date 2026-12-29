@@ -78,17 +78,28 @@ doenetML: |
 expect:
     shows: "[2] 1, 4 4 2"
     diagnostics:
-        - level: warning
-          marks: <numberList name="l"><repeatForSequence length="$n" valueName="v"><number>$v^2</number></repeatForSequence></numberList>
+        - { level: warning, marks: '<numberList name="l"><repeatForSequence length="$n" valueName="v"><number>$v^2</number></repeatForSequence></numberList>' }
+        - { level: info, marks: '$l[2]' }
+        - { level: info, marks: 'length="$n"' }
 steps:
     - do: typeMath
       name: n
       value: "3"
       expect:
           shows: "[3] 1, 4, 9 4 3"
-          diagnostics:
-              - level: warning
-                marks: <numberList name="l"><repeatForSequence length="$n" valueName="v"><number>$v^2</number></repeatForSequence></numberList>
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$l[2]"'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#5180, #3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$l[2]"'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -676,8 +687,8 @@ there is no limit, and a `maxNumber` larger than the entries there are keeps the
 written in a list is cut to its own `maxNumber` before it is joined. `maxNumber` may come from a
 value that can change, such as an input: the list follows it, keeping more entries or fewer, and so
 does an extend of it and what reads it (`numItems`). While that value isn't a number, as when the
-input is blank, the list keeps every entry, with an info at `maxNumber` (DIAGNOSTICS-2.8: the
-attribute is read as not written). A `maxNumber` that isn't a whole number keeps the whole number of
+input is blank, the list keeps every entry (DIAGNOSTICS-2.8: the attribute is read as not written),
+and there is an info at `maxNumber`, at load (DIAGNOSTICS-2.9). A `maxNumber` that isn't a whole number keeps the whole number of
 entries at or below it, and one below 1 keeps none. Whether a `maxNumber` written negative or
 fractional is also a warning is open.
 

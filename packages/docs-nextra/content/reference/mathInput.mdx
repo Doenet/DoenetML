@@ -133,6 +133,8 @@ A `<mathInput/>{:dn}` can incorporate a `prefill` with shaded blanks.
 ```yaml expect
 expect:
     shows: "[(0, 0)] [graph: mathInput, regularPolygon]"
+    diagnostics:
+        - { level: info, marks: 'anchor="$userAnchor"' }
 ```
 
 
@@ -490,6 +492,8 @@ and a `<textInput>{:dn}`.
 ```yaml expect
 expect:
     shows: "[] You entered 0 roots: . The first is ＿, and their sum is ＿. 3, 4 [3, 4] The list: 3, 4"
+    diagnostics:
+        - { level: info, marks: '$roots[1]' }
 steps:
     - do: typeMath
       name: roots

@@ -26,9 +26,9 @@ to `yMax` up, each −10 or 10 unless written. Writing some of them leaves the o
 defaults. Each is a number, written as a math is (`-pi`, `2pi`), or from a reference or an
 expression that a change to what it references changes (ATTRIBUTES-1.2, ATTRIBUTES-1.3). Text that
 isn't a number is an error at the attribute, and the graph is drawn as if it weren't written
-(ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a value that can change, it is an info while the value
-isn't a number, and the bound is drawn as if it weren't written (DIAGNOSTICS-2.2). Each bound is a property of the graph (PROPERTIES-2.1), and so
-are `xScale` and `yScale`, the width `xMax − xMin` and the height `yMax − yMin` of the region.
+(ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a value that can change, it is an info at the attribute, at
+load, and while the value isn't a number the bound is drawn as if it weren't written
+(DIAGNOSTICS-2.9). Each bound is a property of the graph (PROPERTIES-2.1), and so are `xScale` and `yScale`, the width `xMax − xMin` and the height `yMax − yMin` of the region.
 
 ```yaml case
 name: by default x and y run from −10 to 10
@@ -83,6 +83,7 @@ expect:
     diagnostics:
         - { level: info, marks: 'xMin="$n"' }
         - { level: info, marks: 'xMax="2-$n"' }
+        - { level: info, marks: '<graph name="g" xMin="$n" xMax="2-$n" yMin="-pi" yMax="2pi"/>' }
 steps:
     - do: typeMath
       name: n
@@ -100,11 +101,13 @@ expectedFailures:
         fails:
             - 'no info at "xMin=\"$n\""'
             - 'no info at "xMax=\"2-$n\""'
+            - 'no info at "<graph name=\"g\" xMin=\"$n\" xMax=\"2-$n\" yMin=\"-pi\" yMax=\"2pi\"/>"'
     cells:
-        ref: "#5180"
+        ref: "#5180, #4079"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "xMax=\"2-$n\""'
+            - 'no info at "<graph name=\"g\" xMin=\"$n\" xMax=\"2-$n\" yMin=\"-pi\" yMax=\"2pi\"/>"'
 ```
 
 ```yaml case
@@ -140,6 +143,7 @@ expect:
         g: { xMin: -3, xMax: 10 }
     diagnostics:
         - { level: info, marks: 'xMin="$n"' }
+        - { level: info, marks: '<graph name="g" xMin="$n"/>' }
 steps:
     - do: typeMath
       name: n
@@ -163,6 +167,12 @@ expectedFailures:
             - 'after step 1 (typeMath): renders g: xMin'
             - 'after step 1 (typeMath): $g.xMin is'
             - 'no info at "xMin=\"$n\""'
+            - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
 ```
 
 ### graph.crossed-bounds: bounds that cross are kept as written, with a warning at the graph
@@ -1224,7 +1234,8 @@ number may be any math (`pi/2`), and the two may be separated by a comma, as any
 follows it (ATTRIBUTES-1.2). A copy of a graph has its grid (INHERITANCE-1.7). A value that is
 none of these (`foo`, one number, a spacing that isn't positive) is an error at the attribute, and
 the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a
-value that can change, it is an info while the value can't be used (DIAGNOSTICS-2.2).
+value that can change, it is an info at the attribute, at load, and no grid is drawn while the value
+can't be used (DIAGNOSTICS-2.9).
 
 A graph has no property `grid`: `$g.grid` is an error (PROPERTIES-2.1's exception). The two kinds
 of grid are different things: a named grid (`medium`, `dense`) rescales with the graph as it is
@@ -1568,6 +1579,7 @@ expect:
         - { ref: $g2.size, value: small }
     diagnostics:
         - { level: info, marks: 'width="$w"' }
+        - { level: info, marks: 'size="$s"' }
 steps:
     - do: typeMath
       name: w
@@ -1591,11 +1603,13 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "width=\"$w\""'
+            - 'no info at "size=\"$s\""'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "width=\"$w\""'
+            - 'no info at "size=\"$s\""'
 ```
 
 ```yaml case
@@ -1916,7 +1930,7 @@ expect: { renders: { g: { xMin: -4, xMax: 4, yMin: 0, yMax: 4, aspectRatio: 2 },
 ```yaml case
 name: the ratio follows a bound from an input
 doenetML: <mathInput name="n" prefill="10"/><graph name="g" identicalAxisScales xMax="$n"/>
-expect: { renders: { g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 1 } }, diagnostics: [{ level: info, marks: 'xMax="$n"' }] }
+expect: { renders: { g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 1 } }, diagnostics: [{ level: info, marks: 'xMax="$n"' }, { level: info, marks: '<graph name="g" identicalAxisScales xMax="$n"/>' }] }
 steps:
     - { do: typeMath, name: n, value: "30", expect: { renders: { g: { xMin: -10, xMax: 30, yMin: -10, yMax: 10, aspectRatio: 2 } } } }
 expectedFailures:
@@ -1925,6 +1939,12 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "xMax=\"$n\""'
+            - 'no info at "<graph name=\"g\" identicalAxisScales xMax=\"$n\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<graph name=\"g\" identicalAxisScales xMax=\"$n\"/>"'
 ```
 
 ### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page
@@ -2031,6 +2051,10 @@ expect:
         - { ref: $g.xLabelPosition, value: left }
         - { ref: $g.yLabelPosition, value: bottom }
         - { ref: $g.yLabelAlignment, value: right }
+    diagnostics:
+        - { level: info, marks: 'xLabelPosition="$xp"' }
+        - { level: info, marks: 'yLabelPosition="$yp"' }
+        - { level: info, marks: 'yLabelAlignment="$ya"' }
 steps:
     - do: typeText
       name: xp
@@ -2056,6 +2080,21 @@ steps:
               g: { yLabelAlignment: left }
           references:
               - { ref: $g.yLabelAlignment, value: left }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "xLabelPosition=\"$xp\""'
+            - 'no info at "yLabelPosition=\"$yp\""'
+            - 'no info at "yLabelAlignment=\"$ya\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "xLabelPosition=\"$xp\""'
+            - 'no info at "yLabelPosition=\"$yp\""'
+            - 'no info at "yLabelAlignment=\"$ya\""'
 ```
 
 ```yaml case

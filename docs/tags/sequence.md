@@ -212,8 +212,8 @@ values never pass `to` and may stop short of it (`from="a" to="d" length="3"` is
 `from="q" to="c" length="5"` is `q, n, k, h, e`). Where that rounding makes a step of 0 from one that
 isn't (`from="a" to="b" length="4"`: no whole step spaces 4 letters from `a` to `b`), the `length`
 can't be honored: it is an error at `length`, and the sequence is made as if it weren't written
-(DIAGNOSTICS-2.8); read from a value that can change, the sequence shows nothing, with an info at
-`length` (DIAGNOSTICS-2.2). A step of exactly 0 is kept: `from="a" to="a" length="4"` is
+(DIAGNOSTICS-2.8); read from a value that can change, the sequence shows nothing while it is so,
+with an info at `length`, at load (DIAGNOSTICS-2.9). A step of exactly 0 is kept: `from="a" to="a" length="4"` is
 `a, a, a, a`.
 
 ```yaml case

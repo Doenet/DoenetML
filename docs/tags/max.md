@@ -16,7 +16,7 @@ What it shares with the other list operators is the principles': its items are f
 **Statement.** A max compares its items by value, exact values included, and gives the largest:
 `1/2 0.3 2/3` gives `2/3`, and a list of exact fractions its largest fraction.
 When an item has no numerical value, it is an expression, `max(…)` of the items as written. No items is a blank: a warning at the max when the DoenetML shows it has no items, and an
-info when a value leaves it none for now (DIAGNOSTICS-2.2).
+info, at load, when a value that can change could leave it none (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: the largest of numbers
@@ -61,7 +61,7 @@ expect:
 principle: DIAGNOSTICS-2.2
 name: items from a value that may be none are an info at load, and none is a blank
 doenetML: <mathInput name="n" prefill="2"/><p><max><sequence length="$n"/></max></p>
-expect: { shows: "[2] 2", diagnostics: [{ level: info, marks: <max><sequence length="$n"/></max> }] }
+expect: { shows: "[2] 2", diagnostics: [{ level: info, marks: <max><sequence length="$n"/></max> }, { level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -74,11 +74,13 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "<max><sequence length=\"$n\"/></max>"'
+            - 'no info at "length=\"$n\""'
     cells:
-        ref: "#4235"
+        ref: "#4235, #3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<max><sequence length=\"$n\"/></max>"'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

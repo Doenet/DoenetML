@@ -23,8 +23,8 @@ here names the principle:
 - a parameter written for another `type` does nothing, with a warning saying which type reads it
   (DIAGNOSTICS-2.8);
 - parameters it can't draw from are an error at load where the DoenetML writes them, since the
-  draw can't be honored as written (DIAGNOSTICS-1.1, DIAGNOSTICS-2.1), and an info where they read
-  a value that can change (DIAGNOSTICS-2.2); the diagnostics are the same after a reload
+  draw can't be honored as written (DIAGNOSTICS-1.1, DIAGNOSTICS-2.1), and an info, at load,
+  where a value that can change could give them (DIAGNOSTICS-2.9); the diagnostics are the same after a reload
   (DIAGNOSTICS-2.6);
 - a `<callAction>` naming an action its target's tag doesn't have, as `resample` on a
   `<selectRandomNumbers>`, is an error at its `actionName`, with an error box in its place (ACTIONS-1.5).

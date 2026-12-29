@@ -18,7 +18,7 @@ inputs among their cases; a statement here names the principle:
 - an entry never changes an object's dimension (INTERACTION-1.6), and an input bound to a list sets
   it as a whole (INTERACTION-1.7);
 - a math is one value: in a plain math input, an entry with a comma outside brackets is a blank,
-  with an info, and `<mathInput list>` holds a list of maths (LISTS-1.7);
+  and `<mathInput list>` holds a list of maths (LISTS-1.7);
 - a bare reference to an input is its value, not a second input, and an extend of it is the same
   input shown again (REFERENCES-1.3, REFERENCES-1.11, SAVING-2.2);
 - an edit typed and not entered is entered when the input isn't being edited: at a reload, when it
@@ -235,8 +235,8 @@ steps:
 `\bad{h}`) is a blank, `＿`: the value is a blank, while the box keeps what was typed until the reader
 changes it. There is no diagnostic: the reader's entry decided it. A bound input writes the blank to
 what it is bound to, as any entry, unless that value refuses a blank (a `<number>`,
-INTERACTION-1.1). An entry with a comma outside brackets, in a plain input, is a blank the same way,
-with an info (LISTS-1.7).
+INTERACTION-1.1). An entry with a comma outside brackets, in a plain input, is a blank the same way
+(LISTS-1.7).
 
 ```yaml case
 name: an entry that can't be read is a blank; the box keeps it

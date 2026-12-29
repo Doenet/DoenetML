@@ -531,6 +531,7 @@ expect:
   shows: "[2] 1, 3, 6 x 1, 3 1, 3, 6, x 3 x 1 5, 2, 7 1, 2 1, 5, 2, 7, 1, 2 7 2 1, 5, 2"
   diagnostics:
       - { level: info, marks: 'to="$mi"' }
+      - { level: info, marks: '$cn[6]' }
 steps:
   - do: typeMath
     name: mi
@@ -543,11 +544,13 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$mi\""'
+            - 'no info at "$cn[6]"'
     cells:
-        ref: "#3798"
+        ref: "#3798, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$mi\""'
+            - 'no info at "$cn[6]"'
 ```
 
 ```yaml case
