@@ -1151,6 +1151,12 @@ already did this; its 18 markers wanted the info at load where either setting re
 - `tags/spreadsheet.md#a cell copied by an index from an input follows the input, and is missing while the index is past the end`: an extend of a cell by an index, and of a whole row or column by an index, is refused.
 - `tags/spreadsheet.md#a cell extended from a place of a grid that empties is missing while the place isn't there, and back when it is`: a spreadsheet has none of its grid's properties.
 
+## 31. An index past a collected entry (`$c[1][2]`, 1 marker)
+
+**Owner:** C8 (claimed 2026-12-29).
+
+- `principles/lists.md#an index after a group of one passes into its component, which decides what it means, written there, by reference, made by an extend, a copy or a collect, and through groups of references; a scalar, a text, a paragraph and a group of several take none` (#3853, step 4): `$c[1][2]` of a collect of groups is `cells-not-indexable`. It is refused for every collect, a collect of points too (`$c[1][2]`), so the index after a gathered item must read into it. The copy of a collected group (`$c[1]`, references.md, #4716) is close by.
+
 ## Not clustered yet
 
 About 200 markers are left, almost all with one marker per cause. The ones
