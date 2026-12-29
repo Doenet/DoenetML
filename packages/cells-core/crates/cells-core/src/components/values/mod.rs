@@ -1338,6 +1338,7 @@ pub(crate) mod evaluate {
             blank: false,
             at_times: Vec::new(),
             lists: 0,
+            varies: None,
         };
         // Its text read as a `<math>`'s, by its `splitSymbols`,
         // `functionSymbols` and `parseScientificNotation`, as the current
@@ -1419,6 +1420,11 @@ pub(crate) mod evaluate {
                 // input, ever (CHOICES-1.8).
                 ListPiece::Reference(p) if ctx.never_shows(p) => Vec::new(),
                 ListPiece::Reference(p) => {
+                    // Cases that give different numbers of inputs: how
+                    // many is decided by which is shown (#5180).
+                    if count.varies.is_none() && ctx.counts_vary(p) {
+                        count.varies = Some(ctx.ref_shown(p));
+                    }
                     // A list of `<m>`s is their maths (REFERENCES-2.2).
                     if let Some(items) = ctx.maths_shown_by_items(p) {
                         return items.into_iter().map(ListPiece::Reference).collect();
@@ -1582,6 +1588,9 @@ pub(crate) mod evaluate {
         /// Which inputs are lists given whole (bit `i` for input `i`), as
         /// many inputs as they hold: none for an empty one.
         lists: u64,
+        /// A conditional given whose cases give different numbers of
+        /// inputs, as shown: what the document's values decide (#5180).
+        varies: Option<String>,
     }
 
     /// `doenet-w0249` (LISTS-1.7, #4759): an `<evaluate>` given `given`
@@ -1687,6 +1696,19 @@ pub(crate) mod evaluate {
             // One math is one input even where its value is a list, which
             // the evaluation would take apart (LISTS-1.7).
             miscounted = k == 1 && !count.by_value;
+        } else if !count.blank
+            && let Some(shown) = &count.varies
+        {
+            // How many inputs a conditional gives is decided by which case
+            // a reader's values show: an info at load, whatever is shown
+            // then (DIAGNOSTICS-2.9, #5180).
+            let takes = ctx
+                .referent_num_inputs(p)
+                .map_or("as many as it takes".to_string(), |n| n.to_string());
+            let message = format!(
+                "This `<evaluate>` gives the function a number of inputs that depends on what `{shown}` shows, which the document's values decide: while that is not {takes}, it is a blank."
+            );
+            ctx.info_at_attribute(None, "doenet-w0249", &message, &[]);
         }
         if k > u8::MAX as usize - 8 {
             return Err(crate::error::Error::Unsupported(

@@ -6132,15 +6132,6 @@ expectedFailures:
             - 'no info at "$$f($cc, 7)"'
             - 'after step 1 (setBoolean): no info at "$$f($cc)"'
             - 'after step 1 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$$f($cc)"'
-            - 'no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'no info at "$$g($cc)"'
-            - 'no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'no info at "$$f($cc, 7)"'
 ```
 
 ```yaml case
@@ -6193,12 +6184,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'no info at "$$f2($cc)"'
-            - 'no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$$f2($cc)"'
             - 'no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'

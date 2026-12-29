@@ -2949,6 +2949,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.count_shown(self.t, p)
     }
 
+    /// Whether the conditional reference `p` names bare gives different
+    /// numbers of values as its cases are shown ([`Planning::counts_vary`]).
+    pub(crate) fn counts_vary(&mut self, p: RefId) -> bool {
+        self.p.counts_vary(self.t, p)
+    }
+
     /// Whether reference `p` reads what a conditional with no `<else>`
     /// shows, missing while no case is.
     pub(crate) fn shows_nothing_at_times(&self, p: RefId) -> bool {
