@@ -4008,11 +4008,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "from=\"$from\""'
-    cells:
-        ref: "#3949, #3798"
-        reason: "an info at a copy, which holds the value it was made with, so no reader can make it missing; and none at a from a reader can make invalid"
-        fails:
-            - 'unexpected info doenet-i0054 at "<number copy=\"$s[1]\"/>"'
 ```
 
 ```yaml case

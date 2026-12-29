@@ -2584,6 +2584,9 @@ impl<'a> SourceReader<'a> {
                     // One an action reads: what it does then is the
                     // action's (#5179).
                     (Some(_), ..) if self.in_action_attr(m) => return,
+                    // One a `copy` reads: the copy holds the value it was
+                    // made with, which no reader makes missing (#3798).
+                    (Some(_), ..) if self.in_copy_attr(m) => return,
                     (Some(length), ..) => format!(
                         "'${}' names nothing while what it indexes is shorter, and its length is read from '${length}', which a reader enters: it shows a blank then",
                         written()
@@ -3243,6 +3246,16 @@ impl<'a> SourceReader<'a> {
 
     /// Whether reference `m` is written in an attribute of an action
     /// (`target`, `triggerWith`).
+    /// Whether macro `m` is written in an element's `copy` attribute.
+    fn in_copy_attr(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && d.attr_peek(n, "copy")
+                    .is_some_and(|a| d.attr_children(a).contains(&m))
+        })
+    }
+
     fn in_action_attr(&self, m: NodeId) -> bool {
         let d = self.dast;
         NodeId::below(d.len()).any(|n| {
