@@ -161,6 +161,24 @@ fn plan_over(
                 spliced = true;
                 pieces.extend(points.into_iter().map(ListPiece::Reference));
             }
+            // A list of points whole among points of another dimension, each
+            // of its entries one (#4971).
+            ListPiece::Reference(p)
+                if matches!(
+                    ctx.component_type(),
+                    ComponentType::OverValuePointList | ComponentType::OverValueVectorList
+                ) && ctx.is_a_list_given(*p)
+                    && let Some(entries) = ctx.reference_entries(*p)
+                    && let Some(refs) = (entries.iter())
+                        .map(|e| match e {
+                            ListEntry::Ref(q) => Some(*q),
+                            _ => None,
+                        })
+                        .collect::<Option<Vec<_>>>() =>
+            {
+                spliced = true;
+                pieces.extend(refs.into_iter().map(ListPiece::Reference));
+            }
             piece => pieces.push(piece.clone()),
         }
     }
@@ -302,7 +320,13 @@ fn plan_over(
                         Wire::given_math(GivenId::Children(k as u32), Some(tree))
                     }
                     ListPiece::Reference(p) | ListPiece::Element(p) => {
-                        let p = ctx.point_math(*p).unwrap_or(*p);
+                        // What has no value a point reads (a boolean) is the
+                        // blank, with its warning, as the list reads it.
+                        let p = match ctx.point_entries(vec![piece.clone()], 1.0).as_deref() {
+                            Ok([GivenPoint::Ref(q)]) => *q,
+                            _ => *p,
+                        };
+                        let p = ctx.point_math(p).unwrap_or(p);
                         let id = ctx
                             .entry_math(&ListEntry::Ref(p))
                             .expect("a reference is math");

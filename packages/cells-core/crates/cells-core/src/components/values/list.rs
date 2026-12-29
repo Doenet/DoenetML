@@ -560,12 +560,43 @@ pub(crate) fn refuses(written: &str, item: ComponentType, in_place: bool) -> Opt
     })
 }
 
+/// Whether a component of type `ty` among a list of points or vectors is a
+/// point of one coordinate (LISTS-1.2, #4971): one value, a math or a
+/// number; as a piece of the list itself (`piece`), a text, a boolean (a
+/// blank, warned at), or an input of one or an `<angle>`, which is its
+/// value (REFERENCES-2.2), too. A math of several numbers (an interval, a
+/// matrix, a subset of the reals) is not one.
+pub(crate) fn one_coordinate(ty: ComponentType, piece: bool) -> bool {
+    use crate::compile::api::ValueKind;
+    let ty = match ty.typing().and_then(|t| t.stands_in) {
+        Some(crate::components::types::StandsIn::IsItsValue { ty, .. }) if piece => ty,
+        _ => ty,
+    };
+    if matches!(
+        ty,
+        ComponentType::Interval | ComponentType::Matrix | ComponentType::SubsetOfReals
+    ) {
+        return false;
+    }
+    match crate::components::PropType::Is(ty).value_kind() {
+        Some(ValueKind::Math | ValueKind::Number) => true,
+        Some(ValueKind::Text | ValueKind::Boolean) => piece,
+        _ => false,
+    }
+}
+
 /// The tag of the object list `own` holds where it reads an object or
 /// notation with no value (a `<line>`, an `<atom>`, an `<m>`) as a blank
 /// with a warning, as that tag does (#3263): `point`, `vector` or
 /// `interval`.
 pub(crate) fn blanks_valueless(own: ComponentType) -> Option<&'static str> {
-    let crate::components::TypeDecl::ListOf(entry) = own.type_decl() else {
+    use crate::components::TypeDecl;
+    // A list over a value is the list it presents (#4971).
+    let decl = match own.type_decl() {
+        TypeDecl::Presents(shown) => shown.type_decl(),
+        decl => decl,
+    };
+    let TypeDecl::ListOf(entry) = decl else {
         return None;
     };
     let tag = entry.tag();

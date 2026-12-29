@@ -9052,19 +9052,15 @@ expect:
 expectedFailures:
     cells:
         ref: "#4971, #4541"
-        reason: "a value that is no pair makes the whole list an arity error"
+        reason: "in a copy of a list of points, a value that is no pair makes the whole list an arity error: what is written in a copy isn't read beside the source's entries"
         fails:
             - 'after the load: c shows'
-            - 'after the load: w shows'
             - 'after the load: cr shows'
-            - 'after the load: wr shows'
             - 'after the load: no warning at "<boolean>true</boolean>"'
             - 'after the load: no warning at "$rBoolean"'
             - 'after the load: no warning at "$rBooleanInput"'
             - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
 ```
 
 ```yaml case
@@ -9187,19 +9183,15 @@ expect:
 expectedFailures:
     cells:
         ref: "#4971, #4541"
-        reason: "a value that is no pair makes the whole list an arity error"
+        reason: "in a copy of a list of vectors, a value that is no pair makes the whole list an arity error: what is written in a copy isn't read beside the source's entries"
         fails:
             - 'after the load: c shows'
-            - 'after the load: w shows'
             - 'after the load: cr shows'
-            - 'after the load: wr shows'
             - 'after the load: no warning at "<boolean>true</boolean>"'
             - 'after the load: no warning at "$rBoolean"'
             - 'after the load: no warning at "$rBooleanInput"'
             - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
 ```
 
 ```yaml case

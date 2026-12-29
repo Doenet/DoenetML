@@ -466,11 +466,13 @@ impl Outlining<'_> {
                     .count();
                 if elems.len() != written
                     || elems.iter().any(|&k| {
+                        // A group of one component is that one (LISTS-2.4).
+                        let k = self.rd().stands_in_element(t, k).unwrap_or(k);
                         let ty = self.outlined(t).elems[k.index()].component_type;
                         !matches!(
                             ty.text_kind(),
                             Some(crate::components::TextKind::Coords(..))
-                        ) && !one_coordinate(ty)
+                        ) && !piece_coordinate(ty)
                     })
                 {
                     continue;
@@ -664,9 +666,24 @@ impl Outlining<'_> {
         use crate::components::TextKind;
         let el = &self.outlined(rt).elems[e.index()];
         let (node, scope, extend, ty) = (el.node, el.name_scope, el.extend, el.component_type);
-        // One value, a math or a number: a point of one coordinate (#4971).
-        if one_coordinate(ty) && !self.tables[rt.index()].is_box(e) {
+        // One value: a point of one coordinate (#4971); as a piece, a text
+        // or an input too.
+        if (one_coordinate(ty) || depth == 0 && piece_coordinate(ty))
+            && !self.tables[rt.index()].is_box(e)
+        {
             return Some(true);
+        }
+        // A group of one component is that one (LISTS-2.4).
+        if let Some(only) = self.rd().stands_in_element(rt, e)
+            && only != e
+        {
+            // As a piece of its own still.
+            return self.elem_other_dims(rt, only, depth);
+        }
+        // A list of points, each an entry, whose dimensions another piece
+        // decides (#4971).
+        if ty.lists_points() && !self.tables[rt.index()].is_box(e) {
+            return Some(false);
         }
         if !matches!(ty.text_kind(), Some(TextKind::Coords(..)))
             || self.tables[rt.index()].is_box(e)
@@ -2189,13 +2206,16 @@ fn one_content_macro(d: &crate::dast::Dast, n: NodeId) -> Option<NodeId> {
     found
 }
 
-/// Whether an element of type `ty` in a list of points or vectors is one
-/// value, a math or a number, which is an entry of one coordinate
-/// (LISTS-1.2, #4971).
+/// Whether an element of type `ty` is one value, a math or a number: a
+/// point of one coordinate (#4971).
 fn one_coordinate(ty: crate::components::ComponentType) -> bool {
-    use crate::compile::api::ValueKind;
-    matches!(
-        crate::components::PropType::Is(ty).value_kind(),
-        Some(ValueKind::Math | ValueKind::Number)
-    )
+    crate::components::values::list::one_coordinate(ty, false)
+}
+
+/// Whether an element of type `ty`, a piece of a list of points or vectors,
+/// is an entry of one coordinate: also a text, a boolean, or an input
+/// ([`crate::components::values::list::one_coordinate`]). Not what gives a
+/// point its coordinates, where an input gives them all.
+fn piece_coordinate(ty: crate::components::ComponentType) -> bool {
+    crate::components::values::list::one_coordinate(ty, true)
 }
