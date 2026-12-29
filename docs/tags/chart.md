@@ -22,7 +22,7 @@ A chart is a picture, and the cases read what it draws with `renders` and `kind:
 their numbers and names, its bars, points, lines and slices, the values printed, the legend, the
 title, its colors, and what a screen reader says at each mark. They read a chart's properties in a
 paragraph. How much room is left around the picture, and where in that room the title, the names
-and the legend go, isn't stated: neither is what `shows` gives for the chart itself (open items).
+and the legend go, isn't stated, nor is what `shows` gives for the chart itself (open items).
 
 ## The data
 
@@ -289,10 +289,10 @@ expect:
 spaces, or a reference to a list of texts, which it follows. `$c.categories` is the name of each
 position, and `$c.categories[2]` the second's (PROPERTIES-1.5). A reference to one text is one
 category, whatever spaces the text holds. A chart with no `categories` has its positions numbered,
-so its `categories` are `1`, `2`, and so on, one per value of its longest series. Names past the
-last position name nothing, and positions past the last name are numbered. A bar chart, and a
-scatter or a line chart whose series have no `x`, writes each name under its position, exactly as
-the author wrote it; a pie names its slices by them (chart.printed-values).
+so its `categories` are `1`, `2`, and so on, one per value of its longest series.
+Positions past the last name are numbered. A bar chart, and a scatter or a line chart whose series
+have no `x`, writes each name under its position, exactly as the author wrote it; a pie names its
+slices by them (chart.printed-values).
 
 ```yaml case
 name: categories written as words, by reference, or none
@@ -500,9 +500,9 @@ expectedFailures:
 axis, the first over 1, the second over 2, and so on. The bar stands on 0 and is as tall as its
 value; a negative one hangs from 0. It is as wide as `barWidth`, a fraction of the distance from one
 position to the next, 0.8 unless written. The horizontal axis runs from 0 to one past the last
-position, so the gap before the first bar and the gap after the last are the same at any width. A
-value that isn't a number has no bar, and its position stays, empty, with its name under it. A bar
-chart with no values has its axes and no bars.
+position, so the gap before the first bar and the gap after the last are the same at any width. The
+position of a value with no bar (chart.values) stays, empty, with its name under it. A bar chart with
+no values has its axes and no bars.
 
 ```yaml case
 name: a bar for each value over its position, a negative one hanging from 0, at the width written
@@ -747,6 +747,8 @@ expect:
     renders:
         c:
             kind: chart
+            xNumbers: [0, 1, 2, 3, 4]
+            xNames: null
             points: [{ at: [1, 4] }, { at: [2, 9] }, { at: [3, 2] }]
             lines: [{}]
             legend: { entries: [{ swatch: line, label: measured }] }
@@ -804,8 +806,8 @@ starts there, and with no positive one it ends one step above it.
 `yMin`, `yMax`, `xMin` and `xMax` written are where the axis starts and ends instead. Its numbers are
 still multiples of the step. What lies past a bound isn't drawn: a bar and a line are cut off there,
 though a bar is still measured from 0; a point past it is left out whole, and one inside it is drawn
-whole, however near the edge. A bound that isn't a
-number is an error at it, read as not written (DIAGNOSTICS-2.8).
+whole, however near the edge. A bound that isn't a number is an error at it, read as not written
+(DIAGNOSTICS-2.8).
 
 `$c.yMin`, `$c.yMax`, `$c.xMin` and `$c.xMax` are the numbers the axis runs between, written or not
 (PROPERTIES-2.1), and blanks for an axis with no numbers: the horizontal one of a chart whose
@@ -972,9 +974,9 @@ at the top, and the rest follow clockwise, in the order written, around the whol
 circle whatever the chart's `aspectRatio`, and has no axes. A value of 0 has no slice.
 
 A pie draws its first series. Each other `<series>` is a warning at it (DIAGNOSTICS-2.1): its values
-are still among the chart's (chart.values). A negative value, or one that isn't a number or is infinite, is no
-share: it has no slice, isn't counted in the total, and is a warning at it, or at the tag it is in
-for text (DIAGNOSTICS-2.1). A pie whose values are all 0 draws no slices, with a warning at the
+are still among the chart's (chart.series). A negative value, or one that isn't a number or is
+infinite, is no share: it has no slice, isn't counted in the total, and is a warning at it, or at the
+tag it is in for text (DIAGNOSTICS-2.1). A pie whose values are all 0 draws no slices, with a warning at the
 chart; one with no values draws none, with no diagnostic.
 
 ```yaml case
@@ -1015,15 +1017,18 @@ doenetML: |
     <chart name="a" type="pie"><number>4</number><number>-2</number><number>6</number></chart>
     <chart name="b" type="pie">4 <math>x</math> 6</chart>
     <chart name="d" type="pie"><number>-1</number></chart>
+    <chart name="t" type="pie">4 -2 6</chart>
 expect:
     renders:
         a: { kind: chart, slices: [{ from: 0, to: 144 }, { from: 144, to: 360 }] }
         b: { kind: chart, slices: [{ from: 0, to: 144 }, { from: 144, to: 360 }] }
         d: { kind: chart, slices: [] }
+        t: { kind: chart, slices: [{ from: 0, to: 144 }, { from: 144, to: 360 }] }
     diagnostics:
         - { level: warning, marks: "<number>-2</number>" }
         - { level: warning, marks: "<math>x</math>" }
         - { level: warning, marks: "<number>-1</number>" }
+        - { level: warning, marks: '<chart name="t" type="pie">4 -2 6</chart>' }
 expectedFailures:
     js:
         ref: "#5581"
@@ -1137,7 +1142,7 @@ expect:
             legend: null
             printed: [{ text: A, side: upperright }, { text: B, side: lowerright }, { text: C, side: lowerleft }, { text: D, side: upperleft }]
         v: { kind: chart, printed: [{ text: "4", side: upperright }, { text: "4", side: lowerright }, { text: "4", side: lowerleft }, { text: "4", side: upperleft }] }
-        w: { kind: chart, printed: [{ text: "A (7)", side: right }, { text: "B (7)", side: left }] }
+        w: { kind: chart, printed: [{ text: "A (7)", at: [1, 0], side: right }, { text: "B (7)", at: [-1, 0], side: left }] }
         o:
             kind: chart
             printed:
@@ -1153,11 +1158,12 @@ expect:
 
 ### chart.spoken: a screen reader steps through a chart's marks, each by its name and its value
 
-**Statement.** A screen reader names a chart by its short description, and a reader can then step
-through what it draws: each bar, slice, and point over a position by the position's name and its
-value (`North: 41`), and each point at an `x` by its two numbers (`1, 4`). A chart of several series
-has them as a level of its own, each by its label, or by its place, as `series 2`, when it has none
-or one with no text in it (DIAGNOSTICS-1.3), with its marks in it. A line chart that draws no points has one stop for each line, its series' label or place.
+**Statement.** A reader with a screen reader can step through what a chart draws: each bar, slice,
+and point over a position by the position's name and its value (`North: 41`), and each point at an
+`x` by its two numbers (`1, 4`). A chart of several series has them as a level of its own, each by
+its label, or by its place, as `series 2`, when it has none or one with no text in it
+(DIAGNOSTICS-1.3), with its marks in it. A line chart that draws no points has one stop for each
+line, its series' label or place.
 
 ```yaml case
 name: each mark is said by its name and its value, or by its two numbers
@@ -1180,11 +1186,13 @@ doenetML: |
     <chart name="b" type="bar"><series><label>2024</label>4 9</series><series>6</series></chart>
     <chart name="l" type="line" markers="false"><series x="1 2"><label>a</label>4 9</series></chart>
     <chart name="m" type="line" markers="false">4 9</chart>
+    <chart name="n" type="line" markers="false"><series><label>a</label>4 9</series><series>5 6</series></chart>
 expect:
     renders:
         b: { kind: chart, spoken: [{ series: "2024", marks: ["1: 4", "2: 9"] }, { series: series 2, marks: ["1: 6"] }] }
         l: { kind: chart, spoken: [a] }
         m: { kind: chart, spoken: [series 1] }
+        n: { kind: chart, spoken: [{ series: a, marks: [a] }, { series: series 2, marks: [series 2] }] }
 ```
 
 ```yaml case
@@ -1211,8 +1219,8 @@ expectedFailures:
 
 ### chart.size: a chart is as wide as a graph of its `size`, and one and a half times as wide as tall
 
-**Statement.** A chart's `size` and `width` give it the width they give a graph (graph.size), `medium`
-unless written, and its height is its width over its `aspectRatio`, 1.5 unless written. An
+**Statement.** A chart's `size` and `width` give it the width they give a graph (graph.size), and its
+height is its width over its `aspectRatio`; what each is unless written is in chart.settings. An
 `aspectRatio` that isn't a positive number is an error at it, read as not written (DIAGNOSTICS-2.8).
 
 ```yaml case
@@ -1846,8 +1854,10 @@ expectedFailures:
   multiples of is 5, and the one it is numbered with 2.
 - **The value printed for a bar that isn't seen**, one that ends before a bound: not stated (#5585).
   Both cores still print it, below the axis, where a scatter leaves out the value of a point past a
-  bound. A screen reader says it on both.
-- **More `categories` than positions**: whether they are a warning is open (#5585).
+  bound. A screen reader says it, and the legend keeps the entry of a series with no bar seen, on
+  both.
+- **More `categories` than positions**: the names past the last position name nothing on both cores;
+  whether they are a warning is open (#5585).
 - **A pie's shares**: whether a slice prints or says its percentage is #1892.
 - **A label's math in what a screen reader says**: it is said as its LaTeX (#1899).
 - **Whether a drawing fits its picture**: the room left for the numbers, the names, the title and a

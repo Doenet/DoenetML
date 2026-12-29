@@ -1026,11 +1026,10 @@ An `expect` has any of:
       isn't there.
     - `points`: each `{ at, color }`; `lines`: each `{ through, color }`, the points it goes through,
       in order, those past the axes' ends too, though the line is cut off there.
-    - `slices`: each `{ from, to, color }`, in degrees clockwise from the top. (A pie that isn't
-      round fails any check.)
+    - `slices`: each `{ from, to, color }`, in degrees clockwise from the top.
     - `printed`: each `{ text, at, side }`, a value or a pie's name printed beside a mark, the place
-      it is printed at (`at`, in the axes' numbers) and the side of it, as `positionFromAnchor` says it (`top`,
-      `upperright`, …). One that a bar is drawn over isn't there.
+      it is printed at (`at`, in the axes' numbers, or in a pie, whose center is `[0, 0]` and radius 1)
+      and the side of it, as `positionFromAnchor` says it (`top`, `upperright`, …). One that a bar is drawn over isn't there.
     - `legend`: `null`, or `{ position, entries }`: `outsideright`, `outsidebottom`, or a corner, as a
       `<legend>`'s; and each entry's `swatch` (`line` or `rectangle`), `label` and `color`.
     - `spoken`: what a screen reader says at each mark, in order, `["North: 41", "South: 63"]`; in a
@@ -1038,7 +1037,10 @@ An `expect` has any of:
 
   `bars`, `points`, `lines`, `slices`, `printed` and `entries` are in the order drawn, series by
   series. **How many there are is always compared**, and of each entry the fields the case writes
-  (`{}` checks only that it is there). The other lists are compared whole. A `color` is the one it is
+  (`{}` checks only that it is there). The other lists are compared whole, and numbers to within 1e-9
+  (1e-9 of its size, for a number larger than 1). A drawing that is wrong whatever the case expects
+  fails every check of it: a pie that isn't round, an axis of no length, a number that isn't finite, a
+  point cut off, or a bar or a line that isn't, at the axes' ends. A `color` is the one it is
   filled with, a line's its stroke's, in the light theme, compared without case. A mismatch names the
   field and the entry, from 1: `renders c: bars[2].y is [0,63], expected [0,60]`, `renders c: bars: 4
   drawn (…), expected 3`.
