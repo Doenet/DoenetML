@@ -492,3 +492,30 @@ steps:
     - { do: click, name: flip, expect: {} }
     - { do: click, name: rec, expect: { showsOf: [{ name: r, shows: "(1, 1), (2, 1), (3, 1)" }] } }
 ```
+
+```yaml case
+principle: REFERENCES-1.9
+name: deleteChildren on an extend removes what was added to the extend, never what was added to its source
+doenetML: |
+    <tabular name="t"><row><cell>a</cell></row></tabular><tabular name="t2" extend="$t"/>
+    <callAction name="add" target="$t" actionName="addChildren"><label>1</label><row><cell>b</cell></row></callAction>
+    <callAction name="add2" target="$t2" actionName="addChildren"><label>2</label><row><cell>c</cell></row></callAction>
+    <callAction name="del2" target="$t2" actionName="deleteChildren" number="1"><label>3</label></callAction>
+expect: { showsOf: [{ name: t, shows: "a" }, { name: t2, shows: "a" }] }
+steps:
+    - { do: click, name: add, expect: { showsOf: [{ name: t, shows: "a b" }, { name: t2, shows: "a b" }] } }
+    - { do: click, name: del2, expect: { showsOf: [{ name: t, shows: "a b" }, { name: t2, shows: "a b" }] } }
+    - { do: click, name: add2, expect: { showsOf: [{ name: t, shows: "a b" }, { name: t2, shows: "a b c" }] } }
+    - { do: click, name: del2, expect: { showsOf: [{ name: t, shows: "a b" }, { name: t2, shows: "a b" }] } }
+expectedFailures:
+    cells:
+        ref: "#5335"
+        reason: "what was added to the source is removed"
+        fails:
+            - "after step 2 (click): t shows"
+            - "after step 2 (click): t2 shows"
+            - "after step 3 (click): t shows"
+            - "after step 3 (click): t2 shows"
+            - "after step 4 (click): t shows"
+            - "after step 4 (click): t2 shows"
+```
