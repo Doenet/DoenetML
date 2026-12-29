@@ -312,6 +312,7 @@ pub(crate) fn compile(
     // the boxes' errors and the planners' warnings, which the loop added.
     let _s = crate::trace::span("diagnostics");
     extend_with_checks(&mut list, warnings);
+    missing_without_case(&dast, &plans, &mut list);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
     tell_at_originals(&dast, &mut list);
     cycles_at_references(&dast, &mut list);
@@ -437,6 +438,116 @@ fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
         of_copies.push(copied);
     }
     *list = told;
+}
+
+/// An info at each reference written in content that names what a case
+/// of a `<conditionalContent>` with no `<else>` holds (`$x`, `$cc.x`): it
+/// is a blank while no case is shown, decided at load (VALUES-1.2,
+/// CHOICES-1.5, DIAGNOSTICS-2.9, `doenet-i0055`). One a tag is made from
+/// has its own already, at the tag.
+fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) {
+    let written_true = |a: AttrId| {
+        let kids = dast.attr_children(a);
+        !kids.is_empty()
+            && kids.iter().all(|&k| dast.kind(k) == NodeKind::Text)
+            && kids
+                .iter()
+                .map(|&k| dast.str(k))
+                .collect::<String>()
+                .trim()
+                .eq_ignore_ascii_case("true")
+    };
+    // Elements by the name written on them, told by name: what a
+    // condition reads, and what a reference starts from.
+    let mut named: HashMap<&str, Vec<NodeId>> = HashMap::default();
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) == NodeKind::Element
+            && let Some(a) = dast.attr_peek(n, "name")
+            && let [k] = dast.attr_children(a)
+            && dast.kind(*k) == NodeKind::Text
+        {
+            named.entry(dast.str(*k).trim()).or_default().push(n);
+        }
+    }
+    // Whether what `nodes` write is what a reader enters, or reads it,
+    // `depth` read through.
+    fn reads_input(
+        dast: &Dast,
+        named: &HashMap<&str, Vec<NodeId>>,
+        nodes: &[NodeId],
+        depth: u32,
+    ) -> bool {
+        depth < 8
+            && nodes.iter().any(|&n| {
+                if dast.kind(n) == NodeKind::Macro {
+                    let first = dast.strings.get(dast.macro_path(n)[0]);
+                    return named.get(first).is_some_and(|els| {
+                        els.iter().any(|&e| {
+                            let tag = dast.str(e);
+                            tag.ends_with("Input")
+                                || tag == "slider"
+                                || reads_input(dast, named, dast.children(e), depth + 1)
+                        })
+                    });
+                }
+                dast.kind(n) == NodeKind::Element
+                    && reads_input(dast, named, dast.children(n), depth + 1)
+            })
+    }
+    let mut told: HashSet<NodeId> = list.iter().filter_map(|d| d.node).collect();
+    let in_attr = |m: NodeId| {
+        NodeId::below(dast.len()).any(|n| {
+            dast.kind(n) == NodeKind::Element
+                && dast.attrs(n).any(|a| dast.attr_children(a).contains(&m))
+        })
+    };
+    for r in &plans.refs {
+        let m = r.node;
+        if m.is_none() || dast.kind(m) != NodeKind::Macro || told.contains(&m) {
+            continue;
+        }
+        let Some(cid) = r.steps.iter().find_map(|s| match s {
+            Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
+            _ => None,
+        }) else {
+            continue;
+        };
+        let def = &plans.choices[cid.index()];
+        // What an extend or a copy shows is its source's to tell; the
+        // conditional read whole is the case shown's items, none then.
+        let from_extend = named
+            .get(dast.strings.get(dast.macro_path(m)[0]))
+            .is_some_and(|els| {
+                els.iter().any(|&e| {
+                    dast.attr_peek(e, "extend").is_some()
+                        || dast.attr_peek(e, "copy").is_some()
+                        || (dast.macro_path(m).len() == 1 && dast.str(e) == "conditionalContent")
+                })
+            });
+        // One the compiler wrote (`$..=31`) names no written element.
+        if !named.contains_key(dast.strings.get(dast.macro_path(m)[0]))
+            || !def.reactive
+            || def.conditions.iter().any(|c| c.is_none_or(written_true))
+            || !def
+                .conditions
+                .iter()
+                .flatten()
+                .any(|&a| reads_input(dast, &named, dast.attr_children(a), 0))
+            || from_extend
+            || in_attr(m)
+        {
+            continue;
+        }
+        told.insert(m);
+        let written = dast.macro_written(m);
+        list.push(Diagnostic::info(
+            "doenet-i0055",
+            Some(m),
+            format!(
+                "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, it is a blank."
+            ),
+        ));
+    }
 }
 
 /// The check's warnings `found` added to `list`, the planners': an index
@@ -668,8 +779,11 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         true,
         HostSettings::default(),
         |dast, plans| {
-            stages::check::check(CompiledRef { dast, plans }, true)
-                .map(|found| (found.warnings, found.written_maths))
+            stages::check::check(CompiledRef { dast, plans }, true).map(|found| {
+                let mut warnings = found.warnings;
+                missing_without_case(dast, plans, &mut warnings);
+                (warnings, found.written_maths)
+            })
         },
     ) {
         extend_with_checks(&mut list, warnings);

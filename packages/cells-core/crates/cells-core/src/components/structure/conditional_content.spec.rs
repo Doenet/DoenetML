@@ -264,6 +264,9 @@ spec! {
         doenet r#"<numberInput name="n"/>
                   <conditionalContent name="cc" condition="$n > 0"><number name="x">1</number></conditionalContent>
                   <number name="m">$cc.x</number>"#;
+        // A blank while no case is shown, as a reader decides: an info at
+        // load (DIAGNOSTICS-2.9, #5180).
+        diagnostics["doenet-i0055"]
         expect { "m.value" = crate::program::MISSING }
         request { "n.value" = 3 }
         expect { "m.value" = 1 }
@@ -394,6 +397,9 @@ spec! {
                     <p name="p">x</p>
                   </case></conditionalContent>
                   <number name="n">$cc.ans.numSubmissions</number><boolean name="h">$cc.p.hidden</boolean>"#;
+        // A blank while no case is shown, as a reader decides: an info at
+        // load at each (DIAGNOSTICS-2.9, #5180).
+        diagnostics["doenet-i0055", "doenet-i0055"]
         expect { "n.value" = 0, "h.value" = 0 }
     }
 

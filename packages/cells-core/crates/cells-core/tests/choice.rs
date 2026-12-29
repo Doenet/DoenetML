@@ -2710,7 +2710,9 @@ fn a_name_in_a_conditional_in_a_case_is_seen_outside_both() {
         r#"<conditionalContent name="cc" condition="$b"><section name="s"><conditionalContent condition="$d"><text>t</text><point name="w">(3,4)</point></conditionalContent></section></conditionalContent><p name="p">$cc.s.w.x|$s.w.y|$cc.w</p>"#,
     );
     assert_eq!(shown, ["＿|＿|＿", "＿|＿|＿", "3|4|(3, 4)"]);
-    assert_eq!(codes, [""; 0]);
+    // With no `<else>`, each is a blank while no case is shown, as a
+    // reader decides: an info at load at each (DIAGNOSTICS-2.9, #5180).
+    assert_eq!(codes, ["doenet-i0055"; 3]);
 }
 
 /// A case of either conditional without the name, or giving it another

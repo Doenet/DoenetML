@@ -2742,12 +2742,6 @@ expectedFailures:
         fails:
             - 'no info at "$cc.d.h"'
             - 'no info at "$cc.e.h"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$cc.d.h"'
-            - 'no info at "$cc.e.h"'
 ```
 
 ```yaml case

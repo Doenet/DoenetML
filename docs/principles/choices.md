@@ -4106,11 +4106,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$x"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$x"'
 ```
 
 ```yaml case
@@ -4240,12 +4235,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$cc.a"'
-            - 'no info at "$cc.b"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$cc.a"'
             - 'no info at "$cc.b"'
@@ -5968,12 +5957,6 @@ expectedFailures:
         fails:
             - 'no info at "$x"'
             - 'no info at "$cc.x"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$x"'
-            - 'no info at "$cc.x"'
 ```
 
 ```yaml case
@@ -6151,12 +6134,9 @@ expectedFailures:
             - 'after step 7 (setBoolean): no info at "<number extend=\"$s.x\"/>"'
     cells:
         ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        reason: "a bare reference through a select in a case with no else gets the info a bare $x there gets; the case wants none there, which looks like a gap"
         fails:
-            - 'after the load: no info at "$x"'
-            - 'after step 1 (setBoolean): no info at "$x"'
-            - 'after step 2 (setBoolean): no info at "$x"'
-            - 'after step 3 (setBoolean): no info at "$x"'
+            - 'unexpected info doenet-i0055 at "$s.x"'
 ```
 
 ```yaml case
