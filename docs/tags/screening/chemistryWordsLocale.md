@@ -24,7 +24,7 @@ English in every language (#5573).
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 61 | renders English by default | tag spec case | `atom.properties: hydrogen, then helium, magnesium and tellurium, by an input` | The names of elements in English. The case has four others. |  |
+| 61 | renders English by default | tag spec case | `atom.properties: hydrogen, then helium, magnesium and tellurium, by an input` | The names of elements in English. The case has hydrogen and three others. |  |
 | 70 | renders the document's names when it declares a language | tag spec case | `atom.properties: its name is in the document's language, and its symbol, its group's name, its phase and its category, which an answer may compare, are the same in every language` | The same four in Spanish. |  |
 | 79 | leaves the symbol alone, in every language | tag spec case | `atom.properties: its name is in the document's language, and its symbol, its group's name, its phase and its category, which an answer may compare, are the same in every language` | An element's symbol is the same in Spanish. |  |
 | 90 | names every element in the database, with the name it had | JavaScript internals |  | Every element's name, and its anion's, in English, as the core's own functions give them, against the atom database: no document is loaded. | internal |
