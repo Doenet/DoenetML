@@ -812,9 +812,16 @@ Three kinds, none of them a core build gap:
 - `tags/searchSorted.md#items from an input that are none for now are an info` (#4179)
 - `tags/slider.md#a step of 0 or less is an error, and the slider's step is 1` (#4773)
 
-## 16. A compile-stage info for a condition a value can make true is missing (15 markers)
+## 16. A compile-stage info for a condition a value can make true is missing (15 markers, then #3798's 121)
 
-**Owner:** not routed yet (P2 proposes it).
+**Owner:** C9.
+
+**Since main's #5194 (merged as 47131fb85, 2026-12-29):** #3798, a sequence's or another
+tag's parameter from a value that can be invalid for now, cites 121 markers on 8e1e481e,
+most of them former `#3949 (decided)` divergences. They are to-do now: by #3949 the info is
+at the attribute at load, and it stays (DIAGNOSTICS-2.2, 2.4, 2.9). Some of this cluster's other
+cases now cite #5180 too (the legend's index, #4697, and the index after an iteration, #4642),
+so they also belong to cluster 20.
 
 **Symptom.** "no info at …", most often after the load, where the case expects the
 info a value-decided condition gets (DIAGNOSTICS-2.2), given at compile and kept
@@ -983,6 +990,48 @@ Loud, but not as the case says:
   written repeats…" (#4730): the error is at the reference, not the repeat.
 - references.md "a line in a text's content is its equation as text…"
   (#5187): the line is a blank with a warning.
+
+## 20. No info at load where a reader could leave something unusable (#5180, 121 markers)
+
+**Owner:** C6 leads; C7 takes the function arguments.
+
+**From main's #5194** (merged as 47131fb85), counted on 8e1e481e. By #3949 there is an info
+at load wherever a value a reader can set could leave something missing or ignored,
+whatever the value is at load, and it stays (DIAGNOSTICS-2.9). The core does this for an
+index from an input, a graph's bounds and grid and a style definition's values, through the
+range analysis of cluster 16 (`compile/graph/eval.rs`). It gives none for:
+
+- an index into what a case shows, or into a list, a repeat or a collect whose length
+  changes with a case or an input (`$cc[2]`, `$c[3]`, `$mi[2]` of a `<mathInput list>`);
+- a function or an `<evaluate>` whose number of arguments follows a value (C7);
+- a `<collect>` whose source may not be there;
+- a list in brackets, or among an interval's endpoints, that may be empty or have another
+  count;
+- a tag made from an input whose value may not convert (`<point extend="$mi"/>`);
+- a setting from an input that may not be usable: `maxNumber`, a function's `domain`,
+  `numIterates`, a side by side's `width`, `startOpen`, `weight`, and a binding to a graph
+  with `fixAxes="$b"`.
+
+Settings with an issue of their own keep it: `labelPosition` (#4210), a sequence's
+parameters (#3798, cluster 16), a slider's (#4270, #4261), `positionFromAnchor` (#4238), an
+award's `credit` (#3734). The cases are spread over 41 pages, one or two each.
+
+**Estimate:** S per check, as in cluster 16; L in all.
+
+## 21. An action a value could make refuse has no info at load (#5179, 15 markers)
+
+**Owner:** P2, with step D.
+
+**From main's #5194** (merged as 47131fb85). By #3949 every diagnostic is there at the first
+load and stays, and a refused click adds none (DIAGNOSTICS-2.9, ACTIONS-1.2 to 1.5,
+INTERACTION-1.6). Where a value that can change could make an `<updateValue>` or a
+`<callAction>` do nothing, the info is at it at load. The core gives none at load, and a
+refused click adds one (`doenet-w0223`). The kinds: a `newValue` the target may not hold, a
+target fixed by a value, a target that may not be shown, a count of entries or a
+`maxNumber` a value decides, the coordinates an input gives, a choice whose text can change,
+and a `<callAction>` whose target may lack the action or refuse it (`allowReflection="$b"`).
+The cases are in principles/actions.md, diagnostics.md, interaction.md, inheritance.md and
+tags/choiceInput.md and polygon.md. Related: #4101 (what the info quotes), #3770.
 
 ## Not clustered yet
 
