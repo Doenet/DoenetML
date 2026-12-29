@@ -337,4 +337,57 @@ describe("Prototype Text Tag Tests", { tags: ["@group3"] }, function () {
             });
         },
     );
+
+    it("a styled text, math or number in a graph is drawn in its style's colors (#4227)", () => {
+        cy.window().then((win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+    <setup><styleDefinition styleNumber="3" textColor="green" backgroundColor="yellow"/></setup>
+    <graph name="g" styleNumber="2">
+        <text name="t" anchor="(-5,0)">bee</text>
+        <text name="t3" anchor="(0,0)" styleNumber="3">sea</text>
+        <number name="n3" anchor="(5,0)" styleNumber="3">7</number>
+    </graph>
+    <graph name="plain"><text name="u" anchor="(0,0)">plain</text></graph>
+    `,
+                },
+                "*",
+            );
+        });
+
+        // What a word in the graph is drawn in: its color and background.
+        const drawn = (graph, words) =>
+            cy
+                .get(`${graph} .JXGtext`)
+                .contains(words)
+                .closest(".JXGtext")
+                .then(($t) => {
+                    const look = getComputedStyle($t[0]);
+                    return [look.color, look.backgroundColor];
+                });
+
+        // Style 2's red, inherited from the graph, on no background.
+        drawn("#g", "bee").should("deep.equal", [
+            "rgb(212, 4, 45)",
+            "rgba(0, 0, 0, 0)",
+        ]);
+        // Style 3's green on its yellow.
+        drawn("#g", "sea").should("deep.equal", [
+            "rgb(0, 128, 0)",
+            "rgb(255, 255, 0)",
+        ]);
+        drawn("#g", "7").should("deep.equal", [
+            "rgb(0, 128, 0)",
+            "rgb(255, 255, 0)",
+        ]);
+        // No style written: the page's text color, as before.
+        cy.get(".doenet-document").then(($doc) => {
+            drawn("#plain", "plain").should("deep.equal", [
+                getComputedStyle($doc[0]).color,
+                "rgba(0, 0, 0, 0)",
+            ]);
+        });
+    });
 });

@@ -13,10 +13,32 @@ import {
 import { useCoreAction } from "./_core-action";
 import { typesetBoardText } from "./jsxgraph/typeset";
 import { labelMaskCss } from "./jsxgraph/label";
+import type { ResolvedStyleDefinition } from "@doenet/utils";
+import { useAppSelector } from "../../state/hooks";
+import { darkModeSelector } from "../../state/redux-slices/global";
 
-/** A value's CSS: the canvas's text color, and a `<label>`'s mask. */
-function css(props: ValueData["props"]): string {
-    return `color: var(--canvasText); ${labelMaskCss(props)}`;
+/** A value's text color: its style's, else the canvas's. JSXGraph writes a
+ * text's `strokeColor` over the `color` of its CSS, so it is given both. */
+function textColor(props: ValueData["props"], darkMode: boolean): string {
+    const style = props.selectedStyle;
+    return (
+        (darkMode ? style?.textColorDarkMode : style?.textColor) ||
+        "var(--canvasText)"
+    );
+}
+
+/** A value's CSS: its style's text color, else the canvas's; a `<label>`'s
+ * mask; and its style's background color, behind it, as DoenetViewer's
+ * `text.tsx` draws a text in a graph (#4227; INHERITANCE-1.13). */
+function css(props: ValueData["props"], darkMode: boolean): string {
+    const style = props.selectedStyle;
+    const background = darkMode
+        ? style?.backgroundColorDarkMode
+        : style?.backgroundColor;
+    return (
+        `color: ${textColor(props, darkMode)}; ${labelMaskCss(props)}` +
+        (background ? ` background-color: ${background};` : "")
+    );
 }
 
 type ValueData = {
@@ -36,6 +58,8 @@ type ValueData = {
         equationTag?: string;
         /** Its value, as text (a number, a formatted value). */
         text?: string;
+        /** Its style: its text color and background color. */
+        selectedStyle?: ResolvedStyleDefinition;
         /** Its value, as text (a `<text>`; a `<label>`, its math as
          * `\\(...\\)`). */
         value?: string;
@@ -154,6 +178,10 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
     // a point under it is dragged, as in `DoenetViewer`, where `fixed`
     // makes the text JSXGraph-fixed.
     const held = React.useRef(false);
+    // Read where it is drawn: a change of theme draws it again.
+    const darkMode = useAppSelector(darkModeSelector);
+    const dark = React.useRef(darkMode);
+    dark.current = darkMode;
     held.current =
         node.data.props.draggable === false ||
         !anchorIsWritable((node.data as { writable?: unknown }).writable);
@@ -179,8 +207,10 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                     display: "html",
                     layer: LAYER_OFFSETS.text,
                     highlight: false,
-                    cssStyle: css(props),
-                    highlightCssStyle: css(props),
+                    cssStyle: css(props, dark.current),
+                    strokeColor: textColor(props, dark.current),
+                    highlightStrokeColor: textColor(props, dark.current),
+                    highlightCssStyle: css(props, dark.current),
                 },
             );
             label.on("drag", () => {
@@ -200,7 +230,7 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                 label,
                 shown: content(props),
                 hasMath,
-                css: css(props),
+                css: css(props, dark.current),
             };
         },
         update: (made, props) => {
@@ -213,9 +243,11 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                     typesetBoardText(made.label);
                 }
             }
-            const style = css(props);
+            const style = css(props, dark.current);
             if (style !== made.css) {
                 made.label.setAttribute({
+                    strokeColor: textColor(props, dark.current),
+                    highlightStrokeColor: textColor(props, dark.current),
                     cssStyle: style,
                     highlightCssStyle: style,
                 } as JSG.TextAttributes);
