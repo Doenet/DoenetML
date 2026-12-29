@@ -1085,6 +1085,25 @@ repeats.md, diagnostics.md and 16 tag pages. Pushed by family.
 
 **Estimate:** L.
 
+## 25. Matrix input resizing, errors as boxes, and whitespace (#5249, #2825, #21, 18 markers)
+
+**Owner:** C3.
+
+Three groups in the answers and inputs lane, done in this order:
+
+1. **#5249 (5, tags/matrixInput.md).** Resizing a `<matrixInput>`: one bound to a vector or
+   a matrix, by a tuple as an `<updateValue>`'s `newValue`, by a matrix of another size typed
+   into a math input bound to it, and with its size controls (a row added holds
+   `defaultEntry`; the info that its size controls aren't drawn).
+2. **#2825 (6: principles/answers.md, inheritance.md, tags/mathInput.md, textInput.md).**
+   Every error shows as a box (DIAGNOSTICS-1.2): an attribute in error (an answer's `type`
+   that disagrees with its input, `styleNumber="0"`, a `minWidth` or size that can't be read).
+   It touches `document/error_boxes.rs`, where C2 is landing #4943; tell C2 first.
+3. **#21 (6, principles/values.md).** Whitespace: a text's runs of spaces are one space, one
+   kept at an end that has any, and an attribute taking one word ignores the spaces at its ends.
+
+**Estimate:** M.
+
 ## Not clustered yet
 
 About 200 markers are left, almost all with one marker per cause. The ones
