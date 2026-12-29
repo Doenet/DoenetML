@@ -1727,6 +1727,78 @@ describe("describeCurve", () => {
         }
     });
 
+    it("reads the heights of a function with no formula from its definition", () => {
+        // The line through (3, 4) and (4, 5), as the JavaScript core sends
+        // it.
+        const interpolated = {
+            functionType: "interpolated",
+            xs: [3, 4],
+            coeffs: [[4, 1, 0, 0]],
+            interpolationPoints: [
+                { type: "point", x: 3, y: 4, slope: 1 },
+                { type: "point", x: 4, y: 5, slope: 1 },
+            ],
+            domain: null,
+        };
+        const line = describeCurve({
+            ...jsProps,
+            fDefinitions: [interpolated],
+            parMax: 5,
+        });
+        expect(line.passesThrough(3)).toBe(4);
+        expect(line.passesThrough(3.5)).toBe(4.5);
+        expect(line.passesThrough(6)).toBe(null);
+        // A piecewise function: that line on (3, 4), 1 at 4 and past it.
+        const pieces = describeCurve({
+            ...jsProps,
+            fDefinitions: [
+                {
+                    functionType: "piecewise",
+                    fDefinitionsOfChildren: [
+                        interpolated,
+                        {
+                            functionType: "formula",
+                            formula: 1,
+                            variables: ["x"],
+                            numInputs: 1,
+                        },
+                    ],
+                    numericalDomainsOfChildren: [
+                        [
+                            [3, 4],
+                            [false, false],
+                        ],
+                        [
+                            [4, Infinity],
+                            [true, false],
+                        ],
+                    ],
+                    domain: null,
+                },
+            ],
+            parMax: 5,
+        });
+        expect(pieces.passesThrough(3.5)).toBe(4.5);
+        expect(pieces.passesThrough(4)).toBe(1);
+        expect(pieces.passesThrough(2)).toBe(null);
+        // One made of points at one x is no number anywhere.
+        expect(
+            describeCurve({
+                ...jsProps,
+                fDefinitions: [
+                    { ...interpolated, xs: null, interpolationPoints: null },
+                ],
+            }).passesThrough(1),
+        ).toBe(null);
+        // A definition of another kind can't be read.
+        expect(
+            describeCurve({
+                ...jsProps,
+                fDefinitions: [{ functionType: "bezier" }],
+            }).passesThrough(1),
+        ).toBe(undefined);
+    });
+
     it("gives an end at or past the graph's edge as null", () => {
         expect(
             describeCurve({ ...jsProps, parMin: -12, parMax: 12 }).extent,

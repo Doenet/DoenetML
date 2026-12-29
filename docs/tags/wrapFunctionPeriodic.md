@@ -54,13 +54,77 @@ expect:
         w: { kind: curve }
 ```
 
+### wrapFunctionPeriodic.domain: `domain` limits its values and its curve
+
+**Statement.** `domain` written on a wrapFunctionPeriodic limits it as it does any function
+(function.domain): outside it the function has no value, and its curve is drawn over it only.
+
+```yaml case
+principle: function.domain
+name: evaluated within its domain and outside it, and drawn over it
+doenetML: |
+    <graph><function name="f">x^3</function><wrapFunctionPeriodic name="w" upperValue="10" domain="[-2,2]">$f</wrapFunctionPeriodic></graph>
+    <p name="p">$$w(1) $$w(2) $$w(-2)|$$w(3) $$w(-3)</p>
+expect:
+    showsOf: [{ name: p, shows: "1 8 2|＿ ＿" }]
+    renders:
+        w: { extent: [-2, 2], passesThrough: [[1, 1], [3, null]] }
+expectedFailures:
+    js:
+        ref: "#5196"
+        reason: "domain limits the curve only"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5196"
+        reason: "domain is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders w: extent"
+            - "after the load: renders w: passesThrough"
+            - 'after the load: unexpected error cells-unsupported-attribute at "domain=\"[-2,2]\""'
+```
+
+## Bounds that can't work
+
+### wrapFunctionPeriodic.impossible: a lowerValue at or above upperValue can't work
+
+**Statement.** When the DoenetML shows `lowerValue` above `upperValue`, or equal to it, a default
+included, it is an error at load, at the wrapFunctionPeriodic, with an error box in its place, as
+for a wrapNumberPeriodic (wrapNumberPeriodic.impossible).
+
+```yaml case
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-1.2]
+name: a lowerValue above upperValue or equal to it, written or by default, is an error, with an error box in its place
+doenetML: |
+    <setup><function name="f">x^3</function></setup>
+    <p>a|<wrapFunctionPeriodic lowerValue="5" upperValue="1">$f</wrapFunctionPeriodic>|<wrapFunctionPeriodic lowerValue="3" upperValue="3">$f</wrapFunctionPeriodic>|<wrapFunctionPeriodic lowerValue="1">$f</wrapFunctionPeriodic></p>
+expect:
+    shows: "a|⟦⟧|⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: '<wrapFunctionPeriodic lowerValue="5" upperValue="1">$f</wrapFunctionPeriodic>' }
+        - { level: error, marks: '<wrapFunctionPeriodic lowerValue="3" upperValue="3">$f</wrapFunctionPeriodic>' }
+        - { level: error, marks: '<wrapFunctionPeriodic lowerValue="1">$f</wrapFunctionPeriodic>' }
+expectedFailures:
+    js:
+        ref: "#5195"
+        reason: "no error; a blank is shown"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"5\" upperValue=\"1\">$f</wrapFunctionPeriodic>"'
+            - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"3\" upperValue=\"3\">$f</wrapFunctionPeriodic>"'
+            - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"1\">$f</wrapFunctionPeriodic>"'
+    cells:
+        ref: "#5195"
+        reason: "no error; a blank is shown"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"5\" upperValue=\"1\">$f</wrapFunctionPeriodic>"'
+            - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"3\" upperValue=\"3\">$f</wrapFunctionPeriodic>"'
+            - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"1\">$f</wrapFunctionPeriodic>"'
+```
+
 ## Open items
 
-- **A `lowerValue` at or above `upperValue`**: not stated, where a wrapNumberPeriodic's bounds that
-  can't work are an error (wrapNumberPeriodic.impossible).
 - **`$w.formula`, and a wrapFunctionPeriodic written outside a graph**: not stated.
-- **The points a wrapFunctionPeriodic is drawn through**: not checked. The JavaScript core sends its
-  curve with no heights a case can read.
-- **`domain`**: not stated. On the JavaScript core it limits the curve drawn but not an
-  evaluation (`$$w(3)` with `domain="[-2,2]"` is a number); the cells core refuses it, with an error.
-- **`numInputs`**: not stated; a function of several inputs is not stated by the function spec yet.
+- **`numInputs` written on a wrapFunctionPeriodic**: not stated.

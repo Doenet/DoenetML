@@ -35,6 +35,7 @@ import {
 } from "./correctness";
 import { describeShortDescription } from "./descriptions";
 import { showsMatch } from "./shows";
+import { createFunctionFromDefinition } from "@doenet/utils";
 import type {
     HeadlessFlatDast,
     HeadlessFlatDastContent,
@@ -927,26 +928,51 @@ function drawnNowhere(
     return false;
 }
 
+/** The kinds of function with no formula of their own that the JavaScript
+ * core sends the definition of: one interpolated through points, a
+ * `<piecewiseFunction>`, and one made from another (a `<clampFunction>`, a
+ * `<wrapFunctionPeriodic>`). */
+const COMPUTED_FUNCTIONS = new Set([
+    "interpolated",
+    "piecewise",
+    "functionOperator",
+]);
+
 /** The heights of a function's curve as the JavaScript core sends it
- * (`curveType` `function`, one formula in `fDefinitions`): its formula
- * evaluated at `x`, over `parMin` to `parMax`, its domain. `undefined` for a
- * curve drawn any other way. */
-function heightsFromFormula(props: Record<string, any>): CurveHeights {
+ * (`curveType` `function`, one entry in `fDefinitions`), over `parMin` to
+ * `parMax`, its domain: its formula evaluated at `x`, or, where it has none
+ * (`COMPUTED_FUNCTIONS`), the function its renderer makes from the
+ * definition (`createFunctionFromDefinition`). `undefined` for a curve drawn
+ * any other way. */
+function heightsFromDefinition(props: Record<string, any>): CurveHeights {
     const definition = Array.isArray(props.fDefinitions)
         ? props.fDefinitions[0]
         : undefined;
     if (
         props.curveType !== "function" ||
         props.fDefinitions?.length !== 1 ||
-        definition?.functionType !== "formula" ||
+        !(
+            definition?.functionType === "formula" ||
+            COMPUTED_FUNCTIONS.has(definition?.functionType)
+        ) ||
         props.flipFunction === true
     ) {
         return () => undefined;
     }
-    const variable = definition.variables?.[0] ?? "x";
-    let expression: any;
+    let heightAt: (x: number) => unknown;
     try {
-        expression = me.fromAst(definition.formula);
+        if (definition.functionType === "formula") {
+            const variable = definition.variables?.[0] ?? "x";
+            const expression = me.fromAst(definition.formula);
+            heightAt = (x) =>
+                expression
+                    .substitute({ [variable]: me.fromAst(x) })
+                    .evaluate_to_constant();
+        } else {
+            heightAt = createFunctionFromDefinition(definition) as (
+                x: number,
+            ) => unknown;
+        }
     } catch {
         return () => undefined;
     }
@@ -956,9 +982,7 @@ function heightsFromFormula(props: Record<string, any>): CurveHeights {
         if (x < min || x > max) return null;
         let y: unknown;
         try {
-            y = expression
-                .substitute({ [variable]: me.fromAst(x) })
-                .evaluate_to_constant();
+            y = heightAt(x);
         } catch {
             return null;
         }
@@ -991,7 +1015,7 @@ function heightsFromSamples(samples: (number | null)[][]): CurveHeights {
 }
 
 /** What a curve's element draws: a function's curve, as each core sends
- * it. The JavaScript core sends a `curve` with the function's formula
+ * it. The JavaScript core sends a `curve` with the function's definition
  * (`fDefinitions`) and the `x` range it is drawn over (`parMin`,
  * `parMax`, past the graph's bounds `graphXmin`, `graphXmax` where it has
  * no domain); the cells core sends a `polyline` of 200 points along it
@@ -1039,7 +1063,7 @@ export function describeCurve(
                 : drawnNowhere(props.parMin, props.parMax, xMin, xMax)
                   ? null
                   : [left, right];
-        passesThrough = heightsFromFormula(props);
+        passesThrough = heightsFromDefinition(props);
     }
     return {
         kind: "curve",
