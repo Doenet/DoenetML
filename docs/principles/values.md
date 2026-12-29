@@ -4170,6 +4170,19 @@ expectedFailures:
 
 ---
 
+```yaml case
+name: convertBoolean counts a membership, by its words or its symbol, as 1 or 0
+doenetML: <setup><boolean name="b">true</boolean><number name="k">3</number></setup><p><number convertBoolean>$b elementof {1,2}</number>|<number convertBoolean>$b notelementof {1,2}</number>|<number convertBoolean>($k elementof {1,2}) + 1</number>|<number convertBoolean>($k ∉ {1,2}) + 1</number>|<number convertBoolean>$k ∈ {2,3}</number></p>
+expect: { shows: "1|0|1|2|1" }
+```
+
+```yaml case
+name: a number holding a boolean is a blank, in a paragraph, a text and a math that read it, and in its text
+principle: [VALUES-1.2, VALUES-2.3]
+doenetML: <setup><number name="n"><boolean>true</boolean></number></setup><p>$n|$n.text|<text>$n</text>|<math>$n</math></p>
+expect: { shows: ＿|＿|＿|＿, diagnostics: [{ level: warning, marks: <boolean>true</boolean> }] }
+```
+
 ## What a value tag reads from what is written
 
 ### VALUES-1.6: the operator words and tests in a `<boolean>` are keywords, in any case

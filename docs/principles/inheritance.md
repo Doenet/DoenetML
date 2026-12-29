@@ -1772,6 +1772,29 @@ steps:
       expect: { shows: "[] [] [b]" }
 ```
 
+```yaml case
+name: a reader's change to disabled is the input's own, beats its container's either way, and reaches the extends that don't write their own
+principle: [INHERITANCE-1.5, ATTRIBUTES-2.4]
+doenetML: |
+    <section name="s"><title>T</title><textInput name="t1" prefill="a"/><textInput name="t2" prefill="b" disabled/><textInput name="t3" prefill="c" disabled="false"/></section>
+    <textInput name="e1" extend="$t1"/><textInput name="e2" extend="$t2"/><textInput name="f1" extend="$t1" disabled="false"/>
+    <booleanInput name="bs" bindValueTo="$s.disabled"/><booleanInput name="b1" bindValueTo="$t1.disabled"/><booleanInput name="b2" bindValueTo="$t2.disabled"/><booleanInput name="b3" bindValueTo="$t3.disabled"/>
+    <p name="p">$s.disabled|$t1.disabled $t2.disabled $t3.disabled|$t1 $t2 $t3</p>
+expect: { showsOf: [{ name: p, shows: "false|false true false|a b c" }] }
+steps:
+    - { do: typeText, name: t1, value: d, expect: { showsOf: [{ name: p, shows: "false|false true false|d b c" }] } }
+    - { do: setBoolean, name: bs, value: true, expect: { showsOf: [{ name: p, shows: "true|true true false|d b c" }] } }
+    - { do: typeText, name: t1, value: x, expect: { showsOf: [{ name: p, shows: "true|true true false|d b c" }] } }
+    - { do: typeText, name: t3, value: f, expect: { showsOf: [{ name: p, shows: "true|true true false|d b f" }] } }
+    - { do: setBoolean, name: b1, value: false, expect: { showsOf: [{ name: p, shows: "true|false true false|d b f" }] } }
+    - { do: setBoolean, name: b2, value: false, expect: { showsOf: [{ name: p, shows: "true|false false false|d b f" }] } }
+    - { do: setBoolean, name: b3, value: true, expect: { showsOf: [{ name: p, shows: "true|false false true|d b f" }] } }
+    - { do: setBoolean, name: bs, value: false, expect: { showsOf: [{ name: p, shows: "false|false false true|d b f" }] } }
+    - { do: typeText, name: e2, value: g, expect: { showsOf: [{ name: p, shows: "false|false false true|d g f" }] } }
+    - { do: setBoolean, name: b2, value: true, expect: { showsOf: [{ name: p, shows: "false|false true true|d g f" }] } }
+    - { do: typeText, name: e2, value: h, expect: { showsOf: [{ name: p, shows: "false|false true true|d g f" }] } }
+```
+
 ### INHERITANCE-1.12: `hide`: the component isn't drawn, and nothing else about it changes
 
 **Rule.** A hidden component isn't drawn, and neither is anything inside it (INHERITANCE-1.5).
@@ -2001,6 +2024,33 @@ doenetML: |
     <p>$c.numVertices $r.width</p>
 expect:
     shows: "[graph: point] 3 3"
+```
+
+```yaml case
+name: a button that changes an input's hidden hides it and shows it again, the entry kept, through a reload
+principle: [INTERACTION-1.2, SAVING-2.1]
+doenetML: |
+    <p name="p"><textInput name="ti" prefill="a"/></p>
+    <updateValue name="h" type="boolean" target="$ti.hidden" newValue="true"><label>hide</label></updateValue><updateValue name="s" type="boolean" target="$ti.hidden" newValue="false"><label>show</label></updateValue>
+    <p name="r">$ti.hidden|$ti</p>
+expect: { showsOf: [{ name: p, shows: "[a]" }, { name: r, shows: false|a }] }
+steps:
+    - { do: typeText, name: ti, value: b, expect: { showsOf: [{ name: r, shows: false|b }] } }
+    - { do: click, name: h, expect: { showsOf: [{ name: p, shows: "" }, { name: r, shows: true|b }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "" }, { name: r, shows: true|b }] } }
+    - { do: click, name: s, expect: { showsOf: [{ name: p, shows: "[b]" }, { name: r, shows: false|b }] } }
+    - { do: typeText, name: ti, value: c, expect: { showsOf: [{ name: p, shows: "[c]" }, { name: r, shows: false|c }] } }
+expectedFailures:
+    cells:
+        ref: "#4771"
+        reason: "the button \"can never act\", an error"
+        fails:
+            - 'unexpected error cells-action-never-acts at "<updateValue name=\"h\" type=\"boolean\" target=\"$ti.hidden\" newValue=\"true\"><label>hide</label></updateValue>"'
+            - 'unexpected error cells-action-never-acts at "<updateValue name=\"s\" type=\"boolean\" target=\"$ti.hidden\" newValue=\"false\"><label>show</label></updateValue>"'
+            - 'after step 2 (click): p shows'
+            - 'after step 2 (click): r shows'
+            - 'after step 3 (reload): p shows'
+            - 'after step 3 (reload): r shows'
 ```
 
 ## How they are inherited

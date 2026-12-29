@@ -7970,6 +7970,82 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "⟦⟧|1, 3|⟦⟧" }], diagnostics: *d } }
 ```
 
+```yaml case
+name: a name inside a group of several made by extend in an option is reached by both names, with a property after it too
+principle: [NAMES-1.4, DIAGNOSTICS-2.3]
+variants: [1, 2]
+doenetML: |
+    <setup><group name="g"><math name="P">1</math><math>2</math></group><group name="k"><point name="P">(1,2)</point><point>(3,4)</point></group></setup>
+    <setup><select name="s"><option><group name="h" extend="$g"/></option><option><group name="h"><math name="P">1</math><math>4</math></group></option></select><select name="t"><option><group name="h" extend="$k"/></option><option><group name="h"><point name="P">(1,6)</point></group></option></select></setup>
+    <p name="p">$s.h.P $t.h.P.x</p>
+expect: { showsOf: [{ name: p, shows: 1 1 }] }
+```
+
+```yaml case
+name: an index after a choice, a branch of which holds nothing, is a blank while that one is shown, with an info
+principle: [DIAGNOSTICS-2.2, VALUES-1.7]
+doenetML: <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><group/></else></conditionalContent></setup><p name="p">[$cc[1]]</p>
+expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: [{ level: info, marks: "$cc[1]" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[1]" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "the info goes once the index names an entry"
+        fails:
+            - 'no info at "$cc[1]"'
+    cells:
+        ref: "#5514"
+        reason: "an error, which counts the empty branch as holding several"
+        fails:
+            - 'after the load: p shows'
+            - 'no info at "$cc[1]"'
+            - 'unexpected error doenet-e0095 at "$cc[1]"'
+            - 'after step 1 (setBoolean): p shows'
+```
+
+```yaml case
+name: an index after a select, an option of which holds nothing, has the same info in every variant, through a nested select too, and is an error where every option holds nothing
+principle: [DIAGNOSTICS-1.1, DIAGNOSTICS-2.2, DIAGNOSTICS-2.7]
+doenetML: &one <select name="s"><option><group/></option><option><math>(1,2)</math></option></select><p name="p">[$s[1]]</p>
+expect: { diagnostics: &info [{ level: info, marks: "$s[1]" }] }
+steps:
+    - { do: load, variant: 2, expect: { diagnostics: *info } }
+    - { do: load, doenetML: &two '<select name="s"><option><select><option/><option><math>(1,2)</math></option></select></option><option><math>(1,2)</math></option></select><p name="p">[$s[1]]</p>', expect: { diagnostics: *info } }
+    - { do: load, variant: 2, doenetML: *two, expect: { diagnostics: *info } }
+    - { do: load, variant: 3, doenetML: *two, expect: { diagnostics: *info } }
+    - { do: load, doenetML: &three '<select name="s"><option><group/></option><option><select><option/><option><group/></option></select></option></select><p name="p">[$s[1]]</p>', expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: &err [{ level: error, marks: "$s[1]" }] } }
+    - { do: load, variant: 2, doenetML: *three, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: *err } }
+expectedFailures:
+    js:
+        ref: "#3949, #2674"
+        reason: "the info only in a variant that picks the empty option, and a warning where every option is empty"
+        fails:
+            - 'after the load: no info at "$s[1]"'
+            - 'after step 2 (load): no info at "$s[1]"'
+            - 'after step 3 (load): no info at "$s[1]"'
+            - 'after step 5 (load): p shows'
+            - 'after step 5 (load): no error at "$s[1]"'
+            - 'after step 5 (load): unexpected warning doenet-w0188 at "$s[1]"'
+            - 'after step 6 (load): p shows'
+            - 'after step 6 (load): no error at "$s[1]"'
+            - 'after step 6 (load): unexpected warning doenet-w0188 at "$s[1]"'
+    cells:
+        ref: "#5514"
+        reason: "an error, which counts the empty option as holding several"
+        fails:
+            - 'after the load: no info at "$s[1]"'
+            - 'after the load: unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 1 (load): no info at "$s[1]"'
+            - 'after step 1 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 2 (load): no info at "$s[1]"'
+            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 3 (load): no info at "$s[1]"'
+            - 'after step 3 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 4 (load): no info at "$s[1]"'
+            - 'after step 4 (load): unexpected error doenet-e0095 at "$s[1]"'
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with

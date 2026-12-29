@@ -3369,6 +3369,25 @@ steps:
     - { do: reload, expect: { renders: { h.P: { coords: [5, 6] } } } }
 ```
 
+```yaml case
+name: children written inside an extend of a group, in an option or a repeat's template, come after the group's, by reference too
+principle: NAMES-1.7
+doenetML: |
+    <setup><group name="g"><math>1</math></group></setup>
+    <p name="p"><select name="s"><option><group extend="$g"><math>5</math></group></option></select>|$s</p>
+    <p name="q"><select name="t"><option><group><group extend="$g"><number>5</number></group></group></option></select></p>
+    <p name="r"><repeat name="u" for="1"><group extend="$g"><math>5</math></group></repeat></p><p name="v">$u</p>
+expect: { showsOf: [{ name: p, shows: "1 5|1 5" }, { name: q, shows: 1 5 }, { name: r, shows: 1 5 }, { name: v, shows: 1 5 }] }
+expectedFailures:
+    cells:
+        ref: "#5513"
+        reason: "a reference to the select is refused, and one to the repeat has the child twice"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: v shows'
+            - 'unexpected error cells-uncopyable-type at "$s"'
+```
+
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
 
 **Rule.** A component uses only one `<label>`, `<title>` or `<shortDescription>` (a `<table>`'s
