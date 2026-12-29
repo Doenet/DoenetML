@@ -790,7 +790,17 @@ An `expect` has any of:
     - `movable`: whether a reader can drag it: not when `draggable="false"`, `fixLocation` or
       `fixed` holds it.
 
-  Every other kind (a `pegboard`, a `slopeField`) has no description yet:
+  - A `<pegboard>`'s, `kind: pegboard`: `dx`, `dy`, `xOffset` and `yOffset`, its lattice, the points
+    a whole number of `dx` and `dy` from its offsets (`null` for one that isn't a number).
+  - A `<slopeField>`'s and a `<vectorField>`'s, `kind: slopeField` and `vectorField`: its lattice, as a
+    pegboard's; `markLength`, in pixels, and `maxMarks`; a vector field's `normalize`; and `marks`,
+    checked at the points a case names, each `[x, y, mark]`: a slope field's slope there, a vector
+    field's vector `[u, v]`, or `null` where it draws none (its function has no value there, its
+    vector no length, or `markLength` is 0 or not a number), compared to within 1e-9 (1e-9 of its
+    size, for a number larger than 1). A point that isn't on the lattice fails the check. Which marks are in view, and which are
+    left out past `maxMarks`, aren't described.
+
+  Every other kind (a `cobwebPolyline`) has no description yet:
   `renders` can check only its `kind`.
 
   Outside a graph, `renders` describes how a submission's correctness is shown, how an input is

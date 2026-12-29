@@ -111,7 +111,28 @@ DIAGNOSTICS-2.5), as a polygon's vertex (polygon.vertex-not-a-point). One writte
 another math that isn't a point (`endpoints="A B"`) keeps its math as the endpoint, isn't drawn,
 and has no diagnostic. An endpoint with a coordinate that isn't a number (`(a,2)`) keeps it, and
 what the segment's properties work out from it keep it too (`length`, `midpoint`); its `slope` is
-blank (lineSegment.properties).
+blank (lineSegment.properties). An endpoint written with a blank coordinate (`(,5)`) is blank there,
+with a warning at `endpoints` (DIAGNOSTICS-2.1), and the segment isn't drawn.
+
+```yaml case
+name: an endpoint written with a blank coordinate is blank there, with a warning at endpoints
+principle: DIAGNOSTICS-2.1
+doenetML: <graph><lineSegment name="s" endpoints="(1,2) (,5)"/></graph>
+expect:
+    renders: { s: { endpoints: [[1, 2], [null, 5]] } }
+    diagnostics: [{ level: warning, marks: 'endpoints="(1,2) (,5)"' }]
+expectedFailures:
+    js:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "endpoints=\"(1,2) (,5)\""'
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "endpoints=\"(1,2) (,5)\""'
+```
 
 ```yaml case
 name: an endpoint written as a number is an error at endpoints, and the endpoint is blank

@@ -2519,7 +2519,8 @@ DIAGNOSTICS-2.2 says when it is an info.
 
 **Status.** Known violations: #3210 (a point whose content is a blank list entry, beside `x`, is
 one-dimensional in the JavaScript core), #4569 (the JavaScript core: a vector's attributes are lost
-beside an invalid tag in its content), #5234 (both cores: a warning, or nothing, where the
+beside an invalid tag in its content), #4071 (both cores: no warning at a point's `xs` that `coords`
+overrides), #5234 (both cores: a warning, or nothing, where the
 diagnostic is an error at the attribute).
 
 **Cases.**
@@ -2691,10 +2692,22 @@ expect:
         - { level: warning, marks: '<point name="g" x="1"><math>5</math></point>' }
         - { level: warning, marks: '<point name="h" x="1" y="2">⟨5,6⟩</point>' }
         - { level: warning, marks: '<point name="i" coords="(1,2)" xs="3 4">(5,6)</point>' }
+        - { level: warning, marks: 'xs="3 4"' }
         - { level: warning, marks: '<vector name="k" xs="3 4">(5,6)</vector>' }
         - { level: warning, marks: '<vector name="l" x="3" y="4">(5,6)</vector>' }
         - { level: warning, marks: '<vector name="n" x="1" y="2">⟨5,6⟩</vector>' }
         - { level: warning, marks: '<vector name="o" displacement="(1,2)" xs="3 4">(5,6)</vector>' }
+expectedFailures:
+    js:
+        ref: "#4071"
+        reason: "no warning at the xs a point's coords overrides"
+        fails:
+            - 'after the load: no warning at "xs=\"3 4\""'
+    cells:
+        ref: "#4071"
+        reason: "no warning at the xs a point's coords overrides"
+        fails:
+            - 'after the load: no warning at "xs=\"3 4\""'
 ```
 
 ```yaml case

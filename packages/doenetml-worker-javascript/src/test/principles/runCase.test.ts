@@ -2805,6 +2805,42 @@ describe("the cells core's save and reload of an edit not entered", () => {
     });
 });
 
+describe("the save and reload round trip, on elements a reload numbers anew", () => {
+    const element = (name: string, props: object, children: unknown[]) => ({
+        type: "element",
+        name,
+        attributes: {},
+        children,
+        data: { props },
+    });
+    /** A section titled `text`, its title's element with the id `id`, which
+     * no core sends among the section's children. */
+    const section = (id: number, text: string, title: number | null = id) => ({
+        children: [{ id: 0 }],
+        elements: {
+            0: element("division", { title }, ["x"]),
+            [id]: element("title", {}, [text]),
+        },
+    });
+    const trip = (before: unknown, after: unknown) =>
+        roundTrip(
+            {
+                getFlatDast: async () => after,
+                serializeState: async () => ({}),
+            } as any,
+            before as any,
+            {},
+            "at",
+        );
+    it("compares a title by what it holds, not by its id", async () => {
+        expect(await trip(section(5, "A"), section(7, "A"))).toEqual([]);
+        expect(await trip(section(5, "A"), section(5, "B"))).toHaveLength(1);
+        expect(await trip(section(5, "A"), section(5, "A", null))).toHaveLength(
+            1,
+        );
+    });
+});
+
 for (const core of ["js", "cells"] as CoreName[]) {
     describe(`an open or a close step a reader can't make, on the ${core} core`, () => {
         it("fails on a division that isn't collapsible", async () => {

@@ -736,7 +736,8 @@ output for each of its entries, and `$f.numOutputs` counts them, whatever its nu
 value at an input is the tuple or the vector of the entries' values (function.evaluate). Writing
 `numOutputs` with that count changes nothing. Written as any other, it is an error at the attribute,
 read as not written (DIAGNOSTICS-2.8); from a value a reader can change, it is an info at load, and
-read as not written while it is another (DIAGNOSTICS-2.9).
+read as not written while it is another (DIAGNOSTICS-2.9). So it is beside a formula a reader types,
+whose number of outputs is theirs to change: `numOutputs="2"` has an info at load.
 
 ```yaml case
 name: two and three outputs, of one input and of two
@@ -785,6 +786,34 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numOutputs=\"$n\""'
+```
+
+```yaml case
+name: numOutputs beside a formula a reader types is an info at load, and read as not written while the formula has another count
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="mi" prefill="(x,2x)"/><setup><function name="f" numOutputs="2">$mi</function></setup>
+    <p name="p">$$f(3) | $f.numOutputs</p>
+expect: { showsOf: [{ name: p, shows: "(3,6) | 2" }], diagnostics: [{ level: info, marks: 'numOutputs="2"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "x", expect: { showsOf: [{ name: p, shows: "3 | 1" }] } }
+    - { do: typeMath, name: mi, value: "(x,1,2)", expect: { showsOf: [{ name: p, shows: "(3,1,2) | 3" }] } }
+    - { do: typeMath, name: mi, value: "(x,3)", expect: { showsOf: [{ name: p, shows: "(3,3) | 2" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #5422"
+        reason: "no info at load where a reader could cause it, and the count is taken as it is"
+        fails:
+            - 'no info at "numOutputs=\"2\""'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+    cells:
+        ref: "#5180, #5422"
+        reason: "no info at load where a reader could cause it, and numOutputs gives the count written"
+        fails:
+            - 'no info at "numOutputs=\"2\""'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1961,8 +1990,20 @@ expect:
     showsOf:
         - { name: p, shows: "2 6 6|2 7 22|3 2 -1|3 -2 -17" }
         - { name: q, shows: "3 1|3 5|3" }
+    diagnostics: [{ level: info, marks: 'xScale="$s"' }]
 steps:
     - { do: typeMath, name: s, value: "6", expect: { showsOf: [{ name: p, shows: "2 3 3|2 7 22|3 2 -1|3 -2 -17" }, { name: q, shows: "6 1|3 5|6" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "xScale=\"$s\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "xScale=\"$s\""'
 ```
 
 ```yaml case

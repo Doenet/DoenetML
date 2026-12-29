@@ -51,6 +51,21 @@ expect: { shows: "|||" }
 ```
 
 ```yaml case
+principle: CHOICES-2.5
+name: a numToSelect of 0 or below with no options picks nothing, with no diagnostic
+doenetML: <p>|<select numToSelect="0"/>|<select numToSelect="-1"></select>|</p>
+expect: { shows: "|||" }
+expectedFailures:
+    cells:
+        ref: "#5475"
+        reason: "an error at each"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<select numToSelect=\"0\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<select numToSelect=\"-1\"></select>"'
+```
+
+```yaml case
 name: one pick is one of the options, its names reached through the select
 variants: [1, 2, 3]
 doenetML: |
