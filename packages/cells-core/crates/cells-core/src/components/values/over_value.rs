@@ -198,7 +198,17 @@ fn plan_over(
     // A copy of a list with components written in it holds its clones of
     // them (#4438), so it is a list of its pieces.
     let extend = extend.filter(|_| children.is_empty());
-    if let Some(p) = ctx.held_copy() {
+    // A copy of a list of its own text is that text written again
+    // (COPIES-1.1), however it was written to since: its pieces, below.
+    let written = match ctx.held_copy() {
+        Some(p) if children.is_empty() => ctx.written_list_text(p),
+        _ => None,
+    };
+    let (extend, children) = match &written {
+        Some(pieces) => (None, &pieces[..]),
+        None => (extend, children),
+    };
+    if let Some(p) = ctx.held_copy().filter(|_| written.is_none()) {
         let list = match whole_list(ctx, wiring, p) {
             Some(list) => list,
             None => Source::sym_expr(

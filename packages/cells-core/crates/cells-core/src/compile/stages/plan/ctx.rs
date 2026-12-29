@@ -7820,6 +7820,42 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.held_copy(self.t, self.e)
     }
 
+    /// The text pieces written in list `p` names, when what it writes is
+    /// text alone: a `copy` of it is that DoenetML written again
+    /// (COPIES-1.1), whatever a write has made of it since, also where the
+    /// copy is made after the load (in what an `addChildren` adds). None
+    /// for any other list.
+    pub(crate) fn written_list_text(&mut self, p: RefId) -> Option<Vec<ListPiece>> {
+        // A copy with state holds what it holds when made (COPIES-1.2).
+        if self.elem().copy != crate::dast::CopyKind::Copy {
+            return None;
+        }
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        let row = self.p.rd.own_row(rt, re);
+        let d = self.p.rd.dast;
+        if row.extend.is_some()
+            || row.node == NodeId::NONE
+            || d.kind(row.node) != NodeKind::Element
+            || d.attrs(row.node)
+                .any(|a| crate::dast::is_extend_attr(d.attr_name(a)))
+        {
+            return None;
+        }
+        let nodes = d.children(row.node).to_vec();
+        if !nodes.iter().all(|&n| d.kind(n) == NodeKind::Text) {
+            return None;
+        }
+        let pieces = self.list_pieces(&nodes).ok()?;
+        pieces
+            .iter()
+            .all(|x| matches!(x, ListPiece::Text(_)))
+            .then_some(pieces)
+    }
+
     /// A prop of the element whose prop the element extends
     /// (`<vector extend="$v.displacement"/>` reads `$v`'s `name`): a
     /// setting the value it extends drops (#3428). None when it extends
