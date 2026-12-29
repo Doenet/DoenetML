@@ -447,6 +447,38 @@ impl<'c> Builder<'c> {
                 self.set_source(s, BuiltSource::Alias(from));
             }
         }
+        // A vector of a list of vectors that names one: from that vector's
+        // tail, which a drag of its tail moves, and as draggable as it is
+        // (#4856, #4920). Its head follows from its displacement, the
+        // vector's.
+        let list_ty = self.components.component_type[comp.index()];
+        if list_ty.prop_index("rowTails").is_some()
+            && let (Some(tx), Some(tyy), &[x, y]) = (
+                ty.prop_index("tailX"),
+                ty.prop_index("tailY"),
+                &ty.entry_ports()[..],
+            )
+        {
+            for (tail, offset) in [(tx, x), (tyy, y)] {
+                let (start, offset) = (self.slot(of, tail), self.slot(row, offset));
+                let by = crate::program::PairBy::Offset;
+                let pair = OpSpec::Vec(crate::program::VecOp::Pair { by, dim: 1 });
+                let source = self.op_source(pair, &[start, offset]);
+                let s = self.slot(row, tail);
+                self.set_source(s, source);
+            }
+            let holds = [0, 1].map(|f| ty.hold_prop(f)).into_iter().flatten();
+            for pi in ["draggable", "headDraggable", "tailDraggable"]
+                .into_iter()
+                .filter_map(|d| ty.prop_index(d))
+                .chain(holds)
+            {
+                if let Some(from) = self.slot_or_const(of, pi) {
+                    let s = self.slot(row, pi);
+                    self.set_source(s, BuiltSource::Alias(from));
+                }
+            }
+        }
     }
 
     /// Whether port `pi` of `c` is planned as a constant.
@@ -561,6 +593,52 @@ impl<'c> Builder<'c> {
                 self.set_source(sx, source);
                 let sy = self.slot(m, y);
                 self.set_source(sy, BuiltSource::VecOut(sx, 1));
+            }
+            // A vector of a list of vectors: its tail the `k`-th of the
+            // list's `rowTails`, the origin until a drag moves it, and its
+            // tail and head the pair its tail and its displacement make, so a
+            // drag of its head writes the entry and one of its tail moves it
+            // alone (#4856). Where no graph draws them, the origin.
+            if let (Some(tails), Some(tx), Some(ty), Some(hx), Some(hy), &[x, y]) = (
+                list_ty.prop_index("rowTails"),
+                row.prop_index("tailX"),
+                row.prop_index("tailY"),
+                row.prop_index("headX"),
+                row.prop_index("headY"),
+                &ports[..],
+            ) && !self.planned_const(comp, tails)
+            {
+                let (tails, k) = (self.slot(comp, tails), self.const_slot(k as f64));
+                let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[tails, k]);
+                let ax = self.anon_slot(source, scope);
+                let ay = self.anon_slot(BuiltSource::VecOut(ax, 1), scope);
+                for (start, offset, tail, head) in [(ax, x, tx, hx), (ay, y, ty, hy)] {
+                    let offset = self.slot(m, offset);
+                    let by = crate::program::PairBy::Offset;
+                    let pair = OpSpec::Vec(crate::program::VecOp::Pair { by, dim: 1 });
+                    let source = self.op_source(pair, &[start, offset]);
+                    let tail = self.slot(m, tail);
+                    self.set_source(tail, source);
+                    let head = self.slot(m, head);
+                    self.set_source(head, BuiltSource::VecOut(tail, 1));
+                }
+                for d in ["draggable", "headDraggable", "tailDraggable"] {
+                    if let Some(pi) = row.prop_index(d) {
+                        let s = self.slot(m, pi);
+                        self.set_source(s, BuiltSource::Const(1.0));
+                    }
+                }
+                // Held as the list is (#5308).
+                for f in 0..2 {
+                    if let (Some(pi), Some(of)) = (row.hold_prop(f), list_ty.hold_prop(f)) {
+                        let s = self.slot(m, pi);
+                        let source = match self.slot_or_const(comp, of) {
+                            Some(from) => BuiltSource::Alias(from),
+                            None => BuiltSource::Const(0.0),
+                        };
+                        self.set_source(s, source);
+                    }
+                }
             }
             // Not state: a made row has no essential key; what else its
             // type has, it has not.

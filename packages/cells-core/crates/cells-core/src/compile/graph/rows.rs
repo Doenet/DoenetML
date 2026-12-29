@@ -131,6 +131,35 @@ impl<'c> Stamp<'c> {
                 let (s, from) = (self.slot(row, pi), self.slot(of, pi));
                 self.set(s, Def::Alias(from));
             }
+            // A vector of a list of vectors that names one: from its tail,
+            // as draggable as it is, as the build makes it (#4856, #4920).
+            if self
+                .component_type(Comp::Elem(t, e))
+                .prop_index("rowTails")
+                .is_some()
+                && let (Some(tx), Some(tyy), &[x, y]) = (
+                    ty.prop_index("tailX"),
+                    ty.prop_index("tailY"),
+                    &ty.entry_ports()[..],
+                )
+            {
+                for (tail, offset) in [(tx, x), (tyy, y)] {
+                    let (start, offset) = (self.slot(of, tail), self.slot(row, offset));
+                    let by = crate::program::PairBy::Offset;
+                    let pair = OpSpec::Vec(crate::program::VecOp::Pair { by, dim: 1 });
+                    let s = self.slot(row, tail);
+                    self.set(s, Def::op(GraphOp::Spec(pair), vec![start, offset]));
+                }
+                let holds = [0, 1].map(|f| ty.hold_prop(f)).into_iter().flatten();
+                for pi in ["draggable", "headDraggable", "tailDraggable"]
+                    .into_iter()
+                    .filter_map(|d| ty.prop_index(d))
+                    .chain(holds)
+                {
+                    let (s, from) = (self.slot(row, pi), self.slot(of, pi));
+                    self.set(s, Def::Alias(from));
+                }
+            }
         }
     }
 
@@ -436,7 +465,7 @@ impl<'c> Stamp<'c> {
             // Where a sort keeps where its rows were dragged, as the build
             // has it (#4378): the anchor reads the list's anchors and the
             // operand the row shows.
-            let mut anchored = [usize::MAX; 2];
+            let mut done: Vec<usize> = Vec::new();
             let list_ty = self.component_type(c);
             if let (Some(list), Some(x), Some(y)) = (
                 list_ty.prop_index("rowAnchors"),
@@ -466,10 +495,64 @@ impl<'c> Stamp<'c> {
                 self.set(sx, op);
                 let sy = self.slot(Comp::Made(m), y);
                 self.set(sy, Def::VecOut(sx, 1));
-                anchored = [x, y];
+                done.extend([x, y]);
+            }
+            // A vector of a list of vectors: its tail the `k`-th of the
+            // list's `rowTails`, and its tail and head the pair its tail and
+            // its displacement make, as the build makes them (#4856).
+            let tails_const = |b: &Self, pi: usize| {
+                matches!(
+                    c,
+                    Comp::Elem(pt, pe) if matches!(
+                        b.c.plans.templates[pt.index()].plan(pe).props.get(pi),
+                        Some(Source::Leaf(Leaf::Const(_)))
+                    )
+                )
+            };
+            if let (Some(tails), Some(tx), Some(ty), Some(hx), Some(hy), &[x, y]) = (
+                list_ty.prop_index("rowTails"),
+                row.prop_index("tailX"),
+                row.prop_index("tailY"),
+                row.prop_index("headX"),
+                row.prop_index("headY"),
+                &ports[..],
+            ) && !tails_const(self, tails)
+            {
+                let (tails, k) = (self.slot(c, tails), self.constant(k as f64));
+                let ax = self.op(t, OpSpec::Sym(SymKind::RowAnchor), vec![tails, k]);
+                let ay = self.value(t, Def::VecOut(ax, 1));
+                for (start, offset, tail, head) in [(ax, x, tx, hx), (ay, y, ty, hy)] {
+                    let offset = self.slot(Comp::Made(m), offset);
+                    let by = crate::program::PairBy::Offset;
+                    let pair = OpSpec::Vec(crate::program::VecOp::Pair { by, dim: 1 });
+                    let ts = self.slot(Comp::Made(m), tail);
+                    self.set(ts, Def::op(GraphOp::Spec(pair), vec![start, offset]));
+                    let hs = self.slot(Comp::Made(m), head);
+                    self.set(hs, Def::VecOut(ts, 1));
+                    done.extend([tail, head]);
+                }
+                for d in ["draggable", "headDraggable", "tailDraggable"] {
+                    if let Some(pi) = row.prop_index(d) {
+                        let s = self.slot(Comp::Made(m), pi);
+                        self.set(s, Def::Const(Known::of(1.0)));
+                        done.push(pi);
+                    }
+                }
+                // Held as the list is (#5308).
+                for f in 0..2 {
+                    if let (Some(pi), Some(of)) = (row.hold_prop(f), list_ty.hold_prop(f)) {
+                        let s = self.slot(Comp::Made(m), pi);
+                        let def = match self.has_port(c, of) {
+                            true => Def::Alias(self.slot(c, of)),
+                            false => Def::Const(Known::of(0.0)),
+                        };
+                        self.set(s, def);
+                        done.push(pi);
+                    }
+                }
             }
             for pi in 0..row.prop_defs().len() {
-                if ports.contains(&pi) || anchored.contains(&pi) {
+                if ports.contains(&pi) || done.contains(&pi) {
                     continue;
                 }
                 let s = self.slot(Comp::Made(m), pi);

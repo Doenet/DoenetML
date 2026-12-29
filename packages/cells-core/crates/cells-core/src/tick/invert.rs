@@ -1453,6 +1453,26 @@ impl RequestEngine<'_> {
                         _ => false,
                     }
                 }
+                // A made row's anchor (#4378): the sort's list of anchors
+                // with that row's set, each coordinate not asked kept, so one
+                // asked through its second alone (a drag along one axis).
+                Op::Sym(_, _, s, start)
+                    if self.program.syms[s.index()].kind == SymKind::RowAnchor =>
+                {
+                    let inputs = self.program.operands_at(start, 2);
+                    let (list, k) = (self.value_after(inputs[0]), self.cells[inputs[1].index()]);
+                    let now = [ins.out.index(), ins.out.index() + 1].map(|c| self.cells[c]);
+                    let want = |j: usize| desired.get(j).copied().flatten().unwrap_or(now[j]);
+                    let (x, y) = (want(0), want(1));
+                    if k.is_finite() && k >= 1.0 && x.is_finite() && y.is_finite() {
+                        let list = (!list.is_nan()).then(|| Handle::from_value(list));
+                        let written = self.sym.engine.with_row_anchor(list, k as usize, x, y);
+                        produced.write(inputs[0], written.to_value());
+                        true
+                    } else {
+                        false
+                    }
+                }
                 // A symbolic operator of several outputs asked through
                 // others than its first: none has an inverse. Every arm
                 // below reads the first.
@@ -2629,25 +2649,6 @@ impl RequestEngine<'_> {
                         produced.write(input, v);
                     }
                     v.is_finite()
-                }
-                // A made row's anchor (#4378): the sort's list of anchors
-                // with that row's set, each coordinate not asked kept.
-                Op::Sym(_, _, s, start)
-                    if self.program.syms[s.index()].kind == SymKind::RowAnchor =>
-                {
-                    let inputs = self.program.operands_at(start, 2);
-                    let (list, k) = (self.value_after(inputs[0]), self.cells[inputs[1].index()]);
-                    let now = [ins.out.index(), ins.out.index() + 1].map(|c| self.cells[c]);
-                    let want = |j: usize| desired.get(j).copied().flatten().unwrap_or(now[j]);
-                    let (x, y) = (want(0), want(1));
-                    if k.is_finite() && k >= 1.0 && x.is_finite() && y.is_finite() {
-                        let list = (!list.is_nan()).then(|| Handle::from_value(list));
-                        let written = self.sym.engine.with_row_anchor(list, k as usize, x, y);
-                        produced.write(inputs[0], written.to_value());
-                        true
-                    } else {
-                        false
-                    }
                 }
                 // A bound fraction input's box: the value it is bound to
                 // with that part replaced (the blank's parts are blank),

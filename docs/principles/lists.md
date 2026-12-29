@@ -1364,16 +1364,6 @@ expectedFailures:
         reason: "the case runner can't name an entry of a list on this core"
         fails:
             - 'after step 1 (drag): Error: "vl[3]" does not resolve: notFound'
-    cells:
-        ref: "#4856"
-        reason: "a drag of an entry written as text does nothing"
-        fails:
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): p shows"
-            - "after step 3 (drag): t shows"
-            - "after step 3 (drag): h shows"
-            - "after step 4 (reload): p shows"
-            - "after step 4 (reload): t shows"
 ```
 
 ```yaml case
@@ -1405,26 +1395,6 @@ steps:
       expect: { showsOf: [{ name: h, shows: "(1, 1), (3, 3), (5, 5)" }, { name: q, shows: "(2, 1) (5, 5)" }] }
     - do: reload
       expect: { renders: { w1: { tail: [0, -1], head: [1, 1] } }, showsOf: [{ name: t, shows: "(0, -1), (0, 0), (2, 1)" }, { name: h, shows: "(1, 1), (3, 3), (5, 5)" }, { name: q, shows: "(2, 1) (5, 5)" }] }
-expectedFailures:
-    cells:
-        ref: "#4856, #4920"
-        reason: "an entry given by reference has no tail, and a drag of one, or of an entry written as text, does nothing"
-        fails:
-            - "after the load: t shows"
-            - "after the load: h shows"
-            - "after the load: renders w3: tail"
-            - "after the load: renders w3: head"
-            - "after step 1 (drag): t shows"
-            - "after step 1 (drag): h shows"
-            - "after step 2 (drag): t shows"
-            - "after step 2 (drag): h shows"
-            - "after step 3 (drag): h shows"
-            - "after step 3 (drag): q shows"
-            - "after step 4 (reload): t shows"
-            - "after step 4 (reload): h shows"
-            - "after step 4 (reload): q shows"
-            - "after step 4 (reload): renders w1: tail"
-            - "after step 4 (reload): renders w1: head"
 ```
 
 ```yaml case
