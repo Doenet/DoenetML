@@ -1899,11 +1899,16 @@ impl<'a> Outlining<'a> {
                             matches!(ty.def().settle, Some(Settle::FromMathText(_)))
                                 // An input of math holding it reads it as a
                                 // math reads it: nothing while no case is
-                                // shown (#5217).
-                                || ty.is_input()
+                                // shown (#5217); so does a number (#3796).
+                                || (ty.is_input()
+                                    || ty.def().children.kind
+                                        == crate::components::ChildrenKind::Value)
                                     && matches!(
                                         ty.text_kind(),
-                                        Some(crate::components::TextKind::Math(..))
+                                        Some(
+                                            crate::components::TextKind::Math(..)
+                                                | crate::components::TextKind::Number(_)
+                                        )
                                     )
                         })
                     {

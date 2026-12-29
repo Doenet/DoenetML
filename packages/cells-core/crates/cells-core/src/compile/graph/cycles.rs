@@ -852,13 +852,24 @@ fn loop_references(
             })
             .map(|a| d.attr_children(a).to_vec())
             .unwrap_or_default();
-        let written: Vec<NodeId> = d
+        let mut written: Vec<NodeId> = d
             .attrs(node)
             .flat_map(|a| d.attr_children(a).iter().copied())
             .chain(d.children(node).iter().copied())
             .chain(given)
             .chain(sugar_written(d, &rows, node))
             .collect();
+        // One made of what its source holds deeper (a math of a case's
+        // text in a `<number>`, #3796): the references written there too.
+        if row.node == NodeId::NONE {
+            let mut todo: Vec<NodeId> = d.children(node).to_vec();
+            while let Some(k) = todo.pop() {
+                if d.kind(k) == crate::dast::NodeKind::Element {
+                    written.extend(d.children(k).iter().copied());
+                    todo.extend(d.children(k).iter().copied());
+                }
+            }
+        }
         // A reference that makes the element (`extend`, `copy`) is
         // marked at the element, the tag it makes (DIAGNOSTICS-2.5, #5013).
         let makes: Vec<NodeId> = ["extend", "copy"]

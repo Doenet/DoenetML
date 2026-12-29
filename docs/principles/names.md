@@ -4964,15 +4964,6 @@ expect: &e
     diagnostics: [{ level: error, marks: $n }]
 steps:
     - { do: typeMath, name: i, value: "2", expect: *e }
-expectedFailures:
-    cells:
-        ref: "#3796"
-        reason: "a conditional inside a number is refused"
-        fails:
-            - 'after the load: no error at "$n"'
-            - 'after step 1 (typeMath): no error at "$n"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number name=\"n\"><conditionalContent condition=\"$i=1\">1</conditionalContent><conditionalContent condition=\"$i=2\">$n+1</conditionalContent></number>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<number name=\"n\"><conditionalContent condition=\"$i=1\">1</conditionalContent><conditionalContent condition=\"$i=2\">$n+1</conditionalContent></number>"'
 ```
 
 ```yaml case
