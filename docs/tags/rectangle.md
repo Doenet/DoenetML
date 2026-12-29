@@ -357,7 +357,8 @@ property (an input bound to `$r.width`, PROPERTIES-1.2) keeps its center, whatev
 Where the width and the height are one value (`height="$R.width"`), a corner dragged writes that
 value twice, and one of the writes wins (INTERACTION-2.4): the rectangle stays a square, whose side
 is the distance across or the distance up from the opposite corner to the drop, and the opposite
-corner stays where it is, for every corner. The dragged corner then follows the drop in one
+corner stays where it is, for every corner. Where both read another value (`width="$l" height="$l"`),
+a case of INTERACTION-2.4 has the distance across win. The dragged corner then follows the drop in one
 direction only. (With `preserveSimilarity` it goes to the nearest place instead, rectangle.rigid.)
 
 ```yaml case
@@ -6008,6 +6009,8 @@ expect:
 
 ## Open items
 
-- **Which write wins when a square's corner is dragged** (`height="$R.width"`): not stated. INTERACTION-2.4
-  has the first write win, but not whether a corner writes the width or the height first. On the
-  JavaScript core the width wins for the third corner.
+- **Which write wins when a square's corner is dragged** (`height="$R.width"`): not
+  stated. INTERACTION-2.4 has the first write win, and a case there, dragging the third corner of a
+  square with `width="$l" height="$l"`, has the width's win. Whether the width's also wins when one
+  of the two is written from the other isn't said. On the JavaScript core it does for the third
+  corner of `height="$R.width"`.

@@ -10049,8 +10049,8 @@ child, at load when the target is known (DIAGNOSTICS-2.1), otherwise when the ac
   of the object's own definition fixes it: a formula that doesn't run backward (INTERACTION-2.2); a
   move that would leave a value that isn't a number, or that a `rigid` shape's attributes and
   constraints don't allow (INTERACTION-1.4); the tail of a vector whose head is written from its
-  own displacement, which is always the origin; a line written as an equation no constant of which can
-  take the drag (line.drag). Otherwise the object moves. Where it lands may be
+  own displacement, which is always the origin; a line written as an equation whose constant can't take
+  the drag, as when it is fixed (line.drag). Otherwise the object moves. Where it lands may be
   left unspecified, as for a vector written from its own displacement (vector.drag).
 
 **Examples.**

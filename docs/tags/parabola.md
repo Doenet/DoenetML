@@ -156,6 +156,7 @@ expect:
     diagnostics:
         - { level: info, marks: 'through="$V (3,4)"' }
         - { level: info, marks: 'x="$mi"' }
+        - { level: info, marks: 'vertex="$V"' }
 steps:
     - do: typeMath
       name: mi
@@ -174,12 +175,14 @@ expectedFailures:
             - "after the load: o shows"
             - 'no info at "through=\"$V (3,4)\""'
             - 'no info at "x=\"$mi\""'
+            - 'no info at "vertex=\"$V\""'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$V (3,4)\""'
             - 'no info at "x=\"$mi\""'
+            - 'no info at "vertex=\"$V\""'
 ```
 
 ### parabola.no-parabola: points no parabola passes through give none, with a warning or an info
