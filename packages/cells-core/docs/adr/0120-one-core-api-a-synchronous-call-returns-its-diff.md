@@ -1845,8 +1845,9 @@ inner `state` is the core's own field. A mechanical rename.
 
 #### A19 (proposed). A document is compiled once; a session runs it
 
-Proposed 2026-12-29 for the maintainer's decision. Only the name
-`Session` is decided (the maintainer, 2026-12-29). It builds on step D
+Proposed 2026-12-29 for the maintainer's decision. Decided so far (the
+maintainer, 2026-12-29): the name `Session`, and dropping the attempt's
+ids (point 6). It builds on step D
 (diagnostics only from a compile) and on A17 and A18.
 
 **Context.** The core already works in two stages. `Document::load`
@@ -1914,10 +1915,19 @@ about:
 6. **Knobs the consumer loses.**
    - `anchorSalt` is derived from `seed`. One number, reported back as
      `session.seed`, reproduces a session.
-   - `attempt.activityId`, `docId` and `attemptNumber` are removed. The
-     host stores a snapshot under its own ids. The nested `attempt`
-     option goes, and its two fields that change behavior become start
-     options.
+   - `attempt.activityId`, `docId` and `attemptNumber` are removed
+     (decided). The core never reads them: no Rust code does, and the
+     API only copies them into the snapshot and back (`document.ts`,
+     `stateReport.ts`). The layers above the API that use them (the
+     cells worker's event payloads and local-state key, the prototype's
+     SPLICE messages, doenet.org's viewer) hold their own copy, given by
+     whoever starts the document. The host stores each snapshot and each
+     event under its own ids. Showing a student's attempts is the host's
+     records, and showing an earlier one is a read-only session started
+     from its snapshot, which keeps its variant. A snapshot is no longer
+     self-describing. An opaque host `label` stored in it was set aside.
+     The nested `attempt` option goes, and its two fields that change
+     behavior become start options.
    - The force flags fold into `flags`. Each says "override what the
      document or another flag withholds", which can be a flag's value.
    - `createDocument` is removed. `variantIndex` is `variant`.
@@ -1966,7 +1976,6 @@ update, snapshot**.
   rebuild.
 - The four force flags can be flag values without changing what a host
   can express.
-- No host needs `attemptNumber` back from the core.
 - The language server's `analyze` and `compile` agree on diagnostics.
 
 ### Migration
