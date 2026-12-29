@@ -2404,11 +2404,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"($a,$b)\""'
-    cells:
-        ref: "#5334 (decided 2026-12-29)"
-        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
-        fails:
-            - 'unexpected info cells-setting-default at "domain='
 ```
 
 ```yaml case
@@ -2482,11 +2477,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"[$a,$b)\""'
-    cells:
-        ref: "#5334 (decided 2026-12-29)"
-        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
-        fails:
-            - 'unexpected info cells-setting-default at "domain='
 ```
 
 ```yaml case
@@ -2705,11 +2695,6 @@ expectedFailures:
         fails:
             - 'no info at "domain=\"[$a,$b)\""'
             - 'no info at "domain=\"($a,$b]\""'
-    cells:
-        ref: "#5334 (decided 2026-12-29)"
-        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
-        fails:
-            - 'unexpected info cells-setting-default at "domain='
 ```
 
 ```yaml case

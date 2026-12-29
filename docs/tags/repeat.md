@@ -356,10 +356,7 @@ expectedFailures:
         ref: "#3872, #3826"
         reason: "a collect without componentType is an error with its box (cells-bad-collect), as DIAGNOSTICS has it, where the case expects the JavaScript core's warning (w0252, #3872); and over a for in error the written type doesn't type the item, so there is no w0203 at $v (#3826)"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<collect name=\"c\" from=\"$g\"/>"'
             - 'after the load: no warning at "$v"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect name=\"c\" from=\"$g\"/>"'
 ```
 
 ### repeat.for-error: a `for` in error makes no iterations

@@ -1442,7 +1442,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<answer><textInput/> <award><text>hello</text></award> <math>x</math></answer>"'
             - 'unexpected warning doenet-w0107 at "<answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer>"'
             - 'unexpected warning doenet-w0107 at "<answer name=\"c\"><text>hello</text><award><text>hi</text></award><math>y</math></answer>"'
-    cells: *runFails
 ```
 
 ```yaml case

@@ -935,16 +935,6 @@ expectedFailures:
             - 'after the load: no warning at "$n[$five]"'
             - 'after the load: no warning at "$m[$five]"'
             - 'after the load: no warning at "$t[$five]"'
-    cells:
-        ref: "#5254"
-        reason: "an index a fixed value gives past a fixed end is a warning, as DIAGNOSTICS-2.2's case says, not this case's info; the comparisons are right"
-        fails:
-            - 'after the load: no info at "$n[$five]"'
-            - 'after the load: no info at "$m[$five]"'
-            - 'after the load: no info at "$t[$five]"'
-            - 'after the load: unexpected warning cells-no-entry at "$n[$five]"'
-            - 'after the load: unexpected warning cells-no-entry at "$m[$five]"'
-            - 'after the load: unexpected warning cells-no-entry at "$t[$five]"'
 ```
 
 ```yaml case

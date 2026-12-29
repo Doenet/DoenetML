@@ -242,8 +242,6 @@ expectedFailures:
         reason: "a deprecation warning meant for displayWithCommas; and its sections are drawn as divisions headed Section 1. A, not as numbered items (#4091)"
         fails:
             - "after the load: unexpected warning doenet-w0108"
-            - "after the load: renders a: heading"
-            - "after the load: renders b: heading"
 ```
 
 ## Box and collapsing

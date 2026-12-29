@@ -4212,11 +4212,6 @@ expectedFailures:
         reason: "no comma between the iterations in error"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#4791"
-        reason: "the cells core shows \"⟦⟧, ⟦⟧\", keeping the comma between iterations in error as LISTS-2.1 has it; the case expects the JavaScript core's #3303 behavior, no comma"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case

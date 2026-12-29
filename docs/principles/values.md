@@ -1932,20 +1932,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$cc.P"'
-            - 'after the load: unexpected info cells-position-from-input at "displacement=\"$cc.P\""'
-            - 'after the load: unexpected info cells-position-from-input at "vertices=\"(1,0) (0,0) $cc.P\""'
-            - 'after the load: unexpected info cells-position-from-input at "endpoints=\"(0,0) $cc.P\""'
-            - 'after the load: unexpected info cells-position-from-input at "through=\"(0,0) $cc.P\""'
-            - 'after the load: unexpected info cells-position-from-input at "center=\"$cc.P\""'
-            - 'after the load: unexpected info cells-position-from-input at "center=\"$c.center\""'
-            - 'after the load: unexpected info cells-position-from-input at "through=\"(1,0) $cc.P (0,1)\""'
-            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "displacement=\"$cc.P\""'
-            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "vertices=\"(1,0) (0,0) $cc.P\""'
-            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "endpoints=\"(0,0) $cc.P\""'
-            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "through=\"(0,0) $cc.P\""'
-            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "center=\"$cc.P\""'
-            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "center=\"$c.center\""'
-            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "through=\"(1,0) $cc.P (0,1)\""'
 ```
 
 ```yaml case
@@ -3299,12 +3285,6 @@ expectedFailures:
             - 'after the load: no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
             - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
             - 'no warning at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
-    cells:
-        ref: "#3540"
-        reason: "also a warning at the input, whose change can never land (INTERACTION-2.2), which the case doesn't list"
-        fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
-            - 'after step 1 (setBoolean): unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
 ```
 
 ```yaml case

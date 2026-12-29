@@ -383,11 +383,6 @@ expectedFailures:
         reason: "no warning at the binding"
         fails:
             - 'no warning at "<mathInput name=\"mi\" bindValueTo=\"$c.math\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "the binding to the fixed cell warns that a change to it can never land, which the case doesn't list"
-        fails:
-            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -2257,12 +2252,6 @@ doenetML: |
     <graph><function name="f">x^2</function><legend name="g" boxed><label forObject="$f">a</label></legend><legend name="h" styleNumber="2"><label forObject="$f">a</label></legend></graph>
     <graph styleNumber="3"><function name="k">x^2</function><legend name="i"><label forObject="$k">a</label></legend></graph><p name="p">$g.styleNumber $h.styleNumber $i.styleNumber</p>
 expect: { showsOf: [{ name: p, shows: "0 2 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5477"
-        reason: "a legend with no styleNumber is style 1"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -4576,15 +4565,6 @@ expectedFailures:
         reason: "no warning at the binding"
         fails:
             - 'no warning at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
-    cells:
-        ref: "#5164"
-        reason: "the values match; the core keeps on purpose the cells-request-lands-nowhere warning at an input whose change can never land, which the case doesn't list (spec question #5164, parked in #4057)"
-        fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
-            - 'after step 1 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
-            - 'after step 2 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
-            - 'after step 3 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
-            - 'after step 4 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
 ```
 
 ```yaml case
