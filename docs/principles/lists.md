@@ -1432,12 +1432,10 @@ steps:
     - { do: typeMath, name: mg, value: "10", expect: { showsOf: [{ name: q, shows: "(0, 7) (6, 15) | (0, 0) (7, 8)" }] } }
 expectedFailures:
     cells:
-        ref: "#5313"
-        reason: "only a change to the displacement is taken"
+        ref: "#5307"
+        reason: "an entry written as text has no magnitude, so a change to it is not taken"
         fails:
-            - "after step 2 (typeMath): q shows"
-            - "after step 4 (typeMath): q shows"
-            - "after step 5 (typeMath): q shows"
+            - 'after step 5 (typeMath): q shows'
 ```
 
 ```yaml case
@@ -1460,13 +1458,6 @@ expectedFailures:
         reason: "a change to the tail moves the vector whole"
         fails:
             - "after step 6 (typeMath): q shows"
-    cells:
-        ref: "#5313"
-        reason: "only a change to the displacement is taken"
-        fails:
-            - "after step 2 (typeMath): q shows"
-            - "after step 3 (typeMath): q shows"
-            - "after step 6 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -1486,17 +1477,6 @@ steps:
     - { do: typeMath, name: i2, value: "(7,8)", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6) | (1, 2), (3, 4)" }, { name: t, shows: "(1, 1) (7, 8) | (1, 1) (7, 8) | (1, 1) (4, 5)" }] } }
     - { do: typeMath, name: i3, value: "9", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6) | (9, 2), (3, 4)" }] } }
     - { do: typeMath, name: i4, value: "10", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6) | (9, 2), (6, 8)" }, { name: t, shows: "(1, 1) (7, 8) | (1, 1) (7, 8) | (1, 1) (7, 9)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4920, #5313"
-        reason: "an entry given by reference has no tail, and takes no change to its head, nor does a copy's entry"
-        fails:
-            - "after the load: t shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): t shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 4 (typeMath): p shows"
-            - "after step 4 (typeMath): t shows"
 ```
 
 ```yaml case
@@ -1511,16 +1491,6 @@ steps:
     - { do: typeMath, name: i1, value: "(7,8)", expect: { showsOf: [{ name: p, shows: "(7, 8), (3, 4) | (7, 8), (3, 4), (5, 6)" }] } }
     - { do: typeMath, name: i2, value: "(7,8)", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6)" }, { name: t, shows: "(1, 1) (7, 8) | (1, 1) (7, 8)" }] } }
     - { do: typeMath, name: i3, value: "8", expect: { showsOf: [{ name: p, shows: "(7, 8), (7, 7) | (7, 8), (7, 7), (5, 6)" }, { name: t, shows: "(1, 1) (8, 8) | (1, 1) (8, 8)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4920, #5313"
-        reason: "an entry that comes from another list has no tail, and takes no change to its head"
-        fails:
-            - "after the load: t shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): t shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): t shows"
 ```
 
 ```yaml case
@@ -1529,13 +1499,6 @@ name: an entry of a list of vectors is drawn from its new tail when an input cha
 doenetML: <graph><list name="vl" type="vector">(1,2)</list></graph><graph><vector name="X" extend="$vl[1]"/></graph><mathInput name="t" bindValueTo="$vl[1].tail"/>
 expect: { renders: { X: { tail: [0, 0], head: [1, 2] } } }
 steps: [{ do: typeMath, name: t, value: "(2,2)", expect: { renders: { X: { tail: [2, 2], head: [3, 4] } } } }]
-expectedFailures:
-    cells:
-        ref: "#5313"
-        reason: "a change to the tail does nothing"
-        fails:
-            - "after step 1 (typeMath): renders X: tail"
-            - "after step 1 (typeMath): renders X: head"
 ```
 
 ### LISTS-2.2: how a list is built never shows
