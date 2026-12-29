@@ -752,29 +752,35 @@ doenetML: |
       <angle name="a" radians="pi/2" degrees="45"/>
       <angle name="b" through="(0,1) (0,0) (-1,0)" degrees="60"/>
       <angle name="c" betweenLines="$l1 $l2" through="(1,1) (5,5) (0,1)"/>
+      <angle name="d" betweenLines="$l1 $l2" degrees="60"/>
     </graph>
 expect:
     renders:
         a: { arc: [0, 90] }
         b: { vertex: [0, 0], arc: [90, 150] }
         c: { vertex: [0, 0], arc: [0, 90] }
+        d: { vertex: [0, 0], arc: [0, 60] }
     references:
         - { ref: $a.degrees, value: 90 }
         - { ref: $b.degrees, value: 60 }
         - { ref: $c.degrees, value: 90 }
+        - { ref: $d.degrees, value: 60 }
     diagnostics:
         - { level: warning, marks: 'degrees="45"' }
         - { level: warning, marks: 'through="(0,1) (0,0) (-1,0)"' }
         - { level: warning, marks: 'through="(1,1) (5,5) (0,1)"' }
+        - { level: warning, marks: 'betweenLines="$l1 $l2"' }
 expectedFailures:
     js:
         ref: "#4071, #5434"
-        reason: "ignored with no diagnostic, and the angle with a measure is drawn at its three points"
+        reason: "ignored with no diagnostic, and an angle with a measure is drawn at its three points, or between its two lines"
         fails:
             - "after the load: renders b: arc"
+            - "after the load: renders d: arc"
             - 'after the load: no warning at "degrees=\"45\""'
             - 'after the load: no warning at "through=\"(0,1) (0,0) (-1,0)\""'
             - 'after the load: no warning at "through=\"(1,1) (5,5) (0,1)\""'
+            - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
     cells:
         ref: "#4071"
         reason: "ignored with no diagnostic"
@@ -782,6 +788,7 @@ expectedFailures:
             - 'after the load: no warning at "degrees=\"45\""'
             - 'after the load: no warning at "through=\"(0,1) (0,0) (-1,0)\""'
             - 'after the load: no warning at "through=\"(1,1) (5,5) (0,1)\""'
+            - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
 ```
 
 ### angle.point-not-a-point: a point that isn't one, or isn't numbers, gives no measure
@@ -1059,12 +1066,12 @@ expect:
 ```
 
 ```yaml case
-name: the settings as written, and no property for its vertex
+name: the settings as written, and no property for its vertex or its points
 doenetML: |
     <setup><angle name="a" degrees="60" radius="2" chooseReflexAngle="Allowed" inDegrees emphasizeRightAngle="false"/></setup>
-    <p>$a.vertex</p>
+    <p>$a.vertex</p><p>$a.points</p>
 expect:
-    shows: ⟦⟧
+    shows: ⟦⟧ ⟦⟧
     references:
         - { ref: $a.radius, value: 2 }
         - { ref: $a.chooseReflexAngle, value: allowed }
@@ -1072,6 +1079,14 @@ expect:
         - { ref: $a.emphasizeRightAngle, value: false }
     diagnostics:
         - { level: error, marks: $a.vertex }
+        - { level: error, marks: $a.points }
+expectedFailures:
+    cells:
+        ref: "#5471"
+        reason: "its points are numbers, not an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$a.points"'
 ```
 
 ### angle.change: a change to its measure goes to what the measure is written in
