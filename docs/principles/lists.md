@@ -2879,11 +2879,11 @@ expectedFailures:
         ref: "#3822, #5180, #3798, #3494"
         reason: "a property of the operator itself (displayDigits, styleNumber) is read, not an error, and an index past an end that can change has no info; no info at load where a reader could cause it"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 4 (typeMath): shows'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
             - 'no error at "$c.displayDigits"'
             - 'no error at "$c.styleNumber"'
             - 'no info at "$c[2].displayDigits"'
@@ -2892,7 +2892,6 @@ expectedFailures:
             - 'no info at "$c[2].styleNumber"'
             - 'no info at "$c[2].anchor"'
             - 'no info at "$c[1].fixed"'
-            - 'no info at "displayDigits=\"$dd\""'
 ```
 
 ```yaml case

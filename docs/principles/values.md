@@ -2176,7 +2176,6 @@ expectedFailures:
             - 'no info at "$P[3]"'
             - 'no info at "$P.xs[3]"'
             - 'no info at "<number extend=\"$P.z\"/>"'
-            - 'no info at "coords=\"$mi\""'
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank
