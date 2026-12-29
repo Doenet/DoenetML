@@ -7833,6 +7833,9 @@ steps:
 **Rule.** Dragging a whole circle, line, segment, vector or polygon moves it without deforming it,
 when it can. If a point of it can't move (it is `fixed`, or isn't a number), the whole object stays where
 it was.
+- **A vector whose head and displacement read one value** has its tail at the origin always, so it
+  can't move and keep its displacement: dragged whole, it stays where it was. Its head can still be
+  dragged alone.
 - **When its points' writes disagree, it moves and deforms.** An object whose points read one value
   in different ways (`<lineSegment endpoints="($x, 1) (2$x, 3)"/>`) takes what the writes give
   (INTERACTION-2.4), rather than staying put.
@@ -9534,6 +9537,16 @@ expectedFailures:
         reason: "a drag moves the point, losing its coordinate that isn't a number"
         fails:
             - "after step 1 (drag): p shows"
+```
+
+```yaml case
+name: a vector whose head and displacement read one value doesn't move when dragged whole, and its head is dragged alone
+doenetML: |
+    <mathInput name="mi" prefill="(3,4)"/><graph><vector name="v" head="$mi" displacement="$mi"/></graph>
+expect: { renders: { v: { tail: [0, 0], head: [3, 4] } } }
+steps:
+    - { do: drag, name: v, part: whole, to: [[1, 1], [4, 5]], expect: { renders: { v: { tail: [0, 0], head: [3, 4] } } } }
+    - { do: drag, name: v, part: head, to: [5, 6], expect: { renders: { v: { tail: [0, 0], head: [5, 6] } } } }
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

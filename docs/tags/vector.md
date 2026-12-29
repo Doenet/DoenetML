@@ -1794,7 +1794,9 @@ not at all (INTERACTION-1.4). A whole vector one of whose ends is constrained (w
 point constrained to a grid, say) moves rigidly by where that end lands: both ends move by the
 amount the constrained end moved, so the vector keeps its displacement. A whole vector whose tail
 and displacement read one value can't keep both: the tail's write is the first (INTERACTION-2.4), so
-the tail lands where it is dragged, and the head follows. Which parts a reader may
+the tail lands where it is dragged, and the head follows. One whose head and displacement read one
+value has its tail at the origin always, so dragged whole it doesn't move, and its head can still be
+dragged alone (INTERACTION-1.4). Which parts a reader may
 drag: vector.drag-parts.
 
 A vector one of whose ends is written from its own displacement (`head="$(v.displacement)"` or
