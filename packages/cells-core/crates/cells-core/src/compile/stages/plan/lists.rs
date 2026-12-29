@@ -3506,6 +3506,39 @@ impl<'a> Planning<'a> {
     /// The items of the list of components reference `p`, planned from
     /// template `t`, names, each a reference to it: none where `p` names
     /// no such list, or one with an item written as a reference.
+    /// A reference to each iteration of the repeat reference `p` names,
+    /// whose iterations hold only components kept whole, where its count is
+    /// written literally (LISTS-2.5, #3163); none for anything else.
+    pub(super) fn iteration_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+        let plan = self.ar.refs[p.index()].clone();
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        if !self.rd.iterations_kept_whole(rt, x) {
+            return None;
+        }
+        let n = self.rd.iterations_at_load(rt, x)?;
+        if !(1..crate::limits::MAX_VEC_IN as i64).contains(&n) {
+            return None;
+        }
+        Some(
+            (1..=n)
+                .map(|k| {
+                    let mut q = plan.clone();
+                    q.steps.push(Step::Iter(IndexPlan::constant(k)));
+                    self.ar.push_ref(q)
+                })
+                .collect(),
+        )
+    }
+
     pub(super) fn item_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
         let plan = self.ar.refs[p.index()].clone();
         if plan.prop.is_some()

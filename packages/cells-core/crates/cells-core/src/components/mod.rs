@@ -3163,7 +3163,9 @@ mod tests {
         // container a section-wide check work may be under.
         // The list plan (step 4) added `component_rows`, a sort's or a
         // shuffle's components as its rows (LISTS-2.5), and `item_refs`,
-        // the items of a list of components it is given by reference;
+        // the items of a list of components it is given by reference
+        // (and `iteration_refs`, a repeat's iterations of components, each
+        // one, which a shuffle moves whole, #3163);
         // `names_components_in_order`, a `<text>` reading a shuffle of
         // components, which has no value.
         // ADR 0100 added `own_ports_expr`, a math cell over the element's
@@ -3595,7 +3597,7 @@ mod tests {
         // its own keeps the math's simplify (COPIES-1.6).
         // `input_start_text`: a sequence's parameter from an input that
         // starts invalid is an info at load (#3798).
-        const PLAN_CTX_METHODS: usize = 317;
+        const PLAN_CTX_METHODS: usize = 318;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

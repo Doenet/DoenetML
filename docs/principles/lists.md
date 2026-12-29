@@ -5219,14 +5219,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "an index into the shuffle is refused (cells-unsupported), a shuffle of references to groups shows nothing, and a repeat whose iterations hold two is an error at the shuffle (cells-no-default-prop)"
+        reason: "a bare index into a shuffle of groups is refused (cells-unsupported)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
             - 'after the load: unexpected error cells-unsupported at "$sh[1]"'
             - 'after step 1 (load): shows'
             - 'after step 1 (load): unexpected error cells-unsupported at "$sh[1]"'
-            - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
 ```
 
 ```yaml case

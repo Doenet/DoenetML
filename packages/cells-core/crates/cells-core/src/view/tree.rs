@@ -721,49 +721,66 @@ impl View {
         } else {
             None
         };
+        // A sort's or a shuffle's items, where one is several children (a
+        // repeat's iteration, #3163): each one item.
+        let all: Vec<Child<'d>> = doc.children(k).collect();
+        let runs = super::tree::ordered_items(r, k, &all)
+            .filter(|items| items.iter().any(|item| item.len() > 1));
         let mut last_scope = None;
-        for (i, child) in children.into_iter().enumerate() {
-            let scope: Option<usize> = match (chunk, child) {
-                (Some(m), _) => Some(i / m),
-                (None, Child::Component(c)) if by_scope => {
-                    Some(doc.components.scope[c.index()].get() as usize)
+        if let Some(runs) = runs {
+            for run in runs {
+                let mut part = Vec::new();
+                for child in run {
+                    self.child(r, child, &mut part, owner);
                 }
-                _ => None,
-            };
-            let mut part = Vec::new();
-            self.child(r, child, &mut part, owner);
-            // A list's or a composite's own span that shows nothing is no
-            // item: it stays, with no comma of its own (LISTS-1.1).
-            if let Child::Component(c) = child
-                && self.is_empty_span(r, c, &part)
-            {
-                match items.last_mut() {
-                    Some(last) => last.extend(part),
-                    None => lead.extend(part),
+                if !part.is_empty() {
+                    items.push(part);
                 }
-                continue;
             }
-            if part.is_empty() && pieces {
-                items.push(Vec::new());
-                continue;
-            }
-            if part.is_empty() {
-                // An empty part still begins its iteration's item.
-                if chunk.is_some() && scope != last_scope {
+        } else {
+            for (i, child) in children.into_iter().enumerate() {
+                let scope: Option<usize> = match (chunk, child) {
+                    (Some(m), _) => Some(i / m),
+                    (None, Child::Component(c)) if by_scope => {
+                        Some(doc.components.scope[c.index()].get() as usize)
+                    }
+                    _ => None,
+                };
+                let mut part = Vec::new();
+                self.child(r, child, &mut part, owner);
+                // A list's or a composite's own span that shows nothing is no
+                // item: it stays, with no comma of its own (LISTS-1.1).
+                if let Child::Component(c) = child
+                    && self.is_empty_span(r, c, &part)
+                {
+                    match items.last_mut() {
+                        Some(last) => last.extend(part),
+                        None => lead.extend(part),
+                    }
+                    continue;
+                }
+                if part.is_empty() && pieces {
                     items.push(Vec::new());
-                    last_scope = scope;
+                    continue;
                 }
-                continue;
+                if part.is_empty() {
+                    // An empty part still begins its iteration's item.
+                    if chunk.is_some() && scope != last_scope {
+                        items.push(Vec::new());
+                        last_scope = scope;
+                    }
+                    continue;
+                }
+                // The space between two gathered or grouped children is no item.
+                if !by_scope && !pieces && part.iter().all(is_space) {
+                    continue;
+                }
+                match items.last_mut() {
+                    Some(last) if scope.is_some() && scope == last_scope => last.extend(part),
+                    _ => items.push(part),
+                }
+                last_scope = scope;
             }
-            // The space between two gathered or grouped children is no item.
-            if !by_scope && !pieces && part.iter().all(is_space) {
-                continue;
-            }
-            match items.last_mut() {
-                Some(last) if scope.is_some() && scope == last_scope => last.extend(part),
-                _ => items.push(part),
-            }
-            last_scope = scope;
         }
         // Whitespace around an item is layout, not an item (LISTS-1.1). Of
         // gathered or grouped children, only the whitespace a comma takes
@@ -1093,23 +1110,42 @@ pub(super) fn components_in_order<'d>(
     k: CompIdx,
     children: Vec<Child<'d>>,
 ) -> Vec<Child<'d>> {
+    match ordered_items(r, k, &children) {
+        Some(items) => items.into_iter().flatten().collect(),
+        None => children,
+    }
+}
+
+/// The items of `k`, a `<sort>` or a `<shuffle>` of components
+/// (LISTS-2.5), in its `componentOrder`, each the children drawn as one: a
+/// repeat's iteration is one (#3163). None where it is no such list, or
+/// its order names other than its items.
+pub(super) fn ordered_items<'d>(
+    r: &mut Reader<'d>,
+    k: CompIdx,
+    children: &[Child<'d>],
+) -> Option<Vec<Vec<Child<'d>>>> {
     let doc = r.doc;
     if prop_cell(doc, k, "inOrderOfComponents").is_none() || r.num(k, "inOrderOfComponents") != 1.0
     {
-        return children;
+        return None;
     }
     // A copied list of components among them is its items, each
     // whole; a group of one is its component; a group of several is
-    // one operand, kept whole (LISTS-2.5).
-    fn flat<'d>(doc: &'d Document, kids: Vec<Child<'d>>, out: &mut Vec<Child<'d>>) {
-        for ch in kids {
+    // one operand, kept whole; a repeat's iteration is one (LISTS-2.5).
+    fn flat<'d>(doc: &'d Document, kids: &[Child<'d>], out: &mut Vec<Vec<Child<'d>>>) {
+        for &ch in kids {
             match ch {
                 Child::Component(g)
                     if doc
                         .component_type(g)
                         .plays(crate::components::Role::ItemList) =>
                 {
-                    out.extend(doc.children(g).filter(|c| matches!(c, Child::Component(_))))
+                    out.extend(
+                        doc.children(g)
+                            .filter(|c| matches!(c, Child::Component(_)))
+                            .map(|c| vec![c]),
+                    )
                 }
                 Child::Component(g)
                     if is_tag(doc, g, "group")
@@ -1119,15 +1155,17 @@ pub(super) fn components_in_order<'d>(
                             .count()
                             <= 1 =>
                 {
-                    flat(doc, doc.children(g).collect(), out)
+                    let inner: Vec<Child<'d>> = doc.children(g).collect();
+                    flat(doc, &inner, out)
                 }
-                Child::Component(_) => out.push(ch),
+                Child::Component(g) if let Some(runs) = doc.iteration_runs(g) => out.extend(runs),
+                Child::Component(_) => out.push(vec![ch]),
                 Child::Text(_) => {}
             }
         }
     }
     let mut items = Vec::new();
-    flat(doc, children.clone(), &mut items);
+    flat(doc, children, &mut items);
     let cells = list_cells(doc, k);
     // A capped list's hide sequence comes after its named sequences
     // (ADR 0086), and its own-hide sequence after that (#2982): the
@@ -1150,13 +1188,13 @@ pub(super) fn components_in_order<'d>(
         .iter()
         .map(|&cell| r.cell(cell))
         .collect();
-    let shown: Vec<Child<'d>> = order
+    let shown: Vec<Vec<Child<'d>>> = order
         .into_iter()
         .filter_map(|at| {
             (at.fract() == 0.0 && at >= 1.0)
-                .then(|| items.get(at as usize - 1).copied())
+                .then(|| items.get(at as usize - 1).cloned())
                 .flatten()
         })
         .collect();
-    if shown.len() == n { shown } else { children }
+    (shown.len() == n).then_some(shown)
 }

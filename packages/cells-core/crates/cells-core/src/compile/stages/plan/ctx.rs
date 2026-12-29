@@ -4408,6 +4408,13 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.item_refs(self.t, p)
     }
 
+    /// A reference to each iteration of the repeat reference `p` names,
+    /// each holding only components kept whole, where its count is written
+    /// literally: a shuffle's operands (LISTS-2.5, #3163).
+    pub(crate) fn iteration_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        self.p.iteration_refs(self.t, p)
+    }
+
     /// Whether reference `p` names whole a `<sort>` or `<shuffle>` of
     /// components, whose entries are positions, no value of theirs
     /// (LISTS-2.5).
