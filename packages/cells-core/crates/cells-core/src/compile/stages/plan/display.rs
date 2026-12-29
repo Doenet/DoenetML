@@ -2041,6 +2041,72 @@ impl Planning<'_> {
     /// text is read in the tick (`SymKind::TextChoice`), its inputs
     /// hidden ports after the plan's; a reference to anything else is
     /// refused.
+    /// That setting `a` of element `node` is written as reference `m` to a
+    /// point, which is no setting: an error at the attribute
+    /// (DIAGNOSTICS-2.8, #3072).
+    fn point_setting_error(
+        &mut self,
+        node: NodeId,
+        component_type: ComponentType,
+        a: AttrId,
+        m: NodeId,
+    ) {
+        let attr = self.rd.dast.attr_name(a).to_string();
+        let tag = component_type.tag().to_string();
+        self.ar.report(crate::Diagnostic {
+            kind: crate::diagnostics::Kind::Error,
+            sealed: crate::diagnostics::Sealed,
+            level: None,
+            code: "doenet-w0106",
+            message: format!(
+                "Invalid format for attribute {attr} of `<{tag}>`: `${}` is a point, so the tag is made as if {attr} were not written.",
+                self.rd.dast.macro_display(m)
+            ),
+            node: Some(node),
+            args: crate::diagnostics::texts(vec![
+                ("attribute", attr.clone()),
+                ("componentType", tag),
+            ]),
+            attribute: Some(attr),
+        });
+    }
+
+    /// The settings of element `e` written as one reference to a point,
+    /// each an error at it, where the element is boxed by another error
+    /// before its settings are read: reported beside that one, as the
+    /// current core reports each attribute (DIAGNOSTICS-2.8, #3072).
+    pub(super) fn report_point_settings(&mut self, t: TemplateId, e: ElemId) {
+        let Elem {
+            node,
+            component_type,
+            name_scope: scope,
+            ..
+        } = *self.rd.own_row(t, e);
+        if node == NodeId::NONE || self.rd.dast.kind(node) != crate::dast::NodeKind::Element {
+            return;
+        }
+        // A box's row is the box's: the settings are the tag's as written.
+        let component_type =
+            ComponentType::from_tag(self.rd.dast.str(node)).unwrap_or(component_type);
+        for def in component_type.prop_defs() {
+            if def.choices.is_none() || def.echo.is_some() {
+                continue;
+            }
+            let Some(a) = self.rd.dast.attr(node, def.name) else {
+                continue;
+            };
+            let Some(m) = self.rd.single_macro(a) else {
+                continue;
+            };
+            let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, m) else {
+                continue;
+            };
+            if self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point) {
+                self.point_setting_error(node, component_type, a, m);
+            }
+        }
+    }
+
     fn plan_setting(
         &mut self,
         t: TemplateId,
@@ -2156,24 +2222,7 @@ impl Planning<'_> {
             // is made as if it were not written (DIAGNOSTICS-2.8, #3072), as
             // the current core reports a child the attribute can't hold.
             Some(ValueKind::Point) => {
-                let attr = self.rd.dast.attr_name(a).to_string();
-                let tag = component_type.tag().to_string();
-                self.ar.report(crate::Diagnostic {
-                    kind: crate::diagnostics::Kind::Error,
-                    sealed: crate::diagnostics::Sealed,
-                    level: None,
-                    code: "doenet-w0106",
-                    message: format!(
-                        "Invalid format for attribute {attr} of `<{tag}>`: `${}` is a point, so the tag is made as if {attr} were not written.",
-                        self.rd.dast.macro_display(m)
-                    ),
-                    node: Some(node),
-                    args: crate::diagnostics::texts(vec![
-                        ("attribute", attr.clone()),
-                        ("componentType", tag),
-                    ]),
-                    attribute: Some(attr),
-                });
+                self.point_setting_error(node, component_type, a, m);
                 return Ok(self.choice_text(default));
             }
             _ => {
