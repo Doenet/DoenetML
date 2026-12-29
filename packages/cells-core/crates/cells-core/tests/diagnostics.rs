@@ -868,11 +868,13 @@ fn a_style_0_the_doenetml_decides_through_a_reference_is_a_warning() {
         vec![(DiagnosticKind::Warning, Some("styleNumber".to_string()))]
     );
     assert!(at(&graph(r#"<number name="n">2</number>"#)).is_empty());
-    assert!(
+    // One a reader enters is an info at load, whatever its value then
+    // (INHERITANCE-1.5, DIAGNOSTICS-2.9).
+    assert_eq!(
         at(&graph(
             r#"<mathInput name="n" prefill="0"><label>n</label></mathInput>"#
-        ))
-        .is_empty()
+        )),
+        vec![(DiagnosticKind::Info, Some("styleNumber".to_string()))]
     );
     assert!(
         at(&graph(

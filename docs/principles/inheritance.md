@@ -2365,11 +2365,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "styleNumber=\"$n\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -2425,11 +2420,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "styleNumber=\"$n\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -2445,11 +2435,6 @@ expectedFailures:
         reason: "the copy takes style 1, the tag's default, not its source's 4"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
 
 ```yaml case
@@ -2558,11 +2543,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (typeMath): no info at "styleNumber=\"$n\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -2620,11 +2600,6 @@ expectedFailures:
             - "after the load: renders C: style.markerColor"
             - "after the load: renders C: style.markerColorDarkMode"
             - "after the load: renders C: style.markerStyle"
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
 
 ```yaml case
@@ -2764,11 +2739,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -2868,11 +2838,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -2928,11 +2893,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
 ```
@@ -3317,11 +3277,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -3361,11 +3316,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "styleNumber=\"$g\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "styleNumber=\"$g\""'
 ```
@@ -3766,13 +3716,6 @@ expectedFailures:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#4227, #2983"
-        reason: "no text color is sent for a <text>, or a <function> or a <point> drawn as text (#4227); no info at a styleNumber outside a graph (#2983)"
-        fails:
-            - 'after the load: renders P: textColor'
-            - 'after step 1 (typeMath): renders P: textColor'
             - 'no info at "styleNumber=\"$sn\""'
 ```
 

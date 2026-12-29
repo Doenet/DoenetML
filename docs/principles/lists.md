@@ -12562,11 +12562,6 @@ expectedFailures:
             - "after step 1 (typeText): renders pl[2]"
             - "after step 2 (typeMath): renders pl[2]"
             - 'no info at "styleNumber=\"$n\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$n\""'
 ```
 
 ```yaml case

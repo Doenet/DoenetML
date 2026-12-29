@@ -385,6 +385,7 @@ impl<'a> Planning<'a> {
             self.seed_rebuilt_iterations();
             self.refuse_stateful_extends(&to_plan);
             self.warn_style_zero();
+            self.warn_style_from_input();
             self.warn_weight_unused();
             self.diagnose_weights(&to_plan);
             self.own_navigation(&to_plan);

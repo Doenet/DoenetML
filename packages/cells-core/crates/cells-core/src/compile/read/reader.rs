@@ -125,6 +125,13 @@ pub(in crate::compile) struct Arenas {
     /// A graphical object's `styleNumber` given by a reference, as the
     /// style walk found it: its node, its template and the reference.
     pub(in crate::compile) style_refs: Vec<(NodeId, TemplateId, RefId)>,
+    /// A `styleNumber` written on an element as a reference, as the style
+    /// walk found it: its node, its template, the reference, whether a 0
+    /// in it is read as not written (what draws in a style's colors), and
+    /// the style it then gives way to, where that is fixed (DIAGNOSTICS-2.9,
+    /// #2983).
+    pub(in crate::compile) style_reads:
+        Vec<(NodeId, TemplateId, RefId, bool, Option<StyleFallback>)>,
     /// The maths whose text holds a blank (`()`, `8/`), which are no
     /// number.
     pub(in crate::compile) blank_maths: HashSet<(TemplateId, ElemId)>,
@@ -1092,4 +1099,12 @@ mod tests {
         ar.ref_mut(q).hops = 3;
         assert!(!ar.walked_before.contains_key(&q));
     }
+}
+
+/// The style a 0 in a `styleNumber` gives way to (`style_reads`): a
+/// number as written, or a referent's, read once it is planned.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::compile) enum StyleFallback {
+    Value(f64),
+    Of(RefId),
 }
