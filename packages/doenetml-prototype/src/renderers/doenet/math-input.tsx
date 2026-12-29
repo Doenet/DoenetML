@@ -402,7 +402,10 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const dismissPreviewRef = React.useRef(preview.dismissPreview);
     dismissPreviewRef.current = preview.dismissPreview;
 
-    const state = useInputValidationState(labelProps.creditAchieved);
+    const state = useInputValidationState(
+        labelProps.creditAchieved,
+        labelProps.answerJustSubmitted,
+    );
     const t = useT();
     // A verdict is the document's word, as `DoenetViewer`'s (`tContent`).
     const tContent = useContentT();

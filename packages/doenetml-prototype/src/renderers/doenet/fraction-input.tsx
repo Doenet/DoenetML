@@ -27,7 +27,8 @@ type FractionInputData = { props: InputLabelProps };
 export const FractionInput: BasicComponentWithPassthroughChildren<
     FractionInputData
 > = ({ node, children, htmlId }) => {
-    const { label, labelPosition, creditAchieved } = node.data.props;
+    const { label, labelPosition, creditAchieved, answerJustSubmitted } =
+        node.data.props;
     const checkWork = useDelegatedCheckWork(htmlId);
     const t = useT();
     // A verdict is the document's word, as `DoenetViewer`'s (`tContent`).
@@ -37,7 +38,7 @@ export const FractionInput: BasicComponentWithPassthroughChildren<
     // colors none).
     const shortDescription = withValidationState(
         node.data.props.shortDescription,
-        useInputValidationState(creditAchieved),
+        useInputValidationState(creditAchieved, answerJustSubmitted),
         tContent,
     );
     // Its own label, then a `<label for>` written apart from it.

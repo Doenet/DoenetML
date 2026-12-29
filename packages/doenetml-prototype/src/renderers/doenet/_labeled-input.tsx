@@ -25,6 +25,10 @@ export type InputLabelProps = {
     externalLabelElementId?: number;
     /** The credit it shows once its answer is submitted (ADR 0077). */
     creditAchieved?: number;
+    /** Whether the answer it is for was just submitted: sent to an input
+     * that names its answer with `forAnswer`, which has no answer around
+     * it to tell it (#3879). */
+    answerJustSubmitted?: boolean;
     /** Its own `<label>` child, as an element the view sends apart, with
      * its markup; drawn by the label renderer, as `DoenetViewer` draws it. */
     labelElementId?: number;

@@ -45,11 +45,22 @@ export function useDelegatedCheckWork(htmlId: string | undefined) {
  * The validation state an input shows, as `DoenetViewer`'s
  * `calculateValidationState` names it, for its `…-correct` /
  * `…-incorrect` / `…-partialcorrect` / `…-unvalidated` classes: none
- * outside an answer, `unvalidated` until its answer was just submitted
- * (`undefined` context: no answer is around it).
+ * for an input no answer is for, `unvalidated` until its answer was just
+ * submitted. An input in an answer learns that from the answer around it
+ * (`AnswerJustSubmittedContext`); one outside the answer it names with
+ * `forAnswer` from its own `answerJustSubmitted`, which the core sends it
+ * (#3879).
  */
-export function useInputValidationState(creditAchieved: number | undefined) {
-    const justSubmitted = React.useContext(AnswerJustSubmittedContext);
+export function useInputValidationState(
+    creditAchieved: number | undefined,
+    answerJustSubmitted?: boolean,
+) {
+    const around = React.useContext(AnswerJustSubmittedContext);
+    const justSubmitted =
+        around ??
+        (typeof answerJustSubmitted === "boolean"
+            ? answerJustSubmitted
+            : undefined);
     if (justSubmitted === undefined) {
         return undefined;
     }
