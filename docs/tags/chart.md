@@ -836,10 +836,10 @@ still multiples of the step. One bound written at or past the end the axis would
 other end follows it, to where a scatter's axis ends for values that are all at that bound: `yMin="6"`
 over a bar of 4 gives an axis from 6 to 7. What lies past a bound isn't drawn: a bar and a line are cut off there,
 though a bar is still measured from 0; a point past it is left out whole, and one inside it is drawn
-whole, however near the edge. A value whose bar lies wholly past a bound written, or whose point does,
-isn't seen: an info at it, or at the tag it is in for text, as for a value outside a histogram's cut
-points (chart.bins). It is there at load for a value a reader can change, whatever the value is then
-(DIAGNOSTICS-2.9). A bar only cut off has none.
+whole, however near the edge. A value of a bar, a scatter or a line chart whose bar or point lies wholly past a bound the DoenetML
+fixes isn't seen: an info at it, or at the tag it is in for text, as for a value outside a histogram's
+cut points (chart.bins). For a value a reader can take past the bound, it is there at load, whatever
+the value is then (DIAGNOSTICS-2.9). A bar only cut off has none.
 
 A bound that isn't a number, or is infinite, is an error at it, read as not written (DIAGNOSTICS-2.8).
 Two bounds that are reversed or equal are an error at the chart, as neither alone is wrong, and the
@@ -1095,7 +1095,7 @@ expect:
 expectedFailures:
     js:
         ref: "#5585"
-        reason: "the bound is ignored"
+        reason: "the bound is ignored, and there is no info"
         fails:
             - 'after the load: renders a: yRange is [0,5], expected [6,7]'
             - 'after the load: renders a: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
@@ -1114,7 +1114,7 @@ expectedFailures:
             - 'after the load: no info at "<chart name=\"f\" type=\"bar\" yMin=\"5\">4</chart>"'
     cells:
         ref: "#5585"
-        reason: "the bound is ignored"
+        reason: "the bound is ignored, and there is no info"
         fails:
             - 'after the load: renders a: yRange is [0,5], expected [6,7]'
             - 'after the load: renders a: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
@@ -1238,17 +1238,17 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a value past a bound is an info at it, one from an input at load, whatever it is, and a bar cut off has none
+name: a value past a bound is an info at it, one from a slider at load, whatever it is, and a bar cut off has none
 principle: DIAGNOSTICS-2.9
 doenetML: |
     <chart name="a" type="bar" yMin="5"><number>4</number><number>9</number></chart>
-    <chart name="b" type="scatter" yMax="5"><series x="1 2 3"><number>4</number><number>99</number><number>2</number></series></chart>
+    <chart name="b" type="scatter" yMax="5"><series x="1 2 3"><number>3</number><number>99</number><number>2</number></series></chart>
     <chart name="d" type="bar" yMax="5"><number>9</number></chart>
-    <mathInput name="m" prefill="4"/><chart name="e" type="scatter" yMax="5"><series x="1 2">$m 2</series></chart>
+    <slider name="m" from="0" to="10" initialValue="4"/><chart name="e" type="scatter" yMax="5"><series x="1 2">$m 2</series></chart>
 expect:
     renders:
         a: { kind: chart, bars: [{ y: [5, 9] }] }
-        b: { kind: chart, points: [{ at: [1, 4] }, { at: [3, 2] }] }
+        b: { kind: chart, points: [{ at: [1, 3] }, { at: [3, 2] }] }
         d: { kind: chart, bars: [{ y: [0, 5] }] }
         e: { kind: chart, points: [{ at: [1, 4] }, { at: [2, 2] }] }
     diagnostics:
@@ -1256,7 +1256,7 @@ expect:
         - { level: info, marks: "<number>99</number>" }
         - { level: info, marks: "$m" }
 steps:
-    - { do: typeMath, name: m, value: "8", expect: { renders: { e: { kind: chart, points: [{ at: [2, 2] }] } } } }
+    - { do: slide, name: m, to: 8, expect: { renders: { e: { kind: chart, points: [{ at: [2, 2] }] } } } }
 expectedFailures:
     js:
         ref: "#5585"
@@ -1265,9 +1265,9 @@ expectedFailures:
             - 'after the load: no info at "<number>4</number>"'
             - 'after the load: no info at "<number>99</number>"'
             - 'after the load: no info at "$m"'
-            - 'after step 1 (typeMath): no info at "<number>4</number>"'
-            - 'after step 1 (typeMath): no info at "<number>99</number>"'
-            - 'after step 1 (typeMath): no info at "$m"'
+            - 'after step 1 (slide): no info at "<number>4</number>"'
+            - 'after step 1 (slide): no info at "<number>99</number>"'
+            - 'after step 1 (slide): no info at "$m"'
     cells:
         ref: "#5585"
         reason: "no info"
@@ -1275,9 +1275,9 @@ expectedFailures:
             - 'after the load: no info at "<number>4</number>"'
             - 'after the load: no info at "<number>99</number>"'
             - 'after the load: no info at "$m"'
-            - 'after step 1 (typeMath): no info at "<number>4</number>"'
-            - 'after step 1 (typeMath): no info at "<number>99</number>"'
-            - 'after step 1 (typeMath): no info at "$m"'
+            - 'after step 1 (slide): no info at "<number>4</number>"'
+            - 'after step 1 (slide): no info at "<number>99</number>"'
+            - 'after step 1 (slide): no info at "$m"'
 ```
 
 ### chart.slices: a pie draws the values of its one series as shares of a circle, clockwise from the top
@@ -2088,10 +2088,9 @@ expect:
 ### chart.printed-values: `displayValues` prints each value beside what is drawn for it
 
 **Statement.** With `displayValues`, each value is printed beside its mark, unless the mark lies
-wholly past a bound (chart.axes); a bar cut off at the bound it runs to has its value at that edge, inside
-the chart: above a bar, below a
-negative one, above a point, whether or not a line chart draws its points, and at the rim of a
-pie's slice, outside it. A histogram prints the count of each bin above its bar, 0 for
+wholly past a bound (chart.axes): above a bar, below a
+negative one, above a point, whether or not a line chart draws its points, and at the rim of a pie's slice, outside it. A bar cut off at the end it runs to has its value at that
+edge, inside the chart: below the top edge, or above the bottom one for a negative bar. A histogram prints the count of each bin above its bar, 0 for
 a bin with no values, and a box plot prints nothing (chart.boxes). In a stacked chart each is at the end of its own part of the bar, over
 whatever is drawn there. Without it, a chart prints no values.
 
@@ -2945,8 +2944,8 @@ expectedFailures:
   -5 and 5, and its numbers are -4, -2, 0, 2 and 4, on both cores: the round step its ends are
   multiples of is 5, and the one it is numbered with 2.
 - **A bound a reader can change**: where the info for a value past it goes isn't stated.
-- **The values of a box plot, or of a histogram's bar, that lie past a bound**: whether they have an
-  info isn't stated.
+- **The values of a box plot's box or outlier, or of a histogram's bar, that lie past a bound**: whether
+  they have an info isn't stated. The cases have none, as both cores do now.
 - **A pie's shares**: whether a slice prints or says its percentage is #1892.
 - **A label's math in what a screen reader says**: it is said as its LaTeX (#1899).
 - **Whether a drawing fits its picture**: the room left for the numbers, the names, the title and a
