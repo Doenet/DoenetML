@@ -247,6 +247,38 @@ impl<'a> Planning<'a> {
                 component_type: component_type.tag().into(),
             });
         }
+        // Nor from a choice input that chooses several, named whole: its
+        // value is the list of what is chosen, whatever is (LISTS-1.3,
+        // #5021).
+        let plan = &self.ar.refs[p.index()];
+        if matches!(
+            component_type.def().extend_value,
+            Some(ExtendValue::Point(_) | ExtendValue::Expr(_))
+        ) && plan.entries.is_empty()
+            && plan.then.is_none()
+            && plan.node != NodeId::NONE
+            && self.rd.dast.macro_path(plan.node).len() == 1
+            && let Some((rt, x)) = self.rd.static_target(&self.ar, t, p)
+            && let target = self.rd.referent_row(rt, x)
+            && target.component_type.tag().ends_with("hoiceInput")
+            && target.written() != NodeId::NONE
+            && self
+                .rd
+                .dast
+                .attr_peek(target.written(), "selectMultiple")
+                .is_some_and(|a| {
+                    let d = self.rd.dast;
+                    !matches!(d.attr_children(a), &[k]
+                    if d.kind(k) == NodeKind::Text && d.str(k).trim().eq_ignore_ascii_case("false"))
+                })
+        {
+            return Err(Error::ExtendsSeveral {
+                // Its list, whose entry the hint names.
+                referent: format!("{}.selectedValues", self.rd.dast.macro_written(plan.node)),
+                kind: "`<choiceInput selectMultiple>`".into(),
+                component_type: component_type.tag().into(),
+            });
+        }
         // A text can't be made from a point (TYPES-2.1): a point-valued
         // prop (`$c.center`) is no text.
         if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value

@@ -244,15 +244,6 @@ expectedFailures:
             - 'after step 1 (choose): unexpected info doenet-i0061 at "<point extend=\"$c1.selectedValues\"/>"'
             - 'after step 1 (choose): no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
             - 'after step 2 (choose): no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
-    cells:
-        ref: "#5021, #5180"
-        reason: "made from what is chosen, or refused with another error, and no info at load where a reader could cause it"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (choose): p shows'
-            - 'after step 2 (choose): p shows'
-            - 'no error at "<point extend=\"$ci\"/>"'
-            - 'no error at "<math extend=\"$ci\"/>"'
 ```
 
 ### choiceInput.inline: `inline` draws a dropdown, which chooses the same way

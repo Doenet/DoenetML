@@ -256,3 +256,19 @@ fn an_entry_of_several_chosen_is_an_info() {
     );
     assert!(codes_of(r#"<choiceInput name="ci"><choice>yes</choice><choice>no</choice></choiceInput><p>$ci.selectedValues[1]</p>"#).is_empty());
 }
+
+/// A tag of one value made from a choice input with selectMultiple, named
+/// whole, is an error at load, whatever is chosen (LISTS-1.3, #5021).
+#[test]
+fn one_value_from_a_choice_input_that_chooses_several_is_an_error() {
+    let doc = load(r#"<choiceInput name="ci" selectMultiple><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><choiceInput name="c1"><choice><math>(5,6)</math></choice></choiceInput><p name="p">[<point extend="$ci"/>] [<math extend="$ci"/>]</p><p name="q">[<point extend="$c1"/>]</p>"#).unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-e0064")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(errors.len(), 2);
+    assert!(errors[0].contains("`$ci.selectedValues[1]`"), "{errors:?}");
+    assert_eq!(common::text(&doc, "q"), "[＿]");
+}
