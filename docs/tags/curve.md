@@ -510,6 +510,26 @@ expectedFailures:
             - 'after step 3 (drag): unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
 ```
 
+```yaml case
+name: a parametrized curve of a function with a domain holds the point at its nearest point within it
+doenetML: |
+    <graph><curve name="c"><function domain="[0,1]" variables="t">(t,t^2)</function></curve><point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>
+    <p name="p">($P.x,$P.y)</p>
+expect: { showsOf: [{ name: p, shows: "(1,1)" }] }
+expectedFailures:
+    js:
+        ref: "#5279"
+        reason: "the point stays where it is put"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5258"
+        reason: "refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
+```
+
 ## Label and style
 
 ### curve.label: a curve's label
@@ -1349,6 +1369,21 @@ expectedFailures:
             - 'after the load: no warning at "(2,2)"'
 ```
 
+```yaml case
+name: vectors written alone and in a `<controlVectors>`, mixed, are taken in the order written
+doenetML: |
+    <graph><curve name="c" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors>(7,8)</controlVectors> (3,1) <controlVectors direction="both">(4,1) (0,2)</controlVectors></bezierControls></curve></graph>
+    <p name="p">$c.controlVectors</p>
+expect:
+    showsOf: [{ name: p, shows: "(7, 8), (-7, -8), (3, 1), (-3, -1), (4, 1), (0, 2)" }]
+expectedFailures:
+    cells:
+        ref: "#5277"
+        reason: "the vectors written alone are taken first"
+        fails:
+            - "after the load: p shows"
+```
+
 ### curve.control-directions: `direction` says which of a point's controls are given
 
 **Statement.** `direction` on a `<controlVectors>` is `symmetric`, when not written: its one vector, and the opposite on the other
@@ -1812,6 +1847,26 @@ expectedFailures:
             - "after a save and reload:"
 ```
 
+```yaml case
+principle: [INTERACTION-1.2, NAMES-1.7]
+name: a control whose first coordinate is the second of another, and the other way around
+doenetML: |
+    <graph><curve name="c" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors>(2,1)</controlVectors><controlVectors>($c.controlVectors[3][1][2],4)</controlVectors><controlVectors>($c.controlVectors[2][1][2],-2)</controlVectors></bezierControls></curve></graph>
+    <p name="p">$c.controlVectors[2][1] $c.controlVectors[3][1]</p>
+expect:
+    showsOf: [{ name: p, shows: "(-2, 4) (4, -2)" }]
+steps:
+    - { do: drag, name: c, part: [2, 1], to: [5, 7], expect: { showsOf: [{ name: p, shows: "(5, 7) (7, 5)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5278"
+        reason: "refused as a cycle"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0005 at "<curve name=\"c\" through=\"(1,2) (3,4) (-5,6)\"><bezierControls><controlVectors>(2,1)</controlVectors><controlVectors>($c.controlVectors[3][1][2],4)</controlVectors><controlVectors>($c.controlVectors[2][1][2],-2)</controlVectors></bezierControls></curve>"'
+            - "after step 1 (drag): Error: a <_error> has no part"
+```
+
 ### curve.control-points: a control point is reached by two indices, its through point's and its side's
 
 **Statement.** Each point a spline goes through has two control points, one on each side of it, so
@@ -1937,8 +1992,7 @@ expectedFailures:
 - **What a point is held to on a curve drawn over less than its functions' whole range**: not stated. One constrained to a
   function's curve with a `parMin` or `parMax` written keeps its `x` past them too, off what is drawn, on
   both cores; with `nearestPointAsCurve` the JavaScript core holds it to what is drawn, the cells core to
-  the whole curve. One constrained to a parametrized curve of a function with a `domain`
-  stays where it is put on the JavaScript core.
+  the whole curve.
 - **An extrapolation at an end whose control vector is (0,0)**, as with `splineTension="0"`: not stated. Both cores draw
   nothing past the end, and give the mode as `line`.
 - **The critical points of a curve with a control vector that is (0,0)**: not stated. Both cores list each such point
