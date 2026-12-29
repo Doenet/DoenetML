@@ -719,16 +719,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.contains(".jxgbox .JXGtext", "a label").should("be.visible");
     });
 
-    knownFailure(
-        "CORE-REQUESTS row 255",
-        "unchecking the boolean input leaves the circle and its swatch filled: the action's diff leaves out the circle's filled, which leaves the view, and the legend's changed legendElements",
-        "marker and rectangle swatches are restyled in place",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("marker and rectangle swatches are restyled in place", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <booleanInput name="bi" prefill="true" />
     <graph>
         <point name="P" styleNumber="10">(1,2)</point>
@@ -745,54 +741,53 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
             lineColor="#0000ff" lineOpacity="1" />
     </setup>
     `,
-                    },
-                    "*",
-                );
+                },
+                "*",
+            );
+        });
+
+        cy.contains(".jxgbox .JXGtext", "a circle").should("be.visible");
+
+        // The marker swatch is the only fully opaque red element: the point it
+        // stands for is drawn translucent. The rectangle swatch is the only
+        // green polygon; the circle it stands for is an ellipse.
+        const ids = {};
+        cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='1']")
+            .should("have.length", 1)
+            .then(($marker) => {
+                ids.marker = $marker.attr("id");
+                expect(ids.marker).to.be.a("string").and.not.be.empty;
+            });
+        cy.get(".jxgbox svg polygon[fill='#00ff00']")
+            .should("have.length", 1)
+            .then(($rectangle) => {
+                ids.rectangle = $rectangle.attr("id");
+                expect(ids.rectangle).to.be.a("string").and.not.be.empty;
             });
 
-            cy.contains(".jxgbox .JXGtext", "a circle").should("be.visible");
+        // Unfilling the circle restyles the rectangle swatch, which JSXGraph
+        // draws unfilled by taking its fill opacity to zero. Both swatches are
+        // still the objects they were: only their attributes changed.
+        cy.get("#bi").click();
 
-            // The marker swatch is the only fully opaque red element: the point it
-            // stands for is drawn translucent. The rectangle swatch is the only
-            // green polygon; the circle it stands for is an ellipse.
-            const ids = {};
-            cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='1']")
+        cy.then(() => {
+            cy.get(`.jxgbox svg polygon#${ids.rectangle}`)
                 .should("have.length", 1)
-                .then(($marker) => {
-                    ids.marker = $marker.attr("id");
-                    expect(ids.marker).to.be.a("string").and.not.be.empty;
-                });
-            cy.get(".jxgbox svg polygon[fill='#00ff00']")
+                .and("have.attr", "fill-opacity", "0");
+            cy.get(`.jxgbox svg #${ids.marker}`)
                 .should("have.length", 1)
-                .then(($rectangle) => {
-                    ids.rectangle = $rectangle.attr("id");
-                    expect(ids.rectangle).to.be.a("string").and.not.be.empty;
-                });
+                .and("have.attr", "fill", "#ff0000");
+        });
 
-            // Unfilling the circle restyles the rectangle swatch, which JSXGraph
-            // draws unfilled by taking its fill opacity to zero. Both swatches are
-            // still the objects they were: only their attributes changed.
-            cy.get("#bi").click();
+        cy.get("#bi").click();
 
-            cy.then(() => {
-                cy.get(`.jxgbox svg polygon#${ids.rectangle}`)
-                    .should("have.length", 1)
-                    .and("have.attr", "fill-opacity", "0");
-                cy.get(`.jxgbox svg #${ids.marker}`)
-                    .should("have.length", 1)
-                    .and("have.attr", "fill", "#ff0000");
-            });
-
-            cy.get("#bi").click();
-
-            cy.then(() => {
-                cy.get(`.jxgbox svg polygon#${ids.rectangle}`)
-                    .should("have.length", 1)
-                    .and("have.attr", "fill", "#00ff00")
-                    .and("have.attr", "fill-opacity", "1");
-            });
-        },
-    );
+        cy.then(() => {
+            cy.get(`.jxgbox svg polygon#${ids.rectangle}`)
+                .should("have.length", 1)
+                .and("have.attr", "fill", "#00ff00")
+                .and("have.attr", "fill-opacity", "1");
+        });
+    });
 
     it("swatches agree with their objects in both themes", () => {
         cy.window().then(async (win) => {
