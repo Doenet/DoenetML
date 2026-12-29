@@ -3351,11 +3351,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "simplify=\"$sim\""'
-    cells:
-        ref: "#3010, #5180"
-        reason: "simplify written as a reference is an error on a math, so those maths show an error box; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "simplify=\"$sim\""'
 ```
 
 ```yaml case
@@ -4356,12 +4351,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "simplify=\"$s1\""'
-            - 'no info at "simplify=\"$s2\""'
-    cells:
-        ref: "#3010, #5180"
-        reason: "simplify written as a reference is an error on a math, so the three show an error box; no info at load where a reader could cause it"
         fails:
             - 'no info at "simplify=\"$s1\""'
             - 'no info at "simplify=\"$s2\""'

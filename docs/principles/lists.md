@@ -1239,7 +1239,6 @@ expectedFailures:
         ref: "#5180, #3798"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "$which[2]"'
             - 'no info at "$which"'
 ```
 
@@ -2604,22 +2603,14 @@ expectedFailures:
             - 'after step 2 (typeMath): shows'
             - 'after step 3 (typeMath): shows'
             - 'after step 4 (typeMath): shows'
-            - 'no info at "$c[5].text"'
             - 'no error at "$c.displayDigits"'
             - 'no error at "$c.styleNumber"'
-            - 'no info at "$c[2].value"'
-            - 'no info at "$c[2].text"'
-            - 'no info at "$c[2].latex"'
-            - 'no info at "$c[2].number"'
             - 'no info at "$c[$i].value"'
             - 'no info at "$c[2].displayDigits"'
             - 'no info at "$c[2].fixed"'
             - 'no info at "$c[2].hidden"'
-            - 'no info at "$c[2].isNumber"'
             - 'no info at "$c[2].styleNumber"'
             - 'no info at "$c[2].anchor"'
-            - 'no info at "$s[2].math"'
-            - 'no info at "$s[2].text"'
             - 'no info at "$s[$i].text"'
             - 'no info at "$c[1].fixed"'
             - 'no info at "displayDigits=\"$dd\""'
@@ -6649,11 +6640,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$mi[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi[2]"'
 ```
 
 ```yaml case
@@ -7240,7 +7226,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$mi"'
-            - 'no info at "$mi[2]"'
 ```
 
 ```yaml case

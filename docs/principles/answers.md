@@ -535,11 +535,6 @@ expectedFailures:
             - 'no error at "$a.submittedResponses.mi"'
             - 'no error at "$b.currentResponses.mi"'
             - 'no info at "$mi[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi[1]"'
 ```
 
 ```yaml case

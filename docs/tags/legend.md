@@ -561,11 +561,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "position=\"$ti\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "position=\"$ti\""'
 ```
 
 ```yaml case
@@ -600,11 +595,6 @@ expectedFailures:
         fails:
             - 'no info at "position=\"$ti\""'
             - 'unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\"><label>a</label></legend>"'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "position=\"$ti\""'
 ```
 
 ```yaml case

@@ -2123,13 +2123,6 @@ expectedFailures:
             - 'no info at "xLabelPosition=\"$xp\""'
             - 'no info at "yLabelPosition=\"$yp\""'
             - 'no info at "yLabelAlignment=\"$ya\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "xLabelPosition=\"$xp\""'
-            - 'no info at "yLabelPosition=\"$yp\""'
-            - 'no info at "yLabelAlignment=\"$ya\""'
 ```
 
 ```yaml case
@@ -2737,11 +2730,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -2835,11 +2823,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "anchor=\"$a\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
@@ -3049,11 +3032,6 @@ expectedFailures:
             - 'no info at "positionFromAnchor=\"$pos\""'
             - 'no info at "anchor=\"$ae\""'
             - 'no info at "anchor=\"$ad\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -3130,11 +3108,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "anchor=\"$a\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
@@ -3421,11 +3394,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a1\""'
             - 'no info at "positionFromAnchor=\"$pos1\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
 ```yaml case
@@ -3488,11 +3456,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "anchor=\"$a1\""'
-            - 'no info at "positionFromAnchor=\"$pos1\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
@@ -3564,11 +3527,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#4238"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
@@ -3721,11 +3679,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "anchor=\"$a1\""'
-            - 'no info at "positionFromAnchor=\"$pos1\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
@@ -3949,11 +3902,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -4176,11 +4124,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -4257,11 +4200,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "anchor=\"$a\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
@@ -4397,11 +4335,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -4501,11 +4434,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -4563,11 +4491,6 @@ expectedFailures:
         fails:
             - 'no info at "positionFromAnchor=\"$w\""'
             - 'unexpected info doenet-i0048 at "<text name=\"t\" anchor=\"(3,4)\" positionFromAnchor=\"$w\">a</text>"'
-    cells:
-        ref: "#4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "positionFromAnchor=\"$w\""'
 ```
 
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item

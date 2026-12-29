@@ -1687,12 +1687,6 @@ expectedFailures:
         fails:
             - 'no info at "$mi[1]"'
             - 'no info at "$mi[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi[1]"'
-            - 'no info at "$mi[2]"'
 ```
 
 ```yaml case
@@ -2136,11 +2130,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "labelPosition=\"$ti\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -2194,9 +2183,4 @@ expectedFailures:
         fails:
             - 'no info at "labelPosition=\"$ti\""'
             - 'unexpected info doenet-i0048 at "<mathInput name=\"mi\" labelPosition=\"$ti\"><label>L</label></mathInput>"'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```

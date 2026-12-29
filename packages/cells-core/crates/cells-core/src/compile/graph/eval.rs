@@ -802,6 +802,34 @@ pub(crate) fn check_choices(
     Ok(picks)
 }
 
+/// The fewest a count `n` can be, as far as its definition shows: a
+/// constant's least, a sum's the sum of its terms', and 0 for a value a
+/// reader can change (entries written beside a list of a live length are
+/// there whatever its length).
+fn least_count(k: &mut Constants<'_, '_>, n: GraphNode, depth: u32) -> f64 {
+    if depth > 64 {
+        return 0.0;
+    }
+    if k.is_constant(n) {
+        return match k.range(n) {
+            Range::Span(lo, _) if lo.is_finite() => lo.max(0.0),
+            _ => 0.0,
+        };
+    }
+    let g = k.g;
+    match &g.defs[n.index()] {
+        Def::Alias(v) => least_count(k, *v, depth + 1),
+        Def::Op(op) if **op == GraphOp::Spec(OpSpec::Add) => {
+            let inputs = op.inputs().to_vec();
+            inputs
+                .into_iter()
+                .map(|i| least_count(k, i, depth + 1))
+                .sum()
+        }
+        _ => 0.0,
+    }
+}
+
 /// A literal index past the most picks a select makes, or the most values
 /// a selection draws, where a value gives how many: it can never give
 /// anything (DIAGNOSTICS-2.7), as one past a literal count can't.
@@ -830,6 +858,24 @@ fn check_draw_indexes(
             && ["numToSelect", "numSamples"]
                 .iter()
                 .any(|a| c.dast.attr_peek(node, a).is_some());
+        // A count a reader can change (an input's, a value a button
+        // writes, or what reads one) may be below the index: an info at
+        // load, whatever the count is then (DIAGNOSTICS-2.9, #5180).
+        if !k.is_constant(live) && at as f64 > least_count(k, live, 0) {
+            let m = c.plans.refs[p.index()].node;
+            // An index the author wrote, not an entry a planner splices.
+            if !m.is_none() && c.dast.is_macro(m) && c.dast.macro_has_index(m) {
+                let written = c.dast.macro_written(m);
+                let message = format!(
+                    "'${written}' names nothing while what it indexes has fewer than {at}, and a reader can change how many it has: it shows a blank then"
+                );
+                let info = Diagnostic::info("doenet-i0054", Some(m), message);
+                if !k.warnings.contains(&info) {
+                    k.warnings.push(info);
+                }
+            }
+            continue;
+        }
         if drawn
             && k.is_constant(live)
             && let Range::Span(least, most) = k.range(live)

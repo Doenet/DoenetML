@@ -2519,13 +2519,31 @@ impl<'a> SourceReader<'a> {
                     ),
                     _ => None,
                 };
-                let Some(length) = length else {
-                    return;
-                };
-                format!(
-                    "'${}' names nothing while what it indexes is shorter, and its length is read from '${length}', which a reader enters: it shows a blank then",
-                    written()
-                )
+                match (length, &plan.steps[..], plan.entries.is_empty()) {
+                    (Some(length), ..) => format!(
+                        "'${}' names nothing while what it indexes is shorter, and its length is read from '${length}', which a reader enters: it shows a blank then",
+                        written()
+                    ),
+                    // A conditional with no `<else>`, which may show
+                    // nothing (DIAGNOSTICS-2.9, #5180).
+                    (None, [Step::Elem(_), Step::Iface(cid, path)], true)
+                        if path.is_empty()
+                            && self.choice(*cid).reactive
+                            && self.choice(*cid).conditions.iter().all(Option::is_some)
+                            && self.dast.macro_has_index(m) =>
+                    {
+                        format!(
+                            "'${}' names nothing while no case is shown: it shows a blank then",
+                            written()
+                        )
+                    }
+                    // A list input's: as many as a reader enters.
+                    (None, [Step::Elem(x)], false) if self.is_list_input(rt, *x) => format!(
+                        "'${}' names nothing while a reader has entered fewer: it shows a blank then",
+                        written()
+                    ),
+                    _ => return,
+                }
             }
         };
         // An extend's reference is marked at its element, which it makes.
@@ -2863,6 +2881,43 @@ impl<'a> SourceReader<'a> {
         count: &[&str],
     ) -> Option<String> {
         self.length_from_input_within(t, x, count, 0)
+    }
+
+    /// Whether element `x` of template `t` is an input of a list a reader
+    /// enters (`<mathInput list>`).
+    fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
+        let el = self.elem(t, x);
+        el.component_type.is_input()
+            && el.node != NodeId::NONE
+            && self.dast.kind(el.node) == NodeKind::Element
+            && self.dast.attr_peek(el.node, "list").is_some()
+    }
+
+    /// The first reference written in attribute `a` of an element of
+    /// template `t` in scope `scope` that names an input, as written
+    /// (`horizontalAlign="$t"`), with the input's type: what a reader
+    /// enters reaches the attribute (DIAGNOSTICS-2.9).
+    pub(in crate::compile) fn attr_input_of(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        a: AttrId,
+    ) -> Option<(String, ComponentType)> {
+        let d = self.dast;
+        d.attr_children(a)
+            .iter()
+            .copied()
+            .filter(|&k| d.kind(k) == NodeKind::Macro)
+            .find_map(|k| {
+                let names = d.macro_path(k);
+                let (hops, e) = self
+                    .lookup_in_doc(t, scope, names[0], 0, k)
+                    .ok()
+                    .flatten()?;
+                let ty = self.elem(self.template_up(t, hops), e).component_type;
+                ty.is_input()
+                    .then(|| (format!("${}", d.macro_written(k)), ty))
+            })
     }
 
     /// [`Self::length_from_input`], `depth` lists read through: a repeat

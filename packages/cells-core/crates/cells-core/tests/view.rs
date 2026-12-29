@@ -5685,10 +5685,14 @@ fn a_capped_list_of_positions_counts_and_lists_its_entries() {
     // target would go.
     let q = doc.resolve_path("q").unwrap();
     assert_eq!(doc.rendered_text(q), "1|＿");
+    // `$se[2]` names nothing while `m` is below 2: an info (DIAGNOSTICS-2.9).
     assert!(
-        doc.diagnostics()
-            .iter()
-            .all(|d| d.code == "doenet-a0003" || d.code == "cells-parameter-may-empty"),
+        doc.diagnostics().iter().all(|d| [
+            "doenet-a0003",
+            "cells-parameter-may-empty",
+            "doenet-i0054"
+        ]
+        .contains(&d.code)),
         "{:?}",
         doc.diagnostics()
     );

@@ -5514,11 +5514,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'after the load: no info at "$mi[$v]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "$mi[$v]"'
 ```
 
 ```yaml case

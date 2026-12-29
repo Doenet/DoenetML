@@ -90,10 +90,16 @@ impl Planning<'_> {
         // writes, else what its extend's referent gave, else the default.
         // Peeked, not read: an echo is no reading of the attribute, so one
         // the type's planner does not act on is still refused (ADR 0021).
+        let mut told = crate::fx::HashSet::default();
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
             let Some(default) = def.echo else {
                 continue;
             };
+            if let Some(choices) = def.choices
+                && told.insert(def.name)
+            {
+                self.info_setting_from_input(t, e, def.name, choices, default);
+            }
             // One the document never reads is the missing value (ADR 0127).
             if crate::compile::unread_derived(def) {
                 continue;
@@ -139,6 +145,12 @@ impl Planning<'_> {
             let Some(echo) = row.echo else {
                 continue;
             };
+            if let Some(choices) = echo.choices
+                && echo.specified.is_none()
+                && told.insert(row.name)
+            {
+                self.info_setting_from_input(t, e, row.name, choices, echo.default);
+            }
             // A number display setting given by a value is read by whatever
             // shows the component or a value of it (#4419).
             let shown_by = node != NodeId::NONE
@@ -1965,6 +1977,63 @@ impl Planning<'_> {
         }
     }
 
+    /// An info at attribute `name` of element `e` of template `t` when it
+    /// is a choice of settings among `choices` read from text a reader
+    /// types: its `default` while that is none of them, at load and for
+    /// good (DIAGNOSTICS-2.9, #5180). A choice or boolean input offers the
+    /// settings it gives. Not yet an `<animateFromSequence>`'s, whose cases
+    /// another stream owns.
+    fn info_setting_from_input(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &str,
+        choices: &'static [&'static str],
+        default: &str,
+    ) {
+        let Elem {
+            node,
+            component_type,
+            name_scope,
+            ..
+        } = *self.rd.own_row(t, e);
+        let d = self.rd.dast;
+        if node == NodeId::NONE
+            || d.kind(node) != NodeKind::Element
+            || component_type.tag() == "animateFromSequence"
+        {
+            return;
+        }
+        let Some(a) = d.attr_peek(node, name) else {
+            return;
+        };
+        if self.rd.attr_text(a).is_some() {
+            return;
+        }
+        let Some((reference, ty)) = self.rd.attr_input_of(t, name_scope, a) else {
+            return;
+        };
+        if !matches!(
+            ty.response(),
+            Some(crate::components::ResponseKind::Text(_))
+        ) {
+            return;
+        }
+        let attr = d.attr_name(a).to_string();
+        let default = pick_choice(choices, default).unwrap_or(default).to_string();
+        let mut info = crate::Diagnostic::info(
+            "cells-setting-default",
+            Some(node),
+            format!(
+                "`{attr}` is read from `{reference}`, which a reader enters: while it is none of its settings, `{default}` is used"
+            ),
+        );
+        info.args =
+            crate::diagnostics::texts(crate::diagnostics::setting_default(&attr, Some(default)));
+        info.attribute = Some(attr);
+        self.ar.report(info);
+    }
+
     /// A presentation setting written as a text among `choices` (ADR
     /// 0089), as the current core reads an attribute with valid values:
     /// trimmed and lower-cased, a value it does not take its default (the
@@ -2027,11 +2096,12 @@ impl Planning<'_> {
         let p = self.setting_ref(t, scope, m, site)?;
         // A setting read from what a reader types is its default while
         // that is none of its texts: an info at the attribute, decided at
-        // compile and there for good (DIAGNOSTICS-2.2, #3072, #3949).
-        // Only a graph's `grid` for now (graph.md's case; other settings'
-        // cases expect no info, left to decide).
+        // compile and there for good, whatever it holds then
+        // (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9, #3072, #5180).
         let from_input = match self.rd.plan_elem_target(&self.ar, t, p) {
-            _ if name != "grid" => false,
+            // Not yet an `<animateFromSequence>`'s, whose cases another
+            // stream owns.
+            _ if component_type.tag() == "animateFromSequence" => false,
             Some(_) => self
                 .rd
                 .referent_type(

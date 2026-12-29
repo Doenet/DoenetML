@@ -279,7 +279,7 @@ pub(crate) fn compile(
     // check did not (ADR 0014). With them, the lint findings,
     // the boxes' errors and the planners' warnings, which the loop added.
     let _s = crate::trace::span("diagnostics");
-    list.extend(warnings);
+    extend_with_checks(&mut list, warnings);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
     tell_at_originals(&dast, &mut list);
     quote_references(&dast, &mut list);
@@ -403,6 +403,22 @@ fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
         of_copies.push(copied);
     }
     *list = told;
+}
+
+/// The check's warnings `found` added to `list`, the planners': an index
+/// that may name nothing has one info, the planners' where they gave
+/// one, which says why (DIAGNOSTICS-2.4).
+fn extend_with_checks(list: &mut Vec<Diagnostic>, found: Vec<Diagnostic>) {
+    const MAY_NAME_NOTHING: &str = "doenet-i0054";
+    let told: Vec<Option<NodeId>> = (list.iter())
+        .filter(|d| d.code == MAY_NAME_NOTHING)
+        .map(|d| d.node)
+        .collect();
+    list.extend(
+        found
+            .into_iter()
+            .filter(|w| w.code != MAY_NAME_NOTHING || !told.contains(&w.node)),
+    );
 }
 
 /// A graphical object's `styleNumber` given by a reference to a value the
@@ -609,7 +625,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
                 .map(|found| (found.warnings, found.written_maths))
         },
     ) {
-        list.extend(warnings);
+        extend_with_checks(&mut list, warnings);
         blanks_written_to_are_infos(dast, &mut list, &written_maths);
     }
     tell_at_originals(dast, &mut list);
