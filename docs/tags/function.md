@@ -2558,6 +2558,45 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$g.globalSupremumValue"'
 ```
 
+```yaml case
+name: a location and a value become a blank, or stop being one, as a formula changes
+doenetML: |
+    <mathInput name="a" prefill="1"/><setup><function name="f">$a x^2</function></setup>
+    <p name="p">$f.globalMinimumLocation $f.globalMinimumValue|$f.globalMaximumLocation $f.globalMaximumValue</p>
+expect: { showsOf: [{ name: p, shows: "0 0|＿ ＿" }] }
+steps:
+    - { do: typeMath, name: a, value: "-1", expect: { showsOf: [{ name: p, shows: "＿ ＿|0 0" }] } }
+    - { do: typeMath, name: a, value: "2", expect: { showsOf: [{ name: p, shows: "0 0|＿ ＿" }] } }
+expectedFailures:
+    cells:
+        ref: "#5269"
+        reason: "each is an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumValue"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumValue"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumValue"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumValue"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumValue"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumValue"'
+```
+
+```yaml case
+name: the greatest and least values of formulas very flat where they have them
+doenetML: |
+    <setup><function name="a">2-(x-1.0131)^100</function><function name="b">3+(x+pi)^200</function><function name="c" domain="(1,5)">-8+3/(1+exp(-1000sin(3x)))</function></setup>
+    <p name="p">$a.globalMaximum[2]|$b.globalMinimum[2]|$c.globalMaximum[2] $c.globalMinimum[2]</p>
+expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
+```
+
 ## Open items
 
 - **Several intervals as the domain of a function of one variable** (`domain="(0,1) (2,3)"`): not

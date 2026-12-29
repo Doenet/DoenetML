@@ -2065,6 +2065,9 @@ describe("describeCurve", () => {
                     describeCurve(props, { xMin: -10, xMax: 10 }),
                 ),
             ).toEqual([]);
+            expect(describeCurve(props, { xMin: -10, xMax: 10 }).extent).toBe(
+                undefined,
+            );
         }
     });
 
@@ -2157,7 +2160,12 @@ describe("describeCurve", () => {
         ]) {
             expect(handles(held)).toEqual(Array(6).fill("none"));
         }
+        // None for a function's curve, whose directions the JavaScript core
+        // sends as an empty list.
         expect(describeCurve(jsProps).handles).toBe(undefined);
+        expect(
+            describeCurve({ ...jsProps, vectorControlDirections: [] }).handles,
+        ).toBe(undefined);
     });
 
     it("describes the cells core's sampled polyline as a curve, with its graph's bounds", () => {

@@ -288,7 +288,7 @@ expect:
 ### piecewiseFunction.shown: outside a graph it is its cases, each with where it is used
 
 **Statement.** Outside a graph a piecewiseFunction is drawn as a brace of cases, a line for each
-piece that holds a number no piece before it holds, and for one whose domain has a letter for an end (`if s < x < t`), though it holds no number (piecewiseFunction.pieces): its formula in the function's variable, then `if`
+piece that holds a number no piece before it holds, and for one whose domain has a letter for an end (`if s < x < t`), though it holds no number (piecewiseFunction.pieces), unless a piece before it holds every number: its formula in the function's variable, then `if`
 and those numbers: an inequality, `x = 2` for a
 single number, several joined by `or`. Pieces with one formula share a line, where the first of them
 is, their numbers joined where they meet. The last line is `otherwise` when it is a piece that
@@ -384,10 +384,12 @@ name: a piece whose domain has letters is among the cases
 doenetML: |
     <p name="p"><piecewiseFunction name="f"><function domain="(s,t)">x</function><function domain="(0,1)">x^2</function><function>5</function></piecewiseFunction></p>
     <p name="q">$$f(0.5) $$f(3)</p>
+    <p name="r"><piecewiseFunction name="g"><function domain="(0,1)">5</function><function>6</function><function domain="(s,t)">x</function></piecewiseFunction></p>
 expect:
     showsOf:
         - { name: p, shows: '\begin{cases} x & \text{if } {s} < x < t\\ x^{2} & \text{if } 0 < x < 1\\ 5 & \text{otherwise} \end{cases}' }
         - { name: q, shows: "0.25 5" }
+        - { name: r, shows: '\begin{cases} 5 & \text{if } 0 < x < 1\\ 6 & \text{otherwise} \end{cases}' }
 expectedFailures:
     cells:
         ref: "#5272"

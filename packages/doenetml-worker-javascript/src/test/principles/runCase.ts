@@ -1400,8 +1400,11 @@ async function checkCurveHandle(
     const element = elementInGraph(await core.getFlatDast(), componentIdx);
     if (!element) return;
     const drawn = describeDrawn(element);
-    if (!("handles" in drawn) || !drawn.handles) return;
+    if (!("handles" in drawn)) return;
     const { handles } = drawn;
+    if (!handles) {
+        throw Error("a curve that isn't drawn through points has none to drag");
+    }
     const point = Array.isArray(part) ? part[0] : part;
     if (typeof point === "number" && point > handles.length) {
         throw Error(

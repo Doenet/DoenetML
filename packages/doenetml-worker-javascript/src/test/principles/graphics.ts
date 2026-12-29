@@ -1092,13 +1092,15 @@ function isFunctionOfX(props: Record<string, any>): boolean {
  * (`vectorControlDirections`), but not before the first point or after the
  * last, unless the spline is extrapolated there (`parMin` below 0, `parMax`
  * past its last point), nor when it is hidden (`hiddenControls`), nor at
- * all on a curve a reader can't drag (`movableWhole`). `[]` for a curve
- * that is no spline. */
+ * all on a curve a reader can't drag (`movableWhole`). `undefined` for a
+ * curve that is no spline. */
 export function controlHandles(
     props: Record<string, any>,
 ): (typeof CURVE_HANDLES)[number][] | undefined {
     const directions = props.vectorControlDirections;
-    if (!Array.isArray(directions)) return undefined;
+    if (props.curveType !== "bezier" || !Array.isArray(directions)) {
+        return undefined;
+    }
     const last = directions.length - 1;
     const movable = movableWhole(props);
     return directions.map((direction, i) => {
@@ -1156,6 +1158,7 @@ export function describeCurve(
         const right = curveEnd(props.parMax, xMax, 1);
         extent =
             props.curveType !== "function" ||
+            props.flipFunction === true ||
             left === undefined ||
             right === undefined
                 ? undefined

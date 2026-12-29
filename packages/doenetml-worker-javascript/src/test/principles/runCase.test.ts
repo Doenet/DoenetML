@@ -1336,6 +1336,28 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 expect(await run(1, [[1, 1]] as any, "")).toMatch(
                     /^after step 1 \(drag\): Error: a curve's point is dragged to a point, /,
                 );
+                // A function's curve goes through no points to drag.
+                expect(
+                    await failures(
+                        {
+                            doenetML:
+                                '<graph><curve name="c">x^2</curve></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "c",
+                                    part: 1,
+                                    to: [1, 1],
+                                    expect: {},
+                                },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a curve that isn't drawn through points has none to drag$/,
+                );
             });
 
             it("a vertex that refuses a drag, beside a whole drag that moves", async () => {
