@@ -1084,6 +1084,87 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
+    it("virtual keyboard ∪ and ∩ keys type what \\cup and \\cap type", () => {
+        postDoenetML(`
+    <answer name="unionKeyAns">
+        <mathInput name="unionKey" />
+        <award><when>$unionKey = <math format="latex">(-\\infty,2)\\cup[5,\\infty)</math></when></award>
+    </answer>
+    <answer name="unionTypedAns">
+        <mathInput name="unionTyped" />
+        <award><when>$unionTyped = <math format="latex">(-\\infty,2)\\cup[5,\\infty)</math></when></award>
+    </answer>
+    <answer name="intersectionKeyAns">
+        <mathInput name="intersectionKey" />
+        <award><when>$intersectionKey = <math format="latex">(-\\infty,5]\\cap(2,\\infty)</math></when></award>
+    </answer>
+    <answer name="intersectionTypedAns">
+        <mathInput name="intersectionTyped" />
+        <award><when>$intersectionTyped = <math format="latex">(-\\infty,5]\\cap(2,\\infty)</math></when></award>
+    </answer>
+    `);
+
+        cy.get("#unionTyped textarea").type(
+            "(-\\infty ,2)\\cup [5,\\infty ){enter}",
+            { force: true },
+        );
+        cy.get("#intersectionTyped textarea").type(
+            "(-\\infty ,5]\\cap (2,\\infty ){enter}",
+            { force: true },
+        );
+
+        cy.get("#unionKey textarea").type("(-\\infty ,2)", { force: true });
+        cy.get(".open-keyboard-button").click();
+        cy.get("#virtual-keyboard-tray .virtual-keyboard-tab-list button")
+            .contains("$%∞")
+            .click({ force: true });
+        cy.get("#virtual-keyboard-tray .key-union")
+            .should("have.attr", "title", "Type union")
+            .click({ force: true });
+        cy.get("#unionKey textarea").type("[5,\\infty ){enter}", {
+            force: true,
+        });
+
+        cy.get("#intersectionKey textarea").type("(-\\infty ,5]", {
+            force: true,
+        });
+        cy.get("#virtual-keyboard-tray .key-intersection")
+            .should("have.attr", "title", "Type intersection")
+            .click({ force: true });
+        cy.get("#intersectionKey textarea").type("(2,\\infty ){enter}", {
+            force: true,
+        });
+        cy.get("#intersectionKey .mq-editable-field").should(
+            "contain.text",
+            "∩",
+        );
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const stateValuesOf = async (name) =>
+                stateVariables[await win.resolvePath1(name)].stateValues;
+
+            for (const [operator, command] of [
+                ["union", "\\cup"],
+                ["intersection", "\\cap"],
+            ]) {
+                const typed = (await stateValuesOf(`${operator}Typed`))
+                    .rawRendererValue;
+                expect(typed).to.contain(command);
+                expect(
+                    (await stateValuesOf(`${operator}Key`)).rawRendererValue,
+                ).eq(typed);
+                for (const entry of ["Typed", "Key"]) {
+                    expect(
+                        (await stateValuesOf(`${operator}${entry}Ans`))
+                            .creditAchieved,
+                        `credit of ${operator}${entry}`,
+                    ).eq(1);
+                }
+            }
+        });
+    });
+
     it("virtual keyboard abs key after a given bar does not pair with it", () => {
         // A typed | pairs with a single bar into an absolute value. The abs
         // key asks for a new absolute value explicitly, so it must not do

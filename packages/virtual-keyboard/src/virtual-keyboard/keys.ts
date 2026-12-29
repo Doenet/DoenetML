@@ -383,6 +383,16 @@ export const SYMBOL_KEYS = {
         name: "emptySet",
         commands: [{ type: "write", command: "\\emptyset" }],
     },
+    union: {
+        displayName: "∪",
+        name: "union",
+        commands: [{ type: "write", command: "\\cup" }],
+    },
+    intersection: {
+        displayName: "∩",
+        name: "intersection",
+        commands: [{ type: "write", command: "\\cap" }],
+    },
 } satisfies Record<string, KeyDescription>;
 
 export const OTHER_SYMBOLS = {
