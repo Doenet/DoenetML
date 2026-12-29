@@ -80,7 +80,7 @@ expect:
 
 **Statement.** An extend of an angle is the same angle again, so `radians` or `degrees` on it is an
 error at the attribute, whatever its value, even the source's, with the error box in place of the
-angle (REFERENCES-1.9). The message names the source, and suggests `inDegrees`, which says how the
+angle (REFERENCES-1.9); an empty one is an open item, below. The message names the source, and suggests `inDegrees`, which says how the
 measure is shown, or a `copy`, for an angle with a measure of its own. `inDegrees`, the display
 settings, a style and a label may be written on an extend. A measure written on a copy, in
 `radians`, in `degrees` or as content, replaces one its source is written with, in whichever way,
@@ -1830,5 +1830,5 @@ expectedFailures:
   uses it, with no diagnostic on either.
 - **A measure on a copy of an angle made by points or lines**: both cores use the measure. Whether what the
   copy then leaves unused (a third point, a second line) has a warning (angle.overspecified) isn't stated.
-- **An empty `radians` or `degrees` on an extend** is read as not written elsewhere, with a warning
-  (angle.empty-attribute). Whether it is the error on an extend isn't stated.
+- **An empty `radians` or `degrees` on an extend**: whether it is the error too isn't stated. Elsewhere, an
+  empty one is read as not written, with a warning (angle.empty-attribute).
