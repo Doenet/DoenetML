@@ -24,7 +24,14 @@ fn a_function_goes_through_each_point_a_list_has() {
             <p name="p"><number>$$f(0)</number>|<number>$$f(1)</number>|<number>$$f(3)</number>|<number>$$f(20)</number></p>"#
         ))
         .unwrap();
-        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        // Any info is at a parameter a reader enters (DIAGNOSTICS-2.9).
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code == "cells-parameter-may-empty"),
+            "{:?}",
+            doc.diagnostics()
+        );
         let at = |doc: &cells_core::Document| text(doc, "p");
         assert!(at(&doc).starts_with("5|1|9|"), "{name}: {}", at(&doc));
         // More than the load read, up to what a function can hold.

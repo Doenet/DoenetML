@@ -2272,7 +2272,9 @@ fn a_blank_the_document_can_come_to_is_an_info() {
     ] {
         let doc = load(&src).unwrap();
         let found: Vec<_> = (doc.diagnostics().iter())
+            // The info at a count a reader enters is DIAGNOSTICS-2.9's.
             .filter(|d| d.code != "cells-collect-gathers-nothing")
+            .filter(|d| d.code != "cells-parameter-may-empty")
             .map(|d| d.code)
             .collect();
         assert_eq!(found, codes, "{src}");

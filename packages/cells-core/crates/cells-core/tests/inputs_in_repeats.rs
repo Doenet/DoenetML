@@ -17,7 +17,8 @@ fn shown(body: &str) -> (String, Vec<String>) {
     let codes = doc
         .diagnostics()
         .iter()
-        .filter(|d| d.code != "doenet-a0003")
+        // The info at a count a reader enters is DIAGNOSTICS-2.9's.
+        .filter(|d| d.code != "doenet-a0003" && d.code != "cells-parameter-may-empty")
         .map(|d| d.code.to_string())
         .collect();
     (doc.rendered_text(doc.resolve_path("p").unwrap()), codes)

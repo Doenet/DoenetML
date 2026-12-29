@@ -344,7 +344,9 @@ fn invalid_infos(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
     for (name, source, valid) in params {
         // A copy reports nothing: its source does, where it is written.
         let Some(source) = source else { continue };
-        if ctx.written_attr_nodes(name).is_none() || ctx.input_read_by(source).is_none() {
+        if ctx.written_attr_nodes(name).is_none()
+            || ctx.input_may_leave_invalid(source, valid).is_none()
+        {
             continue;
         }
         // The number the input starts at, read by one reference to it.

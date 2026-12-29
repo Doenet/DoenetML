@@ -19,7 +19,12 @@ fn a_copy_takes_the_parameters_it_does_not_write() {
 <p name="maths"><sequence copy="$m" length="$a"/>|<sequence copy="$m" step="$a"/>|<sequence copy="$n"/>|<sequence copy="$n" from="z"/></p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty());
+    // The infos at the parameters a reader enters (DIAGNOSTICS-2.9).
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code == "cells-parameter-may-empty")
+    );
     let shown = |doc: &_| ["live", "literal", "letters", "maths"].map(|p| text(doc, p));
     assert_eq!(
         shown(&doc),

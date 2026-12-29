@@ -268,7 +268,11 @@ fn coordinates_past_a_points_most_are_refused_beside_a_live_list() {
         let entered = format!(
             r#"<mathInput name="n" prefill="2"><label>n</label></mathInput><sequence name="s" length="$n"/><{tag}>($s, 7)</{tag}>"#
         );
-        assert_eq!(codes(&entered), ["cells-unsupported"], "{tag}");
+        assert_eq!(
+            codes(&entered),
+            ["cells-parameter-may-empty", "cells-unsupported"],
+            "{tag}"
+        );
     }
 }
 

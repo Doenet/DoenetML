@@ -4992,7 +4992,9 @@ fn a_sequence_whose_length_a_value_gives_is_its_values() {
     )
     .unwrap();
     assert!(
-        doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code == "doenet-a0003" || d.code == "cells-parameter-may-empty"),
         "{:?}",
         doc.diagnostics()
     );
@@ -5101,7 +5103,9 @@ fn a_sort_of_a_sequence_whose_length_a_value_gives_follows_its_count() {
         ))
         .unwrap();
         assert!(
-            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code == "doenet-a0003" || d.code == "cells-parameter-may-empty"),
             "{:?}",
             doc.diagnostics()
         );
@@ -5212,8 +5216,12 @@ fn a_typed_list_with_a_sequence_whose_length_a_value_gives_follows_its_count() {
             r#"<mathInput name="n" prefill="{n}"/><p name="p">{body}</p>"#
         ))
         .unwrap();
+        // The infos at a count a reader enters and an index past it
+        // (DIAGNOSTICS-2.9).
         assert!(
-            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            doc.diagnostics().iter().all(|d| {
+                ["doenet-a0003", "cells-parameter-may-empty", "doenet-i0054"].contains(&d.code)
+            }),
             "{:?}",
             doc.diagnostics()
         );
@@ -5286,7 +5294,9 @@ fn a_sort_by_the_component_an_input_names_follows_it() {
         ))
         .unwrap();
         assert!(
-            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code == "doenet-a0003" || d.code == "cells-parameter-may-empty"),
             "{:?}",
             doc.diagnostics()
         );
@@ -5676,7 +5686,9 @@ fn a_capped_list_of_positions_counts_and_lists_its_entries() {
     let q = doc.resolve_path("q").unwrap();
     assert_eq!(doc.rendered_text(q), "1|＿");
     assert!(
-        doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code == "doenet-a0003" || d.code == "cells-parameter-may-empty"),
         "{:?}",
         doc.diagnostics()
     );
@@ -5830,10 +5842,11 @@ fn an_entrys_hide_by_its_source_and_a_vector_entrys_value() {
     let codes: Vec<_> = doc
         .diagnostics()
         .iter()
-        .filter(|d| d.code != "doenet-a0003")
+        .filter(|d| d.code != "doenet-a0003" && d.code != "cells-parameter-may-empty")
         .map(|d| d.code.to_string())
         .collect();
-    assert!(codes.is_empty(), "{codes:?}");
+    // `$s[4]` names nothing while `k` is below 2 (DIAGNOSTICS-2.9).
+    assert_eq!(codes, ["doenet-i0054"]);
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "7");
 }
 
@@ -6278,7 +6291,10 @@ fn a_text_reads_a_collect_of_texts_and_a_paragraph_a_texts_words() {
     let found: Vec<_> = doc
         .diagnostics()
         .iter()
-        .filter(|d| d.code.starts_with("cells-") || d.code == "doenet-w0203")
+        .filter(|d| {
+            (d.code.starts_with("cells-") && d.code != "cells-parameter-may-empty")
+                || d.code == "doenet-w0203"
+        })
         .map(|d| d.code)
         .collect();
     assert!(found.is_empty(), "{found:?}");

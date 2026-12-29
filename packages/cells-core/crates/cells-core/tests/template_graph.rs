@@ -103,7 +103,9 @@ const PREFILLS: &[Findings] = &[
         <graph><repeatForSequence name="r" length="$k"><point name="p">(1,2)</point></repeatForSequence></graph>
         <collect name="c" from="$r" componentType="point"/>
         <mathInput name="mi" prefill="$c.count"/>"#,
-        &[],
+        &[
+            "`length` is read from what a reader enters. While that is no value it takes, this `<repeatForSequence>` has no values.",
+        ],
     ),
     (
         "prefill-given",

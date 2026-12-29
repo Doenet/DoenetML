@@ -1591,3 +1591,74 @@ fn an_anchor_from_a_math_input_is_an_info_at_load() {
         )]
     );
 }
+
+/// No info at a parameter read from a `<slider>` whose literal range gives
+/// only values the parameter takes: the DoenetML shows no reader can make
+/// it invalid (DIAGNOSTICS-2.9). A range that reaches an invalid value, or
+/// a slider whose range is read from elsewhere, has the info.
+#[test]
+fn a_parameter_from_a_slider_that_keeps_it_valid_has_no_info() {
+    let infos = |src: &str| -> Vec<(&'static str, Option<String>)> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Info && d.code == "cells-parameter-may-empty")
+            .map(|d| (d.code, d.attribute.clone()))
+            .collect()
+    };
+    let may_empty = |attr: &str| vec![("cells-parameter-may-empty", Some(attr.to_string()))];
+    assert!(
+        infos(r#"<slider name="n" from="1" to="5"/><p><sequence length="$n"/></p>"#).is_empty()
+    );
+    assert!(
+        infos(
+            r#"<slider name="n" from="0" to="3" step="0.5"/><p><sequence from="$n" to="9"/></p>"#
+        )
+        .is_empty()
+    );
+    assert!(
+        infos(r#"<slider name="n" from="1" to="4"/><p><samplePrimeNumbers to="20" numSamples="$n"/></p>"#)
+            .is_empty()
+    );
+    assert_eq!(
+        infos(
+            r#"<slider name="n" from="-2" to="5" initialValue="3"/><p><sequence length="$n"/></p>"#
+        ),
+        may_empty("length")
+    );
+    // One that starts at a value the parameter refuses: the current
+    // core's words.
+    let codes = |src: &str| -> Vec<&'static str> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .map(|d| d.code)
+            .filter(|c| !c.starts_with("doenet-a"))
+            .collect()
+    };
+    assert_eq!(
+        codes(r#"<slider name="n" from="-2" to="5"/><p><sequence length="$n"/></p>"#),
+        ["doenet-i0012"]
+    );
+    assert!(
+        codes(r#"<slider name="n" from="2" to="5"/><p><sequence length="$n"/></p>"#).is_empty()
+    );
+    assert_eq!(
+        infos(
+            r#"<slider name="n" from="-1" to="3" initialValue="1"/><p><repeatForSequence length="$n" valueName="v">$v</repeatForSequence></p>"#
+        ),
+        may_empty("length")
+    );
+    assert_eq!(
+        infos(
+            r#"<number name="k">5</number><slider name="n" from="1" to="$k"/><p><sequence length="$n"/></p>"#
+        ),
+        may_empty("length")
+    );
+    assert_eq!(
+        infos(r#"<slider name="n" from="1" to="5"/><p><sequence length="$n+1"/></p>"#),
+        may_empty("length")
+    );
+}

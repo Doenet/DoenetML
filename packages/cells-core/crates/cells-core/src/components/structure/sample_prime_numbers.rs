@@ -70,14 +70,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let (n, live) = picks(ctx, "numSamples", n, true, MAX_SAMPLES)?;
     // A parameter read from what a reader enters may leave nothing to
     // draw: an info at it, at the load and kept (DIAGNOSTICS-2.9, #5180).
-    for (name, source) in [
-        ("from", attrs.from.as_ref()),
-        ("to", attrs.to.as_ref()),
-        ("numSamples", live.as_ref()),
+    let number: fn(f64) -> bool = f64::is_finite;
+    let count: fn(f64) -> bool = |v| v.is_finite() && v >= 0.0 && v.fract() == 0.0;
+    for (name, source, valid) in [
+        ("from", attrs.from.as_ref(), number),
+        ("to", attrs.to.as_ref(), number),
+        ("numSamples", live.as_ref(), count),
     ] {
         if let Some(source) = source
             && ctx.written_attr_nodes(name).is_some()
-            && ctx.input_read_by(source).is_some()
+            && ctx.input_may_leave_invalid(source, valid).is_some()
         {
             may_empty(ctx, name, "samplePrimeNumbers");
         }

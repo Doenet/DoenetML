@@ -3736,12 +3736,24 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `prefillLatex` or `value` as written, empty when it writes none.
     /// None where that is not known at compile: one bound to a value
     /// (`bindValueTo`), one written nowhere, or one `p` doesn't name.
-    pub(crate) fn input_start_text(&self, p: RefId) -> Option<String> {
+    pub(crate) fn input_start_text(&mut self, p: RefId) -> Option<String> {
+        let ty = self.reference_type(p).ok().flatten();
         let rd = &self.p.rd;
         let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
         let node = rd.referent_row(t, e).node;
         if node == NodeId::NONE || rd.dast.attr_peek(node, "bindValueTo").is_some() {
             return None;
+        }
+        // A slider starts at its initialValue, else its first value.
+        let written = |name: &str| {
+            rd.dast
+                .attr_peek(node, name)
+                .map(|a| rd.attr_text(a).unwrap_or_else(|| "$".into()))
+        };
+        if let Some(start) =
+            ty.and_then(|ty| crate::components::inputs::slider::start_text(ty, written))
+        {
+            return Some(start);
         }
         match ["prefill", "prefillLatex", "value"]
             .iter()
@@ -7354,8 +7366,15 @@ impl<'a> PlanCtx<'_, 'a> {
             _ => Vec::new(),
         };
         refs.into_iter().find_map(|p| {
-            let ty = self.reference_type(p).ok().flatten()?;
-            ty.is_input().then(|| self.ref_shown(p))
+            // An input named whole, or a value of it a reader sets
+            // (`$mi.immediateValue`).
+            let reads = match self.p.ar.refs[p.index()].prop {
+                Some(prop) => {
+                    prop.of.is_input() && READER_SET.contains(&&*prop.of.sel_name(prop.sel))
+                }
+                None => self.reference_type(p).ok().flatten()?.is_input(),
+            };
+            reads.then(|| self.ref_shown(p))
         })
     }
 
@@ -7391,6 +7410,43 @@ impl<'a> PlanCtx<'_, 'a> {
                 message,
                 &crate::diagnostics::meanwhile_args(name, meanwhile),
             );
+        }
+    }
+
+    /// The input a value `source` reads ([`Self::input_read_by`]) where a
+    /// reader could make it a value `valid` refuses; None where the
+    /// DoenetML shows none can: a `<slider>` named whole, whose literal
+    /// `from`, `to` and `step` give only values `valid` takes
+    /// (DIAGNOSTICS-2.9).
+    pub(crate) fn input_may_leave_invalid(
+        &mut self,
+        source: &Source,
+        valid: impl Fn(f64) -> bool,
+    ) -> Option<String> {
+        let input = self.input_read_by(source)?;
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+            return Some(input);
+        };
+        let rd = &self.p.rd;
+        let Some((t, e)) = rd.static_target(&self.p.ar, self.t, *p) else {
+            return Some(input);
+        };
+        let node = rd.referent_row(t, e).node;
+        let Some(ty) = self.reference_type(*p).ok().flatten() else {
+            return Some(input);
+        };
+        if node == NodeId::NONE {
+            return Some(input);
+        }
+        let rd = &self.p.rd;
+        let written = |name: &str| {
+            rd.dast
+                .attr_peek(node, name)
+                .map(|a| rd.attr_text(a).unwrap_or_else(|| "$".into()))
+        };
+        match crate::components::inputs::slider::values_taken(ty, written) {
+            Some(values) if values.iter().all(|&v| valid(v)) => None,
+            _ => Some(input),
         }
     }
 
@@ -8997,3 +9053,15 @@ pub(super) fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefPro
         _ => Some(shown),
     }
 }
+
+/// The props of an input whose values a reader sets, by entering or
+/// choosing (DIAGNOSTICS-2.9): what reads one reads what a reader enters.
+const READER_SET: &[&str] = &[
+    "value",
+    "immediateValue",
+    "values",
+    "selectedValue",
+    "selectedValues",
+    "selectedIndex",
+    "selectedIndices",
+];

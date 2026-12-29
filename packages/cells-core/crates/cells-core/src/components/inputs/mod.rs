@@ -802,9 +802,40 @@ pub mod choice {
 
 pub(crate) mod slider {
     use super::*;
+    use crate::components::ComponentType;
 
     /// The most values a slider's `items` lists.
     const MAX_ITEMS: f64 = 1000.0;
+
+    /// The values an input of type `ty` can take, by what its attributes
+    /// are `written` as: a slider's range ([`range_items`]) where it has
+    /// one and nothing else decides its value; None for any other.
+    pub(crate) fn values_taken(
+        ty: ComponentType,
+        written: impl Fn(&str) -> Option<String>,
+    ) -> Option<Vec<f64>> {
+        if ty != ComponentType::Slider
+            || ["bindValueTo", "items", "type"]
+                .iter()
+                .any(|a| written(a).is_some())
+        {
+            return None;
+        }
+        range_items(written)
+    }
+
+    /// The text an input of type `ty` starts at, where it is a slider: its
+    /// `initialValue` as `written`, else its `from`, else 0.
+    pub(crate) fn start_text(
+        ty: ComponentType,
+        written: impl Fn(&str) -> Option<String>,
+    ) -> Option<String> {
+        (ty == ComponentType::Slider).then(|| {
+            written("initialValue")
+                .or_else(|| written("from"))
+                .unwrap_or_else(|| "0".into())
+        })
+    }
 
     /// The values a slider steps through, by what its `from`, `to` and
     /// `step` are `written` as; none where one written is no number (a
