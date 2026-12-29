@@ -1826,9 +1826,80 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
+        self.number_list_copies()?;
         self.take_targets(&without);
         self.aggregate_sources()?;
         self.hold_all()
+    }
+
+    /// A copy of a numbered equation of a type with a list (an
+    /// `<odeSystem>`), which `place_list_copy` made whole, numbered where
+    /// it is shown (me.number): its flag and tag are its plan's, and what
+    /// its referent computes from the referent's number (the LaTeX it tags)
+    /// is computed again from its own.
+    fn number_list_copies(&mut self) -> Result<()> {
+        for i in 0..self.instances.len() {
+            let inst = self.instances[i];
+            let c = self.compiled.plans;
+            let plan = c.templates[inst.template.index()].plan(inst.elem);
+            let comp = inst.comp;
+            let ty = self.components.component_type[comp.index()];
+            let referent = self.components.referent[comp.index()];
+            if plan.list != ListLen::AsReferent
+                || plan.extend.is_none()
+                || referent == CompIdx::NONE
+                || ty
+                    .aggregate_prop(
+                        crate::components::AggOp::Count,
+                        crate::components::Collection::Equations,
+                    )
+                    .is_none()
+                || self.components.component_type[referent.index()] != ty
+            {
+                continue;
+            }
+            let n = self
+                .slots()
+                .n_public(comp)
+                .min(self.slots().n_public(referent));
+            let (Some(number), Some(tag)) = (
+                ty.prop_index("equationNumber").filter(|&pi| pi < n),
+                ty.prop_index("equationTag").filter(|&pi| pi < n),
+            ) else {
+                continue;
+            };
+            for pi in [ty.prop_index("numbered"), Some(tag)].into_iter().flatten() {
+                if pi < n
+                    && !matches!(
+                        plan.props.get(pi),
+                        None | Some(Source::Flow(Flow::Alias(_)))
+                    )
+                {
+                    let source = self.plan_source(&plan.props[pi], inst, pi)?;
+                    let s = self.slot(comp, pi);
+                    self.set_source(s, source);
+                }
+            }
+            let (theirs, ours) = (self.slot(referent, number), self.slot(comp, number));
+            for pi in (0..n).filter(|&pi| pi != number && pi != tag) {
+                let from = self.slot(referent, pi);
+                let BuiltSource::Op(op, start, len) = &self.sources[from.index()] else {
+                    continue;
+                };
+                let inputs = &self.op_inputs[start.index()..start.index() + usize::from(*len)];
+                if !inputs.contains(&theirs) {
+                    continue;
+                }
+                let inputs: Vec<SlotId> = inputs
+                    .iter()
+                    .map(|&x| if x == theirs { ours } else { x })
+                    .collect();
+                let source = self.planned_source(**op, &inputs);
+                let s = self.slot(comp, pi);
+                self.set_source(s, source);
+            }
+        }
+        Ok(())
     }
 
     /// What each element's `Component` and `After` attributes name
@@ -3205,9 +3276,9 @@ impl<'c> Builder<'c> {
         self.copy_into(inst.comp, referent);
         self.n_public[inst.comp.index()] = self.slots().n_public(referent) as u32;
         // An aggregate its plan keeps is left to the tree to wire
-        // (`fill_aggregate`), never the referent's alias: a copy of an
-        // `<odeSystem>` (a list copy), whose flags are aliases, is not
-        // counted, and its tag and LaTeX stay its referent's.
+        // (`fill_aggregate`), never the referent's alias: a copy of a
+        // numbered `<odeSystem>` takes its own number
+        // (`number_list_copies`).
         let n = self.slots().n_public(referent).min(n_props);
         for pi in 0..n {
             let plan = &self.compiled.plans.templates[inst.template.index()]
