@@ -20,8 +20,8 @@ whatever it is sorted as, and `internal` for a test that reads private state
 ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
 tags don't follow its category here.
 
-The tests of these tags' words in other languages are in `chemistryWordsLocale.test.ts`, which isn't
-screened here.
+The tests of these tags' words in other languages have a record of their own,
+[chemistryWordsLocale.md](chemistryWordsLocale.md).
 
 ## [`atom.test.ts`](../../../packages/doenetml-worker-javascript/src/test/chemistry/atom.test.ts)
 

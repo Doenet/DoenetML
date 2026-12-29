@@ -371,6 +371,17 @@ steps:
 ```
 
 ```yaml case
+name: a number in a setup takes what an updateValue writes, read by nothing or in a paragraph, and a reload keeps it
+principle: ACTIONS-1.2
+doenetML: <setup><number name="n">5</number><number name="m">6</number></setup><updateValue name="u" target="$n" newValue="8"/><updateValue name="v" target="$m" newValue="9"/><p name="p">$m</p>
+expect: { showsOf: [{ name: p, shows: "6" }] }
+steps:
+    - { do: click, name: u, expect: { references: [{ ref: $n, value: 8 }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "9" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "9" }], references: [{ ref: $n, value: 8 }] } }
+```
+
+```yaml case
 name: a reload restores what the reader saw, values computed from the work included
 doenetML: <mathInput name="mi" prefill="1"/><p>$mi + 1 = <math simplify>$mi + 1</math></p>
 expect: { shows: "[1] 1 + 1 = 2" }

@@ -1491,7 +1491,9 @@ nothing and buttons still work; `disabled` is what stops a button.
 A document a host shows read-only (the `readOnly` flag) takes no change from the reader: every input
 and button is as if disabled. A reader can still open and close a hint, a solution, an aside, a proof
 and a collapsible section, and an action that does only that, such as a `<callAction>` whose `revealHint` a hint's opening triggers, still
-acts. Every other change is refused, whether a reader makes it or an action would.
+acts. A reader can also turn a `<paginator>`'s pages, with its controls or by an action that runs its
+`setPage`: it changes what the reader sees, not their work. Every other change is refused, whether a
+reader makes it or an action would.
 
 `disabled` is an attribute only of what a reader works with, and of what holds it:
 - inputs; buttons and actions (`<updateValue>`, `<callAction>`, `<triggerSet>`, …); answers;
@@ -1529,7 +1531,8 @@ graphical object still: INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3.
 
 **Status.** Known violations: #3212 (every tag takes `disabled`, with no diagnostic, and a graphical
 object ignores it; a fixed input is drawn as if it took input), #5548 (the cells core: a changed
-`disabled` doesn't reach an extend when its container writes one).
+`disabled` doesn't reach an extend when its container writes one), #5504 (the cells core: a click on a
+button that only turns a paginator's page is refused in a read-only document).
 
 **Cases.**
 
@@ -1607,6 +1610,29 @@ steps:
     - { do: open, name: b, expect: { shows: "T U ho V ha []" } }
     - { do: close, name: c, expect: { shows: "T U ho V []" } }
     - { do: typeText, name: ti, value: x, expect: { shows: "T U ho V []" } }
+```
+
+```yaml case
+name: read-only, a reader turns a paginator's pages, with its controls, a button or an action that something triggers, and a reload keeps the page
+principle: paginator.set-page
+flags: { readOnly: true }
+doenetML: |
+    <paginator name="p"><p>a</p><p>b</p><p>c</p></paginator><paginatorControls paginator="$p"/>
+    <hint name="h"><p>k</p></hint><callAction target="$p" actionName="setPage" number="3" triggerWhen="$h.open"/><callAction name="go" target="$p" actionName="setPage" number="1"><label>go</label></callAction>
+    <textInput name="ti"/><p name="n">$p.currentPage</p>
+expect: { showsOf: [{ name: p, shows: a }, { name: n, shows: "1" }] }
+steps:
+    - { do: turnPage, name: p, to: 2, expect: { showsOf: [{ name: p, shows: b }, { name: n, shows: "2" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: b }, { name: n, shows: "2" }] } }
+    - { do: open, name: h, expect: { showsOf: [{ name: p, shows: c }, { name: n, shows: "3" }] } }
+    - { do: typeText, name: ti, value: x, expect: { references: [{ ref: $ti, value: "" }] } }
+    - { do: click, name: go, expect: { showsOf: [{ name: p, shows: a }, { name: n, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5504"
+        reason: "a click on the button is refused"
+        fails:
+            - 'after step 5 (click): Error: The document is read only.'
 ```
 
 ```yaml case
@@ -3946,7 +3972,8 @@ code, `rgb(…)`) by the nearest basic color word (`red`, `blue`, `gray`, …). 
 `<styleDefinition>`'s word attributes (`markerColorWord`, `textColorWord`, `lineWidthWord`, …)
 give the word to use instead. A style attribute written on an object (`markerStyle`, `lineWidth`)
 changes its description too, with the word made from the value written, in place of one the style
-gave. The words are in the document's language.
+gave. The words are in the document's language (document.language), and agree with what they
+describe as that language has it.
 
 **Examples.**
 | Written | Result |
@@ -3965,9 +3992,8 @@ written in. A hex code says nothing to a reader; the nearest color word does.
 
 **Related.** INHERITANCE-1.5, INHERITANCE-1.11, INHERITANCE-1.13.
 
-**Status.** Known violations: #4027 (the case runner's JavaScript core doesn't load the words of the
-language a document declares, so they stay English there), #2983 (the cells core has no style
-description properties).
+**Status.** Known violation: #2983 (the cells core makes the descriptions in English, whatever the
+document's language).
 
 **Cases.**
 
@@ -4086,6 +4112,77 @@ expectedFailures:
             - "after the load: $P.styleDescription is"
             - "after the load: $P.styleDescriptionWithNoun is"
             - "after the load: $t.textColor is"
+```
+
+```yaml case
+name: the descriptions are in the page's language, a region's or a script's in its language, and in English where there are no words for it; a document's own lang comes first
+principle: document.language
+locale: es
+doenetML: <setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph>
+expect: { references: [{ ref: $l.styleDescription, value: "discontinua gruesa roja" }, { ref: $l.styleDescriptionWithNoun, value: "línea discontinua gruesa roja" }, { ref: $p.styleDescriptionWithNoun, value: "cuadrado verde" }, { ref: $c.styleDescriptionWithNoun, value: "círculo azul relleno con puntos y un borde discontinuo grueso rojo" }, { ref: $c.borderStyleDescription, value: "discontinuo grueso rojo" }, { ref: $c.fillStyleDescription, value: "puntos de color azul" }] }
+steps:
+    - { do: load, doenetML: '<document lang="es-MX"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescriptionWithNoun, value: "línea discontinua gruesa roja" }] } }
+    - { do: load, doenetML: '<document lang="zh-TW"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescriptionWithNoun, value: "紅色粗虛線直線" }] } }
+    - { do: load, doenetML: '<document lang="qaa"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescriptionWithNoun, value: "thick dashed red line" }] } }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "the descriptions are made in English: the host gives the core no words for them yet"
+        fails:
+            - 'after the load: $l.styleDescription is'
+            - 'after the load: $l.styleDescriptionWithNoun is'
+            - 'after the load: $p.styleDescriptionWithNoun is'
+            - 'after the load: $c.styleDescriptionWithNoun is'
+            - 'after the load: $c.borderStyleDescription is'
+            - 'after the load: $c.fillStyleDescription is'
+            - 'after step 1 (load): $l.styleDescriptionWithNoun is'
+            - 'after step 2 (load): $l.styleDescriptionWithNoun is'
+```
+
+```yaml case
+name: a description's words agree with what they describe, and change with their place in it, as the language has it
+doenetML: <document lang="mr"><setup><styleDefinition styleNumber="1" lineColor="black" lineWidth="6" fillColor="blue"/></setup><graph><circle name="c" filled/></graph></document>
+expect: { references: [{ ref: $c.styleDescriptionWithNoun, value: "भरलेले निळे वर्तुळ जाड काळ्या किनारीसह" }, { ref: $c.borderStyleDescription, value: "जाड काळी" }] }
+steps:
+    - { do: load, doenetML: '<document lang="ka"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textColor, value: "წითელი" }, { ref: $t.backgroundColor, value: "ყვითელი" }, { ref: $t.textStyleDescription, value: "ყვითელ ფონზე წითელი" }] } }
+    - { do: load, doenetML: '<document lang="de"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textColor, value: "roter" }, { ref: $t.backgroundColor, value: "gelber" }, { ref: $t.textStyleDescription, value: "rot auf gelbem Hintergrund" }] } }
+    - { do: load, doenetML: '<document lang="sw"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescription, value: "mnene mwekundu kwa vipande" }, { ref: $l.styleDescriptionWithNoun, value: "mstari mnene mwekundu kwa vipande" }, { ref: $p.styleDescriptionWithNoun, value: "mraba kijani" }, { ref: $c.styleDescriptionWithNoun, value: "duara lililojazwa buluu na vitone na mpaka mnene mwekundu kwa vipande" }, { ref: $c.borderStyleDescription, value: "mnene mwekundu kwa vipande" }, { ref: $c.fillStyleDescription, value: "vitone buluu" }] } }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "the descriptions are made in English: the host gives the core no words for them yet"
+        fails:
+            - 'after the load: $c.styleDescriptionWithNoun is'
+            - 'after the load: $c.borderStyleDescription is'
+            - 'after step 1 (load): $t.textColor is'
+            - 'after step 1 (load): $t.backgroundColor is'
+            - 'after step 1 (load): $t.textStyleDescription is'
+            - 'after step 2 (load): $t.textColor is'
+            - 'after step 2 (load): $t.backgroundColor is'
+            - 'after step 2 (load): $t.textStyleDescription is'
+            - 'after step 3 (load): $l.styleDescription is'
+            - 'after step 3 (load): $l.styleDescriptionWithNoun is'
+            - 'after step 3 (load): $p.styleDescriptionWithNoun is'
+            - 'after step 3 (load): $c.styleDescriptionWithNoun is'
+            - 'after step 3 (load): $c.borderStyleDescription is'
+            - 'after step 3 (load): $c.fillStyleDescription is'
+```
+
+```yaml case
+name: a regular polygon is named by its number of sides, and a text by its color and its background, in the document's language too
+doenetML: <setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6"/></setup><graph><regularPolygon name="r" numSides="5"/></graph>
+expect: { references: [{ ref: $r.styleDescriptionWithNoun, value: "thick red 5-sided regular polygon" }] }
+steps:
+    - { do: load, doenetML: '<document lang="es"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6"/></setup><graph><regularPolygon name="r" numSides="5"/></graph></document>', expect: { references: [{ ref: $r.styleDescriptionWithNoun, value: "polígono regular grueso rojo de 5 lados" }] } }
+    - { do: load, doenetML: '<document lang="en"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textStyleDescription, value: "red with a yellow background" }] } }
+    - { do: load, doenetML: '<document lang="es"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textStyleDescription, value: "rojo con un fondo amarillo" }] } }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "the descriptions are made in English: the host gives the core no words for them yet"
+        fails:
+            - 'after step 1 (load): $r.styleDescriptionWithNoun is'
+            - 'after step 3 (load): $t.textStyleDescription is'
 ```
 
 ```yaml case

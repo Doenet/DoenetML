@@ -2898,6 +2898,16 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a minimum gives way to a maximum, and comes back, as an input changes the function
+principle: VALUES-1.1
+doenetML: <mathInput name="mi" prefill="1"/><function name="f">$mi x^2</function><p name="p">[$f.globalMinimum] [$f.globalMaximum]</p>
+expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] []" }] }
+steps:
+    - { do: typeMath, name: mi, value: "-1", expect: { showsOf: [{ name: p, shows: "[] [( 0, 0 )]" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] []" }] } }
+```
+
+```yaml case
 name: a location and a value become a blank, or stop being one, as a formula changes
 doenetML: |
     <mathInput name="a" prefill="1"/><setup><function name="f">$a x^2</function></setup>

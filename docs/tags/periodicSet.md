@@ -21,7 +21,10 @@ offsets in another order, an offset written twice, or a smaller period with the 
 the set a reader enters with the right one earns its credit when they are the same set, and
 without `matchPartial`, nothing for another set, or for an offset that isn't a math. With
 `matchPartial`, a set that holds some of the right numbers earns part of it: `30, 211` against
-`30, 150`, with period `180`, earns 0.5, and `30, 150, 210, 211` earns 0.75. `minIndex` and `maxIndex` are
+`30, 150`, with period `180`, earns 0.5, and `30, 150, 210, 211` earns 0.75. With `matchPartial`, a list of numbers
+compared with a set of one offset earns part of the credit too, for those that follow each other by the
+period from its first, when that one is in the set: against `0`, with period `3`, `0, 3, 6` earns 0.9
+and `0, y, 6` earns 0.3. Letters and numbers that aren't real earn nothing. `minIndex` and `maxIndex` are
 the smallest and the largest whole number of periods added; the set goes on without end on a side
 where none is written.
 
@@ -127,6 +130,32 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
     - { do: typeMath, name: o, value: "30, 150, 210, 211", expect: { } }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.75" }] } }
+```
+
+```yaml case
+name: a list of numbers against a periodic set earns part of the credit, and letters and numbers that aren't real earn nothing
+principle: ANSWERS-1.1
+doenetML: |
+    <setup><periodicSet name="right" offsets="0" period="3"/></setup>
+    <mathInput list name="o"/>
+    <answer name="a" matchPartial><award><when><list>$o</list> = $right</when></award></answer><answer name="b" matchPartial><award><when><periodicSet offsets="$o" period="3"/> = $right</when></award></answer><answer name="d"><award><when><list>$o</list> = $right</when></award></answer>
+    <p name="c">$a.creditAchieved $b.creditAchieved</p><p name="e">$d.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: 0 0 }] }
+steps:
+    - { do: typeMath, name: o, value: "0,3,6", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0.9 0 }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: 0.9 1 }] } }
+    - { do: typeMath, name: o, value: "y,z,w", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0 1 }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: 0 0 }] } }
+    - { do: submit, name: d, expect: { showsOf: [{ name: e, shows: "0" }] } }
+    - { do: typeMath, name: o, value: "x-x,z,w", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0 0 }] } }
+    - { do: typeMath, name: o, value: "0,y,6", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0.3 0 }] } }
+    - { do: typeMath, name: o, value: "\\sqrt{-4}", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0 0 }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: 0 0 }] } }
 ```
 
 ```yaml case

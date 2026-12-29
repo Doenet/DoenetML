@@ -49,7 +49,9 @@ braces takes the one character after it (`3^25` is `3^2 · 5`), and with braces 
 written apart, or beside a bracket, are the logical operators (`x=1 or u=x`), `and` joining before
 `or`, and inside a word they are letters. A
 character typed in Unicode is read as the symbol it is: a Greek letter (`α` is `alpha`), `−` as a
-minus, `·`, `⋅` and `×` as a product, `∪` a union and `∩` an intersection, `µ` and `μ` mu, `∞` infinity, and `′` a prime. The input's own
+minus, `·`, `⋅` and `×` as a product, `∪` a union and `∩` an intersection, `µ` and `μ` mu, `∞` infinity, and `′` a prime. A script
+of nothing that holds only a script of the same kind is that script (`x^{^{8}}` is `x^8`), and a word in
+`\text{}` is one name. The input's own
 reading settings apply (mathInput.reading-settings).
 
 ```yaml case
@@ -183,6 +185,54 @@ steps:
       expect:
           references:
               - { ref: $f, value: "f'" }
+```
+
+```yaml case
+name: Greek letters, their other forms, operators and invisible signs in Unicode are read as LaTeX writes them
+doenetML: <mathInput name="a"/>
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "α+β", expect: { references: [{ ref: $a, value: "alpha+beta" }] } }
+    - { do: typeMath, name: a, value: "πθ", expect: { references: [{ ref: $a, value: "pi theta" }] } }
+    - { do: typeMath, name: a, value: "ΓΔΣΩ", expect: { references: [{ ref: $a, value: "Gamma Delta Sigma Omega" }] } }
+    - { do: typeMath, name: a, value: "x − y", expect: { references: [{ ref: $a, value: "x-y" }] } }
+    - { do: typeMath, name: a, value: "a ⋅ b", expect: { references: [{ ref: $a, value: "a b" }] } }
+    - { do: typeMath, name: a, value: "a · b", expect: { references: [{ ref: $a, value: "a b" }] } }
+    - { do: typeMath, name: a, value: "a × b", expect: { references: [{ ref: $a, value: "a b" }] } }
+    - { do: typeMath, name: a, value: "A ∪ B ∩ C", expect: { references: [{ ref: $a, value: "A union B intersect C" }] } }
+    - { do: typeMath, name: a, value: "∞", expect: { references: [{ ref: $a, value: "Infinity" }] } }
+    - { do: typeMath, name: a, value: "∅", expect: { references: [{ ref: $a, value: "emptyset" }] } }
+    - { do: typeMath, name: a, value: "f′(x)", expect: { references: [{ ref: $a, value: "f'(x)" }] } }
+    - { do: typeMath, name: a, value: "ϐ+ϑ+ϵ+ϱ+ϖ", expect: { references: [{ ref: $a, value: "beta+theta+epsilon+rho+pi" }] } }
+    - { do: typeMath, name: a, value: "f⁡(x⁢y)", expect: { references: [{ ref: $a, value: "f(x y)" }] } }
+    - { do: typeMath, name: a, value: "α + β − π × ∞", expect: { references: [{ ref: $a, value: "alpha + beta - pi Infinity" }] } }
+```
+
+```yaml case
+name: a script of nothing holding only a script of the same kind is that script, however deep
+doenetML: <mathInput name="a"/><p name="p">$a</p>
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "x^{^{8}}", expect: { showsOf: [{ name: p, shows: "x^{8}" }] } }
+    - { do: typeMath, name: a, value: "x^{^{\\frac{8}{3}}}", expect: { showsOf: [{ name: p, shows: "x^{\\frac{8}{3}}" }] } }
+    - { do: typeMath, name: a, value: "x_{_{5}}", expect: { showsOf: [{ name: p, shows: "x_{5}" }] } }
+    - { do: typeMath, name: a, value: "x_{_{\\frac{5}{8}}}", expect: { showsOf: [{ name: p, shows: "x_{\\frac{5}{8}}" }] } }
+    - { do: typeMath, name: a, value: "x^ {^ {2}}", expect: { showsOf: [{ name: p, shows: "x^{2}" }] } }
+    - { do: typeMath, name: a, value: "x_ {_ {n}}", expect: { showsOf: [{ name: p, shows: "x_{n}" }] } }
+    - { do: typeMath, name: a, value: "x^{^{2}} + y^{^{3}}", expect: { showsOf: [{ name: p, shows: "x^{2} + y^{3}" }] } }
+    - { do: typeMath, name: a, value: "x^{^{\\sqrt{\\frac{a}{b}}}}", expect: { showsOf: [{ name: p, shows: "x^{\\sqrt{\\frac{a}{b}}}" }] } }
+    - { do: typeMath, name: a, value: "x^{^{^{2}}}", expect: { showsOf: [{ name: p, shows: "x^{2}" }] } }
+    - { do: typeMath, name: a, value: "x_{_{_{5}}}", expect: { showsOf: [{ name: p, shows: "x_{5}" }] } }
+    - { do: typeMath, name: a, value: "x^{2}", expect: { showsOf: [{ name: p, shows: "x^{2}" }] } }
+    - { do: typeMath, name: a, value: "x^{_{5}}", expect: { showsOf: [{ name: p, shows: "x^{＿_{5}}" }] } }
+```
+
+```yaml case
+name: a word in LaTeX's text command is one name
+doenetML: <mathInput name="a"/><p name="p">$a + $a.value</p>
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "\\text{hello}", expect: { showsOf: [{ name: p, shows: "\\operatorname{hello} + \\operatorname{hello}" }], references: [{ ref: $a.text, value: hello }] } }
 ```
 
 ```yaml case
