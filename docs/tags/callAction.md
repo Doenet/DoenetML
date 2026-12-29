@@ -339,6 +339,24 @@ steps:
 ```
 
 ```yaml case
+name: deleteChildren removes what was added to a section, a problem and a stickyGroup, and keeps what is written there
+doenetML: |
+    <section name="s"><title>S</title><graph><point>(0,0)</point></graph></section><problem name="b"><title>B</title><p>a</p></problem><graph><stickyGroup name="g"><point>(1,2)</point></stickyGroup></graph>
+    <p name="p"><collect componentType="point" from="$s"/> | <collect componentType="point" from="$b"/> | <collect componentType="point" from="$g"/></p>
+    <callAction name="as" target="$s" actionName="addChildren"><label>1</label><graph><point>(3,4)</point></graph></callAction><callAction name="ds" target="$s" actionName="deleteChildren" number="1"><label>2</label></callAction>
+    <callAction name="ab" target="$b" actionName="addChildren"><label>3</label><graph><point>(5,6)</point></graph></callAction><callAction name="db" target="$b" actionName="deleteChildren" number="1"><label>4</label></callAction>
+    <callAction name="ag" target="$g" actionName="addChildren"><label>5</label><point>(7,8)</point></callAction><callAction name="dg" target="$g" actionName="deleteChildren" number="1"><label>6</label></callAction>
+expect: { showsOf: [{ name: p, shows: "(0, 0) | | (1, 2)" }] }
+steps:
+    - { do: click, name: as, expect: { showsOf: [{ name: p, shows: "(0, 0), (3, 4) | | (1, 2)" }] } }
+    - { do: click, name: ab, expect: { showsOf: [{ name: p, shows: "(0, 0), (3, 4) | (5, 6) | (1, 2)" }, { name: b, shows: "B a [graph: point]" }] } }
+    - { do: click, name: ag, expect: { showsOf: [{ name: p, shows: "(0, 0), (3, 4) | (5, 6) | (1, 2), (7, 8)" }] } }
+    - { do: click, name: ds, expect: { showsOf: [{ name: p, shows: "(0, 0) | (5, 6) | (1, 2), (7, 8)" }] } }
+    - { do: click, name: db, expect: { showsOf: [{ name: p, shows: "(0, 0) | | (1, 2), (7, 8)" }, { name: b, shows: "B a" }] } }
+    - { do: click, name: dg, expect: { showsOf: [{ name: p, shows: "(0, 0) | | (1, 2)" }] } }
+```
+
+```yaml case
 principle: REFERENCES-1.9
 name: rows added to an extend of a tabular come after the extend's own, and its source doesn't have them
 doenetML: |

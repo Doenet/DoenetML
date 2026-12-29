@@ -1330,14 +1330,14 @@ doenetML: |
     <list name="pl" type="point">(1,2) (3,4) (5,6)</list>
     <list name="pl2" type="point">$pl (7,8)</list>
     <list name="same" type="point">(1,2) (3,4) (5,6)</list><list name="shorter" type="point">(1,2) (3,4)</list>
-    <p name="p">$pl | <math>($pl)</math> | $pl[2] $pl[2].x $pl[3].y | $pl[1].coords $pl[1].numDimensions</p>
+    <p name="p">$pl | <math>($pl)</math> | $pl[2] $pl[2].x $pl[3].y | $pl[1].coords $pl[2].coords[1] $pl[1].numDimensions</p>
     <p name="q"><repeat for="$pl" valueName="v">$v.xs</repeat> | $pl.numItems $pl2.numItems | <boolean>$pl = $same</boolean> <boolean>$pl = $shorter</boolean></p>
     <p name="m"><list type="point" maxNumber="2">(1,2) (3,4) (5,6)</list></p>
     <graph><repeat for="$pl" valueName="v" name="r"><point name="P">($v.x+10, $v.y)</point></repeat></graph>
 expect:
     showsOf:
         - { name: pl2, shows: "(1, 2), (3, 4), (5, 6), (7, 8)" }
-        - { name: p, shows: "(1, 2), (3, 4), (5, 6) | ( ( 1, 2 ), ( 3, 4 ), ( 5, 6 ) ) | (3, 4) 3 6 | (1, 2) 2" }
+        - { name: p, shows: "(1, 2), (3, 4), (5, 6) | ( ( 1, 2 ), ( 3, 4 ), ( 5, 6 ) ) | (3, 4) 3 6 | (1, 2) 3 2" }
         - { name: q, shows: "1, 2, 3, 4, 5, 6 | 3 4 | true false" }
         - { name: m, shows: "(1, 2), (3, 4)" }
     renders: { "r[1].P": { coords: [11, 2] }, "r[3].P": { coords: [15, 6] } }
@@ -1470,11 +1470,11 @@ principle: vector.properties
 name: an entry of a list of vectors has a vector's displacement, magnitude, head and tail, by index and as a repeat's value
 doenetML: |
     <list name="vl" type="vector">(3,4) <vector tail="(1,1)" head="(4,5)"/> (a,b)</list>
-    <p name="p">$vl[2].displacement $vl[1].magnitude $vl[2].magnitude $vl[2].head $vl[2].head[2] $vl[2].tail[2]</p>
+    <p name="p">$vl[2].displacement $vl[1].magnitude $vl[2].magnitude $vl[2].head $vl[2].head[2] $vl[2].tail[2] $vl[2].x</p>
     <p name="q"><repeat for="$vl" valueName="w">$w.displacement</repeat> | <repeat for="$vl" valueName="w">$w.magnitude</repeat> | <repeat for="$vl" valueName="w">$w.tail</repeat> | <repeat for="$vl" valueName="w">$w.head[1]</repeat></p>
 expect:
     showsOf:
-        - { name: p, shows: "(3, 4) 5 5 (4, 5) 5 1" }
+        - { name: p, shows: "(3, 4) 5 5 (4, 5) 5 1 3" }
         - { name: q, shows: "(3, 4), (3, 4), (a, b) | 5, 5, \\sqrt{a^{2} + b^{2}} | (0, 0), (1, 1), (0, 0) | 3, 4, a" }
 expectedFailures:
     cells:
@@ -1565,6 +1565,30 @@ expectedFailures:
             - "after step 3 (typeMath): p shows"
             - "after step 4 (typeMath): p shows"
             - "after step 4 (typeMath): t shows"
+```
+
+```yaml case
+principle: REFERENCES-1.2
+name: a change to an entry of a list of vectors holding a list written in it goes to that list's entry, and so does one through an extend of the entry
+doenetML: |
+    <list name="w" type="vector"><list name="vl" type="vector">(1,2) <vector tail="(1,1)" head="(4,5)"/></list> (5,6)</list><vector name="v" extend="$vl[2]"/>
+    <p name="p">$vl | $w</p><p name="t">$vl[2].tail $vl[2].head | $w[2].tail $w[2].head</p>
+    <p><mathInput name="i1" bindValueTo="$w[1]"/><mathInput name="i2" bindValueTo="$w[2].head"/><mathInput name="i3" bindValueTo="$v.head[1]"/></p>
+expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4) | (1, 2), (3, 4), (5, 6)" }, { name: t, shows: "(1, 1) (4, 5) | (1, 1) (4, 5)" }] }
+steps:
+    - { do: typeMath, name: i1, value: "(7,8)", expect: { showsOf: [{ name: p, shows: "(7, 8), (3, 4) | (7, 8), (3, 4), (5, 6)" }] } }
+    - { do: typeMath, name: i2, value: "(7,8)", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6)" }, { name: t, shows: "(1, 1) (7, 8) | (1, 1) (7, 8)" }] } }
+    - { do: typeMath, name: i3, value: "8", expect: { showsOf: [{ name: p, shows: "(7, 8), (7, 7) | (7, 8), (7, 7), (5, 6)" }, { name: t, shows: "(1, 1) (8, 8) | (1, 1) (8, 8)" }] } }
+expectedFailures:
+    cells:
+        ref: "#4920, #5313"
+        reason: "an entry that comes from another list has no tail, and takes no change to its head"
+        fails:
+            - "after the load: t shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): t shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): t shows"
 ```
 
 ```yaml case
@@ -7584,6 +7608,17 @@ expect:
 ```
 
 ```yaml case
+principle: LISTS-2.9
+name: a repeat and a repeatForSequence written in a math outside brackets are blanks with a warning, and in brackets their items
+doenetML: <p><math><repeat for="1 2" valueName="v">$v</repeat></math>|<math><repeatForSequence to="2" valueName="v">$v</repeatForSequence></math>|<math>(<repeatForSequence to="2" valueName="v">$v</repeatForSequence>)</math></p>
+expect:
+    shows: "＿|＿|(1, 2)"
+    diagnostics:
+        - { level: warning, marks: '<repeat for="1 2" valueName="v">$v</repeat>' }
+        - { level: warning, marks: '<repeatForSequence to="2" valueName="v">$v</repeatForSequence>' }
+```
+
+```yaml case
 name: a list input's value is a list of maths, its entries and count, summed, in brackets, in a list and a blank with a warning outside brackets
 principle: [LISTS-1.2, LISTS-2.9]
 doenetML: |
@@ -8269,7 +8304,7 @@ name: a list of objects written or referenced in another is joined into it, and 
 doenetML: |
     <p name="p"><list name="l"><atom symbol="H"/><list><atom symbol="He"/><atom symbol="C"/></list></list> $l.numItems $l[3].name</p>
     <p name="q"><list name="m">$l <atom symbol="N"/></list> $m.numItems</p>
-    <p name="r"><sort sortByProp="atomicNumber">$l <atom symbol="N"/></sort></p>
+    <setup><list name="f"><atom symbol="H"/><atom symbol="C"/><atom symbol="He"/></list></setup><p name="r"><sort sortByProp="atomicNumber"><atom symbol="N"/> $f</sort></p>
     <p name="s"><shuffle name="sh">$l</shuffle></p><p name="t">$sh.numItems</p>
 expect:
     showsOf:
@@ -8288,18 +8323,19 @@ expect: { showsOf: [{ name: d, shows: "one two" }, { name: u, shows: "one 2" }] 
 
 ```yaml case
 principle: [LISTS-2.5, TYPES-2.1]
-name: an item a sort, a collect, a select or a repeat gives by an index has its tag's type, so a list of such items is a list of that tag
+name: an item a sort, a shuffle, a collect, a select or a repeat gives by an index has its tag's type, so a list of such items is a list of that tag
 doenetML: |
     <sort name="so" sortByProp="atomicNumber"><atom symbol="O"/><atom symbol="N"/></sort><group name="g"><atom symbol="F"/><atom symbol="Ne"/></group><collect name="co" componentType="atom" from="$g"/>
     <select name="sel" numToSelect="2"><option><atom symbol="B"/></option><option><atom symbol="B"/></option></select>
     <repeatForSequence name="r" length="2" valueName="v"><atom name="A" atomicNumber="$v"/><number name="k">$v</number></repeatForSequence>
-    <repeat name="r3" for="(1,2) (3,4)" valueName="v"><point name="P">$v</point></repeat>
-    <p name="p"><list>$so[1]</list> | <list>$co[2] $co[1]</list> | <list>$sel[1] $sel[2]</list> | <list>$r[2].A $r[1].A</list> | <list>$r[1].k $r[2].k</list></p>
-    <graph name="gr"><list name="l9">$r3[2].P $r3[1].P</list></graph><p name="q">$l9.numItems $l9[1].x</p>
+    <repeat name="r2" for="1 2" valueName="v"><atom atomicNumber="$v"/></repeat><repeat name="r3" for="(1,2) (3,4)" valueName="v"><point name="P">$v</point></repeat><shuffle name="sh"><point>(5,6)</point><point>(5,6)</point></shuffle>
+    <p name="p"><list>$so[1]</list> | <list>$co[2] $co[1]</list> | <list>$sel[1] $sel[2]</list> | <list>$r[2].A $r[1].A</list> | <list>$r[1].k $r[2].k</list> | <list>$r2[2] $r2[1]</list> | <list extend="$r[2].A"/></p>
+    <graph name="gr"><list name="l9">$r3[2].P $r3[1].P</list><list name="l10">$sh[1] $sh[2]</list></graph><p name="q">$l9.numItems $l9[1].x | $l10[2].x</p>
 expect:
     showsOf:
-        - { name: p, shows: "\\text{N} | \\text{Ne}, \\text{F} | \\text{B}, \\text{B} | \\text{He}, \\text{H} | 1, 2" }
-        - { name: q, shows: "2 3" }
+        - { name: p, shows: "\\text{N} | \\text{Ne}, \\text{F} | \\text{B}, \\text{B} | \\text{He}, \\text{H} | 1, 2 | \\text{He}, \\text{H} | \\text{He}" }
+        - { name: q, shows: "2 3 | 5" }
+        - { name: gr, shows: "[graph: point, point, point, point]" }
 ```
 
 ```yaml case
@@ -8329,15 +8365,18 @@ expectedFailures:
 
 ```yaml case
 principle: LISTS-2.5
-name: a list written in a sort of objects by a property is its items, sorted with those beside it
-doenetML: <p name="r"><sort sortByProp="atomicNumber"><list><atom symbol="C"/><atom symbol="H"/></list> <atom symbol="He"/></sort></p>
-expect: { showsOf: [{ name: r, shows: "\\text{H}, \\text{He}, \\text{C}" }] }
+name: a list written in a sort of objects by a property, or in a list the sort reads, is its items, sorted with those beside it
+doenetML: |
+    <p name="r"><sort sortByProp="atomicNumber"><list><atom symbol="C"/><atom symbol="H"/></list> <atom symbol="He"/></sort></p>
+    <setup><list name="l"><atom symbol="H"/><list><atom symbol="He"/><atom symbol="C"/></list></list></setup><p name="q"><sort sortByProp="atomicNumber"><atom symbol="N"/> $l</sort></p>
+expect: { showsOf: [{ name: r, shows: "\\text{H}, \\text{He}, \\text{C}" }, { name: q, shows: "\\text{H}, \\text{He}, \\text{C}, \\text{N}" }] }
 expectedFailures:
     cells:
         ref: "#5316"
         reason: "not sorted, and an item is lost"
         fails:
             - "after the load: r shows"
+            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -8409,12 +8448,13 @@ expectedFailures:
 principle: TYPES-2.1
 name: words in a math list are hinted at only where they are read as products, and so is a math list of tuples in a graph, as it draws no points
 doenetML: |
-    <boolean name="b">false</boolean>
-    <p><list>x, y, z</list> <list>pi, alpha</list> <list>red, x+1</list> <list type="text">red, green</list> <list type="math">red, green</list> <list splitSymbols="false">red, green</list> <list>(1,2) (3,4)</list></p>
-    <graph name="g"><list>(1,2) (3,4)</list></graph><graph name="h"><list type="point">(1,2) (3,4)</list></graph>
+    <p><list>x, y, z</list> <list>pi, alpha</list> <list>red, x+1</list> <list type="text">red, green</list> <list type="math">red, green</list> <list splitSymbols="false">red, green</list> <list>(1,2) (3,4)</list> <mathList>red, green</mathList></p>
+    <graph name="g"><list>(1,2) (3,4)</list></graph><graph name="h"><list type="point">(1,2) (3,4)</list></graph><graph name="k"><list>(1,2) 3</list></graph>
 expect:
-    shows: "false x, y, z \\pi, \\alpha r e d, x + 1 red, green r e d, g r e e n \\operatorname{red}, \\operatorname{green} (1, 2), (3, 4) [graph] [graph: point, point]"
-    diagnostics: [{ level: info, marks: "<list>(1,2) (3,4)</list>", quotes: ['type="point"'] }]
+    shows: "x, y, z \\pi, \\alpha r e d, x + 1 red, green r e d, g r e e n \\operatorname{red}, \\operatorname{green} (1, 2), (3, 4) r e d, g r e e n [graph: math, math] [graph: point, point] [graph: math, math]"
+    diagnostics:
+        - { level: info, marks: "<list>(1,2) (3,4)</list>", quotes: ['type="point"'] }
+        - { level: warning, marks: "<mathList>red, green</mathList>" }
 expectedFailures:
     cells:
         ref: "#5317"
@@ -8428,8 +8468,8 @@ principle: TYPES-2.1
 name: with no type, a list holding a property of a point or a polygon, or the value of a function, has that type, with no diagnostic
 doenetML: |
     <setup><function name="f">x^2</function></setup><graph><point name="P">(1,2)</point><polygon name="pg" vertices="(0,0) (3,0) (0,1)"/></graph>
-    <p name="p"><list>$P.xs 5</list> | <list>$$f(2) 3</list> | <list name="l">$pg.vertices</list> $l[2].x | <list><math>x</math><number>2</number></list></p>
-expect: { showsOf: [{ name: p, shows: "1, 2, 5 | 4, 3 | (0, 0), (3, 0), (0, 1) 3 | x, 2" }] }
+    <p name="p"><list>$P.xs 5</list> | <list>$$f(2) 3</list> | <list name="l">$pg.vertices</list> $l[2].x | <list><math>x</math><number>2</number></list> | <list/></p>
+expect: { showsOf: [{ name: p, shows: "1, 2, 5 | 4, 3 | (0, 0), (3, 0), (0, 1) 3 | x, 2 |" }] }
 ```
 
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
@@ -12135,9 +12175,8 @@ a component, so it has no label of its own (PROPERTIES-1.1).
 **Status.** Known violations: #3844 (the cells core: a tag made from an entry isn't fixed as the
 entry's source is), #3949 (the JavaScript core: no info where an entry may not be there), #5312
 (both cores: a label typed through an extend of an entry doesn't reach the entry's point), #5308,
-#5310 and
-#5311 (the cells core: an entry written as text has another entry's settings, a copy of an entry
-stays linked to the list, and an attribute on an extend of an entry is refused).
+#5310 and #5311 (the cells core: an entry written as text has another entry's settings, a copy of an
+entry stays linked to the list, and an attribute on an extend of an entry is refused).
 
 **Cases.**
 
@@ -12706,8 +12745,8 @@ principle: [INHERITANCE-1.1, INHERITANCE-1.3]
 name: a point or a vector extending an entry of a list has its label, draggable, headDraggable and fixed, and an extend or a copy of it has them
 doenetML: |
     <list name="pl" type="point"><point><label>P</label>(5,6)</point> <point fixed>(1,2)</point> <point draggable="false">(3,4)</point> (7,8)</list>
-    <list name="vl" type="vector"><vector headDraggable="false"><label>u</label>(1,2)</vector> <vector draggable="false" headDraggable>(3,4)</vector></list>
-    <graph><point name="A1" extend="$pl[1]"/><point name="A2" extend="$pl[2]"/><point name="A3" extend="$pl[3]"/><point name="A4" extend="$pl[4]"/><vector name="V1" extend="$vl[1]"/><vector name="V2" extend="$vl[2]"/></graph>
+    <list name="vl" type="vector"><vector headDraggable="false"><label>u</label>(1,2)</vector> <vector draggable="false" headDraggable>(3,4)</vector> <vector tailDraggable="false">(5,6)</vector></list>
+    <graph><point name="A1" extend="$pl[1]"/><point name="A2" extend="$pl[2]"/><point name="A3" extend="$pl[3]"/><point name="A4" extend="$pl[4]"/><vector name="V1" extend="$vl[1]"/><vector name="V2" extend="$vl[2]"/><vector name="V3" extend="$vl[3]"/></graph>
     <graph><vector name="W1" extend="$V1"/><vector name="W2" extend="$V2"/><vector name="W3" copy="$V1"/><point name="B1" extend="$A1"/></graph>
     <p name="p">$pl</p>
 expect:
@@ -12718,6 +12757,7 @@ expect:
         A4: { label: "", movable: true }
         V1: { label: u, movable: true, headMovable: false, tailMovable: true }
         V2: { label: "", movable: false, headMovable: true, tailMovable: false }
+        V3: { label: "", movable: true, headMovable: true, tailMovable: false }
         W1: { label: u, movable: true, headMovable: false, tailMovable: true }
         W2: { movable: false, headMovable: true, tailMovable: false }
         W3: { label: u, movable: true, headMovable: false, tailMovable: true }
@@ -12739,14 +12779,14 @@ expectedFailures:
 principle: [LISTS-1.5, INHERITANCE-1.1]
 name: an entry of a list of points or vectors written as text has the list's fixed and style, and no other entry's settings
 doenetML: |
-    <list name="fl" type="point" fixed><point draggable="false">(1,2)</point> (3,4)</list><list name="gl" type="point"><point fixed>(1,2)</point> (3,4)</list>
+    <list name="fl" type="point" fixed><point draggable="false">(1,2)</point> (3,4)</list><list name="gl" type="point"><point fixed>(1,2)</point> (3,4)</list><list name="fv" type="vector" fixed>(1,2)</list>
     <list name="vl" type="vector"><vector draggable="false" headDraggable>(3,4)</vector> (5,6)</list><graph><list name="sl" type="vector" styleNumber="2">(1,2) <vector styleNumber="3" head="(3,4)"/></list></graph>
-    <graph><point name="F1" extend="$fl[1]"/><point name="F2" extend="$fl[2]"/><point name="G2" extend="$gl[2]"/><vector name="V2" extend="$vl[2]"/><vector name="v2" styleNumber="2">(1,2)</vector><vector name="v3" styleNumber="3">(1,2)</vector></graph>
-    <p name="p">$fl[2].fixed $F2.fixed $F1.fixed $G2.fixed</p><p name="q">$sl[1].styleNumber $sl[2].styleNumber</p>
+    <graph><point name="F1" extend="$fl[1]"/><point name="F2" extend="$fl[2]"/><point name="G2" extend="$gl[2]"/><vector name="V2" extend="$vl[2]"/><vector name="FV" extend="$fv[1]"/><vector name="v2" styleNumber="2">(1,2)</vector><vector name="v3" styleNumber="3">(1,2)</vector></graph>
+    <p name="p">$fl[2].fixed $F2.fixed $F1.fixed $G2.fixed $fv[1].fixed $FV.fixed</p><p name="q">$sl[1].styleNumber $sl[2].styleNumber</p>
     <p name="s"><boolean>$sl[1].styleDescription = $v2.styleDescription</boolean> <boolean>$sl[2].styleDescription = $v3.styleDescription</boolean></p>
 expect:
-    renders: { F1: { movable: false }, F2: { movable: false }, G2: { movable: true }, V2: { movable: true, headMovable: true, tailMovable: true } }
-    showsOf: [{ name: p, shows: "true true true false" }, { name: q, shows: "2 3" }, { name: s, shows: "true true" }]
+    renders: { F1: { movable: false }, F2: { movable: false }, G2: { movable: true }, FV: { movable: false }, V2: { movable: true, headMovable: true, tailMovable: true } }
+    showsOf: [{ name: p, shows: "true true true false true true" }, { name: q, shows: "2 3" }, { name: s, shows: "true true" }]
 expectedFailures:
     cells:
         ref: "#5308"
@@ -12814,6 +12854,16 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: [point.label, REFERENCES-1.2]
+name: a label typed into an input bound to an entry of a collect is that of the point collected
+doenetML: |
+    <p name="s"><point name="P"><label>hi</label>(1,2)</point></p><collect name="c" componentType="point" from="$s"/>
+    <p name="q">$P.label</p><textInput name="ti" bindValueTo="$c[1].label"/>
+expect: { showsOf: [{ name: q, shows: "hi" }] }
+steps: [{ do: typeText, name: ti, value: "bye", expect: { showsOf: [{ name: q, shows: "bye" }] } }]
+```
+
+```yaml case
 principle: [COPIES-1.1, SAVING-2.1]
 name: a copy of an entry of a list of points or vectors has its source's label, tail and draggables, and moves on its own, kept through a reload
 doenetML: |
@@ -12862,13 +12912,13 @@ doenetML: |
       <list name="vl" type="vector" styleNumber="2">(1,2) <vector styleNumber="3" head="(3,4)"/></list>
       <point name="p2" styleNumber="2">(0,1)</point><point name="p3" styleNumber="3">(0,2)</point>
     </graph>
-    <p name="p"><boolean>$pl[2].styleDescriptionWithNoun = $p2.styleDescriptionWithNoun</boolean> <boolean>$pl[2].styleDescriptionWithNoun = $p3.styleDescriptionWithNoun</boolean></p>
+    <p name="p"><boolean>$pl[2].styleDescriptionWithNoun = $p2.styleDescriptionWithNoun</boolean> <boolean>$pl[2].styleDescriptionWithNoun = $p3.styleDescriptionWithNoun</boolean> <boolean>$pl[2].textColor = $p3.textColor</boolean></p>
 expect:
     renders: { "pl[1]": { label: "", style: { markerStyle: circle } }, "pl[2]": { label: B, style: { markerStyle: square } }, "vl[1]": { labelPosition: center, style: { lineColor: "#D4042D" } }, "vl[2]": { style: { lineColor: "#A6510C" } } }
-    showsOf: [{ name: p, shows: "true false" }]
+    showsOf: [{ name: p, shows: "true false false" }]
 steps:
     - { do: typeText, name: t, value: "C", expect: { renders: { "pl[2]": { label: C } } } }
-    - { do: typeMath, name: n, value: "3", expect: { renders: { "pl[2]": { label: C, style: { markerStyle: triangle } } }, showsOf: [{ name: p, shows: "false true" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { renders: { "pl[2]": { label: C, style: { markerStyle: triangle } } }, showsOf: [{ name: p, shows: "false true true" }] } }
 expectedFailures:
     js:
         ref: "#3316"
